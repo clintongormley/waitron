@@ -105,6 +105,8 @@ export interface FoundBillPayHost {
   rereadInvoice(billId: string): void;
   copiedRefused(error: unknown, billId: string): boolean;
   refreshAfterWrite(session: number): void;
+  /** Settles once the till has drawn its latest state, so a closed Pay has let go of its draft. */
+  rendered(): Promise<unknown>;
   payOpen(id: number): boolean;
   closePay(id: number): void;
   showRefusal(id: number, refusal: PayRefusal): void;
@@ -258,7 +260,8 @@ export class FoundBillPay {
     if (readerLost) await host.readerNotHeld(workingOrderId);
     if (reread && current()) host.reopen(workingOrderId);
     if (!collected || !current()) return;
-    host.refreshAfterWrite(session);
+    await host.rendered();
+    if (current()) host.refreshAfterWrite(session);
   }
 
   /** The reader card from Pay, answered as Pay answers it for a table's bill. */

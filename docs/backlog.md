@@ -529,7 +529,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
-  Bring the venue's Other card machines picker to ordinary Counter payments and Find a bill.
+  Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
   a payment in another dialog, unprinted parked Counter bills (A1988-2) and a reader timeout
   or a second card on a wide Counter till. The phone still offers Take the next in the old window.
