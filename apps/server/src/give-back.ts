@@ -385,9 +385,14 @@ async function resendRights(
  * refunds of what cancels still owe, the extra, then one correction of the rest with its leg. In
  * cash the correction is filed here once all its money is back, and a refused filing undoes every
  * part; the drawer opens once, on the last cash write. On a separate terminal every refund is
- * recorded completed and the correction is left for the caller to file after commit. The rights
- * asked are the ones the preview works out (5.4, D9). A resend of the same ids answers its first
- * result and writes nothing; parts other than `body.expected` refuse `give_back.changed`.
+ * recorded completed and the correction is left for the caller to file after commit. A first press
+ * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
+ * differ from `body.expected`. A resend of the same ids asks the rights worked out from the rows the
+ * first press wrote, its refund's permission judged as of that press; the person who wrote every
+ * one of those rows is let through without them while they hold that permission or `payment.take`,
+ * unless the resend drops a cancel's approval the first press could have used. A resend writes
+ * nothing here and answers the first result; on a separate terminal a correction still open is
+ * handed back for the caller to file again after commit.
  */
 export async function giveBack(
   tx: Transaction,
