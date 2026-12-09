@@ -28,7 +28,12 @@ import {
 } from "./device-session.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
-import { authorizeRefund, refundPermission } from "./refund-permission.js";
+import {
+  authorizeRefund,
+  refundPermission,
+  type RefundOf,
+  type RefundPermission,
+} from "./refund-permission.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { assertStillSignedIn, canonicaliseUuid } from "./till-session.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
@@ -123,20 +128,36 @@ export async function checkAccess(
   return device;
 }
 
+/** Runs `body` with an approver's PIN checked ahead of the write lock, against the permission
+ * `needed` reads, when the operator lacks it; `needed` is read only when a PIN was sent, and
+ * undefined means the refund is refused before any PIN is checked. */
 export async function withRefundPinCheck<T>(
   db: Database,
   operator: { sessionId: string; attempts: PinAttempts },
   override: Override | undefined,
-  confirmsManual: boolean,
+  needed: () => Promise<RefundPermission | undefined>,
   body: (checked: SecretCheck | undefined) => Promise<T>,
 ): Promise<T> {
-  const check = await overrideToCheck(
-    db,
-    { sessionId: operator.sessionId, permission: "sale.refund" },
-    override,
-    confirmsManual,
-  );
+  const permission = override === undefined ? undefined : await needed();
+  const check =
+    permission === undefined
+      ? undefined
+      : await overrideToCheck(db, { sessionId: operator.sessionId, permission }, override);
   return withPinCheckAhead(db, check, operator.attempts, body);
+}
+
+/** The one refund rule's facts for refunding `tender` to where it was paid. */
+async function tenderRefundOf(
+  tx: Transaction,
+  { kind, receivedAt }: { kind: TenderKind; receivedAt: string },
+  now: Date,
+): Promise<RefundOf> {
+  return {
+    payout: kind === "cash" ? "cash" : "card",
+    paidBy: kind === "cash" ? "cash" : "card",
+    manual: kind === "hand-keyed-card",
+    receivedOnEarlierDay: await receivedOnEarlierDay(tx, receivedAt, now),
+  };
 }
 
 // The body must call `authorize` before writing. PIN derivation runs ahead of the write lock;
@@ -154,7 +175,11 @@ export async function withTenderRefundAuthorization<T>(
     checked: SecretCheck | undefined,
   ) => Promise<T>,
 ): Promise<T> {
-  return withRefundPinCheck(db, operator, request.override, false, (checked) =>
+  const needed = async () => {
+    const tender = await refundTender(db, saleId, request.tenderId);
+    return tender && refundPermission(await tenderRefundOf(db, tender, clock.now().instant));
+  };
+  return withRefundPinCheck(db, operator, request.override, needed, (checked) =>
     withTransaction(db, async (tx) => {
       const device = await checkAccess(
         tx,
@@ -174,16 +199,7 @@ export async function withTenderRefundAuthorization<T>(
       return body(
         tx,
         async (cancelledBy) => {
-          const of = {
-            payout: kind === "cash" ? "cash" : "card",
-            paidBy: kind === "cash" ? "cash" : "card",
-            manual: kind === "hand-keyed-card",
-            receivedOnEarlierDay: await receivedOnEarlierDay(
-              tx,
-              tender.receivedAt,
-              clock.now().instant,
-            ),
-          } as const;
+          const of = await tenderRefundOf(tx, tender, clock.now().instant);
           let authorization: Authorization;
           try {
             authorization = await authorizeRefund(tx, operator, override, of);

@@ -38,6 +38,7 @@ import { AppError, deviceOrigin } from "@waitron/shared";
 import { departments, setProfileServiceAccess } from "@waitron/venue-service";
 import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
+import { confineTo } from "./testing/session-holding.js";
 import { noRecordFiscal } from "./testing/no-record-fiscal.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
@@ -666,6 +667,29 @@ describe("settled-tender refund authorization before reservation", () => {
 });
 
 describe("who may refund a settled tender", () => {
+  it("derives no key for an approver's PIN sent with a card refund the person may make themselves", async () => {
+    const t = await target("card");
+    await role("staff");
+    watchDerivationsAndLock(store.db, PIN);
+    const result = await reserve(t, request(t.tenderId, { override: override() }));
+    expect(result.refund.authorizedBy).toBe(personId);
+    expect(watchedDerivationCount()).toBe(0);
+  });
+  it("checks an approver's PIN ahead of the write lock for a person holding sale.refund but not payment.take", async () => {
+    const t = await target("card");
+    await confineTo(store.db, personId, ["sale.refund"]);
+    watchDerivationsAndLock(store.db, PIN, () =>
+      withTransaction(store.db, async (tx) => {
+        await tx
+          .update(persons)
+          .set(withFoldedPersonChanges({ locale: "es" }))
+          .where(eq(persons.id, managerId));
+      }),
+    );
+    const result = await reserve(t, request(t.tenderId, { override: override() }));
+    expect(result.refund.authorizedBy).toBe(managerId);
+    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+  });
   it("lets a person who takes payments refund yesterday's card payment to the card, with no PIN", async () => {
     const t = await target("card");
     await role("staff");

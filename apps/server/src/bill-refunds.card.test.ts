@@ -1,5 +1,5 @@
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
-import { sessionHolding } from "./testing/session-holding.js";
+import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -11,7 +11,7 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -34,6 +34,7 @@ import {
 import type { TrustedClock } from "@waitron/fiscal";
 import {
   hashPin,
+  loginWithPin,
   persons,
   PIN_THROTTLE_FREE_ATTEMPTS,
   startManagementSession,
@@ -73,7 +74,13 @@ import { parkOrder } from "./working-order-open.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import "./errors.js";
-import { watchDerivationsAndLock, watchedOrder } from "./testing/watched-scrypt.js";
+import {
+  watchDerivationsAndLock,
+  watchedDerivationCount,
+  watchedOrder,
+} from "./testing/watched-scrypt.js";
+import { DEVICE_COOKIE } from "./device-session.js";
+import { SESSION_COOKIE } from "./till-session.js";
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
 );
@@ -418,6 +425,47 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
       json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
     });
     expect(await refundRowsOf(cash.id)).toEqual([]);
+  });
+
+  it("derives no key for an approver's PIN sent with a card refund the person may make themselves", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const card = await pay(billId, "card", "30.00");
+    expect(card.answer.status).toBe(200);
+    watchDerivationsAndLock(venue.db, "1234");
+    onTestFinished(async () => void (await watchedOrder()));
+
+    const { answer } = await refund(billId, card.id, { applied: "30.00" });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(watchedDerivationCount()).toBe(0);
+    expect(await onlyRefundOf(card.id)).toMatchObject({ authorizedBy: venue.operatorId });
+  });
+
+  it("checks an approver's PIN ahead of the write lock for a person holding sale.refund but not payment.take", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const card = await pay(billId, "card", "30.00");
+    expect(card.answer.status).toBe(200);
+    const personId = await personHolding(venue.db, ["sale.refund"], {
+      pinHash: fixturePinHash("8642"),
+    });
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId, pin: "8642" }),
+    );
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const cookie = `${SESSION_COOKIE}=${session.token}; ${device}`;
+    watchDerivationsAndLock(venue.db, "1234", () =>
+      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
+    );
+    onTestFinished(async () => void (await watchedOrder()));
+
+    const { answer } = await refund(billId, card.id, { applied: "30.00", cookie });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    expect(await onlyRefundOf(card.id)).toMatchObject({
+      requestedBy: personId,
+      authorizedBy: venue.adminId,
+    });
   });
 
   it("refunds in cash an earlier day's cash payment on a holder's PIN, naming the holder", async () => {

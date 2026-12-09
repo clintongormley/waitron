@@ -25,7 +25,7 @@ import {
 } from "./tender-refund-sends.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
-import { authorizeRefund } from "./refund-permission.js";
+import { refundPermission, type RefundPermission } from "./refund-permission.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import { completeRefundReservation, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
@@ -161,9 +161,55 @@ export async function refundTender(
     : "reader-card";
 }
 
+/** The bill payment a refund names, its card's provider record, the request's fingerprint, any
+ * earlier request with its id, and the permission the refund needs: the one refund rule's, or only
+ * `payment.take` for a resend of the same refund, which its first request was authorised for while
+ * the trading day may have changed since. */
+async function readRefundSubject(
+  tx: Transaction,
+  workingOrderId: string,
+  paymentId: string,
+  req: BillRefundRequest,
+  now: Date,
+) {
+  const cashInstead = req.cashInstead === true;
+  const [found] = await tx
+    .select({ payment: billPayments, advanceSaleId: billAdvances.advanceSaleId })
+    .from(billPayments)
+    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
+  const provided =
+    found?.payment.method === "card" ? await findPaymentByBillPayment(tx, paymentId) : undefined;
+  const print = refundFingerprint(
+    paymentId,
+    req.appliedAmount,
+    req.tipAmount,
+    req.reason,
+    provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
+    cashInstead,
+    req.overpaid,
+  );
+  const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
+  const payment = found?.payment;
+  const permission: RefundPermission | undefined =
+    payment === undefined
+      ? undefined
+      : earlier.refund?.fingerprint === print
+        ? "payment.take"
+        : refundPermission({
+            payout: cashInstead || payment.method === "cash" ? "cash" : "card",
+            paidBy: payment.method === "cash" ? "cash" : "card",
+            manual: provided?.provider === MANUAL_PROVIDER,
+            receivedOnEarlierDay:
+              payment.receivedAt !== null &&
+              (await receivedOnEarlierDay(tx, payment.receivedAt, now)),
+          });
+  return { found, provided, print, earlier, permission };
+}
+
 /**
  * Give back a bill payment before invoicing, or the extra applied money on an issued, unsettled
- * bill, under {@link authorizeRefund}. When a refund leaves the bill exactly paid, issue it or
+ * bill, under {@link refundPermission}'s answer. When a refund leaves the bill exactly paid, issue it or
  * settle its existing receipt.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
@@ -187,7 +233,10 @@ export async function refundBillPayment(
   const cashInstead = req.cashInstead === true;
   let release: (() => void) | undefined;
   try {
-    const begun = await withRefundPinCheck(deps.db, operator, req.override, false, (checked) => {
+    const needed = async () =>
+      (await readRefundSubject(deps.db, workingOrderId, paymentId, req, deps.clock.now().instant))
+        .permission;
+    const begun = await withRefundPinCheck(deps.db, operator, req.override, needed, (checked) => {
       const override = withCheck(req.override, checked);
       return withIssuanceTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, cfg, deps.admission);
@@ -196,49 +245,24 @@ export async function refundBillPayment(
           personId: operator.personId,
           sessionId: operator.sessionId,
         });
-        const [found] = await tx
-          .select({ payment: billPayments, advanceSaleId: billAdvances.advanceSaleId })
-          .from(billPayments)
-          .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-          .where(
-            and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)),
-          );
-        const provided =
-          found?.payment.method === "card"
-            ? await findPaymentByBillPayment(tx, paymentId)
-            : undefined;
-        const print = refundFingerprint(
+        const reading = deps.clock.now();
+        const { found, provided, print, earlier, permission } = await readRefundSubject(
+          tx,
+          workingOrderId,
           paymentId,
-          req.appliedAmount,
-          req.tipAmount,
-          req.reason,
-          provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
-          cashInstead,
-          req.overpaid,
+          req,
+          reading.instant,
         );
-        const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
         const issuedExtra =
           earlier.refund === undefined ? await excessOnIssuedSale(tx, workingOrderId) : undefined;
-        if (found === undefined) throw new AppError("bill.payment_not_found", { paymentId });
+        if (found === undefined || permission === undefined)
+          throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
-        const reading = deps.clock.now();
-        // A resend repeats a refund its first request was already authorised for, and the
-        // trading day may have changed since, so it needs only what every give-back needs.
-        const approver =
-          earlier.refund?.fingerprint === print
-            ? await authorize(
-                tx,
-                { sessionId: operator.sessionId, permission: "payment.take", override },
-                operator.attempts,
-              )
-            : await authorizeRefund(tx, operator, override, {
-                payout: cashInstead || payment.method === "cash" ? "cash" : "card",
-                paidBy: payment.method === "cash" ? "cash" : "card",
-                manual: provided?.provider === MANUAL_PROVIDER,
-                receivedOnEarlierDay:
-                  payment.receivedAt !== null &&
-                  (await receivedOnEarlierDay(tx, payment.receivedAt, reading.instant)),
-              });
+        const approver = await authorize(
+          tx,
+          { sessionId: operator.sessionId, permission, override },
+          operator.attempts,
+        );
         if (!movesMoney(payment.method))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         if (advanceSaleId !== null)
