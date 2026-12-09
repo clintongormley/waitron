@@ -43,7 +43,6 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
@@ -69,6 +68,7 @@ import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.
 import { guestTipShown } from "../state/guest-tip.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
+import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
 import { payInput, payRadio, paySimulationFields, type PayAmountName } from "./bill-pay-input.js";
 import { payHeading, payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
@@ -110,13 +110,7 @@ import type {
   TillCourse,
   TillOtherCardMachine,
 } from "../api/device-session-api.js";
-import {
-  BILL_PAY_WAYS,
-  cashShort,
-  moneyPlus,
-  typedAmount,
-  typedMoney,
-} from "../state/bill-payment.js";
+import { cashShort, moneyPlus, typedAmount, typedMoney } from "../state/bill-payment.js";
 import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
 import { overpaidOf } from "../state/bill-state.js";
@@ -2072,83 +2066,44 @@ export class TillBillPayDialog extends LitElement {
   #form(): SheetView {
     const own = this.#entryErrors();
     const errors = this.#fieldErrors(own);
-    const bottom = this.#bottomMessage(errors);
-    const body = html`<fieldset
-        class="choice"
-        data-pay-way
-        ?disabled=${this.busy}
-        @click=${(event: Event) => {
-          if (
-            this.#splitsOnScreen &&
-            this.chosenWay === "share" &&
-            (event.target as Element).matches('input[name="way"][value="share"]')
+    return billPayForm({
+      busy: this.busy,
+      balanceUnread: this.balance === null,
+      itemsBarred: this.itemsBarred,
+      scope: this.#scope(),
+      deferred: this.#deferred(),
+      wayFields: this.#wayFields(errors),
+      methodFields: this.#methodFields(errors),
+      secondCard: this.askingSecondCard
+        ? secondCardQuestion(
+            this.busy,
+            () => this.#backFromChild("second-card"),
+            () => this.#takeSecondCard(),
           )
-            this.#openSplit();
-        }}
-      >
-        <legend class="help-anchor">
-          ${t("bill_pay.way")}${helpBadge("help.payment", t("action.pay"), { guide: "table-service.pay-window" })}
-        </legend>
-        <div class="options">
-          ${BILL_PAY_WAYS.map(({ way, label }) =>
-            this.#radio(
-              "way",
-              way,
-              t(label),
-              this.chosenWay === way,
-              () => {
-                if (way !== this.chosenWay) this.#run.end();
-                if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
-                this.#chooseWay(way);
-              },
-              (way === "whole" && this.balance === null) ||
-                (way === "items" && this.itemsBarred !== null),
-              way === "items" && this.itemsBarred !== null ? "items-reason" : undefined,
-            ),
-          )}
-        </div>
-        ${this.itemsBarred === null ? nothing : html`<p class="way-reason" id="items-reason" data-pay-items-reason>${t(this.itemsBarred)}</p>`}
-      </fieldset>
-      <p class="scope" data-pay-scope>${this.#scope()}</p>
-      ${this.#deferred()} ${this.#wayFields(errors)} ${this.#methodFields(errors)}
-      ${
-        this.askingSecondCard
-          ? secondCardQuestion(
-              this.busy,
-              () => this.#backFromChild("second-card"),
-              () => this.#takeSecondCard(),
-            )
-          : nothing
-      }
-      ${this.#methods().length === 0 ? this.#notice() : nothing}`;
-    const actions = html`<wt-form-actions slot="footer" .error=${bottom}
-      >${recoveryLink(this.#shownRefusal)}
-      <wt-button
-        slot="cancel"
-        variant="secondary"
-        data-pay-close
-        .disabled=${this.busy}
-        @click=${() => this.#requestClose()}
-      >
-        ${t("bill_pay.close")}
-      </wt-button>
-      <wt-button
-        variant="primary"
-        data-pay-continue
-        .loading=${this.busy}
-        .disabled=${
-          this.busy ||
-          own.size > 0 ||
-          this.askingSecondCard ||
-          !this.#canAsk() ||
-          this.#heldForEquipment(this.#cardOnReader(this.method))
-        }
-        @click=${() => void this.#continue()}
-      >
-        ${t("bill_pay.continue")}
-      </wt-button>
-    </wt-form-actions>`;
-    return { body, actions };
+        : nothing,
+      notice: this.#methods().length === 0 ? this.#notice() : nothing,
+      recovery: recoveryLink(this.#shownRefusal),
+      bottom: this.#bottomMessage(errors),
+      disabled:
+        this.busy ||
+        own.size > 0 ||
+        this.askingSecondCard ||
+        !this.#canAsk() ||
+        this.#heldForEquipment(this.#cardOnReader(this.method)),
+      wayRadio: (way, label, disabled, reason) => {
+        const pick = () => {
+          if (way !== this.chosenWay) this.#run.end();
+          if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
+          this.#chooseWay(way);
+        };
+        return this.#radio("way", way, label, this.chosenWay === way, pick, disabled, reason);
+      },
+      shareClicked: () => {
+        if (this.#splitsOnScreen && this.chosenWay === "share") this.#openSplit();
+      },
+      close: () => this.#requestClose(),
+      proceed: () => void this.#continue(),
+    });
   }
 
   #deferred(): TemplateResult | typeof nothing {
@@ -2209,36 +2164,16 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #methodRadio(method: Method): TemplateResult {
-    const label = {
-      cash: "tender.cash",
-      card: "tender.card",
-      manual: "bill_pay.method_other_terminal",
-    } as const;
-    return this.#radio("method", method, t(label[method]), this.method === method, () => {
-      this.method = method;
-    });
-  }
-
-  #methodChoices(): TemplateResult {
-    if (this.handheld) {
-      const methods = this.#methods();
-      return methods.length === 0
-        ? html`<p class="muted" data-pay-no-method>${t("bill_pay.no_method")}</p>`
-        : html`<div class="options">${methods.map((method) => this.#methodRadio(method))}</div>`;
-    }
-    return html`<div class="options">
-        ${this.takesCash ? this.#methodRadio("cash") : nothing} ${this.#methodRadio("card")}
-        ${this.takesManualCard && this.cardReader !== "none" ? this.#methodRadio("manual") : nothing}
-      </div>
-      ${this.takesCash ? nothing : html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>`}`;
-  }
-
   #methodFields(errors: ReadonlyMap<Field, string>): TemplateResult {
-    const offered = !this.handheld || this.#methods().length > 0;
+    const methods = this.#methods();
+    const offered = !this.handheld || methods.length > 0;
     return html`<fieldset class="choice" data-pay-method ?disabled=${this.busy}>
         <legend>${t("bill_pay.method")}</legend>
-        ${this.#methodChoices()}
+        ${payMethodChoices(this, methods, (method, label) =>
+          this.#radio("method", method, label, this.method === method, () => {
+            this.method = method;
+          }),
+        )}
       </fieldset>
       ${offered ? this.#entryFields(errors) : nothing}
       ${offered ? this.#equipmentRow(this.method === "card") : nothing}`;
