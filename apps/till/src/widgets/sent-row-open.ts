@@ -10,11 +10,20 @@ import {
   type WtRowActions,
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
+import { dishSheetStyles } from "./sent-dish-sheet.js";
 import {
   menuSheetBackIconStyles,
   menuSheetBackStyles,
 } from "@waitron/ui/src/components/menu-sheet-styles.js";
-import { GRIP_WIDTH, OPEN_INSET, OPEN_MARGIN, openRowBox } from "./row-text.js";
+import {
+  GRIP_WIDTH,
+  OPEN_INSET,
+  OPEN_MARGIN,
+  endColumnMore,
+  endColumnMoreReach,
+  moreRingInside,
+  openRowBox,
+} from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -233,6 +242,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
     )}<wt-row-actions
       data-sent-more
       bottom-sheet
+      focus-sheet
       .floor=${view.floor ?? null}
       ${ref((more) => {
         if (more) (more as WtRowActions).clear = more.closest("li");
@@ -299,6 +309,7 @@ export function sentRowControls(controls: SentRowControls): TemplateResult {
 
 export const sentOpenStyles = css`
   ${actionChoiceStyles}
+  ${dishSheetStyles}
   .sent-row[data-open] {
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
@@ -404,31 +415,14 @@ export const sentOpenStyles = css`
     flex: none;
     margin-inline-start: auto;
   }
-  /* More alone is drawn in the narrowed end column, so its dots and focus ring stay inside the
-     box; its tap area reaches on over the border and margin to a closed row's full end column. */
   .sent-open[data-more-only] > [data-sent-more]::part(trigger) {
-    min-width: 0;
-    width: calc(var(--wt-tap-min) - ${OPEN_INSET});
+    ${endColumnMore}
   }
   .sent-open[data-more-only] > [data-sent-more]::part(trigger)::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    inset-inline-end: calc(-1 * ${OPEN_INSET});
+    ${endColumnMoreReach}
   }
-  /* More ends on the box's border, so its ring is drawn inside it, a gap clear of the border so
-     the two do not read as one band. */
   .sent-open > [data-sent-more]::part(trigger):focus-visible {
-    outline-offset: calc(-1 * (var(--wt-focus-offset) + var(--wt-space-1)));
-  }
-  /* The menu row gives up its start padding to the icon in front of it, which the row choice
-     holding them no longer pads. */
-  [data-sent-action] > wt-icon {
-    margin-inline-start: var(--wt-menu-row-padding-start);
-  }
-  [data-sent-action] > wt-menu-row {
-    --wt-menu-row-padding-start: 0;
+    ${moreRingInside}
   }
   .sent-part-back {
     ${menuSheetBackStyles}
@@ -439,14 +433,6 @@ export const sentOpenStyles = css`
   /* A question under a refusal starts about as far below it as a row's label would. */
   [data-sheet-message] + [data-sheet-question] {
     padding-block-start: var(--wt-space-4);
-  }
-  /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
-  [data-sent-facts] strong {
-    font-weight: var(--wt-font-weight-medium);
-  }
-  [data-sent-action][data-tone="danger"],
-  [data-sent-action][data-tone="danger"] > :is(wt-icon, wt-menu-row) {
-    color: var(--wt-color-danger);
   }
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */

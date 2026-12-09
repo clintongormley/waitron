@@ -1,7 +1,7 @@
-import type { Decimal, PendingDiscountView } from "@waitron/shared";
+import { type Decimal, type PendingDiscountView, formatMoney } from "@waitron/shared";
 import { html, nothing } from "lit";
-import type { TabLine } from "../api/kitchen-api.js";
-import { fill, t } from "../i18n/t.js";
+import type { LineNutrition, TabLine } from "../api/kitchen-api.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
@@ -9,6 +9,7 @@ import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines } from "./basket.js";
+import { type UnsentRowChoice, unsentRowMore } from "./unsent-row-more.js";
 
 /** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
  * its extras that still costs something and its discounts do not already take whole. */
@@ -98,6 +99,75 @@ export function basketExtraActions(
     true,
     [listedExtra.id],
   );
+}
+
+/** A saved dish not yet sent, opened: its ⋮, holding the dish's Discount…, whose sheet also offers
+ * its extras. Its allergens are `nutrition`'s, the opened row's own, never the listing's. */
+export function basketSavedRowMore(
+  basket: EventTarget,
+  name: string,
+  byId: Parameters<typeof listedDishes>[1],
+  line: OrderLine,
+  index: number,
+  listed: TabLine,
+  listedExtra: (extra: SelectedExtra) => TabLine | undefined,
+  listing: StoredLines,
+  discounts: readonly PendingDiscountView[],
+  price: Decimal,
+  floor: Element | null,
+  nutrition: {
+    dish: LineNutrition;
+    extra: (
+      extra: SelectedExtra,
+    ) => { addAllergens: LineNutrition["allergens"]; suitableFor: readonly string[] } | undefined;
+  },
+) {
+  const choices: UnsentRowChoice[] = [];
+  const dishes = listedDishes(line, byId);
+  if (dishes !== null && !heldLinesFree(dishes, listing.lines, discounts))
+    choices.push({
+      action: "comp",
+      place: String(index),
+      name,
+      act: () =>
+        emitBasketAdjustment(
+          basket,
+          "comp",
+          dishDiscountTarget(dishes, listing, name, line, discounts),
+        ),
+    });
+  return unsentRowMore({
+    row: {
+      name,
+      note: line.note ?? null,
+      nutrition: nutrition.dish,
+      countsWholePortions: listed.countsWholePortions,
+      unitName: listed.unitName,
+      extras: (line.extras ?? []).map((extra) => ({
+        name: extra.name,
+        quantity: String(extra.quantity),
+        extra,
+      })),
+    },
+    line: listed,
+    extraLine: ({ extra }) => {
+      const row = listedExtra(extra);
+      const own = nutrition.extra(extra);
+      return (
+        row && {
+          ...row,
+          nutrition: own && {
+            allergens: own.addAllergens,
+            dietaryDeclarations: [...own.suitableFor],
+          },
+        }
+      );
+    },
+    quantity: line.quantity,
+    price: formatMoney(price, currentLocale()),
+    choices,
+    floor,
+  });
 }
 
 function adjustActions(

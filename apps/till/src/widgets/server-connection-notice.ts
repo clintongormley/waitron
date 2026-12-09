@@ -4,6 +4,7 @@ import type { ServerRouter, ServerWaitingFor } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
+import { PAGE_NOTICE } from "./page-notices.js";
 
 export const serverConnectionNoticeStyles = css`
   wt-banner[data-server-notice] {
@@ -53,6 +54,7 @@ export function serverConnectionNotice(
   const danger = noBoxAnswering || waitingFor !== "bucket";
   const message = noBoxAnswering ? t("server.none_answering") : serverWaitingText(waitingFor);
   return html`<wt-banner
+    class=${PAGE_NOTICE}
     data-server-notice
     ?data-no-box=${noBoxAnswering}
     variant=${danger ? "panel" : "strip"}

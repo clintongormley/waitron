@@ -215,6 +215,7 @@ export class OpenDraftRow implements ReactiveController {
 
 const openedRowStyles = css`
   .draft-open-info {
+    grid-column: 1 / -1;
     padding: 0 var(--wt-space-2);
     font-size: var(--wt-font-size-sm);
     overflow-wrap: anywhere;
@@ -231,11 +232,13 @@ const openedRowStyles = css`
     margin: 0 0 var(--wt-space-1);
   }
   .draft-open-acts {
+    grid-column: 1 / -2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-2);
     padding: var(--wt-space-1) var(--wt-space-2) var(--wt-space-2);
+    padding-inline-end: var(--draft-open-acts-end, var(--wt-space-2));
   }
   .draft-open-act {
     box-sizing: border-box;

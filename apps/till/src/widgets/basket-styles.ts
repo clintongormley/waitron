@@ -8,6 +8,7 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
+import { dishSheetStyles } from "./sent-dish-sheet.js";
 import { OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 
@@ -39,6 +40,11 @@ export const basketStyles = [
       position: sticky;
       inset-block-start: 0;
       z-index: 1;
+    }
+
+    /* The bar's own padding is part of how far the Counter screen asks the ⋮ to end. */
+    :host([counter-ticket]) wt-top-bar > [slot="action"] {
+      margin-inline-end: calc(var(--till-counter-bar-end, var(--wt-space-1)) - var(--wt-space-1));
     }
 
     /* The shared bar caps Back at a third of its width; here the order's title gives way instead. */
@@ -77,12 +83,13 @@ export const basketStyles = [
     }
 
     /* How far in a Counter row's text starts: a full row's name where a compact row's quantity
-       does. A menu-ended row's amber edge is part of it. */
+       does. The Counter screen sets --till-counter-row-start. A menu-ended row's
+       amber edge is part of it. */
     :host([counter-ticket]) {
-      --till-row-start: var(--wt-space-3);
+      --till-row-start: var(--till-counter-row-start, var(--wt-space-3));
     }
     :host([counter-round]) {
-      --till-row-start: var(--wt-space-4);
+      --till-row-start: var(--till-counter-row-start, var(--wt-space-4));
     }
     :host([counter-ticket]) .order-lines > .entry {
       padding-inline-start: var(--till-row-start);
@@ -104,10 +111,13 @@ export const basketStyles = [
       position: relative;
       inset-inline-end: ${BOXED_END};
     }
-    /* Plus the shift above, which moves the name back toward the start too. */
+    /* The name stays where the closed row has it, or --wt-space-3 inside the box's border where
+       that is further in. Plus the shift above, which moves the name back toward the start too. */
     :host([counter-ticket]) .order-lines > .entry[data-cancelling],
     :host([counter-ticket]) .order-lines > .entry.period-ended-entry[data-cancelling] {
-      padding-inline-start: calc(${OPEN_INSET} + var(--wt-space-3) + ${BOXED_END});
+      padding-inline-start: calc(
+        max(var(--till-row-start), ${OPEN_INSET} + var(--wt-space-3)) + ${BOXED_END}
+      );
     }
     :host .order-lines > .entry[data-cancelling]::before {
       content: "";
@@ -135,6 +145,9 @@ export const basketStyles = [
       justify-content: flex-end;
       gap: var(--wt-space-2);
       padding: var(--wt-space-1) 0 var(--wt-space-2);
+    }
+    :host([counter-ticket]) :is(.entry-body > .line-actions, .bill-adjust) {
+      padding-inline-end: var(--wt-space-4);
     }
 
     .edits-paused {
@@ -431,5 +444,7 @@ export const basketStyles = [
       gap: var(--wt-space-1) var(--wt-space-2);
     }
   `,
+  // After billNoteMenuStyles, which brings actionChoiceStyles.
+  dishSheetStyles,
   draftRowStyles,
 ];

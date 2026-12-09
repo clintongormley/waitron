@@ -194,8 +194,10 @@ export interface BandParts {
   head?: { fixed: (grid: Element) => number | undefined; short?: ShortWindow };
   /** Whether, while the keyboard leaves less than {@link COVER_HEIGHT} showing, the grid is held
    * from the top of the screen's parent, the shell, over what the shell draws there, such as its
-   * header. Not while an element beside the screen in that parent, such as a staff notice, is drawn
-   * above the grid: the grid is then held under it. Nothing above the parent is covered. */
+   * header, or from where the grid rests where that is higher, as when the shell's box rises over
+   * the page's padding (`shell-edge.ts`). Not while an element beside the screen in that parent,
+   * such as a staff notice, is drawn above the grid: the grid is then held under it. Nothing above
+   * both is covered. */
   coversAbove?: boolean;
 }
 
@@ -399,7 +401,7 @@ export class KeyboardBand implements ReactiveController {
       innerHeight - top - bottom < COVER_HEIGHT &&
       !drawnAbove(this.host, box.top);
     const parentTop = this.host.parentElement?.getBoundingClientRect().top ?? 0;
-    grid.style.setProperty("--band-top", `${covers ? parentTop : box.top}px`);
+    grid.style.setProperty("--band-top", `${covers ? Math.min(parentTop, box.top) : box.top}px`);
     grid.toggleAttribute("data-keyboard-band", true);
     this.#held = grid;
   }
@@ -418,6 +420,18 @@ export class KeyboardBand implements ReactiveController {
 export function screenHeadHeight(grid: Element): number | undefined {
   const head = grid.querySelector(".screen-head");
   return head === null ? undefined : fixedHeight(grid, head);
+}
+
+/** {@link BandParts.head}'s `fixed` for the Counter: the ticket's bar and the total. The bar sticks
+ * inside the pane, where the row is placed a space above the pane's foot, so that space is taken
+ * from the rows' room too. */
+export function counterTicketHeadHeight(grid: Element): number | undefined {
+  const bar = grid.querySelector("till-basket")?.shadowRoot?.querySelector("wt-top-bar");
+  const total = grid.querySelector("[data-order-total]");
+  if (!bar) return undefined;
+  const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
+  const space = parseFloat(getComputedStyle(grid).getPropertyValue("--wt-space-2"));
+  return height(bar) + space + height(total);
 }
 
 /** The height `head` would have drawn above the pane in `grid`, where its block padding is the

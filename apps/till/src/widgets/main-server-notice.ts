@@ -3,6 +3,7 @@ import { MAIN_SILENT_MS, type ServerRouter } from "../api/server-router.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import { serverConnectionNotice } from "./server-connection-notice.js";
 import "./main-server-strip.js";
+import { PAGE_NOTICE } from "./page-notices.js";
 
 interface MainServerStrip {
   spareAnswering: boolean;
@@ -47,6 +48,7 @@ export function renderShellServerNotice(
 ) {
   if (strip !== undefined)
     return html`<till-main-server-strip
+      class=${controls.fullScreen ? nothing : PAGE_NOTICE}
       .panel=${controls.fullScreen}
       .modal=${controls.fullScreen}
       .switchBusy=${controls.switchBusy}

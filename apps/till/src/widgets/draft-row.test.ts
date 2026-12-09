@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
@@ -12,9 +12,18 @@ import {
   draftSelectLabel,
   draftSplitChevron,
 } from "./draft-row.js";
-import { cleanupWidgets, mountWidget, tokenColour, tokenLength } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+  tokenLength,
+} from "./test-helpers.js";
 import { burgerLine } from "../../test/sent-row-fixtures.js";
 import { render } from "lit";
+import { applyTokens } from "@waitron/ui";
+import { PHONE_SENT_QUANTITY_START } from "./row-text.js";
 
 const product = (id: string, name: string, over: Partial<TillProduct> = {}): TillProduct => ({
   id,
@@ -441,6 +450,62 @@ describe("a new dish's compact row", () => {
     ["the Counter's basket", false],
     ["a Counter round's basket", true],
   ])(
+    "starts every row's quantity or name at the start a phone's Counter gives it, closed, opened, menu ended and boxed, in %s",
+    async (_case, round) => {
+      const ended = { menuId: "lunch", periodName: "Lunch" };
+      const { el, store } = await rows(
+        [
+          { product: steak, quantity: "2", workingOrderLineId: "plain" },
+          { product: hake, quantity: "1", setMenuId: "daily", workingOrderLineId: "menu" },
+          { product: steak, quantity: "2", endedPeriod: ended, workingOrderLineId: "ended" },
+        ],
+        {
+          counterTicket: true,
+          counterRound: round,
+          storedLines: {
+            orderId: "draft",
+            revision: 0,
+            lines: [{ ...burgerLine("menu", 2), name: "Hake", productId: "hake" }],
+          },
+        },
+      );
+      // The phone page's padding, which reads the tokens from the document as the till's page does.
+      applyTokens(document.documentElement);
+      onTestFinished(() => document.documentElement.removeAttribute("data-wt-theme-root"));
+      onTestFinished(resetPage);
+      await pageAt(390, 844);
+      el.style.width = "390px";
+      el.style.setProperty("--till-counter-row-start", PHONE_SENT_QUANTITY_START.cssText);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const expected = tokenLength(el.shadowRoot!, PHONE_SENT_QUANTITY_START.cssText);
+      expect(expected).toBe(52);
+      const entry = (selector: string) =>
+        el.shadowRoot!.querySelector<HTMLElement>(`.order-lines > .entry${selector}`)!;
+      const left = (row: HTMLElement) =>
+        row.querySelector(".row-qty, .product-name")!.getBoundingClientRect().left -
+        el.getBoundingClientRect().left;
+      const all = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
+      expect(all.map((row) => row.classList.contains("period-ended-entry"))).toContain(true);
+      expect(all.map(left)).toEqual([expected, expected, expected]);
+      for (const opened of [0, 2]) {
+        el.openedLine = store.lines[opened]!;
+        await el.updateComplete;
+        const row = entry("[data-open]");
+        expect(row.classList.contains("period-ended-entry"), `row ${opened}`).toBe(opened === 2);
+        expect(left(row), `row ${opened} opened`).toBe(expected);
+      }
+      el.openedLine = undefined;
+      el.cancellingLineId = "menu";
+      await el.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(Math.abs(left(entry("[data-cancelling]")) - expected)).toBeLessThanOrEqual(0.5);
+    },
+  );
+
+  it.each([
+    ["the Counter's basket", false],
+    ["a Counter round's basket", true],
+  ])(
     "boxes the row the Cancel sheet is open for 8 px in from both its edges, a menu ended or not, its name and controls inside the border, in %s",
     async (_case, round) => {
       const ended = { menuId: "lunch", periodName: "Lunch" };
@@ -749,6 +814,59 @@ describe("a new dish's compact row", () => {
       );
     }
   });
+
+  it.each([
+    ["a table's order", {}],
+    ["the Counter's basket", { counterTicket: true }],
+    ["a Counter round's basket", { counterTicket: true, counterRound: true }],
+  ])(
+    "ends an opened row's price where it ended closed, with or without the split control, in %s",
+    async (_case, props) => {
+      document.adoptedStyleSheets = [
+        ...document.adoptedStyleSheets,
+        draftRowSlotStyles.styleSheet!,
+      ];
+      onTestFinished(() => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+          (sheet) => sheet !== draftRowSlotStyles.styleSheet,
+        );
+      });
+      const { el, store } = await rows(
+        [
+          { product: steak, quantity: "2", workingOrderLineId: "split" },
+          { product: product("cola", "Cola"), quantity: "1", workingOrderLineId: "single" },
+        ],
+        props,
+      );
+      const end = document.createElement("button");
+      end.slot = "end-0";
+      end.className = "draft-row-split";
+      render(draftSplitChevron(), end);
+      el.append(end);
+      const priceEnds = () =>
+        [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")].map(
+          (row) => row.querySelector(".row-price")!.getBoundingClientRect().right,
+        );
+      for (const width of [390, 700, 1024]) {
+        el.openedLine = undefined;
+        el.style.width = `${width}px`;
+        await el.updateComplete;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const closed = priceEnds();
+        expect(closed, `${width} px closed`).toHaveLength(2);
+        for (const [index, name] of ["with the split control", "without it"].entries()) {
+          el.openedLine = store.lines[index]!;
+          await el.updateComplete;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const opened = priceEnds()[index]!;
+          expect(
+            Math.abs(opened - closed[index]!),
+            `${width} px, ${name}: opened ${opened}, closed ${closed[index]}`,
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    },
+  );
 
   it("keeps a one-word name on one line in the order panel beside the menu at 800×1280", async () => {
     const { el } = await rows([

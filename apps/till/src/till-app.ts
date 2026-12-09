@@ -77,16 +77,13 @@ import {
   rememberFloorZone,
 } from "./state/floor-plan-memory.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "./state/first-read.js";
-import { firstFloorRead, firstReadNoticeStyles } from "./widgets/first-read-notice.js";
+import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { FloorRead } from "./state/floor-read.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
 import { mainServerStripFor, renderShellServerNotice } from "./widgets/main-server-notice.js";
-import {
-  serverConnectionNotice,
-  serverConnectionNoticeStyles,
-} from "./widgets/server-connection-notice.js";
+import { serverConnectionNotice } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
@@ -112,7 +109,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   navigationGuardFor,
-  baseStyles,
   ThemeChoiceController,
   applyThemePick,
   THEME_SELECTED_EVENT,
@@ -220,7 +216,7 @@ import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
-import { tillAppStyles } from "./till-app-styles.js";
+import { tillAppSheets } from "./till-app-styles.js";
 import type { FindBillCloseDetail, FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import {
   CopiedBillQuestion,
@@ -276,6 +272,13 @@ import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-banner.js";
+import {
+  errorNotice,
+  makeNowNotice,
+  menuChangedNotice,
+  pendingZonesNotice,
+  updateBanner,
+} from "./widgets/page-notices.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
 import type { HoldReloadDetail } from "./screens/till-station-screen.js";
@@ -439,7 +442,6 @@ import {
   restoreFloorZoneFocus,
   restoreTillMoreFocus,
 } from "./widgets/floor-bar.js";
-import { floorToastStyles } from "./widgets/floor-bar-styles.js";
 import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.js";
 import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
 import "./widgets/find-bill-dialog.js";
@@ -673,13 +675,7 @@ export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
  */
 @customElement("till-app")
 export class TillApp extends LitElement {
-  static override styles = [
-    serverConnectionNoticeStyles,
-    firstReadNoticeStyles,
-    floorToastStyles,
-    baseStyles,
-    tillAppStyles,
-  ];
+  static override styles = tillAppSheets;
 
   @property({ attribute: false }) api: TillApi = new TillApi();
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
@@ -6867,15 +6863,15 @@ export class TillApp extends LitElement {
     const pending = this.#pendingDeviceZoneSelection;
     const inTheWay = pending ? this.#hidesOrderZone(pending) : undefined;
     if (inTheWay === undefined) return nothing;
-    return html`<p role="status" data-device-zones-pending>
-      ${t(
+    return pendingZonesNotice(
+      t(
         inTheWay === "counter"
           ? "device_zones.order_in_zone"
           : this.#tableZoneOnProfile(pending!.zones)
             ? "device_zones.table_order_pending"
             : "device_zones.table_zone_removed",
-      )}
-    </p>`;
+      ),
+    );
   }
 
   #tableZoneOnProfile(zones: DeviceZoneSelection["zones"]): boolean {
@@ -14576,7 +14572,7 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
-      return html`<p class="error" role="alert">${said}</p>`;
+      return errorNotice(said);
     };
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];
@@ -14867,12 +14863,7 @@ export class TillApp extends LitElement {
       >
         ${
           this.updateAvailable && this.#boxServesTill()
-            ? html`<wt-banner
-                data-test="update-bar"
-                message=${t("update.message")}
-                action-label=${t("update.reload")}
-                @wt-banner-action=${() => this.#onReloadPressed()}
-              ></wt-banner>`
+            ? updateBanner(() => this.#onReloadPressed())
             : nothing
         }
         ${
@@ -14935,10 +14926,7 @@ export class TillApp extends LitElement {
           close-label=${t("table.submitted_close")}
           @wt-close=${() => (this.submittedNotice = null)}
         ></wt-toast>
-        <till-make-now
-          .items=${this.#makeNow.items}
-          @dismiss=${this.#makeNow.dismiss}
-        ></till-make-now>
+        ${makeNowNotice(this.#makeNow.items, this.#makeNow.dismiss)}
         <wt-toast
           class="equipment-toast"
           data-drawer-key-toast
@@ -15121,15 +15109,7 @@ export class TillApp extends LitElement {
         })}
         ${
           this.#inShell() && this.basketStale && this.basketRefresh === undefined
-            ? html`<div class="refresh-notice" data-active>
-                <p class="refresh-message" role="status">${t("basket_refresh.pending")}</p>
-                <wt-button
-                  variant="secondary"
-                  data-menu-review
-                  @click=${() => void this.#menuOffers.refreshBasket()}
-                  >${t("basket_refresh.review")}</wt-button
-                >
-              </div>`
+            ? menuChangedNotice(() => void this.#menuOffers.refreshBasket())
             : nothing
         }
         <till-problem-report

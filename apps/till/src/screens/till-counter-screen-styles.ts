@@ -2,11 +2,19 @@ import { css, unsafeCSS } from "lit";
 import { baseStyles, floorChipStyles, menuTileStyles } from "@waitron/ui";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { tableMenuSheetStyles } from "./table-menu-sheet.js";
-import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared } from "./order-column-styles.js";
 import { receiptStatusStyles } from "../widgets/service-period.js";
+import {
+  ORDER_END,
+  PHONE_ORDER_END,
+  PHONE_SENT_QUANTITY_START,
+  SENT_QUANTITY_START,
+  WIDE_ORDER_INLINE,
+  WIDE_SENT_QUANTITY_START,
+} from "../widgets/row-text.js";
 
 export const counterScreenStyles = [
   baseStyles,
@@ -150,11 +158,11 @@ export const counterScreenStyles = [
       padding: 0;
     }
     :host([wide]) .sale-grid {
-      margin-inline-end: calc(-1 * var(--wt-screen-edge, 0px));
+      margin-inline: calc(-1 * var(--wt-screen-edge, 0px));
     }
     :host([wide]) .menu-cell {
       background: var(--wt-color-surface);
-      padding-inline: var(--wt-space-4);
+      padding-inline: calc(var(--wt-screen-edge, 0px) + var(--wt-space-4)) var(--wt-space-4);
     }
     /* What the held grid covers must not show through the menu. */
     :host([wide]) .sale-grid[data-keyboard-band] {
@@ -179,6 +187,25 @@ export const counterScreenStyles = [
 
     :host(:not([wide])) .body.grid-body {
       padding-inline: 0;
+    }
+    :host([data-live-ticket]:not([wide])) .body.grid-body {
+      padding-block: 0;
+    }
+    /* The Counter starts its rows' quantity where the table screen starts a sent row's, and ends
+       its ⋮ where the table screen ends its bill's. */
+    till-basket {
+      --till-counter-row-start: ${WIDE_SENT_QUANTITY_START};
+      --till-counter-bar-end: ${WIDE_ORDER_INLINE};
+    }
+    :host(:not([wide])) till-basket {
+      --till-counter-row-start: ${SENT_QUANTITY_START};
+      --till-counter-bar-end: ${ORDER_END};
+    }
+    @media ${unsafeCSS(PHONE_WIDTH)} {
+      :host(:not([wide])) till-basket {
+        --till-counter-row-start: ${PHONE_SENT_QUANTITY_START};
+        --till-counter-bar-end: ${PHONE_ORDER_END};
+      }
     }
     :host(:not([wide])) .sale-grid {
       display: flex;

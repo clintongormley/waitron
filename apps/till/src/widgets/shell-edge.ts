@@ -3,7 +3,8 @@ import { css } from "lit";
 /** The table order's foot runs to the window's sides and bottom, so the shell's box holding the
  * screen does too, and the screen pads itself back by --wt-screen-edge. A sticky box stops at its
  * scroller's padding, so that box has none. A drill screen with its own top bar (`drillEdge`) gets
- * the same box, so its bar reaches the window's top and sides. */
+ * the same box, so its bar reaches the window's top and sides. The Counter's live ticket
+ * (`markCounterRise`) rises over the page's top padding the same way. */
 export const shellEdgeStyles = css`
   /* The overlay reaches the page edges while its content stays inside the page padding. */
   .drill {
@@ -25,7 +26,8 @@ export const shellEdgeStyles = css`
     }
   }
 
-  :host([data-order-edge]:not([data-order-edge="counter"])) .shell {
+  :host([data-order-edge]:not([data-order-edge="counter"])) .shell,
+  :host([data-counter-rises]) .shell {
     margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }
 
@@ -84,6 +86,19 @@ export function markOrderEdge(
           : null;
   if (edge === null) shell.removeAttribute("data-order-edge");
   else shell.setAttribute("data-order-edge", edge);
+}
+
+/** Sets the shell's `data-counter-rises` while it rises over the page's top padding as the table
+ * order's does: with no header or drill of its own, over the Counter's live ticket. The Counter's
+ * after-sale receipt and its queue keep the page's padding. */
+export function markCounterRise(shell: HTMLElement): void {
+  const root = shell.shadowRoot;
+  shell.toggleAttribute(
+    "data-counter-rises",
+    shell.querySelector(":scope > till-counter-screen[data-live-ticket]") !== null &&
+      root?.querySelector(".shell > .head") === null &&
+      root.querySelector(".drill[hidden]") !== null,
+  );
 }
 
 /** True when the shell's edge mark is set for anything but the Counter; the shell then draws no

@@ -16,6 +16,9 @@ words, type them. Then choose how much, and the button says what comes off. On a
 dish with no extras, a reason that allows only Free, and asks for no words, applies as soon as you
 tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
+On a parked **Counter** order, tap a dish to open its row, press **More** (⋮) at the end of its row
+and choose **Discount…**.
+
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
 set menu's shows under the set menu in **Bill**, and a dish's Free, 10% or 2.00 off shows under the
 dish. Free or a percentage off a dish also covers extras added to it later. An extra's Free or

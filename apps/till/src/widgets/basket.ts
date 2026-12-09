@@ -17,7 +17,7 @@ import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
-import type { ProductAllergens } from "@waitron/shared";
+import type { DietaryLabel, ProductAllergens } from "@waitron/shared";
 import { ContentLanguageController, Gestures, preventTouchContextMenu } from "@waitron/ui";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -47,9 +47,10 @@ import {
   basketBillAdjust,
   basketExtraActions,
   basketLineActions,
+  basketSavedRowMore,
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
-import type { Station, TabLine } from "../api/kitchen-api.js";
+import type { LineNutrition, Station, TabLine } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 
@@ -485,6 +486,14 @@ export class TillBasket extends LitElement {
   /** An addition made while `revealAdded` is off counts as seen, so turning it on later (a phone
    * switching to Order) leaves the list at its top rather than scrolling to that dish. */
   override updated(): void {
+    // Drawn with its row, an opened dish's ⋮ can find that row only once both are on the page.
+    if (this.openedLine !== undefined) {
+      const more =
+        this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+          "[data-unsent-more]",
+        );
+      if (more) more.clear = more.closest(".entry");
+    }
     const store = this.store;
     if (
       this.#revealedAddition?.store === store &&
@@ -518,6 +527,8 @@ export class TillBasket extends LitElement {
 
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
+  /** What an opened dish's ⋮ sheet stays above on a wide till. */
+  @property({ attribute: false }) readSheetFloor?: () => Element | null;
 
   readonly placeOrderPanels = () => {
     const insets = this.readOrderSheetInsets?.();
@@ -552,6 +563,23 @@ export class TillBasket extends LitElement {
           store.kitchenNote = detail.note;
       }}
     ></till-order-kitchen-note>`;
+  }
+
+  #savedRowMore(line: OrderLine, index: number, listed: TabLine, listing: StoredLines) {
+    return basketSavedRowMore(
+      this,
+      this.#lineName(line),
+      (id) => (id === undefined ? undefined : this.#listedById.get(id)),
+      line,
+      index,
+      listed,
+      (extra) => this.#listedExtra(listed, extra),
+      listing,
+      this.discounts?.discounts ?? [],
+      draftLinePrice(line, this.placedPrice),
+      this.readSheetFloor?.() ?? null,
+      { dish: this.#unsentNutrition(line), extra: (extra) => this.#extraOwnNutrition(line, extra) },
+    );
   }
 
   override render() {
@@ -675,9 +703,9 @@ export class TillBasket extends LitElement {
                       compactSent,
                       [...discountIds.unclaimed, ...discountIds.extras.flat()],
                     ),
-              below:
-                adjustable !== null && listed !== undefined
-                  ? this.#lineActions(line, index, listed, false, adjustable)
+              openedEnd:
+                adjustable !== null && listed !== undefined && this.openedLine === line
+                  ? this.#savedRowMore(line, index, listed, adjustable)
                   : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
@@ -813,13 +841,7 @@ export class TillBasket extends LitElement {
               .recordedWhenSent=${recordedLine !== undefined}
               .nutrition=${
                 recordedLine === undefined
-                  ? {
-                      allergens: this.modifierLine.product.allergens,
-                      dietaryDeclarations: nutritionDietLabels(
-                        asServedDiet(this.modifierLine),
-                        this.modifierLine.product.dietaryDeclarations,
-                      ),
-                    }
+                  ? this.#unsentNutrition(this.modifierLine)
                   : (recordedLine.nutrition ?? null)
               }
               .extraAllergens=${(pick: SelectedExtra) =>
@@ -962,11 +984,20 @@ export class TillBasket extends LitElement {
         recorded.nutrition?.allergens,
         nutritionDietLabels(undefined, recorded.nutrition?.dietaryDeclarations),
       );
+    const own = this.#unsentNutrition(line);
+    return nutritionIcons(own.allergens, own.dietaryDeclarations);
+  }
+
+  /** A dish not yet sent: its own allergens and diet, as the menu declares them. */
+  #unsentNutrition(line: OrderLine): LineNutrition & { dietaryDeclarations: DietaryLabel[] } {
     const served = asServedAllergens(line);
-    return nutritionIcons(
-      served.pending ? null : served.allergens,
-      nutritionDietLabels(asServedDiet(line), line.product.dietaryDeclarations),
-    );
+    return {
+      allergens: served.pending ? null : served.allergens,
+      dietaryDeclarations: nutritionDietLabels(
+        asServedDiet(line),
+        line.product.dietaryDeclarations,
+      ),
+    };
   }
 }
 

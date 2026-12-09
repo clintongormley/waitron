@@ -1,10 +1,10 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
-import { afterAll, afterEach, beforeAll, expect, it, describe } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, describe, onTestFinished } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
+import { applyTokens, currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import type { Station } from "../api/kitchen-api.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import {
@@ -18,11 +18,13 @@ import {
   resetPage,
   servedMenus,
   shownLines,
+  staffNoticeIn,
   textRects,
   expectNoA11yViolations,
 } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 import "../widgets/till-shell.js";
+import "../widgets/notice-strip.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -785,6 +787,62 @@ it("keeps the ticket usable when a till narrows to a phone's width while open", 
   await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   await expect.poll(() => box(el, "till-menu-browser").width).toBe(0);
   expect(await placement(el)).toEqual(allWhole);
+});
+
+it.each([390, 1280])(
+  "draws the ticket's top bar at the screen body's top and the order foot at its bottom at %i px",
+  async (width) => {
+    const el = await mountCounter(width, 844, "2");
+    expect(el.hasAttribute("wide")).toBe(width === 1280);
+    const body = inShadow(el, ".body.grid-body").getBoundingClientRect();
+    const bar = inShadow(el.shadowRoot!.querySelector("till-basket"), "wt-top-bar");
+    const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+    const foot = inShadow(tender, "[data-counter-order-foot]").getBoundingClientRect();
+    expect(bar.getBoundingClientRect().top).toBe(body.top);
+    expect(foot.bottom).toBe(body.bottom);
+  },
+);
+
+it("draws a Counter ticket in the till at 390 px with its top bar on the page's top edge and its foot on the bottom bar", async () => {
+  // The page's padding reads the tokens from the document, as the till's own page does.
+  applyTokens(document.documentElement);
+  onTestFinished(() => document.documentElement.removeAttribute("data-wt-theme-root"));
+  const screen = (await mountCounter(390, 844, "2")) as TillCounterScreen;
+  await inTillShell(screen);
+  const basket = screen.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  // Nothing sits above the shell here, so the top bar meets the page's top edge, over its padding.
+  expect(parseFloat(getComputedStyle(document.body).paddingTop)).toBeGreaterThan(0);
+  const bar = inShadow(basket, "wt-top-bar").getBoundingClientRect();
+  expect(bar.top).toBe(0);
+  const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
+  const foot = inShadow(tender, "[data-counter-order-foot]").getBoundingClientRect();
+  expect(foot.bottom).toBe(inShadow(screen, ".body.grid-body").getBoundingClientRect().bottom);
+  const bottomBar = inShadow(document.querySelector("till-shell"), ".floor-controls");
+  expect(foot.bottom).toBe(bottomBar.getBoundingClientRect().top);
+  expect(
+    bottomBar.getBoundingClientRect().bottom,
+    "the bottom bar where the page's padding ends",
+  ).toBe(innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom));
+  for (let i = 0; i < 20; i++)
+    screen.store.addProduct(product(`more-${i}`, `Dish ${i}`, "1.00"), "1");
+  await basket.updateComplete;
+  const cell = inShadow(screen, ".basket-cell");
+  expect(cell.hasAttribute("data-head-scrolls")).toBe(false);
+  cell.scrollTop = 300;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(cell.scrollTop).toBeGreaterThan(0);
+  expect(inShadow(basket, "wt-top-bar").getBoundingClientRect().top, "scrolled").toBe(0);
+
+  const notice = await staffNoticeIn(document.querySelector("till-shell")!);
+  await screen.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const noticeBox = notice.getBoundingClientRect();
+  expect(noticeBox.height, "the notice drawn").toBeGreaterThan(0);
+  expect(noticeBox.bottom, "the notice above the top bar").toBeLessThanOrEqual(
+    inShadow(basket, "wt-top-bar").getBoundingClientRect().top,
+  );
+  expect(noticeBox.top, "the notice at the page's top edge").toBe(0);
 });
 
 it.each([390, 720, 1024, 1280, 1920])(

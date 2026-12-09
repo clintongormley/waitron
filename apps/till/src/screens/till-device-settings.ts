@@ -8,6 +8,7 @@ import { t } from "../i18n/t.js";
 import { DRAFT_REFUSALS, type DraftSync } from "../state/draft-sync.js";
 import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
+import { PAGE_NOTICE } from "../widgets/page-notices.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
@@ -22,7 +23,7 @@ function zoneRetryButton(retry: () => void, loading = false): TemplateResult {
 }
 
 export function zoneReadNotice(message: string, retry: (() => void) | undefined, loading: boolean) {
-  return html`<div class="zone-recovery-actions">
+  return html`<div class="zone-recovery-actions ${PAGE_NOTICE}">
     <p role="status">${message}</p>
     ${retry === undefined ? nothing : zoneRetryButton(retry, loading)}
   </div>`;

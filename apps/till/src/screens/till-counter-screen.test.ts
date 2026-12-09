@@ -599,10 +599,13 @@ describe("the Counter's menu cover", () => {
       ),
       service,
     });
-    // The app fits inside the page’s 24 px padding at both ends of this 800 px viewport.
-    const { shell, notice } = await inTillShell(el, "", { height: 752 });
+    // As the app's page holds the shell: in the page's flow, inside its 24 px padding at both ends
+    // of this 800 px viewport, clipping nothing the shell raises over that padding.
+    const { shell, notice, host } = await inTillShell(el, "", { height: 752 });
+    Object.assign(host.style, { position: "static", overflowY: "visible" });
     const trigger = zoneTrigger(shell);
     await el.updateComplete;
+    expect(hitAt(notice), "the notice, before the panel opens").toBe(notice);
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;

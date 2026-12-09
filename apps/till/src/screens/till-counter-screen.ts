@@ -43,7 +43,7 @@ import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
-import { KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
+import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import "../widgets/total.js";
@@ -106,18 +106,7 @@ export class TillCounterScreen extends LitElement {
       menu: ".menu-cell",
       pane: ".basket-cell",
       foot: ".payment-cell",
-      // The head is the ticket's bar and the total. The bar sticks inside the pane, where the row
-      // is placed a space above the pane's foot, so that space is taken from the rows' room too.
-      head: {
-        fixed: (grid) => {
-          const bar = grid.querySelector("till-basket")?.shadowRoot?.querySelector("wt-top-bar");
-          const total = grid.querySelector("[data-order-total]");
-          if (!bar) return undefined;
-          const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
-          const space = parseFloat(getComputedStyle(grid).getPropertyValue("--wt-space-2"));
-          return height(bar) + space + height(total);
-        },
-      },
+      head: { fixed: counterTicketHeadHeight },
       lastDish: (store) => lastAddedRow(newRows(this.renderRoot, "till-basket"), store),
       coversAbove: true,
     });
@@ -361,6 +350,11 @@ export class TillCounterScreen extends LitElement {
       if (this.customItemOpen) this.#closeCustomItem();
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
     }
+    const live = !this.paidPane && !this.#showsQueue();
+    if (live !== this.hasAttribute("data-live-ticket")) {
+      this.toggleAttribute("data-live-ticket", live);
+      this.dispatchEvent(new Event("counter-ticket-change", { bubbles: true }));
+    }
   }
 
   get orderPaneInset(): number {
@@ -370,6 +364,7 @@ export class TillCounterScreen extends LitElement {
     return orderSheetInsets(this.#orderPane());
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
+  readonly #paymentCell = () => this.renderRoot.querySelector(".payment-cell");
   #placeOrderPanels(): void {
     placeOrderPanels(this.renderRoot, this.#readOrderSheetInsets);
   }
@@ -837,6 +832,7 @@ export class TillCounterScreen extends LitElement {
             }
             .store=${this.store}
             .readOrderSheetInsets=${this.#readOrderSheetInsets}
+            .readSheetFloor=${this.#paymentCell}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
@@ -958,8 +954,8 @@ export class TillCounterScreen extends LitElement {
   readonly #backToCounter = () =>
     this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
 
-  override render() {
-    if (
+  #showsQueue(): boolean {
+    return (
       !this.paidPane &&
       this.counterFloor &&
       !this.floorBasket &&
@@ -967,7 +963,11 @@ export class TillCounterScreen extends LitElement {
       this.stage === "order" &&
       !this.store.persisted &&
       this.store.lineCount === 0
-    ) {
+    );
+  }
+
+  override render() {
+    if (this.#showsQueue()) {
       return counterFloorView(this, () => {
         this.floorBasket = true;
       });

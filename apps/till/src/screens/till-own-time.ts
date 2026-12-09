@@ -14,6 +14,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { NO_BOX_ANSWERING, type ServerRouter } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
+import { clockRefusalNotice, clockedOutNotice } from "../widgets/page-notices.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { AttendanceController, type AttendanceSnapshot } from "../state/attendance.js";
 import {
@@ -881,8 +882,8 @@ export class TillOwnTime {
 
   renderStatus() {
     return html`
-      ${this.clockedOut ? html`<p class="refresh-message" role="status" data-clocked-out>${t("clock.recorded_out")} · ${t("clock.logout_failed")}</p>` : nothing}
-      ${this.#clockAccessLost && clockMessage(this.clockSnapshot) ? html`<p class="refresh-message" role="status" data-clock-refusal>${clockMessage(this.clockSnapshot)}</p>` : nothing}
+      ${this.clockedOut ? clockedOutNotice(`${t("clock.recorded_out")} · ${t("clock.logout_failed")}`) : nothing}
+      ${this.#clockAccessLost && clockMessage(this.clockSnapshot) ? clockRefusalNotice(clockMessage(this.clockSnapshot)) : nothing}
     `;
   }
 }

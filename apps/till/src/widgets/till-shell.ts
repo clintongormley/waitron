@@ -44,7 +44,7 @@ import {
   type ShellMenus,
 } from "./till-shell-menus.js";
 import { tillShellStyles } from "./till-shell-styles.js";
-import { edgeHidesHeader, markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
+import { edgeHidesHeader, markCounterRise, markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
@@ -254,6 +254,7 @@ export class TillShell extends LitElement {
   override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.#observe();
+    markCounterRise(this);
     void this.#measureCounterLogo();
     if (changed.has("barTables")) {
       void this.#revealSelectedTable();
@@ -478,7 +479,12 @@ export class TillShell extends LitElement {
         ${!this.#barless() ? transferStatus(this) : nothing}
         ${this.#barless() ? nothing : html`<slot name="notices"></slot>`}
         <div class="region" ?data-bar-below=${bottomFloor || counterFooter || fallbackFooter}>
-          <main class="body" ?inert=${hasDrill} @floor-footer-update=${() => this.requestUpdate()}>
+          <main
+            class="body"
+            ?inert=${hasDrill}
+            @floor-footer-update=${() => this.requestUpdate()}
+            @counter-ticket-change=${() => this.requestUpdate()}
+          >
             <slot @slotchange=${() => this.requestUpdate()}></slot>
           </main>
           <div class="drill" ?hidden=${!hasDrill}>

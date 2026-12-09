@@ -1,10 +1,16 @@
 import { css, unsafeCSS } from "lit";
+import { baseStyles } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
-import { floatingPanelShadow } from "./widgets/server-connection-notice.js";
+import {
+  floatingPanelShadow,
+  serverConnectionNoticeStyles,
+} from "./widgets/server-connection-notice.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 import { COUNTER_LIST_WIDTH } from "./screens/till-counter-floor.js";
+import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
+import { floorToastStyles } from "./widgets/floor-bar-styles.js";
 
 const COUNTER_PANEL =
   'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])';
@@ -127,18 +133,23 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
-  /* The shell whose box reaches the window's edges (an open order or a drill screen with its own
-     top bar) rises by the page's padding (shell-edge.ts), so the last notice above it leaves that
-     much more room below itself. */
-  :is(.error, .refresh-notice[data-active]):not(:has(~ .error, ~ .refresh-notice[data-active])):has(
-      ~ till-shell[data-order-edge]:not([data-order-edge="counter"])
+  /* A shell that rises by the page's padding (shell-edge.ts: under a table order, a drill screen
+     with its own top bar, or the Counter's live ticket) takes that padding back from below the last
+     page notice above it, which leaves --till-notice-room (--wt-space-3 unless the notice sets it)
+     plus the padding there; not when the mode strip comes after that notice. */
+  .page-notice:not(:has(~ :is(.page-notice, .mode-indicator))):has(
+      ~ :is(
+        till-shell[data-order-edge]:not([data-order-edge="counter"]),
+        till-shell[data-counter-rises]
+      )
     ) {
-    margin-block-end: calc(var(--wt-space-3) + var(--wt-page-padding, 0px));
+    margin-block-end: calc(
+      var(--till-notice-room, var(--wt-space-3)) + var(--wt-page-padding, 0px)
+    );
   }
 
-  /* The shell whose box reaches the window's edges (an open order or a drill screen with its own
-     top bar) rises by the page's padding (shell-edge.ts), so the strip leaves that much room below
-     itself; first on the page, it moves into the padding above instead. */
+  /* The strip leaves the page's padding below itself, which a rising shell (as above) takes back to
+     meet it; first on the page, it moves into the padding above instead. */
   .mode-indicator {
     margin: 0 calc(-1 * var(--wt-page-padding, 0px)) var(--wt-page-padding, 0px);
     padding: var(--wt-space-1) var(--wt-space-3);
@@ -161,3 +172,12 @@ export const tillAppStyles = css`
     inline-size: 100%;
   }
 `;
+
+/** Every style sheet the till app's own shadow root adopts, in order. */
+export const tillAppSheets = [
+  serverConnectionNoticeStyles,
+  firstReadNoticeStyles,
+  floorToastStyles,
+  baseStyles,
+  tillAppStyles,
+];

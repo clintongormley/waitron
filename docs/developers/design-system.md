@@ -2290,6 +2290,8 @@ passwords, PINs, pairing codes and unsaved form contents out of the URL.
 On the till's opened held or served group, More's tap area is 44 px wide and 24 px tall (WCAG
 2.2's 2.5.8 minimum), a stated exception to `--wt-tap-min` (watcher, 2026-11-29 19:41). Pinned by
 the cases in `apps/till/src/widgets/sent-row-unfold.test.ts` that call `expectStateRowTaps`.
+More's sheet, like a dish not yet sent's, opens with focus on the sheet itself, named for the
+dish, so a control in the dish's facts never takes the first focus.
 
 A screen whose order area runs wider than the rows sets `--sent-row-bleed` on `till-sent-orders`,
 and `--draft-row-bleed` on the new dishes' `till-basket` and their course heading. `rowLineBleed`
@@ -2302,6 +2304,24 @@ on the Counter, the rows draw within their own box. The table order sets them in
 start. In forced colours a border image keeps its own colours, so every stylesheet that uses
 `rowLineBleed`, and the course heading's band, turns it off in a `@media (forced-colors: active)`
 block, and the row draws within its own box.
+
+### A dish not yet sent (till)
+
+`unsentRowMore` (`apps/till/src/widgets/unsent-row-more.ts`) is app-owned, not a `wt-*` primitive.
+It takes the dish (`row`: name, note, nutrition, unit and extras), its bill line (`line`), each
+extra's bill line (`extraLine`), `quantity`, the formatted `price`, `choices`, and the `floor` its
+sheet stays above on a wide till (the Counter's Pay). It draws nothing
+when `choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is
+titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
+The sheet's top is `dishFacts` from `sent-dish-sheet.ts`, the sent dish sheet's own, given no group
+or station, so it has no caption. A choice is Discount… only:
+on the dish, or on an extra named beside the word; its `act` runs when tapped and the sheet closes.
+It sends no event of its own. Its holder adds `actionChoiceStyles`, then `dishSheetStyles`, and
+sets its `clear` to the dish's row once both are drawn, so a wide sheet opens beside the row. The
+Counter's opened parked row draws it through `draftRow`'s `openedEnd`, in the row's end column on
+its controls line: its trigger ends on the box's border with its focus ring inside, as an opened sent row's More alone does.
+It gives `row` and `extraLine` the allergens and diet the opened row shows, the menu's for a dish
+not yet sent, never the bill listing's, which leaves an unreviewed dish out.
 
 ### The dish picker
 

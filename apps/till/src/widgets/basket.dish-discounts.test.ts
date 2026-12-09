@@ -4,7 +4,7 @@ import { type OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openUnsentMore } from "./test-helpers.js";
 import { burgerLine } from "../../test/sent-row-fixtures.js";
 import "./basket.js";
 import type { StoredLines, TillBasket } from "./basket.js";
@@ -237,6 +237,24 @@ it.each([
   },
 );
 
+it("keeps a dish discount's Remove under a closed saved row of the Counter's basket, which offers no Discount…", async () => {
+  const { el, rows } = await basketWith(
+    [onLine("d-burger", "burger-2")],
+    {},
+    {
+      props: { counterTicket: true, compactRows: true },
+      lines: unsent,
+    },
+  );
+  const row = el.shadowRoot!.querySelector<HTMLElement>(".order-lines > .draft-row")!;
+  expect(row.hasAttribute("data-open")).toBe(false);
+  expect(row.querySelector("[data-comp-line]")).toBeNull();
+  expect(rows.map((each) => [label(each), each.closest(".draft-row") === row])).toEqual([
+    ["Discount €2.00", true],
+  ]);
+  expect(rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")).not.toBeNull();
+});
+
 const partlyCancelled: StoredLines = {
   ...stored,
   lines: listed.map((line) =>
@@ -288,12 +306,23 @@ it.each([
   },
 );
 
+/** A parked Counter row offers its Discount… only once opened, in its ⋮, which this opens where
+ * it is drawn. */
+async function openOnlyRow(el: TillBasket) {
+  el.openedLine = el.store.lines[0];
+  await el.updateComplete;
+  const row = el.shadowRoot!.querySelector(".order-lines > .draft-row[data-open]");
+  expect(row).not.toBeNull();
+  if (row!.querySelector("[data-unsent-more]") !== null) await openUnsentMore(row!);
+}
+
 it("offers no Discount… on a Counter row its own discounts make free, and still offers it on a row only part free", async () => {
   const props = { counterTicket: true, compactRows: true };
   const comp = (id: string, lineId: string, takes: string) =>
     onLine(id, lineId, { action: "comp", amount: null, lines: [{ lineId, takes }], takes });
   const offered = async (discounts: PendingDiscountView[]) => {
     const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
+    await openOnlyRow(el);
     expect(el.shadowRoot!.querySelectorAll(".order-lines > .draft-row")).toHaveLength(1);
     return el.shadowRoot!.querySelectorAll("[data-comp-line]").length;
   };
@@ -319,6 +348,7 @@ it("offers no Counter row's extra its own discounts make free on every portion i
     });
   const offered = async (discounts: PendingDiscountView[]) => {
     const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
+    await openOnlyRow(el);
     const root = el.shadowRoot!;
     const heard: AdjustDetail[] = [];
     el.addEventListener("adjust", (event) =>

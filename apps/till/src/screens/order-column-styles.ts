@@ -1,4 +1,5 @@
 import { css, unsafeCSS } from "lit";
+import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
 /** `--order-column-width`, 420 px (400 upright), for the boxes `column` names. */
 export function orderColumnWidth(column: string) {
@@ -114,7 +115,7 @@ export const orderColumnStyles = css`
     grid-row: 2;
     display: grid;
     gap: var(--wt-space-2);
-    padding: calc(var(--wt-space-1) * 1.5) var(--wt-space-3) var(--wt-space-2);
+    padding: calc(var(--wt-space-1) * 1.5) ${WIDE_ORDER_INLINE} var(--wt-space-2);
     border-block-end: 1px solid var(--wt-color-border);
   }
 
@@ -133,7 +134,7 @@ export const orderColumnStyles = css`
 
   /* A kitchen printing problem is a band across the whole column. */
   .columns .screen-head > .print-problem {
-    margin-inline: calc(-1 * var(--wt-space-3));
+    margin-inline: calc(-1 * ${WIDE_ORDER_INLINE});
   }
 
   /* Last in the head, it sits on the head's own line. */
@@ -159,7 +160,7 @@ export const orderColumnStyles = css`
     grid-row: 3;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 var(--wt-space-3) var(--wt-space-2);
+    padding: 0 ${WIDE_ORDER_INLINE} var(--wt-space-2);
   }
 
   /* The dock is under the pane, not over it, so a line revealed at the pane's foot keeps a space
@@ -170,19 +171,19 @@ export const orderColumnStyles = css`
 
   /* Sent rows sit on the page colour (spec §14.4), out to the column's edges. */
   .columns .draft-pane till-sent-orders {
-    margin-inline: calc(-1 * var(--wt-space-3));
-    padding-inline: var(--wt-space-3);
-    --sent-row-bleed: var(--wt-space-3);
+    margin-inline: calc(-1 * ${WIDE_ORDER_INLINE});
+    padding-inline: ${WIDE_ORDER_INLINE};
+    --sent-row-bleed: ${WIDE_ORDER_INLINE};
     background: var(--wt-color-bg);
   }
 
   .columns .draft-pane .draft-section > till-basket,
   .columns .draft-pane .draft-course-header {
-    --draft-row-bleed: var(--wt-space-3);
+    --draft-row-bleed: ${WIDE_ORDER_INLINE};
   }
 
   .columns .draft-pane till-sent-orders::part(held-reminder) {
-    --sent-reminder-bleed: var(--wt-space-3);
+    --sent-reminder-bleed: ${WIDE_ORDER_INLINE};
     margin-inline: calc(-1 * var(--sent-reminder-bleed));
   }
 
@@ -215,7 +216,7 @@ export const orderColumnStyles = css`
     width: var(--order-column-width);
     align-self: stretch;
     margin-inline-end: calc(-1 * var(--order-end-reach));
-    padding-inline: var(--wt-space-3);
+    padding-inline: ${WIDE_ORDER_INLINE};
     border-inline-start: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface);
   }
@@ -236,7 +237,7 @@ export const orderColumnStyles = css`
 
   .columns .draft-pane > .screen-head {
     flex: none;
-    margin-inline: calc(-1 * var(--wt-space-3));
+    margin-inline: calc(-1 * ${WIDE_ORDER_INLINE});
     margin-block-end: calc(-1 * var(--wt-space-1));
     padding-block: var(--wt-space-1);
     border-inline-start: none;

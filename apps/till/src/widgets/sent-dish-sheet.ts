@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { CurrentOrderGroup, CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -54,6 +54,34 @@ export interface SentPartStep {
   back: () => void;
 }
 
+/** An extra as a dish sheet's facts name it. */
+export interface SheetExtra {
+  name: string;
+  quantity: string;
+}
+
+/** What a dish sheet's facts read of its dish: a sent row, or a dish not yet sent. */
+export type SheetDish<E extends SheetExtra> = Pick<
+  CurrentOrderRow,
+  "name" | "note" | "nutrition" | "sentAt" | "countsWholePortions" | "unitName"
+> & { extras: readonly E[] };
+
+/** A dish sheet's top. With no `group` and no `station`, it has no caption. */
+export interface DishFactsView<E extends SheetExtra> {
+  row: SheetDish<E>;
+  /** The bill line of the dish, for its options. */
+  line: TabLine | undefined;
+  /** The bill line of one of its extras, for its options, note and allergens. */
+  extraLine: (extra: E) => TabLine | undefined;
+  group?: CurrentOrderGroup;
+  station?: string;
+  quantity: string;
+  price: string;
+  state?: TemplateResult | string | typeof nothing;
+  served?: string;
+  allergy?: string;
+}
+
 export interface SentDishSheetView {
   row: CurrentOrderRow;
   /** The bill line of the row's dish, for its options. */
@@ -77,7 +105,7 @@ export interface SentDishSheetView {
   change?: SentChangeStep;
 }
 
-const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
+export const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
   fire: { icon: "menu-fire", words: "table.destination_fire_now" },
   unserve: { icon: "menu-undo", words: "table.unserve" },
   change: { icon: "menu-edit", words: "table.change_sent" },
@@ -88,8 +116,11 @@ const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
 
 const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", "station"];
 
-function facts(view: SentDishSheetView): TemplateResult {
+/** The dish's facts at the top of its sheet: its quantity and name, price, options, extras, note
+ * and allergens, under who sent it where a group or station is given. */
+export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): TemplateResult {
   const { row, line } = view;
+  const state = view.state ?? nothing;
   const caption = [view.group && sentByText(view.group), view.station]
     .filter(Boolean)
     .join(" ·\u00a0");
@@ -143,8 +174,8 @@ function facts(view: SentDishSheetView): TemplateResult {
         dietary: t("product_info.dietary"),
       } satisfies DishNutrition
     }
-    >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${view.state}${
-      view.state !== nothing && view.served !== undefined ? " · " : ""
+    >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${state}${
+      state !== nothing && view.served !== undefined ? " · " : ""
     }${view.served ?? nothing}${declared === undefined ? nothing : html`<p slot="nutrition-status">${declared}</p>`}${
       view.allergy === undefined
         ? nothing
@@ -208,25 +239,25 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const { part, change } = view;
   if (part !== undefined) {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
-    return html`${back}${facts(view)}${parts(view, part)}`;
+    return html`${back}${dishFacts(view)}${parts(view, part)}`;
   }
   if (change?.kitchen === true) {
     const label = change.kitchenCan === undefined ? view.row.name : t("table.change_sent");
     const back = sentStepBack("data-sent-change-back", label, change.back);
-    return html`${back}${facts(view)}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
+    return html`${back}${dishFacts(view)}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
   }
   const cancelChoice = view.choices.find((each) => each.action === "void");
   const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
   if (change?.ask === true) {
     const label = change.cancelOnly === true ? view.row.name : t("table.change_sent");
     const back = sentStepBack("data-sent-change-back", label, change.back);
-    return html`${back}${facts(view)}${sentChangeAsk(change, view.disabled, cancel)}`;
+    return html`${back}${dishFacts(view)}${sentChangeAsk(change, view.disabled, cancel)}`;
   }
   const offered = ORDER.filter((action) => action !== "change" || change?.cancelOnly !== true);
   const ordinary = offered.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
-  return html`${facts(view)}${sentChangeRefusal(change)}${ordinary}${cancel}`;
+  return html`${dishFacts(view)}${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
@@ -308,3 +339,24 @@ export function sentPartStep(
     back,
   };
 }
+
+/** For the styles of whatever holds a dish sheet, after `actionChoiceStyles`: its choices and
+ * facts. */
+export const dishSheetStyles = css`
+  /* The menu row gives up its start padding to the icon in front of it, which the row choice
+     holding them no longer pads. */
+  [data-sent-action] > wt-icon {
+    margin-inline-start: var(--wt-menu-row-padding-start);
+  }
+  [data-sent-action] > wt-menu-row {
+    --wt-menu-row-padding-start: 0;
+  }
+  /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
+  [data-sent-facts] strong {
+    font-weight: var(--wt-font-weight-medium);
+  }
+  [data-sent-action][data-tone="danger"],
+  [data-sent-action][data-tone="danger"] > :is(wt-icon, wt-menu-row) {
+    color: var(--wt-color-danger);
+  }
+`;

@@ -10,6 +10,7 @@ import { allergyMarkStyles } from "../widgets/party-allergy-mark.js";
 import { nutritionIconStyles } from "../widgets/nutrition-icons.js";
 import { tableServicePeriodStyles } from "../widgets/service-period.js";
 import { tableActionPanelStyles } from "./table-action-panel.js";
+import { ORDER_INLINE } from "../widgets/row-text.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
@@ -103,7 +104,7 @@ export const tableOrderScreenStyles = css`
   }
 
   .screen {
-    --screen-inline: var(--wt-space-4);
+    --screen-inline: ${ORDER_INLINE};
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-4);
