@@ -152,13 +152,18 @@ export async function mountWidget<T extends HTMLElement>(
   return { el, host };
 }
 
+/** `node`'s text with whitespace collapsed, a row's grey `.option-trailing` text read after a space. */
+function shownText(node: Element) {
+  const copy = node.cloneNode(true) as Element;
+  copy.querySelectorAll(".option-trailing").forEach((trailing) => trailing.before(" "));
+  return copy.textContent!.replace(/\s+/g, " ").trim();
+}
+
 /** Opens `box`'s list and returns its rows' text, in the order they are drawn. */
 export async function shownOptions(box: HTMLElement & { updateComplete: Promise<boolean> }) {
   await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
   await box.updateComplete;
-  return [...box.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].map((row) =>
-    row.textContent!.replace(/\s+/g, " ").trim(),
-  );
+  return [...box.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].map(shownText);
 }
 
 /** The open list as drawn: each group's heading (null for a row outside any group) with its rows'
@@ -166,7 +171,6 @@ export async function shownOptions(box: HTMLElement & { updateComplete: Promise<
 export async function shownGroups(box: HTMLElement & { updateComplete: Promise<boolean> }) {
   await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
   await box.updateComplete;
-  const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
   return [...box.shadowRoot!.querySelectorAll<HTMLElement>("[role=group], [role=option]")]
     .filter(
       (node) => node.getAttribute("role") === "group" || node.closest("[role=group]") === null,
@@ -174,10 +178,10 @@ export async function shownGroups(box: HTMLElement & { updateComplete: Promise<b
     .map((node): [string | null, string[]] =>
       node.getAttribute("role") === "group"
         ? [
-            text(node.querySelector(".group-heading")!),
-            [...node.querySelectorAll("[role=option]")].map(text),
+            shownText(node.querySelector(".group-heading")!),
+            [...node.querySelectorAll("[role=option]")].map(shownText),
           ]
-        : [null, [text(node)]],
+        : [null, [shownText(node)]],
     );
 }
 
