@@ -3,6 +3,7 @@ import {
   lastOtherCardMachine,
   localStorageOrNull,
   rememberOtherCardMachine,
+  sessionStorageOrNull,
 } from "./local-storage.js";
 
 const venue = "local-storage-test";
@@ -39,4 +40,12 @@ it("has no storage, and no remembered machine, where the browser refuses the sto
   expect(localStorageOrNull()).toBeNull();
   expect(lastOtherCardMachine(venue)).toBeUndefined();
   expect(() => rememberOtherCardMachine(venue, "terrace")).not.toThrow();
+});
+
+it("hands back the tab's session storage, and none where the browser refuses it", () => {
+  expect(sessionStorageOrNull()).toBe(sessionStorage);
+  vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new DOMException("Access denied", "SecurityError");
+  });
+  expect(sessionStorageOrNull()).toBeNull();
 });

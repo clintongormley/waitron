@@ -1,3 +1,5 @@
+import { sessionStorageOrNull } from "./local-storage.js";
+
 /**
  * Who this tab believes is signed in, kept in `sessionStorage`. A reopened tab, or one this page
  * opens, can carry it over, so the restore reads it only on a page the browser reports as reloaded
@@ -12,14 +14,6 @@ export interface PageSignIn {
 
 const KEY = "waitron.pageSignIn";
 
-function storage(): Storage | null {
-  try {
-    return sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 function isPageSignIn(value: unknown): value is PageSignIn {
   if (typeof value !== "object" || value === null) return false;
   const note = value as Record<string, unknown>;
@@ -33,7 +27,7 @@ function isPageSignIn(value: unknown): value is PageSignIn {
 
 export function read(): PageSignIn | undefined {
   try {
-    const stored = storage()?.getItem(KEY);
+    const stored = sessionStorageOrNull()?.getItem(KEY);
     if (stored == null) return undefined;
     const value: unknown = JSON.parse(stored);
     if (!isPageSignIn(value)) return undefined;
@@ -51,7 +45,7 @@ export function reloaded(): boolean {
 
 export function save(note: PageSignIn): void {
   try {
-    storage()?.setItem(KEY, JSON.stringify(note));
+    sessionStorageOrNull()?.setItem(KEY, JSON.stringify(note));
   } catch {
     // Without the note a reload asks for the PIN again.
   }
@@ -64,7 +58,7 @@ export function stampIdleBy(idleBy: number | null): void {
 
 export function clear(): void {
   try {
-    storage()?.removeItem(KEY);
+    sessionStorageOrNull()?.removeItem(KEY);
   } catch {
     // A note left behind still has to pass the box's check before it signs anyone in.
   }

@@ -8,6 +8,15 @@ export function localStorageOrNull(): Storage | null {
   }
 }
 
+/** As {@link localStorageOrNull}, for the tab's own `sessionStorage`. */
+export function sessionStorageOrNull(): Storage | null {
+  try {
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function lastOtherCardMachine(nif: string | undefined): string | undefined {
   if (!nif) return;
   try {

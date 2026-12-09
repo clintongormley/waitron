@@ -84,7 +84,7 @@ export default defineConfig({
     },
     globals: true,
     clearMocks: false,
-    setupFiles: [fileURLToPath(new URL("./test/fresh-tab.ts", import.meta.url))],
+    setupFiles: [fileURLToPath(new URL("./test/fresh-tab-setup.ts", import.meta.url))],
     // A crashed Stryker run leaves mutated copies of the source, tests included, in .stryker-tmp.
     exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
     provide: {
