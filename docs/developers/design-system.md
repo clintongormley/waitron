@@ -885,6 +885,17 @@ listener cancels it to take the page, then changes `fitKey`, and the next room s
 side unless motion is reduced. The arrows (part `page-hint`, `--wt-tap-min` square) show while
 zoomed too; they are hidden unless the page shows `::part(page-hint)`, as the till does at phone
 width. `copy.pagePrevious` and `copy.pageNext` name them, `{zone}` standing for the room.
+Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
+fitted view then draws the room lower, and smaller where that is not enough, only when a table would
+reach into the space the element and its margins take there. It reads the element's size, not its
+place, and fits again when that size changes; a zoomed or moved view stays where it is. A map with
+no room clear of the corner keeps its usual fit.
+
+`till-floor-key` (`apps/till/src/widgets/floor-key.ts`) belongs to the till. It takes no inputs and
+keeps its own open state: put one where a floor map shows and it draws the button and its sheet. Its
+`tap` part is the 44 px area around the 36 px button; a page that lines the button up with something
+else adjusts that part, as All zones does. A new map fill, outline or state needs a row in
+`apps/till/src/state/floor-key.ts`, which `floor-key.test.ts` beside it checks.
 
 A `wt-data-table` column's `activatesRow: false` is for the Products list's Available cell only. The
 guard `scripts/row-opt-out.test.ts` reads source text for `activatesRow` and allows it only in

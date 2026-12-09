@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
@@ -32,6 +33,12 @@ interface FloorMapPanel {
   onDragEnd: (event: Event) => void;
   onBinDrop: (event: Event) => void;
 }
+
+/** Makes the Key the `corner` of the map drawn just before it. */
+const overMapCorner = (key: Element | undefined): void => {
+  const map = key?.previousElementSibling as WtFloorMap | undefined;
+  if (map) map.corner = key as HTMLElement;
+};
 
 /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
 export function floorMapPanel({
@@ -79,7 +86,8 @@ export function floorMapPanel({
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
                 >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              ><till-floor-key></till-floor-key>${offline ? notice : floorBookingRefusal(refusal)}
+              ><till-floor-key ${ref(overMapCorner)}></till-floor-key
+              >${offline ? notice : floorBookingRefusal(refusal)}
             </div>`
           : nothing
       }
