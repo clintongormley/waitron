@@ -2227,7 +2227,8 @@ export class TillApp extends LitElement {
   /** Orders with a counter sale send (pay, collect, the reader on the counter or the presented
    * sheet) that got no answer, and since then neither an answer to a send for the order nor a
    * refusal {@link paymentNotRecorded} names. Those are raised only after the server found no sale
-   * recorded for the order; other refusals may come before it looks. Whole payments keep theirs in
+   * recorded for the order, or, for a card machine refused while reading the request, for every
+   * send of the same body; other refusals may come before it looks. Whole payments keep theirs in
    * `#unansweredWholePayments`. */
   readonly #unansweredSales = new Set<string>();
   readonly #payOrderPanePlacement = payOrderPanePlacement(this);

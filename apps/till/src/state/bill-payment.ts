@@ -193,8 +193,9 @@ const FRESH_ID_AFTER: ReadonlySet<string> = new Set([
 ]);
 
 /** The box refuses a card machine while reading the request, which refuses every send of the same
- * body, or once its submission lookup has found no payment (`takeBillPaymentWithin`,
- * apps/server/src/bill-payments.ts): either way nothing is recorded under the id. */
+ * body, or after its submission lookup found no payment, inside the transaction the refusal undoes
+ * (`takeBillPaymentWithin`, apps/server/src/bill-payments.ts): either way nothing is recorded under
+ * the id. */
 export function cardMachineRefused(error: unknown): boolean {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
   return code === "management.request_invalid" && field === "otherCardMachineId";
