@@ -1988,7 +1988,7 @@ it.each(
     ),
   ),
 )(
-  "in %s at %ix%i, Counter Paid docked in the Counter's pane after %s with the balance %s (%s) shows Handed over and the first owed dish clear of the foot, or reachable by scrolling where the named limit or a case awaiting the watcher allows",
+  "in %s at %ix%i, Counter Paid docked in the Counter's pane after %s with the balance %s (%s) shows Handed over and the first owed dish clear of the foot, or reachable by scrolling where a named limit allows",
   async (locale, width, height, payment, balance, state, pane) => {
     await pageInPhoneFont(locale, width, height);
     const { el, body, foot } = await mountCounterPaid(
@@ -2012,12 +2012,12 @@ it.each(
     // Known limit (watcher, 2026-12-09 07:16): on windows under 752 px tall, a scroll is accepted
     // when a dish is owed or change shows.
     const short = height < 752 && (payment === "cash with change" || balance === "owed");
-    // Awaiting the watcher (finish-branch 2026-12-09): these need a scroll in the docked pane too.
-    // At 1000x481 after a card with nothing owed, Handed over's bottom is 10 px below the foot's top
-    // with the printer's name on two lines, 16 px after a failed receipt, 24 px after a failed slip
-    // and 49 px after both. After cash with a dish owed, the first owed dish's bottom is 15 px below
-    // it at 1024x768 after both failed, and at 1280x800 6 px after a failed slip and 31 px after
-    // both. Each ceiling is that measurement rounded up, plus a pixel.
+    // Named limit (watcher, 2026-12-09 08:21): a failed print or a printer's name on two lines may
+    // need a scroll in the docked pane. At 1000x481 after a card with nothing owed, Handed over's
+    // bottom is 10 px below the foot's top with the printer's name on two lines, 16 px after a
+    // failed receipt, 24 px after a failed slip and 49 px after both. After cash with a dish owed,
+    // the first owed dish's bottom is 15 px below it at 1024x768 after both failed. Each ceiling is
+    // that measurement rounded up, plus a pixel.
     const handOverCeiling =
       height === 481 && payment === "card" && balance === "settled"
         ? (
@@ -2034,7 +2034,6 @@ it.each(
         ? (
             {
               768: { "receipt and slip failed": 16 },
-              800: { "slip failed": 7, "receipt and slip failed": 32 },
             } as Partial<Record<number, Partial<Record<typeof state, number>>>>
           )[height]?.[state]
         : undefined;

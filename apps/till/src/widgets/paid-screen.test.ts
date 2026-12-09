@@ -693,8 +693,8 @@ describe("till-paid-screen", () => {
     expect(deepActive()).toBe(back.shadowRoot!.querySelector("button"));
   });
 
-  it("docked beside the counter's order on a screen under 800 px tall, shrinks the tick to a tap target with a 30 px check", async () => {
-    await pageAt(1280, 799);
+  it("docked beside the counter's order on a screen 800 px tall or less, shrinks the tick to a tap target with a 30 px check", async () => {
+    await pageAt(1280, 800);
     onTestFinished(resetPage);
     const el = await mount();
     el.toggleAttribute("data-counter-paid", true);
@@ -706,7 +706,7 @@ describe("till-paid-screen", () => {
     const icon = tick(el).querySelector("wt-icon")!.getBoundingClientRect();
     expect([icon.width, icon.height]).toEqual([30, 30]);
 
-    await pageAt(1280, 800);
+    await pageAt(1280, 801);
     await expect.poll(() => tick(el).getBoundingClientRect().width).toBe(56);
   });
 

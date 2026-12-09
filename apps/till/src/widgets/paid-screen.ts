@@ -90,7 +90,7 @@ export class TillPaidScreen extends LitElement {
         padding-block-start: var(--wt-space-2);
       }
 
-      @media (height < 800px) {
+      @media (height <= 800px) {
         :host([data-counter-docked]) .large-success-mark {
           margin-block-start: var(--wt-space-2);
           inline-size: var(--wt-tap-min);
