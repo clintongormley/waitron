@@ -17,6 +17,7 @@ import {
 } from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
 import "./notice-warning-icon.js";
+import { quantityCell } from "./row-text.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
 const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
@@ -75,10 +76,12 @@ export class TillSetMenuBillView extends LitElement {
       }
       [slot="heading"] {
         display: grid;
-        grid-template-columns:
-          calc(var(--wt-space-6) + var(--wt-space-1)) calc(var(--wt-space-5) + var(--wt-space-1))
-          minmax(0, 1fr) auto;
+        /* A course heading's side padding, so both start their words at one edge. */
+        grid-template-columns: var(--wt-space-4) auto minmax(0, 1fr) auto;
         align-items: center;
+      }
+      [slot="heading"] > .quantity {
+        ${quantityCell}
       }
       .plate {
         padding-inline-start: calc(var(--wt-space-5) - var(--wt-space-1) / 2);

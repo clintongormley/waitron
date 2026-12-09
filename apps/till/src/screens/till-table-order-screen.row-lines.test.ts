@@ -262,11 +262,11 @@ it.each([
 );
 
 it.each([
-  // width, height, handheld, where the heading's words start.
-  [390, 720, true, 68],
-  [350, 720, true, 68],
-  [700, 720, false, 76],
-  [1024, 720, false, 653],
+  // width, height, handheld, where the heading starts.
+  [390, 720, true, 32],
+  [350, 720, true, 32],
+  [700, 720, false, 40],
+  [1024, 720, false, 617],
 ])(
   "at %i × %i the new course's heading band runs the order area's width, its words unmoved",
   async (width, height, handheld, wordsLeft) => {

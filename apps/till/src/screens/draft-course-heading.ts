@@ -13,7 +13,7 @@ import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
 import { draftSelectBox } from "../widgets/draft-row.js";
-import { GRIP_WIDTH } from "../widgets/row-text.js";
+import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
 interface CourseSelection {
   selected: OrderSelection;
@@ -159,7 +159,7 @@ export const draftCourseHeadingStyles = css`
 
   .draft-course-header {
     display: grid;
-    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     background: var(--wt-color-bg);
     /* Out to the order area's sides with the draft rows below it. */
@@ -172,8 +172,8 @@ export const draftCourseHeadingStyles = css`
     }
   }
 
-  .draft-course-header wt-course-heading {
-    grid-area: 1 / 2;
+  .draft-course-header > * {
+    grid-area: 1 / 1;
   }
 
   .draft-course-header[data-course-drag-source] {
@@ -186,15 +186,28 @@ export const draftCourseHeadingStyles = css`
     opacity: 0;
   }
 
+  /* Drawn in the heading's own side padding, so its words start where every other heading's do: the
+     tap area reaches out beside the order, as far as the wide order's pane shows, and over the
+     first letters. */
   button[data-draft-course-grip] {
+    --grip-reach: min(var(--draft-row-bleed, 0px), ${WIDE_ORDER_INLINE});
     position: relative;
     z-index: 1;
-    grid-area: 1 / 1;
-    justify-self: center;
-    min-inline-size: var(--wt-tap-min);
+    justify-items: start;
+    box-sizing: border-box;
+    inline-size: var(--wt-tap-min);
+    margin-inline-start: calc(-1 * var(--grip-reach));
     border: 0;
     padding: 0;
+    padding-inline-start: calc(var(--grip-reach) - var(--wt-space-1));
     background: transparent;
+  }
+  button[data-draft-course-grip]:focus-visible {
+    outline: none;
+  }
+  button[data-draft-course-grip]:focus-visible > wt-icon {
+    outline: var(--wt-focus-ring);
+    outline-offset: calc(-1 * var(--wt-field-line-width));
   }
 
   .draft-group[data-drop-position]::after {

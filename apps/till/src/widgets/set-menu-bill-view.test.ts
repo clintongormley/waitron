@@ -104,7 +104,7 @@ it("keeps every menu open in review with prices near the right edge", async () =
   expect(el.getBoundingClientRect().right - amount.getBoundingClientRect().right).toBeLessThan(20);
 });
 
-it("aligns quantities and dish names with their menu and indents the included plates on a phone", async () => {
+it("starts a menu at the headings' edge, before the dishes' quantities, and indents the included plates past the dish names on a phone", async () => {
   const { innerWidth, innerHeight } = window;
   try {
     await page.viewport(390, 844);
@@ -129,10 +129,12 @@ it("aligns quantities and dish names with their menu and indents the included pl
     const [plate, other] = root.querySelectorAll("[data-bill-dish]");
     const name = other!.querySelector(".name")!;
     const price = other!.querySelector(".amount")!;
-    const menuStart = menu.getBoundingClientRect().left;
-    expect(other!.firstElementChild!.getBoundingClientRect().left).toBeLessThan(menuStart);
-    expect(name.getBoundingClientRect().left).toBe(menuStart);
-    expect(plate!.querySelector(".name")!.getBoundingClientRect().left - menuStart).toBe(22);
+    const start = el.getBoundingClientRect().left;
+    const nameStart = name.getBoundingClientRect().left;
+    expect(menu.getBoundingClientRect().left - start).toBe(16);
+    expect(other!.firstElementChild!.getBoundingClientRect().left - start).toBe(36);
+    expect(nameStart - start).toBe(64);
+    expect(plate!.querySelector(".name")!.getBoundingClientRect().left - nameStart).toBe(22);
     expect(getComputedStyle(name).fontSize).toBe("15px");
     expect(getComputedStyle(name).fontWeight).toBe("500");
     expect(getComputedStyle(price).fontWeight).toBe("400");

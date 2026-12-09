@@ -908,7 +908,9 @@ describe("New order: course headings", () => {
     const grip = group(el, "new:1")!.querySelector<HTMLButtonElement>("[data-draft-course-grip]")!;
     const gripBox = grip.getBoundingClientRect();
     expect(Math.min(gripBox.width, gripBox.height)).toBeGreaterThanOrEqual(44);
-    expect(point(grip).x).toBeLessThan(heading(el, "new:1").getBoundingClientRect().left);
+    const dots = grip.querySelector("wt-icon")!.shadowRoot!.querySelector("svg path")!;
+    const words = heading(el, "new:1").querySelector("span")!;
+    expect(dots.getBoundingClientRect().right).toBeLessThan(words.getBoundingClientRect().left);
     for (const x of [gripBox.left + 1, gripBox.right - 1]) {
       expect(root(el).elementFromPoint(x, point(grip).y)).toBe(grip);
     }
