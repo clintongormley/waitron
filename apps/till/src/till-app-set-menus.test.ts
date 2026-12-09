@@ -247,9 +247,10 @@ it.each(["fresh", "parked"])(
         ),
       ),
     });
-    const basket = page.elementLocator(counter.shadowRoot!.querySelector("till-basket")!);
+    // A locator built from the basket matches it by its text, which changes once the heading names the order.
+    const basket = () => page.elementLocator(counter.shadowRoot!.querySelector("till-basket")!);
     const price = (amount: string) =>
-      expect.element(basket.getByText(money(amount), { exact: true }), { timeout: 1500 });
+      expect.element(basket().getByText(money(amount), { exact: true }), { timeout: 1500 });
     const total = () => counterPay(counter).textContent;
     const pay = () => page.elementLocator(counterPay(counter));
     if (fromPark) {
@@ -269,7 +270,7 @@ it.each(["fresh", "parked"])(
       expect(total()).toContain(money("26.00"));
     }
     await price(fromPark ? "25.00" : "2.00").toBeVisible();
-    if (fromPark) await expect.element(basket.getByText(extra.name)).toBeVisible();
+    if (fromPark) await expect.element(basket().getByText(extra.name)).toBeVisible();
     const id = counter.store.id;
     await userEvent.click(pay());
     await expect
