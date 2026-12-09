@@ -14,6 +14,11 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
+- **The prep-station screens in Catalan (A1812 PR 3, #5637):** `packages/venue-service`'s dashboard
+  screens are English in Catalan, apart from the station editor's title, Name, Colour, Ticket
+  printers, Cancel and Save. The package has no Valencian list, so Valencian shows Catalan's "Desa"
+  where the rest of the dashboard says "Guarda".
+
 - **Kitchen notice display in stage 4:** extend the notice contract for regional labels when
   `apps/till/src/widgets/kitchen-allergy-block.ts` can display them. The 1 December 03:05 watcher
   clearance placed it with its first reader. The owner requested kitchen ticket translations on
