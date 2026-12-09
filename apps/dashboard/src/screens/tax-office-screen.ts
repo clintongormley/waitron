@@ -699,7 +699,7 @@ export class TaxOfficeScreen extends LitElement {
             : "",
     });
     return html`<wt-date-range-filter
-      slot=${required ? "toolbar-start" : nothing}
+      slot=${required ? "toolbar-date" : nothing}
       ?preset-field=${!required}
       data-range=${range}
       heading=${t(required ? "tax_office.issued_dates" : "tax_office.operation_dates")}

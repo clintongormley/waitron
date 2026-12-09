@@ -396,11 +396,16 @@ En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abri
 aviso de una factura rectificativa no tiene botón: cuando dice que la factura no ha llegado a su
 cliente, ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo.
 
-Para buscar una cuenta anterior, elige **Cualquier fecha** o indica el intervalo de fechas. La búsqueda
-abarca todas las cuentas que coincidan, incluidas las de otras páginas. Usa **Página anterior** y
-**Página siguiente** para avanzar de 50 en 50. Pulsa **Apertura**, **Factura** o **Total** para ordenar;
-pulsa de nuevo el mismo encabezado para invertir el orden. La búsqueda por palabras muestra primero las
-coincidencias más cercanas. Vacía **Buscar** para ordenar solo por la columna.
+Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
+indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o
+**Mesa**. Quita un filtro con la × que tiene al lado. Si has aplicado varios filtros, pulsa
+**Borrar todo** para quitarlos juntos y conservar las fechas y la búsqueda.
+
+La búsqueda abarca todas las cuentas que coincidan, incluidas las de otras páginas. Usa **Página anterior**
+y **Página siguiente** para avanzar de 50 en 50. Pulsa el encabezado **Apertura**, **Factura** o
+**Total** para ordenar. Pulsa de nuevo el mismo encabezado para invertir el orden. La búsqueda por
+palabras muestra primero las coincidencias más cercanas. Vacía **Buscar** para ordenar solo por la
+columna.
 
 Pulsa una fila para ver el pedido y usa **Atrás** en el navegador para volver a la lista.
 Para abrir el pedido en otra pestaña y mantener esta lista abierta, pulsa la fila con Ctrl (Cmd en

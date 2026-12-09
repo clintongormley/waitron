@@ -372,9 +372,14 @@ From a full invoice's delivery alert, choose **Go to Orders** to open that invoi
 invoice's alert has no button: when it says the invoice has not reached its customer, open it in
 **Find a bill** on a till to print it or send it by email.
 
-To find an older bill, choose **Any date** or set the date range. Search covers every matching bill,
-including other pages. Use **Previous page** and **Next page** to move through 50 bills at a time.
-Click **Opened**, **Invoice** or **Total** to sort; click the same heading again to reverse it.
+To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
+Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
+Remove a filter with the × beside it. With several filters in use, choose **Clear all** to remove
+them together and keep your dates and search.
+
+Search covers every matching bill, including other pages. Use **Previous page** and **Next page**
+to move through 50 bills at a time. Click the **Opened**, **Invoice** or **Total** column heading to
+sort. Click the same heading again to reverse the order.
 A word search puts the closest matches first. Clear **Search** to put the column order first.
 
 Click a row to view the order and use your browser's **Back** button to return to the list.
