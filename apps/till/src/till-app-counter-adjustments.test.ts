@@ -5397,6 +5397,11 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();
     expect(opener.hasAttribute("data-unsent-more")).toBe(true);
     expect(sheet(el)!.anchor).toBe(opener);
+    expect(sheet(el)!.clear).toBe(opener.closest(".entry"));
+    await userEvent.keyboard("{Escape}");
+    await flush(el, 4);
+    expect(sheet(el)).toBeNull();
+    await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(opener);
   });
 
   it("raises Discount the bill from the bottom, with no anchor and no Back", async () => {

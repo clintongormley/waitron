@@ -101,8 +101,8 @@ export function basketExtraActions(
   );
 }
 
-/** A saved dish not yet sent, opened: its ⋮, holding the dish's Discount…, whose sheet also offers
- * its extras. Its allergens are `nutrition`'s, the opened row's own, never the listing's. */
+/** A saved dish not yet sent, opened: its ⋮ holding the dish's Discount…, or nothing when it offers
+ * none; its allergens are `nutrition`'s, the opened row's own, never the listing's. */
 export function basketSavedRowMore(
   basket: EventTarget,
   name: string,
@@ -128,7 +128,6 @@ export function basketSavedRowMore(
     choices.push({
       action: "comp",
       place: String(index),
-      lineIds: dishes.map((dish) => dish.id),
       name,
       act: () =>
         emitBasketAdjustment(
@@ -167,6 +166,7 @@ export function basketSavedRowMore(
     quantity: line.quantity,
     price: formatMoney(price, currentLocale()),
     choices,
+    lineIds: dishes?.map((dish) => dish.id) ?? [],
     floor,
   });
 }

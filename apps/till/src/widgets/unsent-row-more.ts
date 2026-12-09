@@ -6,14 +6,11 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 
-/** Discount… on the dish, named beside the word. */
+/** Discount… on the dish. */
 export interface UnsentRowChoice {
   action: "comp";
   /** The row's place (`data-comp-line`). */
   place: string;
-  /** The dish's lines, which the ⋮ carries as `data-comp-dish` so a discount's sheet is drawn
-   * beside it and hands focus back to it. */
-  lineIds: readonly string[];
   /** Who the choice is for, said after its word to assistive technology. */
   name: string;
   act: () => void;
@@ -24,6 +21,9 @@ export interface UnsentRowMoreView<E extends SheetExtra> extends Pick<
   "row" | "line" | "extraLine" | "quantity" | "price"
 > {
   choices: readonly UnsentRowChoice[];
+  /** The dish's lines, which the ⋮ carries as `data-comp-dish` so a discount's sheet is drawn
+   * beside it on a wide till and hands focus back to it. */
+  lineIds: readonly string[];
   /** What the sheet stays above on a wide till. */
   floor?: Element | null;
 }
@@ -53,7 +53,7 @@ export function unsentRowMore<E extends SheetExtra>(
   const name = view.row.name;
   return html`<wt-row-actions
     data-unsent-more
-    data-comp-dish=${view.choices.flatMap((one) => one.lineIds).join(" ")}
+    data-comp-dish=${view.lineIds.join(" ")}
     bottom-sheet
     focus-sheet
     .floor=${view.floor ?? null}

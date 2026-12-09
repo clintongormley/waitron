@@ -2314,8 +2314,9 @@ sheet stays above on a wide till (the Counter's Pay). It draws nothing
 when `choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is
 titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
 The sheet's top is `dishFacts` from `sent-dish-sheet.ts`, the sent dish sheet's own, given no group
-or station, so it has no caption. A choice is Discount… only:
-on the dish, or on an extra named beside the word; its `act` runs when tapped and the sheet closes.
+or station, so it has no caption. A choice is Discount… on the dish
+only; its `act` runs when tapped and the sheet closes. `lineIds`, the dish's lines, go on the ⋮ as
+`data-comp-dish`, so on a wide till the Counter's Discount sheet opens beside the row.
 It sends no event of its own. Its holder adds `actionChoiceStyles`, then `dishSheetStyles`, and
 sets its `clear` to the dish's row once both are drawn, so a wide sheet opens beside the row. The
 Counter's opened parked row draws it through `draftRow`'s `openedEnd`, in the row's end column on

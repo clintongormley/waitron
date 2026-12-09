@@ -424,7 +424,7 @@ describe("till-basket: a stored counter order", () => {
     const compact = () => [
       ...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row"),
     ];
-    const offers = (row: Element) => row.querySelectorAll("[data-comp-line], [data-comp-extra]");
+    const offers = (row: Element) => row.querySelectorAll("[data-comp-line], [data-row-choice]");
     expect(compact().map((row) => row.textContent!.includes("Hamburguesa"))).toEqual([false, true]);
     expect(compact().map((row) => offers(row).length)).toEqual([0, 0]);
     // The dish the kitchen has is drawn as a full row, which keeps its Discount… at all times.
@@ -439,11 +439,11 @@ describe("till-basket: a stored counter order", () => {
     const offered = compact().map((row) => ({
       opened: row.hasAttribute("data-open"),
       dish: row.querySelectorAll("[data-comp-line]").length,
-      extra: row.querySelectorAll("[data-comp-extra]").length,
+      choices: row.querySelectorAll("[data-row-choice]").length,
     }));
     expect(offered).toEqual([
-      { opened: false, dish: 0, extra: 0 },
-      { opened: true, dish: 1, extra: 0 },
+      { opened: false, dish: 0, choices: 0 },
+      { opened: true, dish: 1, choices: 1 },
     ]);
     expect(compact()[1]!.querySelector("[data-comp-line]")!.getAttribute("aria-label")).toBe(
       `${t("comp.title")} · Hamburguesa`,

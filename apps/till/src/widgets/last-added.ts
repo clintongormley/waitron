@@ -10,14 +10,13 @@ import {
 } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { quantityLabel } from "../state/order-line.js";
-import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import { trimQuantity } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
-import { nutritionDietLabels } from "../diet-labels.js";
+import { unsentNutrition } from "./unsent-nutrition.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 
 @customElement("till-last-added")
@@ -175,11 +174,8 @@ export class TillLastAdded extends LitElement {
     const line = this.store.lastAdded;
     if (line === undefined) return nothing;
     const name = lineProductName(line.product) || t("basket.not_offered");
-    const served = asServedAllergens(line);
-    const icons = nutritionIcons(
-      served.pending ? null : served.allergens,
-      nutritionDietLabels(asServedDiet(line), line.product.dietaryDeclarations),
-    );
+    const own = unsentNutrition(line);
+    const icons = nutritionIcons(own.allergens, own.dietaryDeclarations);
     const stepped = line.setMenuId === undefined && soldByTheUnit(line.product);
     // With a stepper drawn, its count is the quantity.
     const quantity = stepped
