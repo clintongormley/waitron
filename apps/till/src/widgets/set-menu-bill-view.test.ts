@@ -446,6 +446,58 @@ it("draws every held discount once in Bill, a dish's and an extra's by the dish 
   expect(heard).toEqual(["d-sirloin"]);
 });
 
+/** How far inside the view each discount's words start, by its id. */
+const labelStarts = (el: Element, rows: readonly TillBillDiscountRow[]) =>
+  Object.fromEntries(
+    rows.map((row) => [
+      row.discount.id,
+      row.shadowRoot!.querySelector("[data-discount-label]")!.getBoundingClientRect().left -
+        el.getBoundingClientRect().left,
+    ]),
+  );
+
+it("starts a menu's Discount button and its discounts where its name starts, and leaves a loose dish's discount under the dish's name, on a phone", async () => {
+  const { innerWidth, innerHeight } = window;
+  try {
+    await page.viewport(390, 844);
+    const { el, rows } = await billWithDishDiscounts(2, [
+      onMenu("d-menu", "0"),
+      onMenu("d-marked", "1", { holds: "cut_down" }),
+      onDish("d-burger", "l-burger", "1.00"),
+    ]);
+    el.compMenu = () => undefined;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const startOf = (element: Element) =>
+      element.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    const names = [...root.querySelectorAll("[data-bill-menu] > [slot=heading] .name")];
+    expect(names.map(startOf)).toEqual([16, 16]);
+    expect.soft([...root.querySelectorAll("[data-comp-menu]")].map(startOf)).toEqual([16, 16]);
+    expect.soft(labelStarts(el, rows)).toEqual({ "d-menu": 16, "d-marked": 16, "d-burger": 64 });
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});
+
+it("starts a folded type's set-menu discount where its count starts", async () => {
+  const { el, rows } = await withDiscounts(7, [onMenu("d-menu", "2")]);
+  const count = el.shadowRoot!.querySelector("[data-bill-menu-kind] > [slot=heading] .quantity")!;
+  const words = document.createRange();
+  words.selectNodeContents(count);
+  expect(words.getBoundingClientRect().left - el.getBoundingClientRect().left).toBe(16);
+  expect(labelStarts(el, rows)).toEqual({ "d-menu": 16 });
+});
+
+it("keeps a set menu's discount in from the edge in review", async () => {
+  const { el, rows } = await withDiscounts(2, [onMenu("d-menu", "0")]);
+  el.review = true;
+  await el.updateComplete;
+  const shown = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
+  expect(shown).toHaveLength(rows.length);
+  await Promise.all(shown.map((row) => row.updateComplete));
+  expect(labelStarts(el, shown)).toEqual({ "d-menu": 64 });
+});
+
 it("draws a folded type's dish discount beside its folded row, naming the dish, where it shows while the row is closed", async () => {
   const { el, rows } = await billWithDishDiscounts(7, [onDish("d-sirloin", "l-sirloin", "2.00")]);
   const group = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(

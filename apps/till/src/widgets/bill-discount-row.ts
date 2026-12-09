@@ -199,6 +199,7 @@ export function setMenuDiscountsUnder(
     (discount) =>
       html`<till-bill-discount-row
         form="dish"
+        data-set-menu-discount
         .discount=${discount}
         .label=${discountValueText(discount)}
         .dishName=${menuName}

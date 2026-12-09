@@ -710,28 +710,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
   shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
   (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
 
-## A1980. A table's bill on the phone: menus, units, headings and one selection
-
-The owner, on an Android phone, 9 December 2026, Table 3 of the demo venue. No mock-ups needed; a
-change to a look writes a `Design rule change:` line in its PR.
-
-- **A portion's short name stays in the till's language after Send.** On a till in English the
-  salad's portion read "srv" while ordering and "rac" once sent (the demo's unit in
-  `packages/country-es/src/demo/menu.ts`: `abbreviation` `en: "srv"`, `es: "rac"`). A sent line
-  shows its saved copy of the unit's words (`snapshotDescriptionFor` in
-  `apps/till/src/widgets/dish-format.ts`), which falls back to the venue's main menu language when
-  that copy has no English; find why the English is missing.
-- **The unit sits with the quantity, not the name.** "1 rac Salad" starts "rac" in the name's column,
-  so "Salad" and its "Served" sit out of line with the dishes above and below.
-- **Course headings line up.** "Menu of the day" and the "Mains · Joins group 2" heading of a reopened
-  dish sit pushed right of the other headings, with a wide gap on their left.
-- **A reopened dish names the group it joins** (owner: "probably 'Mains' should just replace
-  'group 2'"). "Joins Group {n}" (`table.draft_joins_group`) points at a number shown nowhere on the
-  screen; it names the group's courses instead. Where that would repeat the heading ("Mains · Joins
-  Mains"), the name shows once.
-- **One dish selected at a time.** A sent dish (Cheese and honey, held) and a dish waiting to be sent
-  (Catalan sausage) were both framed in teal at once. Selecting one lets go of the other.
-
 ## A1983. No PIN digit or dish tap is lost
 
 The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.

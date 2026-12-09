@@ -147,7 +147,10 @@ export class TillSetMenuBillView extends LitElement {
       }
       .comp {
         padding-block: var(--wt-space-2);
-        padding-inline: calc(2 * var(--wt-space-6)) var(--wt-space-3);
+        padding-inline: var(--wt-space-4) var(--wt-space-3);
+      }
+      :host(:not([review])) [data-set-menu-discount] {
+        --till-discount-inset: var(--wt-space-4);
       }
     `,
   ];
