@@ -22,6 +22,7 @@ import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
+  type HeldMoney,
   type PaymentMoney,
   type PaymentRow,
   type BillFigures,
@@ -307,11 +308,11 @@ async function readyToIssue(
 }
 
 /** The tenders a bill's invoice is settled with from its part payments, oldest first: one for each
- * received payment still holding money, its tip included. `held` leaves out the payments that paid
- * an advance, whose money is on its own ticket. */
-export function partPaymentTenders(held: readonly PaymentMoney[]): SettleSaleTender[] {
+ * received payment still holding money, its tip included, the payments that paid an advance aside:
+ * an advance's money is on its own ticket. */
+export function partPaymentTenders({ held, advances }: HeldMoney): SettleSaleTender[] {
   return held
-    .filter(receivedHoldsMoney)
+    .filter((payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment))
     .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
     .map(({ row, netApplied, netTip }) => ({
       method: row.method,
@@ -345,7 +346,7 @@ async function issueOrSettleWhenFullyPaid(
   const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);
   const paid = crediting || holding.some(({ netApplied }) => compareDecimal(netApplied, ZERO) > 0);
-  const tendersOfBill = partPaymentTenders(held);
+  const tendersOfBill = partPaymentTenders({ held, advances: figures.advances });
 
   const lastReceipt = ownReceived
     .map((row) => row.receivedAt!)

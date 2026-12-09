@@ -223,6 +223,10 @@ describe("readDeferredPayment", () => {
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH t USING INDEX tenders_sale_idx/u));
     expect(steps.filter((step) => /^SCAN t\b/u.test(step))).toEqual([]);
     expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH paid USING (COVERING )?INDEX tenders_sale_idx/u),
+    );
+    expect(steps.filter((step) => /^SCAN paid\b/u.test(step))).toEqual([]);
+    expect(steps).toContainEqual(
       expect.stringMatching(/^SEARCH x USING (COVERING )?INDEX sale_reissues_invoice_key/u),
     );
     expect(steps.filter((step) => /^SCAN x\b/u.test(step))).toEqual([]);
@@ -461,22 +465,16 @@ describe("deferred-payment instructions on the documents", () => {
     const owed = `${labels.owed} ${formatMoney("7.00", "es-ES")}`;
     expect(flat(await receiptLines(sale.id, "80mm"))).toContain(owed);
 
-    const document = await inTx(t.venue, (tx) =>
-      readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, sale.id),
-    );
-    const page = layoutA4Invoice(document)
-      .flatMap((one) =>
-        one.elements.flatMap((element) => (element.kind === "text" ? [element.text] : [])),
-      )
-      .map((line) => flat([line]));
+    const page = await a4Lines(sale.id);
+    const number = await numberOf(sale.id);
     const card = page.findIndex((line) =>
       line.endsWith(`${labels.tip} ${formatMoney("1.00", "es-ES")}`),
     );
     expect(page[card]).toMatch(new RegExp(`^${labels.card}\\b`, "u"));
     expect(page.indexOf(owed)).toBeGreaterThan(card);
-    expect(
-      page.findIndex((line) => line.startsWith(instruction(document.result.invoiceNumber))),
-    ).toBeGreaterThan(page.indexOf(owed));
+    expect(page.findIndex((line) => line.startsWith(instruction(number)))).toBeGreaterThan(
+      page.indexOf(owed),
+    );
     expect(flat(page)).not.toContain(labels.paid);
   });
 

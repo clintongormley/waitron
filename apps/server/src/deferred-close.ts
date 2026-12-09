@@ -26,14 +26,18 @@ import {
   decimal,
   decimalToCents,
   localCalendarDate,
-  subtractDecimal,
-  sumDecimals,
 } from "@waitron/shared";
 import type { Decimal, ErrorParams, SaleId } from "@waitron/shared";
 import { captureKitchenActivity, type AttendanceRecorder } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
-import { readBillAdvances, type BillAdvances } from "./bill-advances.js";
-import { linkBillCardPaymentsToSale, readBillFigures, readHeld } from "./bill-payment-rows.js";
+import { readBillAdvances } from "./bill-advances.js";
+import {
+  advancesTakenOff,
+  linkCardBillPayments,
+  readBillFigures,
+  readHeld,
+  stillOwedOf,
+} from "./bill-payment-rows.js";
 import { partPaymentTenders } from "./bill-payment-settlement.js";
 import { checkedInvoiceRecipient, storedRecipientIdentifier } from "./invoice-selection.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
@@ -152,23 +156,21 @@ export async function closeBillDeferredTx(
     );
     total = invoice.priced.total;
   }
-  const partTenders = partPaymentTenders(held.filter(({ row }) => !advances.payments.has(row.id)));
-  const owed = subtractDecimal(
-    total,
-    sumDecimals(
-      partTenders.map((tender) =>
-        subtractDecimal(decimal(tender.amount), decimal(tender.tipAmount)),
-      ),
-    ),
-  );
+  const owed = stillOwedOf({ held, advances }, billId, total);
   if (decimalToCents(owed) <= 0) throw ineligible("non_positive");
-  if (addDecimal(total, advanceTaken(advances, billId)) !== request.expectedTotal)
+  if (addDecimal(total, advancesTakenOff(advances, billId)) !== request.expectedTotal)
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
   const saleId =
     invoice === undefined
       ? (issued!.id as SaleId)
       : (await issueUnpaidInvoice(tx, deps.backend, cfg, invoice, actorId, deps.admission)).saleId;
-  if (invoice === undefined) await linkBillCardPaymentsToSale(tx, billId, saleId);
+  if (invoice === undefined)
+    await linkCardBillPayments(
+      tx,
+      held.map(({ row }) => row).filter((row) => row.state === "received"),
+      saleId,
+      new Set(advances.payments.keys()),
+    );
 
   const placedHere = order.status === "open";
   if (placedHere) await markOrderPlaced(tx, clock, cfg, billId, actorId, deps.attendance);
@@ -180,7 +182,7 @@ export async function closeBillDeferredTx(
     tx,
     { workingOrderId: billId, saleId, label },
     [
-      ...partTenders,
+      ...partPaymentTenders({ held, advances }),
       {
         method: "deferred",
         amount: owed,
@@ -589,17 +591,12 @@ async function closeFacts(
     total:
       issued === undefined
         ? (await readBillFigures(tx, order.id, advances)).meal
-        : addDecimal(centsToDecimal(issued.total), advanceTaken(advances, order.id)),
+        : addDecimal(centsToDecimal(issued.total), advancesTakenOff(advances, order.id)),
     invoiceType: choice.invoiceType,
     recipient: choice.recipient,
     receiptLanguage: choice.language,
     ...(choice.delivery === null ? {} : { invoiceDelivery: choice.delivery }),
   };
-}
-
-/** What the bill's advances take off its invoice. */
-function advanceTaken(advances: BillAdvances, billId: string): Decimal {
-  return sumDecimals((advances.credits.get(billId) ?? []).map((credit) => credit.gross));
 }
 
 /** The request's SHA-256, bound to who sent it from where. */

@@ -1,8 +1,8 @@
-import { compareDecimal, decimal, addDecimal, subtractDecimal, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { FoundBillClose, FoundDeferredOffer } from "../api/find-bill-api.js";
 import type { BillRow } from "../api/find-bill-types.js";
-import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -20,26 +20,6 @@ export interface DeferredOfferInput {
   bill: Pick<PartyBill, "workingOrderId" | "status" | "outstanding">;
   /** A bill payment held or out, a card answer still unknown, or an unanswered whole payment. */
   paymentUnconfirmed: boolean;
-}
-
-/** Whether these payments hold money as the server reads them (`billsHoldingMoney` in
- * apps/server/src/bill-payment-rows.ts): a pending payment, or a received one whose money and tip its
- * completed refunds have not all given back. */
-export function paymentsHoldMoney(
-  payments: readonly Pick<BillPaymentView, "state" | "applied" | "tip" | "refunds">[],
-): boolean {
-  return payments.some((payment) => {
-    if (payment.state === "pending") return true;
-    if (payment.state !== "received") return false;
-    const given = payment.refunds
-      .filter((refund) => refund.state === "completed")
-      .flatMap((refund) => [decimal(refund.appliedAmount), decimal(refund.tipAmount)]);
-    const kept = subtractDecimal(
-      addDecimal(decimal(payment.applied), decimal(payment.tip)),
-      sumDecimals(given),
-    );
-    return compareDecimal(kept, decimal("0")) > 0;
-  });
 }
 
 export function deferredOffered(input: DeferredOfferInput): DeferredOffer {

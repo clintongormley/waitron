@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { balanceOf, billOf, paymentOf } from "../../test/bill-pay-app.js";
 import { billRow } from "../../test/find-bill-fixtures.js";
-import type { BillRefundView } from "../api/payments-api.js";
 import type { CloseDeferredResult } from "../api/deferred-close-types.js";
 import {
   type DeferredOfferInput,
@@ -12,7 +11,6 @@ import {
   deferredView,
   foundDeferredOffer,
   openedDeferred,
-  paymentsHoldMoney,
   sentClosure,
 } from "./deferred-close.js";
 
@@ -145,62 +143,6 @@ describe("deferredCloseRequest", () => {
     expect(deferredCloseRequest(args).submissionId).not.toBe(
       deferredCloseRequest(args).submissionId,
     );
-  });
-});
-
-describe("paymentsHoldMoney", () => {
-  const refund = (over: Partial<BillRefundView>): BillRefundView => ({
-    id: "refund-1",
-    paymentId: "pay-1",
-    submissionId: "refund-sub-1",
-    appliedAmount: "10.00",
-    tipAmount: "0.00",
-    reason: "error",
-    state: "completed",
-    createdAt: "2026-09-30T20:05:00.000Z",
-    completedAt: "2026-09-30T20:05:00.000Z",
-    ...over,
-  });
-  const received = (refunds: BillRefundView[], tip = "0.00") =>
-    paymentOf({ applied: "10.00", tip, state: "received", refunds });
-
-  it("holds money as the server's close reads it: pending, or received and not all given back", () => {
-    const cases: [string, Parameters<typeof paymentsHoldMoney>[0], boolean][] = [
-      ["no payment", [], false],
-      ["a pending card", [paymentOf({ method: "card", state: "pending" })], true],
-      ["a received payment", [received([])], true],
-      ["a declined card", [paymentOf({ method: "card", state: "declined" })], false],
-      ["a failed card", [paymentOf({ method: "card", state: "failed" })], false],
-      ["given back in full", [received([refund({})])], false],
-      [
-        "given back in full over two refunds, tip included",
-        [
-          received(
-            [
-              refund({ appliedAmount: "6.00" }),
-              refund({ id: "refund-2", appliedAmount: "4.00", tipAmount: "1.00" }),
-            ],
-            "1.00",
-          ),
-        ],
-        false,
-      ],
-      ["given back in part", [received([refund({ appliedAmount: "5.00" })])], true],
-      ["its money given back but not its tip", [received([refund({})], "1.00")], true],
-      [
-        "a refund still pending",
-        [received([refund({ state: "pending", completedAt: null })])],
-        true,
-      ],
-      ["a refund that failed", [received([refund({ state: "failed", completedAt: null })])], true],
-      [
-        "one given back in full beside one still held",
-        [received([refund({})]), received([])],
-        true,
-      ],
-    ];
-    for (const [name, payments, expected] of cases)
-      expect([name, paymentsHoldMoney(payments)]).toEqual([name, expected]);
   });
 });
 

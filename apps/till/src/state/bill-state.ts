@@ -2,10 +2,12 @@ import type { HeldOrder } from "../api/orders-api.js";
 import {
   MONEY_SCALE,
   QUANTITY_SCALE,
+  addDecimal,
   compareDecimal,
   decimal,
   isZeroDecimal,
   subtractDecimal,
+  sumDecimals,
   toScale,
   type Decimal,
 } from "@waitron/shared";
@@ -14,7 +16,6 @@ import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
-import { paymentsHoldMoney } from "./deferred-close.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
 /** What an open or placed bill was paid over its total, or null when nothing is over. */
@@ -196,6 +197,26 @@ export function emptyOpenBill(bill: PartyBill, sentLines: number, draftLines: nu
     sentLines === 0 &&
     draftLines === 0
   );
+}
+
+/** Whether these payments hold money as the server reads them (`billsHoldingMoney` in
+ * apps/server/src/bill-payment-rows.ts): a pending payment, or a received one whose money and tip its
+ * completed refunds have not all given back. */
+export function paymentsHoldMoney(
+  payments: readonly Pick<BillPaymentView, "state" | "applied" | "tip" | "refunds">[],
+): boolean {
+  return payments.some((payment) => {
+    if (payment.state === "pending") return true;
+    if (payment.state !== "received") return false;
+    const given = payment.refunds
+      .filter((refund) => refund.state === "completed")
+      .flatMap((refund) => [decimal(refund.appliedAmount), decimal(refund.tipAmount)]);
+    const kept = subtractDecimal(
+      addDecimal(decimal(payment.applied), decimal(payment.tip)),
+      sumDecimals(given),
+    );
+    return compareDecimal(kept, decimal("0")) > 0;
+  });
 }
 
 /** The zero-total close can reuse the bill's history once all its money has gone back. */
