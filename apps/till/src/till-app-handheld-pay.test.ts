@@ -9523,20 +9523,21 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   }
 
   /** A press refused `reader.not_held` on a bill with an earlier card of unknown outcome: the
-   * reader field says so, the row is open, one equipment read is sent, and nothing anywhere says
-   * no card was charged. */
+   * reader field says so, the red line is `line`, the row is open, one equipment read is sent, and
+   * nothing anywhere says no card was charged. */
   async function expectUnknownRefusal(
     el: TillApp,
     getDeviceEquipment: Mock,
     act: () => Promise<TillDeviceSheet>,
     reread: DeviceEquipment = takenByMarc,
+    line = "",
   ): Promise<void> {
     getDeviceEquipment.mockResolvedValue(reread);
     const readsBefore = getDeviceEquipment.mock.calls.length;
     await act();
     expect(devicesOpen(el)).toBe(true);
     expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held_unknown"));
-    expect(bottom(el)).toBe("");
+    expect(bottom(el)).toBe(line);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
     expect(codeMessage("reader.not_held")).toContain(notCharged());
     expect(shownText(sheet(el)!.shadowRoot!)).not.toContain(notCharged());
@@ -9553,15 +9554,19 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
           },
         ),
       () => t("sale.unconfirmed"),
+      "deferred_close.payment_unconfirmed",
     ],
     [
       "a reader that did not answer",
       (pay: Mock) => pay.mockResolvedValueOnce({ outcome: "timeout" }),
       () => `${t("card.no_answer")}. ${t("card.pending_check")}`,
+      // Sent under no submission id, so Pay still offers every way.
+      null,
     ],
   ] as const)(
     "on the presented path, every press after %s refused reader.not_held asks for the reader and says the earlier card got no answer, never that nothing was charged",
-    async (_name, first, shownFirst) => {
+    async (_name, first, shownFirst, after) => {
+      const line = after === null ? "" : t(after);
       const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
       const pay = vi.fn();
       first(pay);
@@ -9580,11 +9585,11 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(bottom(el)).toBe(shownFirst());
 
       // The re-reads still show the phone holding the reader, so the waiter can press again.
-      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
+      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding(), line);
       // The waiter closes the row; the next refusal opens it again and reads the equipment again.
       row(el).hide();
       await expect.poll(() => devicesOpen(el)).toBe(false);
-      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
+      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding(), line);
       expect(pay).toHaveBeenCalledTimes(3);
     },
   );
@@ -9684,7 +9689,13 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     if (presented(el) === null) await pressPaySheet(el, order);
     await settled(el);
 
-    await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el));
+    await expectUnknownRefusal(
+      el,
+      getDeviceEquipment,
+      () => pressTake(el),
+      takenByMarc,
+      t("deferred_close.payment_unconfirmed"),
+    );
     expect(pay).toHaveBeenCalledTimes(2);
   });
 
