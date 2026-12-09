@@ -116,6 +116,17 @@ test("a row that opens more choices says whether they are open, and says nothing
   expect(button.hasAttribute("aria-expanded")).toBe(false);
 });
 
+test("a tile whose label is a sign is spoken by its accessible name, and by its label otherwise", async () => {
+  const tile = await mount(
+    '<wt-choice-tile label="…" accessible-name="Percentage off"></wt-choice-tile>',
+  );
+  const button = tile.shadowRoot!.querySelector("button")!;
+  expect(button.getAttribute("aria-label")).toBe("Percentage off");
+  tile.removeAttribute("accessible-name");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(button.hasAttribute("aria-label")).toBe(false);
+});
+
 test("a hidden check draws no tick but keeps the pressed state and the selected paint", async () => {
   const tile = await mount('<wt-choice-tile label="€20" check-position="hidden"></wt-choice-tile>');
   host.style.setProperty("--wt-color-surface-lifted", "rgb(211, 233, 241)");

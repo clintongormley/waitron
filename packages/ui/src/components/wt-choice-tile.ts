@@ -212,6 +212,8 @@ export class WtChoiceTile extends LitElement {
   ];
 
   @property() label = "";
+  /** Spoken instead of the label, hint and detail, for a tile whose label is a sign such as "…". */
+  @property({ attribute: "accessible-name" }) accessibleName = "";
   @property() hint = "";
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
@@ -297,6 +299,7 @@ export class WtChoiceTile extends LitElement {
       ?data-hint-under=${this.hintUnder}
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
       aria-expanded=${this.ariaExpanded ?? nothing}
+      aria-label=${this.accessibleName || nothing}
     >
       ${checkPosition === "start" ? check : nothing}
       <slot name="leading"></slot>

@@ -547,7 +547,7 @@ export class TillDiscountSheet extends LitElement {
                 data-quick-more
                 check-position="hidden"
                 label="…"
-                aria-label=${t("adjust.percent")}
+                accessible-name=${t("adjust.percent")}
                 .selected=${this.typing}
                 .disabled=${this.busy}
                 @click=${() => this.#openTyped()}

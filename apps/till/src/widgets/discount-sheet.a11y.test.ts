@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget } from "./adjustment-dialog.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import type { TillDiscountSheet } from "./discount-sheet.js";
@@ -111,6 +111,19 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
     await tap(el, "[data-quick-more]");
     expect(root(el).querySelector('wt-price-input[name="percent"]')).not.toBeNull();
     await expectNoA11yViolations(el);
+  });
+
+  it("names the … tile by the typed field it opens", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Queja"]');
+    await tap(el, '[data-kind="percent"]');
+    const button = root(el)
+      .querySelector("[data-quick-more]")!
+      .shadowRoot!.querySelector("button")!;
+    expect(t("adjust.percent")).toBe("Porcentaje de descuento");
+    await expect
+      .element(page.elementLocator(button))
+      .toHaveAccessibleName("Porcentaje de descuento");
   });
 
   it("has no violations on the amount's typed field showing its own check as it is typed", async () => {
