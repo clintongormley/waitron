@@ -482,6 +482,16 @@ describe("receipt labels", () => {
     expect(failed("eu-ES")).toBe("Ezin izan da osatu. Saiatu berriro.");
   });
 
+  it("says a custom amount below the bill is less than the guest's bill, as Cash says it of a payment", () => {
+    const short = (locale: string) => SPAIN.guestBillLabels?.[locale]?.customShort;
+    expect(short("en-GB")).toBe("That is less than your bill.");
+    expect(short("es-ES")).toBe("Es menos que su cuenta.");
+    expect(short("ca-ES")).toBe("És menys que el seu compte.");
+    expect(short("ca-ES-valencia")).toBe("És menys que el seu compte.");
+    expect(short("gl-ES")).toBe("É menos que a súa conta.");
+    expect(short("eu-ES")).toBe("Kontua baino gutxiago da.");
+  });
+
   it.each([...SPAIN.invoiceLocales, "en-GB"])(
     "gives %s every guest's bill word as non-empty text, the table line naming its table",
     (locale) => {

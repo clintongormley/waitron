@@ -74,3 +74,9 @@ export function customGuestTip(total: string | null, typed: string): CustomGuest
   const tip = subtractDecimal(pays, bill);
   return { tip: isZeroDecimal(tip) ? null : tip };
 }
+
+/** Whether the guest typed an amount below a known bill. */
+export function customGuestShort(total: string | null, typed: string): boolean {
+  const pays = typedMoney(typed);
+  return total !== null && pays !== null && compareDecimal(pays, decimal(total)) < 0;
+}

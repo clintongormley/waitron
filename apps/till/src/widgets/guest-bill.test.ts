@@ -962,15 +962,27 @@ describe("till-guest-bill on a sideways phone", () => {
       const el = await mountAt(width, height);
       await toCustomStep(el);
       const pad = root(el).querySelector("till-numeric-pad")!;
-      const zero = pad.shadowRoot!.querySelector('[data-key="0"]')!;
-      expect(body(el).scrollTop).toBe(0);
-      expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
-      expect(inView(el, root(el).querySelector("wt-price-input")!)).toEqual([true, true]);
-      expect(inView(el, root(el).querySelector("[data-guest-custom-row]")!)).toEqual([true, true]);
-      expect(inView(el, zero)).toEqual([true, true]);
-      expect(zero.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        footBar(el).getBoundingClientRect().top,
-      );
+      const zero = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!;
+      const fits = () => {
+        expect(body(el).scrollTop).toBe(0);
+        expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
+        expect(inView(el, root(el).querySelector("wt-price-input")!)).toEqual([true, true]);
+        expect(inView(el, root(el).querySelector("[data-guest-custom-row]")!)).toEqual([
+          true,
+          true,
+        ]);
+        expect(inView(el, zero)).toEqual([true, true]);
+        expect(zero.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          footBar(el).getBoundingClientRect().top,
+        );
+      };
+      fits();
+      // With the line under the field that says the amount is short of the bill.
+      pad.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.click();
+      await el.updateComplete;
+      await measured();
+      expect(root(el).querySelector("wt-price-input")!.error).not.toBe("");
+      fits();
     });
   }
 
@@ -1063,10 +1075,14 @@ describe("till-guest-bill's custom amount", () => {
   async function type(el: TillGuestBill, keys: string) {
     for (const key of keys) {
       const pad = root(el).querySelector("till-numeric-pad")!;
-      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      const name = key === "\b" ? "backspace" : key;
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${name}"]`)!.click();
       await el.updateComplete;
     }
   }
+  const erase = async (el: TillGuestBill, times: number) => {
+    for (let press = 0; press < times; press++) await type(el, "\b");
+  };
   const field = (el: TillGuestBill) =>
     root(el).querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
   const english = guestBillLabelsFor("en-GB");
@@ -1145,6 +1161,37 @@ describe("till-guest-bill's custom amount", () => {
     await press(el, "[data-guest-tip-done]");
     expect(tips).toEqual([]);
     expect(handBacks).toEqual([true]);
+  });
+
+  it("says beside the field that an amount below the bill is less than it, and nothing at the bill, above it or empty", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    const error = () => root(el).querySelector("wt-price-input")!.error;
+    expect(error()).toBe("");
+    await type(el, "39.14");
+    expect(error()).toBe(english.customShort);
+    expect(foot(el)[0]).toMatchObject({ variant: "secondary", disabled: true });
+    await erase(el, 1);
+    await type(el, "5");
+    expect(error()).toBe("");
+    await type(el, "9");
+    expect(field(el).value).toBe("39.15");
+    await erase(el, 5);
+    await type(el, "45");
+    expect(error()).toBe("");
+    await erase(el, 2);
+    expect(field(el).value).toBe("");
+    expect(error()).toBe("");
+  });
+
+  it("says the bill is short in the guest's language", async () => {
+    const { el } = await custom();
+    await pick(el, "es-ES");
+    await press(el, "[data-guest-custom]");
+    await type(el, "5");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(
+      guestBillLabelsFor("es-ES").customShort,
+    );
   });
 
   it("holds keypad presses to what an amount can hold", async () => {

@@ -20,6 +20,7 @@ const CATALAN = {
   customTip: "Propina {amount}",
   customBack: "Tornar als percentatges",
   customInvalid: "Introdueixi un import, com ara 50 o 50,00",
+  customShort: "És menys que el seu compte.",
   failed: "No s’ha pogut completar la sol·licitud. Torni-ho a provar.",
 } as const satisfies GuestBillLabels;
 
@@ -44,6 +45,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customTip: "Tip {amount}",
     customBack: "Back to the percentages",
     customInvalid: "Enter an amount, such as 50 or 50.00",
+    customShort: "That is less than your bill.",
     failed: "Request unsuccessful, please try again.",
   },
   "es-ES": {
@@ -66,6 +68,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customTip: "Propina {amount}",
     customBack: "Volver a los porcentajes",
     customInvalid: "Introduzca un importe, como 50 o 50,00",
+    customShort: "Es menos que su cuenta.",
     failed: "No se pudo completar la solicitud. Inténtelo de nuevo.",
   },
   "ca-ES": CATALAN,
@@ -95,6 +98,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customTip: "Propina {amount}",
     customBack: "Volver ás porcentaxes",
     customInvalid: "Introduza un importe, como 50 ou 50,00",
+    customShort: "É menos que a súa conta.",
     failed: "Non se puido completar a solicitude. Ténteo de novo.",
   },
   "eu-ES": {
@@ -117,6 +121,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customTip: "Eskupekoa {amount}",
     customBack: "Itzuli ehunekoetara",
     customInvalid: "Idatzi zenbateko bat, adibidez 50 edo 50,00",
+    customShort: "Kontua baino gutxiago da.",
     failed: "Ezin izan da osatu. Saiatu berriro.",
   },
 } as const satisfies Readonly<Record<string, GuestBillLabels>>;

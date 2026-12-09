@@ -9,7 +9,12 @@ import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
-import { guestTipOptions, type GuestTipOption, type GuestTipPercent } from "../state/guest-tip.js";
+import {
+  customGuestShort,
+  guestTipOptions,
+  type GuestTipOption,
+  type GuestTipPercent,
+} from "../state/guest-tip.js";
 import {
   amountEntry,
   keypadAmountEntryStyles,
@@ -181,7 +186,11 @@ export function guestCustomEntry({
     name: "guest-pays",
     label: labels.customPays,
     value: typed,
-    error: invalid ? labels.customInvalid : "",
+    error: invalid
+      ? labels.customInvalid
+      : customGuestShort(total, typed)
+        ? labels.customShort
+        : "",
     locale: language,
     compact,
     active: true,

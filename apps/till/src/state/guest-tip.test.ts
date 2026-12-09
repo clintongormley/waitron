@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GUEST_TIP_PERCENTS,
   chosenGuestTip,
+  customGuestShort,
   customGuestTip,
   guestTipAmount,
   guestTipLeavable,
@@ -107,6 +108,17 @@ describe("the guest's custom amount", () => {
 
   it("sets no upper limit: €1,000,000.00 on a €73.20 bill tips €999,926.80", () => {
     expect(customGuestTip("73.20", "1000000.00")).toEqual({ tip: "999926.80" });
+  });
+
+  it("calls a typed amount short only when it is an amount below a known bill", () => {
+    expect(customGuestShort("73.20", "73.19")).toBe(true);
+    expect(customGuestShort("73.20", "0")).toBe(true);
+    expect(customGuestShort("73.20", "73.2")).toBe(false);
+    expect(customGuestShort("73.20", "80")).toBe(false);
+    expect(customGuestShort("73.20", "")).toBe(false);
+    expect(customGuestShort("73.20", "8.0.0")).toBe(false);
+    expect(customGuestShort("73.20", "7.")).toBe(false);
+    expect(customGuestShort(null, "1")).toBe(false);
   });
 
   it("keeps the typed total when the bill changes, turning Done off once the bill is above it", () => {
