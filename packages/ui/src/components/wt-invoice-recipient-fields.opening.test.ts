@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   createLeaveCoordinator,
   type ConfirmLeave,
@@ -229,6 +229,7 @@ it("has no leave guard without an application to ask", async () => {
 it("lets the screen close unasked when nothing changed, and asks once something has", async () => {
   const confirm = vi.fn<ConfirmLeave>(async () => "keep");
   const coordinator = createLeaveCoordinator(confirm, window);
+  onTestFinished(() => coordinator.dispose());
   const el = await mount({ recipient: SAVED }, coordinator);
   expect(await el.beforeLeave!("escape")).toBe(true);
   expect(confirm).not.toHaveBeenCalled();
@@ -236,18 +237,17 @@ it("lets the screen close unasked when nothing changed, and asks once something 
   expect(await el.beforeLeave!("escape")).toBe(false);
   expect(confirm).toHaveBeenCalledOnce();
   expect(value(el, "legalName")).toBe("Other");
-  coordinator.dispose();
 });
 
 it("puts the opened values back when the person discards the change", async () => {
   const coordinator = createLeaveCoordinator(async () => "discard", window);
+  onTestFinished(() => coordinator.dispose());
   const el = await mount({ recipient: SAVED }, coordinator);
   await edit(el, "legalName", "Other");
   expect(await el.beforeLeave!("escape")).toBe(true);
   await el.updateComplete;
   expect(value(el, "legalName")).toBe("Customer");
   expect(el.changed).toBe(false);
-  coordinator.dispose();
 });
 
 it("keeps counting a change after forgetCheck(), as the save kept none of the fields", async () => {

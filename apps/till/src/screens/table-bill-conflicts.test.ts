@@ -58,7 +58,7 @@ function composition(sync?: Partial<DraftSync>): BillComposition {
 }
 
 describe("TableBillConflicts labels", () => {
-  it("names a Counter move's conflicting bill by its draft's number when the target party left the floor plan", () => {
+  it("names a Counter move's conflicting bill \"Bill\", without its draft's number, when the target party left the floor plan", () => {
     const { host, conflicts } = setUp();
     const asked = {
       orderId: "c1",
@@ -201,7 +201,7 @@ describe("TableBillConflicts taking a bill over", () => {
     expect(sync.takeOver).not.toHaveBeenCalled();
   });
 
-  it("takes over the draft of the bill on screen and closes nothing else", async () => {
+  it("takes over the draft of the bill on screen", async () => {
     const { host, conflicts } = setUp();
     const sync = { billId: "b1", takeOver: vi.fn(async () => "taken" as const) };
 

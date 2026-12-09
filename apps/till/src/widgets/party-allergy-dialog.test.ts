@@ -538,6 +538,7 @@ describe("A669 allergy dialog", () => {
       expect(el.shadowRoot!.querySelector("[data-confirm-delete]")).toBeNull(),
     );
     expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+    expect(el.shadowRoot!.textContent).toContain("Seat 3");
     expect(el.shadowRoot!.textContent).toContain("Blue shirt");
     expect(results).toEqual([]);
   });

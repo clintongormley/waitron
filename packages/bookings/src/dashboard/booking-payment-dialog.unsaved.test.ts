@@ -115,24 +115,30 @@ it("forgets the draft once the payment is recorded", async () => {
   expect(event.defaultPrevented).toBe(false);
 });
 
-it("asks before Escape discards a full invoice's company details, and Discard closes it", async () => {
+it("asks before Escape discards a full invoice's company details, and Discard empties them again and closes", async () => {
   const { dialog, writes } = await openDialog();
   await chooseOption(
     dialog.shadowRoot!.querySelector("wt-segmented-control[name=invoice-kind]")!,
     "full",
   );
   await dialog.updateComplete;
-  dialog
-    .shadowRoot!.querySelector("wt-input[name=legalName]")!
-    .dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "Acme SL" }, bubbles: true, composed: true }),
-    );
-  await dialog.updateComplete;
+  const fields = dialog.shadowRoot!.querySelector("wt-invoice-recipient-fields")!;
+  const legalName = fields.querySelector<HTMLElement & { value: string }>(
+    "wt-input[name=legalName]",
+  )!;
+  legalName.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Acme SL" }, bubbles: true, composed: true }),
+  );
+  await fields.updateComplete;
+  expect(legalName.value).toBe("Acme SL");
+  expect(fields.changed).toBe(true);
   await userEvent.keyboard("{Escape}");
   const q = await question();
   await expect.poll(() => q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => dialog.open).toBe(false);
+  await fields.updateComplete;
+  expect(legalName.value).toBe("");
   expect(writes).toEqual([]);
 });
 

@@ -434,12 +434,10 @@ describe("moving a due booking", () => {
     expect(await getBooking(db, id)).toMatchObject({ tableId: targetId, status: "booked" });
   });
 
-  it("offers no destination bookings for no tables", async () => {
-    await setupVenue();
-    const choices = await withTransaction(db, (tx) =>
-      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(tx, MADRID_NOON, []),
-    );
-    expect(choices).toEqual([]);
+  it("offers no destination bookings for no tables, without reading the database", async () => {
+    await expect(
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings({} as never, MADRID_NOON, []),
+    ).resolves.toEqual([]);
   });
 
   it("reads the due booking shown on a table at its minute", async () => {

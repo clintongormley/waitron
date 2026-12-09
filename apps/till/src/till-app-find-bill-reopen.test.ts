@@ -832,9 +832,10 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     expect(
       collection(el)!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
     ).toBeFalsy();
+    expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
   });
 
-  it("a refusal answered after the window was closed through Back shows nothing", async () => {
+  it("a refusal answered after the window was closed through Back leaves a question asked since untouched", async () => {
     let refuse!: (error: unknown) => void;
     const { el, api } = await openLeftBill({
       getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
@@ -844,15 +845,30 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     await tapTable(el, "t2");
     confirm(el);
     await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
-
     history.back();
     await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-dialog")).toBeNull());
+    expect(question(el)).toBeNull();
+
+    emit(root(el).querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
+    await vi.waitFor(() =>
+      expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy(),
+    );
+    await pressTile(el);
+    await tapTable(el, "t2");
+    expect(question(el)!.busy).toBe(false);
+    expect(question(el)!.refusal).toBeNull();
+
     refuse({ code: "bill.payments_received", status: 409 });
     await flush(el);
     await new Promise((done) => setTimeout(done, 50));
     await flush(el);
 
-    expect(question(el)).toBeNull();
-    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+    expect(question(el)!.refusal).toBeNull();
+    expect(question(el)!.busy).toBe(false);
+    expect(
+      questionRoot(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading,
+    ).toBe("Reopen bill at 2");
+    expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
+    expect(api.splitAfterPrint).toHaveBeenCalledOnce();
   });
 });

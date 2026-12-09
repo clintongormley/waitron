@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount } from "../test-helpers.js";
+import { chooseOption, cleanup, mount } from "../test-helpers.js";
 import { formatDateRange } from "@waitron/shared";
 import "./wt-date-range-filter.js";
 
@@ -127,13 +127,7 @@ test("as a preset field, lists the choices with the chosen one as its range and 
   const rawChange = vi.fn();
   el.parentElement!.addEventListener("wt-date-preset", picked);
   el.parentElement!.addEventListener("wt-change", rawChange);
-  field.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "this-month" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  await chooseOption(field, "this-month");
   expect(picked.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
     { key: "this-month" },
   ]);

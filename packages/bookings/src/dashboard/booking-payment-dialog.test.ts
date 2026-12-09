@@ -380,8 +380,7 @@ describe("Record a payment: its own fields and keys", () => {
     await settle(el);
     expect(amountField(el).error).toBe("");
     expect(receivedOn(el).error).toBe("");
-    expect(await bottomMessage(el)).not.toBeNull();
-    expect(await bottomMessage(el)).not.toBe("");
+    expect(await bottomMessage(el)).toBe("Request unsuccessful, please try again.");
   });
 
   it("shows refused invoice details naming no field as the bottom message", async () => {
