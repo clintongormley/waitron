@@ -25989,6 +25989,16 @@ describe("A737 post-invoice refund integration", () => {
   afterEach(() => {
     for (const key of refundKeys()) localStorage.removeItem(key);
   });
+  /** The box's answer to a reloaded page asking whether Ana still holds the device's session. */
+  const stillSignedIn = { personId: "p1", displayName: "Ana", permissions: [], locale: null };
+  /** Waits for a reloaded page to sign its noted person back in without the lock screen. */
+  async function signedInAgain(el: TillApp) {
+    await vi.waitFor(() =>
+      expect((el as unknown as { operatorName: string }).operatorName).toBe("Ana"),
+    );
+    await flush(el);
+    expect(lock(el)).toBeNull();
+  }
   async function open(
     overrides: Record<string, unknown> = {},
     invoiceType: "F1" | "F2" = "F2",
@@ -26004,7 +26014,12 @@ describe("A737 post-invoice refund integration", () => {
     });
     const el = mounted.el;
     if (activity) el.sessionActivity = activity as never;
-    const basket = await toCounter(el, true, permissions);
+    let basket: TillCounterScreen;
+    if ("resume" in overrides) {
+      await signedInAgain(el);
+      await startCounterBasket(el);
+      basket = counter(el)!;
+    } else basket = await toCounter(el, true, permissions);
     emit(shell(el)!, "find-bill");
     await flush(el);
     const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
@@ -26674,6 +26689,32 @@ describe("A737 post-invoice refund integration", () => {
       expect(refundKeys()).toEqual([]);
     });
 
+    it("keeps a press whose answer was lost through a reload that signs the person back in, and sends it again under the same ids", async () => {
+      const giveBackCall = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockImplementation(async (_saleId: string, body: GiveBackWrite) => completedFor(body));
+      const first = await open(giving({ giveBack: giveBackCall }));
+      await pressGoodwill(first.el);
+      await vi.waitFor(() => expect(inWindow(first.el, "[data-send-again]")).not.toBeNull());
+      expect(refundKeys()).toHaveLength(1);
+      first.el.remove();
+
+      const resume = vi.fn().mockResolvedValue(stillSignedIn);
+      const { el } = await open(giving({ giveBack: giveBackCall, resume }));
+      expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+      expect(refundKeys()).toHaveLength(1);
+      await openGiveBack(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-send-again]")).not.toBeNull());
+      inWindow(el, "[data-send-again]")!.click();
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+      expect(giveBackCall).toHaveBeenCalledTimes(2);
+      expect(giveBackCall.mock.calls[1]![1].submissionIds).toEqual(
+        giveBackCall.mock.calls[0]![1].submissionIds,
+      );
+      expect(refundKeys()).toEqual([]);
+    });
+
     it("clears this person's saved press when the device locks, keeping another device's, and shows nothing of an answer arriving after", async () => {
       let resolve!: (value: unknown) => void;
       const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
@@ -26717,6 +26758,27 @@ describe("A737 post-invoice refund integration", () => {
         sessionActivity: activity as never,
       });
       await toCounter(el);
+      expect(refundKeys()).toHaveLength(1);
+      (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      await flush(el);
+      expect(refundKeys()).toEqual([]);
+      expect(lock(el)).not.toBeNull();
+    });
+
+    it("clears a press whose answer was lost when the device locks after a reload that signed the person back in", async () => {
+      const first = await open(
+        giving({ giveBack: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
+      );
+      await pressGoodwill(first.el);
+      await vi.waitFor(() => expect(inWindow(first.el, "[data-send-again]")).not.toBeNull());
+      first.el.remove();
+      const activity = fakeSessionActivity();
+      const resume = vi.fn().mockResolvedValue(stillSignedIn);
+      const { el } = await mountWidget<TillApp>("till-app", {
+        api: stubApi({ resume }),
+        sessionActivity: activity as never,
+      });
+      await signedInAgain(el);
       expect(refundKeys()).toHaveLength(1);
       (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
       await flush(el);

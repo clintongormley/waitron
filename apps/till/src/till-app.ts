@@ -779,8 +779,7 @@ export class TillApp extends LitElement {
     return !(this.router?.waiting ?? false) && this.frontDoor === undefined;
   }
 
-  /** A reload keeps the sign-in but drops the Pay, collect and found-document steps
-   * (`TillNavigation.restoreDestination`) and whatever is only in this page's memory. */
+  /** A reload can ask for the PIN again, and drops whatever is only in this page's memory. */
   #busyForReload(): boolean {
     return (
       this.operatorName !== "" ||
@@ -867,7 +866,6 @@ export class TillApp extends LitElement {
   };
   readonly #resumeLive = () => this.#live?.start();
   readonly #onPageHide = () => {
-    this.#restore.stamp();
     this.#invalidateSpareSwitch();
     this.#closeCloudEmergency();
     this.#pauseLive();
@@ -1211,13 +1209,14 @@ export class TillApp extends LitElement {
   readonly #restore = new PageSignInRestore({
     api: () => this.api,
     moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
-    setPerson: (person) => (this.#tabPerson = person),
+    person: (to) => (to === undefined ? this.#tabPerson : (this.#tabPerson = to)),
     show: (view, read) => ((this.signInReadView = view), (this.#signInRead = read)),
     refused: () => this.frontDoor !== undefined || this.deviceMode,
-    answered: () => this.deviceId !== undefined && this.isConnected,
+    answered: () => this.#identityBoot === this.#bootGeneration && this.isConnected,
     reboot: () => void this.#boot(),
     signIn: (detail) => void this.#onLoggedIn(new CustomEvent("logged-in", { detail })),
     idleBy: () => (this.operatorName === "" ? undefined : this.sessionActivity.idleDeadline()),
+    timeoutSeconds: () => this.#inactivityTimeoutSeconds,
   });
 
   #configureSessionActivity(): void {
@@ -1422,6 +1421,7 @@ export class TillApp extends LitElement {
   #browserLocaleVenue?: string;
   #localeList?: Awaited<ReturnType<TillApi["getLocales"]>>["locales"];
   #bootGeneration = 0;
+  #identityBoot = 0;
   #setupRevision?: string;
   @state() private venueDisplayName = "";
   #themeHash?: string;
@@ -3579,6 +3579,7 @@ export class TillApp extends LitElement {
         this.#navigation.onHistory();
       }
       this.#equipmentFlow.startPinScreenPoll();
+      this.#identityBoot = bootGeneration;
     } catch (error) {
       // Only a genuine `device.unauthorized` goes to the join screen. Any other failure is transient,
       // and stranding a sellable till behind an approval it cannot get would block sales, so it falls

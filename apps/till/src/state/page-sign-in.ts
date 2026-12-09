@@ -1,6 +1,7 @@
 /**
- * Who this tab believes is signed in, kept in `sessionStorage`, which a reload keeps and closing the
- * tab drops. Not a credential: the box's cookie is, and the box confirms the person before a restore.
+ * Who this tab believes is signed in, kept in `sessionStorage`: a reload of the tab keeps it and a
+ * new tab starts without it, though a browser that reopens or duplicates a tab can carry it over.
+ * Not a credential: the box's cookie is, and the box confirms the person before a restore.
  */
 export interface PageSignIn {
   personId: string;

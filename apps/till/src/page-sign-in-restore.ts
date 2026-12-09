@@ -1,6 +1,6 @@
 import type { SessionPerson } from "./api/client.js";
 import type { DeviceSessionApi, ResumedSession } from "./api/device-session-api.js";
-import { startFirstRead, type FirstReadView } from "./state/first-read.js";
+import { watchFirstRead, type FirstReadView } from "./state/first-read.js";
 import * as pageSignIn from "./state/page-sign-in.js";
 
 /** The sign-in loading view's controls, as a PIN sign-in's read hands them to the app. */
@@ -12,29 +12,40 @@ export interface SignInRead {
 
 export interface PageSignInHost {
   api(): Pick<DeviceSessionApi, "resume" | "logout">;
-  /** Anything a late answer must not outlive: the api, the boot, a sign-in, a sign-out, the page. */
+  /** Anything a late answer must not outlive: the api, the boot, a sign-in, a sign-out. */
   moment(): readonly unknown[];
-  setPerson(person: SessionPerson | null): void;
+  /** The person the client names on requests; given `to`, names `to` instead. */
+  person(to?: SessionPerson | null): SessionPerson | null;
   show(view: FirstReadView | undefined, read?: SignInRead): void;
   /** After boot: nobody signs in here (the join screen, the device chooser, a kitchen display). */
   refused(): boolean;
-  /** After boot: it read the till and the device, and the page is still shown. */
+  /** After boot: this boot read the till and the device, and the page is still shown. */
   answered(): boolean;
   reboot(): void;
   signIn(detail: ResumedSession): void;
-  /** The idle sign-out's time while someone is signed in; `undefined` while nobody is. */
+  /** The running idle timer's time while someone is signed in; `undefined` while nobody is. */
   idleBy(): number | null | undefined;
+  /** The device's idle sign-out period; `null` for a device with none. */
+  timeoutSeconds(): number | null;
 }
 
 interface Decision {
   note: pageSignIn.PageSignIn;
-  expired: boolean;
   before: readonly unknown[];
+  turn: number;
 }
+
+const idlePassed = (note: pageSignIn.PageSignIn) =>
+  note.idleBy !== null && Date.now() >= note.idleBy;
 
 /** Brings the person this tab noted back in after a reload, once the box confirms them. */
 export class PageSignInRestore {
   readonly #host: PageSignInHost;
+  /** `undefined` until the first render reads the note; `null` once the restore has ended. */
+  #restoring: pageSignIn.PageSignIn | null | undefined;
+  #turn = 0;
+  #view: FirstReadView = "quiet";
+  #stopStages = () => {};
 
   constructor(host: PageSignInHost) {
     this.#host = host;
@@ -45,11 +56,13 @@ export class PageSignInRestore {
     pageSignIn.save({ personId: person.personId, displayName: person.displayName, idleBy });
   }
 
-  /** Wire to `visibilitychange` and `pagehide`: hidden comes before a phone discards the tab. */
+  /** Wire to `visibilitychange`: a page turns hidden before a reload or a phone discarding it. */
   stamp(): void {
     if (document.visibilityState !== "hidden") return;
     const idleBy = this.#host.idleBy();
-    if (idleBy !== undefined) pageSignIn.stampIdleBy(idleBy);
+    if (idleBy === undefined) return;
+    if (idleBy !== null) pageSignIn.stampIdleBy(idleBy);
+    else if (this.#host.timeoutSeconds() === null) pageSignIn.stampIdleBy(null);
   }
 
   clear(): void {
@@ -57,68 +70,111 @@ export class PageSignInRestore {
   }
 
   /**
-   * With `restoring`, nobody signed in and no sign-in under way, reads the note for the boot that has
-   * just started and draws the loading view while that boot may sign its person back in.
+   * With `restoring` (nobody signed in, no sign-in under way), and only until the restore has ended,
+   * hands the boot that has just started the note to restore. The first call reads the note once
+   * for the page, and draws the loading view, its stages running from then on.
    */
   decide(restoring: boolean): Decision | undefined {
     if (!restoring) return undefined;
-    const note = pageSignIn.read();
-    const expired = note?.idleBy != null && Date.now() >= note.idleBy;
-    if (note === undefined || expired) this.#host.show(undefined);
-    else this.#host.show("quiet", { cancel() {}, retry() {}, displayName: note.displayName });
-    return note === undefined ? undefined : { note, expired, before: this.#host.moment() };
+    if (this.#restoring === undefined) this.#restoring = this.#begin();
+    if (this.#restoring === null) return undefined;
+    return { note: this.#restoring, before: this.#host.moment(), turn: this.#turn };
   }
 
   /** Runs once the boot that {@link decide}d has finished; a newer boot's decision replaces it. */
-  async finish({ note, expired, before }: Decision): Promise<void> {
+  async finish({ note, before, turn }: Decision): Promise<void> {
     const host = this.#host;
-    const stale = () => host.moment().some((value, index) => value !== before[index]);
+    const stale = () =>
+      turn !== this.#turn || host.moment().some((value, index) => value !== before[index]);
     if (stale()) return;
-    if (expired) {
-      pageSignIn.clear();
-      host.setPerson({ personId: note.personId });
-      void host
-        .api()
-        .logout()
-        .catch(() => undefined);
-      host.setPerson(null);
-      return;
-    }
+    if (idlePassed(note)) return this.#endIdle(note);
     if (host.refused() || !host.answered()) {
       if (host.refused()) pageSignIn.clear();
-      host.show(undefined);
-      return;
+      return this.#end();
     }
-    host.setPerson({ personId: note.personId });
-    const api = host.api();
-    let view: FirstReadView = "quiet";
-    const read: SignInRead = {
-      cancel: () => attempt.cancel(),
-      retry: () => {
-        if (view === "unreachable") host.reboot();
-      },
-      displayName: note.displayName,
+    const named = { personId: note.personId };
+    host.person(named);
+    const release = () => {
+      if (host.person() === named) host.person(null);
     };
-    const attempt = startFirstRead(
-      () => api.resume(note.personId),
-      (stage) => {
-        if (stale()) return;
-        view = stage;
-        host.show(stage, read);
-      },
-    );
-    host.show(view, read);
     let answer: ResumedSession;
     try {
-      answer = await attempt.result;
+      answer = await host.api().resume(note.personId);
     } catch (error) {
+      release();
       if (stale()) return;
       const { status, code } = (error ?? {}) as { status?: unknown; code?: unknown };
       if (status === 401 || status === 409 || code === "device.unauthorized") pageSignIn.clear();
-      host.setPerson(null);
-      host.show(undefined);
-      return;
+      return this.#end();
     }
-    if (!stale()) host.signIn(answer);
+    if (stale()) return release();
+    if (idlePassed(note)) {
+      release();
+      return this.#endIdle(note);
+    }
+    this.#over();
+    host.signIn(answer);
+  }
+
+  #begin(): pageSignIn.PageSignIn | null {
+    const note = pageSignIn.read();
+    if (note === undefined) {
+      this.#end();
+      return null;
+    }
+    if (idlePassed(note)) this.#host.show(undefined);
+    else this.#startStages(note.displayName);
+    return note;
+  }
+
+  #startStages(displayName: string): void {
+    this.#stopStages();
+    const read: SignInRead = {
+      cancel: () => this.#cancel(),
+      retry: () => this.#retry(),
+      displayName,
+    };
+    this.#view = "quiet";
+    this.#host.show("quiet", read);
+    this.#stopStages = watchFirstRead((stage) => {
+      this.#view = stage;
+      this.#host.show(stage, read);
+    });
+  }
+
+  #retry(): void {
+    if (this.#view !== "unreachable" || !this.#restoring) return;
+    this.#startStages(this.#restoring.displayName);
+    this.#host.reboot();
+  }
+
+  /** The app has dropped the loading view: the page is gone, or a sign-in or sign-out took over. */
+  #cancel(): void {
+    this.#turn++;
+    this.#over();
+  }
+
+  /** The idle sign-out fell due while the page was gone: end the box's session as it would have. */
+  #endIdle(note: pageSignIn.PageSignIn): void {
+    pageSignIn.clear();
+    const named = { personId: note.personId };
+    this.#host.person(named);
+    void this.#host
+      .api()
+      .logout()
+      .catch(() => undefined);
+    if (this.#host.person() === named) this.#host.person(null);
+    this.#end();
+  }
+
+  #end(): void {
+    this.#over();
+    this.#host.show(undefined);
+  }
+
+  #over(): void {
+    this.#stopStages();
+    this.#stopStages = () => {};
+    this.#restoring = null;
   }
 }

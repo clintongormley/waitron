@@ -310,6 +310,9 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     mergeBills: vi.fn().mockResolvedValue(undefined),
     moveDishes: vi.fn().mockResolvedValue({ billId: "wo-check" }),
     logout: vi.fn().mockResolvedValue(undefined),
+    // A remounted app finds the note an earlier mount wrote; unless a test says otherwise, the box no
+    // longer holds that sign-in, so the remount shows the lock screen.
+    resume: vi.fn().mockRejectedValue({ code: "session.required", status: 401 }),
     listDrafts: drafts.listDrafts,
     saveDraft: drafts.saveDraft,
     submitDraft: drafts.submitDraft,

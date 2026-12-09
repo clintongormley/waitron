@@ -75,11 +75,14 @@ confirms it.
 3. **Till: write the note** when a PIN sign-in completes (`#onLoggedIn`), with `idleBy` = now plus
    the device's `inactivityTimeoutSeconds` (`null` when it has none), so a page that crashes before
    it is ever hidden is still judged. Stamp it again from `SessionActivity` on `visibilitychange`
-   to hidden and on `pagehide`, through a new read-only `idleDeadline()` returning the timer's real
+   to hidden, through a new read-only `idleDeadline()` returning the timer's real
    deadline: the later of the idle deadline and the card-reader allowance
-   (`session-activity.ts:174-177`), or `null` while no idle timer runs. Hidden comes before a phone
+   (`session-activity.ts:174-177`), or `null` while no idle timer runs; `null` is written only on
+   a device with no idle sign-out. Hidden comes before a phone
    freezes or discards a background tab, so a tab the phone discards and reloads later is judged by
-   the same deadline.
+   the same deadline. On a reload, `pagehide` fires while the page is still visible and hidden
+   follows (the per-task reviewer's run in Chromium and WebKit, 2026-12-09), so stamping on
+   `pagehide` would do nothing.
 4. **Till: clear the note** on every way the operator's sign-in ends in the page. Every sign-out
    meets at `#endOperatorSession` (`till-app.ts:11346`), called from `#onLogout` (Log out, idle,
    `session.required` from clocking, lost transfer access, give-back, hours approval,
@@ -87,13 +90,18 @@ confirms it.
 5. **Till: restore at boot.** Decided once, at the start of `#boot`, and only when nobody is signed
    in and no sign-in is under way (`operatorName === ""`, not `#loginPending`): never on a re-boot
    while signed in (`#onDeviceUnauthorized`, `till-app.ts:6216-6221`), never on a kitchen display
-   or shared display, the join screen or the dev device chooser. The re-boot `#onSalesWait` runs
-   after a failed first boot (`till-app.ts:1072-1077`) does restore. When the note names a person:
+   or shared display, the join screen or the dev device chooser. The note is read once per page
+   load, and nothing is restored once the lock screen has been drawn, so the re-boot `#onSalesWait`
+   runs after a failed first boot (`till-app.ts:1072-1077`) does not restore (per-task review,
+   2026-12-09); the loading view's Try again starts the boot and the restore again. When the note
+   names a person:
    - From the first render of that boot, the till draws the sign-in loading view
      (`signInReadView`, `state/first-read.ts`) instead of the lock screen, so no staff list or
-     keypad can be tapped and none flashes.
-   - `idleBy` is set and `Date.now() >= idleBy`: the idle sign-out happened while the page was
-     gone. End the box session as an idle sign-out does (`DELETE /api/session` naming the person,
+     keypad can be tapped and none flashes. Its timed stages (placeholders, waiting, unreachable
+     with Try again) run from that first render, not from the session read, so a box that never
+     answers the till's own reads still reaches Try again.
+   - `idleBy` is set and `Date.now() >= idleBy`, judged when boot finishes and again when the
+     box answers: the idle sign-out happened while the page was gone. End the box session as an idle sign-out does (`DELETE /api/session` naming the person,
      best effort), clear the note, and show the lock screen as an idle sign-out leaves it.
    - Otherwise set `#tabPerson` to the note's person and send `GET /api/session` once boot has
      read `/api/till` and the device identity. On an answer, sign in exactly as a PIN sign-in does
@@ -165,7 +173,7 @@ and the boot restore. Tests in the till's browser suites using the existing remo
 - a re-boot while signed in (`#onDeviceUnauthorized`) sends no `GET /api/session`; a kitchen display
   with a note restores nothing;
 - `#endOperatorSession` clears the note (Log out and a person refusal, as the two kinds of caller);
-- sign-in writes `idleBy` = now + timeout; hidden and pagehide restamp it; a device with no idle
+- sign-in writes `idleBy` = now + timeout; hidden restamps it; a device with no idle
   timeout writes `null` and restores whatever the gap;
 - unit cases for `page-sign-in.ts` (missing, malformed after a build changes its shape, storage
   throwing) and for `idleDeadline()`.

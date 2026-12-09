@@ -104,14 +104,20 @@ describe("a reload keeps the person signed in", () => {
     [401, "device.unauthorized"],
   ])("a box refusing %i %s shows the lock screen and forgets the note", async (status, code) => {
     pageSignIn.save({ ...ANA, idleBy: null });
-    const resume = vi.fn().mockRejectedValue({ status, code });
-    const { el } = await mountApp({ resume });
+    const person = personSource();
+    const named: (string | null)[] = [];
+    const resume = vi.fn(async () => {
+      named.push(person.now());
+      throw { status, code };
+    });
+    const { el } = await mountApp({ resume, namePersonFrom: person.namePersonFrom });
 
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
-    expect(resume).toHaveBeenCalledOnce();
+    expect(named).toEqual(["p1"]);
     expect(pageSignIn.read()).toBeUndefined();
     expect(shell(el)).toBeNull();
+    expect(person.now()).toBeNull();
   });
 
   it.each([
@@ -226,6 +232,124 @@ describe("a reload keeps the person signed in", () => {
   });
 });
 
+describe("a reload whose box is slow or gone", () => {
+  /** The sign-in loading view's Try again, once the box has been silent for long enough. */
+  const tryAgain = (el: TillApp) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+
+  async function wait(el: TillApp, ms: number) {
+    await vi.advanceTimersByTimeAsync(ms);
+    await el.updateComplete;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("offers Try again when the box never answers the till's own read, and Try again starts over", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const getTill = vi.fn(() => new Promise(() => {}));
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({ getTill, resume });
+
+    await wait(el, 14_000);
+    expect(tryAgain(el)).toBeNull();
+    await wait(el, 1_000);
+    expect(lock(el)).toBeNull();
+    expect(tryAgain(el)).not.toBeNull();
+
+    tryAgain(el)!.click();
+    await wait(el, 0);
+    expect(getTill).toHaveBeenCalledTimes(2);
+    expect(tryAgain(el)).toBeNull();
+    await wait(el, 15_000);
+    expect(tryAgain(el)).not.toBeNull();
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it("a start after Try again that cannot read the till asks the box nothing", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const resume = vi.fn(() => new Promise(() => {}));
+    const getTill = vi.fn().mockResolvedValue(till);
+    const { el } = await mountApp({ getTill, resume });
+    await wait(el, 15_000);
+    expect(resume).toHaveBeenCalledOnce();
+    expect(tryAgain(el)).not.toBeNull();
+
+    getTill.mockRejectedValue(new TypeError("Failed to fetch"));
+    tryAgain(el)!.click();
+    await wait(el, 0);
+    await wait(el, 0);
+    expect(getTill).toHaveBeenCalledTimes(2);
+    expect(resume).toHaveBeenCalledOnce();
+    expect(lock(el)).not.toBeNull();
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: null });
+  });
+});
+
+describe("a reload restores at most once", () => {
+  it("a start again after a failed first start, the lock screen already shown, signs nobody in", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const getTill = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    getTill.mockResolvedValue(till);
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({ getTill, resume });
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    await settled(el);
+    expect(resume).not.toHaveBeenCalled();
+    const shown = lock(el);
+
+    emit(lock(el)!, "box-answers-again");
+    await vi.waitFor(() => expect(getTill).toHaveBeenCalledTimes(2));
+    await settled(el);
+    expect(resume).not.toHaveBeenCalled();
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+    expect(lock(el)).toBe(shown);
+  });
+});
+
+describe("the idle sign-out across a reload", () => {
+  it("a note whose time runs out while the box is asked ends the box's session instead", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    pageSignIn.save({ ...ANA, idleBy: 1_000_500 });
+    const person = personSource();
+    const named: (string | null)[] = [];
+    const logout = vi.fn(async () => void named.push(person.now()));
+    const resume = vi.fn(async () => {
+      now = 1_001_000;
+      return answer;
+    });
+    const { el } = await mountApp({ resume, logout, namePersonFrom: person.namePersonFrom });
+
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    await settled(el);
+    expect(resume).toHaveBeenCalledOnce();
+    expect(logout).toHaveBeenCalledOnce();
+    expect(named).toEqual(["p1"]);
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+    expect(pageSignIn.read()).toBeUndefined();
+    expect(person.now()).toBeNull();
+  });
+
+  it("hiding the page while the idle timer is not running keeps the noted time on a device that signs out when idle", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
+    });
+    el.sessionActivity = fakeSessionActivity() as unknown as TillApp["sessionActivity"];
+    await toCounter(el, false);
+
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 1_300_000 });
+  });
+});
+
 describe("the page's note follows the sign-in", () => {
   it("a PIN sign-in notes the person with the idle sign-out's time", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_000_000);
@@ -246,22 +370,26 @@ describe("the page's note follows the sign-in", () => {
     expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: null });
   });
 
-  it("hiding the page and leaving it restamp the time from the idle timer", async () => {
+  it("a reload or a hidden tab restamps the time from the idle timer", async () => {
     const { el } = await mountApp();
     const activity = { ...fakeSessionActivity(), idleDeadline: vi.fn(() => 5_000) };
     el.sessionActivity = activity as unknown as TillApp["sessionActivity"];
     await toCounter(el, false);
 
+    // A reload, as Chromium and WebKit fire it: `pagehide` while still visible, then hidden.
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
-    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
     expect(pageSignIn.read()?.idleBy).not.toBe(5_000);
-
     visibility.mockReturnValue("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
     expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 5_000 });
 
     activity.idleDeadline.mockReturnValue(9_000);
-    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 5_000 });
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
     expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 9_000 });
   });
 
