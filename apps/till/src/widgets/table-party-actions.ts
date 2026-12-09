@@ -84,6 +84,13 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
+  [data-row-choice] wt-menu-row {
+    text-wrap: nowrap;
+  }
+  [data-row-choice] wt-menu-row::part(trailing) {
+    min-inline-size: 0;
+    text-wrap: wrap;
+  }
   .bill-request-row[data-actionable] {
     cursor: pointer;
   }

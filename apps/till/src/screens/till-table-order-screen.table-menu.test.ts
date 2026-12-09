@@ -300,6 +300,29 @@ describe("Table and bill actions", () => {
     }
   });
 
+  /** Every row's label in `root` takes one line; a long value beside it wraps in its own space. */
+  function expectOneLineLabels(root: ParentNode): void {
+    const rows = [...root.querySelectorAll("wt-menu-row")];
+    expect(rows.find((row) => row.closest('[data-action="name"]'))).toBeDefined();
+    for (const row of rows) {
+      expect(row.checkVisibility(), row.getAttribute("label")!).toBe(true);
+      const label = row.shadowRoot!.querySelector<HTMLElement>(".label")!;
+      const style = getComputedStyle(label);
+      const height =
+        label.getBoundingClientRect().height -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+      expect
+        .soft(height, row.getAttribute("label")!)
+        .toBeLessThan(parseFloat(style.fontSize) * 1.6);
+      const value = row.shadowRoot!.querySelector(".value");
+      if (value)
+        expect
+          .soft(value.getBoundingClientRect().right, row.getAttribute("label")!)
+          .toBeLessThanOrEqual(innerWidth);
+    }
+  }
+
   it("wraps a long party name and unsent line inside a phone's sheet, with the floor sheet's margins", async () => {
     const before = [innerWidth, innerHeight] as const;
     await page.viewport(390, 844);
@@ -341,10 +364,20 @@ describe("Table and bill actions", () => {
         expect(scroller.scrollWidth, part).toBeLessThanOrEqual(scroller.clientWidth);
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+      expectOneLineLabels(sheet);
 
       const { el: floorSheet } = await mountWidget<
         HTMLElementTagNameMap["till-table-details-sheet"]
-      >("till-table-details-sheet", { table: table("t4", party), heading: "4" });
+      >("till-table-details-sheet", {
+        table: table("t4", party),
+        heading: "4",
+        actions: true,
+        primary: { label: "floor.menu_open", run: () => undefined },
+      });
+      await expect
+        .poll(() => floorSheet.shadowRoot!.querySelector('[data-action="name"]')?.checkVisibility())
+        .toBe(true);
+      expectOneLineLabels(floorSheet.shadowRoot!);
       const floorPopup = floorSheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!;
       const padding = (rows: HTMLElement) => {
         const style = getComputedStyle(rows);
