@@ -1714,7 +1714,7 @@ describe("a contribution (design §8 test 2)", () => {
     await configureOtherMachines([]);
     const replay = await request("POST", path, body);
     expect(replay.status).toBe(200);
-    expect(replay.json.payment).toEqual(paid.json.payment);
+    expect(replay.json.payment).toEqual(withoutRefundNeeds(paid.json.payment));
     expect(await paymentRows(billId)).toHaveLength(1);
   });
 
