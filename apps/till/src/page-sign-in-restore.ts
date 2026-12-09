@@ -37,7 +37,7 @@ interface Decision {
 const idlePassed = (note: pageSignIn.PageSignIn) =>
   note.idleBy !== null && Date.now() >= note.idleBy;
 
-/** Judged by the device's idle sign-out as it is now: a note with no time had none to keep. */
+/** Judged by the device's idle sign-out as it is now: where it has one, a note with no time is due. */
 const idleEnded = (note: pageSignIn.PageSignIn, timeoutSeconds: number | null) =>
   timeoutSeconds !== null && (note.idleBy === null || idlePassed(note));
 

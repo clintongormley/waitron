@@ -113,6 +113,12 @@ confirms it.
      lock screen as today. On no answer (the box unreachable, a 5xx): show what boot shows today
      and KEEP the note, so a pull-to-refresh after the Wi-Fi drops can restore on the next reload;
      its `idleBy` still bounds it.
+   - 2026-12-09, finish-branch review: the idle sign-out is judged by the device's setting when
+     boot reads it, so on a device that has none the note's `idleBy` no longer ends the sign-in, and
+     on one that has one a note with no `idleBy` ends it. `GET /api/session` is sent beside the
+     device identity read, once `/api/till` has answered and unless it names a kitchen display; its
+     answer is still applied only after boot, under the checks above. `#tabPerson` is not set: the
+     check and the idle sign-out's `DELETE /api/session` name the note's person themselves.
 6. **The idle timer after a restore** starts fresh from the restore (a reload is the person at the
    device). Decided here, stated in the PR.
 7. **Docs and comments that state the old behaviour** change in the same PR: the
