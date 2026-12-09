@@ -705,6 +705,33 @@ describe("the What row on a 390 px phone", () => {
     }
   });
 
+  it("keeps a tall What tile's words where they were in it when it is picked", async () => {
+    const extra = { ...cheese, name: "Coca-Cola Zero (with Cola)" };
+    const { el } = await mount({
+      target: {
+        ...single,
+        name: "Cola",
+        extras: [
+          { ...extra, total: "1.00" },
+          { ...extra, lineId: "zero-2", total: "1.50" },
+        ],
+      },
+    });
+    await tap(el, '[data-reason="Staff meal"]');
+    await inPhoneFont(el);
+    const inTile = () => {
+      const { button, label } = boxes(el)[1]!;
+      return [label.top - button.top, button.bottom - label.bottom, button.height];
+    };
+    const before = inTile();
+    expect(before[2]).toBeGreaterThan(56);
+    expect(tile(el, '[data-discount-target="cheese"]').selected).toBe(false);
+    await tap(el, '[data-discount-target="cheese"]');
+    await answer(el, preview());
+    expect(tile(el, '[data-discount-target="cheese"]').selected).toBe(true);
+    expect(inTile()).toEqual(before);
+  });
+
   it("keeps one-line tiles at their usual height", async () => {
     const { el } = await mount({ target: withExtras });
     await tap(el, '[data-reason="Staff meal"]');

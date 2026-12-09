@@ -41,14 +41,6 @@ export class WtChoiceTile extends LitElement {
         cursor: pointer;
       }
 
-      /* At the default size, words that grow the tile past its minimum height keep this space
-         between them and its border. */
-      :host(:not([variant="pill"], [size="row"])) button {
-        padding-block: calc(
-          var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
-        );
-      }
-
       button[aria-pressed="true"] {
         --wt-choice-border-width: var(--wt-field-line-width-active);
         --wt-choice-border: var(--wt-color-primary);

@@ -803,7 +803,7 @@ test("a medium-weight row-sized action measures its label again when its text ch
   await vi.waitFor(() => expectIconLevelWithFirstLine(tile));
 });
 
-describe("in the phone font, a tile's words and its border", () => {
+describe("in the phone font, a tile that grows with its words", () => {
   let phoneFont: FontFace;
   beforeAll(async () => {
     phoneFont = await loadPhoneFont();
@@ -822,21 +822,14 @@ describe("in the phone font, a tile's words and its border", () => {
     return { tile, label, button: () => inner.querySelector("button")!.getBoundingClientRect() };
   }
 
-  test("at the default size, words taller than 44px grow the tile and stay 6px inside its edge", async () => {
-    for (const name of ["Coca-Cola Zero (with Cola)", "Coca-Cola Zero", "Cola"]) {
-      const { tile, label, button } = await phoneMount(
-        `<wt-choice-tile style="width: 171px" label="${name}" hint="€1.50" check-position="hidden"></wt-choice-tile>`,
-      );
-      const words = tile.shadowRoot!.querySelector(".text")!.getBoundingClientRect().height;
-      expect(button().height, name).toBeCloseTo(Math.max(56, words + 12), 0);
-      if (name === "Coca-Cola Zero (with Cola)") {
-        expect(words).toBeGreaterThan(44);
-        const box = label.getBoundingClientRect();
-        expect(box.top - button().top).toBeGreaterThanOrEqual(6);
-        expect(button().bottom - box.bottom).toBeGreaterThanOrEqual(6);
-      }
-      cleanup();
-    }
+  test("a default tile whose words pass its minimum height grows only by its words, 2px each side", async () => {
+    const { tile, label, button } = await phoneMount(
+      '<wt-choice-tile style="width: 171px" label="Coca-Cola Zero (with Cola)" hint="€1.50" check-position="hidden"></wt-choice-tile>',
+    );
+    expect(textLines(label).length).toBeGreaterThanOrEqual(2);
+    const words = tile.shadowRoot!.querySelector(".text")!.getBoundingClientRect().height;
+    expect(words + 4).toBeGreaterThan(56);
+    expect(button().height).toBeCloseTo(words + 4, 0);
   });
 
   test("a pill whose label wraps grows only by its words, 2px each side", async () => {

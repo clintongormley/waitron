@@ -76,6 +76,13 @@ export class TillDiscountSheet extends LitElement {
       .targets {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      /* Room between a long name and the border; the variable resolves on the button, so picking a
+         tile still moves nothing. */
+      .targets wt-choice-tile::part(button) {
+        padding-block: calc(
+          var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
+        );
+      }
       .tiles wt-choice-tile::part(button) {
         block-size: 100%;
       }

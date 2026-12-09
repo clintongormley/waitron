@@ -569,8 +569,6 @@ as "…", is named with `accessible-name`, which its button speaks instead of th
 Set `busy` on a tile waiting on its own press instead of disabling it, so the focus on it is kept:
 its button stays focusable, is announced as busy and unavailable (`aria-busy`, `aria-disabled`),
 and ignores taps, Enter and Space, including a tap or key press begun while busy and ended after.
-At the default size, words taller than 44 px grow the tile past its 56 px minimum, keeping at least
-4 px between them and its border.
 
 `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`): put the pills in a
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
