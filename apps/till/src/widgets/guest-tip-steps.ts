@@ -33,8 +33,8 @@ export const guestTipStyles = css`
   .custom wt-price-input {
     margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-4) 0;
     --wt-guest-message-line: calc(1.5 * var(--wt-font-size-sm));
-    /* A line is kept for the below-bill message, so the row and the keys being pressed stay put
-       when it appears. A message too long for one line still pushes them. */
+    /* A line is kept for the below-bill message, so what lies under the field stays put when a
+       one-line message appears; a longer one pushes it down by its extra lines. */
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(calc(var(--wt-space-1) + var(--wt-guest-message-line)), auto);
@@ -60,6 +60,17 @@ export const guestTipStyles = css`
   /* The compact keys sit where the full-size keys do, lined up with the field. */
   .custom till-numeric-pad[compact] {
     max-inline-size: none;
+  }
+  /* With compact keys, drop the space above the field, the row's margins and the keypad's top
+     padding, to make room for the line kept for the message. */
+  .custom[data-compact] wt-price-input {
+    margin-block-start: 0;
+  }
+  .custom[data-compact] .custom-row {
+    margin-block: 0;
+  }
+  .custom[data-compact] till-numeric-pad {
+    padding-block-start: 0;
   }
   ${sidewaysAmountEntryStyles(".custom", ".custom-entry")}
   /* Bill over Tip under the field, in its column, in every language; a figure too long for its
@@ -222,7 +233,7 @@ export function guestCustomEntry({
     },
     enter: () => done?.(),
   });
-  return html`<div class="custom" lang=${language}>
+  return html`<div class="custom" lang=${language} ?data-compact=${compact}>
     ${heading}
     <div class="custom-entry">
       ${entry.field}

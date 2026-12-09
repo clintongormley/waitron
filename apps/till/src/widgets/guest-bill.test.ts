@@ -881,8 +881,13 @@ describe("till-guest-bill on a sideways phone", () => {
       customerName: `Dish ${n}`,
     })),
   });
-  async function mountAt(width: number, height: number, bill: GuestBillView = fiveDishes) {
-    await pageAt(width, height);
+  async function mountAt(
+    width: number,
+    height: number,
+    bill: GuestBillView = fiveDishes,
+    textScale = 100,
+  ) {
+    await pageAt(width, height, textScale);
     onTestFinished(resetPage);
     const el = await mount(bill, true);
     Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
@@ -1143,28 +1148,49 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(field[0]! - keys[0]!).toBeCloseTo(keys[1]! - field[1]!, 1);
   });
 
-  for (const [width, height] of [
-    [390, 844],
-    [390, 667],
-    [844, 390],
+  for (const [width, height, textScale] of [
+    [390, 844, 100],
+    [390, 667, 100],
+    [360, 640, 100],
+    [390, 667, 130],
+    [844, 390, 100],
+    [844, 390, 130],
+    [640, 360, 100],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps the keypad and the Bill and Tip row still when the amount falls below the bill, at ${width}×${height} in ${language}`, async () => {
-        const el = await mountAt(width, height, view({ language }));
+      it(`keeps every key above the foot and still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}% in ${language}`, async () => {
+        const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
         await toCustomStep(el);
         const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
-        const tops = () => [
-          pad.querySelector('[data-key="1"]')!.getBoundingClientRect().top,
-          root(el).querySelector("[data-guest-custom-row]")!.getBoundingClientRect().top,
-        ];
-        const before = tops();
-        pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
-        await el.updateComplete;
-        await measured();
-        expect(root(el).querySelector("wt-price-input")!.error).toBe(
-          guestBillLabelsFor(language).customShort,
-        );
-        expect(tops()).toEqual(before);
+        const type = async (keys: Iterable<string>) => {
+          for (const key of keys) {
+            pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+            await el.updateComplete;
+          }
+          await measured();
+        };
+        const keys = () => {
+          const zero = pad.querySelector('[data-key="0"]')!.getBoundingClientRect();
+          expect(body(el).scrollTop).toBe(0);
+          expect(zero.bottom).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+          return [pad.querySelector('[data-key="1"]')!.getBoundingClientRect().top, zero.bottom];
+        };
+        const rowTop = () =>
+          root(el).querySelector("[data-guest-custom-row]")!.getBoundingClientRect().top;
+        const field = root(el).querySelector("wt-price-input")!;
+        await type("80");
+        expect(field.error).toBe("");
+        const [validKeys, validRow] = [keys(), rowTop()];
+        await type(["backspace", "backspace", "9"]);
+        expect(field.error).toBe(guestBillLabelsFor(language).customShort);
+        expect(keys()).toEqual(validKeys);
+        const message = field.shadowRoot!.querySelector('[part="error"]')!;
+        const linesPastOne =
+          message.getBoundingClientRect().height - parseFloat(getComputedStyle(message).lineHeight);
+        expect(rowTop() - validRow).toBeCloseTo(linesPastOne, 0);
+        await type("0");
+        expect(field.error).toBe("");
+        expect([keys(), rowTop()]).toEqual([validKeys, validRow]);
       });
     }
   }
