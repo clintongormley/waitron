@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
@@ -15,6 +15,8 @@ import {
 } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { validateCapabilities } from "@waitron/layouts";
+import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
+import { ibanGroups } from "@waitron/shared";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { markServed } from "./working-order-serving.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -34,10 +36,12 @@ import {
   type DeferredCloseKit,
 } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readDeferredClosure } from "./deferred-close.js";
 import { readSettledTicket } from "./till-sale.js";
+import { layOutSaleReceipt } from "./receipt-print.js";
 import "./errors.js";
 
 // Close one bill as a deferred payment, new work only: every case calls the writer directly on
@@ -53,6 +57,37 @@ useVenueDb({
     t = await deferredCloseVenue(db);
   },
 });
+
+const IBAN = "ES9121000418450200051332";
+const grouped = ibanGroups(IBAN).join(" ");
+const flat = (text: string): string => text.replace(/\s+/g, " ");
+const transfer = labels.transferInstruction.split("{number}")[0]!.trim();
+
+async function allowReceiptPrints(): Promise<void> {
+  await inTx(t.venue, async (tx) => {
+    for (const profile of await tx.select().from(deviceProfiles)) {
+      const capabilities = validateCapabilities(profile.capabilities);
+      if (!capabilities.includes("print-receipt"))
+        await tx
+          .update(deviceProfiles)
+          .set({ capabilities: [...capabilities, "print-receipt"] })
+          .where(eq(deviceProfiles.id, profile.id));
+    }
+  });
+}
+
+/** Sets the venue's bank account to `iban`, with no bank name; `""` clears it. */
+async function saveAccount(iban: string): Promise<void> {
+  await inTx(t.venue, async (tx) => {
+    const before = await readBankAccount(tx);
+    await saveBankAccount(tx, {
+      expected: { iban: before?.iban ?? "", bankName: before?.bankName ?? "" },
+      iban,
+      bankName: "",
+      personId: t.venue.operatorId,
+    });
+  });
+}
 
 function effects(billId: string) {
   return {
@@ -302,16 +337,7 @@ describe("closeBillDeferredTx, new work", () => {
   });
 
   it("lays out again an original receipt still waiting to print, as a deferred payment", async () => {
-    await inTx(t.venue, async (tx) => {
-      for (const profile of await tx.select().from(deviceProfiles)) {
-        const capabilities = validateCapabilities(profile.capabilities);
-        if (!capabilities.includes("print-receipt"))
-          await tx
-            .update(deviceProfiles)
-            .set({ capabilities: [...capabilities, "print-receipt"] })
-            .where(eq(deviceProfiles.id, profile.id));
-      }
-    });
+    await allowReceiptPrints();
     const billId = await t.counterOrder("placed", true);
     const queued = await send(
       t.venue.app,
@@ -338,6 +364,65 @@ describe("closeBillDeferredTx, new work", () => {
     const text = decodeTicket(after!.payload);
     expect(text).toContain(labels.deferredPayment);
     expect(text).not.toContain(labels.owed);
+  });
+
+  it("lays out again a waiting original full invoice whose customer's details were corrected without asking for the transfer, which the correction asks for under its own number", async () => {
+    await allowReceiptPrints();
+    await saveAccount(IBAN);
+    onTestFinished(() => saveAccount(""));
+    const { party, saleId } = await t.issuedFullInvoice();
+    const queued = await send(
+      t.venue.app,
+      t.venue.cookie,
+      "POST",
+      `/api/sales/${party.tabId}/receipt`,
+      {},
+    );
+    expect(queued.status, JSON.stringify(queued.json)).toBe(200);
+    const [waiting] = await inTx(t.venue, (tx) =>
+      tx.select().from(printJobs).where(eq(printJobs.saleId, saleId)),
+    );
+    const correction = await correctCustomer(
+      t.venue,
+      saleId,
+      { taxId: RECIPIENT.taxId, legalName: "Cliente Nuevo SL", countryCode: "ES" },
+      RECIPIENT.address,
+    );
+
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+
+    const [after] = await inTx(t.venue, (tx) =>
+      tx.select().from(printJobs).where(eq(printJobs.saleId, saleId)),
+    );
+    expect(after!.id).toBe(waiting!.id);
+    expect(after!.payload).not.toEqual(waiting!.payload);
+    const original = flat(decodeTicket(after!.payload));
+    expect(original).not.toContain(labels.paymentMethodHeading);
+    expect(original).not.toContain(transfer);
+    expect(original).not.toContain(grouped);
+    const ticket = await inTx(t.venue, (tx) =>
+      readSettledTicket(t.venue.backend, tx, t.venue.cfg, party.tabId),
+    );
+    expect(ticket.newestVersion?.saleId).toBe(correction);
+    const corrected = await inTx(t.venue, async (tx) =>
+      flat(
+        decodeTicket(
+          await layOutSaleReceipt(
+            t.venue.backend,
+            tx,
+            t.venue.cfg,
+            correction,
+            false,
+            { paperWidth: "80mm", resolution: "180dpi" },
+            null,
+          ),
+        ),
+      ),
+    );
+    expect(corrected).toContain(
+      flat(labels.transferInstruction.replace("{number}", ticket.newestVersion!.number)),
+    );
+    expect(corrected).toContain(grouped);
   });
 
   it("freezes the receipt grouping of a presented party bill it issues", async () => {

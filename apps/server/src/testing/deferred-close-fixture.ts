@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import {
   parties,
+  sales,
   taxpayer,
   workingOrders,
   withTransaction,
@@ -16,9 +17,10 @@ import { systemClock } from "../till-backend.js";
 import { closeBillDeferredTx, type DeferredCloseDeps } from "../deferred-close.js";
 import type { CloseDeferredRequest } from "../deferred-close-types.js";
 import { parkOrder } from "../working-order-open.js";
-import { inTx, provisionBillVenue, type BillVenue } from "./bill-venue.js";
+import { readOrderRevision } from "../working-order-context.js";
+import { inTx, provisionBillVenue, seatedWith, type BillVenue } from "./bill-venue.js";
 import { issueOrderInvoice } from "./issue-order.js";
-import { placeOrder } from "./order-writer-fixture.js";
+import { placeOrder, setOrderInvoiceChoice } from "./order-writer-fixture.js";
 import { testTradingAdmission } from "./trading-admission.js";
 import { tableSnapshot } from "./table-snapshot.js";
 import { offerProducts } from "./zone-offers.js";
@@ -145,6 +147,31 @@ export function deferredCloseKit(venue: BillVenue, counterZone: string) {
     return id;
   }
 
+  /** A €12.00 full invoice to `RECIPIENT`, issued for a seated party, and its sale. */
+  async function issuedFullInvoice() {
+    const party = await seatedWith(venue, "House salad");
+    await setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, party.tabId, {
+      revision: await inTx(venue, (tx) => readOrderRevision(tx, party.tabId)),
+      invoiceType: "F1",
+      recipient: RECIPIENT,
+    });
+    await issueOrderInvoice(
+      {
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+      },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    const [sale] = await inTx(venue, (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, party.tabId)),
+    );
+    return { party, saleId: sale!.id };
+  }
+
   /** Every row of the venue, which a refused, replayed or rolled-back close leaves as it was. */
   function ledger() {
     return tableSnapshot(venue.db);
@@ -165,6 +192,7 @@ export function deferredCloseKit(venue: BillVenue, counterZone: string) {
     close,
     requestFor,
     counterOrder,
+    issuedFullInvoice,
     ledger,
     latestRecordMs,
   };
