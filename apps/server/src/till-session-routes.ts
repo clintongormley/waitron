@@ -1,7 +1,10 @@
 import { withTransaction, readNodeMembership } from "@waitron/db";
 import {
   type PinThrottle,
+  canUseDeviceProfile,
   loginWithPin,
+  persons,
+  readPersonAuthority,
   endSession,
   setPersonLocale,
   listActiveStaff,
@@ -144,6 +147,31 @@ export function mountTillSessionRoutes(
         });
       if (!carriesPersonHeader) clearSessionCookie(c);
       return c.json({ ok: true });
+    }),
+  );
+
+  // A reloaded till page asks who is still signed in on its cookie. Admission is asked again: a
+  // change to a profile's sign-in roles (`setProfileAdmission`) ends no open session.
+  app.get("/api/session", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { passive: true });
+      await assertRequestDevice(deps, c, session);
+      const { personId } = session;
+      return withTransaction(deps.db, async (tx) => {
+        if (!(await canUseDeviceProfile(tx, session.device.deviceProfileId, personId)))
+          throw new AppError("session.required", {}, { reason: "not_admitted" });
+        const [person] = await tx
+          .select({ displayName: persons.displayName, locale: persons.locale })
+          .from(persons)
+          .where(eq(persons.id, personId));
+        const authority = await readPersonAuthority(tx, personId);
+        return c.json({
+          personId,
+          displayName: person!.displayName,
+          permissions: [...authority.permissions],
+          locale: person!.locale,
+        });
+      });
     }),
   );
 
