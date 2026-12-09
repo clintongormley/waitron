@@ -2178,14 +2178,31 @@ describe("Print payment slip", () => {
   );
 });
 
-it.each(["Counter Paid", "Items Paid at a table"] as const)(
-  "sideways, %s draws the still-owed rows inside the side margins the paid dishes' card keeps in its column",
-  async (kind) => {
-    const { el } =
-      kind === "Counter Paid"
-        ? (await pageInPhoneFont("en"),
-          await mountCounterPaid("full screen", "card", "slip offered", 1))
-        : await mountItemsPaidSideways("en", "offered", {});
+it.each([
+  ["Counter Paid", "sideways", 844, 390],
+  ["Items Paid at a table", "sideways", 844, 390],
+  ["Counter Paid", "upright", 390, 844],
+  ["Items Paid at a table", "upright", 390, 844],
+  ["Counter Paid", "docked", 1024, 768],
+] as const)(
+  "%s %s at %ix%i draws the still-owed rows inside the side margins the paid dishes' card keeps in its column",
+  async (kind, layout, width, height) => {
+    let el: TillSettlementDocumentDialog;
+    if (kind === "Counter Paid") {
+      await pageInPhoneFont("en", width, height);
+      ({ el } = await mountCounterPaid(
+        layout === "docked"
+          ? COUNTER_PAID_PANES.find(({ window }) => window.height === height)!.pane
+          : "full screen",
+        "card",
+        "slip offered",
+        1,
+      ));
+    } else {
+      ({ el } = await mountItemsPaidSideways("en", "offered", {}));
+      await page.viewport(width, height);
+      await measured();
+    }
     const screen = el.shadowRoot!.querySelector("till-paid-screen")!.shadowRoot!;
     const result = screen.querySelector(".result")!.getBoundingClientRect();
     const body = screen
@@ -2197,9 +2214,17 @@ it.each(["Counter Paid", "Items Paid at a table"] as const)(
       .shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!
       .shadowRoot!.querySelector('[part~="row"]')!
       .getBoundingClientRect();
-    expect({ start: row.left - result.left, end: result.right - row.right }).toEqual({
-      start: card.left - result.right,
-      end: body.right - card.right,
+    const sideBySide = layout === "sideways";
+    const rowColumn = sideBySide ? result : body;
+    const cardColumn = sideBySide ? { left: result.right, right: body.right } : body;
+    expect({
+      sideBySide: result.right < body.right,
+      start: row.left - rowColumn.left,
+      end: rowColumn.right - row.right,
+    }).toEqual({
+      sideBySide,
+      start: card.left - cardColumn.left,
+      end: cardColumn.right - card.right,
     });
   },
 );

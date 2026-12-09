@@ -139,6 +139,10 @@ export class TillPaidScreen extends LitElement {
         margin-block-start: calc(var(--wt-space-1) / 2);
       }
 
+      slot:not([name])::slotted(.items-paid-remaining) {
+        margin-inline: var(--wt-space-3);
+      }
+
       .slip {
         display: grid;
         justify-items: center;
@@ -232,10 +236,6 @@ export class TillPaidScreen extends LitElement {
 
         :host([data-items-paid]) slot:not([name])::slotted(.items-paid-remaining) {
           margin-block-start: 0;
-        }
-
-        slot:not([name])::slotted(.items-paid-remaining) {
-          margin-inline: var(--wt-space-3);
         }
 
         :host([data-items-paid]) .large-success-mark {
