@@ -678,7 +678,7 @@ describe.each(["light", "dark"] as const)("delete row actions a11y (%s)", (theme
             ).toEqual(
               width === 390
                 ? [t("action.edit_dialog"), t("product.mark_available"), t("action.delete_dialog")]
-                : [t("action.edit"), t("action.delete")],
+                : [t("action.edit"), t("action.delete_dialog")],
             );
             const icon = menu.shadowRoot!.querySelector("wt-icon")!;
             await icon.updateComplete;

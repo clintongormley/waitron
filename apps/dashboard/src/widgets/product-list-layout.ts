@@ -299,7 +299,12 @@ export const fullRowProductsMediaStyles = css`
   wt-data-table[phone-rows]:not([data-list])::part(tree-cell) {
     padding-inline-start: calc(min(var(--tree-depth, 0), 4) * var(--wt-space-3));
   }
-  wt-data-table[phone-rows]:not([data-list])::part(tree-indent) {
+  wt-data-table[phone-rows]:not([data-list])::part(category-actions-open) {
+    --wt-table-row-background: var(--wt-color-surface-lifted);
+    background: var(--wt-table-row-background);
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(tree-indent),
+  wt-data-table[phone-rows]:not([data-list])::part(tree-toggle) {
     display: none;
   }
   wt-data-table[phone-rows]:not([data-list])::part(phone-row-top) {

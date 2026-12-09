@@ -572,8 +572,8 @@ describe("product-list", () => {
     expect(actions.tagName).toBe("WT-ROW-ACTIONS");
     expect(actions.getAttribute("label")).toContain("Cheesecake");
     expect(actions.querySelector('[data-test="edit-p7"]')?.textContent).toContain(t("action.edit"));
-    expect(actions.querySelector('[data-test="delete-p7"]')?.textContent).toContain(
-      t("action.delete"),
+    expect(actions.querySelector('[data-test="delete-p7"]')?.textContent?.trim()).toBe(
+      t("action.delete_dialog"),
     );
   });
 
@@ -2549,6 +2549,15 @@ describe("the product list at phone width", () => {
 
       await openRow(el, "folder:d");
       expect(count("folder:d")).toHaveAttribute("aria-expanded", "true");
+      const category = row("folder:d");
+      const categoryMenu = category.querySelector("wt-row-actions")!;
+      const background = () => getComputedStyle(category).backgroundColor;
+      const resting = background();
+      await userEvent.click(categoryMenu.shadowRoot!.querySelector('button[part="trigger"]')!);
+      await expect.poll(background).not.toBe(resting);
+      expect(getComputedStyle(categoryMenu.closest("td")!).backgroundColor).toBe(background());
+      categoryMenu.hide();
+      await expect.poll(background).toBe(resting);
       await openRow(el, "bun");
       expect(count("bun")).toHaveAttribute("aria-expanded", "true");
       const variant = row("bun:small");
@@ -7956,6 +7965,8 @@ it.each(
     await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
     await vi.waitFor(() => {
       const row = root.querySelector<HTMLElement>('tr[data-row-key="folder:d"]')!;
+      if (width < 768)
+        expect(row.querySelector(".tree-toggle")?.checkVisibility() ?? false).toBe(false);
       const pinned = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
       const markers = [...row.querySelectorAll<HTMLElement>('[part~="name-after"] > span')];
       expect(markers).toHaveLength(2);

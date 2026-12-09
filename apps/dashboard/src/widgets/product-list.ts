@@ -1214,7 +1214,7 @@ export class ProductList extends LitElement {
                 variant="danger"
                 data-test=${`delete-${id}`}
                 @click=${() => this.#send("delete-product", { productId: id })}
-                >${t(phone ? "action.delete_dialog" : "action.delete")}</wt-button
+                >${t("action.delete_dialog")}</wt-button
               >`,
             ])}
           </wt-row-actions>`;
@@ -1392,6 +1392,11 @@ export class ProductList extends LitElement {
             exportparts="trigger: product-menu-trigger"
             label=${`${t("staff.actions")}: ${folder.name}`}
             data-test=${`actions-folder-${folder.id}`}
+            @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+              const menu = event.currentTarget as HTMLElement;
+              menu.closest("tr")?.part.toggle("category-actions-open", event.detail.open);
+              menu.closest("td")?.part.toggle("category-actions-open", event.detail.open);
+            }}
             >${this.#addItems(folder.id)}
             <wt-button
               icon="menu-rename"
