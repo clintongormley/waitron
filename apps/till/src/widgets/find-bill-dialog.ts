@@ -119,8 +119,7 @@ export class TillFindBillDialog extends LitElement {
       this.#select(this.bill);
   }
 
-  /** A bill that owes nothing is taken at once, as cash where the device takes it; Pay takes the
-   * rest, by any of its three. */
+  /** A bill that owes nothing is taken at once: as cash where the device takes it, else as a hand-keyed card. */
   #zeroTender(bill: BillLookupRow): Tender | null {
     if (this.takesCash) return { method: "cash", amount: bill.stillOwed };
     if (this.takesManualCard) return { method: "card", amount: bill.stillOwed };

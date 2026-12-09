@@ -338,7 +338,7 @@ describe("Find a bill", () => {
   });
 });
 
-it("a selected collector has no search, and clean Back closes to the page", async () => {
+it("a selected collector has no search, and Back closes to the page", async () => {
   const { el } = await mountWidget<TillFindBillDialog>("till-find-bill-dialog", {
     bill: debt,
     ...takesBoth,

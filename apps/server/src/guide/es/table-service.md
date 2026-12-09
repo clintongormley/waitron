@@ -1797,8 +1797,7 @@ botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
 o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, la hayas elegido tú o el
 cliente, pulsa **Quitar propina** a su lado.
-En un cobro directo en el mostrador o **Buscar cuenta**, introduce la
-propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
+En un cobro directo en el mostrador, introduce la propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
 cuenta, la propina y el cargo en la tarjeta.
 Una cantidad superior a lo que queda se convierte en propina: confirma con el cliente el cargo
 completo antes de enviarlo. Por ejemplo, aportar 50 € con tarjeta cuando quedan 40 € descuenta

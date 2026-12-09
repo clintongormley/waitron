@@ -1693,8 +1693,7 @@ To use a separate machine, follow [Use another card machine](table-service.md#ou
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take a tip off before starting the payment, whether you or the guest
 chose it, choose **Remove tip** beside it.
-For ordinary Counter payments or **Find a bill**, enter the tip with the other
-payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
+For ordinary Counter payments, enter the tip with the other payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10
 tip. If the venue does not take tips, use the amount the refusal says can be charged.
