@@ -393,7 +393,7 @@ export class TillGuestBill extends LitElement {
         </div>
         ${sideways ? nothing : heading}
       </header>
-      ${sideways ? heading : nothing}
+      ${sideways && step !== "custom" ? heading : nothing}
       ${
         step === "custom"
           ? html`${guestCustomEntry({
@@ -403,6 +403,7 @@ export class TillGuestBill extends LitElement {
               tip: custom?.tip ?? null,
               language,
               compact: this.#compactKeys.matches,
+              heading: sideways ? heading : nothing,
               done: customDone,
               type: (typed) => (this.typed = typed),
             })}`

@@ -42,6 +42,47 @@ export const guestTipStyles = css`
   .custom till-numeric-pad {
     padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
   }
+  /* Cash's sideways arrangement: the words and figures in one half, the field in a 170 px column
+     left of the keypad in the other, all at the top. */
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .custom {
+      --wt-guest-field-column: 170px;
+      --wt-guest-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      display: grid;
+      grid-template-columns:
+        minmax(0, 1fr) var(--wt-guest-field-column)
+        minmax(
+          calc(
+            3 * (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
+              (var(--wt-space-2) - var(--wt-space-1) / 2)
+          ),
+          calc(50% - var(--wt-guest-field-column) - var(--wt-guest-entry-gap))
+        );
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        "heading field pad"
+        "row field pad";
+      column-gap: var(--wt-guest-entry-gap);
+      align-items: start;
+      padding-inline-end: var(--wt-space-3);
+    }
+    .custom > .heading {
+      grid-area: heading;
+    }
+    .custom wt-price-input {
+      grid-area: field;
+      margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) 0 0;
+    }
+    .custom-row {
+      grid-area: row;
+    }
+    .custom till-numeric-pad {
+      grid-area: pad;
+      inline-size: 100%;
+      max-inline-size: none;
+      padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) 0 0;
+    }
+  }
   /* Custom amount sits under the percentages, a row of its own when they go across. */
   .tips + .tips {
     padding-block-start: calc(var(--wt-space-1) / 2);
@@ -116,6 +157,8 @@ export interface GuestCustomEntry {
   tip: string | null;
   language: string;
   compact: boolean;
+  /** The step's heading when it sits beside the field and keypad, on a phone held sideways. */
+  heading: TemplateResult | typeof nothing;
   /** Done's action, which Enter also takes; null while Done stays off. */
   done: (() => void) | null;
   type: (typed: string) => void;
@@ -129,6 +172,7 @@ export function guestCustomEntry({
   tip,
   language,
   compact,
+  heading,
   done,
   type,
 }: GuestCustomEntry): TemplateResult {
@@ -160,7 +204,7 @@ export function guestCustomEntry({
   });
   const [before, after = ""] = labels.customTip.split("{amount}");
   return html`<div class="custom" lang=${language}>
-    ${entry.field}
+    ${heading} ${entry.field}
     <p class="custom-row" data-guest-custom-row>
       <span
         >${total === null ? nothing : fill(labels.customBill, { amount: formatMoney(total, language) })}</span

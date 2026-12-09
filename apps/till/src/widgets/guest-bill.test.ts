@@ -939,6 +939,41 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(ten!.top).toBeGreaterThanOrEqual(five!.bottom);
   });
 
+  async function toCustomStep(el: TillGuestBill) {
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    await toTipStep(el);
+    root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    await measured();
+  }
+
+  for (const [width, height] of [
+    [844, 390],
+    [740, 360],
+    [640, 360],
+    [667, 375],
+    [390, 844],
+    [390, 667],
+    [1024, 768],
+  ] as const) {
+    it(`shows the custom amount's field and every key above the foot without scrolling at ${width}×${height}`, async () => {
+      const el = await mountAt(width, height);
+      await toCustomStep(el);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const zero = pad.shadowRoot!.querySelector('[data-key="0"]')!;
+      expect(body(el).scrollTop).toBe(0);
+      expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
+      expect(inView(el, root(el).querySelector("wt-price-input")!)).toEqual([true, true]);
+      expect(inView(el, root(el).querySelector("[data-guest-custom-row]")!)).toEqual([true, true]);
+      expect(inView(el, zero)).toEqual([true, true]);
+      expect(zero.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        footBar(el).getBoundingClientRect().top,
+      );
+    });
+  }
+
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
   const heading = (el: TillGuestBill) =>
