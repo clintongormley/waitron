@@ -178,7 +178,7 @@ function toView(
           takenOffBy: TakenOffBy | undefined;
         })
     | undefined,
-  receivedOnEarlierDay: (receivedAt: string) => boolean,
+  receivedOnEarlierDay: boolean,
 ): BillPaymentView {
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
@@ -216,11 +216,7 @@ function toView(
     receivedAt: payment.receivedAt,
     ...(payment.method === "card" || payment.method === "cash"
       ? {
-          refundNeeds: refundNeedsOf(
-            payment.method,
-            manual !== undefined,
-            payment.receivedAt !== null && receivedOnEarlierDay(payment.receivedAt),
-          ),
+          refundNeeds: refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
         }
       : {}),
     refunds: refunds
@@ -325,8 +321,12 @@ export async function readBillBalance(
           .from(saleReissues)
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
-  const venueClock = await readVenueClock(tx);
-  const receivedOnEarlierDay = earlierBusinessDayCheck(venueClock, now);
+  // Read only for a payment whose refund advice asks its trading day.
+  const earlierDay = held.some(
+    ({ row }) => row.receivedAt !== null && (row.method === "card" || row.method === "cash"),
+  )
+    ? earlierBusinessDayCheck(await readVenueClock(tx), now)
+    : undefined;
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   const bookingPaymentsWaiting =
     waiting === undefined
@@ -363,7 +363,9 @@ export async function readBillBalance(
         refunds,
         cards.get(payment.row.id),
         advanceOf(payment),
-        receivedOnEarlierDay,
+        earlierDay !== undefined &&
+          payment.row.receivedAt !== null &&
+          earlierDay(payment.row.receivedAt),
       ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
