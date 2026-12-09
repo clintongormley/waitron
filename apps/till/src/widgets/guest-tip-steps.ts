@@ -7,7 +7,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { COMPACT_KEYS } from "./compact-keys.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
 import {
@@ -24,9 +23,10 @@ import {
 } from "./till-amount-entry.js";
 
 export const guestTipStyles = css`
-  /* Only where the keys are full size: on a shorter screen a 26 px heading pushes a tile below
-     the body at 640×360 and the last keys under the foot in Basque at 360×640. */
-  @media not all and ${unsafeCSS(COMPACT_KEYS)} {
+  /* Only on a screen 820 px tall or more. With the phone test font at 360 px wide, the 26 px
+     heading put Basque's last keys 2 px under the foot at 800 px tall and 3 px clear at 808, and
+     English's 3 px under Pay's 419 px docked pane at 1024×768. */
+  @media (min-height: 820px) {
     h2.tip-heading {
       font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
     }

@@ -1005,7 +1005,8 @@ describe("till-guest-bill on a sideways phone", () => {
 
   for (const [width, height, size] of [
     [390, 844, "26px"],
-    [1024, 768, "26px"],
+    [1024, 820, "26px"],
+    [1024, 768, "22px"],
     [360, 640, "22px"],
     [640, 360, "22px"],
   ] as const) {
@@ -1340,6 +1341,50 @@ describe("till-guest-bill on a sideways phone", () => {
         await measured();
         expect(row.querySelector("b")!.textContent).toBe(formatMoney("25.80", language));
         lines();
+      });
+    }
+  }
+
+  for (const [width, height, size] of [
+    [360, 760, "22px"],
+    [390, 760, "22px"],
+    [390, 819, "22px"],
+    [360, 820, "26px"],
+    [390, 844, "26px"],
+  ] as const) {
+    for (const language of guestLanguages) {
+      it(`draws the tip steps' headings at ${size} and keeps every tile and key above the foot, with a phone's font, at ${width}×${height} in ${language}`, async () => {
+        const face = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(face));
+        const el = await mountAt(width, height, view({ language, total: "73.20" }));
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await measured();
+        const footTop = () => footBar(el).getBoundingClientRect().top;
+        await toTipStep(el);
+        expect(getComputedStyle(heading(el)).fontSize).toBe(size);
+        for (const tile of root(el).querySelectorAll("[data-guest-tip], [data-guest-custom]"))
+          expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop());
+        el.addEventListener("guest-bill-custom-step", (event) => {
+          el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+        });
+        root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+        await el.updateComplete;
+        await measured();
+        expect(getComputedStyle(heading(el)).fontSize).toBe(size);
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const fits = () => {
+          expect(body(el).scrollTop).toBe(0);
+          for (const key of pad.querySelectorAll("[data-key]"))
+            expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop());
+        };
+        fits();
+        pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("wt-price-input")!.error).toBe(
+          guestBillLabelsFor(language).customShort,
+        );
+        fits();
       });
     }
   }
