@@ -298,7 +298,7 @@ import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js"
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
 import "./widgets/bill-pay-dialog.js";
-import { TillDeferredClose } from "./screens/till-deferred-close.js";
+import { TillDeferredClose, type CounterInvoice } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
 import { PresentedTender } from "./state/presented-tender.js";
@@ -2596,12 +2596,10 @@ export class TillApp extends LitElement {
     billPaying: () => this.billPaying,
     orderParty: () => this.orderParty,
     partyBills: () => this.partyBills,
-    currentOrders: () => this.currentOrders,
-    currentOrdersUnread: () => this.currentOrdersUnread,
     counterWaiting: () => this.counterWaiting,
     counterRevision: () => this.#store.revision,
     receiptLanguages: () => this.receiptLanguages,
-    counterFullInvoice: (...args) => this.#counterFullInvoice(...args),
+    counterInvoice: (...args) => this.#counterInvoice(...args),
     counterBillName: () => this.#counterBillName(),
     chosenReceiptLanguage: (...args) => this.#chosenReceiptLanguage(...args),
     paymentBillLabel: (...args) => this.#paymentBillLabel(...args),
@@ -7513,12 +7511,15 @@ export class TillApp extends LitElement {
     });
   }
 
-  #counterFullInvoice(billId: string): boolean {
-    return (
-      this.invoiceChoice?.orderId === billId ||
-      (this.#counterStoredInvoice?.orderId === billId &&
-        this.#counterStoredInvoice.invoiceType === "F1")
-    );
+  #counterInvoice(billId: string): CounterInvoice | null {
+    if (this.invoiceChoice?.orderId === billId)
+      return {
+        recipient: this.invoiceChoice.invoice.recipient,
+        delivery: this.invoiceChoice.invoice.delivery,
+      };
+    const stored = this.#counterStoredInvoice;
+    if (stored?.orderId !== billId || stored.invoiceType !== "F1" || !stored.recipient) return null;
+    return { recipient: stored.recipient, delivery: stored.invoiceDelivery };
   }
 
   #payInvoiceChoice(open: BillPaying) {

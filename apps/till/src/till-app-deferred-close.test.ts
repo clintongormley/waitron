@@ -628,7 +628,7 @@ const showOrders = (el: TillApp, orders: CurrentOrders) => {
   (el as unknown as { currentOrders: CurrentOrders }).currentOrders = orders;
 };
 
-it("a lost answer on a bill with a dish now unserved keeps the window open saying why; once served, confirming sends", async () => {
+it("a lost answer on a bill with a dish unserved sends the close again once the re-read bill is unchanged", async () => {
   const { api, el } = await afterLostAnswer(
     {
       closeDeferred: vi
@@ -641,19 +641,12 @@ it("a lost answer on a bill with a dish now unserved keeps the window open sayin
   vi.mocked(api.readCurrentOrders).mockResolvedValue(unservedOrders);
   showOrders(el, unservedOrders);
   await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledOnce();
-  const window = closing(el)!;
-  expect(window.open).toBe(true);
-  expect(window.busy).toBe(false);
-  expect(window.refusal).toBe(t("deferred_close.unserved"));
-  vi.mocked(api.readCurrentOrders).mockResolvedValue(noOrders);
-  showOrders(el, noOrders);
-  await confirm(el);
   expect(api.closeDeferred).toHaveBeenCalledTimes(2);
+  expect(closing(el)).toBeNull();
   expect(documents(el)).not.toBeNull();
 });
 
-it("a refusal on a bill with a dish now unserved keeps the window open saying why it is blocked, not what the server said; the next confirm reads the bill again", async () => {
+it("a refusal on a bill with a dish unserved keeps the window open saying what the server said; the next confirm sends again", async () => {
   const api = deferredApi({
     closeDeferred: vi.fn().mockRejectedValue({ code: "deferred_close.conflict", status: 409 }),
   });
@@ -665,10 +658,10 @@ it("a refusal on a bill with a dish now unserved keeps the window open saying wh
   const window = closing(el)!;
   expect(window.open).toBe(true);
   expect(window.busy).toBe(false);
-  expect(window.refusal).toBe(t("deferred_close.unserved"));
+  expect(window.refusal).toBe(codeMessage("deferred_close.conflict"));
   await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledOnce();
-  expect(closing(el)!.refusal).toBe(t("deferred_close.unserved"));
+  expect(api.closeDeferred).toHaveBeenCalledTimes(2);
+  expect(closing(el)!.refusal).toBe(codeMessage("deferred_close.conflict"));
 });
 
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
@@ -727,14 +720,19 @@ it("switches the button off while a card payment's outcome is unknown, saying wh
   expect(deferredReason(el)).toBe(t("deferred_close.payment_unconfirmed"));
 });
 
-it("switches the button off when Current orders could not be read, saying so", async () => {
+it("offers the close when Current orders could not be read", async () => {
   const api = deferredApi({
     readCurrentOrders: vi.fn().mockRejectedValue({ code: "server.internal" }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
   await openDialog(el, "rest");
-  expect(deferredReason(el)).toBe(t("deferred_close.orders_unread"));
+  expect(deferredReason(el)).toBe("");
+  expect(
+    payDialog(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-pay-deferred]",
+    )!.disabled,
+  ).toBe(false);
 });
 
 const presentedPay = (el: TillApp) =>
@@ -845,7 +843,7 @@ const unservedDish: CurrentOrderRow = {
   extras: [],
 };
 
-it("switches a presented bill's close off while a dish is unserved, saying what to do", async () => {
+it("offers a presented bill's close while a dish is unserved", async () => {
   const api = deferredApi({
     getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
     readCurrentOrders: vi.fn().mockResolvedValue({ ...noOrders, ungrouped: [unservedDish] }),
@@ -856,12 +854,13 @@ it("switches a presented bill's close off while a dish is unserved, saying what 
   await flush(el);
   const pay = presentedPay(el)!.shadowRoot!;
   const button = pay.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-deferred]")!;
-  expect(button.disabled).toBe(true);
-  expect(text(pay.querySelector("[data-pay-deferred-reason]"))).toBe(t("deferred_close.unserved"));
+  expect(button.disabled).toBe(false);
+  expect(text(pay.querySelector("[data-pay-deferred-reason]"))).toBe("");
   button.click();
   await flush(el);
-  expect(closing(el)).toBeNull();
-  expect(api.closeDeferred).not.toHaveBeenCalled();
+  expect(closing(el)?.open).toBe(true);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
 });
 
 const lunch = {
@@ -1047,6 +1046,13 @@ it.each([
   },
 );
 
+const TALLERES = {
+  taxId: "B12345678",
+  legalName: "Talleres Mar SL",
+  address: "Carrer Major 1, Valencia",
+  countryCode: "ES",
+};
+
 async function storedCounterPay(
   invoiceType: "F1" | "F2",
   over: Record<string, unknown> = {},
@@ -1061,6 +1067,7 @@ async function storedCounterPay(
       label: null,
       expectedEdit: null,
       invoiceType,
+      ...(invoiceType === "F1" ? { recipient: TALLERES } : {}),
       kitchenNote: { scope: { workingOrderId: "wo-9" }, note: null, revision: 0, ownerRevision: 0 },
       discounts: [],
       lines: [
@@ -1096,16 +1103,28 @@ async function storedCounterPay(
   return { api, el };
 }
 
-it("switches the Counter close off for a held order stored for a full invoice this till never chose", async () => {
-  const { api, el } = await storedCounterPay("F1");
-  expect(deferredButton(el)!.disabled).toBe(true);
-  expect(text(payDialog(el)!.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe(
-    t("deferred_close.counter_full_invoice"),
-  );
+it("closes a held Counter order stored for a full invoice this till never chose, sending its recipient", async () => {
+  const { api, el } = await storedCounterPay("F1", {
+    closeDeferred: vi.fn(async () => ({
+      ...closedAs("not_applicable"),
+      workingOrderId: "wo-9",
+      total: "30.00",
+    })),
+  });
+  expect(deferredButton(el)!.disabled).toBe(false);
+  expect(text(payDialog(el)!.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe("");
   deferredButton(el)!.click();
   await flush(el);
-  expect(closing(el)).toBeNull();
-  expect(api.closeDeferred).not.toHaveBeenCalled();
+  expect(closing(el)!.bill).toMatchObject({
+    total: "30.00",
+    customer: { legalName: TALLERES.legalName, taxId: TALLERES.taxId },
+  });
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+    "wo-9",
+    expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, expectedTotal: "30.00" }),
+  );
+  expect(documents(el)).not.toBeNull();
 });
 
 it("offers the Counter close for a held order stored for a simplified invoice", async () => {
@@ -1113,30 +1132,31 @@ it("offers the Counter close for a held order stored for a simplified invoice", 
   expect(deferredButton(el)!.disabled).toBe(false);
 });
 
-it("switches the Counter close off when the bill is set for a full invoice, saying what to do", async () => {
-  const { api, el } = await counterPay({}, async (app) => {
+it("closes a Counter bill set for a full invoice, sending the invoice to its recipient", async () => {
+  const { api, el, id } = await counterPay({}, async (app) => {
     emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
     await flush(app);
     emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
       invoiceType: "F1",
-      recipient: {
-        taxId: "B12345678",
-        legalName: "Talleres Mar SL",
-        address: "Carrer Major 1, Valencia",
-        countryCode: "ES",
-      },
+      recipient: TALLERES,
     });
     await flush(app);
   });
   expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
-  expect(deferredButton(el)!.disabled).toBe(true);
-  expect(text(payDialog(el)!.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe(
-    t("deferred_close.counter_full_invoice"),
-  );
+  expect(deferredButton(el)!.disabled).toBe(false);
+  expect(text(payDialog(el)!.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe("");
   deferredButton(el)!.click();
   await flush(el);
-  expect(closing(el)).toBeNull();
-  expect(api.closeDeferred).not.toHaveBeenCalled();
+  expect(closing(el)!.bill).toMatchObject({
+    total: "30.00",
+    customer: { legalName: TALLERES.legalName, taxId: TALLERES.taxId },
+  });
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+    id(),
+    expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, expectedTotal: "30.00" }),
+  );
+  expect(documents(el)).not.toBeNull();
 });
 
 it("after a Counter close with no answer, confirm sends the same close under a new id", async () => {
@@ -1307,7 +1327,7 @@ it.each([
 );
 
 it.each(["bill", "presented"] as const)(
-  "refuses the %s Pay window's deferred-close event while a dish is unserved",
+  "opens the close from the %s Pay window's deferred-close event while a dish is unserved",
   async (surface) => {
     const api = deferredApi({
       getPartyBills: vi
@@ -1323,14 +1343,12 @@ it.each(["bill", "presented"] as const)(
       await flush(el);
     }
     const pay = surface === "bill" ? payDialog(el)! : presentedPay(el)!;
+    expect(text(pay.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe("");
     emit(pay, `${surface}-pay-deferred`);
     await flush(el);
-    expect(closing(el)).toBeNull();
-    expect(pay.isConnected).toBe(true);
-    expect(text(pay.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe(
-      t("deferred_close.unserved"),
-    );
-    expect(api.closeDeferred).not.toHaveBeenCalled();
+    expect(closing(el)?.open).toBe(true);
+    await confirm(el);
+    expect(api.closeDeferred).toHaveBeenCalledOnce();
   },
 );
 

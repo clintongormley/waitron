@@ -94,15 +94,15 @@ const closing = (el: TillApp) =>
 
 /** Opens the bill in Find a bill's collection window and presses Defer payment there,
  * waiting until the collection window has closed and Pay's history step has gone back. */
-async function closeFromFindBill(over: Record<string, unknown> = {}) {
+async function closeFromFindBill(over: Record<string, unknown> = {}, row: typeof left = left) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
       capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
     }),
-    getFindBill: vi.fn().mockResolvedValue(left),
+    getFindBill: vi.fn().mockResolvedValue(row),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listBills: vi.fn().mockResolvedValue(listPage([left])),
+    listBills: vi.fn().mockResolvedValue(listPage([row])),
     closeDeferred: vi.fn().mockResolvedValue(closed),
     getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("120.00")),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
@@ -112,7 +112,7 @@ async function closeFromFindBill(over: Record<string, unknown> = {}) {
   await openTable(el);
   emit(shell(el), "find-bill");
   await flush(el);
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
   await vi.waitFor(() =>
     expect(collection(el)?.querySelector("[data-close-deferred]")).toBeTruthy(),
   );
@@ -177,6 +177,17 @@ it("a confirm sends the close as the read gave it, then the documents window ope
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull(),
   );
   expect(closing(el)).toBeNull();
+});
+
+it("offers the close on a bill waiting for payment whose guests are still seated, sending it as the read gave it", async () => {
+  const waiting = { ...left, collectionStatus: "waiting_for_payment" as const, departedAt: null };
+  const { el, api } = await closeFromFindBill({}, waiting);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith("wo-9", {
+    submissionId: expect.any(String),
+    ...sent,
+  });
+  await vi.waitFor(() => expect(documents(el)).not.toBeNull());
 });
 
 it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {

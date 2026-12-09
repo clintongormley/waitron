@@ -15,8 +15,7 @@ export interface FoundDeferredPorts {
   say(error: "deferred_close.ticket_unread"): void;
 }
 
-/** A bill whose guests left without paying, closed as a deferred payment from Find a bill's
- * collection window. */
+/** A bill closed as a deferred payment from Find a bill's collection window. */
 export class FoundDeferredClose {
   readonly #ports: FoundDeferredPorts;
   #selection = 0;

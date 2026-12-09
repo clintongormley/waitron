@@ -1573,7 +1573,6 @@ export const en = {
   "seat.name_placeholder": "Name of the party",
   // Table-ordering screen
   "table.title": "Table order",
-  "table.loading": "Loading…",
   "table.sent_title": "Sent",
   "table.saved_dishes": "Saved dishes",
   "table.awaiting_payment": "Waiting for payment",
@@ -2387,11 +2386,6 @@ export const en = {
     "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
   "deferred_close.issue_and_close": "Issue invoice and close",
   "deferred_close.close": "Close bill",
-  "deferred_close.unserved": "Some dishes on this bill are not marked served.",
-  "deferred_close.orders_unread":
-    "Current orders could not be read, so the till cannot check every dish is served.",
-  "deferred_close.counter_full_invoice":
-    "At the Counter only a simplified invoice can be closed as a deferred payment.",
   "deferred_close.payment_unconfirmed":
     "A payment on this bill could not be confirmed and may have gone through.",
   "deferred_close.unanswered": "The box did not answer.",
@@ -4598,7 +4592,6 @@ export const es: Record<StringKey, string> = {
   "seat.optional": "(opcional)",
   "seat.name_placeholder": "Nombre del grupo",
   "table.title": "Pedido",
-  "table.loading": "Cargando…",
   "table.sent_title": "Enviado",
   "table.saved_dishes": "Platos guardados",
   "table.awaiting_payment": "Pendiente de pago",
@@ -5420,11 +5413,6 @@ export const es: Record<StringKey, string> = {
     "El cliente pagará más tarde. Esto cierra la cuenta ahora y Waitron no registrará el pago cuando llegue.",
   "deferred_close.issue_and_close": "Emitir factura y cerrar",
   "deferred_close.close": "Cerrar cuenta",
-  "deferred_close.unserved": "Algunos platos de esta cuenta no están marcados como servidos.",
-  "deferred_close.orders_unread":
-    "No se pudieron cargar los pedidos en curso, así que la caja no puede comprobar que todos los platos estén servidos.",
-  "deferred_close.counter_full_invoice":
-    "En el mostrador solo se puede cerrar como pago aplazado con factura simplificada.",
   "deferred_close.payment_unconfirmed":
     "Un pago de esta cuenta no se ha podido confirmar y puede que se haya cobrado.",
   "deferred_close.unanswered": "El servidor no respondió.",

@@ -3,7 +3,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
-import type { CurrentOrders } from "../api/kitchen-api.js";
+import type { InvoiceDeliveryChoice } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
@@ -44,6 +44,11 @@ import type { PayLine, PayRefusal, PayWay } from "../widgets/bill-pay-dialog.js"
 import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 
+export interface CounterInvoice {
+  recipient: NonNullable<PartyBill["recipient"]>;
+  delivery?: InvoiceDeliveryChoice | undefined;
+}
+
 interface DeferredCloseOptions {
   api(): TillApi;
   session(): number;
@@ -54,13 +59,12 @@ interface DeferredCloseOptions {
   presentedNow(): PresentedPaying | null;
   orderParty(): TableParty | null;
   partyBills(): readonly PartyBill[];
-  currentOrders(): CurrentOrders | null;
-  currentOrdersUnread(): boolean;
   counterWaiting(): readonly CounterWaitingOrder[];
   counterRevision(): number;
   receiptLanguages(): readonly string[];
 
-  counterFullInvoice(billId: string): boolean;
+  /** The full invoice the Counter bill is set for; null for a simplified one. */
+  counterInvoice(billId: string): CounterInvoice | null;
   counterBillName(): string | undefined;
   chosenReceiptLanguage(billId: string): string | undefined;
   paymentBillLabel(billId: string): string | undefined;
@@ -150,7 +154,6 @@ export class TillDeferredClose {
         billId: open.billId,
         balance: open.balance,
         paymentUnconfirmed: this.options.paymentUnconfirmed(open.billId),
-        fullInvoice: this.options.counterFullInvoice(open.billId),
       });
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     if (open.surface !== "table" || bill === undefined) return { state: "hidden" };
@@ -162,8 +165,6 @@ export class TillDeferredClose {
       capabilities: this.options.capabilities(),
       bill,
       paymentUnconfirmed: this.options.paymentUnconfirmed(bill.workingOrderId),
-      currentOrders: this.options.currentOrders(),
-      currentOrdersUnread: this.options.currentOrdersUnread(),
     });
   }
 
@@ -217,6 +218,7 @@ export class TillDeferredClose {
     if (open === null || open.busy || this.offerFor(open).state !== "offered") return;
     if (open.surface === "counter") {
       const { billId } = open;
+      const invoice = this.options.counterInvoice(billId);
       this.options.closeBillPaying();
       this.#openDeferred({
         from: "counter",
@@ -224,8 +226,9 @@ export class TillDeferredClose {
           workingOrderId: billId,
           revision: this.options.counterRevision(),
           total: open.balance!.total,
-          invoiceType: "F2",
-          recipient: null,
+          invoiceType: invoice === null ? "F2" : "F1",
+          recipient: invoice?.recipient ?? null,
+          ...(invoice?.delivery === undefined ? {} : { invoiceDelivery: invoice.delivery }),
           invoiceNumber: this.options.counterWaiting().find((row) => row.id === billId)
             ?.invoiceNumber,
           receiptLanguage: this.options.chosenReceiptLanguage(billId),
@@ -376,7 +379,7 @@ export class TillDeferredClose {
     };
   }
 
-  /** The Counter's close (a simplified invoice, the basket's own expected edit) or Find a bill's
+  /** The Counter's close (the basket's own expected edit) or Find a bill's
    * (the read's expected edit), with no party. A send with no answer is not read back first: the
    * next confirm sends the same content under a new id, which the server answers with the close
    * it already made. */

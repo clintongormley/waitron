@@ -36,7 +36,7 @@ async function foundClose(
   bill: Awaited<ReturnType<typeof readFindBill>>,
   allowed: boolean,
 ) {
-  if (bill.collectionStatus !== "left_without_paying" || !allowed) return null;
+  if (bill.collectionStatus === null || !allowed) return null;
   const offer = await readDeferredCloseOffer(tx, id);
   if (offer === null || bill.latestCustomer === undefined) return offer;
   return {

@@ -1722,14 +1722,12 @@ Use this when the customer will pay the bill later, outside Waitron. Open **Pay*
 and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
-For a bill whose guests left without paying, open it in **Find a bill** and choose **Defer payment**
-there.
+For a bill waiting for payment, or one whose guests left without paying, you can also open it in
+**Find a bill** and choose **Defer payment** there.
 
-On a table's bill, every dish must be served or cancelled first; at the Counter, the bill must have
-a simplified invoice. The **Counter** profile a new venue starts with allows **Defer payment**, and
-so does a profile you add as **Counter till**. Where a device's profile does not, a manager
-switches on **Can leave a bill to be paid later** in that profile, under **Device profiles** on the
-dashboard.
+The **Counter** profile a new venue starts with allows **Defer payment**, and so does a profile you
+add as **Counter till**. Where a device's profile does not, a manager switches on **Can leave a bill
+to be paid later** in that profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**

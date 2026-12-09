@@ -59,7 +59,6 @@ import {
   issueUnpaidInvoice,
   type PricedInvoice,
   priceForIssuance,
-  refuseUnavailableFullInvoice,
 } from "./working-order-invoice.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -136,7 +135,6 @@ export async function closeBillDeferredTx(
   if (issued !== undefined) {
     total = centsToDecimal(issued.total);
   } else {
-    if (order.partyId === null) await refuseUnavailableFullInvoice(tx, billId);
     invoice = await priceForIssuance(
       tx,
       clock,
