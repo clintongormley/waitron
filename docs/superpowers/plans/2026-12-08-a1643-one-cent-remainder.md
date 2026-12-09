@@ -26,7 +26,7 @@ customer** and **Make full invoice** on it. Today both fail with a 409 record ch
 ## 2. Should this exist, and the simplest way
 
 The need is the owner's: never be blocked at the next step. The simplest way is one change in core,
-in `correctionBaseAtRate` (`packages/core/src/correction-allocation.ts:183-218`). It decides the
+in `correctionBaseAtRate` (`packages/core/src/correction-allocation.ts:183-223`). It decides the
 base a correction by differences takes at each VAT rate. Both the calculator that proposes a split
 (`allocateCorrectionAmounts`, `:122`) and the writer's check of a supplied split
 (`checkPartialCorrectionHistory`, `partial-correction-breakdown.ts:262`) use it. Every give-back and
@@ -35,37 +35,40 @@ refund files through `fileCorrectionIn` (`apps/server/src/invoice-corrections.ts
 which takes that calculator's split (`:634`). It is the only non-test caller that passes
 `partialVatBreakdown` (`:662`, found with `rg partialVatBreakdown`).
 
-**The rule, as built** (`correctionBaseAtRate`, `correction-allocation.ts:183-218`). Today's split
-runs first (`:189-194`), kept within two limits (`:198-201`): the correction's own base is no less
+**The rule, as built** (`correctionBaseAtRate`, `correction-allocation.ts:183-223`). Today's split
+runs first (`:189-194`), kept within two limits (`:198-199`, `:205-206`): the correction's own base is no less
 than 0.00 and no more than its gross, and it takes no more base or VAT than the rate still holds.
-The code then works out the base and VAT that would be left at the rate (`:204-208`). If
-`vatSignRefused` refuses that pair (`:209`), exactly one cent moves: from VAT to base when the base
-left is 0.00, so the correction takes one cent less base (`:210-211`); otherwise from base to VAT,
-so it takes one cent more (`:212`). The move stands only within the same limits (`:214-215`).
+The code then works out the base and VAT that would be left at the rate (`:209-213`). If
+`vatSignRefused` refuses that pair (`:214`), exactly one cent moves: from VAT to base when the base
+left is 0.00, so the correction takes one cent less base (`:215-216`); otherwise from base to VAT,
+so it takes one cent more (`:217`). The move stands only within the same limits (`:219-220`).
 Otherwise the usual split stands and the refused pair is left as it was. This is for a stored pair with
 no cent to move, such as 0.15 + 0.00 at 4% or 0.00 + 0.02 at 21%, which a sale does not store but a
 writer could: there, moving the cent would give the correction a negative base or VAT and refuse the
 give-back (`correction-allocation.test.ts:662`, `:669`). Examples: €37.00 at
-10% less €36.95 leaves 0.04 + 0.01 (`:637`); €28.50 at 21% (23.55 + 4.95) less €28.49 leaves 0.01 +
+10% less €36.95 leaves 0.04 + 0.01 (`:630`); €28.50 at 21% (23.55 + 4.95) less €28.49 leaves 0.01 +
 0.00 instead of 0.00 + 0.01 (`:644`).
 
 **The limits, added in review** (both Codex reviews ran first; the second found it). Before this,
-the usual split was kept only within the rate's whole base and VAT, not within what earlier
-corrections and deductions had left. An invoice that took off an advance whose deduction it re-split
+the usual split was kept within the rate's whole base and VAT only, so where earlier takings did
+not follow the rate, the correction's own base or VAT could come out negative. An invoice that took off an advance whose deduction it re-split
 could then refuse a one-cent give-back, on `main` as on this branch: five €0.37 dishes at 4% less a
 €1.18 advance file €0.67 as 0.64 + 0.03, and giving back €0.01 worked out as −0.02 base and +0.03
 VAT (`sale.correction_history_unusable`). With the limits that cent goes back as 0.00 + 0.01,
 leaving 0.64 + 0.02 (`correction-allocation.test.ts:685`, `partial-correction-breakdown.test.ts:716`).
 The test that expected an earlier correction filed wholly as base (0.11 + 0.00 at 21%), or wholly as
 VAT, to make the next cent refused now expects 0.00 + 0.01 or 0.01 + 0.00
-(`correction-allocation.test.ts:263`); that refusal was #2653's on purpose.
+(`correction-allocation.test.ts:263`); that refusal was #2653's on purpose. A history whose earlier
+takings at a rate exceed the invoice's base or VAT there is still refused
+(`sale.correction_history_unusable`, `correction-allocation.ts:200-204`), by the writer's check as
+by the calculator (`partial-correction-breakdown.test.ts:767`).
 
 **Where the code lives.** Core cannot import `@waitron/menu`, because menu depends on core.
 `baseFromGross`, `vatSignRefused`, `centToMove` and `splitGross` moved from menu to
 `packages/shared/src/vat-split.ts`, exported from shared's `index.ts:154`. Menu
 re-exports `baseFromGross`, `splitGross` and `vatSignRefused` (`pricing.ts:26`), so `rateLines` and
 the server importers stay as they are. The one-cent move uses only `vatSignRefused`
-(`correction-allocation.ts:13`, `:209`). `baseFromGross` and `centToMove` moved with it because the
+(`correction-allocation.ts:13`, `:214`). `baseFromGross` and `centToMove` moved with it because the
 core grid test prices bills as a sale does (`pricedAsSale`), and core's tests cannot import menu;
 `splitGross` moved to keep the family in one file. The helpers' tests are in
 `packages/shared/src/vat-split.test.ts`.
