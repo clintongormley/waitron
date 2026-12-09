@@ -38,6 +38,7 @@ import type { TillBasket } from "./widgets/basket.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
+import type { TillExtraCancelSheet } from "./widgets/extra-cancel-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
@@ -362,8 +363,6 @@ const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
 const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
-const inDialog = (el: TillApp, selector: string) =>
-  dialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!;
 
 async function press(el: TillApp, target: HTMLElement): Promise<void> {
   target.click();
@@ -1513,79 +1512,60 @@ describe("till-app: comping a stored counter order", () => {
     expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)?.[1].lineId).toBe("l-other-extra");
   });
 
-  it.each(["cancel", "comp"] as const)(
-    "carries a retrieved table bill's editor expectation when %s adjusts an extra",
-    async (kind) => {
-      const expectedEdit = {
-        billId: "wo-9",
-        editorVersion: 7,
-        draftId: null,
-        draftRevision: null,
-      };
-      const held = heldOrder(4);
-      held.expectedEdit = expectedEdit;
-      const listed = listing(4);
-      withCheese(held, listed);
-      const el = await retrieved({
-        retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
-        getTabLines: vi.fn().mockResolvedValue(listed),
-        // A new answer each time: the sheet sets aside the answer it had before the choice changed.
-        previewAdjustment: vi.fn(async () =>
-          preview({
-            reduction: kind === "comp" ? "0.50" : "1.00",
-            nominalValue: "1.00",
-          }),
-        ),
-      });
+  it("carries a retrieved table bill's editor expectation when a discount adjusts an extra", async () => {
+    const expectedEdit = {
+      billId: "wo-9",
+      editorVersion: 7,
+      draftId: null,
+      draftRevision: null,
+    };
+    const held = heldOrder(4);
+    held.expectedEdit = expectedEdit;
+    const listed = listing(4);
+    withCheese(held, listed);
+    const el = await retrieved({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+      getTabLines: vi.fn().mockResolvedValue(listed),
+      // A new answer each time: the sheet sets aside the answer it had before the choice changed.
+      previewAdjustment: vi.fn(async () => preview({ reduction: "0.50", nominalValue: "1.00" })),
+    });
 
-      if (kind === "comp") {
-        const discounts = basket(el).shadowRoot!.querySelectorAll(
-          '[data-comp-dish~="l-1"], [data-comp-dish~="l-extra"]',
-        );
-        expect(discounts).toHaveLength(1);
-        await press(el, inBasket(el, '[data-comp-dish~="l-1"]')!);
-        await expect.poll(() => sheet(el)).not.toBeNull();
-        await chooseReason(el, "Complaint");
-        expect(
-          [...sheet(el)!.shadowRoot!.querySelectorAll("[data-discount-target]")].map((tile) =>
-            tile.getAttribute("data-discount-target"),
-          ),
-        ).toEqual(["l-1", "l-extra"]);
-        await tapSheet(el, '[data-discount-target="l-extra"]');
-        await tapSheet(el, '[data-kind="percent"]');
-        await tapSheet(el, '[data-quick="50"]');
-      } else {
-        await press(el, inBasket(el, "[data-cancel-extra]")!);
-        await chooseReason(el, "Mistake");
-        await press(el, inDialog(el, "[data-adjust-continue]"));
-      }
-      expect(api.previewAdjustment).toHaveBeenCalledWith(
-        "wo-9",
-        expect.objectContaining({
-          expectedEdit: { billId: "wo-9", editorVersion: 7, draftId: null, draftRevision: null },
-          lineId: "l-extra",
-          ...(kind === "comp"
-            ? { action: "discount_percent", percentBp: 5000 }
-            : { action: "cancel" }),
-        }),
-      );
-      await press(
-        el,
-        kind === "comp" ? await confirmSheet(el) : inDialog(el, "[data-adjust-confirm]"),
-      );
-      expect(api.applyAdjustment).toHaveBeenCalledWith(
-        "wo-9",
-        expect.objectContaining({
-          expectedEdit: { billId: "wo-9", editorVersion: 7, draftId: null, draftRevision: null },
-          lineId: "l-extra",
-          ...(kind === "comp"
-            ? { action: "discount_percent", percentBp: 5000 }
-            : { action: "cancel" }),
-        }),
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
-      );
-    },
-  );
+    const discounts = basket(el).shadowRoot!.querySelectorAll(
+      '[data-comp-dish~="l-1"], [data-comp-dish~="l-extra"]',
+    );
+    expect(discounts).toHaveLength(1);
+    await press(el, inBasket(el, '[data-comp-dish~="l-1"]')!);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await chooseReason(el, "Complaint");
+    expect(
+      [...sheet(el)!.shadowRoot!.querySelectorAll("[data-discount-target]")].map((tile) =>
+        tile.getAttribute("data-discount-target"),
+      ),
+    ).toEqual(["l-1", "l-extra"]);
+    await tapSheet(el, '[data-discount-target="l-extra"]');
+    await tapSheet(el, '[data-kind="percent"]');
+    await tapSheet(el, '[data-quick="50"]');
+    expect(api.previewAdjustment).toHaveBeenCalledWith(
+      "wo-9",
+      expect.objectContaining({
+        expectedEdit: { billId: "wo-9", editorVersion: 7, draftId: null, draftRevision: null },
+        lineId: "l-extra",
+        action: "discount_percent",
+        percentBp: 5000,
+      }),
+    );
+    await press(el, await confirmSheet(el));
+    expect(api.applyAdjustment).toHaveBeenCalledWith(
+      "wo-9",
+      expect.objectContaining({
+        expectedEdit: { billId: "wo-9", editorVersion: 7, draftId: null, draftRevision: null },
+        lineId: "l-extra",
+        action: "discount_percent",
+        percentBp: 5000,
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
 
   it.each([false, true])(
     "identifies a counter Hold as having no table editor, changed lines=%s",
@@ -5815,5 +5795,292 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     const first = [...tabbables(el.shadowRoot!)][0]!;
     expect(first).toBeDefined();
     await expect.poll(() => holds(first, focused())).toBe(true);
+  });
+});
+
+describe("till-app: an extra's Cancel on the Counter", () => {
+  const extraSheet = (el: TillApp) =>
+    el.shadowRoot!.querySelector<TillExtraCancelSheet>("till-extra-cancel-sheet");
+  const inExtra = (el: TillApp, selector: string) =>
+    extraSheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
+  async function tapExtra(el: TillApp, selector: string): Promise<void> {
+    await expect.poll(() => inExtra(el, selector), { message: selector }).not.toBeNull();
+    await userEvent.click(page.elementLocator(inExtra(el, selector)!));
+    await flush(el);
+    await extraSheet(el)?.updateComplete;
+  }
+  const expectedEdit = { billId: "wo-9", editorVersion: 7, draftId: null, draftRevision: null };
+  const cancelAsk = {
+    expectedEdit,
+    expectedRevision: 4,
+    lineId: "l-extra",
+    reasonId: "r-mistake",
+    action: "cancel",
+    note: null,
+  };
+  const other: AdjustmentReason = { ...mistake, id: "r-other", name: "Other", noteRequired: true };
+  const byRefund = { by: "refund", permission: "sale.refund" } as const;
+  /** wo-9 as the held list and the box both give it: €9.50, of which `received` is taken. */
+  const listedOrder = (received: string, outstanding: string) => ({
+    ...parkedCounterRow,
+    total: "9.50",
+    outstanding,
+    hasPayments: received !== "0.00",
+  });
+  const balance = (received: string, outstanding: string) => ({
+    workingOrderId: "wo-9",
+    revision: 4,
+    status: "open",
+    total: "9.50",
+    received,
+    reserved: "0.00",
+    outstanding,
+    tips: "0.00",
+    payments: [],
+  });
+  const leaves = (after: string) =>
+    preview({ reduction: "1.00", nominalValue: "1.00", billTotal: { before: "9.50", after } });
+
+  /** Retrieves wo-9 with a sent Croquetas and its €1.00 Cheese (l-extra), nothing paid, and opens
+   * the Cheese's Cancel. */
+  async function opened(overrides: Record<string, unknown> = {}) {
+    const held = heldOrder(4);
+    held.expectedEdit = expectedEdit;
+    const listed = listing(4);
+    withCheese(held, listed);
+    const el = await retrieved(
+      {
+        retrieveWorkingOrder: vi.fn().mockResolvedValueOnce(held).mockResolvedValue(heldOrder(5)),
+        getTabLines: vi.fn().mockResolvedValueOnce(listed).mockResolvedValue(listing(5)),
+        listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+        getBillBalance: vi.fn().mockResolvedValue(balance("0.00", "9.50")),
+        listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake, other]),
+        previewAdjustment: vi.fn().mockResolvedValue(leaves("8.50")),
+        ...overrides,
+      },
+      { automaticZone: true },
+    );
+    const opener = inBasket(el, "[data-cancel-extra]")!;
+    expect(opener).not.toBeNull();
+    await userEvent.click(page.elementLocator(opener));
+    await flush(el);
+    await expect.poll(() => extraSheet(el)).not.toBeNull();
+    await extraSheet(el)!.updateComplete;
+    return { el, opener };
+  }
+
+  it("opens the extra's Cancel sheet beside its basket row at 1280 × 800, boxing the row, with no Back, and Escape sends nothing and gives focus back", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const { el, opener } = await opened();
+      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
+      expect(sheet(el)).toBeNull();
+      expect(extraSheet(el)!.anchor).toBe(opener);
+      expect(extraSheet(el)!.clear).toBe(opener.closest(".entry"));
+      expect(opener.closest(".entry")!.hasAttribute("data-cancelling")).toBe(true);
+      const step = extraSheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+      await step.updateComplete;
+      expect(step.heading).toBe("Cancel Cheese (with Croquetas)");
+      expect(step.shadowRoot!.querySelector(".back")).toBeNull();
+      expect(
+        [...extraSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
+          row.getAttribute("data-reason"),
+        ),
+      ).toEqual(["r-mistake", "r-other"]);
+
+      await userEvent.keyboard("{Escape}");
+      await flush(el);
+      expect(extraSheet(el)).toBeNull();
+      expect(api.previewAdjustment).not.toHaveBeenCalled();
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(
+        inBasket(el, "[data-cancel-extra]")!.closest(".entry")!.hasAttribute("data-cancelling"),
+      ).toBe(false);
+      await expect.poll(() => holds(inBasket(el, "[data-cancel-extra]")!, focused())).toBe(true);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus outward", async () => {
+    const { el } = await opened();
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 6);
+
+    expect(vi.mocked(api.previewAdjustment).mock.calls).toEqual([["wo-9", cancelAsk]]);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
+    ]);
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(extraSheet(el)).toBeNull();
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+    expect(inBasket(el, "[data-cancel-extra]")).toBeNull();
+    const first = [...tabbables(el.shadowRoot!)][0]!;
+    expect(first).toBeDefined();
+    await expect.poll(() => holds(first, focused())).toBe(true);
+  });
+
+  it("cancels with a reason shaped like the provisioned default: one tap, no note, and no PIN", async () => {
+    // Shaped as apps/server/src/default-cancel-reason.test.ts pins the provisioned default.
+    const defaultReason: AdjustmentReason = {
+      id: "r-default",
+      name: "Entry error",
+      kind: "void",
+      actions: ["cancel"],
+      noteRequired: false,
+      maxPercentBp: null,
+      maxAmount: null,
+    };
+    const { el } = await opened({
+      listAdjustmentReasons: vi.fn().mockResolvedValue([defaultReason]),
+    });
+    await tapExtra(el, '[data-reason="r-default"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 4);
+
+    const defaultAsk = { ...cancelAsk, reasonId: "r-default", note: null };
+    expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith("wo-9", defaultAsk);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...defaultAsk, submissionId: expect.any(String) } },
+    ]);
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(approval(el)).toBeNull();
+    expect(extraSheet(el)).toBeNull();
+  });
+
+  it("steps to a few words for a reason that needs a note, and sends the note trimmed", async () => {
+    const { el } = await opened();
+    await tapExtra(el, '[data-reason="r-other"]');
+    expect(api.previewAdjustment).not.toHaveBeenCalled();
+    expect(inExtra(el, "[data-few-words-confirm]")).not.toBeNull();
+    inExtra(el, "wt-input")!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "  wrong table  " },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await extraSheet(el)!.updateComplete;
+    await tapExtra(el, "[data-few-words-confirm]");
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+
+    const notedAsk = { ...cancelAsk, reasonId: "r-other", note: "wrong table" };
+    expect(vi.mocked(api.previewAdjustment).mock.calls).toEqual([["wo-9", notedAsk]]);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...notedAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("asks for the refund authorizers for a cancel, and cancels under one's PIN", async () => {
+    const { el } = await opened({
+      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byRefund }),
+      listApprovers: vi
+        .fn()
+        .mockResolvedValue([{ personId: "m-1", displayName: "Marta, who refunds" }]),
+      listRefundAuthorizers: vi.fn().mockResolvedValue([]),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(approval(el)!.reason).toBe("This needs the PIN of someone who can give refunds.");
+    expect(approval(el)!.authorizers).toEqual([
+      { personId: "m-1", displayName: "Marta, who refunds" },
+    ]);
+    await pinPad(el, "7777");
+    await flush(el, 4);
+
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-9",
+        command: {
+          ...cancelAsk,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
+    ]);
+    expect(extraSheet(el)).toBeNull();
+  });
+
+  it("applies nothing when the PIN window is cancelled, and leaves the reasons ready for another tap", async () => {
+    const { el } = await opened({
+      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byRefund }),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    approval(el)!.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+    await expect.poll(() => approval(el)).toBeNull();
+    await flush(el, 4);
+
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(extraSheet(el)).not.toBeNull();
+    expect(extraSheet(el)!.busy).toBe(false);
+    expect(inExtra(el, "[data-cancel-confirm]")).toBeNull();
+    expect(inExtra(el, '[data-reason="r-mistake"]')!.hasAttribute("busy")).toBe(false);
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.previewAdjustment).mock.calls.length).toBe(2);
+    await expect.poll(() => approval(el)).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+  });
+
+  it("stops with the bill's before and after when the cancel brings a part-paid order down to what it has taken, and its button applies", async () => {
+    const { el } = await opened({
+      listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("8.50", "1.00")]),
+      getBillBalance: vi.fn().mockResolvedValue(balance("8.50", "1.00")),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => inExtra(el, "[data-cancel-confirm]")).not.toBeNull();
+    await flush(el, 4);
+
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(inExtra(el, "[data-cancel-fact]")!.textContent).toContain(
+      t("adjust.bill_goes")
+        .replace("{before}", formatMoney("9.50", "en"))
+        .replace("{after}", formatMoney("8.50", "en")),
+    );
+    await expect.poll(() => extraSheet(el)!.busy).toBe(false);
+    await tapExtra(el, "[data-cancel-confirm]");
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("opens the receipt and lets the order go when the cancel's answer carries an invoice", async () => {
+    const { el } = await opened({
+      listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("8.50", "1.00")]),
+      getBillBalance: vi.fn().mockResolvedValue(balance("8.50", "1.00")),
+      applyAdjustment: vi.fn().mockResolvedValue({
+        adjustmentIds: [],
+        revision: 5,
+        party: null,
+        invoice: partPaidReceipt,
+      }),
+      getReceiptPrintStatus: vi
+        .fn()
+        .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false }),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => extraSheet(el)!.busy).toBe(false);
+    vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
+    await tapExtra(el, "[data-cancel-confirm]");
+    await flush(el, 6);
+
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
+    ]);
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(documents(el)).toHaveLength(1);
+    expect(documents(el)[0]!.result).toEqual(partPaidReceipt);
+    expect(extraSheet(el)).toBeNull();
+    expect(counter(el).store.lines).toHaveLength(0);
+    expect(counter(el).heldOrders).toEqual([]);
   });
 });

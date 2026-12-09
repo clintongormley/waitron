@@ -3,6 +3,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { Adjusting } from "../state/bill-windows.js";
 import "./discount-sheet.js";
+import "./extra-cancel-sheet.js";
 import { countedNameText, wholePortions } from "./dish-format.js";
 import { counterStep, orderStep, sentDishStep } from "./sent-dish-step.js";
 import { type ApproverRefusal } from "./supervisor-override-dialog.js";
@@ -52,47 +53,77 @@ export function counterGiven(open: Adjusting): readonly string[] {
   return lineIds ?? (lineId === undefined ? counterDiscounted(open) : [lineId]);
 }
 
-/** The Discount sheet, with the PIN window over it. A table's: for a sent dish, where the dish's ⋮
- * sheet was, whose Back reopens that sheet; for anything else, under the order column with no Back.
- * The Counter's, with no Back: beside the basket row of what it discounts, else from the bottom. */
+/** The Discount sheet, or an extra's Cancel sheet, with the PIN window over it. A table's: for a
+ * sent dish, where the dish's ⋮ sheet was, whose Back reopens that sheet; for anything else, under
+ * the order column with no Back. The Counter's, with no Back: beside the basket row of what it
+ * discounts or cancels, else from the bottom. */
 export function discountSheetView(view: DiscountSheetView): TemplateResult {
   const { open } = view;
   const busy = open.busy || view.approvers !== undefined;
   const state = { showing: view.showing, close: view.close, busy };
   const ids = counterDiscounted(open);
+  const lineId = open.target.lineId;
   const step =
     open.surface === "counter"
-      ? counterStep(view.root, (basket) => basket.compControl(ids), state, view.dismissed)
+      ? counterStep(
+          view.root,
+          (basket) =>
+            open.kind !== "cancel"
+              ? basket.compControl(ids)
+              : lineId === null
+                ? null
+                : basket.cancelControl(lineId),
+          state,
+          view.dismissed,
+        )
       : open.sentLineId === undefined
         ? orderStep(view.root, state, view.dismissed)
         : sentDishStep(view.root, open.sentLineId, state);
-  return html`<till-discount-sheet
-      style=${styleMap(step.style)}
-      .anchor=${step.anchor}
-      .floor=${step.floor}
-      .clear=${step.clear}
-      back-label=${open.sentLineId === undefined ? "" : dishSheetHeading(open)}
-      .target=${open.target}
-      .reasons=${open.reasons}
-      .preview=${open.preview}
-      .received=${view.received}
-      .refusal=${open.refusal}
-      .busy=${busy}
-      @adjust-preview=${view.preview}
-      @adjust-confirm=${view.confirm}
-      @adjust-back=${step.back}
-      @adjust-close=${step.dismiss}
-    ></till-discount-sheet
-    >${
-      view.approvers === undefined
-        ? nothing
-        : html`<till-supervisor-override-dialog
-            data-adjust-approval
-            .reason=${view.approvalWords}
-            .authorizers=${view.approvers}
-            .error=${view.approverError}
-            @override-confirm=${view.approverConfirm}
-            @override-cancel=${view.approverCancel}
-          ></till-supervisor-override-dialog>`
-    }`;
+  const sheet =
+    open.kind === "cancel"
+      ? html`<till-extra-cancel-sheet
+          style=${styleMap(step.style)}
+          .anchor=${step.anchor}
+          .floor=${step.floor}
+          .clear=${step.clear}
+          .target=${open.target}
+          .reasons=${open.reasons}
+          .preview=${open.preview}
+          .stop=${open.stop === true}
+          .received=${view.received}
+          .refusal=${open.refusal}
+          .busy=${busy}
+          @adjust-preview=${view.preview}
+          @adjust-confirm=${view.confirm}
+          @adjust-close=${step.dismiss}
+        ></till-extra-cancel-sheet>`
+      : html`<till-discount-sheet
+          style=${styleMap(step.style)}
+          .anchor=${step.anchor}
+          .floor=${step.floor}
+          .clear=${step.clear}
+          back-label=${open.sentLineId === undefined ? "" : dishSheetHeading(open)}
+          .target=${open.target}
+          .reasons=${open.reasons}
+          .preview=${open.preview}
+          .received=${view.received}
+          .refusal=${open.refusal}
+          .busy=${busy}
+          @adjust-preview=${view.preview}
+          @adjust-confirm=${view.confirm}
+          @adjust-back=${step.back}
+          @adjust-close=${step.dismiss}
+        ></till-discount-sheet>`;
+  return html`${sheet}${
+    view.approvers === undefined
+      ? nothing
+      : html`<till-supervisor-override-dialog
+          data-adjust-approval
+          .reason=${view.approvalWords}
+          .authorizers=${view.approvers}
+          .error=${view.approverError}
+          @override-confirm=${view.approverConfirm}
+          @override-cancel=${view.approverCancel}
+        ></till-supervisor-override-dialog>`
+  }`;
 }

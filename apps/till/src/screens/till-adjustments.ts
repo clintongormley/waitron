@@ -189,10 +189,18 @@ export class TillAdjustments {
     return toScale(listed, MONEY_SCALE);
   }
 
-  /** Whether a discount is open: it is drawn as the Discount sheet. */
+  /** Whether a discount, or a Counter extra's Cancel, is open: each is drawn as a sheet. */
   sheetOpen(): boolean {
     const open = this.host.adjusting;
-    return open !== null && open.kind !== "cancel";
+    return open !== null && (open.kind !== "cancel" || open.surface === "counter");
+  }
+
+  /** The Counter line whose Cancel sheet is open, which its basket row boxes. */
+  cancellingLineId(): string | undefined {
+    const open = this.host.adjusting;
+    return open?.kind === "cancel" && open.surface === "counter"
+      ? (open.target.lineId ?? undefined)
+      : undefined;
   }
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
@@ -206,6 +214,12 @@ export class TillAdjustments {
     const basket = screen?.shadowRoot?.querySelector("till-basket");
     await basket?.updateComplete;
     if (this.host.adjusting !== null || !nothingFocused()) return;
+    if (open.kind === "cancel") {
+      const lineId = open.target.lineId;
+      const control = lineId === null ? null : (basket?.cancelControl(lineId) ?? null);
+      if (control === null || !takesFocus(control)) focusOutward(this.host.root);
+      return;
+    }
     const ids = counterDiscounted(open);
     let control = basket?.compControl(ids) ?? null;
     if (control === null && ids.length > 0) {
@@ -370,7 +384,7 @@ export class TillAdjustments {
     const { oneTap, ...choice } = (event as CustomEvent<DiscountPreviewDetail>).detail;
     const open = this.host.adjusting;
     if (open === null || open.busy || !this.#adjustmentReady(open)) return;
-    this.host.adjusting = { ...open, choice, refusal: null, busy: true };
+    this.host.adjusting = { ...open, choice, refusal: null, busy: true, stop: false };
     try {
       const preview = await (open.bill?.api ?? this.host.api).previewAdjustment(
         open.orderId,
@@ -390,6 +404,7 @@ export class TillAdjustments {
         ...now,
         preview,
         busy: false,
+        stop: now.kind === "cancel" && !atOnce,
         ...(taken === undefined ? {} : { taken }),
       };
       if (atOnce) await this.#onAdjustConfirm();
@@ -496,7 +511,7 @@ export class TillAdjustments {
         }
       }
       await this.#rereadAdjusted(open);
-      if (open.surface === "counter" && open.kind !== "cancel" && !this.hasLeftAdjusted(open))
+      if (open.surface === "counter" && !this.hasLeftAdjusted(open))
         void this.#returnCounterFocus(open);
     } catch (error) {
       if (!live()) return;

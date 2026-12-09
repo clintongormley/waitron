@@ -177,9 +177,14 @@ export class TillBasket extends LitElement {
     return discountedRowControl(this.renderRoot, this.store, given, row);
   }
 
-  #cancelling(line: OrderLine): boolean {
+  /** Whether the line being cancelled is this row's dish, or one of its listed extras. */
+  #cancelling(line: OrderLine, listed: TabLine | undefined): boolean {
     const id = this.cancellingLineId;
-    return id !== undefined && (line.portionLineIds ?? [line.workingOrderLineId]).includes(id);
+    if (id === undefined) return false;
+    if ((line.portionLineIds ?? [line.workingOrderLineId]).includes(id)) return true;
+    return (
+      listed !== undefined && !!this.#listedExtras.get(listed.lineNo)?.some((row) => row.id === id)
+    );
   }
 
   openLineDetails(line: OrderLine, { note = false }: { note?: boolean } = {}): void {
@@ -735,7 +740,7 @@ export class TillBasket extends LitElement {
             discounts: this.discounts,
             discountIds,
             adjustable: adjustable !== null,
-            cancelling: this.#cancelling(line),
+            cancelling: this.#cancelling(line, listed),
             lineActions:
               adjustable !== null && listed !== undefined
                 ? () => this.#lineActions(line, index, listed, sent, adjustable)

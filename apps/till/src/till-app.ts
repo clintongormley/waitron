@@ -13828,7 +13828,7 @@ export class TillApp extends LitElement {
       const counterPaid = this.#counterPaid.view();
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
-        .cancellingLineId=${this.cancellingItem?.counter === undefined ? undefined : this.cancellingItem.lineId}
+        .cancellingLineId=${this.cancellingItem?.counter === undefined ? this.#tillAdjustments.cancellingLineId() : this.cancellingItem.lineId}
         .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
