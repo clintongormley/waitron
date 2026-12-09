@@ -4345,7 +4345,7 @@ describe("till-app: giving back money just taken on this bill", () => {
           billOf({ total: "10.00", outstanding: "0.00", overpaid, hasPayments: true }),
         ]),
       getBillBalance: vi.fn().mockResolvedValue(keyedOverpaid(overpaid)),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
       listAdjustmentReasons: vi.fn().mockResolvedValue([cancelReason]),
       ...overrides,
     });
@@ -4413,7 +4413,7 @@ describe("till-app: giving back money just taken on this bill", () => {
       },
     ]);
     expect(approval(el)).toBeNull();
-    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.listApprovers).not.toHaveBeenCalled();
     expect(refundDialog(el)).toBeNull();
     expect(api.printReceipt).not.toHaveBeenCalled();
   });
@@ -4448,7 +4448,7 @@ describe("till-app: giving back money just taken on this bill", () => {
 
     inRefund(el, "[data-refund-terminal-done]")!.click();
     await flush(el);
-    expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", expect.anything());
     expect(approval(el)).not.toBeNull();
     await pinPad(el, "1234");
 
@@ -4474,6 +4474,7 @@ describe("till-app: giving back money just taken on this bill", () => {
     await flush(el);
 
     expect(refunds()).toEqual([]);
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", expect.anything());
     expect(approval(el)).not.toBeNull();
     history.back();
     await expect.poll(() => approval(el)).toBeNull();
