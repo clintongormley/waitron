@@ -247,7 +247,8 @@ factura rectificativa, emite una factura nueva con estos datos y la abre. La lí
 dice adónde va la factura rectificativa, o la factura nueva cuando se emite una; elige **Cambiar**
 para enviarla a otro sitio. Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes,
 elige a alguien que lo tenga y pídele que introduzca su PIN. Una factura aún sin cobrar sigue
-debiendo lo mismo: la cuenta se cobra después como siempre.
+debiendo lo mismo: la cuenta se cobra después como siempre. Una factura de [pago aplazado](table-service.md#deferred-payment)
+también puede pasar a otro cliente: la factura nueva pide la transferencia con su propio número.
 
 Una cuenta impresa aún sin cobrar, o una cuyos clientes se fueron sin pagar, también se puede pasar
 a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en la ventana que
