@@ -700,8 +700,10 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Button row and pinned footer
 
-- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen, stacked on Pay, a lesser way as a link under the stack. `wt-full-screen-panel` keeps header and footer in view.
-- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2.
+- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen, stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
+- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
+- **Paid's foot is buttons only:** "Print payment slip" is `wt-button variant="link"` in the result, centred under the receipt line (under the red receipt link when the receipt could not print), on Paid, Split equally and Items Paid, at every size: upright, sideways, full screen and in the Counter's docked pane (`apps/till/src/widgets/paid-screen.ts`). Once the slip is sent, the same place shows a muted line in its stead. A slip that could not print is said on the refusal line above the buttons, and the link stays.
+- **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
 ### Pop-ups, sheets and dialogs
 
@@ -837,6 +839,17 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
   Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
   keypad became full size, compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
+- **Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen
+  and docked):** the screen as #5508 built it on `main` (`apps/till/src/widgets/paid-screen.ts`),
+  drawn to `mockups/2026-12-08-paid-foot/` frame C (`C-*`); its pictures are
+  `~/waitron-campaign-o/receipts/o15a/r11d/` and `r11e/`. Spec: till redesign §7.11, §14.5.
+  Approved 8 Dec 20:41 (desk `done/20261208-1923-b-a1953-paid-foot.md`). Where the build and frame
+  C differ, the build wins: the slip link's tap is 44 px tall sideways, not C's 36 px. Two scrolls
+  are accepted: in the Counter's docked pane, on a window under 752 px tall, when a dish is still
+  owed or change shows; and at 1024×768, when two dishes on the paid card take three lines each,
+  the first owed dish sits partly under the foot until scrolled (the watcher, 9 Dec 07:16 and 10:04,
+  `~/waitron-campaign-o/questions.md`). Set aside: the slip link in the foot in `till/` `k` 4 and
+  `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
 - **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
   `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved
   30 Nov (`~/waitron-campaign-o/questions.md`, "Matches").
