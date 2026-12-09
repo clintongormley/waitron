@@ -259,48 +259,54 @@ it("files €6.05, €6.02 and €0.03 off a €12.10 dish at the split each is 
   expect(await snapshot(original.saleId)).toEqual(original.before);
 });
 
-it("files the last two cents of ten €1.20 coffees as VAT alone", async () => {
+it("leaves a cent of base and a cent of VAT on ten €1.20 coffees, and files them last", async () => {
   const original = await seedOriginal(
     Array.from({ length: 10 }, (): Line => ["21.00", "0.99", "1.20"]),
   );
   expect(original.before.sale.vatBreakdown).toEqual([{ rate: "21.00", base: "9.90", tax: "2.10" }]);
 
+  // 9.90 and 2.08 off would leave 0.00 and 0.02, which no record may state, so a cent moves to the
+  // base: 9.89 and 2.09 off leave 0.01 and 0.01.
   const most = await correct(
     original,
     "-11.98",
-    Array.from({ length: 10 }, (_, index) => [index, "-0.99", index < 8 ? "-1.20" : "-1.19"]),
-    [["21.00", "-9.90", "-2.08"]],
+    Array.from({ length: 10 }, (_, index) => [
+      index,
+      index < 9 ? "-0.99" : "-0.98",
+      index < 8 ? "-1.20" : "-1.19",
+    ]),
+    [["21.00", "-9.89", "-2.09"]],
   );
   const last = await correct(
     original,
     "-0.02",
     [
       [8, "0.00", "-0.01"],
-      [9, "0.00", "-0.01"],
+      [9, "-0.01", "-0.01"],
     ],
-    [["21.00", "0.00", "-0.02"]],
+    [["21.00", "-0.01", "-0.01"]],
   );
 
   const receipt = await numberOf(original.saleId);
   expect(most).toEqual({
-    kind: "I",
+    kind: "S",
     rectifies: [receipt],
-    replaced: null,
+    replaced: { BaseRectificada: "9.90", CuotaRectificada: "2.10" },
     total: -1198,
-    stored: [{ rate: "21.00", base: "-9.90", tax: "-2.08" }],
-    filedTotal: "-11.98",
-    filedVat: "-2.08",
-    filed: [["21.00", "-9.90", "-2.08"]],
+    stored: [{ rate: "21.00", base: "-9.89", tax: "-2.09" }],
+    filedTotal: "0.02",
+    filedVat: "0.01",
+    filed: [["21.00", "0.01", "0.01"]],
   });
   expect(last).toEqual({
     kind: "I",
-    rectifies: [receipt],
+    rectifies: [filedNumbers[0]],
     replaced: null,
     total: -2,
-    stored: [{ rate: "21.00", base: "0.00", tax: "-0.02" }],
+    stored: [{ rate: "21.00", base: "-0.01", tax: "-0.01" }],
     filedTotal: "-0.02",
-    filedVat: "-0.02",
-    filed: [["21.00", "0.00", "-0.02"]],
+    filedVat: "-0.01",
+    filed: [["21.00", "-0.01", "-0.01"]],
   });
   expect(await snapshot(original.saleId)).toEqual(original.before);
 });
