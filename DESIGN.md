@@ -865,7 +865,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   P5-declined, P6-pay-cash, P7-pay-other-card (drawn to the Payment entry's `till/bd`); at the reader
   C3-at-reader and Paid C4-paid (each `-en`/`-es`, `-390-light`/`-dark`; side by side in its
   `compare/09`–`12`). Plan: `docs/superpowers/plans/2026-12-08-a1945-collection-window-reader.md`
-  Task 0. Approved 8 Dec, owner's words: "open pay's screen, the back label can just be "Back""
+  Task 0. Drawn to the owner's 8 Dec answers on where the Pay button goes and what it opens; the
+  pictures themselves wait for the owner's look. The owner's words: "open pay's screen, the back
+  label can just be "Back""
   (21:12, desk `done/20261208-2108-b-a1957-1-reader-where.md`) and "don't we just have a single Pay
   button which links to the standard pay window with the three choices? so we don't have all the
   choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`). Set
