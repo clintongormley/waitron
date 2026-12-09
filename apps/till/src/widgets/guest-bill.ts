@@ -141,10 +141,19 @@ export class TillGuestBill extends LitElement {
           inset-block-end: 0;
           background: var(--wt-color-bg);
         }
-        /* Equal halves, unless a label would wrap in its half: that button then takes its label's
-           width, and the other the rest. */
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
+        }
+      }
+      /* From 620 px wide, a label too long for its half keeps one line and takes its width, the
+         other button the rest; where the two cannot share the row, the main button, last, goes on
+         top. Narrower, each label wraps in its half: there the English labels stacked, and the
+         taller foot covered keys. */
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} and (min-width: 620px) {
+        wt-foot-button-bar {
+          --wt-foot-actions-wrap: wrap-reverse;
+        }
+        wt-foot-button-bar wt-button {
           min-inline-size: fit-content;
         }
       }

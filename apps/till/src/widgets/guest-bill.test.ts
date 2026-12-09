@@ -879,6 +879,10 @@ describe("till-guest-bill's tip", () => {
 });
 
 describe("till-guest-bill on a sideways phone", () => {
+  const guestLanguages = [
+    ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
+  ];
+
   const fiveDishes = view({
     lines: [1, 2, 3, 4, 5].map((n) => ({
       ...burger,
@@ -939,17 +943,72 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(Math.abs(noTip!.width - leaveTip!.width)).toBeLessThan(1);
   });
 
-  it("stacks the foot's two buttons, each 52 px tall, where their labels cannot share the row on one line each", async () => {
+  const lineCount = (node: Node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+  };
+
+  it("keeps the foot's two buttons side by side and the same height under 620 px wide, the longer label wrapping in its half", async () => {
     const face = await loadPhoneFont();
     onTestFinished(() => void document.fonts.delete(face));
     const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" });
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     await measured();
+    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
+    const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
+      button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
+    );
+    expect(leaveTipBox!.top).toBe(noTipBox!.top);
+    expect(leaveTipBox!.height).toBe(noTipBox!.height);
+    expect(noTipBox!.height).toBeGreaterThan(52);
+    expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
+    expect([lineCount(noTip!), lineCount(leaveTip!)]).toEqual([2, 1]);
+  });
+
+  it("keeps the foot's two buttons side by side and every key of the custom amount above the foot at 600×400 in English", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt(600, 400, view({ language: "en-GB", total: "73.20" }));
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    const sideBySide = () => {
+      const [first, second] = footButtons(el);
+      expect(second!.top).toBe(first!.top);
+    };
+    sideBySide();
+    await toCustomStep(el);
+    sideBySide();
+    const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+    const fits = () => {
+      expect(body(el).scrollTop).toBe(0);
+      for (const key of pad.querySelectorAll("[data-key]"))
+        expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          footBar(el).getBoundingClientRect().top,
+        );
+    };
+    fits();
+    pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+    await el.updateComplete;
+    await measured();
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(
+      guestBillLabelsFor("en-GB").customShort,
+    );
+    fits();
+  });
+
+  it("puts the main foot button on top where the two labels cannot share the row on one line each at 620 px wide or more", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map((button) =>
       button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
     );
+    expect(leaveTip!.bottom).toBeLessThanOrEqual(noTip!.top);
     expect([noTip!.height, leaveTip!.height]).toEqual([52, 52]);
-    expect(leaveTip!.top).toBeGreaterThanOrEqual(noTip!.bottom);
   });
 
   it("shows every tip tile whole, three across, without scrolling", async () => {
@@ -1256,7 +1315,7 @@ describe("till-guest-bill on a sideways phone", () => {
     [640, 360],
     [667, 375],
   ] as const) {
-    for (const language of ["en-GB", "es-ES", "ca-ES"]) {
+    for (const language of guestLanguages) {
       it(`keeps each foot button one line and 52 px tall on every step, and every key of the custom amount above the foot, with a phone's font at ${width}×${height} in ${language}`, async () => {
         const face = await loadPhoneFont();
         onTestFinished(() => void document.fonts.delete(face));
@@ -1302,10 +1361,6 @@ describe("till-guest-bill on a sideways phone", () => {
       });
     }
   }
-
-  const guestLanguages = [
-    ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
-  ];
 
   for (const [width, height] of [
     [844, 390],
