@@ -6,7 +6,12 @@ import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
-import { billNumberLabel, overpaidOf, refundNeedsApproval } from "../state/bill-state.js";
+import {
+  billNumberLabel,
+  overpaidOf,
+  refundNeedsApproval,
+  type RefundRight,
+} from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
@@ -105,10 +110,17 @@ export async function readRefundBalance(
   return balance?.workingOrderId === billId ? balance : undefined;
 }
 
-export async function readRefundAuthorizers(api: TillApi): Promise<StaffMember[] | undefined> {
+/** The holders of `permission`, the right the refund needs; unnamed, of `sale.refund`. */
+export async function readRefundAuthorizers(
+  api: TillApi,
+  permission: RefundRight | undefined,
+): Promise<StaffMember[] | undefined> {
   const limit = limited(TABLE_REQUEST_LIMIT_MS);
   try {
-    return await api.listRefundAuthorizers({ signal: limit.signal });
+    return await api.listRefundAuthorizers({
+      signal: limit.signal,
+      ...(permission === undefined ? {} : { permission }),
+    });
   } catch {
     return undefined;
   } finally {

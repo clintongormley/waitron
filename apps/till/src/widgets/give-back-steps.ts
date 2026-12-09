@@ -645,7 +645,9 @@ export function approverRights(
   permission: unknown,
 ): GiveBackRight[] {
   const named: GiveBackRight[] =
-    permission === "sale.refund" || permission === "sale.rectify" ? [permission] : [];
+    permission === "payment.take" || permission === "sale.refund" || permission === "sale.rectify"
+      ? [permission]
+      : [];
   const rights = [...new Set([...needs, ...named])];
   return rights.length > 0 ? rights : ["sale.refund"];
 }

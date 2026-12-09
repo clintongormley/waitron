@@ -22,7 +22,12 @@ export interface VatBreakdownEntry {
   tax: string;
 }
 type ApproverRight =
-  "adjustment.approve" | "sale.refund" | "sale.rectify" | "node.manage" | "order.custom_item";
+  | "adjustment.approve"
+  | "payment.take"
+  | "sale.refund"
+  | "sale.rectify"
+  | "node.manage"
+  | "order.custom_item";
 /** The party a bill belongs to, at its revision after a void or line edit on the bill; null for a
  * bill with no party. */
 export type BillParty = { id: string; revision: number } | null;
@@ -551,11 +556,15 @@ export class PaymentsApi extends KitchenApi {
   printPaymentSlip(orderId: string, paymentId: string): Promise<{ slip: "queued" | "reader" }> {
     return this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
   }
-  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of the refund
-   * permission, by id and name. */
-  listRefundAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
+  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of
+   * `permission`, by default `sale.refund`, by id and name. */
+  listRefundAuthorizers(
+    options: ReadOptions & { permission?: "payment.take" | "sale.refund" } = {},
+  ): Promise<StaffMember[]> {
     return this.#request<StaffMember[]>(
-      "/api/refund-authorizers",
+      options.permission === undefined
+        ? "/api/refund-authorizers"
+        : `/api/refund-authorizers?permission=${options.permission}`,
       "GET",
       undefined,
       options.signal,

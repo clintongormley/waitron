@@ -2227,6 +2227,7 @@ describe("sending", () => {
   it.each([
     [{ code: "authorization.not_permitted", permission: "sale.rectify" }, "sale.rectify"],
     [{ code: "authorization.not_permitted", permission: "sale.refund" }, "sale.refund"],
+    [{ code: "authorization.not_permitted", permission: "payment.take" }, "payment.take"],
   ])(
     "asks for an approver when the write refuses %o, which the preview did not name",
     async (refusal, right) => {

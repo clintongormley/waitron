@@ -487,7 +487,10 @@ import {
   overpaidOf,
   owing,
   paidInPart,
+  refundNeed,
   refundNeedsApproval,
+  refusedRight,
+  type RefundRight,
   shownBills,
   stillToPay,
   storedInvoiceOf,
@@ -13371,12 +13374,12 @@ export class TillApp extends LitElement {
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
     if (refundNeedsApproval(open.payment, asked.cashInstead === true, this.permissions))
-      await this.#askRefundApprover(open.id);
+      await this.#askRefundApprover(open.id, refundNeed(open.payment, asked.cashInstead === true));
     else await this.#sendRefund(sending);
   }
 
-  async #askRefundApprover(id: number): Promise<void> {
-    const approvers = await readRefundAuthorizers(this.api);
+  async #askRefundApprover(id: number, permission: RefundRight | undefined): Promise<void> {
+    const approvers = await readRefundAuthorizers(this.api, permission);
     const now = this.#billRefundingNow(id);
     if (now === null) return;
     this.billRefunding = {
@@ -13447,7 +13450,7 @@ export class TillApp extends LitElement {
           (error as { code?: string }).code === "authorization.not_permitted" &&
           this.#billRefundingNow(open.id) !== null
         )
-          await this.#askRefundApprover(open.id);
+          await this.#askRefundApprover(open.id, refusedRight(error));
         else
           await this.#onRefundRefused(
             open,

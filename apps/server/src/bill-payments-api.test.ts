@@ -1,5 +1,6 @@
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
+import { personHolding } from "./testing/session-holding.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { cancelItemHttp, cancelItemRequest } from "./testing/cancel-line.js";
@@ -4745,6 +4746,23 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
     expect(idsOf(listed)).not.toContain(venue.staffId);
     for (const person of listed.json as unknown as Record<string, unknown>[])
       expect(Object.keys(person)).toEqual(["personId", "displayName"]);
+  });
+
+  it("lists the holders of payment.take when a refund needs it, a holder of nothing else among them, and refuses any other permission", async () => {
+    const takerId = await personHolding(suite.db, ["payment.take"]);
+
+    const takers = await request("GET", "/api/refund-authorizers?permission=payment.take");
+    const refunders = await request("GET", "/api/refund-authorizers?permission=sale.refund");
+
+    expect(takers.status).toBe(200);
+    expect(idsOf(takers)).toContain(takerId);
+    expect(idsOf(refunders)).not.toContain(takerId);
+    expect(idsOf(await request("GET", "/api/refund-authorizers"))).toEqual(idsOf(refunders));
+    for (const query of ["?permission=node.manage", "?permission="])
+      expect(await request("GET", `/api/refund-authorizers${query}`)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "permission" } },
+      });
   });
 
   it("leaves a suspended holder out, as the drawer's list does", async () => {

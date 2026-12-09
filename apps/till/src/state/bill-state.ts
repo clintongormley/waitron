@@ -31,15 +31,30 @@ export function reservedOf(balance: Pick<BillBalance, "reserved"> | null): strin
     : reserved;
 }
 
-/** Whether `permissions` lack the right the box says this refund of `payment` needs: to its card,
- * or in cash when `cashInstead` or the payment was cash. False when the box names none. */
+export type RefundRight = NonNullable<BillPaymentView["refundNeeds"]>["inCash"];
+
+/** The right the box says this refund of `payment` needs: to its card, or in cash when
+ * `cashInstead` or the payment was cash; undefined when the box names none. */
+export function refundNeed(
+  payment: Pick<BillPaymentView, "method" | "refundNeeds">,
+  cashInstead: boolean,
+): RefundRight | undefined {
+  return payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];
+}
+
+/** The refund right a refusal names, when it names one. */
+export function refusedRight(error: unknown): RefundRight | undefined {
+  const { permission } = error as { permission?: unknown };
+  return permission === "payment.take" || permission === "sale.refund" ? permission : undefined;
+}
+
+/** Whether `permissions` lack {@link refundNeed}'s right. False when the box names none. */
 export function refundNeedsApproval(
   payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
   permissions: readonly string[],
 ): boolean {
-  const needed =
-    payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];
+  const needed = refundNeed(payment, cashInstead);
   return needed !== undefined && !permissions.includes(needed);
 }
 

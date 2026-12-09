@@ -9124,6 +9124,64 @@ describe("till-app: giving back a bill payment", () => {
       expect(refundBillPayment).not.toHaveBeenCalled();
     });
 
+    // The Pay window is not offered without payment.take; an overpaid bill's Give back is.
+    it("a person lacking payment.take giving an overpaid card payment back to the card is offered its holders to approve", async () => {
+      const payment = { ...card, applied: "150.00" };
+      const refundBillPayment = vi.fn();
+      const { el } = await mountApp({
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            billOf({ hasPayments: true, outstanding: "-30.00", overpaid: "30.00" }),
+          ]),
+        getBillBalance: vi.fn().mockResolvedValue(
+          balanceOf({
+            received: "150.00",
+            outstanding: "-30.00",
+            overpaid: "30.00",
+            payments: [payment],
+          }),
+        ),
+        listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+        refundBillPayment,
+      });
+      const order = await openTable(el, ["sale.refund"]);
+      const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+      await expect.poll(button).not.toBeNull();
+      button()!.click();
+      await expect.poll(() => refundDialog(el)).not.toBeNull();
+      inRefund(el, "[data-refund-continue]")!.click();
+      await expect.poll(() => approval(el)).not.toBeNull();
+      expect(refundBillPayment).not.toHaveBeenCalled();
+      expect(api.listRefundAuthorizers).toHaveBeenCalledWith(
+        expect.objectContaining({ permission: "payment.take" }),
+      );
+    });
+
+    it("staff giving cash back for a card payment are offered holders of sale.refund to approve", async () => {
+      const el = await askAs(["payment.take"], card, vi.fn(), true);
+      expect(approval(el)).not.toBeNull();
+      expect(api.listRefundAuthorizers).toHaveBeenCalledWith(
+        expect.objectContaining({ permission: "sale.refund" }),
+      );
+    });
+
+    it("offers the holders of the right a refusal names, when the box named none ahead", async () => {
+      const unnamed: BillPaymentView = { ...card, refundNeeds: undefined };
+      const el = await askRefund(
+        {
+          refundBillPayment: vi
+            .fn()
+            .mockRejectedValue({ ...notPermitted, permission: "payment.take" }),
+        },
+        unnamed,
+      );
+      await expect.poll(() => approval(el)).not.toBeNull();
+      expect(api.listRefundAuthorizers).toHaveBeenCalledWith(
+        expect.objectContaining({ permission: "payment.take" }),
+      );
+    });
+
     it("staff refunding a card payment in full to the card see no PIN step", async () => {
       const refundBillPayment = vi.fn().mockResolvedValue(givenBack(card, refundOf()));
       const el = await askAs(["payment.take"], card, refundBillPayment);

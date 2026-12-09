@@ -57,6 +57,7 @@ import { storedOrderTotal } from "./stored-order-lines.js";
 import "./errors.js";
 import { watchDerivations, watchedOrder, watchingDerivations } from "./testing/watched-scrypt.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { personHolding } from "./testing/session-holding.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 
@@ -1641,6 +1642,18 @@ describe("what the till reads", () => {
       ]);
     }
     expect((await approvers("?permission=adjustment.approve", "")).status).toBe(401);
+  });
+
+  it("lists the holders of payment.take, a holder of nothing else among them, for a refund that needs it", async () => {
+    const takerId = await personHolding(venue.db, ["payment.take"]);
+    const approvers = (query: string) =>
+      send(venue.app, venue.cookie.staff, "GET", `/api/adjustment-approvers${query}`);
+    const takers = await approvers("?permission=payment.take");
+    expect(takers.status).toBe(200);
+    const ids = (answer: { json: unknown }) =>
+      (answer.json as { personId: string }[]).map((person) => person.personId);
+    expect(ids(takers)).toContain(takerId);
+    expect(ids(await approvers("?permission=sale.refund"))).not.toContain(takerId);
   });
 
   it("lists only the people holding every permission asked for", async () => {

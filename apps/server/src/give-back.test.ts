@@ -1809,7 +1809,7 @@ describe("planGiveBack: the rights it needs (D9)", () => {
       await preview(saleId, ask("goodwill", "10.00"), { authority: holding("sale.refund") }),
     ).toEqual(
       planned([{ kind: "correction", amount: "10.00", way: "cash", lineIds: [] }], {
-        needs: ["sale.rectify"],
+        needs: ["payment.take", "sale.rectify"],
       }),
     );
     const cancelId = await cancel(b, "Paella", "1", true);
@@ -2749,6 +2749,13 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     expect(await refundRowsOf(saleId)).toMatchObject([
       { appliedAmount: 1850, state: "completed", authorizedBy: venue.operatorId },
     ]);
+  });
+
+  it("names payment.take as what a person lacking it needs to give a card payment back to the card", async () => {
+    const { saleId, request } = await cancelledPaellaOnReader();
+    expect(await preview(saleId, request, { authority: holding("sale.refund") })).toMatchObject({
+      plan: { needs: ["payment.take"] },
+    });
   });
 
   it("refuses cash back for a card payment to a person who only takes payments, naming sale.refund, writing nothing", async () => {

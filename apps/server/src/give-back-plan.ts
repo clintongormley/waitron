@@ -80,7 +80,6 @@ export type GiveBackPart =
       allocation?: InvoiceCorrectionAllocation;
     };
 
-export type GiveBackRight = "sale.refund" | "sale.rectify";
 /** A right a give-back needs: the one refund rule's answer for its money, and `sale.rectify`. */
 export type NeededRight = RefundPermission | "sale.rectify";
 
@@ -88,8 +87,8 @@ export interface GiveBackPlan {
   parts: GiveBackPart[];
   /** What the chosen way cannot hold of the correction, left on it for the other payments. */
   leftUnderWay: string;
-  /** Which of `sale.refund` and `sale.rectify` the give-back needs and the person lacks. */
-  needs: GiveBackRight[];
+  /** The rights the give-back needs that the person lacks. */
+  needs: NeededRight[];
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice: where it would go. */
   corrective?: CorrectiveChoice;
@@ -251,9 +250,7 @@ export async function planGiveBack(
   );
   return {
     ...plan,
-    needs: rights.filter(
-      (right): right is GiveBackRight => right !== "payment.take" && !holds(who.authority, right),
-    ),
+    needs: rights.filter((right) => !holds(who.authority, right)),
     ...(filesFullCorrective && who.device !== null
       ? { corrective: await readCorrectiveChoice(tx, deps, cfg, who.device, saleId) }
       : {}),

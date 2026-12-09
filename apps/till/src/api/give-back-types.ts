@@ -98,7 +98,7 @@ export interface CorrectiveChoice {
   emailNeedsReceiptContact: boolean;
 }
 
-export type GiveBackRight = "sale.refund" | "sale.rectify";
+export type GiveBackRight = "payment.take" | "sale.refund" | "sale.rectify";
 
 export type GiveBackAllocation = Record<string, { count: number; cents: number }>;
 
