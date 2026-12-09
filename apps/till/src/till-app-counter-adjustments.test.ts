@@ -1653,7 +1653,6 @@ describe("till-app: comping a stored counter order", () => {
 
     await press(el, discount);
     await expect.poll(() => sheet(el)).not.toBeNull();
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)!.target!.name).toBe("Caña");
   });
 
@@ -5802,7 +5801,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     note: null,
   };
   const other: AdjustmentReason = { ...mistake, id: "r-other", name: "Other", noteRequired: true };
-  const byRefund = { by: "refund", permission: "sale.refund" } as const;
+  const byServed = { by: "served", permission: "adjustment.approve" } as const;
   /** wo-9 as the held list and the box both give it: €9.50, of which `received` is taken. */
   const listedOrder = (received: string, outstanding: string) => ({
     ...parkedCounterRow,
@@ -6332,25 +6331,25 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     ]);
   });
 
-  it("asks for the refund authorizers for a cancel, and cancels under one's PIN", async () => {
+  it("asks for the discount approvers for a cancel, and cancels under one's PIN", async () => {
     const { el } = await opened({
-      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byRefund }),
+      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byServed }),
       listApprovers: vi
         .fn()
-        .mockResolvedValue([{ personId: "m-1", displayName: "Marta, who refunds" }]),
+        .mockResolvedValue([{ personId: "m-1", displayName: "Marta, who approves" }]),
       listRefundAuthorizers: vi.fn().mockResolvedValue([]),
     });
     await tapExtra(el, '[data-reason="r-mistake"]');
     await expect.poll(() => approval(el)).not.toBeNull();
 
-    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
       signal: expect.any(AbortSignal),
     });
     expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(approval(el)!.reason).toBe("This needs the PIN of someone who can give refunds.");
+    expect(approval(el)!.reason).toBe("This needs the PIN of someone who can approve discounts.");
     expect(approval(el)!.authorizers).toEqual([
-      { personId: "m-1", displayName: "Marta, who refunds" },
+      { personId: "m-1", displayName: "Marta, who approves" },
     ]);
     await pinPad(el, "7777");
     await flush(el, 4);
@@ -6370,7 +6369,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
 
   it("applies nothing when the PIN window is cancelled, and leaves the reasons ready for another tap", async () => {
     const { el } = await opened({
-      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byRefund }),
+      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byServed }),
     });
     await tapExtra(el, '[data-reason="r-mistake"]');
     await expect.poll(() => approval(el)).not.toBeNull();

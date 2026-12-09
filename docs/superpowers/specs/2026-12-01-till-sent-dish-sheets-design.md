@@ -171,7 +171,7 @@ as it already did on the Counter.
 **2026-12-09 (A1762 PR 6b-2):** on the Counter, an extra's Cancel opens a sheet headed "Cancel
 {extra}", beside the extra's basket row on a wide till and from the bottom on a phone, boxing that
 row, and listing the venue's cancel reasons. One tap on a reason that needs no note cancels the
-extra, or opens the PIN window when a refund approver is needed; a reason that needs a note steps
+extra, or opens the PIN window when the box asks for an approver; a reason that needs a note steps
 to a few words first. When the box's preview says the bill would reach zero or be fully paid, the
 sheet stops instead and shows the bill's before and after with a button that cancels; it also stops
 when what the bill has taken cannot be read (the owner's rule of 2026-12-07 for a step that would
