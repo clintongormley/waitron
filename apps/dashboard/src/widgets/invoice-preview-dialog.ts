@@ -40,7 +40,7 @@ export class InvoicePreviewDialog extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) invoiceId: string | null = null;
   @property({ attribute: false }) invoiceNumber?: string;
-  @property({ attribute: false }) opener: HTMLElement | null = null;
+  @property({ attribute: false }) opener?: () => HTMLElement | null;
 
   @state() private preview: TaxOfficeInvoicePreview | null = null;
   @state() private readView: FirstReadView | { failed: string } = "quiet";
@@ -147,7 +147,7 @@ export class InvoicePreviewDialog extends LitElement {
         .open=${id !== null}
         heading=${number ?? t("orders.print_document.invoice")}
         fixed-heading
-        .opener=${this.opener}
+        .opener=${this.opener?.() ?? null}
         @wt-close=${this.#close}
       >
         ${

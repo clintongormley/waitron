@@ -243,9 +243,11 @@ export class TaxOfficeScreen extends LitElement {
     const address = this.#readAddress();
     const filters = keyOf(address);
     const invoice = this.#url.read("invoice");
+    const filtersChanged = filters !== this.#addressFilters;
     const previewChanged = invoice !== this.previewAddress;
     this.#cancelText();
-    if (!previewChanged || filters !== this.#addressFilters) {
+    if (filtersChanged) this.invoiceUnavailable = false;
+    if (!previewChanged || filtersChanged) {
       const fields = this.#query(this.filter);
       if (fields === null || keyOf(fields) !== filters) {
         this.#feedback.reset();
@@ -885,7 +887,7 @@ export class TaxOfficeScreen extends LitElement {
         ? refusal.message
         : "";
     return html`<div class="heading">
-        <h1>${t("tax_office.title")}</h1>
+        <h1 tabindex="-1">${t("tax_office.title")}</h1>
         ${this.#monthAction()}
       </div>
       <p class="guide-line">
@@ -961,7 +963,8 @@ export class TaxOfficeScreen extends LitElement {
         .api=${this.api}
         .invoiceId=${invoiceId}
         .invoiceNumber=${number}
-        .opener=${openedFrom?.opener ?? null}
+        .opener=${() =>
+          openedFrom?.opener.isConnected ? openedFrom.opener : this.renderRoot.querySelector("h1")}
         @invoice-preview-close=${(event: CustomEvent<string>) => this.#closePreview(event.detail)}
         @invoice-preview-unavailable=${(event: CustomEvent<string>) => {
           const address = this.previewAddress;

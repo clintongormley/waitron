@@ -766,6 +766,7 @@ it("opens an off-page invoice from a saved address without downloading its PDF",
   await userEvent.click(dialog.querySelector<HTMLElement>("[data-test=preview-close]")!);
   await vi.waitFor(() => expect(location.pathname).toBe(issuedList));
   expect(dialog.open).toBe(false);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
 });
 
 it("uses Back and Forward for the row preview while keeping the loaded pages and filters", async () => {
@@ -868,10 +869,33 @@ it.each(["missing", "malformed"])(
     expect(table(el).rows).toEqual([invoice()]);
     expect(invoiceWindow(el)?.shadowRoot?.querySelector("wt-modal")?.open).toBe(false);
     expect(getTaxOfficeInvoicePreview).toHaveBeenCalledTimes(kind === "missing" ? 1 : 0);
+    if (kind === "missing") {
+      await expect
+        .poll(() => el.shadowRoot!.activeElement)
+        .toBe(el.shadowRoot!.querySelector("h1"));
+    }
     await userEvent.click(notice()!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
     await vi.waitFor(() => expect(notice()).toBeNull());
   },
 );
+
+it("clears a missing invoice notice when Back returns to a different date range", async () => {
+  const earlierList = "/invoices/from/2026-10-01/to/2026-10-31";
+  history.replaceState(null, "", earlierList);
+  history.pushState(null, "", invoiceAddress);
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([invoice()]));
+  const el = await mount({
+    listTaxOfficeInvoices,
+    getTaxOfficeInvoicePreview: vi.fn().mockRejectedValue({ code: "invoice_delivery.not_found" }),
+  });
+  const notice = () => el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
+  await vi.waitFor(() => expect(notice()).not.toBeNull());
+
+  history.back();
+  await vi.waitFor(() => expect(lastQuery(listTaxOfficeInvoices).from).toBe("2026-10-01"));
+  expect(location.pathname).toBe(earlierList);
+  await expect.poll(notice).toBeNull();
+});
 
 it("leaves a closed invoice's late reply out of the next preview", async () => {
   let answer!: (value: ReturnType<typeof preview>) => void;

@@ -1,8 +1,9 @@
 # A1844 · Open the invoice preview from a saved link
 
 Open a saved invoice address with the existing preview over the dated, pageable Invoices list.
-Close or Back shows that list. A link to an unavailable invoice leaves the list and shows the
-dismissible red notice. This follows #5678, under [A1844 D1, D2 and §4.3](../specs/2026-12-04-items-open-as-links-design.md)
+Close shows that list. Back also closes a preview opened from a row. A link to an unavailable
+invoice leaves the list and shows the dismissible red notice. This follows #5678, under
+[A1844 D1, D2 and §4.3](../specs/2026-12-04-items-open-as-links-design.md)
 and the watcher's 9 Dec 22:03 direction in Lane H's questions.
 
 **Current design.** Use the Reports frames `option-report-A.png`, `option-filters-A.png` and
@@ -34,14 +35,15 @@ with the table's `row-refusal` slot for the red notice. Reuse the localized Invo
    the displayed issue dates through `DialogEntryHistory.writeStep` with `start: true`. Keep the
    current filters on a plain click. Row links
    for new tabs keep the issued date range. Use the original address word for Close. Let history
-   restore the list on Back and reopen on Forward. Ignore a close report after the address changed.
+   restore the list on Back and reopen on Forward. When the preview opened from a saved address,
+   return focus to the Invoices heading. Ignore a close report after the address changed.
 3. In `invoice-preview-dialog.ts`, open the existing preview GET directly with the addressed ID.
    Start with the existing localized Invoice title if the number is unknown. Use the returned number
    for the heading and filename. If the read fails, use the number from the loaded list when it
    contains the invoice. Disable Download only when neither source has the number. Reuse the
    window's cancellation guard. On a malformed ID or `invoice_delivery.not_found`, clear the item
    and show the red notice. Keep the notice when the dead ID leaves the address. Clear it on a new
-   open, dismissal or list filter action.
+   open, dismissal or change of list filters, including from browser history.
    Keep the existing retry or authorization feedback for other failures and the app's sign-in handling.
 4. Remove the interim list's `saleId` filter from `reporting-api.ts`, `tax-office-api.ts` and
    `tax-office-list.ts` and its dedicated client and server test cases. The preview GET now owns
