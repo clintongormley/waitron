@@ -557,16 +557,6 @@ export class TillBasket extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #compactSavedActions(line: OrderLine, index: number, listed: TabLine, adjustable: StoredLines) {
-    return html`${this.#lineActions(line, index, listed, false, adjustable)}
-    ${line.extras?.map((extra, i) => {
-      const extraRow = this.#listedExtra(listed, extra);
-      return extraRow === undefined
-        ? nothing
-        : this.#extraActions(line, extra, `${index}-${i}`, extraRow, false, adjustable);
-    })}`;
-  }
-
   override render() {
     const store = this.store;
     const lines = store.lines;
@@ -690,7 +680,7 @@ export class TillBasket extends LitElement {
                     ),
               below:
                 adjustable !== null && listed !== undefined
-                  ? this.#compactSavedActions(line, index, listed, adjustable)
+                  ? this.#lineActions(line, index, listed, false, adjustable)
                   : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
