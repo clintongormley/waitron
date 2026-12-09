@@ -1,27 +1,28 @@
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
-import type { BillUnsent, PayOutcome, ShownInvoice, TillSaleResult } from "../api/payments-api.js";
+import type { BillUnsent, ShownInvoice, Tender, TillSaleResult } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
 import type { FindBillPayDetail } from "../widgets/find-bill-dialog.js";
-import { outsideCardValues } from "../widgets/outside-card.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
-import { isPaymentsReceived, paymentNotRecorded } from "./bill-payment.js";
+import { paymentNotRecorded } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import type { DeferredOffer } from "./deferred-close.js";
-import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./held-invoice.js";
+import { isInvoiceChanged } from "./held-invoice.js";
 import { settlementForTicket } from "./paid-settlement.js";
-import { machineRefused } from "./presented-tender.js";
 import {
-  isReaderRefusal,
+  answerReader,
+  type PresentedReaderHost,
+  type ReaderAnswer,
+  type ReaderEnd,
+} from "./presented-reader.js";
+import { machineRefused, wholeTender } from "./presented-tender.js";
+import {
   profileRefusalOf,
   saleRefusalOf,
   settlingErrorOf,
   unknownAfterRefusalBeforeRoute,
-  wholeTabErrorOf,
 } from "./sale-refusals.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
 
@@ -32,12 +33,7 @@ export type FoundBillError =
   | { unsentBill: BillUnsent }
   | { clockUnusable: { clockAt: string; offsetMinutes: number } };
 
-/** A found bill's payment: the window's tender, or Pay's reader card. */
-export type FoundPayDetail =
-  FindBillPayDetail | { workingOrderId: string; invoiced: boolean; reader: { readerId?: string } };
-
-/** What Pay draws for a bill found in Find a bill: what it still owes, named as the window's cash
- * screen names it, whole only. */
+/** What Pay draws for a bill found in Find a bill: what it still owes, whole only. */
 export function foundPayView(bill: BillLookupRow) {
   return {
     amount: bill.stillOwed,
@@ -45,31 +41,6 @@ export function foundPayView(bill: BillLookupRow) {
     billName: bill.label ?? String(bill.invoiceNumber ?? bill.orderNumber),
     canPayInParts: false,
     deferredOffered: { state: "hidden" } satisfies DeferredOffer as DeferredOffer,
-  };
-}
-
-export function foundPayDetail(bill: BillLookupRow, detail: PresentedPayDetail): FoundPayDetail {
-  const { workingOrderId } = bill;
-  const invoiced = bill.invoiceNumber !== null;
-  if (detail.method === "card")
-    return {
-      workingOrderId,
-      invoiced,
-      reader: detail.readerId === undefined ? {} : { readerId: detail.readerId },
-    };
-  if (detail.method === "cash")
-    return { workingOrderId, invoiced, tender: { method: "cash", amount: detail.tendered } };
-  return {
-    workingOrderId,
-    invoiced,
-    tender: {
-      method: "card",
-      amount: bill.stillOwed,
-      ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
-      ...(detail.otherCardMachineId === undefined
-        ? outsideCardValues(detail)
-        : { otherCardMachineId: detail.otherCardMachineId }),
-    },
   };
 }
 
@@ -82,6 +53,11 @@ interface Observation {
 }
 
 type ReaderRequest = Parameters<TillApi["pay"]>[0];
+
+/** Cash or a hand-keyed card, from the window or from Pay (`payId`); or Pay's reader card. */
+type FoundWay =
+  | { payId?: number; tender: Tender }
+  | { payId: number; reader: { readerId?: string }; owed: string };
 
 export interface FoundBillPayHost {
   submitting(): boolean;
@@ -97,8 +73,6 @@ export interface FoundBillPayHost {
   readonly unanswered: Map<string, WholePayment>;
   hasDraft(): boolean;
   flushDraft(): Promise<boolean>;
-  expectedEditFor(billId: string): BillEditExpected | null | undefined;
-  shownInvoiceFor(billId: string): ShownInvoice;
   collectionBill(): BillLookupRow | null;
   send(api: TillApi, billId: string, payment: WholePayment): Promise<TillSaleResult>;
   paid(billId: string, result: TillSaleResult, invoiced: boolean, paid: SettlementDocument): void;
@@ -117,27 +91,57 @@ export interface FoundBillPayHost {
     request: ReaderRequest,
     here: () => boolean,
     id: number,
-  ): Promise<PayOutcome & { noPaymentTaken?: true }>;
-  sendEnded(billId: string, error?: unknown): boolean;
-  markUnknown(billId: string): void;
+    options: { owed: string; onSubmission: (submissionId: string) => void },
+  ): Promise<ReaderAnswer>;
+  readerAnswers(id: number, here: () => boolean): PresentedReaderHost;
   reader(readerId: string | undefined): { name: string | undefined; printsSlip: boolean };
-  setCaptureWarning(warning: PayOutcome["captureWarning"] | null): void;
+  offerSlip(billId: string, slipPaymentId: string | undefined): void;
   readerNotHeld(billId: string): Promise<void>;
   reopen(billId: string): void;
 }
 
 /**
- * A payment on a bill found in Find a bill, from the window or from Pay opened over it (`payId`).
+ * A payment on the bill Find a bill's window shows, from the window or from Pay opened over it.
  * Cash and a hand-keyed card are kept until answered and resent as first sent; a reader card is
  * kept by the client instead, and an unanswered one marks the bill.
  */
 export class FoundBillPay {
   constructor(private readonly host: FoundBillPayHost) {}
 
-  async pay(detail: FoundPayDetail, payId?: number): Promise<void> {
+  /** The window's own payment, for a bill that owes nothing. */
+  pay(detail: FindBillPayDetail): Promise<void> {
+    return this.#run(detail.workingOrderId, detail.invoiced, { tender: detail.tender });
+  }
+
+  /** Pay's tender for the window's bill, for what it still owes. */
+  payFromPay(payId: number, detail: PresentedPayDetail): Promise<void> {
+    const bill = this.host.collectionBill()!;
+    return this.#run(
+      bill.workingOrderId,
+      bill.invoiceNumber !== null,
+      detail.method === "card"
+        ? {
+            payId,
+            reader: detail.readerId === undefined ? {} : { readerId: detail.readerId },
+            owed: bill.stillOwed,
+          }
+        : { payId, tender: wholeTender(detail, bill.stillOwed) },
+    );
+  }
+
+  /** Pay's Confirm payment: the window's bill's payment that got no answer, sent as first sent. */
+  resend(payId: number): Promise<void> {
+    const billId = this.host.collectionBill()!.workingOrderId;
+    const sent = this.host.unanswered.get(billId);
+    return sent === undefined
+      ? Promise.resolve()
+      : this.#run(billId, sent.invoiced, { payId, tender: sent.tender });
+  }
+
+  async #run(workingOrderId: string, invoiced: boolean, way: FoundWay): Promise<void> {
     const host = this.host;
     if (host.submitting()) return;
-    const { workingOrderId, invoiced } = detail;
+    const { payId } = way;
     const refuse = (error: FoundBillError) =>
       payId === undefined ? host.setWindowError(error) : host.payRefused(payId, error);
     const held = host.holdRefusal(workingOrderId);
@@ -146,12 +150,10 @@ export class FoundBillPay {
     const session = host.session();
     const api = host.api();
     const visit = host.visit();
-    const key = workingOrderId;
-    const unanswered = host.unanswered.get(key);
+    const unanswered = host.unanswered.get(workingOrderId);
     if (
-      observation !== undefined &&
-      (observation.billId !== workingOrderId ||
-        (unanswered === undefined && (observation.api !== api || observation.session !== session)))
+      observation?.billId !== workingOrderId ||
+      (unanswered === undefined && (observation.api !== api || observation.session !== session))
     )
       return;
     const current = () =>
@@ -161,83 +163,52 @@ export class FoundBillPay {
       visit === host.visit();
 
     let payment = unanswered;
-    let reread = false;
-    let readerLost = false;
+    let ended: ReaderEnd = null;
     if (payId !== undefined) host.started();
     host.setSubmitting(true);
     host.setWindowBusy(true);
     host.setWindowError(undefined);
-    let collected = false;
     try {
       if ((unanswered === undefined && host.hasDraft() && !(await host.flushDraft())) || !current())
         return;
       if (payment === undefined) {
-        let expectedEdit = observation?.expectedEdit;
-        let shownInvoice =
-          observation === undefined
-            ? host.shownInvoiceFor(workingOrderId)
-            : observation.shownInvoice;
-        if (observation === undefined) {
-          expectedEdit = host.expectedEditFor(workingOrderId);
-          if (expectedEdit === undefined) {
-            const bill = await api.getFindBill(workingOrderId);
-            if (!current()) return;
-            if (bill.workingOrderId !== workingOrderId) throw { code: "draft.out_of_date" };
-            shownInvoice = shownInvoiceOf(heldInvoiceOf(undefined, bill));
-            expectedEdit =
-              bill.partyId === null
-                ? null
-                : bill.edit == null
-                  ? undefined
-                  : {
-                      billId: bill.edit.billId,
-                      editorVersion: bill.edit.editorVersion,
-                      draftId: bill.edit.draftId,
-                      draftRevision: bill.edit.draftRevision,
-                    };
-          }
-        }
+        const { expectedEdit, shownInvoice } = observation;
         if (expectedEdit === undefined) throw { code: "draft.out_of_date" };
-        if (!("reader" in detail)) {
-          const collection = host.collectionBill();
+        if ("tender" in way) {
+          const bill = host.collectionBill()!;
           payment = structuredClone({
             presented: true,
-            tender: detail.tender,
+            tender: way.tender,
             invoiced,
-            outstanding: collection?.stillOwed ?? detail.tender.amount,
+            outstanding: bill.stillOwed,
             expectedEdit,
-            bill: collection?.workingOrderId === workingOrderId ? collection : null,
+            bill,
             shownInvoice,
           });
-        } else if (payId !== undefined) {
-          const request = { expectedEdit, id: workingOrderId, lines: [], shownInvoice };
-          const ended = await this.#onReader(
-            { ...request, ...detail.reader },
+        } else
+          ended = await this.#onReader(
+            { expectedEdit, id: workingOrderId, lines: [], shownInvoice, ...way.reader },
             invoiced,
-            payId,
+            way,
             current,
           );
-          collected = ended === "paid";
-          reread = ended === "reread";
-          readerLost = ended === "reader_lost";
-        }
       }
       if (payment !== undefined) {
-        host.unanswered.set(key, payment);
+        host.unanswered.set(workingOrderId, payment);
         const result = await host.send(api, workingOrderId, payment);
-        if (host.unanswered.get(key) === payment) host.unanswered.delete(key);
+        if (host.unanswered.get(workingOrderId) === payment) host.unanswered.delete(workingOrderId);
         if (!current()) return;
         if (payId !== undefined) host.closePay(payId);
+        ended = { end: "paid", ticket: result };
         host.paid(workingOrderId, result, payment.invoiced, settlementForTicket("counter", result));
-        collected = true;
       }
     } catch (error) {
       if (
         (unanswered === undefined || paymentNotRecorded(error)) &&
         !isNetworkFailure(error) &&
-        host.unanswered.get(key) === payment
+        host.unanswered.get(workingOrderId) === payment
       )
-        host.unanswered.delete(key);
+        host.unanswered.delete(workingOrderId);
       if (!current()) return;
       if (isInvoiceChanged(error)) host.rereadInvoice(workingOrderId);
       if (host.copiedRefused(error, workingOrderId)) {
@@ -245,11 +216,10 @@ export class FoundBillPay {
         return;
       }
       if (payId !== undefined && machineRefused(error, payId, host)) return;
-      const tender = payment?.tender ?? ("tender" in detail ? detail.tender : undefined);
       refuse(
         unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
           ? "sale.unconfirmed"
-          : (saleRefusalOf(error, { manualCard: tender?.method === "card" }) ??
+          : (saleRefusalOf(error, { manualCard: payment?.tender.method === "card" }) ??
               profileRefusalOf(error) ??
               settlingErrorOf(error)),
       );
@@ -257,78 +227,46 @@ export class FoundBillPay {
       host.setSubmitting(false);
       if (current()) host.setWindowBusy(false);
     }
-    if (readerLost) await host.readerNotHeld(workingOrderId);
-    if (reread && current()) host.reopen(workingOrderId);
-    if (!collected || !current()) return;
+    if (ended?.end === "reader_lost") await host.readerNotHeld(workingOrderId);
+    if (ended?.end === "partial") host.offerSlip(workingOrderId, ended.slipPaymentId);
+    if ((ended?.end === "partial" || ended?.end === "reread") && current())
+      host.reopen(workingOrderId);
+    if (ended?.end !== "paid" || !current()) return;
     await host.rendered();
     if (current()) host.refreshAfterWrite(session);
   }
 
-  /** The reader card from Pay, answered as Pay answers it for a table's bill. */
+  /** Pay's reader card for the window's bill, for `owed`, the amount Pay showed when pressed. */
   async #onReader(
     request: ReaderRequest,
     invoiced: boolean,
-    payId: number,
+    { payId, owed }: { payId: number; owed: string },
     current: () => boolean,
-  ): Promise<"paid" | "reread" | "reader_lost" | undefined> {
+  ): Promise<ReaderEnd> {
     const host = this.host;
     const billId = request.id;
     const reader = host.reader(request.readerId);
     const here = () => current() && host.payOpen(payId);
-    const markUnknown = () => {
-      host.markUnknown(billId);
-      if (current()) host.setWindowError("sale.unconfirmed");
-    };
-    let unknown = false;
-    try {
-      const out = await host.payOnReader(request, here, payId).then(
-        (answer) => {
-          host.sendEnded(billId);
-          if (answer.outcome === "timeout") markUnknown();
-          return answer;
+    const answers = host.readerAnswers(payId, here);
+    const ended = await answerReader(
+      {
+        ...answers,
+        cardOutcome: (id, submissionId, unknown) => {
+          answers.cardOutcome(id, submissionId, unknown);
+          if (unknown && current()) host.setWindowError("sale.unconfirmed");
         },
-        (error: unknown) => {
-          unknown = host.sendEnded(billId, error);
-          if (isNetworkFailure(error)) markUnknown();
-          throw error;
-        },
+      },
+      billId,
+      reader.printsSlip,
+      (onSubmission) => host.payOnReader(request, here, payId, { owed, onSubmission }),
+    );
+    if (ended?.end === "paid")
+      host.paid(
+        billId,
+        ended.ticket,
+        invoiced,
+        settlementForTicket("counter", ended.ticket, reader),
       );
-      if (!here()) return undefined;
-      host.setCaptureWarning(out.captureWarning ?? null);
-      if (out.outcome === "partial") {
-        host.closePay(payId);
-        return "reread";
-      }
-      if (out.outcome === "captured") {
-        host.closePay(payId);
-        const { ticket } = out;
-        host.paid(billId, ticket, invoiced, settlementForTicket("counter", ticket, reader));
-        return "paid";
-      }
-      host.showRefusal(
-        payId,
-        out.noPaymentTaken
-          ? { code: "payment_failed", text: t("bill_pay.no_payment_taken") }
-          : { code: PRESENTED_CARD_REFUSALS[out.outcome] },
-      );
-      return undefined;
-    } catch (error) {
-      if (!here()) return undefined;
-      if (host.copiedRefused(error, billId)) {
-        host.closePay(payId);
-        return undefined;
-      }
-      if ((error as { code?: unknown } | null)?.code === "reader.not_held") return "reader_lost";
-      if (isInvoiceChanged(error)) host.rereadInvoice(billId);
-      host.payRefused(
-        payId,
-        isReaderRefusal(error)
-          ? "card_reader.not_set_up"
-          : unknown
-            ? "sale.unconfirmed"
-            : wholeTabErrorOf(error, { manualCard: false }),
-      );
-      return isPaymentsReceived(error) ? "reread" : undefined;
-    }
+    return ended;
   }
 }

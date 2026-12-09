@@ -1,5 +1,5 @@
-import type { BillUnsent } from "../api/payments-api.js";
 import { billUnsentText } from "../state/bill-unsent.js";
+import type { FoundBillError } from "../state/found-bill-pay.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
@@ -11,12 +11,12 @@ import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js";
 import { tablesTitle } from "../state/floor-today.js";
-import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
+import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
@@ -47,6 +47,7 @@ export class TillFindBillDialog extends LitElement {
   static override styles = [
     baseStyles,
     tablePickerStyles,
+    paymentSlipStyles,
     css`
       .body {
         display: flex;
@@ -89,12 +90,9 @@ export class TillFindBillDialog extends LitElement {
   @property({ type: Boolean }) takesCash = false;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ type: Boolean }) takesReaderCard = false;
-  @property({ attribute: false }) error?:
-    | StringKey
-    | { overLimit: string }
-    | { code: string }
-    | { unsentBill: BillUnsent }
-    | { clockUnusable: { clockAt: string; offsetMinutes: number } };
+  @property({ attribute: false }) error?: FoundBillError;
+  /** A reader payment on the bill for less than it owed, whose slip Waitron prints. */
+  @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
   /** The floor Reopen bill lists, and why the app's reopen was refused: the window then shows its
    * body with that red line. */
   @property({ attribute: false }) reopen: FindBillReopenView = NO_REOPEN;
@@ -104,11 +102,6 @@ export class TillFindBillDialog extends LitElement {
   @state() private selected: BillLookupRow | null = null;
   @state() private active = true;
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.requestUpdate();
-  }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("reopen") && this.reopen.refusal !== changed.get("reopen")?.refusal) {
@@ -266,6 +259,7 @@ export class TillFindBillDialog extends LitElement {
         ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
         ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
+      ${paymentSlipButton(this.paymentSlip)}
       ${
         saleId === undefined && !deferred && !reopen
           ? nothing

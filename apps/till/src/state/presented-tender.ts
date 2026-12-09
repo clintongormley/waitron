@@ -1,5 +1,6 @@
 import { isNetworkFailure } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
+import type { Tender } from "../api/payments-api.js";
 import { outsideCardValues } from "../widgets/outside-card.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
@@ -46,6 +47,22 @@ export function machineRefused(
   return true;
 }
 
+/** Pay's Cash or Other card machine as the tender sent for a bill owing `owed`. */
+export function wholeTender(
+  detail: Exclude<PresentedPayDetail, { method: "card" }>,
+  owed: string,
+): Tender {
+  if (detail.method === "cash") return { method: "cash", amount: detail.tendered };
+  return {
+    method: "card",
+    amount: owed,
+    ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
+    ...(detail.otherCardMachineId === undefined
+      ? outsideCardValues(detail)
+      : { otherCardMachineId: detail.otherCardMachineId }),
+  };
+}
+
 export class PresentedTender {
   constructor(private readonly host: PresentedTenderHost) {}
 
@@ -62,17 +79,7 @@ export class PresentedTender {
       await this.host.payOnReader(open.id, bill, detail);
       return;
     }
-    const tender: ConfirmPaymentDetail =
-      detail.method === "cash"
-        ? { method: "cash", amount: detail.tendered }
-        : {
-            method: "card",
-            amount: bill.outstanding,
-            ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
-            ...(detail.otherCardMachineId === undefined
-              ? outsideCardValues(detail)
-              : { otherCardMachineId: detail.otherCardMachineId }),
-          };
+    const tender = wholeTender(detail, bill.outstanding);
     const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
       if (this.host.current(open.id) === null) return false;
       if (this.host.copiedRefusal(error, open.billId)) {

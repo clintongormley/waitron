@@ -2839,6 +2839,65 @@ describe("a presented bill on a handheld", () => {
     expect(presented(el)!.refusal).toEqual({ code });
   });
 
+  /** Whether the presented Pay offers Charge, Cash and Other card machine. */
+  const tenders = (el: TillApp) =>
+    ["card", "cash", "manual"].map((way) => inPresented(el, `[data-quiet-pay-${way}]`) !== null);
+  /** A reader send under submission `sub-1` that the box answers with `outcome`. */
+  const readerSend = (outcome: "timeout" | "declined") =>
+    vi.fn(async (_req: unknown, options?: { onSubmission?: (id: string) => void }) => {
+      options?.onSubmission?.("sub-1");
+      return { outcome };
+    });
+
+  it("Charge sends the amount the presented Pay shows, and a bill that changed at the box is refused, says so and is read again", async () => {
+    const pay = vi
+      .fn()
+      .mockRejectedValue({ code: "bill.allocation_changed", workingOrderId: "wo-4" });
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({ pay, getPartyBills });
+    const reads = getPartyBills.mock.calls.length;
+
+    await takeOnReader(el);
+
+    expect(pay).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "wo-4" }),
+      expect.objectContaining({ owed: "120.00" }),
+    );
+    expect(presented(el)!.refusal?.code).toBe("bill.allocation_changed");
+    expect(await sheetMessage(el)).toBe(codeMessage("bill.allocation_changed"));
+    await expect.poll(() => getPartyBills.mock.calls.length).toBe(reads + 1);
+  });
+
+  it("after a reader timeout the presented Pay offers only Charge, until a resend of that submission is declined", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    expect(tenders(el)).toEqual([true, true, true]);
+
+    await takeOnReader(el);
+
+    expect(presented(el)!.refusal).toEqual({ code: "card_timeout" });
+    expect(tenders(el)).toEqual([true, false, false]);
+    pay.mockImplementation(readerSend("declined"));
+    await takeOnReader(el);
+    expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual([true, true, true]);
+  });
+
+  it("a decline of a different submission leaves the presented Pay offering only Charge", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-2");
+      return { outcome: "declined" } as never;
+    });
+
+    await takeOnReader(el);
+
+    expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual([true, false, false]);
+  });
+
   it("a card the reader did not answer for says so in the pay card's words", async () => {
     const { el } = await openPresented({ pay: vi.fn().mockResolvedValue({ outcome: "timeout" }) });
     await takeOnReader(el);
