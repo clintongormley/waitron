@@ -3226,11 +3226,14 @@ export class DashboardApp extends LitElement {
   }
 
   async #navigateSearch(current: NavSearchDestination, path: string): Promise<void> {
+    const previousUrl = location.href;
     const outcome = await this.#writeNavigationPath(path, this.#departingViewQuery(current.screen));
     if (outcome === "proceeded" && this.isConnected && this.screen === current.screen) {
       this.#openGroupOf(current.screen);
       this.drawerOpen = false;
       this.navSearch = "";
+      if (current.setting && current.screen === "device-profiles" && location.href === previousUrl)
+        this.renderRoot.querySelector("dashboard-device-profiles-screen")?.revealAddressedSection();
     }
   }
 

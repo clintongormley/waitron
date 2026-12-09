@@ -57,6 +57,62 @@ it("settings land on their tab without writes", async () => {
     .toBe(true);
   expect(fetchImpl.mock.calls.slice(start).filter(([, init]) => init.method !== "GET")).toEqual([]);
 });
+it("keeps a linked phone section and its first setting above the Save row", async () => {
+  await page.viewport(390, 660);
+  const { app } = await mountProfileApp({
+    path: "/device-profiles/profile/dp1/view/equipment",
+    respond: (path) =>
+      path === "/management-api/printers"
+        ? Promise.resolve(Response.json([{ id: "p1", name: "Counter", active: true }]))
+        : undefined,
+  });
+  const root = profileScreen(app).shadowRoot!;
+  const heading = () =>
+    root
+      .querySelector('wt-disclosure[data-profile-section="equipment"]')
+      ?.shadowRoot?.querySelector("button");
+  const printerTable = () => root.querySelector('[data-test="printer-assignments"]');
+  await expect.poll(() => heading()?.getAttribute("aria-expanded")).toBe("true");
+  await expect.poll(printerTable).not.toBeNull();
+  const footer = root.querySelector("wt-form-actions")!;
+  const main = app.shadowRoot!.querySelector(".main")!;
+  await expect
+    .poll(() => {
+      const header = heading()!.getBoundingClientRect();
+      const table = printerTable()!.getBoundingClientRect();
+      return (
+        header.top >= main.getBoundingClientRect().top &&
+        table.top >= header.bottom &&
+        table.top < footer.getBoundingClientRect().top
+      );
+    })
+    .toBe(true);
+});
+
+it("reopens a folded phone section from settings search and keeps the draft", async () => {
+  await page.viewport(390, 844);
+  const { app } = await mountProfileApp({ path: "/device-profiles/profile/dp1/view/capabilities" });
+  const root = profileScreen(app).shadowRoot!;
+  const section = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+      'wt-disclosure[data-profile-section="capabilities"]',
+    );
+  await expect.poll(() => section()?.open).toBe(true);
+  const name = root.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+  await userEvent.fill(name.shadowRoot!.querySelector("input")!, "Draft counter");
+  await userEvent.click(section()!.shadowRoot!.querySelector("button")!);
+  expect(section()!.open).toBe(false);
+  expect(location.pathname).toBe("/device-profiles/profile/dp1/view/capabilities");
+
+  await searchSettings(app, t("device_profiles.capability.take-cash"));
+  await userEvent.click(
+    searchResult(app, "dashboard:device-profile:capability.take-cash:capabilities")!,
+  );
+  await expect.poll(() => section()?.open).toBe(true);
+  expect(name.value).toBe("Draft counter");
+  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+});
+
 it("chooser selects a profile and Cancel stays put", async () => {
   const { app } = await mountProfileApp({
     profiles: [deviceProfile, { ...deviceProfile, id: "p2", name: "Bar" }],

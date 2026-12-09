@@ -206,11 +206,11 @@ it("keeps independent phone sections and the profile draft across layout changes
 
   await page.viewport(1280, 900);
   await expect.poll(() => root.querySelector("wt-tabs")?.value).toBe("general");
-  await selectProfileTab(el, "where");
+  await selectProfileTab(el, "equipment");
   await page.viewport(390, 844);
   await expect
     .poll(() =>
-      root.querySelector('wt-disclosure[data-profile-section="where"]')?.hasAttribute("open"),
+      root.querySelector('wt-disclosure[data-profile-section="equipment"]')?.hasAttribute("open"),
     )
     .toBe(true);
   expect(root.querySelectorAll('[data-test="profile-name"]')).toHaveLength(1);
@@ -599,6 +599,8 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       );
       if (width === 390) {
         expect(equipment!.open).toBe(true);
+        await userEvent.click(equipment!.shadowRoot!.querySelector("button")!);
+        expect(equipment!.open).toBe(true);
         await userEvent.click(profilePrinterControl(el, "receipt-printers-pr1")!);
         await flush(el);
         expect(el.shadowRoot!.querySelector("[data-test=receipt-printers-error]")).toBeNull();
@@ -724,6 +726,10 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       await profileAction(el, "edit-p2");
       await flush(el);
       await selectProfileTab(el, "kitchen");
+      const kitchenHeading = el.shadowRoot!.querySelector(
+        '[data-test="profile-kitchen"] .panel-subtitle',
+      )!;
+      expect(getComputedStyle(kitchenHeading).textTransform).toBe("uppercase");
       expect(
         el.shadowRoot!.querySelector("[data-test=profile-station-screen-station-s-off]"),
       ).toBeNull();

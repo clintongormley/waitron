@@ -17,9 +17,6 @@ export const profileEditorSectionStyles = css`
   wt-disclosure[data-profile-section]::part(header) {
     scroll-margin-block: var(--wt-space-4);
   }
-  wt-disclosure[has-error][data-profile-section]::part(heading) {
-    color: var(--wt-color-danger);
-  }
   .profile-section {
     --wt-field-max-width: var(--wt-form-max-width);
   }
@@ -41,7 +38,7 @@ export function renderProfileEditorSections(
       .value=${selected}
       @wt-tab-change=${(event: CustomEvent<{ value: EditorTab }>) => select(event.detail.value)}
     >
-      ${sections.map(({ key }) => html`<section class="profile-section" slot=${key}>${content[key]}</section>`)}
+      ${sections.map(({ key }) => html`<section class="profile-section ${key}" slot=${key}>${content[key]}</section>`)}
     </wt-tabs>`;
 
   return html`${sections.map(
@@ -67,7 +64,7 @@ export function renderProfileEditorSections(
               >`
             : nothing
         }
-        <section class="profile-section">${content[key]}</section>
+        <section class="profile-section ${key}">${content[key]}</section>
       </wt-disclosure>
     `,
   )}`;

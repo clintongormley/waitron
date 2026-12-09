@@ -693,7 +693,7 @@ export class DeviceProfilesScreen extends LitElement {
         max-inline-size: 420px;
       }
       .till-capability-columns > div > [role="group"] > .panel-subtitle,
-      [slot="kitchen"] > [role="group"] > .panel-subtitle {
+      .profile-section.kitchen > [role="group"] > .panel-subtitle {
         color: var(--wt-color-text-muted);
         text-transform: uppercase;
         font-size: var(--wt-font-size-sm);
@@ -849,6 +849,11 @@ export class DeviceProfilesScreen extends LitElement {
     this.requestUpdate();
   }
 
+  revealAddressedSection(): void {
+    if (this.editorOnPhone && this.mode === "editor" && this.editingId === this.#address.profile)
+      this.#selectTargetTab();
+  }
+
   #editorSection(tab: EditorTab) {
     return this.renderRoot.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
       `wt-disclosure[data-profile-section="${tab}"]`,
@@ -858,9 +863,9 @@ export class DeviceProfilesScreen extends LitElement {
   async #scrollToEditorSection(tab: EditorTab): Promise<void> {
     await this.updateComplete;
     const section = this.#editorSection(tab);
-    await section?.updateComplete;
-    if (this.editorTab === tab && section?.isConnected)
-      section.shadowRoot?.querySelector("button")?.scrollIntoView({ block: "nearest" });
+    await section?.whenSettled();
+    if (this.editorTab === tab && section?.open && section.isConnected)
+      section.shadowRoot?.querySelector("button")?.scrollIntoView({ block: "start" });
   }
 
   #selectTargetTab(view = this.#address.view): void {
@@ -1376,10 +1381,10 @@ export class DeviceProfilesScreen extends LitElement {
     await this.updateComplete;
     const field = FIELDS.find((name) => errors[name]);
     if (field === undefined) return;
-    this.#changeEditorTab(this.#fieldTab(field));
+    const tab = this.#fieldTab(field);
+    this.#changeEditorTab(tab);
     await this.updateComplete;
-    await this.renderRoot.querySelector("wt-tabs")?.updateComplete;
-    await this.#editorSection(this.#fieldTab(field))?.updateComplete;
+    await (this.#editorSection(tab) ?? this.renderRoot.querySelector("wt-tabs"))?.updateComplete;
     const printers = PRINTER_LISTS.find(
       ({ defaultField, key }) =>
         defaultField === field || (field === "drawerList" && key === "cashDrawerPrinterIds"),

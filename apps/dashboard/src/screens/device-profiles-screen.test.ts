@@ -12,7 +12,17 @@ import {
 } from "../testing/profile-table.js";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./device-profiles-screen.js";
@@ -49,6 +59,9 @@ function inScreenOrRow(el: DeviceProfilesScreen, selector: string): Element | nu
   );
 }
 
+const viewport: [number, number] = [innerWidth, innerHeight];
+beforeAll(() => page.viewport(1280, 900));
+afterAll(() => page.viewport(...viewport));
 afterEach(cleanupWidgets);
 
 /** Where and for whom a profile with nothing narrowed serves: every zone, every role. */
@@ -230,12 +243,6 @@ async function expectSaveQuiet(el: DeviceProfilesScreen) {
 }
 
 describe("device profile editor tabs", () => {
-  beforeEach(async () => {
-    const { innerWidth, innerHeight } = window;
-    onTestFinished(() => page.viewport(innerWidth, innerHeight));
-    await page.viewport(1280, 900);
-  });
-
   it.each([390, 900, 1280])(
     "places actions and screens in columns that stack at %ipx",
     async (width) => {
