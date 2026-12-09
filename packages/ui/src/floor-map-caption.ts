@@ -136,6 +136,10 @@ export interface CaptionMetrics {
 
 let measuring: CanvasRenderingContext2D | null = null;
 
+let lastMetrics: { styles: string; metrics: CaptionMetrics } | null = null;
+
+/** The last call's object while the styles it reads are unchanged, so a caller may compare it to
+ * skip work. */
 export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMetrics | undefined {
   const name = root.querySelector(".name-probe");
   const job = root.querySelector(".job-probe");
@@ -144,20 +148,34 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   const canvas = measuring;
   if (canvas === null) return undefined;
   const styles = getComputedStyle(name);
+  const jobStyle = getComputedStyle(job);
   const fontFor = ({ fontWeight, fontSize, fontFamily }: CSSStyleDeclaration) =>
     `${fontWeight} ${fontSize} ${fontFamily}`;
-  const nameFont = fontFor(styles);
-  const jobStyle = getComputedStyle(job);
-  const jobFont = fontFor(jobStyle);
+  const read = {
+    nameFont: fontFor(styles),
+    jobFont: fontFor(jobStyle),
+    nameSize: styles.fontSize,
+    nameLineHeight: styles.lineHeight,
+    jobSize: jobStyle.fontSize,
+    jobLineHeight: jobStyle.lineHeight,
+    smallSize: jobStyle.inlineSize,
+    inset: styles.getPropertyValue("--wt-space-1"),
+    jobSpace: styles.getPropertyValue("--wt-space-2"),
+    wideInset: styles.getPropertyValue("--wt-space-3"),
+    tapMin: styles.getPropertyValue("--wt-tap-min"),
+  };
+  const key = Object.values(read).join("|");
+  if (lastMetrics?.styles === key) return lastMetrics.metrics;
+  const { nameFont, jobFont } = read;
   const jobWidthOf = (text: string) => {
     canvas.font = jobFont;
     return canvas.measureText(text).width;
   };
-  const nameSize = Number.parseFloat(styles.fontSize);
-  const smallSize = Number.parseFloat(jobStyle.inlineSize);
-  const inset = Number.parseFloat(styles.getPropertyValue("--wt-space-1")) || 0;
-  const wideInset = Number.parseFloat(styles.getPropertyValue("--wt-space-3")) || 0;
-  return {
+  const nameSize = Number.parseFloat(read.nameSize);
+  const smallSize = Number.parseFloat(read.smallSize);
+  const inset = Number.parseFloat(read.inset) || 0;
+  const wideInset = Number.parseFloat(read.wideInset) || 0;
+  const metrics: CaptionMetrics = {
     widthOf: (text) => {
       canvas.font = nameFont;
       return canvas.measureText(text).width;
@@ -179,20 +197,23 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
       return true;
     },
     nameSize,
-    compactHeight: Number.parseFloat(styles.lineHeight) + Number.parseFloat(jobStyle.lineHeight),
-    threeLineHeight: 1.2 * (nameSize + 3 * Number.parseFloat(jobStyle.fontSize) + smallSize),
+    compactHeight: Number.parseFloat(read.nameLineHeight) + Number.parseFloat(read.jobLineHeight),
+    threeLineHeight: 1.2 * (nameSize + 3 * Number.parseFloat(read.jobSize) + smallSize),
     badgeSpace: wideInset,
     inset,
-    jobInset: (Number.parseFloat(styles.getPropertyValue("--wt-space-2")) || 0) + inset / 2,
+    jobInset: (Number.parseFloat(read.jobSpace) || 0) + inset / 2,
     cueInset: wideInset,
-    minCueSpace: Number.parseFloat(styles.getPropertyValue("--wt-tap-min")) || 0,
+    minCueSpace: Number.parseFloat(read.tapMin) || 0,
     cueIconSpace: smallSize + inset,
   };
+  lastMetrics = { styles: key, metrics };
+  return metrics;
 }
 
 export function renderCaption({
   label,
   shortLabel,
+  preferShortLabel = false,
   cue,
   job,
   metrics,
@@ -205,6 +226,7 @@ export function renderCaption({
 }: {
   label: string;
   shortLabel?: string | undefined;
+  preferShortLabel?: boolean;
   cue: FloorMapCue | null;
   job: FloorMapJob | null;
   metrics?: CaptionMetrics | undefined;
@@ -269,7 +291,7 @@ export function renderCaption({
   const name =
     shortLabel !== undefined &&
     metrics !== undefined &&
-    fullWidth > nameSpace &&
+    (preferShortLabel || fullWidth > nameSpace) &&
     metrics.widthOf(shortLabel) < fullWidth
       ? shortLabel
       : label;

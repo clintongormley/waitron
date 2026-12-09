@@ -1091,6 +1091,11 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   the till's floor read). **The map uses it where the full name does not fit, and kitchen tickets
   always print it** (owner: "yes", A1101); today neither does. **2026-12-01, owner:** kitchen
   tickets and move slips keep the table's full name; A1101 is dropped. The map half is built (#4563).
+  **2026-12-09, owner ("One form per room", A1969):** if any table in a room needs its short name,
+  every table in that room shows its short name; a room where every table fits keeps full names.
+  Build calls, not the owner's: a table with no short name, or one no narrower than the name it shows,
+  keeps that name; the room decides from its tables without their job lines, cues or rings, and a
+  table squeezed only by its job line, cue or ring shows its own short name alone.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".

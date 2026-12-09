@@ -835,6 +835,9 @@ over; `reveal(key)` scrolls the canvas, never the page, to show that table above
 describes the party, not a dish. A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
 drawn back where `tables` puts it. `canDrag` is read on each move.
+One map is one room for table names: once any table's full name does not fit its tile (measured
+without its job line, cue or ring), every table whose `shortName` is narrower shows it; a table
+squeezed only by its job line, cue or ring shows its own short name alone.
 Set `tableActionsDisabled` to keep named table buttons focusable with `aria-disabled`, while
 blocking table taps, details and drops. Pan and zoom remain available. The host has no `delegatesFocus`
 and uses `overflow: clip`: in headless Chromium 153 a click on empty space in a `delegatesFocus` host

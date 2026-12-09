@@ -126,16 +126,134 @@ it("draws its tables at a full-size map's size and leaves out the pan hint once 
     .toBeCloseTo(leftCompact, 1);
 });
 
-it("uses the short name only when the full name cannot fit, and keeps the name spoken", async () => {
+it("uses every table's short name in a room where one full name cannot fit, and keeps the names spoken", async () => {
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [
     { ...table("small", 3, 4), label: "Riverside 12", shortName: "R12" },
     { ...table("large", 5, 8, 8), label: "Riverside 14", shortName: "R14" },
+    { ...table("bar", 14, 8, 8), label: "Bar", shortName: "Bar" },
   ]);
   const small = button(map, "small");
   expect(small.querySelector('[part="name"]')?.textContent).toBe("R12");
   expect(small.getAttribute("aria-label")).toBe("Riverside 12 (R12), Free");
-  expect(button(map, "large").querySelector('[part="name"]')?.textContent).toBe("Riverside 14");
+  const large = button(map, "large");
+  expect(large.querySelector('[part="name"]')?.textContent).toBe("R14");
+  expect(large.getAttribute("aria-label")).toBe("Riverside 14 (R14), Free");
+  expect(button(map, "bar").querySelector('[part="name"]')?.textContent).toBe("Bar");
+});
+
+it("keeps a table's shown name in a short-name room when its short name is no narrower", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(340, 320, [
+    { ...table("small", 3, 4), label: "Riverside 12", shortName: "R12" },
+    {
+      ...table("near", 5, 8, 8),
+      name: "Window 12",
+      label: "Riverside table",
+      shortName: "Riverside table 12",
+    },
+  ]);
+  expect(button(map, "small").querySelector('[part="name"]')?.textContent).toBe("R12");
+  expect(button(map, "near").querySelector('[part="name"]')?.textContent).toBe("Window 12");
+});
+
+it("keeps every full name in a room where every full name fits", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(340, 320, [
+    { ...table("left", 3, 8, 8), label: "Riverside 12", shortName: "R12" },
+    { ...table("right", 14, 8, 8), label: "Riverside 14", shortName: "R14" },
+  ]);
+  for (const [id, label] of [
+    ["left", "Riverside 12"],
+    ["right", "Riverside 14"],
+  ] as const) {
+    expect(button(map, id).querySelector('[part="name"]')?.textContent).toBe(label);
+    expect(button(map, id).getAttribute("aria-label")).toBe(`${label}, Free`);
+  }
+});
+
+const nameOf = (map: WtFloorMap, id: string) =>
+  button(map, id).querySelector('[part="name"]')?.textContent;
+
+it.each<{
+  change: string;
+  size: number;
+  shape?: "rect" | "round";
+  before: Partial<FloorMapTable>;
+  after: Partial<FloorMapTable>;
+  subject: readonly [string, string];
+}>([
+  {
+    change: "a job line",
+    size: 5,
+    before: { cue: { icon: "floor-ready", text: "2" } },
+    after: {
+      cue: { icon: "floor-ready", text: "2" },
+      job: { text: "Collect from Bar", time: "9 min", compact: "Bar", compactTime: "9′" },
+    },
+    subject: ["Window 2", "W2"],
+  },
+  {
+    change: "a delivery cue",
+    size: 5,
+    before: {},
+    after: { fill: "seated", cue: { icon: "floor-step", text: "2 to deliver", compact: "2" } },
+    subject: ["Window 2", "W2"],
+  },
+  {
+    change: "a waiting ring",
+    size: 4.75,
+    before: {},
+    after: { outline: "waiting" },
+    subject: ["Terrace 4", "T4"],
+  },
+])(
+  "keeps the other tables' full names when $change squeezes one table's name",
+  async ({ size, shape = "rect", before, after, subject: [label, shortName] }) => {
+    await page.viewport(390, 700);
+    const at = (state: Partial<FloorMapTable>): FloorMapTable[] => [
+      {
+        ...table("subject", 2, 2, size),
+        placement: { x: 2, y: 2, width: size, height: size, shape, rotation: 0 },
+        label,
+        shortName,
+        ...state,
+      },
+      { ...table("other", 8, 2, size), label: "Bar 2", shortName: "B2" },
+      table("anchor", 14, 2, 8),
+    ];
+    const { map } = await compactMap(340, 320, at(before));
+    expect(nameOf(map, "subject")).toBe(label);
+    expect(nameOf(map, "other")).toBe("Bar 2");
+    map.tables = at(after);
+    await map.updateComplete;
+    expect(nameOf(map, "subject")).toBe(shortName);
+    expect(nameOf(map, "other")).toBe("Bar 2");
+  },
+);
+
+it("keeps a short-name room short when a cue gives a round table room for its full name", async () => {
+  await page.viewport(390, 700);
+  const at = (cue: FloorMapTable["cue"]): FloorMapTable[] => [
+    {
+      ...table("round", 2, 2, 6),
+      placement: { x: 2, y: 2, width: 6, height: 6, shape: "round", rotation: 0 },
+      label: "Window 2",
+      shortName: "W2",
+      cue,
+    },
+    { ...table("other", 9, 2, 5), label: "Bar 2", shortName: "B2" },
+    table("anchor", 14, 2, 8),
+  ];
+  const { map } = await compactMap(340, 320, at(null));
+  map.fitRoundCaptions = true;
+  await map.updateComplete;
+  expect(nameOf(map, "round")).toBe("W2");
+  expect(nameOf(map, "other")).toBe("B2");
+  map.tables = at({ icon: "floor-check", text: "" });
+  await map.updateComplete;
+  expect(nameOf(map, "round")).toBe("W2");
+  expect(nameOf(map, "other")).toBe("B2");
 });
 
 it("uses its members' short names for a merge too narrow for its full name, a member without one keeping its label", async () => {

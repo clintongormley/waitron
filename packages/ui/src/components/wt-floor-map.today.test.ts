@@ -242,6 +242,25 @@ it.each(["a rectangular table", "joined seats"] as const)(
   },
 );
 
+it("decides the room's form again when the stools' tap targets grow at the same scale", async () => {
+  const named = stools.map((stool, i) => ({ ...stool, label: `Bar ${i}`, shortName: `${i}` }));
+  const el = await map([], 374, 120);
+  el.style.setProperty("--floor-map-tap-size", "32px");
+  el.tables = named;
+  await new Promise(requestAnimationFrame);
+  await el.updateComplete;
+  const names = () =>
+    named.map(({ id }) => button(el, id).querySelector('[part="name"]')?.textContent);
+  const stoolWidth = () => button(el, "b0").getBoundingClientRect().width;
+  expect(stoolWidth()).toBe(32);
+  expect(names()).toEqual(["0", "1", "2"]);
+  el.style.setProperty("--floor-map-tap-size", "80px");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(stoolWidth()).toBe(80);
+  expect(names()).toEqual(["Bar 0", "Bar 1", "Bar 2"]);
+});
+
 it.each([
   { width: 60, height: 60, target: 44 },
   { width: 59, height: 60, target: 59 / 3 },

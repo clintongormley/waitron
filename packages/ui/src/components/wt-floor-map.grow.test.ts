@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
 import type { PlanPlacement } from "../floor-plan-geometry.js";
 import type { FloorMapDrop, FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
@@ -537,4 +537,97 @@ it("a hold released on a view kept over new tables keeps that view", async () =>
   up(el, 300, 150);
   await settled(el);
   expect(await leftOf(el, "t1")).toBe(kept);
+});
+
+async function namedRoom() {
+  const riverside: FloorMapTable = {
+    ...t("t2", "Riverside 12", { x: 10, y: 1 }),
+    shortName: "R12",
+  };
+  const bar: FloorMapTable = { ...t("t3", "Bar", { x: 18, y: 1, width: 4 }), shortName: "B" };
+  const el = (await mountInShadowRoot(
+    `<wt-floor-map style="display: block; width: 400px; height: 160px"></wt-floor-map>`,
+  )) as WtFloorMap;
+  el.tables = [t1, riverside, bar];
+  await settled(el);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const names = () =>
+    ["t2", "t3"].map((id) => button(el, id).querySelector('[part="name"]')?.textContent);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
+  const { to } = await holdAndMove(el, "t1", 0, 4);
+  expect(names()).toEqual(["R12", "Bar"]);
+  return { el, names, to, riverside, bar };
+}
+
+it("keeps the room's form through a drag that shrinks the plan, and decides it again after the drop", async () => {
+  const { el, names, to, riverside, bar } = await namedRoom();
+  document.addEventListener(
+    "wt-table-drag-end",
+    () => (el.tables = [{ ...t1, placement: { ...t1.placement, y: 9 } }, riverside, bar]),
+    { once: true },
+  );
+  up(el, to.x, to.y);
+  await settled(el);
+  expect(names()).toEqual(["R12", "B"]);
+});
+
+it("keeps the room's form from a drag that shrank the plan until the map refits after the release", async () => {
+  const { el, names, to } = await namedRoom();
+  up(el, to.x, to.y);
+  await el.updateComplete;
+  expect(names()).toEqual(["R12", "Bar"]);
+  await settled(el);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
+});
+
+it("decides the room's form again when the view is zoomed before the map refits after a drag", async () => {
+  const { el, names, to } = await namedRoom();
+  up(el, to.x, to.y);
+  zoom(el, 200, 80, -1);
+  await settled(el);
+  expect(names()).toEqual(["R12", "B"]);
+});
+
+it("measures each name once on a frame that only pans the view", async () => {
+  const el = await map([t1, { ...t("t2", "Riverside 12", { x: 10, y: 1 }), shortName: "R12" }]);
+  zoom(el, 300, 150, -50);
+  const before = await leftOf(el, "t1");
+  const measure = vi.spyOn(CanvasRenderingContext2D.prototype, "measureText");
+  onTestFinished(() => measure.mockRestore());
+  el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20 }));
+  expect(await leftOf(el, "t1")).toBe(before - 20);
+  // Only "Riverside 12" has a short name to weigh it against; deciding the room's form again would
+  // measure it a second time.
+  expect(measure).toHaveBeenCalledOnce();
+});
+
+it("decides the room's form again after a tap that follows a drag before the map refits", async () => {
+  const { el, names, to } = await namedRoom();
+  up(el, to.x, to.y);
+  const bar = centreOf(el, "t3");
+  pointer(button(el, "t3"), "pointerdown", at(el, bar.x, bar.y));
+  up(el, bar.x, bar.y);
+  await settled(el);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
+});
+
+it("decides the room's form again when a table's name changes after the refit", async () => {
+  const { el, names, to, riverside, bar } = await namedRoom();
+  up(el, to.x, to.y);
+  await settled(el);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
+  el.tables = [t1, { ...riverside, label: "Riverside Terrace Twelve" }, bar];
+  await settled(el);
+  expect(names()).toEqual(["R12", "B"]);
+});
+
+it("decides the room's form again when the names' font grows after the refit", async () => {
+  const { el, names, to } = await namedRoom();
+  up(el, to.x, to.y);
+  await settled(el);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
+  el.style.fontSize = "30px";
+  el.requestUpdate();
+  await settled(el);
+  expect(names()).toEqual(["R12", "B"]);
 });

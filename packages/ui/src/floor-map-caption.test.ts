@@ -113,6 +113,21 @@ describe("renderCaption: which name fits", () => {
     expect(at(100).name).toBe("T1");
   });
 
+  it("uses the short name where the full name fits when told to, and the label when there is none", () => {
+    const at = (shortLabel: string | undefined) =>
+      renderCaption({
+        ...base,
+        shortLabel,
+        preferShortLabel: true,
+        metrics: fakeMetrics(),
+        width: 200,
+      });
+    expect(at("T1").name).toBe("T1");
+    expect(at(undefined).name).toBe("ABCDEFGHIJ");
+    expect(at("ABCDEFGHIJK").name).toBe("ABCDEFGHIJ");
+    expect(at("ABCDEFGHIJ").name).toBe("ABCDEFGHIJ");
+  });
+
   it("keeps an inset clear each side of a full name beside a cue", () => {
     const at = (width: number) =>
       renderCaption({
@@ -141,6 +156,10 @@ describe("renderCaption: which name fits", () => {
     const caption = renderCaption({ ...base, shortLabel: "T1", width: 1, allergy: true });
     expect(caption.name).toBe("ABCDEFGHIJ");
     expect(shown(caption).querySelector('[part="name"]')?.textContent).toBe("ABCDEFGHIJ");
+    expect(
+      renderCaption({ ...base, shortLabel: "T1", preferShortLabel: true, width: 1, allergy: true })
+        .name,
+    ).toBe("ABCDEFGHIJ");
   });
 
   it("keeps the full name of a table narrower than its outline before it is measured", () => {
@@ -687,6 +706,17 @@ describe("captionMetrics", () => {
     expect(getComputedStyle(root.querySelector(".job-probe")!).fontWeight).toBe(
       getComputedStyle(host).getPropertyValue("--wt-font-weight-bold").trim(),
     );
+  });
+
+  it("gives the same metrics while the probes' styles are unchanged, and new ones once one changes", () => {
+    const root = probes();
+    const metrics = captionMetrics(root);
+    expect(captionMetrics(root)).toBe(metrics);
+    expect(captionMetrics(probes())).toBe(metrics);
+    root.style.setProperty("--wt-space-1", "6px");
+    const changed = captionMetrics(root);
+    expect(changed).not.toBe(metrics);
+    expect(changed?.inset).toBe(6);
   });
 
   it("counts a spacing the page does not declare as no space", () => {

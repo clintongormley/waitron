@@ -158,6 +158,12 @@ interface Group {
   fixed: boolean;
 }
 
+interface GroupCaption {
+  cue: FloorMapCue | null;
+  job: FloorMapJob | null;
+  caption: ReturnType<typeof renderCaption> | null;
+}
+
 const DEFAULT_COPY: FloorMapCopy = { label: "Tables", allergy: "Allergy" };
 
 const readingOrder = (groups: readonly Group[]): Group[] =>
@@ -329,6 +335,13 @@ export class WtFloorMap extends LitElement {
 
   #drag: Drag | null = null;
 
+  /** Held until the refit after a drag's release, whose fits would otherwise change the room's
+   * form under the finger. */
+  #shortNameRoom = false;
+
+  /** The inputs `#shortNameRoom` was last decided for, so a render that only pans keeps it. */
+  #shortNameInputs: readonly unknown[] = [];
+
   #travel: Travel | null = null;
 
   #tablesCrop: PlanRect | null = null;
@@ -470,6 +483,11 @@ export class WtFloorMap extends LitElement {
   #clearHeld(): void {
     this.#held?.removeAttribute("data-held");
     this.#held = null;
+    if (this.#fittedToDrag) {
+      // A frame later: the map's own update from the drop runs before its parent re-renders it.
+      cancelAnimationFrame(this.#refitFrame);
+      this.#refitFrame = requestAnimationFrame(this.#refitAfterDrag);
+    }
   }
 
   #endDrag(): void {
@@ -477,11 +495,6 @@ export class WtFloorMap extends LitElement {
     this.#clearHeld();
     this.#drag = null;
     this.#dragCrop = null;
-    if (this.#fittedToDrag) {
-      // A frame later: the map's own update from the drop runs before its parent re-renders it.
-      cancelAnimationFrame(this.#refitFrame);
-      this.#refitFrame = requestAnimationFrame(this.#refitAfterDrag);
-    }
     this.requestUpdate();
   }
 
@@ -1073,11 +1086,72 @@ export class WtFloorMap extends LitElement {
       (this.#focusedId === null ? undefined : this.#groupOf.get(this.#focusedId)) ??
       this.#readingOrder[0];
     const metrics = captionMetrics(this.renderRoot);
+    // One form per room (owner, 2026-12-09), decided without job lines, cues or rings: once any
+    // table needs its short name, every table with a narrower short name shows it.
+    const inputs = [
+      this.#groups,
+      view.scale,
+      metrics,
+      this.fitRoundCaptions,
+      // Every stool's target is the same square.
+      targets?.values().next().value?.width,
+    ];
+    if (
+      // Fitted to a drag and untouched: the view still waits for `#refitAfterDrag`.
+      (!this.#fittedToDrag || this.#touched) &&
+      inputs.some((input, i) => input !== this.#shortNameInputs[i])
+    ) {
+      this.#shortNameInputs = inputs;
+      this.#shortNameRoom = this.#groups.some((g) => {
+        const { caption } = this.#captionOf(g, view, targets?.get(g), metrics, false, true);
+        return caption !== null && caption.name !== g.label;
+      });
+    }
     return html`${this.#links.map((linked) => this.#renderLink(linked, view, targets))}${repeat(
       this.#groups,
       (g) => g.key,
-      (g) => this.#renderGroup(g, view, still, g === tabStop, targets?.get(g), metrics),
+      (g) => {
+        const target = targets?.get(g);
+        const caption = this.#captionOf(g, view, target, metrics, this.#shortNameRoom);
+        return this.#renderGroup(g, view, still, g === tabStop, target, caption);
+      },
     )}${this.#renderFixedDrag(view, targets)}`;
+  }
+
+  /** `bare` leaves out the group's cue and ring. */
+  #captionOf(
+    group: Group,
+    view: View,
+    target: PlanRect | undefined,
+    metrics: CaptionMetrics | undefined,
+    preferShortLabel: boolean,
+    bare = false,
+  ): GroupCaption {
+    const { members } = group;
+    const box = target ?? group.box;
+    const [first] = members as [FloorMapTable, ...FloorMapTable[]];
+    const merged = members.length > 1;
+    const drawn = merged ? box : first.placement;
+    const named = group.drawsName && showsName(target ?? drawn, view.scale);
+    const cue = !bare && named && showsCue(drawn, view.scale) ? first.cue : null;
+    const job = first.job ?? null;
+    const caption = named
+      ? renderCaption({
+          label: group.label,
+          shortLabel: group.shortLabel,
+          preferShortLabel,
+          cue,
+          job,
+          metrics,
+          width: box.width * view.scale,
+          height: box.height * view.scale,
+          round: this.fitRoundCaptions && !merged && first.placement.shape === "round",
+          allergy: members.some((member) => member.allergy),
+          outlined: !bare && members.some((member) => member.outline !== null),
+          fill: merged ? first.fill : undefined,
+        })
+      : null;
+    return { cue, job, caption };
   }
 
   #renderGroup(
@@ -1086,34 +1160,15 @@ export class WtFloorMap extends LitElement {
     still: boolean,
     tabStop: boolean,
     target: PlanRect | undefined,
-    metrics: CaptionMetrics | undefined,
+    { cue, job, caption }: GroupCaption,
   ): TemplateResult {
     const { members, label } = group;
     const box = target ?? group.box;
     const [first] = members as [FloorMapTable, ...FloorMapTable[]];
     const merged = members.length > 1;
-    const drawn = merged ? box : first.placement;
-    const named = group.drawsName && showsName(target ?? drawn, view.scale);
-    const cue = named && showsCue(drawn, view.scale) ? first.cue : null;
-    const job = first.job ?? null;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
     const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
-    const caption = named
-      ? renderCaption({
-          label,
-          shortLabel: group.shortLabel,
-          cue,
-          job,
-          metrics,
-          width: box.width * view.scale,
-          height: box.height * view.scale,
-          round: this.fitRoundCaptions && !merged && first.placement.shape === "round",
-          allergy,
-          outlined: members.some((member) => member.outline !== null),
-          fill: merged ? first.fill : undefined,
-        })
-      : null;
     const spokenName =
       caption !== null && caption.name !== label ? `${label} (${caption.name})` : label;
     return html`<button
