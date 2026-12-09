@@ -81,31 +81,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
         /* Tighter than on any other Paid screen, leaving the result's column room for the first owed
            dish. */
-        till-paid-screen[data-counter-paid]:not([data-counter-docked]) .items-paid-remaining h2 {
+        till-paid-screen[data-counter-paid] .items-paid-remaining h2 {
           padding-block-start: var(--wt-space-1);
         }
 
-        till-paid-screen[data-counter-paid]:not([data-counter-docked])
-          .items-paid-remaining
-          wt-dish-pick-row::part(row) {
+        till-paid-screen[data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
           min-block-size: var(--wt-tap-min);
-        }
-
-        /* Where the docked column is too narrow for the words and Handed over side by side, the
-           button wraps to its own line at the end rather than running past the card's edge; the
-           space above the change panel and the card shrinks to keep Handed over clear of the foot. */
-        till-paid-screen[data-counter-docked] > :is([data-paid-cash-change], .items-paid-card) {
-          margin-block-start: var(--wt-space-1);
-        }
-
-        till-paid-screen[data-counter-docked] [data-paid-hand-over] {
-          flex-wrap: wrap;
-          row-gap: 0;
-          padding-block: var(--wt-space-1);
-        }
-
-        till-paid-screen[data-counter-docked] [data-paid-hand-over] wt-button {
-          margin-inline-start: auto;
         }
       }
 

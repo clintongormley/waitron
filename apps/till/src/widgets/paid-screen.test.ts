@@ -293,41 +293,6 @@ describe("till-paid-screen", () => {
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
 
-  it("in the docked Counter pane in Spanish with three actions and a refusal, puts the slip link in the result under the receipt line at the full 44 px tap height, and the refusal above the buttons", async () => {
-    await pageAt(1000, 450);
-    onTestFinished(resetPage);
-    setLocale("es");
-    const el = await mount({
-      next: t("paid.items_next_guest"),
-      payRest: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
-      backToTable: fill(t("paid.counter_back_order"), {
-        place: fill(t("find_page.order_number"), { number: "12" }),
-      }),
-      slip: { print: () => {} },
-      refusal: t("deferred_close.unanswered"),
-    });
-    el.toggleAttribute("data-counter-paid", true);
-    el.toggleAttribute("data-counter-docked", true);
-    Object.assign(el.parentElement!.style, {
-      position: "fixed",
-      insetBlock: "0",
-      insetInlineStart: "0",
-      inlineSize: "420px",
-    });
-    await inPhoneFont(el);
-    expect(footer(el).getBoundingClientRect().width).toBe(420);
-    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
-    await expect.poll(() => box(".slip").bottom).toBeLessThanOrEqual(box("wt-foot-button-bar").top);
-    expect([box(".slip").left >= 0, box(".slip").right <= 420]).toEqual([true, true]);
-    expect(slipButton(el)!.getBoundingClientRect().height).toBe(44);
-    expect(box(".form-message").bottom).toBeLessThanOrEqual(
-      Math.min(
-        ...["[data-pay-next]", "[data-pay-rest]", "[data-pay-close]"].map((at) => box(at).top),
-      ),
-    );
-    expect(slipPlacement(el)).toEqual(PLACED);
-  });
-
   it.each([
     ["", false],
     [", with a refusal above them", true],

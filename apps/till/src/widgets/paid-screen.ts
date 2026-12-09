@@ -180,7 +180,7 @@ export class TillPaidScreen extends LitElement {
 
         /* The foot's bottom padding matches its top, as on sideways Pay, leaving the result's
            column room for the first owed dish. */
-        :host([data-counter-paid]:not([data-counter-docked])) wt-foot-button-bar {
+        :host([data-counter-paid]) wt-foot-button-bar {
           --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         }
 
@@ -234,7 +234,7 @@ export class TillPaidScreen extends LitElement {
           margin-block-start: 0;
         }
 
-        :host([data-items-paid]:not([data-counter-docked])) .large-success-mark {
+        :host([data-items-paid]) .large-success-mark {
           margin-block-start: var(--wt-space-1);
         }
 

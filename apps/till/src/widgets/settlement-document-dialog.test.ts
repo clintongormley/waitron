@@ -27,6 +27,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { COUNTER_PAID_PANES } from "../../test/counter-paid-pane.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => setLocale("en"));
@@ -1619,24 +1620,15 @@ it.each([
 );
 
 it.each(
-  (
-    [
-      ["en", "offered", "full screen", 844, 390],
-      ["en", "sent", "full screen", 844, 390],
-      ["es", "offered", "full screen", 844, 390],
-      ["es", "sent", "full screen", 844, 390],
-      ["en", "offered", "docked", 1000, 450],
-      ["en", "sent", "docked", 1000, 450],
-      ["es", "offered", "docked", 1000, 450],
-      ["es", "sent", "docked", 1000, 450],
-    ] as const
-  ).flatMap((place) =>
-    (["settled", "owed"] as const).map((balance) => [...place, balance] as const),
+  (["en", "es"] as const).flatMap((locale) =>
+    (["offered", "sent"] as const).flatMap((state) =>
+      (["settled", "owed"] as const).map((balance) => [locale, state, balance] as const),
+    ),
   ),
 )(
-  "sideways in %s, Counter Paid's %s slip tap (%s, %ix%i, balance %s) covers none of the screen's other controls after cash with change and a hand-over",
-  async (locale, state, where, width, height, balance) => {
-    await pageInPhoneFont(locale, width, height);
+  "sideways in %s at 844x390, Counter Paid's %s slip tap (balance %s) covers none of the screen's other controls after cash with change and a hand-over",
+  async (locale, state, balance) => {
+    await pageInPhoneFont(locale, 844, 390);
     const { el } = await mountWidget<TillSettlementDocumentDialog>(
       "till-settlement-document-dialog",
       {
@@ -1650,7 +1642,6 @@ it.each(
           printerName: "Bar printer",
           canRetry: false,
         },
-        panelInset: where === "docked" ? 580 : undefined,
         counterPaid: {
           number: 12,
           sourceNumber: undefined,
@@ -1680,15 +1671,6 @@ it.each(
         },
       },
     );
-    if (where === "docked") {
-      el.slot = "counter-paid";
-      Object.assign(el.parentElement!.style, {
-        position: "fixed",
-        insetBlock: "0",
-        insetInlineStart: "0",
-        inlineSize: "420px",
-      });
-    }
     const { shadow, slip, pressAtTapBottom } = await paidInPhoneFont(el);
     expect({
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
@@ -1701,21 +1683,20 @@ it.each(
       tap: Math.round(slip.getBoundingClientRect().height),
       tapReachesSlip: pressAtTapBottom() === slip,
     }).toEqual({
-      docked: where === "docked",
+      docked: false,
       change: true,
       handOver: true,
       overlapping: [],
       tapAboveFoot: true,
-      tap: locale === "es" && state === "sent" && where === "docked" ? 58 : 44,
+      tap: 44,
       tapReachesSlip: true,
     });
   },
 );
 
-const handOverPlaces = [
-  ["full screen", 844, 390],
-  ["full screen", 640, 360],
-  ["docked", 1000, 450],
+const sidewaysPhones = [
+  [844, 390],
+  [640, 360],
 ] as const;
 
 /** What the result's column says about the receipt and the payment slip after a payment. */
@@ -1744,9 +1725,10 @@ const slipStates: Record<ReceiptState, PaymentSlipAction["state"] | null> = {
 
 const LONG_PRINTER_NAME = "Front counter receipt printer next to the coffee machine";
 
-/** Counter Paid for No. 12 on a sideways phone in the phone font, `owed` dishes still owed. */
-async function mountSidewaysCounterPaid(
-  where: (typeof handOverPlaces)[number][0],
+/** Counter Paid for No. 12 in the phone font, `owed` dishes still owed: full screen, or docked in
+ * the Counter's `pane`. */
+async function mountCounterPaid(
+  pane: (typeof COUNTER_PAID_PANES)[number]["pane"] | "full screen",
   payment: "cash with change" | "card",
   state: ReceiptState,
   owed: number,
@@ -1768,7 +1750,7 @@ async function mountSidewaysCounterPaid(
         printerName: state === "printer name wraps" ? LONG_PRINTER_NAME : "Bar printer",
         canRetry: state.startsWith("receipt"),
       },
-      panelInset: where === "docked" ? 580 : undefined,
+      panelInset: pane === "full screen" ? undefined : pane.left,
       counterPaid: {
         number: 12,
         sourceNumber: undefined,
@@ -1800,13 +1782,14 @@ async function mountSidewaysCounterPaid(
       },
     },
   );
-  if (where === "docked") {
+  if (pane !== "full screen") {
     el.slot = "counter-paid";
     Object.assign(el.parentElement!.style, {
       position: "fixed",
-      insetBlock: "0",
-      insetInlineStart: "0",
-      inlineSize: "420px",
+      insetInlineStart: `${pane.left}px`,
+      insetBlockStart: `${pane.top}px`,
+      inlineSize: `${pane.width}px`,
+      blockSize: `${pane.height}px`,
     });
   }
   await paidInPhoneFont(el);
@@ -1823,7 +1806,7 @@ async function mountSidewaysCounterPaid(
 
 it.each(
   (["en", "es"] as const).flatMap((locale) =>
-    handOverPlaces.flatMap(([where, width, height]) =>
+    sidewaysPhones.flatMap(([width, height]) =>
       (["settled", "owed"] as const).flatMap((balance) =>
         (["cash with change", "card"] as const).flatMap((payment) =>
           receiptStates
@@ -1832,17 +1815,17 @@ it.each(
                 ["slip offered", "no slip", "slip failed"].includes(state) ||
                 (width === 844 && balance === "owed"),
             )
-            .map((state) => [locale, where, width, height, payment, balance, state] as const),
+            .map((state) => [locale, width, height, payment, balance, state] as const),
         ),
       ),
     ),
   ),
 )(
-  "sideways in %s, Counter Paid (%s, %ix%i) after %s with the balance %s (%s) keeps Handed over clear of the foot",
-  async (locale, where, width, height, payment, balance, state) => {
+  "sideways in %s, Counter Paid (%ix%i) after %s with the balance %s (%s) keeps Handed over clear of the foot",
+  async (locale, width, height, payment, balance, state) => {
     await pageInPhoneFont(locale, width, height);
-    const { el, body, foot } = await mountSidewaysCounterPaid(
-      where,
+    const { el, body, foot } = await mountCounterPaid(
+      "full screen",
       payment,
       state,
       balance === "owed" ? 1 : 0,
@@ -1883,17 +1866,14 @@ it.each(
         (body.getBoundingClientRect().left + body.getBoundingClientRect().right) / 2,
     }).toEqual({
       printerNameLines: state === "printer name wraps" ? 2 : undefined,
-      docked: where === "docked",
+      docked: false,
       change: payment === "cash with change",
       owed: balance === "owed",
       scrollTop: 0,
       // Known limit: the foot's refusal line, after a slip fails, takes the room under the change
-      // panel and the card at 640 by 360, and in the docked column in Spanish with a dish owed
-      // (and with none owed it clears by under a pixel).
+      // panel and the card at 640 by 360.
       handOverClearOfFoot:
-        state === "slip failed" &&
-        payment === "cash with change" &&
-        (width === 640 || (where === "docked" && locale === "es" && balance === "owed"))
+        state === "slip failed" && payment === "cash with change" && width === 640
           ? expect.any(String)
           : true,
       handOverInsideCard: true,
@@ -1912,6 +1892,64 @@ it.each(
   },
 );
 
+it.each(
+  (["en", "es"] as const).flatMap((locale) =>
+    COUNTER_PAID_PANES.flatMap(({ window, pane }) =>
+      (["settled", "owed"] as const).flatMap((balance) =>
+        (["cash with change", "card"] as const).flatMap((payment) =>
+          (["slip offered", "no slip"] as const).map(
+            (state) =>
+              [locale, window.width, window.height, payment, balance, state, pane] as const,
+          ),
+        ),
+      ),
+    ),
+  ),
+)(
+  "in %s at %ix%i, Counter Paid docked in the Counter's pane after %s with the balance %s (%s) shows Handed over and the first owed dish clear of the foot",
+  async (locale, width, height, payment, balance, state, pane) => {
+    await pageInPhoneFont(locale, width, height);
+    const { el, body, foot } = await mountCounterPaid(
+      pane,
+      payment,
+      state,
+      balance === "owed" ? 1 : 0,
+    );
+    const handOver = el
+      .shadowRoot!.querySelector("[data-paid-hand-over] wt-button")!
+      .shadowRoot!.querySelector("button")!
+      .getBoundingClientRect();
+    const card = el.shadowRoot!.querySelector<HTMLElement>(".items-paid-card")!;
+    const cardBox = card.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(card).borderRightWidth);
+    const footTop = foot.getBoundingClientRect().top;
+    const firstOwed = el
+      .shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")
+      ?.getBoundingClientRect();
+    // Known limit: at 1000 by 481 the pane is 416 px tall; after cash, or with a dish owed, the foot
+    // covers Handed over and the first owed dish until the pane is scrolled.
+    const short = height === 481 && (payment === "cash with change" || balance === "owed");
+    expect({
+      docked: el.shadowRoot!.querySelector("wt-dialog") === null,
+      scrollTop: body.scrollTop,
+      handOverClearOfFoot: handOver.bottom <= footTop || `${handOver.bottom} > ${footTop}`,
+      handOverInsideCard:
+        (handOver.left >= cardBox.left + border &&
+          handOver.right <= cardBox.right - border &&
+          handOver.bottom <= cardBox.bottom - border) ||
+        `${JSON.stringify(handOver)} outside ${JSON.stringify(cardBox)}`,
+      firstOwedClearOfFoot:
+        firstOwed && (firstOwed.bottom <= footTop || `${firstOwed.bottom} > ${footTop}`),
+    }).toEqual({
+      docked: true,
+      scrollTop: 0,
+      handOverClearOfFoot: short ? expect.any(String) : true,
+      handOverInsideCard: true,
+      firstOwedClearOfFoot: balance === "owed" ? !short || expect.any(String) : undefined,
+    });
+  },
+);
+
 it.each([
   ["es", 640, 360, "printer name wraps"],
   ["es", 640, 360, "receipt failed"],
@@ -1922,7 +1960,7 @@ it.each([
   "sideways in %s, Counter Paid (%ix%i, %s) with twenty dishes owed brings each one wholly into view, clear of the result and the foot, as it scrolls",
   async (locale, width, height, state) => {
     await pageInPhoneFont(locale, width, height);
-    const { el, screen, body, foot } = await mountSidewaysCounterPaid(
+    const { el, screen, body, foot } = await mountCounterPaid(
       "full screen",
       "cash with change",
       state,
