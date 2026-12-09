@@ -6,6 +6,7 @@ import type { TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
 import "../widgets/drag-bin.js";
+import "../widgets/floor-key.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { floorTableToken } from "./floor-table-indicators.js";
 
@@ -78,7 +79,7 @@ export function floorMapPanel({
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
                 >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              >${offline ? notice : floorBookingRefusal(refusal)}
+              ><till-floor-key></till-floor-key>${offline ? notice : floorBookingRefusal(refusal)}
             </div>`
           : nothing
       }

@@ -1361,6 +1361,7 @@ un campo de texto o un menú. Si una sala se abre en **Lista**, usa el selector 
 con la pantalla táctil. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una
 zona vacía para volver a ver toda la sala.
 
+Toca **Leyenda** en la esquina del mapa para ver qué significa cada color y borde de las mesas.
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
 para abrir su menú en el **Mapa** o la **Lista**. Consulta las demás tareas y elige

@@ -4,6 +4,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
 import { zoneMark, type ZoneJob } from "../widgets/floor-bar.js";
 import { floorOtherZoneStyles, floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
+import "../widgets/floor-key.js";
 
 export interface OverviewRoom extends ZoneTab {
   tables: FloorMapTable[];
@@ -16,31 +17,34 @@ export function floorOverview(
   jobs: TemplateResult | typeof nothing,
 ): TemplateResult {
   return floorColumns(
-    html`<div class="overview-maps">
-      ${repeat(
-        rooms,
-        ({ key }) => key,
-        ({ key, name, tables }) => {
-          const mark = marks.get(key);
-          return html`<article class="overview-room">
-            <button type="button" data-floor-overview-zone=${key} @click=${() => select(key)}>
-              <span>${name}</span>${mark === undefined ? nothing : zoneMark(mark)}
-            </button>
-            ${
-              tables.length === 0
-                ? nothing
-                : html`<wt-floor-map
-                    inert
-                    aria-hidden="true"
-                    fit-round-captions
-                    .tables=${tables}
-                    .fitKey=${key}
-                    .reducedMotion=${true}
-                  ></wt-floor-map>`
-            }
-          </article>`;
-        },
-      )}
+    html`<div class="overview-maps-area">
+      <till-floor-key></till-floor-key>
+      <div class="overview-maps">
+        ${repeat(
+          rooms,
+          ({ key }) => key,
+          ({ key, name, tables }) => {
+            const mark = marks.get(key);
+            return html`<article class="overview-room">
+              <button type="button" data-floor-overview-zone=${key} @click=${() => select(key)}>
+                <span>${name}</span>${mark === undefined ? nothing : zoneMark(mark)}
+              </button>
+              ${
+                tables.length === 0
+                  ? nothing
+                  : html`<wt-floor-map
+                      inert
+                      aria-hidden="true"
+                      fit-round-captions
+                      .tables=${tables}
+                      .fitKey=${key}
+                      .reducedMotion=${true}
+                    ></wt-floor-map>`
+              }
+            </article>`;
+          },
+        )}
+      </div>
     </div>`,
     jobs,
     nothing,
@@ -71,6 +75,17 @@ export const floorOverviewStyles = css`
     min-block-size: 0;
     gap: var(--wt-space-4);
     padding-block: var(--wt-space-3);
+  }
+  .overview-maps-area {
+    position: relative;
+    display: grid;
+    min-block-size: 0;
+  }
+  .overview-maps-area > till-floor-key {
+    position: absolute;
+    inset-block-start: var(--wt-space-1);
+    inset-inline-end: var(--wt-space-1);
+    z-index: 1;
   }
   .overview-maps {
     display: grid;

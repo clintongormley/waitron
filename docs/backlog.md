@@ -495,10 +495,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
-- **A1985. A colour key on every floor map (owner, 2026-12-09).** A Key button on the map opens what
-  each table colour and border means. Approved on 1 December in A1771's spec, section 9, and never
-  built. [Detail](backlog/till.md#a1985-a-colour-key-on-every-floor-map).
-
 - **A1988. The Counter on the new order column (owner, 2026-12-09).** The Counter opens on its list
   (Ready to hand over, Preparing, Parked; New order at the foot); Park asks nothing; one check at Pay
   or Send (only for orders with something for a preparation station) asks the name where no number

@@ -1276,6 +1276,7 @@ You can also use Left and Right when the focus is outside a table, text field or
 **List**, use the zone chooser to continue by touch. Pinch out or use Ctrl and the wheel to zoom
 in. Double-tap empty space to see the whole room again.
 
+Tap **Key** in the map's corner to see what each table colour and border means.
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
 From there, check the table's other jobs, then choose **Open the order** or **Seat a party**.
