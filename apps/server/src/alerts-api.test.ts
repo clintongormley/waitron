@@ -319,7 +319,7 @@ describe("alert routes", () => {
     ).toHaveLength(5);
   });
 
-  it("shows and lets handle a stuck card refund alert to Refund payments alone, and not to hardware.manage alone", async () => {
+  it("shows and lets handle a stuck card refund alert to Give cash refunds alone, and not to hardware.manage alone", async () => {
     const v = await seedVenueWithStaff();
     await db.execute(
       sql`update roles set permissions = '["sale.refund"]' where built_in_key = 'supervisor'`,

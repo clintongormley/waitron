@@ -2862,12 +2862,12 @@ describe("the refund attestation checks the manager's PIN before the write lock 
 
 const send = observedOrderSender(() => venue.db, rawSend);
 
-describe("a stuck refund's outcome is a Refund payments decision", () => {
+describe("a stuck refund's outcome is a Give cash refunds decision", () => {
   const NOTE = "El panel de SumUp muestra la devolución como REFUNDED";
   const holding = (permissions: string[]) =>
     sessionHolding(venue.db, permissions, { pinHash: fixturePinHash("4321") });
 
-  it("refuses a person holding Manage devices and printers without Refund payments, and still lists the refund for them", async () => {
+  it("refuses a person holding Manage devices and printers without Give cash refunds, and still lists the refund for them", async () => {
     const { paymentId, refundId } = await pendingRefund();
     const { cookie } = await holding(["hardware.manage"]);
     const before = await onlyRefundOf(paymentId);
@@ -2899,7 +2899,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
     );
   });
 
-  it("lets a person holding Refund payments but not Manage devices and printers resolve and record one", async () => {
+  it("lets a person holding Give cash refunds but not Manage devices and printers resolve and record one", async () => {
     const resolvedRefund = await pendingRefund();
     const attestedRefund = await pendingRefund();
     const { cookie, personId } = await holding(["sale.refund"]);
@@ -2927,7 +2927,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
     });
   });
 
-  it("lists the stuck refunds to a person holding Refund payments alone, but not the stuck payments", async () => {
+  it("lists the stuck refunds to a person holding Give cash refunds alone, but not the stuck payments", async () => {
     const { refundId } = await pendingRefund();
     const { cookie } = await holding(["sale.refund"]);
     const get = (path: string) =>
