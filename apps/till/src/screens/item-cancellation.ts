@@ -10,10 +10,14 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
-import type { CancellationRead, CancelItemRequest } from "../api/line-cancel-types.js";
+import type {
+  CancellationRead,
+  CancelItemRequest,
+  CancelWouldClose,
+} from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeMessage, isMoney } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import {
   counterCancelAmounts,
@@ -43,6 +47,16 @@ import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
   amountsKnown?: true;
 };
+
+/** The bill's total before and after, when the box refused a cancel because it would close the
+ * bill (`CancelWouldClose`). */
+function closingBill(error: unknown): CancelWouldClose["billTotal"] | null {
+  const refused = error as Partial<CancelWouldClose> | undefined;
+  const bill = refused?.billTotal;
+  return refused?.code === "bill.cancel_would_close" && isMoney(bill?.before) && isMoney(bill.after)
+    ? { before: bill.before, after: bill.after }
+    : null;
+}
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -297,6 +311,7 @@ export class ItemCancellation {
     if (!this.#cancellationReady(open)) return;
     const choice = event.detail;
     if (open.reasonsLoading === true) open = { ...open, reasonsLoading: false };
+    if (open.stop !== undefined) open = { ...open, stop: undefined };
     if (choice.outcome === "remove_charge") {
       if (choice.consent.context.stage === "started" || choice.preparationStarted === true)
         await this.#previewItemCancellation(open, choice);
@@ -464,6 +479,32 @@ export class ItemCancellation {
       ...(choice.note === undefined ? {} : { note: choice.note }),
       ...(approver === undefined ? {} : { approver }),
     };
+    await this.#applyItemCancellation(open, choice, command);
+  }
+
+  /** The stop's button: the cancel the box said would close the bill, sent again as it was, saying
+   * it may. */
+  async onCancelItemConfirm(event: Event): Promise<void> {
+    event.stopPropagation();
+    const open = this.host.cancellingItem;
+    if (
+      open === null ||
+      open.busy ||
+      open.stop === undefined ||
+      open.approval !== undefined ||
+      !this.#cancellationReady(open)
+    )
+      return;
+    const { command, choice } = open.stop;
+    await this.#applyItemCancellation(open, choice, { ...command, closeConfirmed: true });
+  }
+
+  async #applyItemCancellation(
+    open: CancellingItem,
+    choice: CancelItemChoice,
+    command: CancelItemRequest,
+  ): Promise<void> {
+    const approver = command.approver;
     this.host.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
@@ -515,6 +556,18 @@ export class ItemCancellation {
       }
     } catch (error) {
       if (!this.itemCancellationShown(open)) return;
+      const bill = command.closeConfirmed === true ? null : closingBill(error);
+      if (bill !== null) {
+        this.host.cancellingItem = {
+          ...open,
+          busy: false,
+          approval: undefined,
+          refusal: "",
+          refusalField: null,
+          stop: { bill, command, choice },
+        };
+        return;
+      }
       await this.#refuseItemCancellation(
         open,
         choice,
@@ -774,6 +827,7 @@ export class ItemCancellation {
         const kept: CancellingItem = { ...open };
         delete kept.lineIds;
         delete kept.amounts;
+        delete kept.stop;
         this.host.cancellingItem = {
           ...kept,
           ...row,

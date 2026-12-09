@@ -191,7 +191,9 @@ describe("a kitchen send", () => {
       cashPart("3.00"),
     );
     expect(paid.status).toBe(200);
-    const ask = await cancelItemRequest(venue.db, party.tabId, 1);
+    const ask = await cancelItemRequest(venue.db, party.tabId, 1, undefined, {
+      closeConfirmed: true,
+    });
     const before = settlingSnapshot();
     await venue.db
       .execute(sql`create trigger refuse_completed_submit before insert on service_commands
@@ -224,7 +226,8 @@ describe("a kitchen send", () => {
 
 describe("a partial Cancel item", () => {
   async function setQuantity(app: Hono, billId: string, quantity: string) {
-    if (quantity === "1") return cancelItemHttp(venue.db, app, venue.cookie, billId, 1, "1");
+    if (quantity === "1")
+      return cancelItemHttp(venue.db, app, venue.cookie, billId, 1, "1", { closeConfirmed: true });
     const [row] = venue.db.all<{ revision: number }>(
       sql`select revision from working_orders where id = ${billId}`,
     );

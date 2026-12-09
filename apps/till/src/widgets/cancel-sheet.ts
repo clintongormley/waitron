@@ -1,12 +1,14 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { literal } from "lit/static-html.js";
 import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
-import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { CancellationRead, CancelWouldClose } from "../api/line-cancel-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
@@ -21,16 +23,30 @@ import {
   type CancelAnswerFacts,
   type CancelItemChoice,
 } from "../state/cancel-answers.js";
+import { billGoes } from "../state/discount-answers.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
 import { voidReasons } from "./reason-picker.js";
-import { fewWordsStep, fewWordsStyles, reasonStep, reasonStepHeading } from "./reason-steps.js";
+import {
+  fewWordsStep,
+  fewWordsStyles,
+  goStep,
+  goStyles,
+  reasonStep,
+  reasonStepHeading,
+} from "./reason-steps.js";
 import { sentChangeQuestion } from "./sent-change-step.js";
 
 type Step =
   | { kind: "answers" }
   | { kind: "reasons"; answer: CancelAnswer }
-  | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason };
+  | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason }
+  | {
+      kind: "stop";
+      answer: CancelAnswer;
+      reason?: AdjustmentReason;
+      bill: CancelWouldClose["billTotal"];
+    };
 
 /** The row the box is answering for: an answer by its place, a reason (`null` for No reason), or
  * the few words' confirm. */
@@ -50,13 +66,15 @@ const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"
 
 /** Cancel… for one sent dish, as a step sheet: how many, "Has the kitchen started it?" where a paid
  * dish has to be asked first, the answers, then the reason where the answer takes one. One tap on an
- * answer that takes no reason, on a reason or on No reason sends `cancel-item-choice`. */
+ * answer that takes no reason, on a reason or on No reason sends `cancel-item-choice`. Once the host
+ * sets `stop` after such a send, the sheet's danger button sends `cancel-item-confirm`. */
 @customElement("till-cancel-sheet")
 export class TillCancelSheet extends LitElement {
   static override styles = [
     baseStyles,
     cancelBelowPaidStyles,
     fewWordsStyles,
+    goStyles,
     css`
       p {
         margin: 0;
@@ -92,6 +110,8 @@ export class TillCancelSheet extends LitElement {
   /** Staff already said, on the till, that the kitchen has started the dish. */
   @property({ type: Boolean }) preparationStarted = false;
   @property({ attribute: false }) amounts: CancelAmounts | undefined = undefined;
+  /** The host's word that the sent cancel waits for the danger button, with the bill's figures. */
+  @property({ attribute: false }) stop: CancelWouldClose["billTotal"] | null = null;
   /** What Back is named for, on the answers; no Back there without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** The control whose menu sheet this sheet continues, as `wt-step-sheet`'s. */
@@ -151,6 +171,8 @@ export class TillCancelSheet extends LitElement {
         this.step = { kind: "few-words", answer: sent.answer, reason: sent.reason };
     }
     if (changed.has("busy") && !this.busy) this.sending = false;
+    if (changed.has("stop") && this.stop !== null && this.#sent !== undefined)
+      this.step = { kind: "stop", ...this.#sent, bill: this.stop };
     if (!this.#busy()) this.tapped = null;
     if (this.#key !== undefined && !KEYED.some((name) => changed.has(name))) return;
     const key = JSON.stringify([
@@ -224,7 +246,17 @@ export class TillCancelSheet extends LitElement {
     const step = this.step;
     if (step.kind === "answers") this.#emit("cancel-item-back");
     else if (step.kind === "reasons") this.step = { kind: "answers" };
+    else if (step.kind === "few-words") this.step = { kind: "reasons", answer: step.answer };
+    else if (step.reason === undefined) this.step = { kind: "answers" };
+    else if (step.reason.noteRequired)
+      this.step = { kind: "few-words", answer: step.answer, reason: step.reason };
     else this.step = { kind: "reasons", answer: step.answer };
+  }
+  #confirm(): void {
+    if (this.#busy()) return;
+    this.sending = true;
+    this.#clearRefusal();
+    this.#emit("cancel-item-confirm");
   }
   #dismiss(): void {
     if (!this.#busy()) this.#emit("cancel-item-close");
@@ -277,6 +309,20 @@ export class TillCancelSheet extends LitElement {
         this.#clearRefusal("quantity");
       }}
     ></wt-count-row>`;
+  }
+  #stopStep({ bill }: Extract<Step, { kind: "stop" }>) {
+    return goStep({
+      facts: [billGoes({ billTotal: bill })],
+      mark: literal`data-cancel-fact`,
+      button: html`<wt-button
+        data-cancel-confirm
+        variant="danger"
+        size="lg"
+        .loading=${this.#busy()}
+        @click=${() => this.#confirm()}
+        >${this.#named("cancel.confirm", "")}</wt-button
+      >`,
+    });
   }
   #answersStep() {
     const { asksStarted, answers, remaining, freeServed } = this.#answers();
@@ -350,13 +396,17 @@ export class TillCancelSheet extends LitElement {
           : t("table.cancel_line")
         : step.kind === "reasons"
           ? reasonStepHeading(need)
-          : t("cancel.few_words");
+          : step.kind === "few-words"
+            ? t("cancel.few_words")
+            : "";
     const backLabel =
       step.kind === "answers"
         ? this.backLabel
         : this.#named(
             "cancel.answer_back",
-            step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name,
+            step.kind === "reasons"
+              ? this.#answerLabel(step.answer)
+              : (step.reason?.name ?? this.#answerLabel(step.answer)),
           );
     return html`<wt-step-sheet
       open
@@ -364,6 +414,7 @@ export class TillCancelSheet extends LitElement {
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${heading}
+      aria-label=${step.kind === "stop" ? fill(t("cancel.heading"), { dish: this.name }) : nothing}
       back-label=${backLabel}
       ?busy=${busy}
       message=${step.kind === "few-words" && this.shownRefusalField === "note" ? "" : this.shownRefusal}
@@ -392,21 +443,23 @@ export class TillCancelSheet extends LitElement {
                   this.#requestReasons();
                 },
               })
-            : fewWordsStep({
-                note: this.note,
-                confirm:
-                  step.answer.choice.outcome === "refund"
-                    ? this.#answerLabel(step.answer)
-                    : this.#named("cancel.confirm", ""),
-                busy: tapped?.kind === "few-words",
-                error: this.shownRefusalField === "note" ? this.shownRefusal : "",
-                input: (note) => {
-                  if (this.#busy()) return;
-                  this.note = note;
-                  this.#clearRefusal("note");
-                },
-                send: (note) => this.#send({ kind: "few-words" }, step.answer, step.reason, note),
-              })
+            : step.kind === "stop"
+              ? this.#stopStep(step)
+              : fewWordsStep({
+                  note: this.note,
+                  confirm:
+                    step.answer.choice.outcome === "refund"
+                      ? this.#answerLabel(step.answer)
+                      : this.#named("cancel.confirm", ""),
+                  busy: tapped?.kind === "few-words",
+                  error: this.shownRefusalField === "note" ? this.shownRefusal : "",
+                  input: (note) => {
+                    if (this.#busy()) return;
+                    this.note = note;
+                    this.#clearRefusal("note");
+                  },
+                  send: (note) => this.#send({ kind: "few-words" }, step.answer, step.reason, note),
+                })
       }${cancelBelowPaid(this.belowPaid, this.counter)}</wt-step-sheet
     >`;
   }

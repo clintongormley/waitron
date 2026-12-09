@@ -193,6 +193,9 @@ type IssueOptions = {
   printers?: PrinterLookup;
   guestCount?: GuestCountChoice;
   datedByLatestAcceptance?: true;
+  /** Awaited once the bill is found ready to issue or settle, before anything is written: what it
+   * throws stops both. */
+  beforeClosing?: () => Promise<void>;
 };
 /** What {@link issueOrSettleWhenFullyPaid} did: the invoice it issued or settled, and the bill's
  * figures when it knows them. */
@@ -318,6 +321,7 @@ async function issueOrSettleWhenFullyPaid(
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
   if (!("ready" in found)) return found.outcome;
+  await options.beforeClosing?.();
   const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
     found.ready;
   const { issued } = figures;
@@ -523,6 +527,7 @@ export async function issueIfFullyPaid(
     | "closeZero"
     | "datedByLatestAcceptance"
     | "refundCompletedAt"
+    | "beforeClosing"
   > = {},
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;

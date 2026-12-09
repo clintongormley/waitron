@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { formatMoney } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
@@ -78,7 +79,12 @@ async function mount(props: Partial<TillCancelSheet> = {}) {
   el.addEventListener("cancel-item-choice", (event) =>
     calls.push((event as CustomEvent<CancelItemChoice>).detail),
   );
-  for (const name of ["cancel-item-back", "cancel-item-close", "cancel-item-reasons"])
+  for (const name of [
+    "cancel-item-back",
+    "cancel-item-close",
+    "cancel-item-reasons",
+    "cancel-item-confirm",
+  ])
     el.addEventListener(name, () => events.push(name));
   return { el, calls, events };
 }
@@ -486,6 +492,131 @@ it("Back sends cancel-item-back, and there is no Back without its label", async 
   const counter = await mount();
   await settle(counter.el);
   expect(sheet(counter.el).shadowRoot!.querySelector(".back")).toBeNull();
+});
+
+/** The host's answer to the sent choice: busy while the box is asked, then its stop. */
+async function stopWith(el: TillCancelSheet, stop: TillCancelSheet["stop"]) {
+  el.busy = true;
+  await settle(el);
+  el.busy = false;
+  el.stop = stop;
+  await settle(el);
+}
+const bill = { before: "10.00", after: "8.00" };
+const backButton = (el: TillCancelSheet) =>
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!;
+
+it.each([
+  ["en", "The bill goes from €10.00 to €8.00", "Cancel 1 Croquetas"],
+  [
+    "es",
+    fill(es["adjust.bill_goes"], {
+      before: formatMoney("10.00", "es"),
+      after: formatMoney("8.00", "es"),
+    }),
+    null,
+  ],
+] as const)(
+  "stops, in %s, with the bill's before and after and a danger button when the host sets the stop",
+  async (locale, fact, words) => {
+    setLocale(locale);
+    const { el, events } = await mount();
+    await tap(el, answer("table.sent_not_started"));
+    await stopWith(el, bill);
+    expect(sheet(el).heading).toBe("");
+    expect(sheet(el).ariaLabel).toBe(
+      locale === "en" ? "Cancel Croquetas" : fill(es["cancel.heading"], { dish: "Croquetas" }),
+    );
+    const facts = [...root(el).querySelectorAll("[data-cancel-fact]")];
+    expect(facts.map((line) => line.textContent!.trim())).toEqual([fact]);
+    const button = root(el).querySelector<HTMLElement & { variant: string }>(
+      "[data-cancel-confirm]",
+    )!;
+    expect(button.variant).toBe("danger");
+    expect(button.textContent!.trim()).toBe(
+      words ?? fill(es["cancel.confirm"], { n: "1", dish: "Croquetas" }),
+    );
+    expect(events).toEqual([]);
+  },
+);
+
+it("the stop's button sends cancel-item-confirm once", async () => {
+  const { el, calls, events } = await mount();
+  await tap(el, answer("table.sent_not_started"));
+  await stopWith(el, bill);
+  await tap(el, "[data-cancel-confirm]");
+  await tap(el, "[data-cancel-confirm]");
+  expect(events).toEqual(["cancel-item-confirm"]);
+  expect(calls).toHaveLength(1);
+});
+
+it("while busy, the stop's button shows busy and a press sends nothing", async () => {
+  const { el, events } = await mount();
+  await tap(el, answer("table.sent_not_started"));
+  await stopWith(el, bill);
+  el.busy = true;
+  await settle(el);
+  const button = root(el).querySelector<HTMLElement & { loading: boolean }>(
+    "[data-cancel-confirm]",
+  )!;
+  expect(button.loading).toBe(true);
+  await tap(el, "[data-cancel-confirm]");
+  expect(events).toEqual([]);
+});
+
+it("Back from the stop returns to the answers, and a later answer is not shown the old stop", async () => {
+  const { el, calls, events } = await mount({ backLabel: "Croquetas" });
+  await tap(el, answer("table.sent_not_started"));
+  await stopWith(el, bill);
+  expect(sheet(el).backLabel).toBe(`${t("table.sent_not_started")} · 1 Croquetas`);
+  backButton(el).click();
+  await settle(el);
+  expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(labels(el)).toContain(t("cancel.started_charge"));
+  await tap(el, answer("cancel.started_charge"));
+  await tap(el, "[data-no-reason]");
+  await stopWith(el, bill);
+  expect(calls).toHaveLength(2);
+  expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+  expect(sheet(el).heading).toBe(t("cancel.why_optional"));
+  expect(events).toEqual([]);
+});
+
+it("Back from the stop returns to the reasons when it named a reason that needed no note", async () => {
+  const { el, events } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="house"]');
+  await stopWith(el, bill);
+  expect(sheet(el).backLabel).toBe("House · 1 Croquetas");
+  backButton(el).click();
+  await settle(el);
+  expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+  expect(sheet(el).heading).toBe(t("cancel.why"));
+  expect(labels(el)).toContain("House");
+  expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas`);
+  expect(events).toEqual([]);
+});
+
+it("Back from the stop returns to a few words when the reason needed a note", async () => {
+  const { el, events } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="other"]');
+  root(el)
+    .querySelector("wt-input")!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "burnt" }, bubbles: true, composed: true }),
+    );
+  await settle(el);
+  await tap(el, "[data-few-words-confirm]");
+  await stopWith(el, bill);
+  expect(sheet(el).backLabel).toBe("Other · 1 Croquetas");
+  backButton(el).click();
+  await settle(el);
+  expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+  expect(sheet(el).heading).toBe(t("cancel.few_words"));
+  expect(root(el).querySelector("wt-input")!.value).toBe("burnt");
+  expect(events).toEqual([]);
 });
 
 it.each([

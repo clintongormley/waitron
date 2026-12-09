@@ -345,7 +345,11 @@ function takesOffItsReduction({ reduction, billTotal: { before, after } }: Adjus
   return compareDecimal(subtractDecimal(decimal(before), decimal(after)), decimal(reduction)) === 0;
 }
 
-function billGoes({ billTotal: { before, after } }: AdjustmentPreview): string {
+export function billGoes({
+  billTotal: { before, after },
+}: {
+  billTotal: { before: string; after: string };
+}): string {
   return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
 }
 

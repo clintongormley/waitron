@@ -482,6 +482,7 @@ async function settlingCancelItem(billId: string, approver = false): Promise<Mon
   const reasonId = await inTx(venue, cancelReasonId);
   const { path, body } = await cancelItemRequest(venue.db, billId, 1, "1", {
     reasonId,
+    closeConfirmed: true,
     ...(approver ? { approver: OVERRIDE() } : {}),
   });
   return { send: (app) => as(app, "POST", path, body), grows: ["sales", "records"] };

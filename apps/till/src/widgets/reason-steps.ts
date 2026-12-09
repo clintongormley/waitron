@@ -138,7 +138,13 @@ export interface GoStepView {
 export function goStep({ facts, mark, button }: GoStepView): TemplateResult {
   return staticHtml`${facts.map(
     (line) => staticHtml`<p data-sheet-message class="fact" ${mark}>${line}</p>`,
-  )}<div class="go" data-sheet-keep>${button}</div>`;
+  )}<div class="go" data-sheet-keep @keydown=${ignoreHeldKey}>${button}</div>`;
+}
+
+/** A new step can put focus straight onto its button, so a held Enter from the press before would
+ * otherwise press it again by auto-repeat. */
+function ignoreHeldKey(event: KeyboardEvent): void {
+  if (event.repeat && event.key === "Enter") event.preventDefault();
 }
 
 export const goStyles = css`

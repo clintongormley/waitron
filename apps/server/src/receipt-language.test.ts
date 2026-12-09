@@ -1707,9 +1707,13 @@ describe("a sale files in the receipt language saved on its order", () => {
       expect((await line("2")).status).toBe(200);
       expect((await cash(venue, billId, "21.00")).status).toBe(200);
 
-      expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2, "1")).status).toBe(
-        200,
-      );
+      expect(
+        (
+          await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2, "1", {
+            closeConfirmed: true,
+          })
+        ).status,
+      ).toBe(200);
 
       expect(await statusOf(venue, billId)).toBe("settled");
       expect(await filed(venue, billId)).toEqual(expected);

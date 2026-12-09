@@ -344,6 +344,7 @@ describe("every other path that would issue the invoice is asked", () => {
         expectedContext: await readCancellationContext(venue.db, party.partyId, beer),
         submissionId: randomUUID(),
         reasonId: voidReason,
+        closeConfirmed: true,
       },
     );
 

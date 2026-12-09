@@ -257,7 +257,9 @@ describe("settling edit answers", () => {
       const [order] = await edits.db.select().from(workingOrders).where(eq(workingOrders.id, id));
       const answer =
         kind === "line"
-          ? await cancelItemHttp(edits.db, venue.app, venue.cookie, id, line!.lineNo, "1")
+          ? await cancelItemHttp(edits.db, venue.app, venue.cookie, id, line!.lineNo, "1", {
+              closeConfirmed: true,
+            })
           : await sendBillRequest(venue.app, venue.cookie, "PUT", `/api/working-orders/${id}`, {
               dining: "eat_in",
               revision: order!.revision,

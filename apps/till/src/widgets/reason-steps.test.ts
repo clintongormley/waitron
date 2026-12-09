@@ -1,5 +1,6 @@
 import { html, render } from "lit";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { literal } from "lit/static-html.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -8,6 +9,7 @@ import {
   type FewWordsStepView,
   type ReasonStepView,
   fewWordsStep,
+  goStep,
   reasonStep,
 } from "./reason-steps.js";
 
@@ -247,4 +249,37 @@ it("draws the few-words step's button at the large till size, as a sheet's last-
     host.querySelector<HTMLElement>(selector)!.getBoundingClientRect().height;
   expect(height("[data-large]")).toBeGreaterThan(44);
   expect(height("[data-few-words-confirm]")).toBe(height("[data-large]"));
+});
+
+describe("the go step's button", () => {
+  async function goButton() {
+    let presses = 0;
+    const host = await draw(
+      goStep({
+        facts: ["The bill goes from €8.50 to €2.50"],
+        mark: literal`data-fact`,
+        button: html`<wt-button data-go variant="danger" @click=${() => (presses += 1)}
+          >Cancel</wt-button
+        >`,
+      }),
+    );
+    host.querySelector<HTMLElement>("[data-go]")!.focus();
+    return { presses: () => presses };
+  }
+
+  it("is pressed once by a held Enter, and again by a fresh one", async () => {
+    const { presses } = await goButton();
+    await userEvent.keyboard("{Enter>5}");
+    expect(presses()).toBe(1);
+    await userEvent.keyboard("{Enter}");
+    expect(presses()).toBe(2);
+  });
+
+  it("is pressed once by a held Space on its release, and again by a fresh one", async () => {
+    const { presses } = await goButton();
+    await userEvent.keyboard("{ >5/}");
+    expect(presses()).toBe(1);
+    await userEvent.keyboard("{ }");
+    expect(presses()).toBe(2);
+  });
 });

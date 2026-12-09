@@ -506,8 +506,9 @@ take it off the bill. **Take it off the
 bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
 and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
-them with the button. Any other reason sends the cancel with one tap. Removing a started dish's
-charge may need the PIN of someone with **Approve discounts**.
+them with the button. Any other reason sends the cancel with one tap. If the sheet stops instead
+and shows the bill's total before and after, tap the button to send the cancel. Removing a started
+dish's charge may need the PIN of someone with **Approve discounts**.
 
 **Back**, named after the dish, returns to the dish's **More** (⋮) sheet; from **Why?** it returns
 to the answers. Escape or a tap outside the sheet closes it and leaves the dish as it is.

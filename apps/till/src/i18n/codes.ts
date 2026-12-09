@@ -1603,7 +1603,7 @@ function takenOffMessage(
 }
 
 /** Whether `value` is a money amount. */
-function isMoney(value: unknown): value is string {
+export function isMoney(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
     decimal(value);

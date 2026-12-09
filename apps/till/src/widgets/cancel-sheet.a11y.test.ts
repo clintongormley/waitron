@@ -131,6 +131,18 @@ describe.each(["light", "dark"] as const)("Cancel sheet accessibility (%s)", (th
     await expectNoA11yViolations(el);
   });
 
+  it("has no violations on the stop, and while it is busy", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-answer="table.sent_not_started"]');
+    el.stop = { before: "30.00", after: "20.00" };
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-cancel-confirm]")).not.toBeNull();
+    await expectNoA11yViolations(el);
+    el.busy = true;
+    await el.updateComplete;
+    await expectNoA11yViolations(el);
+  });
+
   it("has no violations while busy and with a refusal", async () => {
     const { el } = await mount();
     await tap(el, '[data-answer="table.sent_not_started"]');

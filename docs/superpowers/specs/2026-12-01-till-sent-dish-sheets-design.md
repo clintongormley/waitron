@@ -179,6 +179,16 @@ close the bill, applied here by default; the dish's Cancel follows in A1762 PR 6
 2026-12-09).
 `till-adjustment-dialog` is gone.
 
+**2026-12-09 (A1762 PR 6c):** a dish's Cancel that would close a part-paid bill (bring it down to
+what is paid, so the box issues its invoice or settles it) stops for a second tap, whichever answer
+removes the charge: **Take it off the bill**, **Not started yet** or **Started, don't charge**. The
+box decides: the cancel is refused, writing nothing, with the bill's total before and after, unless
+the till says the close is confirmed; the sheet shows "The bill goes from {before} to {after}" and a
+red button that sends the same cancel confirmed, with any approver's PIN already given. **Started,
+still charge** never closes the bill and never stops (watcher 2026-12-09 06:51 and 10:08, applying
+the owner's rule of 2026-12-07). The Discount and extra sheets keep their preview check. §6's
+refusal words are not shown for this refusal: the sheet moves to the stop instead.
+
 ### 3. Discount (owner approved phones 3 and 4)
 
 - **How many**, as in Cancel;
