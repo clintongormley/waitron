@@ -4945,6 +4945,59 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     },
   );
 
+  it("discounts the cheese under every caña in the row when the Discount sheet's What picks it", async () => {
+    const cheesed = heldOrder(4);
+    withCheese(cheesed, listing(4));
+    const { product: cheesedProduct, extras } = cheesed.lines[0]!;
+    const held = {
+      ...portionsHeld(),
+      total: "10.50",
+      lines: portionsHeld().lines.map((line) => ({
+        ...line,
+        product: { ...line.product!, offeredModifiers: cheesedProduct!.offeredModifiers },
+        extras,
+      })),
+    } as HeldOrder;
+    const listed = portionsListed();
+    listed.lines.push(
+      ...["c-1", "c-2", "c-3"].map((id, i) =>
+        tabLine({
+          id,
+          lineNo: i + 4,
+          parentLineNo: i + 1,
+          listId: "extras",
+          name: "Cheese",
+          productId: "cheese",
+        }),
+      ),
+    );
+    const el = await rowOfThree({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+      getTabLines: vi.fn().mockResolvedValue(listed),
+      previewAdjustment: vi.fn(async () => preview({ reduction: "3.00", nominalValue: "3.00" })),
+    });
+
+    await press(el, inBasket(el, '[data-comp-line="0"]')!);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await chooseReason(el, "Complaint");
+    await tapSheet(el, '[data-discount-target="c-1"]');
+
+    const command = {
+      expectedEdit: null,
+      expectedRevision: 4,
+      lineId: "c-1",
+      lineIds: ["c-1", "c-2", "c-3"],
+      reasonId: "r-complaint",
+      action: "comp",
+      note: null,
+    };
+    expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)).toEqual(["wo-9", command]);
+    await press(el, await confirmSheet(el));
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...command, submissionId: expect.any(String) } },
+    ]);
+  });
+
   it("opens the Cancel sheet over every portion in the Counter row, priced from them", async () => {
     const getCancellation = vi.fn().mockResolvedValue({
       billId: "wo-9",
