@@ -25,7 +25,7 @@ import {
 } from "./tender-refund-sends.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
-import { refundPermission, type RefundPermission } from "./refund-permission.js";
+import { refundNeedsOf, type RefundPermission } from "./refund-permission.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import { completeRefundReservation, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
@@ -196,20 +196,18 @@ async function readRefundSubject(
   const permission: RefundPermission | undefined =
     payment === undefined
       ? undefined
-      : refundPermission({
-          payout: cashInstead || payment.method === "cash" ? "cash" : "card",
-          paidBy: payment.method === "cash" ? "cash" : "card",
-          manual: provided?.provider === MANUAL_PROVIDER,
-          receivedOnEarlierDay:
-            payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
-        });
+      : refundNeedsOf(
+          payment.method === "cash" ? "cash" : "card",
+          provided?.provider === MANUAL_PROVIDER,
+          payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
+        )[cashInstead || payment.method === "cash" ? "inCash" : "toCard"];
   return { found, provided, print, earlier, permission };
 }
 
 /**
  * Give back a bill payment before invoicing, or the extra applied money on an issued, unsettled
- * bill, under {@link refundPermission}'s answer. When a refund leaves the bill exactly paid, issue it or
- * settle its existing receipt.
+ * bill, under {@link refundNeedsOf}'s answer. When a refund leaves the bill exactly paid, issue it
+ * or settle its existing receipt.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
  * first and writes nothing, except that a card refund still pending is resumed; the id with another
