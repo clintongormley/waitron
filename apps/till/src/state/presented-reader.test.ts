@@ -3,6 +3,7 @@ import type { BillBalance, TillSaleResult } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import {
   answerReader,
+  type CardOutcomeMark,
   noteCardOutcome,
   type PresentedReaderHost,
   type ReaderAnswer,
@@ -126,6 +127,53 @@ describe("answerReader", () => {
   });
 
   it.each([
+    ["with no code", { status: 500 }, "sale.unconfirmed"],
+    ["server.internal", { code: "server.internal", status: 500 }, "sale.unconfirmed"],
+    [
+      "handover.stepping_down",
+      { code: "handover.stepping_down", status: 503 },
+      { code: "handover.stepping_down" },
+    ],
+    [
+      "sale.charged_not_recorded",
+      { code: "sale.charged_not_recorded", status: 507 },
+      { code: "sale.charged_not_recorded" },
+    ],
+  ])(
+    "a box error %s once the card was sent marks the outcome unknown and is said on Pay as %j",
+    async (_, refusal, said) => {
+      const host = hostOf();
+
+      const ended = await answerReader(host, "wo-1", false, sending(refusal, true));
+
+      expect(ended).toBeNull();
+      expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", true);
+      expect(host.refuse).toHaveBeenCalledExactlyOnceWith(said);
+    },
+  );
+
+  it("menu.reset_required, which records nothing, leaves the outcome known", async () => {
+    const host = hostOf();
+    const refusal = { code: "menu.reset_required", status: 500 };
+
+    await answerReader(host, "wo-1", false, sending(refusal, true));
+
+    expect(host.cardOutcome).not.toHaveBeenCalled();
+    expect(host.refuse).not.toHaveBeenCalledWith("sale.unconfirmed");
+  });
+
+  it("a box error before any submission went out marks nothing and says the request failed", async () => {
+    const host = hostOf();
+
+    await answerReader(host, "wo-1", false, async () => {
+      throw { code: "server.internal", status: 500 };
+    });
+
+    expect(host.cardOutcome).not.toHaveBeenCalled();
+    expect(host.refuse).toHaveBeenCalledExactlyOnceWith("sale.error");
+  });
+
+  it.each([
     ["bill.allocation_changed", { code: "bill.allocation_changed" }, { end: "reread" }],
     ["invoice.choice_changed", { code: "invoice.choice_changed" }, { end: "reread" }],
     ["bill.payments_received", "bill.pay_with_bill_payments", { end: "reread" }],
@@ -175,19 +223,47 @@ describe("answerReader", () => {
 
 describe("noteCardOutcome", () => {
   it("an answer to any submission clears a bill's unknown mark that carries a submission id", () => {
-    const marks = new Map<string, string | undefined>([["wo-2", undefined]]);
+    const marks = new Map<string, CardOutcomeMark>([["wo-2", { fromWindow: true }]]);
     noteCardOutcome(marks, "wo-1", "sub-1", true);
     noteCardOutcome(marks, "wo-3", "sub-3", true);
 
     noteCardOutcome(marks, "wo-2", "sub-2", false);
     expect([...marks]).toEqual([
-      ["wo-2", undefined],
-      ["wo-1", "sub-1"],
-      ["wo-3", "sub-3"],
+      ["wo-2", { fromWindow: true }],
+      ["wo-1", { submissionId: "sub-1" }],
+      ["wo-3", { submissionId: "sub-3" }],
     ]);
 
     noteCardOutcome(marks, "wo-1", "sub-2", false);
     noteCardOutcome(marks, "wo-3", undefined, false);
-    expect([...marks]).toEqual([["wo-2", undefined]]);
+    expect([...marks]).toEqual([["wo-2", { fromWindow: true }]]);
+  });
+
+  it("an answer to the submission the mark carries, on a bill whose window card is also unknown, ends only Pay's part", () => {
+    const marks = new Map<string, CardOutcomeMark>([
+      ["wo-1", { submissionId: "sub-1", fromWindow: true }],
+    ]);
+
+    noteCardOutcome(marks, "wo-1", "sub-1", false);
+
+    expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
+  });
+
+  it("an answer to a new submission ends the whole mark, the window's part included", () => {
+    const marks = new Map<string, CardOutcomeMark>([
+      ["wo-1", { submissionId: "sub-1", fromWindow: true }],
+    ]);
+
+    noteCardOutcome(marks, "wo-1", "sub-2", false);
+
+    expect(marks.has("wo-1")).toBe(false);
+  });
+
+  it("Pay's card left unknown on a bill whose window card is unknown keeps the window's part", () => {
+    const marks = new Map<string, CardOutcomeMark>([["wo-1", { fromWindow: true }]]);
+
+    noteCardOutcome(marks, "wo-1", "sub-1", true);
+
+    expect([...marks]).toEqual([["wo-1", { submissionId: "sub-1", fromWindow: true }]]);
   });
 });

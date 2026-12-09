@@ -582,6 +582,26 @@ it("a reader send with no answer from the box marks the bill: Pay and the window
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
 });
 
+it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and offers only Charge, and Charge resends the same submission", async () => {
+  const { el, posts } = await findBill([
+    refusal("server.internal", 500),
+    () => receivedCard("reader"),
+  ]);
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
+  await flush(el);
+  expect(shown.refusal?.text).toBe(t("sale.unconfirmed"));
+  expect(offered(shown)).toEqual([true, false, false]);
+  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
+});
+
 it("a reader payment the box takes for less than the bill owes closes Pay and reads the bill again in the window", async () => {
   const { el, api } = await findBill([
     () =>
@@ -1075,11 +1095,14 @@ const windowReaderTimeout = {
 
 /** S/101 found in Find a bill and charged on the reader from Pay over its window, which the
  * reader did not answer; Pay and the window are then closed. */
-async function payTimedOut(apiOver: Record<string, unknown>) {
+async function payTimedOut(
+  apiOver: Record<string, unknown>,
+  later: (() => Promise<Response> | Response)[] = [],
+) {
   const drafts = draftServer();
   drafts.bills.add("wo-52");
   const opened = await findBill(
-    [() => readerAnswer("timeout")],
+    [() => readerAnswer("timeout"), ...later],
     {},
     {
       getFindBill: vi.fn().mockResolvedValue(waiting),
@@ -1168,6 +1191,49 @@ it.each([
     expect(offered(await payFound(el, waiting))).toEqual([true, false, false]);
   },
 );
+
+it("after Pay's reader timeout on S/101 and a card from the table's Pay window the reader did not answer, a declined resend of Pay's card gives Pay every way back while S/101 still reads as unconfirmed", async () => {
+  const takeBillPayment = vi.fn().mockResolvedValue(windowReaderTimeout);
+  const { el, api, posts } = await payTimedOut(
+    {
+      previewBillPayment: vi.fn().mockResolvedValue({
+        kind: "allocated",
+        applied: "52.00",
+        tip: "0.00",
+        charged: "52.00",
+        change: null,
+      }),
+      takeBillPayment,
+    },
+    [() => readerAnswer("declined")],
+  );
+  await payAtTable(el, api);
+  await choosePayMethod(el, "card");
+  await takeBillPaymentFromDialog(el);
+  await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
+  await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false), { timeout: 5_000 });
+  await flush(el, 6);
+  await closeBillPay(el);
+  const shown = await payFound(el, waiting);
+  expect(offered(shown)).toEqual([true, false, false]);
+  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("declined"));
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
+  await flush(el);
+  expect(offered(shown)).toEqual([true, true, true]);
+  emit(shown, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: waiting });
+  await vi.waitFor(() => expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52"));
+  await flush(el);
+  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+});
 
 it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill offering only Charge on that bill", async () => {
   const reopened = {
