@@ -26,7 +26,7 @@ import { correctCustomer } from "./testing/customer-fix.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { payPart } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
-import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
+import { placeOrder, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readDeferredCloseOffer } from "./deferred-close.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
@@ -225,6 +225,118 @@ describe("GET /api/bills/:id's close facts", () => {
             where s.working_order_id = ${party.tabId}`,
       ),
     ).toEqual([{ method: "deferred", amount: 1200 }]);
+  });
+});
+
+describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invoiced", () => {
+  it("name the invoice the close would issue, and the close sent from them twice issues it once", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const billId = await t.counterOrder("open");
+    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, billId, {
+      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, billId)),
+      invoiceType: "F1",
+      recipient: RECIPIENT,
+    });
+    await inTx(t.venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({
+          invoiceDelivery: {
+            medium: "email",
+            recipient: "customer@example.com",
+            personId: t.venue.operatorId,
+          },
+        })
+        .where(eq(workingOrders.id, billId)),
+    );
+    await placeOrder(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      billId,
+      t.venue.operatorId,
+    );
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({
+      orderStatus: "placed",
+      partyId: null,
+      invoiceNumber: null,
+      close: {
+        total: "18.00",
+        invoiceType: "F1",
+        recipient: { taxId: RECIPIENT.taxId, legalName: RECIPIENT.legalName },
+        receiptLanguage: t.venue.cfg.locale,
+        invoiceDelivery: { medium: "email", recipient: "customer@example.com" },
+      },
+    });
+    const facts = read.json.close as CloseFacts;
+    const first = await closeDeferred(t, billId, facts, read.json.edit);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const again = await closeDeferred(t, billId, facts, read.json.edit);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+
+    expect(again.json).toMatchObject({
+      classification: "deferred_payment",
+      saleId: first.json.saleId,
+      invoiceNumber: first.json.invoiceNumber,
+      total: "18.00",
+    });
+    expect(
+      t.venue.db.all(
+        sql`select r.tipo_factura from verifactu_records r join sales s on s.id = r.sale_id
+            where s.working_order_id = ${billId}`,
+      ),
+    ).toEqual([{ tipo_factura: "F1" }]);
+    expect(
+      t.venue.db.all(
+        sql`select t.method, t.amount from tenders t join sales s on s.id = t.sale_id
+            where s.working_order_id = ${billId}`,
+      ),
+    ).toEqual([{ method: "deferred", amount: 1800 }]);
+  });
+
+  it("name what the invoice would issue once a deposit with its own receipt is taken off, and a close from them closes the bill", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const billId = await t.counterOrder("placed");
+    await payPart(t.venue, billId, { cash: "5.00" }, { ownReceipt: true });
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "13.00" } });
+    const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "13.00" });
+  });
+
+  it("are not read for a device whose profile may not close the bill as deferred", async () => {
+    const t = await deferredCloseVenue(store.db);
+    const billId = await t.counterOrder("placed");
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({ orderStatus: "placed", close: null });
+  });
+
+  it("are not read for an open Counter bill, which Find a bill opens on the Counter", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const billId = await t.counterOrder("open");
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({ orderStatus: "open", close: null });
   });
 });
 

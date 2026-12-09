@@ -257,7 +257,7 @@ describe("openedDeferred", () => {
 });
 
 describe("foundDeferredOffer", () => {
-  it("offers an issued bill for collection from its single read, and each condition hides it", () => {
+  it("offers a bill for collection, or a placed Counter bill, from its single read, and each condition hides it", () => {
     const close = {
       revision: 8,
       total: "120.00",
@@ -296,6 +296,9 @@ describe("foundDeferredOffer", () => {
       expectedEdit: edit,
     });
     expect(found({}, { collectionStatus: "waiting_for_payment" })).toEqual(found());
+    expect(
+      found({ edit: null }, { collectionStatus: null, orderStatus: "placed", invoiceNumber: null }),
+    ).toEqual({ bill: { workingOrderId: "wo-4", ...close }, expectedEdit: null });
     expect(found({ edit: null }, { invoiceNumber: null })).toEqual({
       bill: { workingOrderId: "wo-4", ...close },
       expectedEdit: null,
@@ -303,6 +306,10 @@ describe("foundDeferredOffer", () => {
     const hidden: [string, ReturnType<typeof foundDeferredOffer>][] = [
       ["a table bill read with no edit state", found({ edit: undefined })],
       ["not for collection", found({}, { collectionStatus: null })],
+      [
+        "a placed table bill not for collection",
+        found({}, { collectionStatus: null, orderStatus: "placed", partyId: "party-4" }),
+      ],
       ["no close facts", found({}, { close: null })],
       ["no capability", found({ capabilities: [] })],
       ["nothing owed", found({}, { stillOwed: "0.00" })],

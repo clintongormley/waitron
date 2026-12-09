@@ -107,7 +107,8 @@ export type DeferredBill = Pick<
   | "latestCustomerTaxId"
 >;
 
-/** Find a bill's offer, from the bill's single read of a bill it shows for collection. */
+/** Find a bill's offer, from the bill's single read of a bill it shows for collection or a placed
+ * Counter bill it collects. */
 export function foundDeferredOffer(input: {
   row: BillRow & { close: FoundBillClose | null };
   /** `foundBillEdit` of the read. */
@@ -118,7 +119,7 @@ export function foundDeferredOffer(input: {
 }): FoundDeferredOffer | undefined {
   const { row, edit } = input;
   if (
-    row.collectionStatus === null ||
+    (row.collectionStatus === null && (row.partyId !== null || row.orderStatus !== "placed")) ||
     row.close === null ||
     edit === undefined ||
     !input.capabilities.includes("close-deferred") ||

@@ -10,6 +10,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -94,7 +95,9 @@ const closing = (el: TillApp) =>
 
 /** Opens the bill in Find a bill's collection window and presses Defer payment there,
  * waiting until the collection window has closed and Pay's history step has gone back. */
-async function closeFromFindBill(over: Record<string, unknown> = {}, row: typeof left = left) {
+type FoundRow = Omit<typeof left, "edit"> & { edit: typeof edit | null };
+
+async function closeFromFindBill(over: Record<string, unknown> = {}, row: FoundRow = left) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -188,6 +191,42 @@ it("offers the close on a bill waiting for payment, sending it as the read gave 
     ...sent,
   });
   await vi.waitFor(() => expect(documents(el)).not.toBeNull());
+});
+
+it("offers the close on a placed Counter bill not yet invoiced that a device without the Counter collects", async () => {
+  const placedCounter = {
+    ...left,
+    ...billRow({
+      workingOrderId: "wo-9",
+      partyId: null,
+      orderStatus: "placed",
+      collectionStatus: null,
+      invoiceNumber: null,
+      saleId: undefined,
+      state: "unpaid",
+      paid: "0.00",
+      stillOwed: "120.00",
+      total: "120.00",
+    }),
+  };
+  const { el, api } = await closeFromFindBill(
+    {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        receiptLanguages: ["es", "ca"],
+        capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
+      }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+    },
+    { ...placedCounter, edit: null },
+  );
+  expect(closing(el)!.bill).toMatchObject({ total: "120.00", issued: false });
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith("wo-9", {
+    submissionId: expect.any(String),
+    ...sent,
+    expectedEdit: null,
+  });
 });
 
 it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {
