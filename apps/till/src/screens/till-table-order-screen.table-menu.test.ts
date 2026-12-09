@@ -1,4 +1,5 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { PARTY_NAME_MAX } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
@@ -315,82 +316,156 @@ describe("Table and bill actions", () => {
       expect
         .soft(height, row.getAttribute("label")!)
         .toBeLessThan(parseFloat(style.fontSize) * 1.6);
-      const value = row.shadowRoot!.querySelector(".value");
-      if (value)
-        expect
-          .soft(value.getBoundingClientRect().right, row.getAttribute("label")!)
-          .toBeLessThanOrEqual(innerWidth);
+      const value = row.shadowRoot!.querySelector(".value")?.getBoundingClientRect();
+      if (!value) continue;
+      expect.soft(value.right, row.getAttribute("label")!).toBeLessThanOrEqual(innerWidth);
+      expect
+        .soft(value.left, row.getAttribute("label")!)
+        .toBeGreaterThanOrEqual(label.getBoundingClientRect().right);
     }
   }
 
-  it("wraps a long party name and unsent line inside a phone's sheet, with the floor sheet's margins", async () => {
-    const before = [innerWidth, innerHeight] as const;
-    await page.viewport(390, 844);
-    try {
-      const long = "Bartholomew Montgomery-Fitzgerald and the whole birthday party";
-      const party: TableParty = {
-        ...switcherParty,
-        name: long,
-        unsentDrafts: [
-          {
-            billId: "wo-1",
-            billNumber: 1,
-            ownerId: "clerk",
-            ownerName: "Maximiliana Concepción de los Santos Villanueva",
-            lineCount: 3,
-            savedAt: openedAt,
-          },
-        ],
-      };
-      const el = await mountScreen({ party });
-      const sheet = partyMenu(el);
-      await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
-      const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-      expect(popup.matches(":popover-open")).toBe(true);
-      const unsent = sheet.querySelector<HTMLElement>("[data-unsent]")!;
-      expect(unsent.textContent).toContain("Maximiliana");
-      expect(sheet.querySelector("h2")!.textContent).toContain(long);
-
-      for (const each of sheet.querySelectorAll<HTMLElement>("h2, p, li, wt-menu-row")) {
-        const box = each.getBoundingClientRect();
-        expect.soft(box.left, each.outerHTML.slice(0, 60)).toBeGreaterThanOrEqual(0);
-        expect.soft(box.right, each.outerHTML.slice(0, 60)).toBeLessThanOrEqual(innerWidth);
-      }
-      expect(unsent.getBoundingClientRect().height).toBeGreaterThan(
-        parseFloat(getComputedStyle(unsent).fontSize) * 1.8,
-      );
-      for (const part of ["sheet", "rows"] as const) {
-        const scroller = actionSheetPart(popup, part);
-        expect(scroller.scrollWidth, part).toBeLessThanOrEqual(scroller.clientWidth);
-      }
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
-      expectOneLineLabels(sheet);
-
-      const { el: floorSheet } = await mountWidget<
-        HTMLElementTagNameMap["till-table-details-sheet"]
-      >("till-table-details-sheet", {
-        table: table("t4", party),
-        heading: "4",
-        actions: true,
-        primary: { label: "floor.menu_open", run: () => undefined },
-      });
-      await expect
-        .poll(() => floorSheet.shadowRoot!.querySelector('[data-action="name"]')?.checkVisibility())
-        .toBe(true);
-      expectOneLineLabels(floorSheet.shadowRoot!);
-      const floorPopup = floorSheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!;
-      const padding = (rows: HTMLElement) => {
-        const style = getComputedStyle(rows);
-        return [style.paddingInlineStart, style.paddingInlineEnd];
-      };
-      expect(padding(actionSheetPart(popup, "rows"))).toEqual(
-        padding(actionSheetPart(floorPopup.querySelector("[popover]"), "rows")),
-      );
-      expect(padding(actionSheetPart(popup, "rows"))).not.toEqual(["0px", "0px"]);
-    } finally {
-      await page.viewport(...before);
+  /** Every line of a sheet inside the viewport, and none of its scrollers scrolling sideways. */
+  function expectFits(lines: ParentNode, popup: ParentNode): void {
+    for (const each of lines.querySelectorAll<HTMLElement>("h2, p, li, wt-menu-row")) {
+      const box = each.getBoundingClientRect();
+      expect.soft(box.left, each.outerHTML.slice(0, 60)).toBeGreaterThanOrEqual(0);
+      expect.soft(box.right, each.outerHTML.slice(0, 60)).toBeLessThanOrEqual(innerWidth);
     }
-  });
+    for (const part of ["sheet", "rows"] as const) {
+      const scroller = actionSheetPart(popup, part);
+      expect.soft(scroller.scrollWidth, part).toBeLessThanOrEqual(scroller.clientWidth);
+    }
+  }
+
+  it.each([
+    ["words", "Bartholomew Montgomery-Fitzgerald and the whole birthday party"],
+    ["one word as long as a name can be", "M".repeat(PARTY_NAME_MAX)],
+  ])(
+    "wraps a long party name (%s) and unsent line inside a phone's sheet, with the floor sheet's margins",
+    async (_, long) => {
+      const before = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 844);
+      try {
+        const party: TableParty = {
+          ...switcherParty,
+          name: long,
+          unsentDrafts: [
+            {
+              billId: "wo-1",
+              billNumber: 1,
+              ownerId: "clerk",
+              ownerName: "Maximiliana Concepción de los Santos Villanueva",
+              lineCount: 3,
+              savedAt: openedAt,
+            },
+          ],
+        };
+        const el = await mountScreen({ party });
+        const sheet = partyMenu(el);
+        const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
+        const subtitle = bar.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
+        expect(subtitle.textContent).toContain(long);
+        expect(subtitle.getBoundingClientRect().height).toBeLessThan(
+          parseFloat(getComputedStyle(subtitle).fontSize) * 1.6,
+        );
+        expect(subtitle.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
+        expect(subtitle.scrollWidth).toBeGreaterThan(subtitle.clientWidth);
+        expect(getComputedStyle(subtitle).textOverflow).toBe("ellipsis");
+        await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+        const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+        expect(popup.matches(":popover-open")).toBe(true);
+        const unsent = sheet.querySelector<HTMLElement>("[data-unsent]")!;
+        expect(unsent.textContent).toContain("Maximiliana");
+        expect(sheet.querySelector("h2")!.textContent).toContain(long);
+
+        expectFits(sheet, popup);
+        expect(unsent.getBoundingClientRect().height).toBeGreaterThan(
+          parseFloat(getComputedStyle(unsent).fontSize) * 1.8,
+        );
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+        expectOneLineLabels(sheet);
+
+        const { el: floorSheet } = await mountWidget<
+          HTMLElementTagNameMap["till-table-details-sheet"]
+        >("till-table-details-sheet", {
+          table: table("t4", party),
+          heading: "4",
+          actions: true,
+          primary: { label: "floor.menu_open", run: () => undefined },
+        });
+        await expect
+          .poll(() =>
+            floorSheet.shadowRoot!.querySelector('[data-action="name"]')?.checkVisibility(),
+          )
+          .toBe(true);
+        expectOneLineLabels(floorSheet.shadowRoot!);
+        const floorPopup = floorSheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!;
+        expectFits(floorSheet.shadowRoot!, floorPopup.querySelector("[popover]")!);
+        const padding = (rows: HTMLElement) => {
+          const style = getComputedStyle(rows);
+          return [style.paddingInlineStart, style.paddingInlineEnd];
+        };
+        expect(padding(actionSheetPart(popup, "rows"))).toEqual(
+          padding(actionSheetPart(floorPopup.querySelector("[popover]"), "rows")),
+        );
+        expect(padding(actionSheetPart(popup, "rows"))).not.toEqual(["0px", "0px"]);
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
+
+  it.each([320, 390])(
+    "keeps a third of a %i px phone's Name row for a long name beside the Spanish label",
+    async (width) => {
+      const before = [innerWidth, innerHeight] as const;
+      setLocale("es");
+      await page.viewport(width, 844);
+      try {
+        const party: TableParty = { ...switcherParty, name: "M".repeat(PARTY_NAME_MAX) };
+        const expectRoom = (root: ParentNode) => {
+          const row = root.querySelector('[data-action="name"] wt-menu-row')!;
+          expect(row.getAttribute("label")).toBe("Poner nombre a los clientes");
+          const drawn = row.shadowRoot!.querySelector<HTMLElement>(".row")!;
+          const style = getComputedStyle(drawn);
+          const content =
+            drawn.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const label = row.shadowRoot!.querySelector(".label")!.getBoundingClientRect();
+          const trailing = row.shadowRoot!.querySelector(".trailing")!.getBoundingClientRect();
+          expect(trailing.width).toBeGreaterThanOrEqual(content / 3 - 1);
+          const value = row.shadowRoot!.querySelector(".value")!.getBoundingClientRect();
+          expect(label.right).toBeLessThanOrEqual(Math.min(trailing.left, value.left));
+          expect(trailing.right).toBeLessThanOrEqual(innerWidth);
+          if (width === 390) expectOneLineLabels(root);
+        };
+
+        const sheet = partyMenu(await mountScreen({ party }));
+        await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+        await expect
+          .poll(() => sheet.querySelector('[data-action="name"]')?.checkVisibility())
+          .toBe(true);
+        expectRoom(sheet);
+
+        const { el: floorSheet } = await mountWidget<
+          HTMLElementTagNameMap["till-table-details-sheet"]
+        >("till-table-details-sheet", {
+          table: table("t4", party),
+          heading: "4",
+          actions: true,
+          primary: { label: "floor.menu_open", run: () => undefined },
+        });
+        await expect
+          .poll(() =>
+            floorSheet.shadowRoot!.querySelector('[data-action="name"]')?.checkVisibility(),
+          )
+          .toBe(true);
+        expectRoom(floorSheet.shadowRoot!);
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
 
   it("measures the order edge only for a panel that needs it", async () => {
     await page.viewport(1280, 900);

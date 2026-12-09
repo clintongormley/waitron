@@ -186,6 +186,7 @@ export const floorTableMenuStyles = css`
   }
   .table-menu-header h2 {
     font-size: var(--wt-font-size-lg);
+    overflow-wrap: anywhere;
   }
   .table-menu-header p {
     color: var(--wt-color-text-muted);
