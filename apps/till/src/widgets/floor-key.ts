@@ -42,6 +42,7 @@ export class TillFloorKey extends LitElement {
 
       wt-button::part(button) {
         min-block-size: calc(var(--wt-space-6) + var(--wt-space-1));
+        font-size: var(--wt-font-size-md);
       }
 
       .button-swatch {
@@ -61,12 +62,16 @@ export class TillFloorKey extends LitElement {
         display: block;
       }
 
+      [data-sheet-heading]:first-of-type {
+        padding-block-start: var(--wt-space-2);
+      }
+
       .sheet-title {
+        margin-block-end: var(--wt-space-2);
         padding-inline: var(--wt-menu-row-padding-start);
       }
 
       .row {
-        position: relative;
         display: flex;
         align-items: center;
         gap: var(--wt-menu-row-gap);
@@ -77,17 +82,8 @@ export class TillFloorKey extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .row + .row::before {
-        content: "";
-        position: absolute;
-        inset-block-start: 0;
-        inset-inline: calc(
-            var(--wt-menu-row-padding-start) + var(--wt-space-6) + 2 * var(--wt-space-1) +
-              var(--wt-menu-row-gap)
-          )
-          0;
-        border-block-start: var(--wt-sheet-row-divider-width, var(--wt-field-line-width)) solid
-          var(--wt-color-border);
+      .row + .row {
+        border-block-start: var(--wt-sheet-row-divider-width) solid var(--wt-color-border);
       }
 
       .row small {
@@ -96,7 +92,7 @@ export class TillFloorKey extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      /* A line on every swatch, so a pale fill still reads on the sheet. The till's maps draw it
+      /* A line on every colour, so a pale fill still reads on the sheet. The till's maps draw it
          only on free and plain tables. */
       .swatch {
         position: relative;
@@ -106,6 +102,10 @@ export class TillFloorKey extends LitElement {
         margin: var(--wt-space-1);
         border: 1px solid var(--wt-color-field-line);
         border-radius: var(--wt-radius-sm);
+      }
+
+      .swatch[data-outline] {
+        border-color: transparent;
       }
 
       .swatch[data-outline="clearing"] {
@@ -174,7 +174,7 @@ export class TillFloorKey extends LitElement {
         align="end"
         @wt-step-sheet-dismiss=${this.#close}
       >
-        <h2 class="sheet-title" data-floor-key-title>${t("floor.key")}</h2>
+        <h2 class="sheet-title" slot="heading" data-floor-key-title>${t("floor.key")}</h2>
         <span data-sheet-heading>${t("floor.key_colours")}</span>
         <div data-floor-key-group="colours">${KEY_COLOURS.map((row) => this.#row(row))}</div>
         <span data-sheet-heading>${t("floor.key_borders")}</span>

@@ -791,6 +791,8 @@ What each element sends, and what its code does not show at a glance:
   `{ reason: "escape" | "backdrop" | "swipe" | "close" }`; `wt-step-sheet-back` — `{}`; both bubble and
   compose. `name-detail` is read after `heading` in the dialog's name, for a title the page draws in
   the rows.
+  `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
+  scroll. Name the sheet with `aria-label` then.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
   `title` attribute draws a browser tooltip. Set
   `nutrition` with `allergens`, `diets`, `locale` and the translated `contains` and `dietary`
@@ -805,8 +807,7 @@ What each element sends, and what its code does not show at a glance:
   closed. `wt-selecting-cancel` — `{}`, for Cancel and for an Escape not already claimed.
 
 For a till question that blocks work on the page, set `modal` on `wt-step-sheet`. Its `wt-dialog`
-handles the dimmed page and returns focus to the opener. Set `heading`, or supply visible text in
-`slot="heading"` and name the dialog with `aria-label`. Set `focus-sheet` to start focus on the sheet
+handles the dimmed page and returns focus to the opener. Set `focus-sheet` to start focus on the sheet
 itself. The screen decides whether to close on `wt-step-sheet-dismiss`. The
 [till sheet guard](../../scripts/till-sheet-implementations.test.ts) counts literal legacy names in
 application and package source. Code that builds the names or draws a copy using other names escapes

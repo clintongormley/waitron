@@ -7,7 +7,8 @@ export interface KeyRow<Fill extends FloorMapFill = FloorMapFill> {
   fill: Fill;
   label: StringKey;
   detail?: StringKey;
-  /** Drawn pulsing, and still drawn under reduced motion, which stops only its motion. */
+  /** A ring outside the swatch, pulsing. Reduced motion stops only its motion here; on the map,
+   * outside forced colours, it hides the ring. */
   pulse?: FloorMapPulse;
   kinds: readonly MapKind[];
 }
@@ -39,7 +40,13 @@ export const KEY_COLOURS: readonly KeyRow<Exclude<FloorMapFill, "plain">>[] = [
 
 export const KEY_BORDERS: readonly KeyBorder[] = [
   { outline: "waiting", fill: "calm", label: "signal.wait_warm", kinds: ["waiting"] },
-  { outline: "overdue", fill: "calm", label: "signal.wait_overdue", kinds: ["overdue"] },
+  {
+    outline: "overdue",
+    fill: "calm",
+    label: "signal.wait_overdue",
+    pulse: "overdue",
+    kinds: ["overdue"],
+  },
   {
     outline: "clearing",
     fill: "plain",

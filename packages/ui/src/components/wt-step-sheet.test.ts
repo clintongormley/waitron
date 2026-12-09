@@ -224,8 +224,12 @@ describe("opening and closing", () => {
   });
 });
 
-function dragFromHeading(el: WtStepSheet, travelX: number, travelY: number): void {
-  const heading = sheet(el).querySelector("h2")!;
+function dragFromHeading(
+  el: WtStepSheet,
+  travelX: number,
+  travelY: number,
+  heading: Element = sheet(el).querySelector("h2")!,
+): void {
   for (const type of ["pointerdown", "pointermove", "pointerup"]) {
     heading.dispatchEvent(
       new PointerEvent(type, {
@@ -251,6 +255,31 @@ it("asks to dismiss only for a downward swipe of sufficient length", async () =>
   dragFromHeading(el, 150, 70);
   expect(reasons).toEqual([]);
   dragFromHeading(el, 0, 60);
+  expect(reasons).toEqual(["swipe"]);
+});
+
+it("keeps a slotted heading above the rows as they scroll, and closes for a swipe down from it", async () => {
+  const el = (await mount(
+    `<wt-step-sheet aria-label="Key"><h2 slot="heading">Key</h2>${"<button style='height: 60px'>Row</button>".repeat(40)}</wt-step-sheet>`,
+  )) as WtStepSheet;
+  el.open = true;
+  await el.updateComplete;
+  const heading = el.querySelector("h2")!;
+  await expect.element(page.getByRole("dialog", { name: "Key", exact: true })).toBeVisible();
+  expect(page.getByRole("heading").elements()).toEqual([heading]);
+  const rows = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
+  const before = heading.getBoundingClientRect();
+  expect(before.height).toBeGreaterThan(0);
+  rows.scrollTop = rows.scrollHeight;
+  expect(rows.scrollTop).toBeGreaterThan(0);
+  const settled = heading.getBoundingClientRect();
+  expect(settled.left).toBe(before.left);
+  expect(settled.bottom).toBeLessThanOrEqual(rows.getBoundingClientRect().top);
+  const reasons: string[] = [];
+  el.addEventListener("wt-step-sheet-dismiss", (event) => {
+    reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+  });
+  dragFromHeading(el, 0, 60, heading);
   expect(reasons).toEqual(["swipe"]);
 });
 
