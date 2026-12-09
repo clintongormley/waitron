@@ -310,6 +310,33 @@ export async function resetPage(): Promise<void> {
 }
 
 /**
+ * Focuses the control inside `host`'s foot button carrying `attribute`, then turns the page to each
+ * frame in `turns` in order (a frame wider than tall draws the foot as a row), and reports whether
+ * that button held focus before the first turn and after each one.
+ */
+export async function focusThroughTurns(
+  host: HTMLElement & { updateComplete: Promise<boolean> },
+  attribute: string,
+  turns: readonly (readonly [number, number])[],
+): Promise<boolean[]> {
+  type Drawn = HTMLElement & { updateComplete: Promise<boolean> };
+  const button = () => host.shadowRoot!.querySelector<Drawn>(`wt-foot-button-bar > [${attribute}]`);
+  const held = () => host.shadowRoot!.activeElement?.hasAttribute(attribute) ?? false;
+  button()!.shadowRoot!.querySelector("button")!.focus();
+  const seen = [held()];
+  for (const [width, height] of turns) {
+    await page.viewport(width, height);
+    await expect
+      .poll(() => button()?.closest("wt-foot-button-bar")?.getAttribute("layout") ?? null)
+      .toBe(width > height ? "row" : null);
+    await host.updateComplete;
+    await button()?.updateComplete;
+    seen.push(held());
+  }
+  return seen;
+}
+
+/**
  * A `--wt-font-family` value naming Noto Sans, loaded by {@link loadPhoneFont} from the server's
  * copy of the file, for a check of what fits on a phone: the page's `system-ui` is San Francisco on
  * macOS but the much wider DejaVu Sans on CI's Linux runner, while a phone draws Roboto or San
@@ -351,6 +378,54 @@ export function textRects(node: Node): DOMRect[] {
   range.selectNodeContents(node);
   return [...range.getClientRects()].filter((rect) => rect.width > 0);
 }
+
+function ownTextNodes(root: Element): Text[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.parentElement!.closest("[slot]") === null
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_REJECT,
+  });
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  return nodes;
+}
+
+/** `root`'s own text as drawn, outside any slotted label or breakdown, trimmed. */
+export function drawnText(root: Element): string {
+  return ownTextNodes(root)
+    .map((node) => node.data)
+    .join("")
+    .trim();
+}
+
+/** A range over the first `text` drawn in `root`'s own text, outside any slotted label or
+ * breakdown, matching a no-break space for a space. */
+export function drawnRange(root: Element, text: string): Range {
+  const nodes = ownTextNodes(root);
+  const whole = nodes
+    .map((node) => node.data)
+    .join("")
+    .replaceAll("\u00a0", " ");
+  const at = (index: number): [Text, number] => {
+    for (const node of nodes) {
+      if (index <= node.length) return [node, index];
+      index -= node.length;
+    }
+    throw new Error(`no offset ${index}`);
+  };
+  const start = whole.indexOf(text);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const range = document.createRange();
+  range.setStart(...at(start));
+  range.setEnd(...at(start + text.length));
+  return range;
+}
+
+/** How many lines `range` is drawn on. */
+export const linesOf = (range: Range) =>
+  new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)))
+    .size;
 
 /** The text of each line `el` is drawn on, top to bottom, its spaces dropped. */
 export function drawnLines(el: Element): string[] {

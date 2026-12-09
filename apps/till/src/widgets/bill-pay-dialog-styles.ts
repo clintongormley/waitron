@@ -9,7 +9,7 @@ import { helpAnchorStyles } from "./help-badge.js";
 import { itemsPayStyles } from "./items-pay.js";
 import { outsideCardStyles } from "./outside-card.js";
 import { partPaidStyles } from "./part-paid.js";
-import { payNoticeStyles } from "./pay-equipment.js";
+import { payNoticeStyles, paymentSlipStyles } from "./pay-equipment.js";
 import { quietPayStyles } from "./quiet-pay.js";
 import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
@@ -260,6 +260,7 @@ export const billPayDialogStyleSheets = [
   outsideCardStyles,
   helpAnchorStyles,
   payNoticeStyles,
+  paymentSlipStyles,
   cardWaitingStyles,
   billPayDialogStyles,
   dockedPayPanelStyles,

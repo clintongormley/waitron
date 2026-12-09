@@ -826,3 +826,16 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
     expect(dropped.some(([word]) => word.test(prose(text)))).toBe(!allowed);
   });
 });
+
+it.each(
+  Object.entries(catalogues).flatMap(([locale, catalogue]) =>
+    (["paid.pay_the_rest", "split_equally.next_guest"] as const).flatMap((key) =>
+      catalogue[key] === undefined ? [] : [[key, locale, catalogue[key]] as const],
+    ),
+  ),
+)(
+  "keeps the dot of %s with its word, so a wrap puts the amount on its own line (%s)",
+  (_key, _locale, label) => {
+    expect(label).toMatch(/\S\u00a0· \{amount\}$/);
+  },
+);

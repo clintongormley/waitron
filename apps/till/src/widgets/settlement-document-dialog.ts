@@ -1,5 +1,5 @@
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WtDialog } from "@waitron/ui";
 import { deliveryWords } from "../screens/ticket-delivery.js";
@@ -7,7 +7,7 @@ import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
-import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 import { billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
@@ -16,6 +16,7 @@ import { counterItemsPaid, itemsPaid, itemsPaidStyles } from "./items-paid.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { trackDialog } from "./track-dialog.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./paid-screen.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -29,6 +30,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     ...TillTicketView.styles,
     itemsPaidStyles,
     cashChangePanelStyles,
+    paymentSlipStyles,
     css`
       :host([slot="counter-paid"]) {
         display: block;
@@ -69,6 +71,31 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
       [data-paid-cash-change] {
         margin-block-start: var(--wt-space-2);
+      }
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        till-paid-screen[data-counter-paid] > [data-paid-cash-change] {
+          margin-block-end: 0;
+          padding-block: var(--wt-space-2);
+        }
+
+        /* Tighter than on the upright Paid screens, leaving the result's column room for the first
+           owed dish. */
+        till-paid-screen[data-counter-paid] .items-paid-remaining h2 {
+          padding-block-start: var(--wt-space-1);
+        }
+
+        till-paid-screen[data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
+          min-block-size: var(--wt-tap-min);
+        }
+      }
+
+      till-paid-screen[data-counter-docked] > [data-paid-cash-change] {
+        padding-block: var(--wt-space-2);
+      }
+
+      till-paid-screen[data-counter-docked] .items-paid-remaining wt-dish-pick-row::part(row) {
+        min-block-size: var(--wt-tap-min);
       }
 
       .paid-receipt[data-delivery-failed] .receipt-status {

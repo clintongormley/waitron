@@ -1568,7 +1568,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
   it("prints the confirmed part payer's slip before the next payment", async () => {
     const payment = paymentOf({ id: "cash-part", applied: "40.00", change: "10.00" });
     const printer = equipmentItem("slips", "Slips");
-    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const { el } = await mountApp({
       takeBillPayment: vi.fn().mockResolvedValue(
         takenOf(payment, {
@@ -1591,7 +1591,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(printPaymentSlip).not.toHaveBeenCalled();
     await press(el, "[data-print-payment-slip]");
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "cash-part");
-    expect(inDialog(el, "[data-paid-slip-printed]")).not.toBeNull();
+    expect(paidScreen(el)!.shadowRoot!.querySelector("[data-payment-slip-queued]")).not.toBeNull();
     await press(el, "[data-pay-next]");
     await choosePayWay(el, "contribution");
     await type(el, "amount", "20");
@@ -7125,7 +7125,7 @@ describe("till-app: a bill payment on the card reader", () => {
       };
     };
     const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentAt(readers[1]!));
-    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const { el, finish } = await knownChargeCompleted(getFiledTicket, {
       getDeviceEquipment,
       printPaymentSlip,
@@ -7143,7 +7143,9 @@ describe("till-app: a bill payment on the card reader", () => {
       .toBeVisible();
     await expect.element(page.getByText("Card · Terraza"), { timeout: 2000 }).toBeVisible();
     await page.getByRole("button", { name: "Print payment slip" }).click({ timeout: 2000 });
-    await expect.element(page.getByText("Slip printed"), { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByText("Slip sent to the printer"), { timeout: 2000 })
+      .toBeVisible();
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "original-payment");
     expect(getFiledTicket).toHaveBeenCalledWith("wo-4");
     expect(sent()).toHaveLength(1);

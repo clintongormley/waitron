@@ -5,12 +5,14 @@ import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
+  focusThroughTurns,
   loadPhoneFont,
   mountWidget,
   pageAt,
   quantityButton,
   PHONE_FONT,
   resetPage,
+  tokenColour,
 } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -1544,6 +1546,36 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
       pay: { method: "card", addedTip: "10" },
       card: { entry: "manual", externalProvider: "other", externalRef: "000123" },
     });
+  });
+
+  it("keeps a card's tip typed on Items when Whole bill is chosen again", async () => {
+    const el = await mount({ way: "items" });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    await pick(el, "method", "card");
+    await pick(el, "line", "1");
+    await type(el, "cardTip", "10");
+    await pick(el, "way", "whole");
+    await type(el, "externalRef", "000123");
+    await click(el, "[data-pay-continue]");
+
+    expect(asked[0]).toMatchObject({
+      choice: { kind: "whole" },
+      pay: { method: "card", addedTip: "10" },
+    });
+  });
+
+  it("drops a card's tip typed on Whole bill when Items is chosen", async () => {
+    const el = await mount({ way: "whole" });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    await pick(el, "method", "card");
+    await type(el, "cardTip", "10");
+    await pick(el, "way", "items");
+    await pick(el, "line", "1");
+    await type(el, "externalRef", "000123");
+    await click(el, "[data-pay-continue]");
+
+    expect(asked[0]).toMatchObject({ choice: { kind: "items" }, pay: { method: "card" } });
+    expect(asked[0]!.pay).not.toHaveProperty("addedTip");
   });
 });
 
@@ -4205,6 +4237,26 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     },
   );
 
+  it.each([
+    ["en", "Slip sent to the printer"],
+    ["es", "Justificante enviado a la impresora"],
+  ] as const)(
+    "in %s, says only that the taken payment's slip went to the printer, in the muted colour",
+    async (locale, words) => {
+      setLocale(locale);
+      const el = await mount({
+        way: "contribution",
+        paymentSlip: { print: () => {}, state: "queued" },
+        taken: { change: null },
+      });
+      const sent = root(el).querySelector<HTMLElement>("[data-payment-slip-queued]")!;
+      expect([text(sent), getComputedStyle(sent).color]).toEqual([
+        words,
+        tokenColour(root(el), "--wt-color-text-muted"),
+      ]);
+    },
+  );
+
   it("never asks on Whole bill", async () => {
     const el = await confirming({ kind: "whole" }, "120.00");
     expect(question(el)).toBeNull();
@@ -4806,7 +4858,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
 });
 
 describe("till-bill-pay-dialog: Pay on a phone", () => {
-  const phonePay = () =>
+  const phonePay = (over: Partial<TillBillPayDialog> = {}) =>
     mount({
       quiet: true,
       handheld: true,
@@ -4818,9 +4870,68 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
       takesManualCard: true,
       invoiceChoiceOffered: true,
       equipment: equipmentWith(SECOND_READER),
+      ...over,
     });
   const box = (el: TillBillPayDialog, selector: string) =>
     root(el).querySelector(selector)!.getBoundingClientRect();
+
+  for (const [turned, from, to] of [
+    ["upright to sideways", [390, 844], [844, 390]],
+    ["sideways to upright", [844, 390], [390, 844]],
+  ] as const) {
+    for (const [button, method, over] of [
+      ["Charge", "card", {}],
+      ["Cash", "cash", {}],
+      ["Card for the other card machine", "manual", { takesReaderCard: false }],
+    ] as const) {
+      it(`keeps focus on ${button} when the phone turns ${turned} and back`, async () => {
+        await pageAt(from[0], from[1]);
+        onTestFinished(resetPage);
+        const el = await phonePay(over);
+        await showCardQuote(el, "120.00");
+        el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
+        await el.updateComplete;
+        const turns = await focusThroughTurns(el, `data-quiet-pay-${method}`, [to, from]);
+        expect(turns).toEqual([true, true, true]);
+      });
+    }
+
+    for (const [step, mark] of [
+      ["the other card machine's charge", "data-quiet-pay-record"],
+      ["It was declined", "data-quiet-pay-declined"],
+    ] as const) {
+      it(`keeps focus on ${step} when the phone turns ${turned} and back`, async () => {
+        await pageAt(from[0], from[1]);
+        onTestFinished(resetPage);
+        const el = await phonePay({ takesReaderCard: false });
+        await showCardQuote(el, "120.00");
+        await click(el, "[data-quiet-pay-manual]");
+        expect(button(el, `[${mark}]`).disabled).toBe(false);
+        const turns = await focusThroughTurns(el, mark, [to, from]);
+        expect(turns).toEqual([true, true, true]);
+      });
+    }
+  }
+
+  it("puts the other card machine's charge last on its side", async () => {
+    const order = (el: TillBillPayDialog) =>
+      [...root(el).querySelectorAll(".other-card-actions > wt-button")].map((action) =>
+        action.getAttributeNames().find((name) => name.startsWith("data-quiet-pay-"))!,
+      );
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const el = await phonePay({ takesReaderCard: false });
+    await showCardQuote(el, "120.00");
+    await click(el, "[data-quiet-pay-manual]");
+    expect(order(el)).toEqual(["data-quiet-pay-record", "data-quiet-pay-declined"]);
+    await pageAt(844, 390);
+    await expect
+      .poll(() => order(el))
+      .toEqual(["data-quiet-pay-declined", "data-quiet-pay-record"]);
+    const record = box(el, "[data-quiet-pay-record]");
+    const declined = box(el, "[data-quiet-pay-declined]");
+    expect([record.top, record.left >= declined.right]).toEqual([declined.top, true]);
+  });
 
   it.each([
     [1024, 768, 69],
@@ -4867,8 +4978,8 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
       "[data-quiet-pay-cash]",
       "[data-quiet-pay-manual]",
     ].map((selector) => box(el, selector));
-    expect([cash!.top, cash!.left >= charge!.right]).toEqual([charge!.top, true]);
-    expect([other!.left >= cash!.right, other!.top < cash!.bottom]).toEqual([true, true]);
+    expect([charge!.top, charge!.left >= cash!.right]).toEqual([cash!.top, true]);
+    expect([other!.left >= charge!.right, other!.top < cash!.bottom]).toEqual([true, true]);
     expect(text(root(el).querySelector("[data-quiet-pay-manual]"))).toBe("Other card machine");
     const view = root(el)
       .querySelector("wt-full-screen-panel")!

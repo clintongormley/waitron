@@ -53,6 +53,18 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
     );
     await expectNoA11yViolations(host);
   });
+  test("large tiles", async () => {
+    await mountThemed(
+      `<div>
+        <wt-choice-tile size="large" check-position="hidden" label="5%" hint="€3.66"></wt-choice-tile>
+        <wt-choice-tile size="large" check-position="hidden" label="10%" hint="€7.32" selected></wt-choice-tile>
+        <wt-choice-tile size="large" check-position="hidden" label="15%" hint="€10.98" disabled></wt-choice-tile>
+        <wt-choice-tile size="large" check-position="none" label="Custom amount"></wt-choice-tile>
+      </div>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
   test("medium-weight labels", async () => {
     await mountThemed(
       `<div>

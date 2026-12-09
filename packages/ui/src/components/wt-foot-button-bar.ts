@@ -34,9 +34,16 @@ export class WtFootButtonBar extends LitElement {
         flex-wrap: var(--wt-foot-actions-wrap, wrap);
       }
 
+      /* A flex host stretches its inner control to its line's height, set by that line's tallest
+         action. This rule outranks the button's own [hidden] rule, so it must skip hidden ones. */
+      :host([layout="row"]) .actions > slot::slotted(wt-button:not([hidden])) {
+        display: flex;
+      }
+
       ::slotted(wt-button) {
         --wt-tap-min: var(--wt-foot-action-height);
         --wt-action-font-size: var(--wt-foot-action-font-size);
+        text-wrap: balance;
       }
 
       ::slotted([slot="link"]) {
@@ -50,6 +57,7 @@ export class WtFootButtonBar extends LitElement {
 
   override render() {
     return html`<footer part="footer">
+      <slot name="message"></slot>
       <div class="actions"><slot></slot></div>
       <slot name="link"></slot>
     </footer>`;

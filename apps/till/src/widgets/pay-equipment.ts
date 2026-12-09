@@ -1,6 +1,8 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { DirectiveResult } from "lit/directive.js";
 import { live } from "lit/directives/live.js";
+import { ref } from "lit/directives/ref.js";
 import { baseStyles } from "@waitron/ui";
 import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -71,6 +73,12 @@ export function readerButtonLabel(reader: string, amount: string): string {
     .replace("{amount}", () => amount)
     .replace("{reader}", () => reader);
 }
+
+export const paymentSlipStyles = css`
+  .payment-slip-answer {
+    color: var(--wt-color-text-muted);
+  }
+`;
 
 export const payNoticeStyles = css`
   .pay-notice {
@@ -578,25 +586,57 @@ declare global {
 }
 
 export interface PaymentSlipAction {
-  state?: "sending" | "queued" | "failed";
+  /** `reader`: the box queued nothing because the payment's card reader is set to print its own slip. */
+  state?: "sending" | "queued" | "reader" | "failed";
   print: () => void;
 }
 
+/** For what takes the slip button's place, called in the render that removes the button: it focuses
+ * that element if the button had focus, which its removal dropped to the page. */
+function focusAfterSlip(): DirectiveResult {
+  let active: Element | null = document.activeElement;
+  let held = false;
+  for (; active !== null; active = active.shadowRoot?.activeElement ?? null)
+    held ||= active.matches("[data-print-payment-slip]");
+  // Lit sets the ref while the element is still outside the page, before the button goes.
+  return ref((el) => {
+    if (held && el instanceof HTMLElement)
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) el.focus();
+      });
+  });
+}
+
+/** What takes the slip button's place once the box answers: plain text, so it cannot print twice. */
+export function paymentSlipAnswer(state: "queued" | "reader") {
+  return html`<p
+    class="payment-slip-answer"
+    role="status"
+    tabindex="-1"
+    ?data-payment-slip-queued=${state === "queued"}
+    ?data-payment-slip-reader=${state === "reader"}
+    ${focusAfterSlip()}
+  >
+    ${t(state === "queued" ? "payment_slip.queued" : "payment_slip.reader_prints")}
+  </p>`;
+}
+
+/** While it sends, `loading` ignores presses yet keeps the button focusable, where native disabled
+ * would drop focus to the page. */
 export function paymentSlipButton(action: PaymentSlipAction | undefined) {
   if (action === undefined) return nothing;
+  if (action.state === "queued" || action.state === "reader")
+    return paymentSlipAnswer(action.state);
   return html`<wt-button
       data-print-payment-slip
       variant="secondary"
       .loading=${action.state === "sending"}
-      ?disabled=${action.state === "sending" || action.state === "queued"}
       @click=${action.print}
       >${t("payment_slip.request")}</wt-button
     >
     ${
       action.state === "failed"
         ? html`<p role="alert">${t("payment_slip.capture_failed")}</p>`
-        : action.state === "queued"
-          ? html`<p role="status">${t("payment_slip.queued")}</p>`
-          : nothing
+        : nothing
     }`;
 }

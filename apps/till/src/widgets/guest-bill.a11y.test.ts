@@ -103,14 +103,26 @@ describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (th
     }
   });
 
-  it("has no violations, and marks the guest's part with the guest's language", async () => {
+  it("has no violations, marks the guest's part with the guest's language, and each language's name with its own", async () => {
     const { el, host } = await mountWidget<TillGuestBill>("till-guest-bill", { view }, theme);
     await expectNoA11yViolations(host);
-    const guest = [...el.shadowRoot!.querySelectorAll("[lang]")].map((node) =>
-      node.getAttribute("lang"),
-    );
+    const pill = 'wt-row-actions[data-sheet="guest-language"]';
+    const guest = [...el.shadowRoot!.querySelectorAll("[lang]")]
+      .filter((node) => !node.closest(pill))
+      .map((node) => node.getAttribute("lang"));
     expect(guest.length).toBeGreaterThanOrEqual(3);
     expect(new Set(guest)).toEqual(new Set(["es-ES"]));
+    const chip = el.shadowRoot!.querySelector(pill)!;
+    expect(chip.querySelector('[slot="trigger"]')!.getAttribute("lang")).toBe("es-ES");
+    expect(
+      [...chip.querySelectorAll<HTMLElement>("[data-choice]")].map((choice) => [
+        choice.dataset.choice,
+        choice.querySelector("[lang]")?.getAttribute("lang"),
+      ]),
+    ).toEqual([
+      ["es-ES", "es-ES"],
+      ["en-GB", "en-GB"],
+    ]);
   });
 });
 
@@ -150,4 +162,60 @@ it("gives each choice in the open language menu at least the tap height, and tic
       getComputedStyle(option.querySelector("[data-row-check]")!).display !== "none",
   );
   expect(ticks.map((option) => option.dataset.choice)).toEqual(["es-ES"]);
+});
+
+describe.each(["light", "dark"] as const)("till-guest-bill's tip a11y (%s theme)", (theme) => {
+  it("has no violations on step 2 with 10% chosen, which reads as pressed", async () => {
+    const { el, host } = await mountWidget<TillGuestBill>(
+      "till-guest-bill",
+      { view: guestBillView({ ...source, total: "73.20" }), tipOffered: true },
+      theme,
+    );
+    await expectNoA11yViolations(host);
+    el.tipStep = true;
+    await el.updateComplete;
+    inner(el, '[data-guest-tip="10"]').click();
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+    const pressed = [...el.shadowRoot!.querySelectorAll("[data-guest-tip]")].map((tile) =>
+      tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
+    );
+    expect(pressed).toEqual(["false", "true", "false"]);
+  });
+});
+
+function inner(el: TillGuestBill, selector: string): HTMLButtonElement {
+  return el.shadowRoot!.querySelector(selector)!.shadowRoot!.querySelector("button")!;
+}
+
+it("gives every control on the tip's step at least 44 px tall", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillGuestBill>("till-guest-bill", {
+      view: guestBillView({ ...source, total: "73.20" }),
+      tipOffered: true,
+    });
+    const step1 = ["[data-guest-leave-tip]", "[data-guest-done]", "[data-guest-skip]"];
+    for (const selector of step1)
+      expect(inner(el, selector).getBoundingClientRect().height, selector).toBeGreaterThanOrEqual(
+        44,
+      );
+    el.tipStep = true;
+    await el.updateComplete;
+    const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      'wt-row-actions[data-sheet="guest-language"]',
+    )!;
+    await chip.updateComplete;
+    const controls = [
+      chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
+      ...["5", "10", "15"].map((percent) => inner(el, `[data-guest-tip="${percent}"]`)),
+      inner(el, "[data-guest-tip-done]"),
+      inner(el, "[data-guest-tip-back]"),
+    ];
+    expect(controls).toHaveLength(6);
+    for (const control of controls)
+      expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

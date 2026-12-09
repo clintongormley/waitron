@@ -27,8 +27,7 @@ import {
 } from "./payment-taken.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { SidewaysFoot } from "./sideways-foot.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
 import {
   quietPay,
@@ -62,9 +61,11 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { lastOtherCardMachine } from "../state/local-storage.js";
 import type { GuestBillView } from "../state/guest-bill.js";
-import { guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
+import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
+import { guestTipShown } from "../state/guest-tip.js";
+import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
-import { payInput, type PayAmountName } from "./bill-pay-input.js";
+import { payInput, payRadio, paySimulationFields, type PayAmountName } from "./bill-pay-input.js";
 import { payHeading, payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
 import {
@@ -288,7 +289,7 @@ export class TillBillPayDialog extends LitElement {
   readonly #takeOff = new BookingTakeOff(this);
   readonly #editedAmounts = new Set<Field>();
   @state() private selectedAmount: PayAmountName | null = null;
-  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
+  readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
   readonly #cashFit = new CashFit(this, this.#compactKeys);
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
@@ -300,7 +301,7 @@ export class TillBillPayDialog extends LitElement {
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
-  @state() private guestPick: string | null = null;
+  @state() private guest = GUEST_START;
   @state() private quietEntry = false;
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
@@ -344,8 +345,9 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
-    if (reason === "escape" && this.scanning === "qr") {
-      this.#backFromChild("qr");
+    const step = this.scanning === "qr" ? "qr" : this.guest.tip ? "guest-tip" : null;
+    if (reason === "escape" && step) {
+      this.#backFromChild(step);
       return false;
     }
     if (
@@ -413,6 +415,7 @@ export class TillBillPayDialog extends LitElement {
       this.#keyed(value.method),
       this.sumUpConnected,
       this.cardReader === "simulator",
+      this.quiet && this.#tipsOnCard,
     );
   }
 
@@ -467,6 +470,18 @@ export class TillBillPayDialog extends LitElement {
       );
   }
 
+  #dropTip(): void {
+    this.cardTip = "";
+    this.quietTip = false;
+    this.#changedDraft();
+  }
+
+  /** Returning to Whole bill keeps a tip, as browser Back from Items does; leaving it drops one. */
+  #chooseWay(way: PayWay): void {
+    if (way !== this.chosenWay && way !== "whole") [this.cardTip, this.quietTip] = ["", false];
+    this.chosenWay = way;
+  }
+
   #changedDraft(): void {
     this.#retireSecondCard();
     this.#entry?.changed();
@@ -488,7 +503,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guestPick = null;
+    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
+    if (this.guest.tip && !guestTipShown(this.guestBill, this.#tipByCard)) this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -800,6 +816,14 @@ export class TillBillPayDialog extends LitElement {
     return this.takesManualCard || (!this.handheld && this.cardReader === "none");
   }
 
+  get #readerCard(): boolean {
+    return this.handheld ? this.takesReaderCard : this.cardReader !== "none";
+  }
+
+  get #tipsOnCard(): boolean {
+    return this.tipsEnabled && (this.#readerCard || this.#canKeyCard);
+  }
+
   #methods(): Method[] {
     return [
       ...(this.takesReaderCard ? (["card"] as const) : []),
@@ -1043,7 +1067,7 @@ export class TillBillPayDialog extends LitElement {
   #quoteRequest(): TablePayQuoteRequest | null {
     if (this.amountStep === "amount") return null;
     const standalone = this.#beforeManual !== undefined;
-    const reader = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
+    const reader = this.#readerCard;
     const manualTip = this.#canKeyCard && this.tipsEnabled && typedAmount(this.cardTip) !== null;
     const itemsWithoutReader = this.#itemsOnScreen && !reader && !standalone && !manualTip;
     const manual =
@@ -1165,7 +1189,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : payHeading(this)}
-      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guestPick)) : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guest)) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -1183,9 +1207,25 @@ export class TillBillPayDialog extends LitElement {
     </wt-dialog>`;
   }
 
+  get #tipByCard(): boolean {
+    // The box refuses a hand-keyed card from a device whose profile does not take one.
+    return this.tipsEnabled && (this.#readerCard || this.takesManualCard);
+  }
+
   #guestBill(view: GuestBillView): TemplateResult {
-    const pick = (code: string) => (this.guestPick = code);
-    return guestBillPanel(view, this.guestPick, pick, () => this.#emit("bill-pay-guest-done"));
+    return guestBillPanel(view, this.guest, this.#tipByCard, {
+      history: this.payHistory,
+      change: (guest) => (this.guest = guest),
+      back: () => this.#backFromChild("guest-tip"),
+      done: (tip) => {
+        this.#retireGuestTip();
+        if (tip !== null) {
+          this.cardTip = tip;
+          this.#changedDraft();
+        }
+        this.#emit("bill-pay-guest-done");
+      },
+    });
   }
 
   #quietPay(): TemplateResult {
@@ -1226,14 +1266,8 @@ export class TillBillPayDialog extends LitElement {
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
     const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
-    const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
-    const acceptsTip = card || this.#canKeyCard;
-    const tip =
-      this.tipsEnabled && acceptsTip
-        ? shownCard && compareDecimal(decimal(shownCard.tip), decimal("0")) > 0
-          ? shownCard.tip
-          : typedMoney(this.cardTip)
-        : null;
+    const card = this.#readerCard;
+    const tip = shownCardTip(this.#tipsOnCard, shownCard?.tip, this.cardTip);
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
     const amount =
@@ -1317,7 +1351,7 @@ export class TillBillPayDialog extends LitElement {
       amount: emptyItems ? this.#money("0.00") : reviewItems ? amount || undefined : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        showTip: this.tipsEnabled && acceptsTip && (base !== null || items),
+        showTip: this.#tipsOnCard && (base !== null || items),
         amount: base === null ? "" : this.#money(base),
         wording: partItems
           ? "bill_pay.items_breakdown"
@@ -1332,11 +1366,7 @@ export class TillBillPayDialog extends LitElement {
           if (!removeItemsTip) {
             this.quietTip = !this.quietTip;
             if (this.quietTip) this.selectedAmount = "cardTip";
-          } else {
-            this.cardTip = "";
-            this.quietTip = false;
-            this.#changedDraft();
-          }
+          } else this.#dropTip();
         },
         remove: removeItemsTip,
       }),
@@ -1373,7 +1403,7 @@ export class TillBillPayDialog extends LitElement {
                   else this.openPartPayment(way);
                   return;
                 }
-                this.chosenWay = way;
+                this.#chooseWay(way);
                 this.itemsReview = false;
                 if (way === "items" && this.#itemsOnScreen) void this.#focusButton("wt-top-bar");
                 this.ownReceipt = null;
@@ -1444,12 +1474,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #openAmount(): void {
-    this.chosenWay = "contribution";
+    this.#chooseWay("contribution");
     this.typedAmountValue = "";
     this.ownReceipt = false;
     this.amountStep = "amount";
     this.quietTip = false;
-    this.cardTip = "";
     this.payHistory?.enterPayChild("amount");
     this.#entry?.commit((this.#entryBaseline = this.#draft()));
     this.#changedDraft();
@@ -1522,7 +1551,7 @@ export class TillBillPayDialog extends LitElement {
   #startSplit(guests: number): void {
     this.#run.regroup(guests);
     this.people = String(guests - this.#run.paidCount);
-    this.chosenWay = "share";
+    this.#chooseWay("share");
     this.splitShown = null;
     this.shareWays = false;
     this.ownReceipt = null;
@@ -1706,7 +1735,13 @@ export class TillBillPayDialog extends LitElement {
     this.payHistory?.retirePayChild(phase, next);
   }
 
+  #retireGuestTip(): void {
+    this.leavePayChild("guest-tip");
+    this.payHistory?.retirePayChild("guest-tip");
+  }
+
   leavePayChild(phase: PayChild): void {
+    if (phase === "guest-tip") return void (this.guest = { ...this.guest, tip: false });
     if (phase === "paid") {
       this.#takeNext({ traversed: true });
       return;
@@ -1977,23 +2012,12 @@ export class TillBillPayDialog extends LitElement {
     disabled = false,
     describedBy?: string,
   ): TemplateResult {
-    return html`<label class="option">
-      <input
-        type="radio"
-        name=${name}
-        .value=${value}
-        .checked=${checked}
-        ?disabled=${disabled}
-        aria-describedby=${describedBy ?? nothing}
-        @change=${(event: Event) => {
-          event.stopPropagation();
-          if (!this.isConnected || !this.#active || this.busy) return;
-          pick();
-          this.#changedDraft();
-        }}
-      />
-      <span>${label}</span>
-    </label>`;
+    const picked = () => {
+      if (!this.isConnected || !this.#active || this.busy) return;
+      pick();
+      this.#changedDraft();
+    };
+    return payRadio({ name, value, label, checked, disabled, describedBy, pick: picked });
   }
 
   #enter(selector: string, event?: KeyboardEvent): void {
@@ -2076,7 +2100,7 @@ export class TillBillPayDialog extends LitElement {
               () => {
                 if (way !== this.chosenWay) this.#run.end();
                 if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
-                this.chosenWay = way;
+                this.#chooseWay(way);
               },
               (way === "whole" && this.balance === null) ||
                 (way === "items" && this.itemsBarred !== null),
@@ -2245,20 +2269,10 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietTipEditor(errors: ReadonlyMap<Field, string>): TemplateResult {
-    return html`${this.#cardTipField(errors)}
-      <wt-button
-        size="sm"
-        variant="secondary"
-        data-clear-card-tip
-        .disabled=${this.busy || this.cardTip === ""}
-        @click=${() => {
-          this.cardTip = "";
-          this.quietTip = false;
-          this.#changedDraft();
-          this.renderRoot.querySelector<HTMLElement>("[data-quiet-pay-tip]")?.focus();
-        }}
-        >${t("bill_pay.remove_tip")}</wt-button
-      >`;
+    return payTipEditor(this.#cardTipField(errors), this.busy || this.cardTip === "", () => {
+      this.#dropTip();
+      this.renderRoot.querySelector<HTMLElement>("[data-quiet-pay-tip]")?.focus();
+    });
   }
 
   #cardTipField(errors: ReadonlyMap<Field, string>): TemplateResult {
@@ -2267,10 +2281,7 @@ export class TillBillPayDialog extends LitElement {
       t("bill_pay.card_tip"),
       this.cardTip,
       (value) => (this.cardTip = value),
-      {
-        error: errors.get("cardTip"),
-        submit: "[data-pay-continue]",
-      },
+      { error: errors.get("cardTip"), submit: "[data-pay-continue]" },
     );
   }
 
@@ -2386,21 +2397,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #simulationFields(): TemplateResult {
-    return html`<fieldset class="choice" data-pay-simulation ?disabled=${this.busy}>
-      <legend>${t("card.simulation_result")}</legend>
-      <p class="muted">${t("card.simulation_help")}</p>
-      <div class="options">
-        ${(["captured", "declined", "attempting"] as const).map((outcome) =>
-          this.#radio(
-            "simulation",
-            outcome,
-            t(`card.simulation_${outcome}`),
-            this.simulationOutcome === outcome,
-            () => (this.simulationOutcome = outcome),
-          ),
-        )}
-      </div>
-    </fieldset>`;
+    return paySimulationFields(this.busy, (outcome, label) =>
+      this.#radio("simulation", outcome, label, this.simulationOutcome === outcome, () => {
+        this.simulationOutcome = outcome;
+      }),
+    );
   }
 
   async #take(

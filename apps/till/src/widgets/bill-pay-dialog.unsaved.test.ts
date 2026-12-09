@@ -8,6 +8,7 @@ import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import type { GuestBillView } from "../state/guest-bill.js";
 
 class BillPayLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -584,4 +585,58 @@ it("browser Back from Cash under an open confirmation goes back to the confirmat
 
   expect(await form.requestPayChildBack("cash", () => void left++)).toBe("kept");
   expect([left, app.edits]).toEqual([0, 1]);
+});
+
+it.each([
+  ["on a phone", true],
+  ["on a till that takes cash", false],
+])("counts the tip the guest leaves on their bill as unsaved %s", async (_name, handheld) => {
+  const { form } = await mount({ handheld, quiet: true });
+  form.takesManualCard = true;
+  const guestBill: GuestBillView = {
+    venueName: "Casa Delgado",
+    table: "4",
+    shownAt: "2026-11-26T20:58:00.000Z",
+    languages: ["en-GB"],
+    language: "en-GB",
+    rows: [],
+    billDiscounts: [],
+    total: "30.00",
+    failed: false,
+  };
+  form.tipsEnabled = true;
+  form.guestBill = guestBill;
+  await form.updateComplete;
+  const guest = form.shadowRoot!.querySelector("till-guest-bill")!;
+  const tap = async (selector: string) => {
+    await guest.updateComplete;
+    guest
+      .shadowRoot!.querySelector(selector)!
+      .shadowRoot!.querySelector<HTMLElement>("button")!
+      .click();
+    await form.updateComplete;
+  };
+  expect(unload()).toBe(false);
+
+  await tap("[data-guest-leave-tip]");
+  await tap('[data-guest-tip="10"]');
+  await tap("[data-guest-tip-done]");
+
+  expect(unload()).toBe(true);
+});
+
+it("on the full Pay, a card tip left hidden when cash is chosen again is not unsaved", async () => {
+  const { form } = await mount();
+  form.tipsEnabled = true;
+  await form.updateComplete;
+  click(form, "input[name=method][value=card]");
+  await form.updateComplete;
+  await fill(form, "cardTip", "2.00");
+  expect(unload()).toBe(true);
+
+  click(form, "input[name=method][value=cash]");
+  await form.updateComplete;
+
+  expect(form.shadowRoot!.querySelector("[name=cardTip]")).toBeNull();
+  expect(unload()).toBe(false);
 });

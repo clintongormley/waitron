@@ -30,6 +30,7 @@ export function comparablePayment(
   keyed: boolean,
   sumUpConnected: boolean,
   simulator: boolean,
+  tipBesideCash: boolean,
 ): string {
   const choice =
     value.way === "whole"
@@ -43,7 +44,11 @@ export function comparablePayment(
             : { invalid: value.people };
   const pay =
     value.method === "cash"
-      ? { tendered: amountKey(value.tendered) }
+      ? {
+          tendered: amountKey(value.tendered),
+          // Pay's own Charge and Cash buttons show the card tip whichever method Pay holds.
+          tip: tipBesideCash ? amountKey(value.cardTip) : null,
+        }
       : {
           tip: tipsEnabled ? amountKey(value.cardTip) : null,
           card: keyed

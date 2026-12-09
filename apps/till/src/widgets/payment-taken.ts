@@ -35,6 +35,16 @@ export interface PayTaken {
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 
+/** "€30.00 by card on Garden Terrace Reader 2". The reader's name is one inline box: it moves to the
+ * next line whole where it fits, and one too wide for a line wraps between its words inside the
+ * box, never between its last two. The box styles itself, as it is drawn in several hosts. */
+export function takenOnReaderText(amount: string, reader: string): TemplateResult {
+  const [before, after] = fill(t("bill_pay.taken_on_reader"), { amount }).split("{reader}");
+  return html`${before}<span style="display: inline-block; max-inline-size: 100%"
+      >${reader.replace(/ (?=\S+$)/, "\u00a0")}</span
+    >${after}`;
+}
+
 export function nextPaymentActions(next: {
   body: TemplateResult | typeof nothing;
   label: string | TemplateResult;
@@ -84,9 +94,7 @@ export function paymentTaken(
       taken.reader === undefined || taken.charged === undefined
         ? nothing
         : html`<p data-pay-taken-reader>
-            ${t("bill_pay.taken_on_reader")
-              .replace("{amount}", () => money(taken.charged!))
-              .replace("{reader}", () => taken.reader!)}
+            ${takenOnReaderText(money(taken.charged!), taken.reader!)}
           </p>`
     }
     ${slip}

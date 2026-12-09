@@ -552,16 +552,29 @@ button. `wt-amount-block` takes the formatted amount in its default slot, a `lab
 `breakdown`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
-sets them side by side and wraps one that does not fit unless `--wt-foot-actions-wrap` is `nowrap`.
-A ghost button in the `link` slot goes below the main actions. Set `--wt-foot-padding-bottom` when
-the surrounding screen supplies its own bottom inset. Use the `footer` part to remove the top border
-when the buttons share the sheet's surface; a rule on that part that puts the link in a column
-beside the actions assumes the foot holds only the actions and the link.
+sets them side by side, makes every visible button on a line as tall as the line, and wraps one
+that does not fit unless `--wt-foot-actions-wrap` is `nowrap`. Each button's words are balanced
+across the lines they take (`text-wrap: balance`).
+A ghost button in the `link` slot goes below the main actions. A line in the `message` slot, such
+as `formMessage(message, "message")`, goes above them as its own row of the `footer` part's grid,
+outside the actions' row. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its
+own bottom inset. Use the `footer` part to remove the top border when the buttons share the sheet's
+surface; a rule on that part that puts the link in a column beside the actions assumes the foot
+holds only the actions and the link.
+
+On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
+`SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query, and orders
+the buttons with `mainLast(sideways, main, ...others)` from the same file. Give `SidewaysFoot` the
+start of the foot buttons' `data-` attribute; it follows only a `wt-button` placed directly in a
+`wt-foot-button-bar` in the screen's own shadow tree. If such a button carrying that attribute held
+focus when an update began, and, once the new button with the same attribute name has drawn, nothing
+in the screen's own shadow tree holds focus, it focuses that new button. Focus on the screen's
+slotted content, or elsewhere on the page, counts as nothing held.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
-it. An enabled immediate tile in the default size starts with room for its label and the widest
+it. An enabled immediate tile in the default or large size starts with room for its label and the widest
 unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow
 tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
 carries `aria-expanded`, and the tile passes it to its button. A tile whose label is a sign, such
@@ -574,6 +587,13 @@ and ignores taps, Enter and Space, including a tap or key press begun while busy
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
 `aria-pressed` button in the caller's own root, so the caller keeps its field name, error id,
 disabled state and focus. A pill another choice switched on is `derived`, with an optional `hint`.
+
+`choiceChip` and `choiceChipStyles` (`packages/ui/src/components/choice-chip.ts`): the host adopts
+`choiceChipStyles`. The chip lists its `choices` in a menu, or in a bottom sheet with `sheet`, and
+calls `choose` with the picked key. `chipText` replaces the chosen choice's label on the trigger. A
+choice's optional `lang` marks its label with that language, and the trigger's text while it is
+chosen and no `chipText` is set; a choice without one inherits the language around it. The
+trigger's spoken name is `label`, not its text.
 
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`CashFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
@@ -707,7 +727,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-form-error-summary`: retiring: a form no longer shows a summary; Waitron Cloud's portal still
   uses the published component, so keep the export until that consumer and the pages listed in
   `docs/backlog/dashboard.md` are gone.
-- `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`. The
+- `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`;
+  `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
   ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".

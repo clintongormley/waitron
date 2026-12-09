@@ -464,11 +464,21 @@ describe("receipt labels", () => {
     );
   });
 
-  it("uses the Valencian heading on the guest's bill and the other Catalan words", () => {
+  it("uses the Valencian heading and retry on the guest's bill and the other Catalan words", () => {
     expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.guestBillLabels?.["ca-ES"],
       heading: "Ací té el seu compte",
+      failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
     });
+  });
+
+  it("words a failed read of the guest's bill as the house does, addressing the guest formally", () => {
+    const failed = (locale: string) => SPAIN.guestBillLabels?.[locale]?.failed;
+    expect(failed("en-GB")).toBe("Request unsuccessful, please try again.");
+    expect(failed("es-ES")).toBe("No se pudo completar la solicitud. Inténtelo de nuevo.");
+    expect(failed("ca-ES")).toBe("No s’ha pogut completar la sol·licitud. Torni-ho a provar.");
+    expect(failed("gl-ES")).toBe("Non se puido completar a solicitude. Ténteo de novo.");
+    expect(failed("eu-ES")).toBe("Ezin izan da osatu. Saiatu berriro.");
   });
 
   it.each([...SPAIN.invoiceLocales, "en-GB"])(
@@ -481,6 +491,7 @@ describe("receipt labels", () => {
         expect(labels?.[key].trim(), key).not.toBe("");
       }
       expect(labels?.table).toContain("{table}");
+      expect(labels?.tipOnBill).toContain("{amount}");
     },
   );
 

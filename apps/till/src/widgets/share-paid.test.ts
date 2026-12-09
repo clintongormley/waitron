@@ -288,11 +288,26 @@ describe("sharePaidScreen", () => {
     const screen = shown({}, { refusal: html`Not allowed here.` });
     await screen.updateComplete;
 
-    const message = screen.querySelector('[slot="message"]')!;
-    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
-    expect(message.querySelector('.form-message[role="alert"]')?.textContent).toBe(
-      "Not allowed here.",
+    const message = screen.shadowRoot!.querySelector('.form-message[role="alert"]')!;
+    expect(message.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.textContent).toBe("Not allowed here.");
+  });
+
+  it("with a refusal and a slip that could not print, says both on the one refusal line, the slip last", async () => {
+    const screen = shown(
+      {},
+      { refusal: html`Not allowed here.`, slip: { print: () => {}, state: "failed" } },
     );
+    await screen.updateComplete;
+
+    const alerts = [
+      ...screen.shadowRoot!.querySelectorAll('[role="alert"]'),
+      ...screen.querySelectorAll('[role="alert"]'),
+    ];
+    expect(alerts.map((alert) => alert.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      "Not allowed here. The payment slip could not print.",
+    ]);
+    expect(alerts[0]!.classList.contains("form-message")).toBe(true);
   });
 
   it("keeps Paid's next and back to itself, and acts on each once", async () => {
@@ -381,6 +396,21 @@ describe("sharePaidScreen", () => {
     expect(getComputedStyle(change.shadowRoot!.querySelector("button")!).color).toBe(
       tokenColour(shadow, "--wt-color-primary-text"),
     );
+  });
+
+  it("draws Change the number of guests as a text link, underlined at normal weight and a tap tall", async () => {
+    const shadow = styled();
+    const change = shadow.querySelector<WtButton>("[data-paid-change-count]")!;
+    await change.updateComplete;
+    const button = change.shadowRoot!.querySelector("button")!;
+    const style = getComputedStyle(button);
+    const tapMin = parseFloat(getComputedStyle(change).getPropertyValue("--wt-tap-min"));
+    expect({
+      variant: change.getAttribute("variant"),
+      underline: style.textDecorationLine,
+      weight: style.fontWeight,
+      tall: button.getBoundingClientRect().height >= tapMin,
+    }).toEqual({ variant: "link", underline: "underline", weight: "400", tall: true });
   });
 
   it.each([

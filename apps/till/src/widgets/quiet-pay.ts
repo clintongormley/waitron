@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
+import { mainLast } from "./sideways-foot.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { helpBadge } from "./help-badge.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
@@ -303,32 +304,32 @@ export function quietTenderActions(
             manual.primary ? "tender.card" : "bill_pay.method_other_terminal",
           )}</wt-button
         >`;
+  const main = html`${
+    card === undefined
+      ? nothing
+      : html`<wt-button
+          data-quiet-pay-card
+          variant="primary"
+          .loading=${busy}
+          .disabled=${busy || card.disabled === true}
+          @click=${card.run}
+          >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
+        >`
+  }${manual?.primary ? manualButton : nothing}`;
+  const cashButton =
+    cash === undefined
+      ? nothing
+      : html`<wt-button
+          data-quiet-pay-cash
+          variant=${cash.primary ? "primary" : "secondary"}
+          .disabled=${busy || cash.disabled === true}
+          @click=${cash.run}
+          >${t("tender.cash")}</wt-button
+        >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
-    >${
-      card === undefined
-        ? nothing
-        : html`<wt-button
-            data-quiet-pay-card
-            variant="primary"
-            .loading=${busy}
-            .disabled=${busy || card.disabled === true}
-            @click=${card.run}
-            >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
-          >`
-    }
-    ${manual?.primary ? manualButton : nothing}
-    ${
-      cash === undefined
-        ? nothing
-        : html`<wt-button
-            data-quiet-pay-cash
-            variant=${cash.primary ? "primary" : "secondary"}
-            .disabled=${busy || cash.disabled === true}
-            @click=${cash.run}
-            >${t("tender.cash")}</wt-button
-          >`
-    }
-    ${manual?.primary ? nothing : manualButton}</wt-foot-button-bar
+    >${mainLast(row, main, cashButton)}${
+      manual?.primary ? nothing : manualButton
+    }</wt-foot-button-bar
   >`;
 }
 

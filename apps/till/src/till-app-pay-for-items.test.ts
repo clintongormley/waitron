@@ -719,7 +719,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
 
   it("the new bill's receipt offers the payment slip on the new bill", async () => {
     let paidAlready = false;
-    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const { el } = await mountApp({
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
@@ -2139,7 +2139,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const getBillBalance = vi.fn(async (billId: string) =>
       billId === "wo-9" ? pendingOn9 : billId === "wo-5" ? source : balanceOf({ status: "placed" }),
     );
-    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("30.00"));
     if (view === "unreadable") getFiledTicket.mockRejectedValueOnce({ code: "network" });
     const equipment = equipmentWith(SECOND_READER);
@@ -3060,7 +3060,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
 
     it("at the Counter Print payment slip names the bill that received the payment", async () => {
-      const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+      const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
       const el = await retrieved({
         getDeviceEquipment: vi.fn().mockResolvedValue({
           roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],

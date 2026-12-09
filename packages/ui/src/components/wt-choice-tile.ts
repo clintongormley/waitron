@@ -78,6 +78,19 @@ export class WtChoiceTile extends LitElement {
         font-size: var(--wt-menu-row-label-size);
       }
 
+      :host([size="large"]) button {
+        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
+        padding-inline: calc(var(--wt-space-4) + var(--wt-space-1) - var(--wt-choice-border-width));
+      }
+
+      :host([size="large"]) [part="label"] {
+        font-size: var(--wt-font-size-xl);
+      }
+
+      :host([size="large"]) [part="hint"] {
+        font-size: var(--wt-font-size-lg);
+      }
+
       .words {
         display: contents;
       }
@@ -227,8 +240,9 @@ export class WtChoiceTile extends LitElement {
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
   /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
    * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
-   * it has no room there, under the label. */
-  @property({ reflect: true }) size: "default" | "row" = "default";
+   * it has no room there, under the label. `large` is a 64px tile with an `xl` label and an `lg`
+   * hint at its end. */
+  @property({ reflect: true }) size: "default" | "row" | "large" = "default";
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */
   @property({ attribute: "label-weight", reflect: true }) labelWeight: "bold" | "medium" = "bold";

@@ -1,5 +1,4 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formMessage, formMessageStyles } from "@waitron/ui";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, equalShare, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
@@ -128,6 +127,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     })}
     .backToTable=${fill(t("paid.back_to"), { place: paid.place })}
     .slip=${paid.slip}
+    .refusal=${paid.refusal}
     @paid-next=${(event: Event) => {
       event.stopPropagation();
       paid.next();
@@ -141,17 +141,15 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     <div class="share-paid">
       <div class="share-paid-notices">${paid.notices}</div>
       ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
-      <wt-button variant="ghost" data-paid-change-count @click=${paid.changeCount}
+      <wt-button variant="link" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >
       ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
     </div>
-    ${paid.refusal === nothing ? nothing : html`<div slot="message">${formMessage(paid.refusal)}</div>`}
   </till-paid-screen>`;
 }
 
 export const sharePaidStyles = [
-  formMessageStyles,
   css`
     .share-paid {
       display: grid;
@@ -169,7 +167,6 @@ export const sharePaidStyles = [
 
     .share-paid [data-paid-change-count] {
       justify-self: center;
-      --wt-action-text: var(--wt-color-primary-text);
     }
   `,
 ];

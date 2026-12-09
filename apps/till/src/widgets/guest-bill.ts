@@ -1,5 +1,5 @@
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   adjustmentLabel,
@@ -24,6 +24,15 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
+import { chosenGuestTip, guestTipShown, type GuestTipPercent } from "../state/guest-tip.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { SidewaysFoot, mainLast } from "./sideways-foot.js";
+import {
+  guestTipChoices,
+  guestTipFoot,
+  guestTipHeading,
+  guestTipStyles,
+} from "./guest-tip-steps.js";
 
 @customElement("till-guest-bill")
 export class TillGuestBill extends LitElement {
@@ -31,6 +40,7 @@ export class TillGuestBill extends LitElement {
     baseStyles,
     actionChoiceStyles,
     choiceChipStyles,
+    guestTipStyles,
     css`
       :host {
         display: block;
@@ -114,8 +124,15 @@ export class TillGuestBill extends LitElement {
         inline-size: calc(var(--wt-space-6) * 3);
         block-size: var(--wt-font-size-xl);
       }
-      wt-foot-button-bar wt-button {
-        display: block;
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .total {
+          position: sticky;
+          inset-block-end: 0;
+          background: var(--wt-color-bg);
+        }
+        wt-foot-button-bar wt-button {
+          flex: 1 1 0;
+        }
       }
     `,
   ];
@@ -123,29 +140,161 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) view!: GuestBillView;
   /** The guest's language pick, held by the host so that its own words can follow it. */
   @property({ attribute: false }) picked: string | null = null;
+  /** Whether this payment can take the guest's tip. */
+  @property({ type: Boolean }) tipOffered = false;
+  /** Whether the tip's step is open, held by the host. */
+  @property({ type: Boolean }) tipStep = false;
+  @state() private tip: GuestTipPercent | null = null;
+  #shownStep?: boolean;
+  #headingFocus = false;
+  #focusedPart: Element | null = null;
+  readonly #landscape = new SidewaysFoot(this, "data-guest-");
+
+  get #tipShown(): boolean {
+    return guestTipShown(this.view, this.tipOffered);
+  }
+
+  get #onTipStep(): boolean {
+    return this.tipStep && this.#tipShown;
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.get("tipOffered") === true && !this.tipOffered) this.tip = null;
+    if (this.view.total !== null && chosenGuestTip(this.view.total, this.tip) === null)
+      this.tip = null;
+    const shown = this.#onTipStep;
+    const focused = this.shadowRoot!.activeElement;
+    // Focus follows the step to its heading, unless it sits on the language choice, which stays.
+    if (this.#shownStep !== undefined && shown !== this.#shownStep)
+      this.#headingFocus = !focused?.closest(".top");
+    // Turning the phone redraws the heading, so focus on it must follow.
+    else this.#headingFocus = focused?.id === "guest-bill-heading";
+    this.#focusedPart = focused?.matches("[data-guest-tip], wt-foot-button-bar > wt-button")
+      ? focused
+      : null;
+    this.#shownStep = shown;
+  }
+
+  override updated(): void {
+    const partLeftOut = this.#leftOut(this.#focusedPart);
+    this.#focusedPart = null;
+    if (!this.#headingFocus && !partLeftOut) return;
+    this.#headingFocus = false;
+    this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!.focus();
+  }
+
+  /**
+   * Whether a focused tile or foot button is gone with no new copy of it: a phone turn or a changed
+   * foot redraws a button that `SidewaysFoot` then refocuses, so only a part left out moves focus.
+   */
+  #leftOut(part: Element | null): boolean {
+    if (part?.isConnected !== false) return false;
+    const name = part.getAttributeNames().find((each) => each.startsWith("data-guest-"))!;
+    const value = part.getAttribute(name);
+    return ![...this.renderRoot.querySelectorAll(`[${name}]`)].some(
+      (each) => each.getAttribute(name) === value,
+    );
+  }
+
+  #step(tip: boolean): void {
+    this.dispatchEvent(new CustomEvent("guest-bill-tip-step", { detail: { tip } }));
+  }
 
   #pick(code: string): void {
     this.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code } }));
   }
 
   #done(): void {
+    this.tip = null;
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
+  }
+
+  #tipDone(amount: string): void {
+    this.dispatchEvent(
+      new CustomEvent("guest-bill-tip-done", { detail: { amount }, bubbles: true, composed: true }),
+    );
+  }
+
+  #foot(labels: ReturnType<typeof guestBillLabelsFor>, sideways: boolean) {
+    if (this.#onTipStep)
+      return guestTipFoot(
+        labels,
+        chosenGuestTip(this.view.total, this.tip),
+        (amount) => this.#tipDone(amount),
+        () => this.#step(false),
+        sideways,
+      );
+    if (!this.#tipShown)
+      return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
+        >${labels.handBack}</wt-button
+      >`;
+    const main = html`<wt-button
+      variant="primary"
+      data-guest-leave-tip
+      @click=${() => this.#step(true)}
+      >${labels.leaveTip}</wt-button
+    >`;
+    const other = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
+      >${labels.noTip}</wt-button
+    >`;
+    return mainLast(sideways, main, other);
+  }
+
+  #bill(language: string) {
+    const { view } = this;
+    // The server words every line in the venue's first receipt language, the first one offered.
+    const namesLanguage = view.languages[0] ?? view.language;
+    const labels = guestBillLabelsFor(language);
+    return html`<div lang=${language}>
+      ${repeat(
+        view.rows,
+        (row) => row.id,
+        (row) =>
+          html`<div class="row" data-guest-row>
+              <span>${row.quantity}</span
+              ><span lang=${namesLanguage} data-guest-name>${row.name}</span
+              ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
+            </div>
+            ${row.discounts.map((discount) => this.#discount(discount, language))}`,
+      )}
+      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
+      ${this.#failed(language)}
+      <div class="total" data-guest-total ?hidden=${view.failed}>
+        <span>${labels.total}</span>
+        ${
+          view.total === null
+            ? html`<wt-placeholder></wt-placeholder>`
+            : html`<span>${formatMoney(view.total, language)}</span>`
+        }
+      </div>
+    </div>`;
+  }
+
+  #failed(language: string) {
+    return this.view.failed
+      ? html`<p class="failed" role="alert" lang=${language} data-guest-failed>
+          ${guestBillLabelsFor(language).failed}
+        </p>`
+      : nothing;
   }
 
   #languageChip(language: string, heading: string) {
     const choices = this.view.languages.map((code) => ({
       key: code,
       label: languageDisplayName(code, code, true, installedContentLanguagePresentation()),
+      lang: code,
     }));
     const shown = choices.find((choice) => choice.key === language)?.label ?? "";
-    return choiceChip({
-      name: "guest-language",
-      label: fill(t("guest_bill.language_chip"), { language: shown }),
-      heading,
-      chosen: language,
-      choices,
-      choose: (code) => this.#pick(code),
-    });
+    return html`<span lang=${language}
+      >${choiceChip({
+        name: "guest-language",
+        label: `${shown}, ${heading}`,
+        heading,
+        chosen: language,
+        choices,
+        choose: (code) => this.#pick(code),
+      })}</span
+    >`;
   }
 
   #discount(discount: GuestBillDiscount, language: string) {
@@ -156,61 +305,53 @@ export class TillGuestBill extends LitElement {
     </div>`;
   }
 
+  #heading(tipStep: boolean, language: string, labels: ReturnType<typeof guestBillLabelsFor>) {
+    const { view } = this;
+    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
+    return html`<div class="heading" lang=${language} data-guest-part>
+      ${
+        tipStep
+          ? guestTipHeading(labels, view.total, language)
+          : html`<p class="venue" data-guest-venue>${view.venueName}</p>
+              <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
+              <p class="when" data-guest-when>
+                ${fill(labels.table, { table: view.table })} · ${opened}
+              </p>`
+      }
+    </div>`;
+  }
+
   override render() {
     const { view } = this;
+    const tipStep = this.#onTipStep;
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
-    // The server words every line in the venue's first receipt language, the first one offered.
-    const namesLanguage = view.languages[0] ?? view.language;
-    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
-    return html`<wt-full-screen-panel .bodyLabel=${labels.heading}>
+    const sideways = this.#landscape.matches;
+    // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
+    const heading = this.#heading(tipStep, language, labels);
+    return html`<wt-full-screen-panel .bodyLabel=${tipStep ? labels.tipHeading : labels.heading}>
       <header slot="header">
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
-          <wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
-            >${t("guest_bill.skip")}</wt-button
-          >
-        </div>
-        <div class="heading" lang=${language} data-guest-part>
-          <p class="venue" data-guest-venue>${view.venueName}</p>
-          <h2 id="guest-bill-heading">${labels.heading}</h2>
-          <p class="when" data-guest-when>
-            ${fill(labels.table, { table: view.table })} · ${opened}
-          </p>
-        </div>
-      </header>
-      <div lang=${language}>
-        ${repeat(
-          view.rows,
-          (row) => row.id,
-          (row) =>
-            html`<div class="row" data-guest-row>
-                <span>${row.quantity}</span
-                ><span lang=${namesLanguage} data-guest-name>${row.name}</span
-                ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
-              </div>
-              ${row.discounts.map((discount) => this.#discount(discount, language))}`,
-        )}
-        ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
-        ${
-          view.failed
-            ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
-            : nothing
-        }
-        <div class="total" data-guest-total ?hidden=${view.failed}>
-          <span>${labels.total}</span>
           ${
-            view.total === null
-              ? html`<wt-placeholder></wt-placeholder>`
-              : html`<span>${formatMoney(view.total, language)}</span>`
+            tipStep
+              ? nothing
+              : html`<wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
+                  >${t("guest_bill.skip")}</wt-button
+                >`
           }
         </div>
-      </div>
-      <wt-foot-button-bar slot="footer" lang=${language}>
-        <wt-button variant="primary" data-guest-done @click=${this.#done}
-          >${labels.handBack}</wt-button
-        >
-      </wt-foot-button-bar>
+        ${sideways ? nothing : heading}
+      </header>
+      ${sideways ? heading : nothing}
+      ${
+        tipStep
+          ? html`${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
+          : this.#bill(language)
+      }
+      <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
+        >${this.#foot(labels, sideways)}</wt-foot-button-bar
+      >
     </wt-full-screen-panel>`;
   }
 }

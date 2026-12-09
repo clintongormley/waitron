@@ -3,9 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import {
   cleanupWidgets,
+  focusThroughTurns,
   loadPhoneFont,
   mountWidget,
+  pageAt,
   PHONE_FONT,
+  resetPage,
   textRects,
 } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
@@ -1349,4 +1352,25 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     expect(cashScreen(el)).toBeNull();
     expect(root(el).querySelector("[data-presented-pay-resend]")).not.toBeNull();
   });
+});
+
+describe("till-presented-pay-dialog: turning the phone", () => {
+  for (const [turned, from, to] of [
+    ["upright to sideways", [390, 844], [844, 390]],
+    ["sideways to upright", [844, 390], [390, 844]],
+  ] as const) {
+    for (const [button, method, capabilities] of [
+      ["Charge", "card", undefined],
+      ["Cash", "cash", undefined],
+      ["Card for the other card machine", "manual", ["hand-keyed-card-payment"]],
+    ] as const) {
+      it(`keeps focus on ${button} when the phone turns ${turned} and back`, async () => {
+        await pageAt(from[0], from[1]);
+        onTestFinished(resetPage);
+        const el = await mount(capabilities ? { capabilities: [...capabilities] } : {});
+        const turns = await focusThroughTurns(el, `data-quiet-pay-${method}`, [to, from]);
+        expect(turns).toEqual([true, true, true]);
+      });
+    }
+  }
 });

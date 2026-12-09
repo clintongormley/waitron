@@ -177,8 +177,21 @@ export const RECEIPT_LABEL_KEYS = [
 export type ReceiptLabels = Readonly<Record<(typeof RECEIPT_LABEL_KEYS)[number], string>>;
 
 /** The fixed words of the bill a waiter turns round for the guest to read, one set per receipt
- * language. `table` holds `{table}`, the table's label. */
-export const GUEST_BILL_LABEL_KEYS = ["heading", "table", "total", "handBack", "language"] as const;
+ * language. `table` holds `{table}`, the table's label; `tipOnBill` holds `{amount}`, the bill's total. */
+export const GUEST_BILL_LABEL_KEYS = [
+  "heading",
+  "table",
+  "total",
+  "handBack",
+  "language",
+  "leaveTip",
+  "noTip",
+  "tipHeading",
+  "tipOnBill",
+  "tipDone",
+  "tipBack",
+  "failed",
+] as const;
 
 export type GuestBillLabels = Readonly<Record<(typeof GUEST_BILL_LABEL_KEYS)[number], string>>;
 

@@ -402,6 +402,58 @@ it.each([true, false])(
   },
 );
 
+it("answers that a slip was queued, and again for a slip already queued", async () => {
+  const id = await tabWith(venue, "Red wine bottle");
+  const paymentId = await readerPaymentOn(id);
+  const before = (await venue.db.select().from(printJobs)).length;
+
+  const first = await printPaymentSlip(id, paymentId);
+  const again = await printPaymentSlip(id, paymentId);
+
+  expect(first.json).toEqual({ slip: "queued" });
+  expect(again.json).toEqual({ slip: "queued" });
+  expect(await venue.db.select().from(printJobs)).toHaveLength(before + 1);
+});
+
+it("refuses, queuing nothing, when the box holds no taxpayer to head the slip", async () => {
+  const id = await tabWith(venue, "Red wine bottle");
+  const paymentId = await readerPaymentOn(id);
+  const [held] = await venue.db.select().from(taxpayer);
+  onTestFinished(async () => {
+    await withTransaction(venue.db, (tx) => tx.insert(taxpayer).values(held!));
+  });
+  await withTransaction(venue.db, (tx) => tx.delete(taxpayer));
+  const before = (await venue.db.select().from(printJobs)).length;
+
+  const printed = await printPaymentSlip(id, paymentId);
+
+  expect(printed.status, JSON.stringify(printed.json)).toBe(500);
+  expect(await venue.db.select().from(printJobs)).toHaveLength(before);
+});
+
+it("answers that the reader is set to print its own slip when that setting was switched on after the payment", async () => {
+  const [reader] = await venue.db
+    .select()
+    .from(cardReaders)
+    .where(eq(cardReaders.heldByDeviceId, venue.deviceId));
+  const id = await tabWith(venue, "Red wine bottle");
+  const paymentId = await readerPaymentOn(id, { readerId: reader!.id });
+  await withTransaction(venue.db, (tx) =>
+    tx
+      .update(cardReaders)
+      .set({ printsOwnSlipAutomatically: true })
+      .where(eq(cardReaders.id, reader!.id)),
+  );
+  const before = (await venue.db.select().from(printJobs)).length;
+
+  const printed = await printPaymentSlip(id, paymentId);
+
+  expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+  expect(printed.json).toEqual({ slip: "reader" });
+  expect(await venue.db.select().from(printJobs)).toHaveLength(before);
+  expect(await venue.db.select().from(printJobs).where(eq(printJobs.id, paymentId))).toEqual([]);
+});
+
 describe("a payment after the ticket was issued", () => {
   const labels = receiptLabelsFor("es-ES");
 

@@ -25,6 +25,7 @@ export type PayChild =
   | "items-review"
   | "amount"
   | "amount-review"
+  | "guest-tip"
   | "cash"
   | "other-card"
   | "confirm"
@@ -49,6 +50,7 @@ export function isPayChild(phase: string | null | undefined): phase is PayChildS
     phase === "items-review" ||
     phase === "amount" ||
     phase === "amount-review" ||
+    phase === "guest-tip" ||
     phase === "cash" ||
     phase === "other-card" ||
     phase === "confirm" ||
