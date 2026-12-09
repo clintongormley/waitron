@@ -810,17 +810,6 @@ PR writes a `Design rule change:` line.
   Today the only Finish table is in the sheet behind the table's name. Removing "Basket is empty"
   under sent dishes is A1975's.
 
-## A1982. A refresh keeps the person signed in
-
-The owner, 9 December 2026: "if i refresh the page on an Order screen, it makes me login again".
-The till keeps a sign-in only in the open page, so any reload brings back the PIN screen (stated as
-a fact under `docs/developers/conventions-ui.md`'s "An open page notices a box update from one
-response header"; no recorded decision found behind it). A refresh of the same page keeps the person
-signed in and on the same screen, table and bill. Closing the tab or the app still signs them out,
-and the idle sign-out (`apps/till/src/session-activity.ts`), where the device has one, still
-applies. The Reload bar's wait for unanswered requests is unchanged. A1978 (the installed app
-reopening on the PIN screen) is separate.
-
 ## A1983. A buzz means the press was taken, and no tap is lost
 
 The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.
