@@ -121,6 +121,8 @@ export interface Adjusting {
   refusal: string | null;
   busy: boolean;
   replacesDiscountId?: string;
+  /** What the box said the bill had taken when last asked while the sheet was open. */
+  taken?: string;
   /** The sent row whose ⋮ opened it: drawn as the Discount sheet, whose Back reopens that ⋮. */
   sentLineId?: string;
 }

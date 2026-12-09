@@ -10,6 +10,7 @@ import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
+import { discountedRowControl } from "./basket-discount-focus.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { renderBasketDishRow } from "./basket-dish-row.js";
@@ -160,6 +161,18 @@ export class TillBasket extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>(
       `[data-cancel-dish~="${CSS.escape(lineId)}"]`,
     );
+  }
+
+  /** The Discount… drawn for the dish or the row of portions holding any of `lineIds`. */
+  compControl(lineIds: readonly string[]): HTMLElement | null {
+    const selector = lineIds.map((id) => `[data-comp-dish~="${CSS.escape(id)}"]`).join(",");
+    return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
+  }
+
+  /** Where focus goes once a discount given on any of `given` leaves no Discount… on the row
+   * holding any of `row`. */
+  discountedControl(given: readonly string[], row: readonly string[]): Promise<HTMLElement | null> {
+    return discountedRowControl(this.renderRoot, this.store, given, row);
   }
 
   #cancelling(line: OrderLine): boolean {
@@ -541,16 +554,6 @@ export class TillBasket extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #compactSavedActions(line: OrderLine, index: number, listed: TabLine, adjustable: StoredLines) {
-    return html`${this.#lineActions(line, index, listed, false, adjustable)}
-    ${line.extras?.map((extra, i) => {
-      const extraRow = this.#listedExtra(listed, extra);
-      return extraRow === undefined
-        ? nothing
-        : this.#extraActions(line, extra, `${index}-${i}`, extraRow, false, adjustable);
-    })}`;
-  }
-
   override render() {
     const store = this.store;
     const lines = store.lines;
@@ -674,7 +677,7 @@ export class TillBasket extends LitElement {
                     ),
               below:
                 adjustable !== null && listed !== undefined
-                  ? this.#compactSavedActions(line, index, listed, adjustable)
+                  ? this.#lineActions(line, index, listed, false, adjustable)
                   : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
@@ -932,7 +935,6 @@ export class TillBasket extends LitElement {
       listedExtra,
       sent,
       listing,
-      this.discounts?.discounts ?? [],
     );
   }
 

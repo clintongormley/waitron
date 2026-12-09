@@ -885,6 +885,18 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(getComputedStyle(handle(el)).display).toBe("none");
   });
 
+  it("keeps the panel's top a gap below --wt-step-sheet-panel-top, going below the anchor where above has no room under it", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet(
+      "left: 600px; top: 600px",
+      'style="--wt-step-sheet-panel-top: 500px"',
+    );
+    await expect.poll(() => el.hasAttribute("data-sheet-panel")).toBe(true);
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(100);
+    expect(box.top).toBeCloseTo(opener.bottom + 8, 0);
+  });
+
   describe("a later step on the same anchor, after the anchor moved from 600 to 450", () => {
     async function laterStep(earlier: (first: WtStepSheet, opener: HTMLElement) => void) {
       await page.viewport(1280, 900);

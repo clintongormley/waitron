@@ -10621,8 +10621,14 @@ export class TillApp extends LitElement {
       get tables() {
         return app.tables;
       },
+      get updateComplete() {
+        return app.updateComplete;
+      },
       get partyBills() {
         return app.partyBills;
+      },
+      get heldOrders() {
+        return app.heldOrders;
       },
       get api() {
         return app.api;

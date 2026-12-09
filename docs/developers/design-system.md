@@ -298,7 +298,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-menu-count-ring-width` (the ring the till's menu tiles draw round a count),
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
-`--wt-keyboard-top` (0px; only the till sets them), `--wt-form-max-width`,
+`--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it), `--wt-form-max-width`,
 `--wt-field-max-width`, `--wt-cell-name-max-width`,
 `--wt-stepper-field-width`, `--wt-stepper-button-width`,
 `--wt-slider-thumb-size` (`wt-slider`'s thumb; its marks are inset by half of it),
@@ -564,7 +564,11 @@ that is not a pill, drops the pressed state too; `check-position="hidden"` draws
 it. An enabled immediate tile in the default size starts with room for its label and the widest
 unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow
 tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
-carries `aria-expanded`, and the tile passes it to its button.
+carries `aria-expanded`, and the tile passes it to its button. A tile whose label is a sign, such
+as "…", is named with `accessible-name`, which its button speaks instead of the label and hint.
+Set `busy` on a tile waiting on its own press instead of disabling it, so the focus on it is kept:
+its button stays focusable, is announced as busy and unavailable (`aria-busy`, `aria-disabled`),
+and ignores taps, Enter and Space, including a tap or key press begun while busy and ended after.
 
 `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`): put the pills in a
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
@@ -765,7 +769,7 @@ What each element sends, and what its code does not show at a glance:
   headings. The icon row opens the names. Put review or recording wording in `nutrition-status`
   and a guest allergy tag in `pills` so they stay visible while the names are closed. Place plain
   elements directly in `pills` to get the pill styling.
-- `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface.
+- `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface. `busy` holds back taps and Enter or Space, including a press begun while busy and ended after.
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.
@@ -794,6 +798,8 @@ checks the destination, handles refusals and closes the sheet.
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the
 till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.
+Set `--wt-step-sheet-panel-top` to a window y, such as the top of the column the sheet is beside, to
+keep a `wt-step-sheet`'s wide panel's top a gap below it; the till's `orderSheetPlacement` sets it.
 Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up with a step's Back.
 Change the space under the last row on the `rows` part, not the `sheet` part. A sheet without
 `sheet-heading` takes its name from `sheet-label`, or from the trigger's `label`. To stop the sheet

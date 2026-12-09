@@ -219,19 +219,6 @@ function pairedExtras(dishes: readonly TabLine[], lines: readonly TabLine[]): Ta
   );
 }
 
-/** `extra`, on one of the identical portions `dishes`, with the extra it pairs with on each other
- * portion, as {@link rowAdjustTarget} pairs them. */
-export function extraAcross(
-  dishes: readonly TabLine[],
-  lines: readonly TabLine[],
-  extra: TabLine,
-): TabLine[] {
-  if (dishes.length === 1) return [extra];
-  const each = pairedExtras(dishes, lines);
-  const at = each.map((list) => list.findIndex(({ id }) => id === extra.id)).find((i) => i >= 0);
-  return at === undefined ? [extra] : each.map((list) => list[at]!);
-}
-
 /** The order identical portions' extras are paired in: every fact their grouping compares, so the
  * n-th extra of each portion is the same extra. */
 function extraOrder(extra: TabLine): string {

@@ -20,8 +20,7 @@ export function listedDishes(
 export const lineIdsOf = (dishes: readonly TabLine[]) =>
   dishes.length > 1 ? { lineIds: dishes.map((dish) => dish.id) } : {};
 
-/** A row of several portions is adjusted as one target over all of them; its extras have their
- * own Discount…, as a line of one's do. */
+/** A row of several portions is cancelled as one target over all of them. */
 export function dishesTarget(
   dishes: readonly TabLine[],
   listing: { lines: readonly TabLine[] },

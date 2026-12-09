@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
+import { holdPressesWhileBusy } from "../busy-press.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-icon.js";
 
@@ -48,6 +49,10 @@ export class WtChoiceTile extends LitElement {
 
       button:disabled {
         ${disabledStyles}
+      }
+
+      button[aria-busy="true"] {
+        cursor: progress;
       }
 
       :host([check-position="start"]) button {
@@ -212,9 +217,13 @@ export class WtChoiceTile extends LitElement {
   ];
 
   @property() label = "";
+  /** Spoken instead of the label, hint and detail, for a tile whose label is a sign such as "…". */
+  @property({ attribute: "accessible-name" }) accessibleName = "";
   @property() hint = "";
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
+  /** Waiting on its own press: it keeps its focus but ignores taps, Enter and Space. */
+  @property({ type: Boolean, reflect: true }) busy = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
   /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
    * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
@@ -238,6 +247,11 @@ export class WtChoiceTile extends LitElement {
    * the hint's lines within its box, never the label's size, so the observer cannot report its
    * own change as a loop. */
   readonly #labelResized = new ResizeObserver(() => this.#measureWords());
+
+  constructor() {
+    super();
+    holdPressesWhileBusy(this, () => this.busy);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -297,6 +311,9 @@ export class WtChoiceTile extends LitElement {
       ?data-hint-under=${this.hintUnder}
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
       aria-expanded=${this.ariaExpanded ?? nothing}
+      aria-label=${this.accessibleName || nothing}
+      aria-busy=${this.busy ? "true" : nothing}
+      aria-disabled=${this.busy ? "true" : nothing}
     >
       ${checkPosition === "start" ? check : nothing}
       <slot name="leading"></slot>

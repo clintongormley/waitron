@@ -1,6 +1,6 @@
-import { afterEach, expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount, textLines } from "../test-helpers.js";
+import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import { cleanup, host, loadPhoneFont, mount, PHONE_FONT, textLines } from "../test-helpers.js";
 import "../index.js";
 
 afterEach(cleanup);
@@ -88,6 +88,151 @@ test("supports native activation and disables it when asked", async () => {
   expect(pressed).toHaveBeenCalledTimes(2);
 });
 
+/** A real left-button press or release at the middle of `target`, through the browser's input. */
+async function mouse(type: "mousePressed" | "mouseReleased", target: Element): Promise<void> {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const box = target.getBoundingClientRect();
+  await cdp().send("Input.dispatchMouseEvent", {
+    type,
+    x: frame.left + (box.left + box.width / 2) * scale,
+    y: frame.top + (box.top + box.height / 2) * scale,
+    button: "left",
+    clickCount: 1,
+  });
+}
+
+describe("a busy tile", () => {
+  async function busyTile() {
+    const tile = (await mount(
+      '<wt-choice-tile label="Items" selected></wt-choice-tile>',
+    )) as HTMLElement & { busy: boolean; updateComplete: Promise<unknown> };
+    const button = tile.shadowRoot!.querySelector("button")!;
+    const pressed = vi.fn();
+    tile.addEventListener("click", pressed);
+    tile.focus();
+    const setBusy = async (busy: boolean) => {
+      tile.busy = busy;
+      await tile.updateComplete;
+    };
+    return { tile, button, pressed, setBusy };
+  }
+
+  test("says it is busy and unavailable only while busy, and keeps its focus", async () => {
+    const { tile, button, setBusy } = await busyTile();
+    expect([button.getAttribute("aria-busy"), button.getAttribute("aria-disabled")]).toEqual([
+      null,
+      null,
+    ]);
+    await setBusy(true);
+    expect(tile.hasAttribute("busy")).toBe(true);
+    expect([button.getAttribute("aria-busy"), button.getAttribute("aria-disabled")]).toEqual([
+      "true",
+      "true",
+    ]);
+    expect(button.disabled).toBe(false);
+    expect(tile.shadowRoot!.activeElement).toBe(button);
+    await setBusy(false);
+    expect(tile.hasAttribute("busy")).toBe(false);
+    expect([button.getAttribute("aria-busy"), button.getAttribute("aria-disabled")]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  test("ignores a tap, Enter and Space while busy, and leaves Tab alone", async () => {
+    const { tile, button, pressed, setBusy } = await busyTile();
+    const cancelled: [string, boolean][] = [];
+    const keys = (event: KeyboardEvent) => cancelled.push([event.key, event.defaultPrevented]);
+    window.addEventListener("keydown", keys);
+    onTestFinished(() => window.removeEventListener("keydown", keys));
+    await setBusy(true);
+    await userEvent.click(button, { force: true });
+    button.click();
+    tile.click();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(pressed).not.toHaveBeenCalled();
+    await setBusy(false);
+    await userEvent.keyboard("{Enter}");
+    expect(pressed).toHaveBeenCalledOnce();
+    await setBusy(true);
+    await userEvent.keyboard("{Tab}");
+    expect(cancelled).toEqual([
+      ["Enter", true],
+      [" ", true],
+      ["Enter", false],
+      ["Tab", false],
+    ]);
+  });
+
+  const nextTask = () => new Promise((done) => setTimeout(done));
+
+  test("a Space press begun while busy and ended after does nothing; a later click or press does", async () => {
+    const { tile, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    await userEvent.keyboard("{ >}");
+    await setBusy(false);
+    await userEvent.keyboard("{/ }");
+    expect(pressed).not.toHaveBeenCalled();
+    await nextTask();
+    tile.click();
+    expect(pressed).toHaveBeenCalledOnce();
+    await userEvent.keyboard(" ");
+    expect(pressed).toHaveBeenCalledTimes(2);
+  });
+
+  test("a Space press begun while busy and held, repeating, past it does nothing", async () => {
+    const { tile, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    // One keyboard call holds the key through its repeats, so busy clears on the first keydown.
+    const repeats: boolean[] = [];
+    const clearOnFirst = (event: KeyboardEvent) => {
+      repeats.push(event.repeat);
+      tile.busy = false;
+    };
+    window.addEventListener("keydown", clearOnFirst);
+    onTestFinished(() => window.removeEventListener("keydown", clearOnFirst));
+    await userEvent.keyboard("{ >3/}");
+    expect(repeats).toEqual([false, true, true]);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
+  test("a mouse press begun while busy and released after does nothing; a later click or mouse press does", async () => {
+    const { tile, button, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    await mouse("mousePressed", button);
+    await setBusy(false);
+    await mouse("mouseReleased", button);
+    expect(pressed).not.toHaveBeenCalled();
+    await nextTask();
+    tile.click();
+    expect(pressed).toHaveBeenCalledOnce();
+    await mouse("mousePressed", button);
+    await mouse("mouseReleased", button);
+    expect(pressed).toHaveBeenCalledTimes(2);
+  });
+
+  test("a press begun while busy and cancelled holds back no later click", async () => {
+    const { tile, button, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    const pointer = { bubbles: true, composed: true, isPrimary: true };
+    button.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    await setBusy(false);
+    button.dispatchEvent(new PointerEvent("pointercancel", pointer));
+    await nextTask();
+    tile.click();
+    expect(pressed).toHaveBeenCalledOnce();
+  });
+
+  test("shows a waiting pointer while busy", async () => {
+    const { button, setBusy } = await busyTile();
+    expect(getComputedStyle(button).cursor).toBe("pointer");
+    await setBusy(true);
+    expect(getComputedStyle(button).cursor).toBe("progress");
+  });
+});
+
 test("an immediate choice names the action without announcing a toggle state", async () => {
   const tile = await mount(
     '<wt-choice-tile label="Table 9" hint="Free" check-position="none"></wt-choice-tile>',
@@ -114,6 +259,17 @@ test("a row that opens more choices says whether they are open, and says nothing
   tile.removeAttribute("aria-expanded");
   await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   expect(button.hasAttribute("aria-expanded")).toBe(false);
+});
+
+test("a tile whose label is a sign is spoken by its accessible name, and by its label otherwise", async () => {
+  const tile = await mount(
+    '<wt-choice-tile label="…" accessible-name="Percentage off"></wt-choice-tile>',
+  );
+  const button = tile.shadowRoot!.querySelector("button")!;
+  expect(button.getAttribute("aria-label")).toBe("Percentage off");
+  tile.removeAttribute("accessible-name");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(button.hasAttribute("aria-label")).toBe(false);
 });
 
 test("a hidden check draws no tick but keeps the pressed state and the selected paint", async () => {
@@ -645,4 +801,58 @@ test("a medium-weight row-sized action measures its label again when its text ch
   const after = label.getBoundingClientRect();
   expect([after.width, after.height]).toEqual([before.width, before.height]);
   await vi.waitFor(() => expectIconLevelWithFirstLine(tile));
+});
+
+describe("in the phone font, a tile that grows with its words", () => {
+  let phoneFont: FontFace;
+  beforeAll(async () => {
+    phoneFont = await loadPhoneFont();
+  });
+  afterAll(() => {
+    document.fonts.delete(phoneFont);
+  });
+  async function phoneMount(markup: string) {
+    const tile = await mount(markup);
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.fontFamily = "var(--wt-font-family)";
+    await document.fonts.ready;
+    const inner = tile.shadowRoot!;
+    const label = inner.querySelector<HTMLElement>('[part="label"]')!;
+    expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
+    return { tile, label, button: () => inner.querySelector("button")!.getBoundingClientRect() };
+  }
+
+  test("a default tile whose words pass its minimum height grows only by its words, 2px each side", async () => {
+    const { tile, label, button } = await phoneMount(
+      '<wt-choice-tile style="width: 171px" label="Coca-Cola Zero (with Cola)" hint="€1.50" check-position="hidden"></wt-choice-tile>',
+    );
+    expect(textLines(label).length).toBeGreaterThanOrEqual(2);
+    const words = tile.shadowRoot!.querySelector(".text")!.getBoundingClientRect().height;
+    expect(words + 4).toBeGreaterThan(56);
+    expect(button().height).toBeCloseTo(words + 4, 0);
+  });
+
+  test("a pill whose label wraps grows only by its words, 2px each side", async () => {
+    const { tile, label, button } = await phoneMount(
+      '<wt-choice-tile variant="pill" style="inline-size: 160px" label="Split between guests"></wt-choice-tile>',
+    );
+    expect(textLines(label).length).toBeGreaterThanOrEqual(2);
+    const words = tile.shadowRoot!.querySelector(".text")!.getBoundingClientRect().height;
+    expect(words + 12).toBeGreaterThan(44);
+    expect(button().height).toBeCloseTo(Math.max(44, words + 4), 0);
+  });
+
+  test("a row-sized action with a wrapped label and its hint under it grows only by its words, 2px each side", async () => {
+    const { tile, button } = await phoneMount(
+      '<wt-choice-tile size="row" check-position="none" style="inline-size: 200px" label="Close as deferred payment" hint="pay later"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
+    );
+    await vi.waitFor(() => {
+      const { labelLines, hintLines } = rowParts(tile);
+      expect(labelLines.length).toBeGreaterThanOrEqual(2);
+      expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines.at(-1)!.bottom - 0.5);
+    });
+    const words = tile.shadowRoot!.querySelector(".words")!.getBoundingClientRect().height;
+    expect(words + 12).toBeGreaterThan(52);
+    expect(button().height).toBeCloseTo(Math.max(52, words + 4), 0);
+  });
 });

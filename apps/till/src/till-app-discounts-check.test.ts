@@ -122,6 +122,67 @@ async function payCash(el: TillApp): Promise<void> {
   ]);
 }
 
+const lunch = {
+  id: "meal",
+  menuItemId: "offer-meal",
+  menuId: "cat-default",
+  name: "Lunch",
+  pricingUnit: "each" as const,
+  unitPrice: "30.00",
+  category: null,
+  allergens: null,
+};
+
+/** An open Counter order of one €30.00 Lunch holding `discounts`, its Pay pressed with `over` in
+ * the till's API, once Check the discount has opened. */
+async function counterPay(discounts: PendingDiscountView[], over: Record<string, unknown>) {
+  let id = "";
+  const api = stubApi({
+    parkOrder: vi.fn(async (request: { id: string }) => {
+      id = request.id;
+      return { id, orderNumber: 7 };
+    }),
+    retrieveWorkingOrder: vi.fn(async () => ({
+      zoneId: null,
+      id,
+      orderNumber: 7,
+      revision: 0,
+      label: null,
+      expectedEdit: null,
+      discounts,
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-meal",
+          quantity: "1.000",
+          product: lunch,
+        },
+      ],
+    })),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 0,
+      lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+    }),
+    getBillBalance: vi.fn(async () =>
+      balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
+    ),
+    ...over,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  counter.store.addProduct(lunch, "1");
+  await flush(el);
+  const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  return { api, el, id };
+}
+
 describe("the pay paths ask Check the discount when the box refuses because one no longer applies", () => {
   it("the pay window's cash payment: the sheet, each discount's sentence, and Pay closed", async () => {
     const api = tableApi({
@@ -190,55 +251,9 @@ describe("the pay paths ask Check the discount when the box refuses because one 
   });
 
   it("the counter's Pay: the sheet", async () => {
-    const product = {
-      id: "meal",
-      menuItemId: "offer-meal",
-      menuId: "cat-default",
-      name: "Lunch",
-      pricingUnit: "each" as const,
-      unitPrice: "30.00",
-      category: null,
-      allergens: null,
-    };
-    let id = "";
-    const api = stubApi({
-      parkOrder: vi.fn(async (request: { id: string }) => {
-        id = request.id;
-        return { id, orderNumber: 7 };
-      }),
-      retrieveWorkingOrder: vi.fn(async () => ({
-        zoneId: null,
-        id,
-        orderNumber: 7,
-        revision: 0,
-        label: null,
-        expectedEdit: null,
-        discounts: [],
-        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
-        lines: [
-          { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
-        ],
-      })),
-      getTabLines: vi.fn().mockResolvedValue({
-        revision: 0,
-        lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
-      }),
-      getBillBalance: vi.fn(async () =>
-        balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
-      ),
+    const { api, el, id } = await counterPay([], {
       previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)),
     });
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await flush(el);
-    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
-    await flush(el);
-    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-    counter.store.addProduct(product, "1");
-    await flush(el);
-    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
-    await tender.updateComplete;
-    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-    await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
 
     expect(api.previewBillPayment).toHaveBeenCalledWith(id, expect.anything(), expect.anything());
     expect(dialog(el)).toBeNull();
@@ -459,6 +474,45 @@ describe("answering the sheet", () => {
       await flush(el, 6);
     }
 
+    /** A second €5.00 off the Counter order's bill, refused with the first. */
+    const heldFive: PendingDiscountView = { ...heldTooBig, id: "d-five", amount: "5.00" };
+    const tooBigFive = { ...tooBig, discountId: "d-five", amount: "5.00" };
+
+    /** An open Counter order whose Pay is refused over `asked`, held as `held`, and over `others`;
+     * then Give a different discount on `asked`. */
+    async function counterGiveDifferent(
+      others: PendingDiscountView[] = [],
+      { asked = tooBig, held = heldTooBig }: { asked?: object; held?: PendingDiscountView } = {},
+    ) {
+      const { api, el, id } = await counterPay([held, ...others], {
+        previewBillPayment: vi
+          .fn()
+          .mockRejectedValue(
+            refused(asked, ...others.map((one) => (one.id === "d-five" ? tooBigFive : one))),
+          ),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+        previewAdjustment: vi.fn().mockResolvedValue({
+          reduction: "3.00",
+          nominalValue: "3.00",
+          billTotal: { before: "30.00", after: "27.00" },
+          needsApproval: null,
+          lines: [],
+        }),
+        applyAdjustment: vi.fn().mockResolvedValue({
+          adjustmentIds: ["a-1"],
+          revision: 1,
+          party: { id: "v1", revision: 4 },
+        }),
+      });
+      const replace = () =>
+        inSheet(el, `[data-discount-check="${held.id}"] [data-check-replace]`)[0]!;
+      replace().focus();
+      replace().click();
+      await flush(el);
+      const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+      return { api, el, comp, id, replace };
+    }
+
     it("on the bill", async () => {
       const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
 
@@ -621,5 +675,113 @@ describe("answering the sheet", () => {
         expect.anything(),
       );
     });
+
+    it("on an open Counter order: the Discount sheet, from the bottom with no Back, with replacesDiscountId in the preview and the save", async () => {
+      const { api, el, comp, id } = await counterGiveDifferent();
+
+      expect(comp, "the Discount sheet").not.toBeNull();
+      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
+      expect(comp!.target).toMatchObject({ lineId: null });
+      expect(comp!.anchor).toBeNull();
+      expect(comp!.backLabel).toBe("");
+      await save(el, comp!);
+
+      expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({ lineId: null, replacesDiscountId: "d-eur" }),
+      );
+      expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({ lineId: null, replacesDiscountId: "d-eur" }),
+        expect.anything(),
+      );
+    });
+
+    it("on an open Counter order's dish: the Discount sheet from the bottom, not beside the dish's basket row", async () => {
+      const heldOnLunch: PendingDiscountView = {
+        ...heldOnDish,
+        target: { kind: "line", lineId: "dish-1" },
+        lines: [{ lineId: "dish-1", takes: "2.00" }],
+      };
+      const onLunch = { ...onDish, on: { kind: "dish", targetName: "Lunch" } };
+      const { api, el, comp, id } = await counterGiveDifferent([], {
+        asked: onLunch,
+        held: heldOnLunch,
+      });
+
+      expect(comp, "the Discount sheet").not.toBeNull();
+      expect(comp!.target).toMatchObject({ lineId: "dish-1" });
+      expect(comp!.anchor).toBeNull();
+      expect(comp!.clear).toBeNull();
+      await save(el, comp!);
+
+      expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({ lineId: "dish-1", replacesDiscountId: "d-dish" }),
+        expect.anything(),
+      );
+    });
+
+    it("on an open Counter order, a saved Give a different discount leaves the check open on the discount left, with focus in it", async () => {
+      const { api, el, comp } = await counterGiveDifferent([heldFive]);
+      expect(comp, "the Discount sheet").not.toBeNull();
+      let listed!: (rows: unknown[]) => void;
+      vi.mocked(api.listWorkingOrders).mockReturnValue(
+        new Promise((resolve) => (listed = resolve)) as never,
+      );
+      await save(el, comp!);
+      expect(api.applyAdjustment).toHaveBeenCalledOnce();
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull(),
+      );
+      await flush(el, 8);
+      await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+      expect(inSheet(el, "[data-discount-check]").map((row) => row.dataset.discountCheck)).toEqual([
+        "d-five",
+      ]);
+      await vi.waitFor(() =>
+        expect(composedContains(sheet(el)!, deepActiveElement()), "focus in the check").toBe(true),
+      );
+      listed([]);
+      await flush(el, 8);
+      expect(composedContains(sheet(el)!, deepActiveElement()), "focus in the check").toBe(true);
+    });
+
+    it.each([
+      [
+        "Escape",
+        async () => {
+          await userEvent.keyboard("{Escape}");
+        },
+      ],
+      [
+        "a tap beside it",
+        async (comp: TillDiscountSheet) => {
+          const step = comp.shadowRoot!.querySelector("wt-step-sheet")!;
+          const layer = step.shadowRoot!.querySelector<HTMLElement>('[part="layer"]')!;
+          await userEvent.click(layer, { position: { x: 4, y: 4 } });
+        },
+      ],
+    ])(
+      "on an open Counter order, closes on %s, saving nothing, and the check opens again with focus on the Give a different discount used",
+      async (_, dismiss) => {
+        const { api, el, comp, replace } = await counterGiveDifferent();
+        expect(comp, "the Discount sheet").not.toBeNull();
+        await comp!.updateComplete;
+        await dismiss(comp!);
+        await flush(el, 6);
+
+        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
+        expect(api.applyAdjustment).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+        expect(sentences(el)).toHaveLength(1);
+        await vi.waitFor(() =>
+          expect(
+            composedContains(replace(), deepActiveElement()),
+            "the reopened Give a different discount has focus",
+          ).toBe(true),
+        );
+      },
+    );
   });
 });

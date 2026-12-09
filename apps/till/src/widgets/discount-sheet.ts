@@ -23,6 +23,7 @@ import {
   reasonWords,
   refusalStep,
   valueError,
+  whatTiles,
   type DiscountKind,
   type RefusalStep,
   type DiscountState,
@@ -74,6 +75,16 @@ export class TillDiscountSheet extends LitElement {
       }
       .targets {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      /* Room between a long name and the border; the variable resolves on the button, so picking a
+         tile still moves nothing. */
+      .targets wt-choice-tile::part(button) {
+        padding-block: calc(
+          var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
+        );
+      }
+      .tiles wt-choice-tile::part(button) {
+        block-size: 100%;
       }
       .kinds {
         grid-auto-columns: minmax(0, 1fr);
@@ -488,24 +499,29 @@ export class TillDiscountSheet extends LitElement {
     const state = this.#state()!;
     const allowed = reasonKinds(reason, target);
     const extras = this.#isBill() ? [] : (target.extras ?? []);
+    const tiles = whatTiles(target);
     const current = this.#current();
     const locale = currentLocale();
     const facts = current === null ? [] : factLines(this.#asked!, current, this.received);
+    // Each row's chosen tile stays enabled while the sheet is busy, so the focus on it is kept; it
+    // is marked busy and ignores presses.
     return html`${
         extras.length === 0
           ? nothing
           : html`<div class="tiles targets" role="group" aria-label=${t("comp.what")}>
-              ${[target, ...extras].map(
-                (option) =>
-                  html`<wt-choice-tile
-                    data-discount-target=${option.lineId ?? ""}
-                    check-position="hidden"
-                    .label=${option === target ? t("comp.whole_dish") : option.name}
-                    .selected=${(this.extraId ?? target.lineId) === option.lineId}
-                    .disabled=${this.busy}
-                    @click=${() => this.#pickTarget(option)}
-                  ></wt-choice-tile>`,
-              )}
+              ${[target, ...extras].map((option, at) => {
+                const chosen = (this.extraId ?? target.lineId) === option.lineId;
+                return html`<wt-choice-tile
+                  data-discount-target=${option.lineId ?? ""}
+                  check-position="hidden"
+                  .label=${tiles[at]!.label}
+                  .hint=${tiles[at]!.hint}
+                  .selected=${chosen}
+                  .disabled=${this.busy && !chosen}
+                  .busy=${this.busy && chosen}
+                  @click=${() => this.#pickTarget(option)}
+                ></wt-choice-tile>`;
+              })}
             </div>`
       }
       ${
@@ -517,39 +533,42 @@ export class TillDiscountSheet extends LitElement {
               data-how-much
               aria-label=${t("comp.how_much")}
             >
-              ${allowed.map(
-                (kind) =>
-                  html`<wt-choice-tile
-                    data-kind=${kind}
-                    check-position="hidden"
-                    .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
-                    .selected=${this.kind === kind}
-                    .disabled=${this.busy}
-                    @click=${() => this.#pickKind(kind)}
-                  ></wt-choice-tile>`,
-              )}
+              ${allowed.map((kind) => {
+                const chosen = this.kind === kind;
+                return html`<wt-choice-tile
+                  data-kind=${kind}
+                  check-position="hidden"
+                  .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
+                  .selected=${chosen}
+                  .disabled=${this.busy && !chosen}
+                  .busy=${this.busy && chosen}
+                  @click=${() => this.#pickKind(kind)}
+                ></wt-choice-tile>`;
+              })}
             </div>`
       }
       ${
         this.kind === "percent"
           ? html`<div class="tiles quick">
-              ${quickPercents(reason).map(
-                (percent) =>
-                  html`<wt-choice-tile
-                    data-quick=${percent}
-                    check-position="hidden"
-                    .label=${formatPercent(percent, locale)}
-                    .selected=${!this.typing && this.value === String(percent)}
-                    .disabled=${this.busy}
-                    @click=${() => this.#pickQuick(percent)}
-                  ></wt-choice-tile>`,
-              )}<wt-choice-tile
+              ${quickPercents(reason).map((percent) => {
+                const chosen = !this.typing && this.value === String(percent);
+                return html`<wt-choice-tile
+                  data-quick=${percent}
+                  check-position="hidden"
+                  .label=${formatPercent(percent, locale)}
+                  .selected=${chosen}
+                  .disabled=${this.busy && !chosen}
+                  .busy=${this.busy && chosen}
+                  @click=${() => this.#pickQuick(percent)}
+                ></wt-choice-tile>`;
+              })}<wt-choice-tile
                 data-quick-more
                 check-position="hidden"
                 label="…"
-                aria-label=${t("adjust.percent")}
+                accessible-name=${t("adjust.percent")}
                 .selected=${this.typing}
-                .disabled=${this.busy}
+                .disabled=${this.busy && !this.typing}
+                .busy=${this.busy && this.typing}
                 @click=${() => this.#openTyped()}
               ></wt-choice-tile>
             </div>`

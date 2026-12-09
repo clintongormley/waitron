@@ -17,20 +17,25 @@ export const dockedPayPanelStyles = css`
 export interface OrderSheetInsets {
   start: number;
   end: number;
+  /** The order column's top, which a step's wide panel beside it stays below. */
+  top?: number;
 }
 
 export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
   if (pane === null) return { start: 0, end: 0 };
-  const { left, right } = pane.getBoundingClientRect();
+  const { left, right, top } = pane.getBoundingClientRect();
   return {
     start: Math.max(0, left),
     end: Math.max(0, document.documentElement.clientWidth - right),
+    top: Math.max(0, top),
   };
 }
 
-/** The inline style that puts a bottom sheet under the order column. */
-export const orderSheetPlacement = ({ start, end }: OrderSheetInsets) => ({
+/** The inline style that puts a bottom sheet under the order column, and keeps a step's wide panel
+ * below the column's top. */
+export const orderSheetPlacement = ({ start, end, top }: OrderSheetInsets) => ({
   "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
+  ...(top === undefined ? {} : { "--wt-step-sheet-panel-top": `${top}px` }),
 });
 
 export function placeOrderSheet(sheet: HTMLElement | null, insets: OrderSheetInsets): void {
