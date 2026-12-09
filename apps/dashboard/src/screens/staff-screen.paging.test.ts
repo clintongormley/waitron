@@ -199,8 +199,8 @@ it("retries a failed address lookup without losing its person or page", async ()
   history.pushState(null, "", "/staff/person/Outside");
   const listStaff = vi
     .fn()
-    .mockRejectedValueOnce({ code: "server.internal" })
-    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockRejectedValueOnce({ code: "connection.timed_out" })
+    .mockRejectedValueOnce({ code: "connection.timed_out" })
     .mockResolvedValue([person("Outside")]);
   const listStaffPage = vi.fn().mockResolvedValue(result());
   const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
@@ -212,6 +212,7 @@ it("retries a failed address lookup without losing its person or page", async ()
   });
   const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
+  expect(retry()!.closest("[data-stage]")?.getAttribute("data-stage")).toBe("unreachable");
   expect(location.pathname).toBe("/staff/person/Outside");
   await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
   const firstRow = tableOf(el).shadowRoot!.querySelector("tbody tr[data-row-key]")!;
@@ -323,14 +324,18 @@ it("retries a failed first access-role read and applies the remembered role", as
     api: { listAccessRoles, listStaffPage } as unknown as DashboardApi,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
-  const retry = el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-access-roles"]');
-  expect(retry).not.toBeNull();
+  const retries = el.shadowRoot!.querySelectorAll<HTMLElement>(
+    '[slot="toolbar-bottom"] [data-first-read-retry]',
+  );
+  expect(retries).toHaveLength(1);
   await vi.waitFor(() =>
     expect(listStaffPage).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ page: 0, roleIds: [], status: "current" }),
     ),
   );
-  retry!.click();
+  expect(await drawn(el)).toEqual(["Zed", "Ada"]);
+  expect(tableOf(el).shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
+  await userEvent.click(retries[0]!);
   await vi.waitFor(() =>
     expect(listStaffPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 0, roleIds: ["manager"], status: "current" }),
@@ -381,11 +386,12 @@ it("ignores a replaced search reply and recovers a read failure after typing", a
   expect(await drawn(el)).toEqual(["Bea"]);
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
   search(el, "broken");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error[role=alert]")).not.toBeNull());
+  const retry = () => el.shadowRoot!.querySelector("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
   vi.mocked(api.listStaffPage).mockResolvedValue(result(["Recovered"]));
   search(el, "recover");
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Recovered"]));
-  expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+  expect(retry()).toBeNull();
 });
 
 it("retries the same next page after a refused read", async () => {
@@ -398,13 +404,15 @@ it("retries the same next page after a refused read", async () => {
       tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!,
     );
   await userEvent.click(next());
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error[role=alert]")).not.toBeNull());
+  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
   expect(await drawn(el)).toEqual(["Zed", "Ada"]);
-  await userEvent.click(next());
+  await expect.element(next()).toBeVisible();
+  await userEvent.click(retry()!);
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Next"]));
   expect(api.listStaffPage).toHaveBeenCalledTimes(3);
   expect(api.listStaffPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
-  expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+  expect(retry()).toBeNull();
 });
 
 it("retries a changed filter from page zero after its read fails", async () => {
@@ -418,13 +426,36 @@ it("retries a changed filter from page zero after its read fails", async () => {
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Later"]));
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
   await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error[role=alert]")).not.toBeNull());
+  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
   vi.mocked(api.listStaffPage).mockResolvedValueOnce(result(["Filtered"], 0));
-  await userEvent.click(next());
+  await userEvent.click(retry()!);
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Filtered"]));
   expect(api.listStaffPage).toHaveBeenLastCalledWith(
     expect.objectContaining({ status: "all", page: 0 }),
   );
+});
+
+it("retries a failed search when there is no next Users page", async () => {
+  const { el, api } = await mount();
+  const read = vi.mocked(api.listStaffPage);
+  read.mockResolvedValueOnce({ ...result(["Ada"]), total: 1 });
+  search(el, "Ada");
+  await expect.poll(() => drawn(el)).toEqual(["Ada"]);
+  const next = tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]");
+  expect(next?.disabled).toBe(true);
+
+  read.mockRejectedValueOnce({ code: "connection.failed" });
+  search(el, "Bea");
+  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  expect(retry()!.closest("[data-stage]")?.getAttribute("data-stage")).toBe("unreachable");
+  expect(await drawn(el)).toEqual(["Ada"]);
+  read.mockResolvedValueOnce({ ...result(["Bea"]), total: 1 });
+  await userEvent.click(retry()!);
+  await expect.poll(() => drawn(el)).toEqual(["Bea"]);
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0, search: "Bea" }));
 });
 
 it("keeps live refreshes on the page returned after the server clamps it", async () => {

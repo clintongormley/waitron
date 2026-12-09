@@ -1,7 +1,9 @@
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -10,7 +12,7 @@ import type { PaymentSettingsEdit, PaymentSettingsView } from "../api/payments-a
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
 type Field = "tipsEnabled" | "testProviders";
@@ -37,7 +39,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   @state() protected draft?: boolean;
   @state() protected latest?: PaymentSettingsView;
   @state() private saving = false;
-  @state() protected readError = "";
+  @state() protected readError: { error: unknown } | null = null;
   @state() private saveError = "";
   #read!: PaymentSettingsView;
   #scope?: DraftScope<boolean>;
@@ -46,7 +48,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeOf(error);
+      this.readError = { error };
     },
   );
 
@@ -67,14 +69,15 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this.#scope = undefined;
     this.latest = this.draft = undefined;
     this.saving = false;
-    this.readError = this.saveError = "";
+    this.readError = null;
+    this.saveError = "";
     super.disconnectedCallback();
   }
 
   #received(view: PaymentSettingsView): void {
     if (this.latest !== undefined && view.revision < this.latest.revision) return;
     this.latest = view;
-    this.readError = "";
+    this.readError = null;
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
   }
 
@@ -147,12 +150,14 @@ export abstract class PaymentSwitchPanel extends LitElement {
   }
 
   /** Nothing unless the latest read failed: then what failed, and a control that reads again. */
-  protected renderReadError(retryLabel: string) {
+  protected renderReadError() {
     return this.readError
       ? html`<div data-test="read-error">
           ${firstReadNotice(
-            { failed: codeMessage(this.readError) },
-            { waiting: "", retry: retryLabel },
+            isUnreachableReadError(this.readError.error)
+              ? "unreachable"
+              : { failed: codeMessage(codeOf(this.readError.error)) },
+            readStateCopy(currentLocale()),
             () => this.#watch(),
             true,
           )}

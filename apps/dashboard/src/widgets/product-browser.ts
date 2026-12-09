@@ -61,6 +61,7 @@ import {
   productBatchNotice,
 } from "./product-list-action-feedback.js";
 import { pageToastStyles, syncPageToast } from "./page-toast.js";
+import { dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
@@ -98,6 +99,7 @@ export class ProductBrowser extends LitElement {
     observeProductsWidth(this, (phone) => (this.phone = phone));
   }
   static override styles = [
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     baseStyles,
     deleteExtraListWarningStyles,
@@ -128,8 +130,7 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) products: Product[] = [];
   @property({ attribute: false }) courses: Course[] = [];
   @property({ attribute: false }) routing: RoutingModel | null = null;
-  /** Whether the routing read failed for a reason other than a refusal. */
-  @property({ type: Boolean }) routingFailed = false;
+  @property({ attribute: false }) routingError: { error: unknown } | null = null;
   @property({ attribute: false }) categories: CategorySummary[] = [];
   @property({ attribute: false }) extraLists: ExtraList[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
@@ -1196,7 +1197,13 @@ export class ProductBrowser extends LitElement {
           remove: () => void this.#openDelete(),
           done: () => void this.#leaveSelection(),
         })}
-        ${this.routingFailed && this.categories.length ? productRoutingFeedback() : nothing}
+        ${
+          this.routingError && this.categories.length
+            ? productRoutingFeedback(this.routingError.error, () =>
+                this.dispatchEvent(new Event("routing-retry")),
+              )
+            : nothing
+        }
         ${
           this.hiddenSave === null
             ? clearProductSearch(this.#clearProductSearch, "no-matches-action")

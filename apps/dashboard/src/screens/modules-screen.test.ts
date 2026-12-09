@@ -116,7 +116,7 @@ it("shows a failed menu read and retries without substituting an empty list", as
   });
   const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", { api });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-modules]")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(rows(el)).toHaveLength(1));
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });
@@ -170,7 +170,7 @@ it("ends the loading indication when provider configuration cannot be read, and 
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
   await vi.waitFor(() => expect(rows(el).join()).toContain("Configuration unavailable"));
   expect(rows(el).join()).not.toContain("Loading");
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-modules]")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(rows(el).join()).toContain("Needs setup"));
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });

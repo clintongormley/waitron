@@ -338,7 +338,7 @@ it("marks no category while routing loads, and says so above the list when its r
   expect(line()).toBeNull();
   expect(await unroutedMarker(el, "folder:d")).toBeNull();
   expect(await unroutedMarker(el, "folder:f")).toBeNull();
-  el.routingFailed = true;
+  el.routingError = { error: { code: "server.internal" } };
   await el.updateComplete;
   expect(line()).not.toBeNull();
   expect(await unroutedMarker(el, "folder:d")).toBeNull();
@@ -5530,16 +5530,16 @@ const routingLine = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="routing-unavailable"]');
 
 it("says above the list that routing could not be read, when there are categories", async () => {
-  const el = await mountBrowser({ routingFailed: true });
+  const el = await mountBrowser({ routingError: { error: { code: "server.internal" } } });
   const table = await tableOf(el);
   const line = routingLine(el);
   expect(line).not.toBeNull();
   expect(line!.getAttribute("slot")).toBe("toolbar-bottom");
   expect(line!.parentElement!.localName).toBe("dashboard-product-list");
-  expect(line!.textContent!.trim()).toBe(
+  expect(line!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
     "Station routing unavailable: categories with no station are not marked.",
   );
-  expect(line!.getAttribute("role")).toBe("status");
+  expect(line!.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
   const search = el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="menu-search"]')!;
   const head = table.shadowRoot!.querySelector("thead")!;
   expect(line!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -5548,12 +5548,7 @@ it("says above the list that routing could not be read, when there are categorie
   expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     head.getBoundingClientRect().top,
   );
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-danger)";
-  el.shadowRoot!.append(probe);
-  expect(getComputedStyle(line!).color).toBe(getComputedStyle(probe).color);
-  expect(getComputedStyle(line!).color).not.toBe(getComputedStyle(search).color);
-  probe.remove();
+  expect(line!.querySelector("[data-first-read-retry]")?.checkVisibility()).toBe(true);
   await press(el, "select");
   const bar = el.shadowRoot!.querySelector<HTMLElement>('[data-test="selection-bar"]')!;
   expect(bar.nextElementSibling).toBe(routingLine(el));
@@ -5569,7 +5564,10 @@ it("shows no routing line while routing is read, or when there are no categories
   const el = await mountBrowser();
   await tableOf(el);
   expect(routingLine(el)).toBeNull();
-  const bare = await mountBrowser({ routingFailed: true, categories: [] });
+  const bare = await mountBrowser({
+    routingError: { error: { code: "server.internal" } },
+    categories: [],
+  });
   await tableOf(bare);
   expect(routingLine(bare)).toBeNull();
 });

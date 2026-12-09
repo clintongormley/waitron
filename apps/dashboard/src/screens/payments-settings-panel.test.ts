@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
-import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
@@ -93,7 +92,7 @@ it("shows a failed first read under its heading with Try again, and Try again re
   setLocale("en");
   const getPaymentSettings = vi
     .fn()
-    .mockRejectedValueOnce({ code: "server.unavailable" })
+    .mockRejectedValueOnce({ code: "connection.timed_out" })
     .mockResolvedValue(initial);
   const { el } = await mountWidget<PaymentsSettingsPanel>("dashboard-payments-settings", {
     api: { getPaymentSettings } as unknown as DashboardApi,
@@ -102,7 +101,7 @@ it("shows a failed first read under its heading with Try again, and Try again re
   await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeTruthy();
   expect(el.hidden).toBe(false);
   expect(root.querySelector("[data-test=read-error] [role=alert]")?.textContent?.trim()).toBe(
-    codeMessage("server.unavailable"),
+    "Can't reach the box.",
   );
   await expect.element(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   expect(root.querySelector("wt-switch, wt-form-actions")).toBeNull();

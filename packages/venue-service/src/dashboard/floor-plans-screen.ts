@@ -6,7 +6,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import { currentLocale } from "@waitron/dashboard-kit";
+import { currentLocale, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
@@ -319,7 +319,7 @@ export class FloorPlansScreen extends LitElement {
   @property({ attribute: false }) api!: VenueServiceApi;
   @property({ type: Boolean }) readOnly = false;
   @state() private model?: FloorPlanSetsModel;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private firstRead: FirstReadView = "quiet";
   private stopFirstRead?: () => void;
   @state() private editing?: {
@@ -359,12 +359,12 @@ export class FloorPlansScreen extends LitElement {
           if (!live || live.set.isDefault) this.confirmingDefault = undefined;
         }
       },
-      () => {
+      (error) => {
         this.stopFirstRead?.();
-        this.readError = t("floor_plans.load_error");
+        this.readError = { error };
       },
       () => {
-        this.readError = "";
+        this.readError = null;
       },
     );
   }
@@ -857,7 +857,14 @@ export class FloorPlansScreen extends LitElement {
       ${
         this.readError
           ? html`<div class="read-notice" data-test="read-error">
-              ${firstReadNotice({ failed: this.readError }, copy, () => this.api.rereadFloorPlanSets(), true)}
+              ${firstReadNotice(
+                isUnreachableReadError(this.readError.error)
+                  ? "unreachable"
+                  : { failed: t("floor_plans.load_error") },
+                copy,
+                () => this.api.rereadFloorPlanSets(),
+                true,
+              )}
             </div>`
           : nothing
       }

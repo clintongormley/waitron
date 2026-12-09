@@ -774,7 +774,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     });
     const { el } = await mount(api);
     await flush(el);
-    const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry]");
+    const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     expect(retry?.textContent ?? "").toContain("Reintentar");
     retry!.click();
     await flush(el);
@@ -782,7 +782,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     expect(el.shadowRoot!.querySelector("[data-test=absence-a1]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   });
 
   it("says a retried list is loading again, not failed, while its second read is open", async () => {
@@ -794,7 +794,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     });
     const { el } = await mount(api);
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=absences-loading]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
@@ -810,7 +810,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     });
     const { el } = await mount(api);
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(api.getStaffRoster).toHaveBeenCalledTimes(2);
     expect(api.listMyShifts).toHaveBeenCalledTimes(2);

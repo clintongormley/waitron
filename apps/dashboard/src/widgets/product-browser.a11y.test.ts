@@ -115,7 +115,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
         products: PRODUCTS,
         api: {} as DashboardApi,
         categories: [{ id: "d", name: "Drinks", parentId: null, color: null }],
-        routingFailed: true,
+        routingError: { error: { code: "server.internal" } },
       },
       theme,
     );
@@ -316,7 +316,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
           { id: "b", name: "Beer", parentId: "d", color: null },
           { id: "f", name: "Food", parentId: null, color: null },
         ],
-        routingFailed: failed,
+        routingError: failed ? { error: { code: "server.internal" } } : null,
         routing: failed
           ? null
           : {

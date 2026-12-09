@@ -536,16 +536,18 @@ it("shows a read failure with Retry, and Retry recovers", async () => {
   const r = rig(STORED);
   r.api.getVenuePrivacy.mockRejectedValueOnce({ code: "server.unavailable" });
   const { el } = await mountWidget<Panel>("dashboard-venue-privacy-panel", { api: r.api });
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
-  expect(q(el, "[data-test=read-error]")!.getAttribute("role")).toBe("alert");
-  expect(text(q(el, "[data-test=read-error]"))).toBe(codeMessage("server.unavailable"));
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
+  expect(q(el, "[data-first-read-failed] [role=alert]")!.getAttribute("role")).toBe("alert");
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(
+    codeMessage("server.unavailable"),
+  );
   expect(q(el, "section.settings-card dl")).toBeNull();
-  const retry = q(el, "[data-test=retry]") as HTMLElement;
-  expect(text(retry)).toBe("Retry");
+  const retry = q(el, "[data-first-read-retry]") as HTMLElement;
+  expect(text(retry)).toBe("Try again");
   retry.click();
   await expect.poll(() => savedEmail(el)).toBe("privacy@example.com");
-  expect(q(el, "[data-test=read-error]")).toBeNull();
-  expect(q(el, "[data-test=retry]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
 });
 
 it("reads through the background client once the card has read before, after reconnecting", async () => {
@@ -564,8 +566,8 @@ it("Retry reads through the background client, as every read after the first doe
   const r = withBackground();
   r.api.getVenuePrivacy.mockRejectedValueOnce({ code: "server.unavailable" });
   const { el } = await mountWidget<Panel>("dashboard-venue-privacy-panel", { api: r.api });
-  await expect.poll(() => q(el, "[data-test=retry]")).toBeTruthy();
-  (q(el, "[data-test=retry]") as HTMLElement).click();
+  await expect.poll(() => q(el, "[data-first-read-retry]")).toBeTruthy();
+  (q(el, "[data-first-read-retry]") as HTMLElement).click();
   await expect.poll(() => savedEmail(el)).toBe("privacy@example.com");
   expect(r.api.getVenuePrivacy).toHaveBeenCalledTimes(1);
   expect(r.background.getVenuePrivacy).toHaveBeenCalledTimes(1);
@@ -610,7 +612,7 @@ it("a save answer that arrives after a newer live value ends on the newer value"
   await expect.poll(() => q(el, "[data-test=edit]")).toBeTruthy();
   await expect.poll(() => savedEmail(el)).toBe("second@example.com");
   expect(q(el, "form")).toBeNull();
-  expect(q(el, "[data-test=read-error]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
 });
 
 it("a live read begun during the save that answers after it does not leave the save's answer showing", async () => {
@@ -656,14 +658,16 @@ it("a failed read after a successful save is a read failure, and the editor stay
   await edit(el);
   await type(el, "privacyEmail", "new@example.com");
   await save(el);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
-  expect(text(q(el, "[data-test=read-error]"))).toBe(codeMessage("server.unavailable"));
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(
+    codeMessage("server.unavailable"),
+  );
   expect(q(el, "form")).toBeNull();
   expect(q(el, "[data-test=edit]")).toBeTruthy();
   expect(savedEmail(el)).toBe("new@example.com");
   expect(r.api.putVenuePrivacy).toHaveBeenCalledTimes(1);
-  (q(el, "[data-test=retry]") as HTMLElement).click();
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeNull();
+  (q(el, "[data-first-read-retry]") as HTMLElement).click();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   expect(savedEmail(el)).toBe("new@example.com");
 });
 
@@ -719,10 +723,10 @@ it.each(["answer", "failure"] as const)(
     await frame();
     await flush(el);
     expect(savedEmail(el)).toBe("new@example.com");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
     reload.resolve({ ...STORED, privacyEmail: "later@example.com" });
     await expect.poll(() => savedEmail(el)).toBe("later@example.com");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   },
 );
 
@@ -747,7 +751,7 @@ it.each(["answer", "failure"] as const)(
     await frame();
     await flush(el);
     expect(savedEmail(el)).toBe("later@example.com");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   },
 );
 
@@ -901,7 +905,7 @@ async function savedOverNewerLiveValueThenFollowUpFails(
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   r.background.getVenuePrivacy.mockRejectedValueOnce({ code: "server.unavailable" });
   pending.resolve({ ...STORED, privacyEmail: "first@example.com" });
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(savedEmail(el)).toBe("first@example.com");
   return el;
 }
@@ -912,7 +916,7 @@ it("a failed read after a save answered over a newer live value is tried again a
     const el = await savedOverNewerLiveValueThenFollowUpFails(r);
     await vi.advanceTimersByTimeAsync(2000);
     await expect.poll(() => savedEmail(el)).toBe("second@example.com");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -924,7 +928,7 @@ it("a card put back during a save still tries a failed follow-up read again", as
     const el = await savedOverNewerLiveValueThenFollowUpFails(r, { putBack: true });
     await vi.advanceTimersByTimeAsync(2000);
     await expect.poll(() => savedEmail(el)).toBe("second@example.com");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -950,7 +954,7 @@ it("a live read shown after a failed follow-up read stops the tries", async () =
     const el = await savedOverNewerLiveValueThenFollowUpFails(r);
     r.liveData.invalidate([{ type: "settings.venue" }]);
     await expect.poll(() => savedEmail(el)).toBe("second@example.com");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
     const reads = r.background.getVenuePrivacy.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(r.background.getVenuePrivacy.mock.calls.length).toBe(reads);

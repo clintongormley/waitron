@@ -1174,7 +1174,8 @@ it("offers a retry after the library fails to load, and shows the images it then
     ),
   );
   expect(el.shadowRoot!.querySelector("[data-image=one]")).toBeNull();
-  click("[role=alert] wt-button");
+  expect(el.shadowRoot!.querySelector("[role=alert] wt-button")).toBeNull();
+  click("[data-first-read-retry]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-image=one]")).not.toBeNull());
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });
@@ -1746,7 +1747,7 @@ it("clears a failed load's message once the server answers again", async () => {
   document.body.append(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      MEDIA_STRINGS.en["image.load_error"],
+      "Can't reach the box.",
     ),
   );
   client.listImages.mockResolvedValue({ images: [image], total: 1 });

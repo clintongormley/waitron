@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -72,6 +76,7 @@ type Target = { kind: Kind; id: string; name: string; active: boolean };
 export class ModifiersScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -156,7 +161,7 @@ export class ModifiersScreen extends LitElement {
   @state() private productNeedsVariant = false;
   @state() private pendingProduct: string | null = null;
   @state() private loading = true;
-  @state() private loadError = false;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private error: string | null = null;
   /** A null `value` is a create. */
   @state() private editing: { kind: Kind; value: ModifierList | null } | null = null;
@@ -176,11 +181,11 @@ export class ModifiersScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.loadError = true;
+    (error) => {
+      this.loadError = { error };
     },
     () => {
-      this.loadError = false;
+      this.loadError = null;
       if (this.#loadFailed) void this.#load();
     },
   );
@@ -256,7 +261,7 @@ export class ModifiersScreen extends LitElement {
       );
   }
   async #load(): Promise<void> {
-    this.loadError = false;
+    this.loadError = null;
     this.#loadFailed = false;
     try {
       await Promise.all([
@@ -275,9 +280,9 @@ export class ModifiersScreen extends LitElement {
           setContentLanguages(value);
         }),
       ]);
-    } catch {
+    } catch (error) {
       this.#loadFailed = true;
-      this.loadError = true;
+      this.loadError = { error };
     } finally {
       this.loading = false;
     }
@@ -796,10 +801,9 @@ export class ModifiersScreen extends LitElement {
       </p>
       ${
         this.loadError
-          ? html`<p class="error" role="alert" data-test="load-error">${t(`${kind}.load_error`)}</p>
-              <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-                >${t("content_languages.retry")}</wt-button
-              >`
+          ? html`<div data-test="load-error">
+              ${dashboardReadNotice(this.loadError.error, () => void this.#load(), t(`${kind}.load_error`))}
+            </div>`
           : nothing
       }
       ${this.loadError ? nothing : this.#renderTable(kind)}

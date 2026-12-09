@@ -29,7 +29,7 @@ export class VenuePaymentsPanel extends PaymentSwitchPanel {
   protected readonly conflictKey = "venue_settings.payments_refreshed";
 
   override render() {
-    return html`${this.renderReadError(t("venue_settings.retry"))}
+    return html`${this.renderReadError()}
     ${
       this.draft === undefined
         ? this.readError

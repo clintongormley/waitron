@@ -605,7 +605,7 @@ describe("dashboard-app", () => {
     history.replaceState(null, "", "/products");
     const getContentLanguages = vi
       .fn()
-      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockRejectedValueOnce({ code: "connection.failed" })
       .mockResolvedValue({ defaultLanguage: "fr", languages: ["fr", "es"] });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({ getContentLanguages }),
@@ -613,7 +613,9 @@ describe("dashboard-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("dashboard-products-screen")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=content-language-error]")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-content-languages]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-stage="unreachable"] [data-first-read-retry]',
+    )!.click();
     await flush(el);
     expect(currentContentLanguages().defaultLanguage).toBe("fr");
     expect(el.shadowRoot!.querySelector("dashboard-products-screen")).not.toBeNull();

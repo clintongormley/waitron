@@ -159,7 +159,7 @@ describe("required content languages", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await el.updateComplete;
     expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error"));
-    expect(q(el, "[role=status]")).toBeNull();
+    expect(q(el, "[role=status]")?.textContent?.trim() ?? "").toBe("");
   });
 
   it("reports a failed read of the rules and shows the languages once a retry succeeds", async () => {
@@ -172,7 +172,7 @@ describe("required content languages", () => {
     const el = await mount(client);
     expect(q(el, "[role=alert]")!.textContent!.trim()).toBe(t("content_languages.load_error"));
     expect(q(el, "[data-test=languages]")).toBeNull();
-    q(el, "[data-test=retry]")!.click();
+    q(el, "[data-first-read-retry]")!.click();
     await flush(el);
     expect(q(el, "[role=alert]")).toBeNull();
     expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
@@ -195,7 +195,9 @@ describe("content languages after the server comes back", () => {
     );
     const el = await mount(client);
     await vi.waitFor(() =>
-      expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error")),
+      expect(q(el, '[data-stage="unreachable"] [role=alert]')?.textContent?.trim()).toBe(
+        "No se puede conectar con el servidor.",
+      ),
     );
     expect(client.getContentLanguages).not.toHaveBeenCalled();
     vi.mocked(client.getContentLanguageRules).mockResolvedValue(BARCELONA);
@@ -216,7 +218,9 @@ describe("content languages after the server comes back", () => {
     vi.mocked(client.getContentLanguageRules).mockRejectedValueOnce(down);
     host.appendChild(el);
     await vi.waitFor(() =>
-      expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error")),
+      expect(q(el, '[data-stage="unreachable"] [role=alert]')?.textContent?.trim()).toBe(
+        "No se puede conectar con el servidor.",
+      ),
     );
     client.liveData.refresh();
     await vi.waitFor(() => expect(client.getContentLanguages).toHaveBeenCalledTimes(2));
@@ -329,7 +333,7 @@ describe("content languages screen", () => {
     const el = await mount(client);
     expect(q(el, "[role=alert]")!.textContent!.trim()).toBe(t("content_languages.load_error"));
     expect(q(el, "[data-test=languages]")).toBeNull();
-    q(el, "[data-test=retry]")!.click();
+    q(el, "[data-first-read-retry]")!.click();
     await flush(el);
     expect(q(el, "[role=alert]")).toBeNull();
     expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
@@ -715,14 +719,14 @@ it.each(["es-ES", "en-GB"])(
     vi.mocked(client.getContentTranslationGaps).mockRejectedValueOnce(new Error("offline"));
     liveData.invalidate([{ type: "products" }]);
     await vi.waitFor(() => expect(q(el, "[data-test=gaps-error]")).not.toBeNull());
-    expect(q(el, "[data-test=retry]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     expect(warning()).toBeNull();
     vi.mocked(client.getContentTranslationGaps).mockResolvedValue([
       { language: "es", count: 0 },
       { language: "ca", count: 0 },
       { language: "en", count: 0 },
     ]);
-    q(el, "[data-test=gaps-retry]")!.click();
+    q(el, "[data-test=gaps-error] [data-first-read-retry]")!.click();
     await flush(el);
     expect(q(el, "[data-test=gaps-error]")).toBeNull();
     expect(warning()).toBeNull();
@@ -745,7 +749,7 @@ it("reports the initial completeness failure without blocking languages or selec
   rowLink(el, "ca").click();
   await flush(el);
   expect(translations(el).open).toBe(true);
-  q(el, "[data-test=gaps-retry]")!.click();
+  q(el, "[data-test=gaps-error] [data-first-read-retry]")!.click();
   await flush(el);
   expect(q(el, "[data-test=gaps-error]")).toBeNull();
 });
@@ -1058,7 +1062,7 @@ it("keeps a copied address through a failed read and reports a language that is 
   );
   expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error"));
   expect(location.pathname).toBe(path);
-  q(el, "[data-test=retry]")!.click();
+  q(el, "[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
   const banner = () =>
     el.shadowRoot!.querySelector('[slot="row-refusal"] wt-banner') as
@@ -1091,7 +1095,7 @@ it("keeps an address until a fresh language list can resolve it", async () => {
     ...CONFIG,
     languages: [...CONFIG.languages, "fr"],
   });
-  q(el, "[data-test=retry]")!.click();
+  q(el, "[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(translations(el).open).toBe(true));
   expect(translations(el).language).toBe("fr");
 });

@@ -6,6 +6,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function isUnreachableReadError(error: unknown): boolean {
+  return (
+    isRecord(error) &&
+    error.status === undefined &&
+    (error.code === "connection.failed" || error.code === "connection.timed_out")
+  );
+}
+
 export interface DownloadedFile {
   readonly blob: Blob;
   /** From `Content-Disposition: attachment; filename="<name>"` only; otherwise null. */

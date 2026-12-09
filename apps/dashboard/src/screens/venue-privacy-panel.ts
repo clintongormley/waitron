@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -68,6 +72,7 @@ function ownErrors(draft: Draft): Errors {
 @customElement("dashboard-venue-privacy-panel")
 export class VenuePrivacyPanel extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
     css`
@@ -93,7 +98,7 @@ export class VenuePrivacyPanel extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) readOnly = false;
   @state() private model?: VenuePrivacy;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private draft?: Draft;
   readonly #feedback = new FormFeedback(this);
   @state() private refusals: Errors = {};
@@ -113,10 +118,10 @@ export class VenuePrivacyPanel extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.readError = { error };
     },
     () => {
-      this.readError = "";
+      this.readError = null;
     },
   );
 
@@ -269,7 +274,7 @@ export class VenuePrivacyPanel extends LitElement {
     if (place <= this.#shownPlace) return;
     this.#shownPlace = place;
     this.model = value;
-    this.readError = "";
+    this.readError = null;
     this.#adopt(value);
   }
   async #reread(): Promise<boolean> {
@@ -280,8 +285,7 @@ export class VenuePrivacyPanel extends LitElement {
       if (generation === this.#generation) this.#show(place, value);
       return true;
     } catch (error) {
-      if (generation === this.#generation && place > this.#shownPlace)
-        this.readError = codeMessage(codeOf(error));
+      if (generation === this.#generation && place > this.#shownPlace) this.readError = { error };
       return false;
     }
   }
@@ -373,10 +377,7 @@ export class VenuePrivacyPanel extends LitElement {
     const editing = Boolean(this.draft);
     return html`${
       this.readError
-        ? html`<p class="error" role="alert" data-test="read-error">${this.readError}</p>
-            <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-              >${t("venue_settings.retry")}</wt-button
-            >`
+        ? dashboardReadNotice(this.readError.error, () => void this.#load())
         : !model
           ? html`<p role="status">${t("venue_settings.loading")}</p>`
           : nothing

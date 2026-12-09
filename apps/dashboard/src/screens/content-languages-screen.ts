@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing } from "lit";
@@ -55,6 +59,7 @@ const languageHref = (code: string, allNames: boolean) =>
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     FirstListRead.styles,
     ListRefusalActions.styles,
     baseStyles,
@@ -173,7 +178,7 @@ export class ContentLanguagesScreen extends LitElement {
   };
   @state() private config: ContentLanguages | null = null;
   @state() private rules: TranslationLanguageRules | null = null;
-  @state() private loadFailed = false;
+  @state() private loadFailed: { error: unknown } | null = null;
   readonly #firstRead = new FirstListRead(
     this,
     () => !(this.config && this.rules) && !this.loadFailed,
@@ -190,15 +195,15 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private translationLanguage = "";
   @state() private opener: HTMLElement | null = null;
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
-  @state() private gapsFailed = false;
+  @state() private gapsFailed: { error: unknown } | null = null;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.loadFailed = true;
+    (error) => {
+      this.loadFailed = { error };
     },
     () => {
-      this.loadFailed = false;
+      this.loadFailed = null;
       if (this.#loadStopped) void this.#load();
     },
   );
@@ -206,8 +211,8 @@ export class ContentLanguagesScreen extends LitElement {
   readonly #gapQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.gapsFailed = true;
+    (error) => {
+      this.gapsFailed = { error };
     },
   );
   override connectedCallback(): void {
@@ -276,19 +281,19 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   async #loadGaps(): Promise<void> {
-    this.gapsFailed = false;
+    this.gapsFailed = null;
     try {
       await this.#gapQueries.watch("getContentTranslationGaps", [], (value) => {
         this.gaps = value;
-        this.gapsFailed = false;
+        this.gapsFailed = null;
       });
-    } catch {
-      this.gapsFailed = true;
+    } catch (error) {
+      this.gapsFailed = { error };
     }
   }
 
   async #load(): Promise<void> {
-    this.loadFailed = false;
+    this.loadFailed = null;
     this.#loadStopped = false;
     try {
       await this.#queries.watch("getContentLanguageRules", [], (rules) => {
@@ -296,13 +301,13 @@ export class ContentLanguagesScreen extends LitElement {
       });
       await this.#queries.watch("getContentLanguages", [], (value) => {
         this.config = value;
-        this.loadFailed = false;
+        this.loadFailed = null;
         setContentLanguages(value);
         this.#restoreAddress();
       });
-    } catch {
+    } catch (error) {
       this.#loadStopped = true;
-      this.loadFailed = true;
+      this.loadFailed = { error };
     }
   }
 
@@ -427,15 +432,9 @@ export class ContentLanguagesScreen extends LitElement {
       >
       ${
         this.gapsFailed
-          ? html`
-              <p role="alert" data-test="gaps-error">${t("content_gaps.load_error")}</p>
-              <wt-button
-                data-test="gaps-retry"
-                variant="secondary"
-                @click=${() => void this.#loadGaps()}
-                >${t("content_languages.retry")}</wt-button
-              >
-            `
+          ? html`<div data-test="gaps-error">
+              ${dashboardReadNotice(this.gapsFailed.error, () => void this.#loadGaps(), t("content_gaps.load_error"))}
+            </div>`
           : nothing
       }
       <p class="settings">
@@ -598,10 +597,11 @@ export class ContentLanguagesScreen extends LitElement {
       </dashboard-content-suggestions-bar>
       ${
         this.loadFailed
-          ? html`<p role="alert">${t("content_languages.load_error")}</p>
-              <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-                >${t("content_languages.retry")}</wt-button
-              >`
+          ? dashboardReadNotice(
+              this.loadFailed.error,
+              () => void this.#load(),
+              t("content_languages.load_error"),
+            )
           : nothing
       }
       ${

@@ -762,6 +762,12 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       '[data-test="selection-done"]': '[part="cancel"]',
       '[data-test="selected-count"]': '[part="count"]',
     }[selector] ?? selector;
+  const editorRetry = {
+    '[data-test="retry"]': '[data-test="load-error"] [data-first-read-retry]',
+    '[data-test="structure-retry"]': '[data-test="structure-error"] [data-first-read-retry]',
+    '[data-test="home-retry"]': '[data-test="home-load-error"] [data-first-read-retry]',
+    '[data-test="home-preview-retry"]': '[data-test="home-preview-error"] [data-first-read-retry]',
+  }[selector];
   const list = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
     'wt-data-table[data-test="menus"]',
   );
@@ -777,6 +783,7 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       }[selector];
   return (
     root.querySelector<T>(selector) ??
+    (editorRetry ? root.querySelector<T>(editorRetry) : null) ??
     bar?.shadowRoot?.querySelector<T>(control) ??
     (listReadControl ? list?.shadowRoot?.querySelector<T>(listReadControl) : null) ??
     null
@@ -3054,14 +3061,35 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
   }
 });
 
-it("says the menus could not be loaded, and tries again", async () => {
+it("shows the connection failure when menus cannot be read, and tries again", async () => {
   const client = api({
-    listMenus: vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(menus),
+    listMenus: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(menus),
   });
   const el = await mount(client);
-  expect(q(el, '[data-test="load-error"]')).not.toBeNull();
+  expect(text(q(el, '[data-test="load-error"]'))).toBe("Can't reach the box.");
   await click(el, "retry");
-  await vi.waitFor(() => expect(table(el)).not.toBeNull());
+  await expect.poll(() => table(el).rows).toHaveLength(menus.length);
+});
+
+it("keeps the previous Menus rows when the live list refresh fails", async () => {
+  const liveData = new LiveData();
+  const client = api({ liveData, listMenus: vi.fn().mockResolvedValue(menus) });
+  const el = await mount(client);
+  const rows = () => table(el).shadowRoot.querySelectorAll("tr[data-row-key]");
+  await expect.poll(() => rows().length).toBe(menus.length);
+  client.listMenus.mockRejectedValueOnce({ code: "connection.timed_out" });
+  liveData.refresh();
+  await expect
+    .poll(() => table(el).shadowRoot.querySelector('[data-stage="unreachable"]'))
+    .not.toBeNull();
+  expect(rows()).toHaveLength(menus.length);
+  client.listMenus.mockResolvedValueOnce(menus.slice(0, 1));
+  await click(el, "retry");
+  await expect.poll(() => rows().length).toBe(1);
+  expect(table(el).shadowRoot.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
 // ---------------------------------------------------------------------------
@@ -8826,7 +8854,7 @@ describe("the Home page tab", () => {
     });
     const el = await mount(client, HOME_PATH);
     await vi.waitFor(() => expect(q(el, '[data-test="home-load-error"]')).not.toBeNull());
-    expect(text(q(el, '[data-test="home-load-error"]'))).toBe(t("home.error"));
+    expect(text(q(el, '[data-test="home-load-error"] [role=alert]'))).toBe(t("home.error"));
     expect(control(el)).toBeNull();
     await click(el, "home-retry");
     await vi.waitFor(() => expect(control(el)).not.toBeNull());
@@ -11000,7 +11028,9 @@ it("reports a failed Menus product read in the list", async () => {
       t("menus.load_error"),
     ),
   );
-  expect(firstTable!.shadowRoot!.querySelector("tbody tr")).toBeNull();
+  expect(firstTable!.shadowRoot!.querySelectorAll("tbody tr[data-row-key]")).toHaveLength(
+    menus.length,
+  );
 });
 
 it("retries the publication check for a filtered Menus list", async () => {

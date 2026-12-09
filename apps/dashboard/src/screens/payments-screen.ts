@@ -36,6 +36,7 @@ import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import { subscribeLocalDay, formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import {
   registerCatalogue,
+  isUnreachableReadError,
   QueryController,
   tableNoMatches,
   type CardProviderPanel,
@@ -122,10 +123,7 @@ function readersLoadMessage(code: string): string {
   // Every part takes the first sentence's language, so a locale this screen has no words for never
   // mixes them.
   const locale = wordsLocale("payments.readers_load_failed");
-  const cause = ["connection.failed", "connection.timed_out"].includes(code)
-    ? t("payments.readers_no_answer", locale)
-    : codeMessage(code, locale);
-  return `${t("payments.readers_load_failed", locale)} ${cause}`;
+  return `${t("payments.readers_load_failed", locale)} ${codeMessage(code, locale)}`;
 }
 
 function billAmount(target: BillTarget): string {
@@ -400,7 +398,7 @@ export class PaymentsScreen extends LitElement {
   @state() private editAttempted = false;
   @state() private dialogError: string | null = null;
   @state() private busy = false;
-  @state() private readersLoadError: string | null = null;
+  @state() private readersLoadError: { error: unknown } | null = null;
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
@@ -552,7 +550,7 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readersLoadError = codeOf(error);
+      this.readersLoadError = { error };
     },
     () => {
       this.readersLoadError = null;
@@ -2698,7 +2696,11 @@ export class PaymentsScreen extends LitElement {
         .readError=${
           this.readersLoadError === null
             ? undefined
-            : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
+            : {
+                message: readersLoadMessage(codeOf(this.readersLoadError.error)),
+                unreachable: isUnreachableReadError(this.readersLoadError.error),
+                retry: this.#retryReaders,
+              }
         }
         >${
           this.readers?.length === 0 && this.#providersLoaded() && !this.#noProviderConnected()

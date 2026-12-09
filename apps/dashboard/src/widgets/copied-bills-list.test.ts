@@ -299,12 +299,14 @@ it("a failed read is retried from the table", async () => {
   const api = stubApi({
     listCopiedBills: vi
       .fn()
-      .mockRejectedValueOnce({ code: "report.failed" })
+      .mockRejectedValueOnce({ code: "connection.timed_out" })
       .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" }),
   });
   const el = await mount(api);
   const root = table(el).shadowRoot!;
-  expect(root.querySelector('[role="alert"]')?.textContent).toContain(codeMessage("report.failed"));
+  expect(root.querySelector('[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(
+    "Can't reach the box.",
+  );
   await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await vi.waitFor(() => expect(rowOf(el, "asking")).not.toBeNull());
   expect(api.listCopiedBills).toHaveBeenCalledTimes(2);

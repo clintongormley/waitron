@@ -12,6 +12,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
 import { cleanupWidgets, computedColour, mountWidget } from "../widgets/test-helpers.js";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   chooseOptions,
   expectRowMenusOnScreen,
@@ -1844,8 +1845,8 @@ describe("the card readers' load failure", () => {
       "authorization.not_permitted",
       "No se han podido cargar tus lectores de tarjetas. No tienes permiso para hacer eso",
     ],
-    ["en-GB", "connection.failed", "Couldn't load your card readers. The box didn't answer."],
-    ["en-GB", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
+    ["en-GB", "connection.failed", "Can't reach the box."],
+    ["en-GB", "connection.timed_out", "Can't reach the box."],
     ["en-GB", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
     ["en-GB", "reader.made_up_code", `Couldn't load your card readers. ${UNKNOWN_EN}`],
     [
@@ -1854,7 +1855,7 @@ describe("the card readers' load failure", () => {
       "Couldn't load your card readers. You don't have permission to do that",
     ],
     ["gl-ES", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
-    ["gl-ES", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
+    ["gl-ES", "connection.timed_out", "Can't reach the box."],
     [
       "ca-ES",
       "authorization.not_permitted",
@@ -1865,20 +1866,19 @@ describe("the card readers' load failure", () => {
       "server.internal",
       `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${codeMessage("server.internal", "ca-ES")}`,
     ],
-    [
-      "ca-ES-valencia",
-      "connection.timed_out",
-      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${regionalDashboardCatalogues["ca-ES"]["payments.readers_no_answer"]}`,
-    ],
+    ["ca-ES-valencia", "connection.timed_out", readStateCopy("ca-ES-valencia").unreachable],
   ])("says what failed in %s when the list is refused with %s", async (locale, code, words) => {
     const before = currentLocale();
+    const previousLanguage = document.documentElement.lang;
     try {
       setLocale(locale);
+      document.documentElement.lang = locale;
       const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
       await vi.waitFor(() =>
         expect(qCell(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(words),
       );
     } finally {
+      document.documentElement.lang = previousLanguage;
       setLocale(before);
     }
   });
@@ -3141,15 +3141,13 @@ describe("the readers list while it loads and when it cannot load", () => {
   });
 
   it.each([
-    ["connection.failed", "The box didn't answer."],
-    ["connection.timed_out", "The box didn't answer."],
-    ["server.internal", "Request unsuccessful, please try again."],
-  ])("names a failed list in its own notice, with no page alert (%s)", async (code, cause) => {
+    ["connection.failed", "Can't reach the box."],
+    ["connection.timed_out", "Can't reach the box."],
+    ["server.internal", "Couldn't load your card readers. Request unsuccessful, please try again."],
+  ])("names a failed list in its own notice, with no page alert (%s)", async (code, words) => {
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
-    expect(text(failBox(el)!.querySelector("[role=alert]"))).toBe(
-      `Couldn't load your card readers. ${cause}`,
-    );
+    expect(text(failBox(el)!.querySelector("[role=alert]"))).toBe(words);
     const retry = failBox(el)!.querySelector("[data-first-read-retry]")!;
     expect(retry.getAttribute("variant")).toBe("secondary");
     expect(text(retry)).toBe("Try again");

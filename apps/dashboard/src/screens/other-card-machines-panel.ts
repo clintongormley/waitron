@@ -1,4 +1,4 @@
-import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -14,11 +14,13 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OtherCardMachine, OtherCardMachinesView } from "../api/payments-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
@@ -58,6 +60,7 @@ export class OtherCardMachinesPanel extends LitElement {
     settingsCardStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -139,7 +142,7 @@ export class OtherCardMachinesPanel extends LitElement {
   @state() private draft?: Row[];
   @state() private saving = false;
   @state() private refusals: Record<string, string> = {};
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private saveError = "";
   #revision = 0;
   #baseline: Row[] = [];
@@ -156,16 +159,20 @@ export class OtherCardMachinesPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeOf(error);
+      this.readError = { error };
     },
   );
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#watch();
+  }
+
+  #watch = (): void => {
     void this.#queries
       .watch("getOtherCardMachines", [], (view) => this.#received(view))
       .catch(() => {});
-  }
+  };
 
   override disconnectedCallback(): void {
     this.#generation++;
@@ -175,7 +182,8 @@ export class OtherCardMachinesPanel extends LitElement {
     this.saving = false;
     this.#feedback.reset();
     this.refusals = {};
-    this.readError = this.saveError = "";
+    this.readError = null;
+    this.saveError = "";
     super.disconnectedCallback();
   }
 
@@ -187,7 +195,7 @@ export class OtherCardMachinesPanel extends LitElement {
   #received(view: OtherCardMachinesView): void {
     const latest = this.#take(view);
     if (latest !== view) return;
-    this.readError = "";
+    this.readError = null;
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
     else if (
       sameRows(
@@ -402,7 +410,7 @@ export class OtherCardMachinesPanel extends LitElement {
   }
 
   #message(errors: Record<string, string>): string {
-    const error = this.saveError || this.readError;
+    const error = this.saveError;
     const reason =
       error === "other_card_machines.refreshed"
         ? t("other_card_machines.refreshed")
@@ -419,6 +427,18 @@ export class OtherCardMachinesPanel extends LitElement {
       <h2 id="other-card-machines-heading">${t("other_card_machines.heading")}</h2>
       <p class="muted">${t("other_card_machines.intro")}</p>
       <div class="settings-card">
+        ${
+          this.readError
+            ? firstReadNotice(
+                isUnreachableReadError(this.readError.error)
+                  ? "unreachable"
+                  : { failed: codeMessage(codeOf(this.readError.error)) },
+                readStateCopy(currentLocale()),
+                this.#watch,
+                true,
+              )
+            : nothing
+        }
         ${
           draft === undefined
             ? this.readError

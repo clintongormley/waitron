@@ -492,6 +492,9 @@ the button stays where it is, keeps focus and ignores presses. Use `readStateCop
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.
+In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
+`isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for a network failure
+or deadline without a response status. Keeping the status lets a refusal from the box use the warning icon.
 `scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
 lists the forms it misses.
 

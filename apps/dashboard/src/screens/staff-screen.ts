@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/staff-list.js";
@@ -109,9 +109,7 @@ export class StaffScreen extends LitElement {
           if (this.#pages.query === query) this.#pages.move(value.page);
         });
       } catch {
-        if (this.#pages.query === query && this.#shownQuery === query)
-          this.#pages.page = this.paging.page;
-        /* The query controller owns the read message and its recovery. */
+        /* Keep the requested page for Retry. The pager displays the last answer. */
       }
     },
   );
@@ -119,7 +117,11 @@ export class StaffScreen extends LitElement {
   @state() private editingPerson: PersonSummary | null = null;
   @state() private editOpener: HTMLElement | null = null;
   @state() private editOpen = false;
-  @state() private addressFailure: { code: string; retryId?: string } | null = null;
+  @state() private addressFailure: {
+    code: string;
+    retryId?: string;
+    unreachable?: boolean;
+  } | null = null;
   readonly #listRefusals = new ListRefusalActions(
     this,
     "dashboard-staff-list",
@@ -141,6 +143,7 @@ export class StaffScreen extends LitElement {
   @state() private errorField: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
+  @state() private readUnreachable = false;
   @state() private invitationStatus:
     "sent" | "captured" | "unconfigured" | "throttled" | "reset_throttled" | null = null;
   @state() private search = "";
@@ -345,6 +348,7 @@ export class StaffScreen extends LitElement {
     this.errorKey = code;
     this.errorField = field;
     this.#readErrorShown = fromRead;
+    if (!fromRead) this.readUnreachable = false;
   }
 
   #fail(error: unknown, fromRead = false): void {
@@ -354,7 +358,10 @@ export class StaffScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (this.errorKey === null || this.#readErrorShown) this.#fail(error, true);
+    if (this.errorKey === null || this.#readErrorShown) {
+      this.readUnreachable = isUnreachableReadError(error);
+      this.#fail(error, true);
+    }
   }
 
   /** The add button that opened the create form, which the closing dialog hands focus back to. */
@@ -429,10 +436,12 @@ export class StaffScreen extends LitElement {
     this.addressFailure = null;
     let person: PersonSummary | undefined;
     let error = "person.not_found";
+    let unreachable = false;
     try {
       person = (await this.api.listStaff()).find((person) => person.personId === id);
     } catch (failure) {
       error = codeOf(failure);
+      unreachable = isUnreachableReadError(failure);
     }
     if (this.#addressRead !== read) return;
     if (!this.canReadPerson) error = "authorization.not_permitted";
@@ -445,7 +454,7 @@ export class StaffScreen extends LitElement {
       await this.address.clear(id);
       this.#restoreAddress();
     } else {
-      this.addressFailure = { code: error, retryId: id };
+      this.addressFailure = { code: error, retryId: id, unreachable };
     }
   }
 
@@ -601,20 +610,19 @@ export class StaffScreen extends LitElement {
   }
 
   override render() {
-    const firstPageError =
-      this.#shownQuery === undefined &&
-      this.#readErrorShown &&
-      this.#queries.failing("listStaffPage")
-        ? this.errorKey
-        : null;
+    const listFailed = this.#queries.failing("listStaffPage");
+    const rolesFailed = this.#queries.failing("listAccessRoles");
+    const readError = this.#readErrorShown ? this.errorKey : null;
+    const firstPageError = this.#shownQuery === undefined && listFailed ? readError : null;
     // Adding a missing email needs `person.email`, which the built-in Manager role lacks.
     const emailNeedsAdmin =
       this.rowAction !== null && this.errorKey === "person.email_missing" && !this.canChangeEmail;
     const addressFailure = this.addressFailure;
     const retryAddressId = addressFailure?.retryId;
-    const sameReadFailure = this.#readErrorShown && this.errorKey === addressFailure?.code;
-    const retryList = () =>
-      void (this.#queries.failing("listAccessRoles") ? this.#load(true) : this.#pages.reload());
+    const sameReadFailure =
+      readError === addressFailure?.code &&
+      this.readUnreachable === (addressFailure.unreachable ?? false);
+    const retryList = () => void (rolesFailed ? this.#load(listFailed) : this.#pages.reload());
     const retryAddress =
       retryAddressId === undefined
         ? undefined
@@ -622,6 +630,13 @@ export class StaffScreen extends LitElement {
             if (sameReadFailure) retryList();
             void this.#readAddress(retryAddressId);
           };
+    const readCopy = readStateCopy(currentLocale());
+    const showPageError = !this.editOpen && !this.formOpen && this.rowAction === null;
+    const inlineReadError =
+      readError !== null &&
+      firstPageError === null &&
+      !(sameReadFailure && retryAddress) &&
+      showPageError;
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("staff.title")}</h1>
@@ -634,6 +649,7 @@ export class StaffScreen extends LitElement {
             ? undefined
             : {
                 message: t("staff.load_error"),
+                unreachable: this.readUnreachable,
                 retry: (sameReadFailure && retryAddress) || retryList,
               }
         }
@@ -661,7 +677,8 @@ export class StaffScreen extends LitElement {
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
           this.#listRefusals.clear();
-          if (this.#pages.query !== this.#shownQuery) void this.#pages.reload();
+          if (this.#pages.query !== this.#shownQuery || event.detail.page === this.#pages.page)
+            void this.#pages.reload();
           else this.#pages.move(event.detail.page);
         }}
         .searchTerm=${this.search}
@@ -694,8 +711,8 @@ export class StaffScreen extends LitElement {
           addressFailure && retryAddress && (!sameReadFailure || firstPageError === null)
             ? html`<div slot="toolbar-bottom">
                 ${firstReadNotice(
-                  { failed: codeMessage(addressFailure.code) },
-                  readStateCopy(currentLocale()),
+                  addressFailure.unreachable ? "unreachable" : { failed: codeMessage(addressFailure.code) },
+                  readCopy,
                   retryAddress,
                   true,
                 )}
@@ -711,24 +728,22 @@ export class StaffScreen extends LitElement {
           t("action.close"),
           "row-refusal",
         )}
+        ${
+          inlineReadError
+            ? html`<div slot="toolbar-bottom">
+                ${firstReadNotice(
+                  this.readUnreachable ? "unreachable" : { failed: codeMessage(readError) },
+                  readCopy,
+                  retryList,
+                  true,
+                )}
+              </div>`
+            : nothing
+        }
       </dashboard-staff-list>
       ${
-        this.errorKey &&
-        firstPageError === null &&
-        !(sameReadFailure && retryAddress) &&
-        !this.editOpen &&
-        !this.formOpen &&
-        this.rowAction === null
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>
-              ${
-                this.#readErrorShown && this.#queries.failing("listAccessRoles")
-                  ? html`<wt-button
-                      data-test="retry-access-roles"
-                      @click=${() => void this.#load(false)}
-                      >${readStateCopy(currentLocale()).retry}</wt-button
-                    >`
-                  : nothing
-              }`
+        this.errorKey && !this.#readErrorShown && showPageError
+          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
           : nothing
       }
       ${this.#renderDownloadLines()}

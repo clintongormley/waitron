@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
 import {
@@ -441,6 +442,7 @@ const UNLISTED_SCREENS: ScreenRule[] = [
 @customElement("dashboard-app")
 export class DashboardApp extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
@@ -1068,7 +1070,7 @@ export class DashboardApp extends LitElement {
   readonly #onBuildChanged = (): void => {
     this.updateAvailable = true;
   };
-  @state() private contentLanguageError: string | null = null;
+  @state() private contentLanguageError: { error: unknown } | null = null;
   @state() private contentLanguagesReady = false;
   readonly #languageRead = new FirstListRead(
     this,
@@ -1083,14 +1085,14 @@ export class DashboardApp extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.contentLanguageError = codeOf(error);
+      this.contentLanguageError = { error };
     },
   );
   /** A stable field, so the chooser's `loadLocales` property does not change on every render. */
   readonly #loadLocales = () => this.api.getLocales().then((r) => r.locales);
   @state() private alerts: AlertView[] = [];
   @state() private alertsVisible = false;
-  @state() private alertReadError: string | null = null;
+  @state() private alertReadError: unknown = null;
   @state() private alertError: string | null = null;
   @state() private alertBusyKey: string | null = null;
   @state() private saveRefusal: { key: StringKey; name: string } | null = null;
@@ -1105,7 +1107,7 @@ export class DashboardApp extends LitElement {
     () => this.api,
     (error) => {
       const code = codeOf(error);
-      this.alertReadError = this.alerts.length === 0 ? code : null;
+      this.alertReadError = this.alerts.length === 0 ? (error ?? { code }) : null;
       diag.record("warn", "alerts.load_failed", { code });
     },
   );
@@ -2428,16 +2430,8 @@ export class DashboardApp extends LitElement {
           <main class="main" tabindex="0">
             ${
               this.contentLanguageError
-                ? html`<div role="alert" data-test="content-language-error">
-                    <p>
-                      ${t("content_languages.load_error")} ${codeMessage(this.contentLanguageError)}
-                    </p>
-                    <wt-button
-                      data-test="retry-content-languages"
-                      variant="secondary"
-                      @click=${() => this.#loadContentLanguages()}
-                      >${t("content_languages.retry")}</wt-button
-                    >
+                ? html`<div data-test="content-language-error">
+                    ${dashboardReadNotice(this.contentLanguageError.error, () => this.#loadContentLanguages(), t("content_languages.load_error"))}
                   </div>`
                 : nothing
             }

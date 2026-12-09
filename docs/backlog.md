@@ -1270,8 +1270,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
   show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
   Convert the remaining first reads and empty lists by area.
-  A1915's remaining cut moves Dashboard and shared-dialog reads to the shared panel and wires the
-  Dashboard's lost-connection icon.
+  A1915 tracks the remaining Dashboard, Workforce, shared-dialog and Till reads. Access roles,
+  the Floor plan editor and Box status still need retry controls.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill

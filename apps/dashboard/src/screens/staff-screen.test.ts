@@ -4,6 +4,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { cleanupWidgets, mountWidget as mountBaseWidget } from "../widgets/test-helpers.js";
 import {
   chooseOption,
@@ -1346,7 +1347,9 @@ describe("staff-screen after the server comes back", () => {
       canAdminister: true,
       api,
     });
-    await vi.waitFor(() => expect(alert(el)).toBe(t("staff.load_error")));
+    await vi.waitFor(() =>
+      expect(alert(el)).toBe(readStateCopy(document.documentElement.lang).unreachable),
+    );
     vi.mocked(api.listStaff).mockResolvedValue(people);
     api.liveData.refresh();
     await vi.waitFor(() => expect(alert(el)).toBeNull());
@@ -1363,7 +1366,7 @@ describe("staff-screen after the server comes back", () => {
     await vi.waitFor(() => expect(shownPeople(el)).toEqual(["p1", "p2"]));
     vi.mocked(api.listStaff).mockRejectedValue(down);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alert(el)).toBe(readStateCopy(currentLocale()).unreachable));
     vi.mocked(api.listStaff).mockResolvedValue([people[0]!]);
     api.liveData.refresh();
     await vi.waitFor(() => expect(alert(el)).toBeNull());
@@ -1383,7 +1386,7 @@ describe("staff-screen after the server comes back", () => {
     await vi.waitFor(() => expect(shownPeople(el)).toEqual(["p1", "p2"]));
     vi.mocked(api.listStaff).mockRejectedValue(down);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alert(el)).toBe(readStateCopy(currentLocale()).unreachable));
     list(el).dispatchEvent(
       new CustomEvent("person-action", {
         detail: { personId: "p1", action: "reset-pin" },
@@ -1413,7 +1416,7 @@ describe("staff-screen after the server comes back", () => {
     await vi.waitFor(() => expect(shownPeople(el)).toEqual(["p1", "p2"]));
     vi.mocked(api.listStaff).mockRejectedValue(down);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alert(el)).toBe(readStateCopy(currentLocale()).unreachable));
     list(el).dispatchEvent(
       new CustomEvent("person-action", {
         detail: { personId: "p1", action: "reset-pin" },

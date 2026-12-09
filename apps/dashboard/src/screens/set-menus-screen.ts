@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -44,6 +48,7 @@ import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-lay
 @customElement("dashboard-set-menus-screen")
 export class SetMenusScreen extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     menuListStyles,
@@ -92,7 +97,7 @@ export class SetMenusScreen extends LitElement {
   @state() private customer = false;
   @state() private loading = true;
   readonly #listRead = new FirstListRead(this, () => this.loading);
-  @state() private loadError = false;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private unavailableMenu = false;
   @state() private layout: ListLayout = "wide";
   @state() private creating = false;
@@ -110,11 +115,11 @@ export class SetMenusScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.loadError = true;
+    (error) => {
+      this.loadError = { error };
     },
     () => {
-      this.loadError = false;
+      this.loadError = null;
     },
   );
   readonly #columns = {
@@ -134,14 +139,14 @@ export class SetMenusScreen extends LitElement {
 
   async #load(): Promise<void> {
     this.loading = true;
-    this.loadError = false;
+    this.loadError = null;
     try {
       await Promise.all([
         this.#watchMenus(),
         this.#queries.watch("getContentLanguages", [], setContentLanguages),
       ]);
-    } catch {
-      this.loadError = true;
+    } catch (error) {
+      this.loadError = { error };
     } finally {
       this.loading = false;
       this.#checkAddress();
@@ -408,12 +413,11 @@ export class SetMenusScreen extends LitElement {
   #renderLoadState() {
     if (this.loading) return this.#listRead.render();
     if (!this.loadError) return nothing;
-    return html`<p class="error" role="alert" data-test="load-error">
-        ${t("menus.set_menu_sources_load_error")}
-      </p>
-      <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-        >${t("menus.retry")}</wt-button
-      >`;
+    return dashboardReadNotice(
+      this.loadError.error,
+      () => void this.#load(),
+      t("menus.set_menu_sources_load_error"),
+    );
   }
 
   #renderEditor(id: string) {

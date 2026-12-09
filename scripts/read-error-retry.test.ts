@@ -12,21 +12,7 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const EXISTING: Readonly<Record<string, number>> = {
-  "apps/dashboard/src/dashboard-app.ts": 1,
-  "apps/dashboard/src/screens/appearance-screen.ts": 1,
   "apps/dashboard/src/screens/attendance-corrections-screen.ts": 1,
-  "apps/dashboard/src/screens/content-languages-screen.ts": 2,
-  "apps/dashboard/src/screens/department-receipt-editor.ts": 1,
-  "apps/dashboard/src/screens/email-settings-panel.ts": 1,
-  "apps/dashboard/src/screens/menus-screen.ts": 2,
-  "apps/dashboard/src/screens/modifiers-screen.ts": 1,
-  "apps/dashboard/src/screens/modules-screen.ts": 1,
-  "apps/dashboard/src/screens/my-schedule-screen.ts": 1,
-  "apps/dashboard/src/screens/set-menus-screen.ts": 1,
-  "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-details-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-languages-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
   "apps/dashboard/src/screens/venue-zone-repair.ts": 1,
   "apps/dashboard/src/widgets/content-translations-dialog.ts": 1,
   "apps/dashboard/src/widgets/equipment-qr-label.ts": 1,
@@ -38,7 +24,6 @@ const EXISTING: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/my-hours-panel.ts": 1,
   "apps/dashboard/src/widgets/set-menu-dish-choices.ts": 1,
   "apps/dashboard/src/widgets/set-menu-dishes.ts": 1,
-  "packages/media/src/dashboard/image-library.ts": 1,
   "packages/ui/src/components/wt-delete-dialog.ts": 1,
 };
 const readFailure =

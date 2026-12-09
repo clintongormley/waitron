@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -113,6 +117,7 @@ const SEARCH_FILLS: readonly VenueDetailField[] = [
 @customElement("dashboard-venue-details-panel")
 export class VenueDetailsPanel extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
     businessCardStyles,
@@ -197,7 +202,7 @@ export class VenueDetailsPanel extends LitElement {
   @state() private errors: Partial<Record<VenueDetailField, string>> = {};
   readonly #feedback = new FormFeedback(this);
   @state() private actionError = "";
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private acknowledged = "";
   @state() private clockPreview?: VenueClockPreview;
   @state() private clockError = "";
@@ -223,10 +228,10 @@ export class VenueDetailsPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.readError = { error };
     },
     () => {
-      this.readError = "";
+      this.readError = null;
     },
   );
 
@@ -273,14 +278,14 @@ export class VenueDetailsPanel extends LitElement {
         ({ place, model }) => {
           if (generation !== this.#generation) return;
           this.#show(place, model);
-          this.readError = "";
+          this.readError = null;
           this.#refreshPreview();
         },
         { scope: this.section },
       );
       return true;
     } catch (error) {
-      if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
+      if (generation === this.#generation) this.readError = { error };
       return false;
     }
   }
@@ -874,14 +879,7 @@ export class VenueDetailsPanel extends LitElement {
     );
     return html`${
       this.readError && !formError
-        ? html`<p class="error" role="alert" data-test="read-error">${this.readError}</p>
-            <wt-button
-              class="retry"
-              data-test="retry"
-              variant="secondary"
-              @click=${() => void this.#load()}
-              >${t("venue_settings.retry")}</wt-button
-            >`
+        ? dashboardReadNotice(this.readError.error, () => void this.#load())
         : nothing
     }
     ${

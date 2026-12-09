@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { isValidVenueTelephone } from "@waitron/country-packs";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -60,6 +64,7 @@ function comparableReceipt(value: DepartmentReceiptWrite): DepartmentReceiptWrit
 @customElement("dashboard-department-receipt-editor")
 export class DepartmentReceiptEditor extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     paperStyles,
     css`
@@ -144,7 +149,7 @@ export class DepartmentReceiptEditor extends LitElement {
   readonly #feedback = new FormFeedback(this);
   @state() private errors: Record<string, string> = {};
   @state() private actionError = "";
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private previewError = "";
   @state() private preview?: ReceiptPreview;
   @state() private previewLanguage = "";
@@ -173,10 +178,10 @@ export class DepartmentReceiptEditor extends LitElement {
     () => this.api.liveData,
     (error) => {
       if (codeOf(error) === "department.not_found") this.#close(true);
-      else this.readError = codeMessage(codeOf(error));
+      else this.readError = { error };
     },
     () => {
-      this.readError = "";
+      this.readError = null;
     },
   );
 
@@ -260,7 +265,8 @@ export class DepartmentReceiptEditor extends LitElement {
     this.busy = false;
     this.#feedback.reset();
     this.errors = {};
-    this.actionError = this.readError = this.previewError = "";
+    this.actionError = this.previewError = "";
+    this.readError = null;
     this.preview = this.#knownWidths = undefined;
     this.previewLanguage = "";
     this.#explicitPreviewLanguage = false;
@@ -274,7 +280,7 @@ export class DepartmentReceiptEditor extends LitElement {
       this.requestUpdate();
       this.#registerDraft();
       // Detaching dropped the failed reads, so a recovery would never clear their line.
-      this.readError = "";
+      this.readError = null;
       void this.#load();
     }
   }
@@ -746,12 +752,7 @@ export class DepartmentReceiptEditor extends LitElement {
         )
       : [];
     return html` ${
-      this.readError
-        ? html`<p class="error" role="alert">${this.readError}</p>
-            <wt-button variant="secondary" @click=${() => void this.#load()}
-              >${t("venue_settings.retry")}</wt-button
-            >`
-        : nothing
+      this.readError ? dashboardReadNotice(this.readError.error, () => void this.#load()) : nothing
     }
     ${
       this.model && this.department
