@@ -37,3 +37,34 @@ it.each([
 ])("says in %s that Take payments also reopens a printed bill", (locale, words) => {
   expect(catalogues[locale]!["permission.payment.take.help"]).toContain(words);
 });
+
+// evaluateCancel asks Approve discounts, not Refund payments, to remove a started or served dish's charge.
+it.each([
+  [
+    "en-GB",
+    "remove the charge of a dish the kitchen has started or served",
+    "already sent or served",
+  ],
+  [
+    "es-ES",
+    "quita el cargo de un plato que la cocina ya ha empezado o servido",
+    "ya enviados o servidos",
+  ],
+  [
+    "ca-ES",
+    "treu el càrrec d’un plat que la cuina ja ha començat o servit",
+    "ja s’han enviat o servit",
+  ],
+  [
+    "ca-ES-valencia",
+    "trau el càrrec d’un plat que la cuina ja ha començat o servit",
+    "ja s’han enviat o servit",
+  ],
+])(
+  "says in %s that Approve discounts, not Refund payments, removes a started dish's charge",
+  (locale, approve, refund) => {
+    const catalogue = catalogues[locale]!;
+    expect(catalogue["permission.adjustment.approve.help"]).toContain(approve);
+    expect(catalogue["permission.sale.refund.help"]).not.toContain(refund);
+  },
+);
