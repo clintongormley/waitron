@@ -198,7 +198,7 @@ describe("a busy tile", () => {
     expect(pressed).not.toHaveBeenCalled();
   });
 
-  test("a tap begun while busy and lifted after does nothing; a later click or tap does", async () => {
+  test("a mouse press begun while busy and released after does nothing; a later click or mouse press does", async () => {
     const { tile, button, pressed, setBusy } = await busyTile();
     await setBusy(true);
     await mouse("mousePressed", button);

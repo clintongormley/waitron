@@ -2747,8 +2747,9 @@ Each of those packages' vitest configs says so in a comment beside the registrat
 
 ## Keep the touch tooltip case in its own browser instance
 
-`packages/ui/vitest.config.ts` runs `packages/ui/src/icon-button.touch.test.ts` only in a `hasTouch`
-Chromium instance, `chromium-touch`; the desktop instance excludes that file. In Linux probe
+`packages/ui/vitest.config.ts` runs every `packages/ui/src/**/*.touch.test.ts` file, such as
+`icon-button.touch.test.ts`, only in a `hasTouch` Chromium instance, `chromium-touch`; the desktop
+instance excludes those files. In Linux probe
 [43281279397](https://github.com/clintongormley/waitron/actions/runs/43281279397), disabling runtime
 touch emulation left hover and fine-pointer media false: the following component tooltip assertion
 failed (1 failed, 14 passed). Explicit media restoration also failed in

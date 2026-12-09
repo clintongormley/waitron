@@ -140,7 +140,7 @@ const refuseChunk = (chunk: RegExp): BrowserCommand<[refuse: boolean], ChunkRefu
 const refusePopoverChunk = refuseChunk(/@oddbird[/_]popover-polyfill/);
 const refuseQrDecoderChunk = refuseChunk(/[/_]jsqr[/@.]/);
 const fallbackTests = "src/popover-fallback.test.ts";
-const touchTests = "src/icon-button.touch.test.ts";
+const touchTests = "src/**/*.touch.test.ts";
 const fieldTextSizeTests = "src/field-text-size.test.ts";
 const scaledTests = "src/components/wt-data-table.scaled.test.ts";
 

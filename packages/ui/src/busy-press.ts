@@ -7,36 +7,48 @@ const pressKeys = new Set([" ", "Enter"]);
  * repeats included. Listens on `host` while capturing, so its own listeners on the host run later.
  */
 export function holdPressesWhileBusy(host: HTMLElement, busy: () => boolean): void {
-  let begunBusy = false;
-  const options = { capture: true };
-  // Later, so the click that ends the press still sees it.
-  const forget = () => setTimeout(() => (begunBusy = false));
-  host.addEventListener("pointerdown", () => (begunBusy = busy()), options);
-  host.addEventListener("pointerup", forget, options);
-  host.addEventListener("pointercancel", forget, options);
+  let held = false;
+  const capture = { capture: true };
+  // A pointer press released away from the host clicks the nearest element holding both ends,
+  // not the host; a held key press sends no click at all, as its keydowns were cancelled.
+  const clicksElsewhere = (event: Event) => {
+    if (!event.composedPath().includes(host)) release();
+  };
+  const keyEnds = (event: KeyboardEvent) => {
+    if (pressKeys.has(event.key)) release();
+  };
+  const hold = () => {
+    if (held) return;
+    held = true;
+    window.addEventListener("click", clicksElsewhere, capture);
+    window.addEventListener("keyup", keyEnds, capture);
+  };
+  const release = () => {
+    if (!held) return;
+    held = false;
+    window.removeEventListener("click", clicksElsewhere, capture);
+    window.removeEventListener("keyup", keyEnds, capture);
+  };
+  const begin = () => (busy() ? hold() : release());
+  host.addEventListener("pointerdown", begin, capture);
+  host.addEventListener("pointercancel", release, capture);
   host.addEventListener(
     "keydown",
     (event) => {
       if (!pressKeys.has(event.key)) return;
-      if (!event.repeat) begunBusy = busy();
-      if (begunBusy) event.preventDefault();
+      if (!event.repeat) begin();
+      if (held) event.preventDefault();
     },
-    options,
-  );
-  host.addEventListener(
-    "keyup",
-    (event) => {
-      if (pressKeys.has(event.key)) forget();
-    },
-    options,
+    capture,
   );
   host.addEventListener(
     "click",
     (event) => {
-      if (!busy() && !begunBusy) return;
+      if (!busy() && !held) return;
+      release();
       event.preventDefault();
       event.stopImmediatePropagation();
     },
-    options,
+    capture,
   );
 }
