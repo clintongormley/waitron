@@ -1,6 +1,6 @@
 # A1948: say when R/2 was not emailed because the address was refused or the Cloud allowance is used up
 
-Status: plan, not started. Follow-up to #5477 (landed `4cc6197fd4`). Fiscal lane: the owner lands it.
+Status: plan cleared by the watcher 2026-12-09 11:21, building. Follow-up to #5477 (landed `4cc6197fd4`). Fiscal lane: the owner lands it.
 It changes the database's starting setup, so every venue is reset when it lands.
 
 ## 1. Outcome
@@ -23,14 +23,15 @@ own:
 
   > _(red)_ The email could not be sent: this venue has used its email allowance in Waitron Cloud.
 
-  Only **Print R/2** stays (recommended, question 2): a resend meets the same refusal until the
-  allowance is renewed.
+  Only **Print R/2** stays (decision 2): a resend meets the same refusal until the allowance is
+  renewed, as the dashboard's own email screen already does
+  (`apps/dashboard/src/screens/email-screen.ts:368` turns off its retry for a used-up allowance).
 
 **What this covers, plainly.** The box can tell an address refusal apart only when it sends through
 the venue's **own mail server** and that server refuses the address while the box is talking to it.
 It cannot tell one apart when it sends through **Waitron Cloud**: Cloud answers a refused or blocked
 address with the same "refused" it gives every other failure. That half needs a change in the Cloud
-repository first (question 1). An address the mail server accepts and bounces later is never seen by
+repository first: D708 in lane G (decision 1); lane L maps its reason later. An address the mail server accepts and bounces later is never seen by
 the box, by either route.
 
 ## 2. Today, and how each cause can be detected
@@ -62,8 +63,10 @@ carried `code: "EENVELOPE"`, `command: "RCPT TO"`, the reply number and the full
 | `450 4.2.1 Mailbox busy` | temporary | stays `email.test_refused` |
 
 The rule: a 5xx reply to `RCPT TO` whose extended code is `5.1.x`, or one with no extended code that
-is 550 or 553. A server that answers a relay refusal with a bare 550 would be worded as a refused
-address; that is the price of reading servers that send no extended code. The till already refuses a
+is 550 or 553 and whose reply text does not mention relaying (so `550 relay not permitted` stays
+`email.test_refused` and never blames, or prints, the guest's address). A server that answers some
+other policy refusal with a bare 550 would still be worded as a refused address; that is the price of
+reading servers that send no extended code. The till already refuses a
 badly formed address before sending (`apps/till/src/widgets/corrective-choice.ts:427`), so a refused
 address here is a well-formed one the server rejected.
 
@@ -120,19 +123,21 @@ One PR, one implementer. Test first in each step: write the case, watch it fail,
    stores `mail.address_refused` for it. `classifySmtpFailure` is left alone, so the setup and dashboard
    test emails keep their words; the `email.*` codes must stay equal to it
    (`apps/server/src/mail-sender.ts:121-127`), which is why the new code is `mail.*`. Cases: the
-   five replies in §2's table, through a fake server, in `smtp-send`'s and `mail-sender`'s tests.
+   five replies in §2's table plus `550 relay not permitted`, through a fake server, once, in
+   `smtp-send`'s tests; `mail-sender` gets one case, an address refusal stored as
+   `mail.address_refused` (which also proves the database check accepts the code).
 3. **Cloud.** In `sendCloudMail`'s ordinary path, a 429 with `allowance_exhausted` returns
    `allowance_exhausted`; `sendCloudEmail` maps it to a rejection with `mail.relay_allowance_exhausted`.
-   The typed retry also stores that code instead of `mail.relay_refused`
-   (`apps/server/src/paid-mail-retry.ts:120-124`), so the stored history says the same thing both
-   ways. Cases: a 429 `allowance_exhausted` and a 429 `rate_limited` (the control, which stays
-   `mail.relay_refused`).
-4. **Answer.** A server case in `apps/server/src/customer-change.test.ts` that each new code reaches
-   `emailFailure`.
+   The dashboard's typed retry (`apps/server/src/paid-mail-retry.ts:120-124`) is left alone: a
+   retried email's stored code is never read by Change customer (`customer-change.ts:284`, `:300`).
+   Cases, once, at `cloud-email`: a 429 `allowance_exhausted` and a 429 `rate_limited` (the control,
+   which stays `mail.relay_refused`).
+4. **Answer.** Nothing to build: a stored code already passes through to the till's answer
+   (`customer-change.test.ts:559`, `:569`).
 5. **Till.** Add both codes to `EMAIL_FAILURES` with the §4 words, and both to the set that drops Send
    again, renamed for what it now holds (causes an unchanged resend meets again). Cases in
-   `customer-change-words.test.ts` and `customer-change-flow.test.ts`, for R/2 and for a move's new
-   invoice; a deletion control removing each code from the set must fail its case.
+   `customer-change-words.test.ts` and `customer-change-flow.test.ts`, each code once unless R/2 and
+   a move's new invoice answer differently; a deletion control removing each code from the set must fail its case.
 6. **Pictures** of both red lines, English and Spanish, at 390 px, light, plus one dark, for lane P, in
    `~/waitron-campaign-l/receipts/a1948/` (never committed).
 
@@ -142,18 +147,17 @@ One PR, one implementer. Test first in each step: write the case, watch it fail,
 `packages/fiscal-verifactu/src/inmutabilidad.test.ts`. `scripts/alert-codes.test.ts` does not apply (no
 incident code) and nor does `scripts/errors-reachable.test.ts` (no error registry changes).
 
-**Size:** small. About 8 product files and 6 test files, roughly 250 lines with tests, plus the
-regenerated starting migration. The PR's first line says every venue is reset. Risk trigger: a
+**Size:** small. About 6 product files, roughly 80 lines, and 5 test files, roughly 150 lines; the
+regenerated starting-setup files (baseline SQL, snapshot, epoch) count as generated. The PR's first line says every venue is reset. Risk trigger: a
 migration, so the full review applies. **Lands:** the owner.
 
-## 6. Questions
+## 6. Decisions
 
-1. **A refused address through Waitron Cloud.** Recommended: build the own-mail-server half now, and
-   open a Cloud item for the relay to report a refused or blocked recipient with its own reason; the
-   box then maps that reason to the same `mail.address_refused`, a few lines. Alternative: hold A1948
-   until Cloud can report it.
-2. **Send again after a used-up allowance.** Recommended: none, as for the settings faults; Print
-   stays. Alternative: keep Send again, so staff can press it once the venue has bought more.
-3. **The address in the sentence.** Recommended: name it, since a typing mistake is the likely cause
-   and the end line does not show it otherwise. Alternative: one sentence with no address, like the
-   other causes.
+The watcher cleared the plan on 2026-12-09 at 11:21 with these answers:
+
+1. **A refused address through Waitron Cloud:** build the own-mail-server half now. The Cloud half
+   (the relay reporting a refused recipient with its own reason) is D708 in lane G; lane L maps that
+   reason to `mail.address_refused` later. Nothing is built for it here.
+2. **Send again after a used-up allowance:** none; Print stays, as the dashboard's own email screen
+   does (`apps/dashboard/src/screens/email-screen.ts:368`).
+3. **The address in the sentence:** named.
