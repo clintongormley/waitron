@@ -4,6 +4,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { clockReadingOf } from "../i18n/t.js";
 import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
 import {
+  cardMachineRefused,
   isPaymentInFlight,
   isPaymentsReceived,
   isTakePaymentRefusal,
@@ -80,6 +81,7 @@ export function wholeTabErrorOf(
   earlierUnanswered = false,
 ): CounterError {
   if (unknownAfterRefusalBeforeRoute(error, earlierUnanswered)) return "sale.unconfirmed";
+  if (cardMachineRefused(error)) return "other_card.removed";
   const saleRefusal = saleRefusalOf(error, tender);
   if (saleRefusal !== undefined) return saleRefusal;
   return isPaymentsReceived(error) ? "bill.pay_with_bill_payments" : settlingErrorOf(error);

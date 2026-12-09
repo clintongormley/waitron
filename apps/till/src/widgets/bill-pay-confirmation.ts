@@ -4,12 +4,15 @@ import type { AllocationPreview } from "../api/payments-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { cashRows } from "./cash-pay.js";
 import { readerButtonLabel, type SheetView } from "./pay-equipment.js";
-import { outsideCardSummary } from "./outside-card.js";
+import { listedCardSummary } from "./outside-card.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
 
 const moneyOf = (value: string) => formatMoney(value, currentLocale());
 
 type Fragment = TemplateResult | typeof nothing;
+
+/** A payment's ask as a send kept it, with its listed machine's name: shown, never sent. */
+export type ShownPayRequest = PayRequest & { machineName?: string };
 
 interface Confirmation {
   scope: string;
@@ -31,13 +34,16 @@ interface Confirmation {
 }
 
 export function billPayConfirmation(
-  asked: PayRequest,
+  asked: ShownPayRequest,
   preview: AllocationPreview,
   cash: { tendered: string } | null,
   view: Confirmation,
 ): SheetView {
   const amount = (value: string) => html`<dd>${moneyOf(value)}</dd>`;
-  const body = html`${outsideCardSummary(asked.card?.entry === "manual" ? asked.card : {})}
+  const body = html`${listedCardSummary(
+      asked.card?.entry === "manual" ? asked.card : {},
+      asked.machineName,
+    )}
     <p class="scope" data-pay-scope>${view.scope}</p>
     ${view.warning}
     <dl class="figure-rows">

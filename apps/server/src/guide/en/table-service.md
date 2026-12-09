@@ -143,9 +143,8 @@ receipt, go back to Pay and answer that question before recording the charge.
 If your venue takes tips, enter the tip in Table or Counter **Pay** before choosing the machine
 so the amount you type includes it.
 
-For a presented order without a receipt, an ordinary Counter payment or **Find a bill**, enter
-the machine name by hand. Use **Card taken on** to record which account received the payment
-when the venue has SumUp connected.
+For an ordinary Counter payment or **Find a bill**, enter the machine name by hand. Use **Card
+taken on** to record which account received the payment when the venue has SumUp connected.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
 machines** shows the current payment state and successful refunds, even if they changed later.
@@ -1557,9 +1556,6 @@ Check **To pay** and answer any receipt questions on **Pay**. Choose **Charge** 
 the connected reader or **Cash** to enter what the guest handed over. Choose **Card** or **Other
 card machine** and check the amount before charging on a separate machine. Follow the steps in
 [Use another card machine](table-service.md#outside-card).
-
-For a presented order without a receipt, confirm a payment from another card machine with
-**It went through**.
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and

@@ -1657,6 +1657,30 @@ describe("TillApi", () => {
     expect(next.submissionId === first.submissionId).toBe(resent);
   });
 
+  it.each([
+    ["sabadell", false],
+    ["bbva", true],
+  ])(
+    "after a whole-bill payment on bbva got a 500, one on %s reuses it: %s",
+    async (machine, same) => {
+      const fetchStub = wholeBillReplies("placed", "1.50", undefined, () =>
+        jsonResponse({ error: { code: "server.internal", params: {} } }, 500),
+      );
+      const api = new TillApi("", fetchStub);
+      const on = (otherCardMachineId: string) =>
+        ({ method: "card", amount: "1.50", otherCardMachineId }) as const;
+      await expect(
+        api.collectOrder("wo1", on("bbva"), undefined, null, null),
+      ).rejects.toMatchObject({
+        status: 500,
+      });
+      await api.collectOrder("wo1", on(machine), undefined, null, null);
+      const [first, next] = postedBodies(fetchStub);
+      expect(next.otherCardMachineId).toBe(machine);
+      expect(next.submissionId === first.submissionId).toBe(same);
+    },
+  );
+
   it("looks up a paid bill's ticket after a reload without sending another payment", async () => {
     const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.50" } };
     const fetchStub = vi

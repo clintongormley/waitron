@@ -599,6 +599,7 @@ export class TillApi extends FindBillApi {
       tender.externalRef,
       tender.externalProvider,
       tender.externalMachine,
+      tender.otherCardMachineId,
       tender.readerId,
       tender.simulationOutcome,
       tender.dining,

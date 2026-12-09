@@ -3,6 +3,7 @@ import {
   emptyPrintStatus,
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
+import { listedMachineName } from "./widgets/outside-card.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
@@ -367,6 +368,7 @@ import {
   payWindowRows,
   paymentAsk,
   paymentNotRecorded,
+  cardMachineRefused,
   refundSubmissionFor,
   refundOffered,
   refusalOf,
@@ -2221,7 +2223,8 @@ export class TillApp extends LitElement {
   /** Orders with a counter sale send (pay, collect, the reader on the counter or the presented
    * sheet) that got no answer, and since then neither an answer to a send for the order nor a
    * refusal {@link paymentNotRecorded} names. Those are raised only after the server found no sale
-   * recorded for the order; other refusals may come before it looks. Whole payments keep theirs in
+   * recorded for the order, or, for a card machine refused while reading the request, for every
+   * send of the same body; other refusals may come before it looks. Whole payments keep theirs in
    * `#unansweredWholePayments`. */
   readonly #unansweredSales = new Set<string>();
   readonly #payOrderPanePlacement = payOrderPanePlacement(this);
@@ -2736,6 +2739,12 @@ export class TillApp extends LitElement {
     if (held === null) return false;
     this.#showPresentedRefusal(open.id, { code: held, text: t(held) });
     return true;
+  }
+
+  #lockedMachineName(open: BillPaying): string | undefined {
+    if (!this.#billPayLocked(open)) return undefined;
+    const sent = this.#paymentsOut.get(open.billId) ?? this.#unansweredPayments.get(open.billId);
+    return sent?.shown.asked.machineName;
   }
 
   #billPayLocked(open: BillPaying): boolean {
@@ -7384,6 +7393,7 @@ export class TillApp extends LitElement {
         .paymentsOnly=${open.paymentsOnly === true}
         .busy=${open.busy}
         .confirmationLocked=${this.#billPayLocked(open)}
+        .sentMachineName=${this.#lockedMachineName(open)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredClose.offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
@@ -7732,6 +7742,8 @@ export class TillApp extends LitElement {
     return html`<till-presented-pay-dialog
       .panelInset=${this.#payOrderPanePlacement(open).start}
       .sumUpConnected=${this.sumUpConnected}
+      .otherCardMachines=${this.otherCardMachines}
+      .otherCardMachineVenue=${this.issuer?.nif}
       .checkTimeOffered=${this.checkTimeOffered}
       .open=${true}
       .amount=${bill.outstanding}
@@ -11502,12 +11514,15 @@ export class TillApp extends LitElement {
           invoiced: bill?.receiptAvailable === true,
           outstanding: bill?.outstanding ?? tender.amount,
           bill: null,
+          machineName: listedMachineName(tender, this.otherCardMachines),
         });
       }
       this.#unansweredWholePayments.set(key, payment);
       const result = await this.#sendWholePayment(api, id, payment);
       if (this.#unansweredWholePayments.get(key) === payment)
         this.#unansweredWholePayments.delete(key);
+      if (payment.tender.method === "card")
+        tillStorage.rememberOtherCardMachine(this.issuer?.nif, payment.tender.otherCardMachineId);
       if (
         session !== this.#operatorSession ||
         visit !== this.#orderVisit ||
@@ -11533,12 +11548,11 @@ export class TillApp extends LitElement {
       )
         return false;
       paidMeanwhile = isPaymentsReceived(error) || isInvoiceChanged(error);
-      if (refused?.(error, unanswered !== undefined) !== true)
-        this.errorKey = wholeTabErrorOf(
-          error,
-          { manualCard: detail.method === "card" },
-          unanswered !== undefined,
-        );
+      if (refused?.(error, unanswered !== undefined) !== true) {
+        const manualCard = detail.method === "card";
+        this.errorKey = wholeTabErrorOf(error, { manualCard }, unanswered !== undefined);
+        if (cardMachineRefused(error)) this.#noteSetupRevision(undefined, true);
+      }
     } finally {
       this.submitting = false;
       this.sendingTender = null;
@@ -11639,6 +11653,8 @@ export class TillApp extends LitElement {
     refuse: (id, error) => this.#showPresentedRefusal(id, this.#counterRefusal(error)),
     unanswered: (billId) => this.#unansweredWholePayments.get(billId)?.tender,
     close: (id) => this.#closePresented(id),
+    showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
+    rereadSetup: () => this.#noteSetupRevision(undefined, true),
   });
 
   async #payPresentedOnReader(
@@ -12755,7 +12771,10 @@ export class TillApp extends LitElement {
             readerMakesSlip,
             dishes: paidDishes(asked, open.lines),
             shown: structuredClone({
-              asked,
+              asked: {
+                ...asked,
+                machineName: listedMachineName(asked.card, this.otherCardMachines),
+              },
               preview: open.preview!,
               expectedEdit: open.expectedEdit,
             }),

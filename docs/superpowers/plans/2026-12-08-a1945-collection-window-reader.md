@@ -12,8 +12,9 @@ reshaped (see "Dropped from the earlier plan").
 Watcher cleared 22:47 with changes (a)–(f), folded here (lane L `questions.md`, "WATCHER 2026-12-08
 22:47").
 
-Status: plan, cleared by the watcher on 8 Dec 22:47; not built. Tasks 1, 2, 3 and 4a may be
-built now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
+Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
+is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built
+now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
 feature, 8 Dec 11:43 (`~/waitron-campaign-shared/desk/done/20261208-1112-l-collection-window-reader.md`).
 
 **Outcome:** a guest comes back to pay the €52.00 a Left-unpaid bill still owes. Staff open it in
@@ -74,8 +75,9 @@ No new shared piece, string or format. One shared piece gains a user: `otherCard
   bill (`till-app.ts:5481-5495`). That Pay draws more than P1 does: way choices, a tip line and the
   earlier payments (`bill-pay-dialog.ts:1319-1390`). And opened as Find a bill opens it, it is not
   the full-screen view (`quietPayOf`, `state/table-pay-quote.ts:56-58`).
-- **D2. Pay's Other card machine becomes the shared screen for every user of this Pay.** The owner
-  approved P7 drawn to `bd`, and it shows the venue's machines. Today this Pay draws the older
+- **D2. Pay's Other card machine becomes the shared screen for every user of this Pay.** P7 is
+  drawn to `bd` (P7 itself is not yet approved, §1); `bd`, approved 26 Nov, shows the venue's
+  machines. Today this Pay draws the older
   typed-name form (`presented-pay-dialog.ts:488-506`), and so does the order screen's Pay for an
   unprinted presented bill (`screens/till-table-order-screen.ts:3600`). Changing it only when Pay
   opens from Find a bill would draw one screen two ways, which lane rule 5 forbids. This finishes
@@ -405,7 +407,9 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
 
 ## 8. Dropped from the earlier plan
 
-- **Task 0 (the drawing)** is done: A1957, approved 21:12 and 21:14, named by #5635.
+- **Task 0 (the drawing)** is drawn: A1957, to the owner's 21:12 and 21:14 answers on where the
+  Pay button goes and what it opens, named by #5635. The pictures' look is not yet approved (desk
+  `open/20261208-2210-b-a1957-one-pay-look.md`, §1).
 - **Task 3 (a Card reader button in the window, its held state and device sheet, the window going
   full screen at the reader)** is dropped. The window has no way-to-pay row now; all of that is
   Pay's own.

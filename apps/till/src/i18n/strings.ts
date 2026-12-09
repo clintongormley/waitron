@@ -2531,7 +2531,6 @@ export const en = {
   "bill_pay.waiting_since": "Waiting for {time}",
   "bill_pay.retry": "Try again",
   "presented_pay.balance": "Bill presented",
-  "presented_pay.manual_accepted": "It went through · {amount}",
   "presented_pay.parts": "Pay in parts",
   "presented_pay.whole_only":
     "This bill has already been presented: it is paid whole, in one payment.",
@@ -5585,7 +5584,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.waiting_since": "Esperando desde hace {time}",
   "bill_pay.retry": "Reintentar",
   "presented_pay.balance": "Cuenta presentada",
-  "presented_pay.manual_accepted": "Pago aceptado · {amount}",
   "presented_pay.parts": "Cobrar por partes",
   "presented_pay.whole_only": "Esta cuenta ya está presentada: se cobra entera, en un solo pago.",
   "bill_pay.taken": "Pago cobrado.",

@@ -35,6 +35,8 @@ function hostFor(answer: Answer) {
     refuse: vi.fn(),
     unanswered: vi.fn((billId: string) => (billId === "wo-1" ? unanswered : undefined)),
     close: vi.fn(),
+    showRefusal: vi.fn(),
+    rereadSetup: vi.fn(),
   };
   return { host, handled };
 }
@@ -55,6 +57,27 @@ describe("sending the presented bill's unanswered payment again", () => {
     expect(host.close).not.toHaveBeenCalled();
   });
 
+  it("a refusal naming the removed machine shows on the picker and reads setup again", async () => {
+    const { host, handled } = hostFor({
+      error: { code: "management.request_invalid", field: "otherCardMachineId", status: 400 },
+      earlierUnanswered: true,
+    });
+    host.unanswered.mockReturnValue({
+      method: "card",
+      amount: "42.00",
+      otherCardMachineId: "bbva",
+    });
+    await new PresentedTender(host).resend();
+    expect(handled).toEqual([true]);
+    expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith(1, {
+      code: "management.request_invalid",
+      field: "otherCardMachineId",
+    });
+    expect(host.rereadSetup).toHaveBeenCalledOnce();
+    expect(host.refuse).not.toHaveBeenCalled();
+    expect(host.close).not.toHaveBeenCalled();
+  });
+
   it("shows the refusal on the sheet, in the no-cause words for a refusal it does not word", async () => {
     const { host } = hostFor({
       error: { workingOrderId: "wo-1", code: "working_order.not_open", status: 409 },
@@ -62,5 +85,35 @@ describe("sending the presented bill's unanswered payment again", () => {
     await new PresentedTender(host).resend();
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith(1, "sale.error");
     expect(host.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("paying the presented bill on a listed card machine", () => {
+  const onMachine = { method: "manual", externalRef: "OP-7", otherCardMachineId: "bbva" } as const;
+
+  it("a refusal naming the machine shows on the picker and reads setup again", async () => {
+    const { host, handled } = hostFor({
+      error: { code: "management.request_invalid", field: "otherCardMachineId", status: 400 },
+    });
+    await new PresentedTender(host).pay(onMachine);
+    expect(handled).toEqual([true]);
+    expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith(1, {
+      code: "management.request_invalid",
+      field: "otherCardMachineId",
+    });
+    expect(host.rereadSetup).toHaveBeenCalledOnce();
+    expect(host.refuse).not.toHaveBeenCalled();
+  });
+
+  it("a recorded payment sends the machine and closes the sheet", async () => {
+    const { host } = hostFor("paid");
+    await new PresentedTender(host).pay(onMachine);
+    expect(host.payWhole.mock.calls[0]![0]).toEqual({
+      method: "card",
+      amount: "42.00",
+      externalRef: "OP-7",
+      otherCardMachineId: "bbva",
+    });
+    expect(host.close).toHaveBeenCalledExactlyOnceWith(1);
   });
 });

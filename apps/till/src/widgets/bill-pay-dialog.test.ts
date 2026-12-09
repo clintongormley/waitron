@@ -430,6 +430,17 @@ it("shows the configured machines and goes back without recording a declined cha
   expect(field(el, "externalRef")?.value).toBe("");
 });
 
+it("shows a reader's pick-up notice on Other card machine", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  el.otherCardMachines = [{ id: "bar", name: "Bar terminal", paysInto: "other" }];
+  await click(el, "[data-quiet-pay-manual]");
+  const picked = t("equipment.picked_up").replace("{item}", "Lector 3");
+  el.notice = { message: picked, tone: "info" };
+  await el.updateComplete;
+  expect(root(el).querySelector(".other-card-fields")).not.toBeNull();
+  expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(picked);
+});
+
 it("shows the only card machine with its label above the name and destination", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   el.otherCardMachines = [{ id: "bar", name: "Bar terminal", paysInto: "other" }];

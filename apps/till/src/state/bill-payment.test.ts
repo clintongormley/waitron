@@ -239,6 +239,19 @@ describe("the submission id of a confirmation", () => {
     expect(sentIds).toEqual(["sub-1", "sub-2", "sub-3"]);
   });
 
+  it("lets a payment that got no answer go once a send of it is refused for its removed card machine", () => {
+    const first = submissionFor("wo-1", tenEuros, null, ids("sub-1"));
+    const unanswered = unansweredAfter(first, noAnswer)!;
+    expect(unanswered.unconfirmed).toBe(true);
+    expect(
+      unansweredAfter(
+        unanswered,
+        { code: "management.request_invalid", field: "otherCardMachineId", status: 400 },
+        true,
+      ),
+    ).toBeNull();
+  });
+
   it("is kept after a refusal, which does not say what became of the send that got no answer", () => {
     const first = submissionFor("wo-1", tenEuros, null, ids("sub-1"));
     const kept = unansweredAfter(first, { code: "server.internal", status: 503 });
@@ -1088,6 +1101,17 @@ describe("Pay for items in the bill payment state", () => {
 
   it("a stale party revision is not recorded", () => {
     expect(paymentNotRecorded({ code: "party.out_of_date" })).toBe(true);
+  });
+
+  it("a refusal naming the card machine is not recorded; one naming another field may be", () => {
+    const machine = {
+      code: "management.request_invalid",
+      field: "otherCardMachineId",
+      status: 400,
+    };
+    expect(paymentNotRecorded(machine)).toBe(true);
+    expect(paymentNotRecorded({ ...machine, field: "externalRef" })).toBe(false);
+    expect(paymentNotRecorded({ ...machine, code: "server.internal" })).toBe(false);
   });
 
   it("refusalOf keeps advances and dishName", () => {

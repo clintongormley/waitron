@@ -2,7 +2,9 @@ import { isNetworkFailure } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
 import { outsideCardValues } from "../widgets/outside-card.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
+import type { PayRefusal } from "../widgets/pay-refusal.js";
 import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
+import { cardMachineRefused } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import { unknownAfterRefusalBeforeRoute, wholeTabErrorOf } from "./sale-refusals.js";
 import type { PresentedPaying } from "./till-app-types.js";
@@ -23,6 +25,8 @@ interface PresentedTenderHost {
   refuse(id: number, error: CounterError): void;
   unanswered(billId: string): ConfirmPaymentDetail | undefined;
   close(id: number): void;
+  showRefusal(id: number, refusal: PayRefusal): void;
+  rereadSetup(): void;
 }
 
 export class PresentedTender {
@@ -48,7 +52,9 @@ export class PresentedTender {
             method: "card",
             amount: bill.outstanding,
             ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
-            ...outsideCardValues(detail),
+            ...(detail.otherCardMachineId === undefined
+              ? outsideCardValues(detail)
+              : { otherCardMachineId: detail.otherCardMachineId }),
           };
     const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
       if (this.host.current(open.id) === null) return false;
@@ -60,6 +66,7 @@ export class PresentedTender {
         this.host.close(open.id);
         return false;
       }
+      if (this.#machineRefused(open.id, error)) return true;
       this.host.refuse(
         open.id,
         wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
@@ -67,6 +74,15 @@ export class PresentedTender {
       return true;
     });
     if (paid) this.host.close(open.id);
+  }
+
+  /** Nothing is recorded under a card machine refusal, so the machine's picker shows it and setup
+   * is read again for the venue's machines now. */
+  #machineRefused(id: number, error: unknown): boolean {
+    if (!cardMachineRefused(error)) return false;
+    this.host.showRefusal(id, { code: "management.request_invalid", field: "otherCardMachineId" });
+    this.host.rereadSetup();
+    return true;
   }
 
   /** The locked sheet's one action: {@link PresentedTenderHost.payWhole} sends the payment it holds for the bill as
@@ -80,6 +96,7 @@ export class PresentedTender {
     const manualCard = tender.method === "card";
     const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
       if (this.host.current(open.id) === null) return false;
+      if (this.#machineRefused(open.id, error)) return true;
       if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
         this.host.refuse(open.id, wholeTabErrorOf(error, { manualCard }));
       return true;

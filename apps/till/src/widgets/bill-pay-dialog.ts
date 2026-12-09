@@ -1,6 +1,11 @@
 import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
-import { otherCardPay, otherCardPayStyles } from "./other-card-pay.js";
+import {
+  otherCardEntry,
+  otherCardPay,
+  otherCardPayStyles,
+  openingMachine,
+} from "./other-card-pay.js";
 import { billPayConfirmation } from "./bill-pay-confirmation.js";
 import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
@@ -59,7 +64,6 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import { lastOtherCardMachine } from "../state/local-storage.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
 import { guestTipShown } from "../state/guest-tip.js";
@@ -216,6 +220,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) receiptLanguage: string | null = null;
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
+  @property({ attribute: false }) sentMachineName?: string;
   /** Why Items is shown disabled, under the choices; null while it is offered. */
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
@@ -1654,10 +1659,7 @@ export class TillBillPayDialog extends LitElement {
       this.#methodBeforeCash = this.method;
     } else {
       this.#beforeManual = this.#draft();
-      this.otherCardMachineId =
-        this.otherCardMachines.length === 1
-          ? this.otherCardMachines[0]!.id
-          : lastOtherCardMachine(this.otherCardMachineVenue);
+      this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     }
     this.method = method;
     this.quietEntry = true;
@@ -2319,15 +2321,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #manualCard(): Extract<CardEntry, { entry: "manual" }> | undefined {
-    const id = this.otherCardMachineId;
-    const configured = this.otherCardMachines.length > 0;
-    if (configured && !this.otherCardMachines.some((machine) => machine.id === id)) return;
-    const reference = this.externalRef.trim();
-    return {
-      entry: "manual",
-      ...(reference ? { externalRef: reference } : {}),
-      ...(configured ? { otherCardMachineId: id } : outsideCardValues({}, this.sumUpConnected)),
-    };
+    const entry = otherCardEntry(
+      this.otherCardMachines,
+      this.otherCardMachineId,
+      this.externalRef,
+      this.sumUpConnected,
+    );
+    return entry && { entry: "manual", ...entry };
   }
 
   #otherCardPay(): TemplateResult {
@@ -2356,6 +2356,7 @@ export class TillBillPayDialog extends LitElement {
         ? ""
         : this.#bottomMessage(new Map()) ||
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      notice: this.notice,
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
       row: this.#landscape.matches,
@@ -2471,7 +2472,7 @@ export class TillBillPayDialog extends LitElement {
     const bottom = this.#bottomMessage(errors);
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
-    return billPayConfirmation(asked, preview, cash, {
+    return billPayConfirmation({ ...asked, machineName: this.sentMachineName }, preview, cash, {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),
       equipment: this.#equipmentRow(onReader),
