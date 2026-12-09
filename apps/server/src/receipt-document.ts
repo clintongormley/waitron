@@ -413,6 +413,8 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     }
   }
   if (deferred !== undefined) {
+    if (deferred.owed !== undefined)
+      row(label.owed, formatMoney(deferred.owed, locale), 0, { bold: true });
     text(label.paymentMethodHeading, 0, { bold: true });
     const { account } = deferred;
     if (account === null) text(`${label.deferredPayment}.`);

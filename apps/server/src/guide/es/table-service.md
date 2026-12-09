@@ -1852,13 +1852,15 @@ responsable activa **Permite dejar una cuenta pendiente de pago** en ese perfil,
 dispositivo** del panel.
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
-factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
-Negocio** ([cómo indicarla](table-service.md#business-details)), dicen solo **Pago aplazado**.
+factura como referencia, e imprimen tu cuenta bancaria. Si la cuenta ya tenía un pago, primero lo
+indican y después **Pendiente** con lo que aún se debe. Sin cuenta bancaria en **Ajustes del
+local → Negocio** ([cómo indicarla](table-service.md#business-details)), dicen solo **Pago aplazado**.
 Si el cliente pide después una factura completa, pasa el ticket a factura completa desde **Buscar
 cuenta**.
 
 En **Ventas y recaudación** del panel, selecciona las jornadas que quieras y elige **Descargar
 para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas en esas jornadas.
+Su columna **Pendiente (EUR)** es lo que quedaba por pagar al cerrar la cuenta.
 
 ## Practicar con distintos dispositivos en Demostración {#demo-devices}
 

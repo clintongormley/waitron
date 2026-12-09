@@ -137,6 +137,7 @@ describe("accountant workbook", () => {
       "Correctives total (EUR)",
       "Replaced by",
       "Invoiced again as",
+      "Owed (EUR)",
     ]);
     expect(row(sheet!, 3)).toEqual([]);
   });

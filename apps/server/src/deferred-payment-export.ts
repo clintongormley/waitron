@@ -6,6 +6,7 @@ import {
   saleReissues,
   sales,
   deferredClosures,
+  tenders,
   type Transaction,
 } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
@@ -31,6 +32,8 @@ export interface DeferredPaymentInvoice {
   /** The full invoice made from this receipt, or issued to another customer in this full
    * invoice's place, or that full invoice's replacement: the number the latest paper quotes. */
   reissuedAs: string | null;
+  /** The deferred line's own amount: part payments and their tips are not in it. */
+  owed: Decimal;
 }
 
 function moneySum(values: readonly string[]): Decimal {
@@ -58,6 +61,8 @@ export async function listDeferredPaymentInvoices(
       recipientTaxId: latest.counterpartyTaxId,
       vatBreakdown: sales.vatBreakdown,
       total: sales.total,
+      owed: sql<number>`(select ${tenders.amount} from ${tenders}
+        where ${tenders.saleId} = ${deferredClosures.saleId} and ${tenders.method} = 'deferred')`,
     })
     .from(deferredClosures)
     .innerJoin(sales, eq(sales.id, deferredClosures.saleId))
@@ -155,6 +160,7 @@ export async function listDeferredPaymentInvoices(
       correctionsTotal: moneySum(corrected?.totals ?? []),
       replacedBy: replacedBy.get(row.saleId) ?? null,
       reissuedAs: reissuedAs.get(row.saleId) ?? null,
+      owed: centsToDecimal(row.owed),
     };
   });
 }
@@ -183,6 +189,7 @@ export function deferredPaymentsSheet(
         numeric(row.correctionsTotal),
         row.replacedBy,
         row.reissuedAs,
+        numeric(row.owed),
       ]),
     ],
   };
