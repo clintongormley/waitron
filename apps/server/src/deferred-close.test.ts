@@ -440,15 +440,31 @@ describe("closeBillDeferredTx, new work", () => {
     expect(await inTx(t.venue, (tx) => readReceiptOrder(tx, billId))).toEqual(atIssuance);
   });
 
-  it("issues a Counter bill's new F1 to its recipient and settles it as one deferred tender", async () => {
+  it("issues a Counter bill's new F1 to its recipient, reserves its delivery and settles it as one deferred tender", async () => {
     const billId = await t.counterOrder("open");
     await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, billId, {
       revision: await inTx(t.venue, (tx) => readOrderRevision(tx, billId)),
       invoiceType: "F1",
       recipient: RECIPIENT,
     });
+    await inTx(t.venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({
+          invoiceDelivery: {
+            medium: "email",
+            recipient: "customer@example.com",
+            personId: t.venue.operatorId,
+          },
+        })
+        .where(eq(workingOrders.id, billId)),
+    );
 
-    const result = await t.close(await t.requestFor(billId, "18.00", null));
+    const result = await t.close(
+      await t.requestFor(billId, "18.00", null, {
+        delivery: { medium: "email", recipient: "customer@example.com" },
+      }),
+    );
 
     const [sale] = await inTx(t.venue, (tx) =>
       tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
@@ -462,6 +478,14 @@ describe("closeBillDeferredTx, new work", () => {
       taxId: RECIPIENT.taxId,
       legalName: RECIPIENT.legalName,
     });
+    expect(
+      await inTx(t.venue, (tx) =>
+        tx
+          .select({ medium: invoiceDeliveries.medium })
+          .from(invoiceDeliveries)
+          .where(eq(invoiceDeliveries.saleId, sale!.id)),
+      ),
+    ).toEqual([{ medium: "email" }]);
     expect(await tendersOfBill(t.venue, billId)).toEqual([
       {
         method: "deferred",

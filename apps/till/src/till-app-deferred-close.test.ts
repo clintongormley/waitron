@@ -1161,6 +1161,63 @@ it("closes a Counter bill set for a full invoice, sending the invoice to its rec
   expect(documents(el)).not.toBeNull();
 });
 
+it.each([
+  ["Email", { medium: "email", recipient: "cliente@example.com" }],
+  ["A4", { medium: "a4", pagePrinterId: "a4-1" }],
+] as const)(
+  "closes a Counter bill set for a full invoice sent by %s, sending that delivery",
+  async (_, delivery) => {
+    const { api, el, id } = await counterPay({}, async (app) => {
+      emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
+      await flush(app);
+      emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
+        invoiceType: "F1",
+        recipient: TALLERES,
+        delivery,
+      });
+      await flush(app);
+    });
+    deferredButton(el)!.click();
+    await flush(el);
+    await confirm(el);
+    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+      id(),
+      expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, delivery }),
+    );
+  },
+);
+
+const closedWo9 = () =>
+  vi.fn(async () => ({ ...closedAs("not_applicable"), workingOrderId: "wo-9", total: "30.00" }));
+
+it("closes a held Counter order stored for a full invoice printed on A4, sending that delivery", async () => {
+  const delivery = { medium: "a4", pagePrinterId: "a4-1" } as const;
+  const { api, el } = await storedCounterPay("F1", { closeDeferred: closedWo9() }, false, {
+    invoiceDelivery: delivery,
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+    "wo-9",
+    expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, delivery }),
+  );
+});
+
+it("closes a held Counter order stored as a full invoice with no customer as a simplified invoice, as Pay shows it", async () => {
+  const { api, el } = await storedCounterPay("F1", { closeDeferred: closedWo9() }, false, {
+    recipient: undefined,
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  expect(closing(el)!.bill).toMatchObject({ customer: null });
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+    "wo-9",
+    expect.objectContaining({ invoiceType: "F2", recipient: null, delivery: null }),
+  );
+});
+
 it("after a Counter close with no answer, confirm sends the same close under a new id", async () => {
   const { api, el } = await counterPay();
   vi.mocked(api.closeDeferred).mockRejectedValueOnce(new TypeError("Failed to fetch"));
