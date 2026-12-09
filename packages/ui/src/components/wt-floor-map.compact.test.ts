@@ -329,7 +329,7 @@ it("names a joined party by its tables' short names in a short-name room, and co
   expect(nameOf(map, "other")).toBe("B2");
 });
 
-it("names each table of a linked party by its own short name in a short-name room, its job on the first", async () => {
+it("names each table of a linked party by its own short name in a short-name room, its job on the first and its party in each spoken name", async () => {
   await page.viewport(390, 700);
   const busy = {
     fill: "seated",
@@ -351,9 +351,14 @@ it("names each table of a linked party by its own short name in a short-name roo
   );
   expect(["3", "4", "5"].map((id) => nameOf(map, id))).toEqual(["T3", "T4", "T5"]);
   expect(button(map, "3").querySelector('[part="caption"]')).not.toBeNull();
+  expect(button(map, "3").getAttribute("aria-label")).toBe(
+    "Terrace 3 (T3), Terrace 3+4+5, Take the order, 1 min ago, Free",
+  );
   for (const id of ["4", "5"]) {
     expect(button(map, id).querySelector('[part="caption"]')).toBeNull();
-    expect(button(map, id).getAttribute("aria-label")).toBe(`Terrace ${id} (T${id}), Free`);
+    expect(button(map, id).getAttribute("aria-label")).toBe(
+      `Terrace ${id} (T${id}), Terrace 3+4+5, Free`,
+    );
   }
 });
 

@@ -115,6 +115,20 @@ describe("the room's one name form, chosen from its tables at their busiest", ()
     expect(namesIn([{ ...linked, drawsStatus: true }, neighbour])).toEqual(["T4", "B2"]);
   });
 
+  it("uses every short name where a turned table's full name fits beside a one-line job but not a wrapped one", () => {
+    // A 100px square turned 45° is 141.42px across a band h px tall: 141.42 - h. Lines: name 12,
+    // job 10, time 8, allergy badge 12, job inset 6. Beside a one-line job and its time the name
+    // has 141.42 - (12 + 10 + 8 + 12) - 2 × 6 = 87.42px; beside a three-line job
+    // 141.42 - (12 + 3 × 10 + 8 + 12) - 2 × 6 = 67.42px, under the 70px "Patio 4".
+    const plain = fakeCaptionMetrics();
+    const placement = { x: 0, y: 0, width: 10, height: 10, shape: "rect", rotation: 45 } as const;
+    const turned: CaptionedGroup = {
+      ...group("Patio 4", "P4", placement, { placement }),
+      box: { x: 0, y: 0, width: 14.142, height: 14.142 },
+    };
+    expect(namesIn([turned, neighbour], plain)).toEqual(["P4", "B2"]);
+  });
+
   it("ignores a table whose short name is no narrower", () => {
     const wide = group("Terrace 4", "Terrace 44", { width: 9.9, height: 3 });
     expect(namesIn([wide, neighbour])).toEqual(["Terrace 4", "Bar 2"]);

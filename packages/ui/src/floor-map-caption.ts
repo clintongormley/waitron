@@ -282,6 +282,20 @@ function spacesOf(box: CaptionBox) {
       ? across - 2 * (outlineInset + fillInset) - (outlined ? 0 : 2 * inset)
       : across - 2 * ((metrics?.jobInset ?? 0) + fillInset);
   };
+  /** The job's line counts and the width each leaves it, widest first. A turned shape narrows
+   * away from its middle, so each extra line leaves every line less width; a single word never
+   * wraps. */
+  const jobLayouts = (singleWord: boolean) =>
+    turned
+      ? [1, 2, 3]
+          .map((lines) => ({ lines, space: jobSpace(singleWord, lines) }))
+          .filter(({ lines, space }) => lines === 1 || (!singleWord && space > 0))
+      : [
+          {
+            lines: metrics !== undefined && captionHeight >= metrics.threeLineHeight ? 3 : 2,
+            space: jobSpace(singleWord),
+          },
+        ];
   return {
     inset,
     outlineInset,
@@ -294,7 +308,7 @@ function spacesOf(box: CaptionBox) {
     tallForJob: turned ? jobSpace(false) > 0 : captionHeight >= (metrics?.nameSize ?? 0) * 4,
     tallForCompactJob: turned ? shortWidth > 0 : captionHeight >= compactHeight,
     compactSpace: shortWidth - 2 * (outlineInset + fillInset + (outlined ? 0 : inset)),
-    jobSpace,
+    jobLayouts,
     cueInset: (compactCue: boolean) =>
       compactCue && metrics !== undefined
         ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
@@ -314,8 +328,9 @@ const BESIDES: readonly NameBeside[] = [
   "compact job",
 ];
 
-/** The width the name has beside `beside`, with an inset clear each side; null where the box can
- * never draw it: a cue or job needs `cueShown`, and a job its height. */
+/** The width the name has beside `beside`, with an inset clear each side, and beside a job the
+ * least over the line counts it can wrap to; null where the box can never draw it: a cue or job
+ * needs `cueShown`, and a job its height. */
 export function nameSpace(box: CaptionBox & { cueShown: boolean }, beside: NameBeside) {
   const s = spacesOf(box);
   const besideCue = (compactCue: boolean) =>
@@ -330,23 +345,28 @@ export function nameSpace(box: CaptionBox & { cueShown: boolean }, beside: NameB
       return besideCue(true);
     case "job":
     case "one-word job":
-      return s.tallForJob ? s.jobSpace(beside === "one-word job") : null;
+      return s.tallForJob
+        ? Math.min(...s.jobLayouts(beside === "one-word job").map(({ space }) => space))
+        : null;
     case "compact job":
       return s.tallForCompactJob ? s.compactSpace : null;
   }
 }
 
-/** The least width the name has in any state its table can be drawn in: with its ring, a job's
- * time line, and with or without the allergy badge, which narrows a turned shape's bands. */
+/** The least width the name has in any state its table can be drawn in: with its ring, and with
+ * or without a job's time line and the allergy badge, which change how far a turned shape's job
+ * can wrap and narrow its bands. */
 export function narrowestNameSpace(
-  box: Omit<CaptionBox, "outlined" | "allergy"> & { cueShown: boolean },
+  box: Omit<CaptionBox, "outlined" | "allergy" | "timed"> & { cueShown: boolean },
 ) {
   return Math.min(
     ...[false, true].flatMap((allergy) =>
-      BESIDES.map(
-        (beside) =>
-          nameSpace({ ...box, outlined: true, allergy, timed: true }, beside) ??
-          Number.POSITIVE_INFINITY,
+      [false, true].flatMap((timed) =>
+        BESIDES.map(
+          (beside) =>
+            nameSpace({ ...box, outlined: true, allergy, timed }, beside) ??
+            Number.POSITIVE_INFINITY,
+        ),
       ),
     ),
   );
@@ -411,15 +431,7 @@ export function renderCaption({
           (captionTime !== undefined && metrics.jobWidthOf(captionTime) <= jobSpace)));
     return { jobSpace, fullTimeFits, captionTime, fits };
   };
-  // A turned shape narrows away from its middle, so each extra job line leaves every line less width.
-  const fits = s.turned
-    ? [1, 2, 3].map((lines) => fitWithin(s.jobSpace(singleWord, lines), lines))
-    : [
-        fitWithin(
-          s.jobSpace(singleWord),
-          metrics !== undefined && captionHeight >= metrics.threeLineHeight ? 3 : 2,
-        ),
-      ];
+  const fits = s.jobLayouts(singleWord).map(({ lines, space }) => fitWithin(space, lines));
   const {
     jobSpace,
     fullTimeFits,

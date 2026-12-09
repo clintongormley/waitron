@@ -19,7 +19,13 @@ import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-rin
 import "../floor-chips.js";
 import "./wt-icon.js";
 import { floorMapStyles } from "./floor-map-styles.js";
-import { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel } from "./floor-map-labels.js";
+import {
+  inNumberOrder,
+  linkedPartyLabel,
+  MAP_SEPARATOR,
+  mapLabel,
+  mergeLabel,
+} from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
 import {
   captionOf,
@@ -153,6 +159,8 @@ interface Group {
   shortLabel?: string;
   /** False on a linked group after the first, which draws only its own name. */
   drawsStatus: boolean;
+  /** Its linked party's name, spoken after its own. */
+  partyLabel?: string;
   fixed: boolean;
 }
 
@@ -210,7 +218,7 @@ function shortLabelOf(members: readonly FloorMapTable[], separator: string): str
 }
 
 /** Each linked party's groups in their first labels' order; the first draws the party's status. */
-function linksOf(groups: readonly Group[]): Group[][] {
+function linksOf(groups: readonly Group[], separator: string): Group[][] {
   const byLink = new Map<string, Group[]>();
   for (const group of groups) {
     const linkId = group.members[0]!.linkId;
@@ -222,7 +230,9 @@ function linksOf(groups: readonly Group[]): Group[][] {
   const links = [...byLink.values()].filter((linked) => linked.length > 1);
   for (const linked of links) {
     linked.sort((a, b) => inNumberOrder(a.members[0]!.label, b.members[0]!.label));
-    for (const group of linked) group.drawsStatus = group === linked[0];
+    const partyLabel = linkedPartyLabel(linked, separator);
+    for (const group of linked)
+      Object.assign(group, { drawsStatus: group === linked[0], partyLabel });
   }
   return links;
 }
@@ -903,7 +913,7 @@ export class WtFloorMap extends LitElement {
     ) {
       const separator = this.copy.joinSeparator ?? MAP_SEPARATOR;
       this.#groups = groupsOf(this.tables, separator);
-      this.#links = linksOf(this.#groups);
+      this.#links = linksOf(this.#groups, separator);
       this.#readingOrder = readingOrder(this.#groups);
       this.#groupOf = new Map(this.#groups.flatMap((g) => g.members.map((m) => [m.id, g])));
       if (this.#held !== null && !this.#groupOf.has(this.#held.dataset["tableId"]!))
@@ -1092,8 +1102,9 @@ export class WtFloorMap extends LitElement {
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
     const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
-    const spokenName =
+    const ownName =
       caption !== null && caption.name !== label ? `${label} (${caption.name})` : label;
+    const spokenName = group.partyLabel === undefined ? ownName : `${ownName}, ${group.partyLabel}`;
     return html`<button
       type="button"
       part="table"

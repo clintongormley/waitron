@@ -516,7 +516,7 @@ export class FloorLayoutEdits {
 
   /**
    * One per group of the zone on today's plan, a party linked across groups counting once, its first member
-   * in the map's label order named as the map names it, leaving out every group a drop of `table` on it would do nothing with,
+   * in label order named by its linked party's name, else its merge's, else its own, leaving out every group a drop of `table` on it would do nothing with,
    * or would seat guests at a table that cannot take them, sorted by those names.
    */
   #joinTargets(table: TableState, from: TodayPlacement): TableState[] {

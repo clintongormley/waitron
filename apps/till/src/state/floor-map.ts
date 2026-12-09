@@ -45,7 +45,7 @@ function lookOf(members: readonly TableState[], now: number): Look {
   };
 }
 
-/** The group a table is drawn and named with: its linked party's, else its merge's, else its own. */
+/** The group whose look a table is drawn with: its linked party's, else its merge's, else its own. */
 export function drawnGroupKey(table: TableState, linkId: string | null): string {
   if (linkId !== null) return `link:${linkId}`;
   return table.today?.joinId == null ? `table:${table.id}` : `join:${table.today.joinId}`;

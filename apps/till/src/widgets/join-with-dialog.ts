@@ -34,7 +34,7 @@ export class TillJoinWithDialog extends LitElement {
 
   /** `null` keeps the dialog closed. */
   @property({ attribute: false }) table: TableState | null = null;
-  /** Each group's first member, labelled as the map names the group. */
+  /** Each group's first member, labelled with its linked party's name, else its merge's, else its own. */
   @property({ attribute: false }) targets: TableState[] = [];
   @property() heading = "";
 

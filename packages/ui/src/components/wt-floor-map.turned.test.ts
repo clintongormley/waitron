@@ -48,6 +48,8 @@ async function diamondMap(size: number) {
   ];
   await map.updateComplete;
   await document.fonts.ready;
+  const probe = map.shadowRoot!.querySelector(".name-probe")!;
+  expect(getComputedStyle(probe).fontFamily).toBe(PHONE_FONT);
   await vi.waitFor(() =>
     expect(map.shadowRoot!.querySelector('button[data-table-id="D5"] [part="name"]')).toBeTruthy(),
   );

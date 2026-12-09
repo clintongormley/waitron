@@ -160,7 +160,12 @@ describe("narrowestNameSpace: the least room a table's name can have", () => {
     expect(narrowestNameSpace({ ...box, width: 105, height: 35 })).toBe(95);
   });
 
-  it("is no wider than the name's space in any state a table can show", () => {
+  it("is no wider than the name's space in any state a table can show, nor than a turned table draws its caption", () => {
+    const into = attached();
+    const drawnWidth = (props: Parameters<typeof renderCaption>[0]) => {
+      render(renderCaption(props).content, into);
+      return Number.parseFloat(into.querySelector<HTMLElement>("[style]")!.style.maxWidth);
+    };
     const besides = [
       "nothing",
       "cue",
@@ -183,11 +188,36 @@ describe("narrowestNameSpace: the least room a table's name can have", () => {
                 const at = { width, height, round, turned, fill, metrics, cueShown };
                 const narrowest = narrowestNameSpace(at);
                 for (const outlined of [false, true])
-                  for (const allergy of [false, true])
+                  for (const allergy of [false, true]) {
                     for (const beside of besides) {
                       const space = nameSpace({ ...at, outlined, allergy }, beside);
                       if (space !== null) expect(space).toBeGreaterThanOrEqual(narrowest);
                     }
+                    if (turned === undefined || !cueShown) continue;
+                    // A job that fits on exactly `lines` lines, or on one if it is a single word.
+                    for (const [text, lines] of [
+                      ["Take the order", 1],
+                      ["Take the order", 2],
+                      ["Take the order", 3],
+                      ["Order", 1],
+                    ] as const)
+                      for (const time of [undefined, "4 min ago"]) {
+                        const fits = (_text: string, space: number, most: number) =>
+                          space > 0 && most >= lines;
+                        const drawn = drawnWidth({
+                          ...base,
+                          ...at,
+                          cue,
+                          job: { text, compact: "Order", ...(time === undefined ? {} : { time }) },
+                          metrics: fakeMetrics({ cueInset, fitsJob: fits, jobWidthOf: () => 0 }),
+                          outlined,
+                          allergy,
+                        });
+                        // Chromium reads a style's width back to six significant digits
+                        // ("158.4213562373px" as "158.421px"), up to 5e-6 of it short.
+                        expect(drawn).toBeGreaterThanOrEqual(narrowest * (1 - 5e-6));
+                      }
+                  }
               }
   });
 });
@@ -209,7 +239,8 @@ describe("a turned table: every line inside its shape", () => {
   it("gives the name the width across each caption's band", () => {
     expect(nameSpace(box, "nothing")).toBeCloseTo(121.42, 2);
     expect(nameSpace(box, "cue")).toBeCloseTo(111.42, 2);
-    expect(nameSpace({ ...box, timed: true }, "job")).toBeCloseTo(99.42, 2);
+    // Beside a job, the narrowest of its wraps: three lines, 141.42 - (12 + 3 × 10 + 8) - 2 × 6.
+    expect(nameSpace({ ...box, timed: true }, "job")).toBeCloseTo(79.42, 2);
     expect(nameSpace({ ...box, timed: true }, "one-word job")).toBeCloseTo(103.42, 2);
     expect(nameSpace(box, "compact job")).toBeCloseTo(103.42, 2);
   });
@@ -226,8 +257,21 @@ describe("a turned table: every line inside its shape", () => {
     expect(at(50, 100, 30)).toBeCloseTo(42.81, 2);
   });
 
-  it("finds the narrowest name space over every state: the job's, with its time line and the allergy badge", () => {
-    expect(narrowestNameSpace(box)).toBeCloseTo(141.42 - (12 + 10 + 8 + 12) - 2 * 6, 2);
+  it("finds the narrowest name space over every state: a three-line job's, with its time line and the allergy badge", () => {
+    expect(narrowestNameSpace(box)).toBeCloseTo(141.42 - (12 + 3 * 10 + 8 + 12) - 2 * 6, 2);
+  });
+
+  it("counts a wrap only where the shape leaves its lines some width", () => {
+    // A 50 px square turned 45° is 70.71 px across: three job lines with a time line and the
+    // allergy badge leave 70.71 - (12 + 3 × 10 + 8 + 12) - 2 × 6 < 0, so that wrap is never
+    // drawn; without the time line they leave 70.71 - (12 + 3 × 10 + 12) - 2 × 6.
+    const small = {
+      ...box,
+      width: 70.71,
+      height: 70.71,
+      turned: { ...turned, width: 50, height: 50 },
+    };
+    expect(narrowestNameSpace(small)).toBeCloseTo(4.71, 2);
   });
 
   const caption = (part: string, props: Partial<Parameters<typeof renderCaption>[0]> = {}) =>

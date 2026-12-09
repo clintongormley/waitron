@@ -774,7 +774,7 @@ const names = (el: WtFloorMap) =>
     n.textContent,
   ]);
 
-it("links a party's tables with a line and names each table by its own name", async () => {
+it("links a party's tables with a line and names each table by its own name, then the party's in its spoken name", async () => {
   const el = await map([linked(bar2, "p1"), t3, linked(bar1, "p1")]);
   // Inherited, so a page's own width would otherwise reach the line.
   el.style.strokeWidth = "3px";
@@ -809,8 +809,8 @@ it("links a party's tables with a line and names each table by its own name", as
     ["t3", "T3"],
     ["t1", "Bar 1"],
   ]);
-  expect(button(el, "t1").getAttribute("aria-label")).toBe("Bar 1, Free");
-  expect(button(el, "t2").getAttribute("aria-label")).toBe("Bar 2, Seated");
+  expect(button(el, "t1").getAttribute("aria-label")).toBe("Bar 1, Bar 1+2, Free");
+  expect(button(el, "t2").getAttribute("aria-label")).toBe("Bar 2, Bar 1+2, Seated");
   expect(button(el, "t3").getAttribute("aria-label")).toBe("T3, Free");
 });
 
@@ -830,9 +830,9 @@ it("draws a linked party's job and cue on its first table only, each table keepi
   expect(button(el, "t1").querySelector('[part="job"]')?.textContent).toBe("Take the order");
   expect(button(el, "t2").querySelector('[part="caption"]')).toBeNull();
   expect(button(el, "t1").getAttribute("aria-label")).toBe(
-    "Bar 1, Take the order, 1 min ago, Free",
+    "Bar 1, Bar 1+2, Take the order, 1 min ago, Free",
   );
-  expect(button(el, "t2").getAttribute("aria-label")).toBe("Bar 2, Seated");
+  expect(button(el, "t2").getAttribute("aria-label")).toBe("Bar 2, Bar 1+2, Seated");
 });
 
 it("links a party's groups in the number order of their first members", async () => {
@@ -853,7 +853,7 @@ it("links a party's groups in the number order of their first members", async ()
     ["t2", "Bar 2"],
     ["t3", "T3"],
   ]);
-  expect(button(el, "m4").getAttribute("aria-label")).toBe("Bar 4+5, Free");
+  expect(button(el, "m4").getAttribute("aria-label")).toBe("Bar 4+5, Bar 2+4+5+10, Free");
 });
 
 it("two parties each get their own link", async () => {
@@ -877,12 +877,30 @@ it("two parties each get their own link", async () => {
   ]);
 });
 
+it("speaks each linked table's own name, then its party's, and a merge's name alone", async () => {
+  const el = await map([
+    linked(t("t5", "Bar 5", { x: 0, y: 0 }), "p1"),
+    { ...linked(t("m3", "Bar 3", { x: 0, y: 8 }), "p1"), joinId: "j" },
+    { ...linked(t("m4", "Bar 4", { x: 8, y: 8 }), "p1"), joinId: "j" },
+    { ...t("m7", "Bar 7", { x: 0, y: 16 }), joinId: "k" },
+    { ...t("m8", "Bar 8", { x: 8, y: 16 }), joinId: "k" },
+  ]);
+  expect(names(el)).toEqual([
+    ["t5", "Bar 5"],
+    ["m3", "Bar 3+4"],
+    ["m7", "Bar 7+8"],
+  ]);
+  expect(button(el, "t5").getAttribute("aria-label")).toBe("Bar 5, Bar 3+4+5, Free");
+  expect(button(el, "m3").getAttribute("aria-label")).toBe("Bar 3+4, Bar 3+4+5, Free");
+  expect(button(el, "m7").getAttribute("aria-label")).toBe("Bar 7+8, Free");
+});
+
 it("a linked party's other tables keep their names when its first table is too small for one", async () => {
   const stool = linked(t("s1", "Bar 1", { x: 0, y: 0, width: 1, height: 1 }), "p1");
   const el = await map([stool, linked(bar2, "p1")]);
   expect(names(el)).toEqual([["t2", "Bar 2"]]);
-  expect(button(el, "s1").getAttribute("aria-label")).toBe("Bar 1, Free");
-  expect(button(el, "t2").getAttribute("aria-label")).toBe("Bar 2, Seated");
+  expect(button(el, "s1").getAttribute("aria-label")).toBe("Bar 1, Bar 1+2, Free");
+  expect(button(el, "t2").getAttribute("aria-label")).toBe("Bar 2, Bar 1+2, Seated");
 });
 
 it("draws no link for a party at one table", async () => {
