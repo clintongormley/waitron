@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, lineNoteBox, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
@@ -47,10 +47,12 @@ async function tapDish(el: TillApp, name: string): Promise<void> {
 
 /** A phone at a table: Menu, one Steak, then back to Order by the sheet's foot, so the menu's
  * history step is behind the order's. */
-async function orderOnPhone(): Promise<{ el: TillApp; order: TillTableOrderScreen }> {
+async function orderOnPhone(
+  overrides: Record<string, unknown> = {},
+): Promise<{ el: TillApp; order: TillTableOrderScreen }> {
   await pageAt(390, 844);
   onTestFinished(resetPage);
-  const { el } = await mountApp({}, undefined, "light", true);
+  const { el } = await mountApp(overrides, undefined, "light", true);
   const order = await openTable(el);
   await showView(order, "menu");
   await flush(el);
@@ -146,5 +148,59 @@ describe("till-app: Back on a phone's order while a window from the table's shee
     expect(shownView(order)).toBe("menu");
     for (const shown of openDialogs(document))
       expect(shown.checkVisibility({ visibilityProperty: true })).toBe(true);
+  });
+});
+
+describe("till-app: Back on a phone's order while the station note is being saved", () => {
+  it("shows the note again when it cannot close, and the note still saves after a refusal", async () => {
+    let refuse!: (error: unknown) => void;
+    const setKitchenNote = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    );
+    const { el, order } = await orderOnPhone({ setKitchenNote });
+    const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
+    await userEvent.click(menu.querySelector<HTMLElement>('[slot="trigger"]')!);
+    await flush(el);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="kitchen-note"]')!);
+    await flush(el, 6);
+    const editor = order.shadowRoot!.querySelector("till-order-kitchen-note")!;
+    const box = editor
+      .shadowRoot!.querySelector("wt-textarea")!
+      .shadowRoot!.querySelector("textarea")!;
+    await userEvent.fill(page.elementLocator(box), "Together");
+    await userEvent.click(page.elementLocator(editor.shadowRoot!.querySelector("[data-save]")!));
+    await flush(el);
+    expect(setKitchenNote).toHaveBeenCalledTimes(1);
+
+    await pressBack(el);
+    const warning =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(
+        "wt-unsaved-changes",
+      )!;
+    await expect.poll(() => warning.open).toBe(true);
+    emit(warning, "wt-unsaved-choice", { decision: "discard" });
+    await flush(el, 6);
+    refuse({ code: "server.internal" });
+    await flush(el, 6);
+
+    const [shown] = openDialogs(document);
+    expect(openDialogs(document)).toHaveLength(1);
+    await expect.poll(() => shown!.checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(shownView(order)).toBe("order");
+    expect(location.pathname).toMatch(/\/bill\/wo-4$/);
+    expect(editor.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
+    setKitchenNote.mockResolvedValue({
+      scope: { partyId: "v1" },
+      note: "Together",
+      revision: 1,
+      ownerRevision: 4,
+    });
+    await userEvent.fill(page.elementLocator(box), "Together");
+    await userEvent.click(page.elementLocator(editor.shadowRoot!.querySelector("[data-save]")!));
+    await expect.poll(() => openDialogs(document)).toEqual([]);
+    expect(setKitchenNote).toHaveBeenCalledTimes(2);
   });
 });

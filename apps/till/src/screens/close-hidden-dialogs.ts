@@ -1,27 +1,32 @@
-import type { WtDialog } from "@waitron/ui";
+import { openModalsInside, type WtDialog } from "@waitron/ui";
+import type { LitElement, PropertyValues } from "lit";
 
-function openDialogs(root: ShadowRoot, found: WtDialog[] = []): WtDialog[] {
-  for (const each of root.querySelectorAll("*")) {
-    if (each.localName === "wt-dialog" && (each as WtDialog).open) found.push(each as WtDialog);
-    if (each.shadowRoot) openDialogs(each.shadowRoot, found);
-  }
-  return found;
-}
+type Pane = "order" | "menu";
+
+const unseen = (dialog: WtDialog) =>
+  dialog.open &&
+  !dialog.shadowRoot?.querySelector("dialog")?.checkVisibility({ visibilityProperty: true });
 
 /**
- * Asks every window open inside `root` that a change of pane left unseen to close, the innermost
- * first, each through its own unsaved-changes guard. A guarded window refuses the browser's close
- * request, so a phone's Back reaches history and changes the order screen's pane; a window left
- * open in the hidden pane is unseen and still makes everything outside it inert.
+ * Once a narrow screen has drawn a change of pane, asks the windows open inside it that are no
+ * longer seen to close, the latest first. One still open and unseen after asking would leave
+ * everything outside it inert, so `show` is asked for the pane the screen left, and none after it
+ * is asked.
  */
-export function closeHiddenDialogs(root: ShadowRoot): void {
-  const open = openDialogs(root).reverse();
-  // The leave check that let Back through answers every other request "busy" until it finishes.
-  setTimeout(() => {
-    for (const dialog of open)
-      if (
-        !dialog.shadowRoot?.querySelector("dialog")?.checkVisibility({ visibilityProperty: true })
-      )
-        void dialog.requestClose("navigation");
-  });
+export function closeHiddenDialogs(
+  screen: LitElement & { wide: boolean },
+  changed: PropertyValues,
+  show: (pane: Pane) => void,
+): void {
+  const left = changed.get("view") as Pane | undefined;
+  if (screen.wide || left === undefined) return;
+  const open = openModalsInside(screen) as WtDialog[];
+  void (async () => {
+    await screen.updateComplete;
+    for (const dialog of open) {
+      if (!unseen(dialog) || (await dialog.requestClose("navigation"))) continue;
+      if (unseen(dialog)) show(left);
+      return;
+    }
+  })();
 }

@@ -4,6 +4,7 @@ import {
   modalOpen,
   modalOpened,
   onModalChange,
+  openModalsInside,
   surfaceOutside,
   surfaceShown,
   underModal,
@@ -170,6 +171,36 @@ test("an element inside a component's own drawing, inside the open window, is no
   const modal = open(box(), 1);
   const root = box(modal).attachShadow({ mode: "open" });
   expect(underModal(box(root))).toBe(false);
+});
+
+test("no window is inside an element while none is open", () => {
+  expect(openModalsInside(box())).toEqual([]);
+});
+
+test("the windows inside an element are the open ones drawn within it, latest first, whatever order they opened in", () => {
+  const host = box();
+  const root = host.attachShadow({ mode: "open" });
+  const middle = open(box(box(root)), 2);
+  open(box(), 4);
+  const latest = open(box(middle), 3);
+  const earliest = open(box(box(root).attachShadow({ mode: "open" })), 1);
+  expect(openModalsInside(host)).toEqual([latest, middle, earliest]);
+  modalClosed(middle);
+  expect(openModalsInside(host)).toEqual([latest, earliest]);
+});
+
+test("an element is not a window inside itself", () => {
+  const host = open(box(), 1);
+  expect(openModalsInside(host)).toEqual([]);
+});
+
+test("a window slotted into an element is inside it, wherever its own parent is", () => {
+  const outer = box();
+  const host = box(outer.attachShadow({ mode: "open" }));
+  host.appendChild(document.createElement("slot"));
+  const slotted = open(box(outer), 1);
+  expect(slotted.assignedSlot?.parentNode).toBe(host);
+  expect(openModalsInside(host)).toEqual([slotted]);
 });
 
 test("a window is open only between its opening and its closing", () => {

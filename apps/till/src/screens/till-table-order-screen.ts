@@ -1667,8 +1667,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (!this.wide && (changed as PropertyValues).get("view") !== undefined)
-      closeHiddenDialogs(this.renderRoot as ShadowRoot);
+    closeHiddenDialogs(this, changed, (pane) => this.#requestPane(pane));
     if (changed.has("printProblems"))
       this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
