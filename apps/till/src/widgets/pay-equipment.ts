@@ -74,7 +74,6 @@ export function readerButtonLabel(reader: string, amount: string): string {
     .replace("{reader}", () => reader);
 }
 
-/** The sent slip's line, muted as on the Paid screen. */
 export const paymentSlipStyles = css`
   .payment-slip-sent {
     color: var(--wt-color-text-muted);

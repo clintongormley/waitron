@@ -17,7 +17,7 @@ import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/succes
 import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
-import { focusAfterSlip, type PaymentSlipAction } from "./pay-equipment.js";
+import { focusAfterSlip, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 
 /** Once queued the slip is plain text, so it cannot print twice. While it sends, `loading` ignores
  * presses yet keeps the link focusable, where native disabled would drop focus to the page. */
@@ -25,7 +25,7 @@ function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
   if (action.state === "queued")
     return html`<p
-      class="slip-printed"
+      class="slip-printed payment-slip-sent"
       role="status"
       tabindex="-1"
       data-paid-slip-printed
@@ -57,6 +57,7 @@ export class TillPaidScreen extends LitElement {
     baseStyles,
     largeSuccessMarkStyles,
     formMessageStyles,
+    paymentSlipStyles,
     css`
       .large-success-mark {
         margin: var(--wt-space-6) auto 0;
@@ -156,7 +157,6 @@ export class TillPaidScreen extends LitElement {
         display: grid;
         place-items: center;
         min-block-size: var(--wt-tap-min);
-        color: var(--wt-color-text-muted);
       }
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
