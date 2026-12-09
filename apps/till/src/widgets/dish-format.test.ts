@@ -54,14 +54,12 @@ it("shows no unit on a dish line with no unit snapshot", () => {
 });
 
 it("keeps the unit when the payload carries no Each flag", () => {
-  expect(dishLine({ quantity: "2.000", unitName: { es: "ud" } }, "Croqueta")).toBe(
-    "2 ud× Croqueta",
-  );
+  expect(dishLine({ quantity: "2.000", unitName: { es: "ud" } }, "Croqueta")).toBe("2 ud Croqueta");
 });
 
 it("keeps a measured unit after the trimmed quantity", () => {
   expect(dishLine({ quantity: "0.500", unitName: { es: "kg" }, soldInEach: false }, "Pulpo")).toBe(
-    "0.5 kg× Pulpo",
+    "0.5 kg Pulpo",
   );
 });
 
@@ -74,7 +72,7 @@ it.each([
     ["0.000", "2.000", "0.500", "0.125", "-0.500", "1234.500"].map((quantity) =>
       dishLine({ quantity, unitName: { en: "kg" } }, "Fish"),
     ),
-  ).toEqual(expected.map((quantity) => `${quantity} kg× Fish`));
+  ).toEqual(expected.map((quantity) => `${quantity} kg Fish`));
   expect(trimQuantity("0.500")).toBe("0.5");
 });
 

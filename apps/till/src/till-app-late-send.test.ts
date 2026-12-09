@@ -1853,7 +1853,7 @@ describe("counter pay", () => {
       emit(counterScreen(el), "confirm-payment", CASH);
       await flush(el, 6);
 
-      expect(windowDishes(el)).toEqual(["250 ml× Juice"]);
+      expect(windowDishes(el)).toEqual(["250 ml Juice"]);
     },
   );
 

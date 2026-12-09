@@ -77,7 +77,7 @@ export function serveListed(
   return dishes.map((dish) => ({ lineId: dish.lineId, quantity: trimQuantity(dish.quantity) }));
 }
 
-/** A line counted in Each shows no unit: "2× Croqueta". */
+/** "0.5 kg Pulpo"; a line counted in Each shows no unit: "2× Croqueta". */
 export function dishLine(
   line: {
     quantity: string;
@@ -86,8 +86,10 @@ export function dishLine(
   },
   name: string,
 ): string {
-  const quantity = quantityText(line.quantity, line.soldInEach ? undefined : line.unitName);
-  return `${quantity}× ${name}`;
+  const unitName = line.soldInEach ? null : line.unitName;
+  return unitName == null
+    ? `${quantityText(line.quantity)}× ${name}`
+    : `${quantityText(line.quantity, unitName)} ${name}`;
 }
 
 /** A measured extra shows its amount and unit, as {@link dishLine} does; a counted one its count. */

@@ -169,7 +169,7 @@ describe("till-station-queue", () => {
     const fries = section.querySelector('[data-elsewhere-item="other-fries"]')!;
     expect(fries.textContent).toContain("On hold");
     const steak = section.querySelector('[data-elsewhere-item="other-steak"]')!;
-    expect(steak.textContent).toContain("0.75 lb× Steak");
+    expect(steak.textContent).toContain("0.75 lb Steak");
     expect(steak.textContent).toContain("Ready");
     expect(section.querySelector("button, wt-button")).toBeNull();
   });
@@ -210,7 +210,7 @@ describe("till-station-queue", () => {
         "En espera",
       );
       expect(section.querySelector('[data-elsewhere-item="other-steak"]')!.textContent).toContain(
-        "0,75 kg× Steak",
+        "0,75 kg Steak",
       );
     } finally {
       setLocale(previousLocale);
@@ -287,7 +287,7 @@ describe("till-station-queue", () => {
       stationId: "st-1",
     });
     expect(el.shadowRoot!.querySelector('[data-item="ti-1"]')!.textContent).toContain(
-      "0.375 kg× Paella",
+      "0.375 kg Paella",
     );
   });
 
@@ -332,8 +332,8 @@ describe("till-station-queue", () => {
       el.shadowRoot!.querySelector(`[data-item="${id}"]`)!.textContent!.replace(/\s+/g, " ");
     expect(text("ti-each")).toContain("2× Croqueta");
     expect(text("ti-each")).not.toContain("ud");
-    expect(text("ti-kg")).toContain("0.5 kg× Pulpo");
-    expect(text("ti-g")).toContain("200 g× Almendras");
+    expect(text("ti-kg")).toContain("0.5 kg Pulpo");
+    expect(text("ti-g")).toContain("200 g Almendras");
   });
 
   it("board: each dish shows its quantity × dish name, and its card's heading the order number", async () => {
@@ -1541,8 +1541,8 @@ describe("till-station-queue — kitchen notices strip", () => {
       ],
     });
     const [weighed, counted, noUnit] = rows(el);
-    expect(weighed!.querySelector(".notice-line")!.textContent!.trim()).toBe("0.5 kg× Pulpo");
-    expect(counted!.querySelector(".notice-line")!.textContent!.trim()).toBe("2 ud× Croqueta");
+    expect(weighed!.querySelector(".notice-line")!.textContent!.trim()).toBe("0.5 kg Pulpo");
+    expect(counted!.querySelector(".notice-line")!.textContent!.trim()).toBe("2 ud Croqueta");
     expect(noUnit!.querySelector(".notice-line")!.textContent!.trim()).toBe("2× Gilda");
   });
 
@@ -1575,8 +1575,8 @@ describe("till-station-queue — kitchen notices strip", () => {
     });
     expect(rows(el).map((row) => row.querySelector(".notice-line")!.textContent!.trim())).toEqual([
       "2× Croqueta",
-      "0.5 kg× Pulpo",
-      "200 g× Almendras",
+      "0.5 kg Pulpo",
+      "200 g Almendras",
     ]);
   });
 
@@ -1592,7 +1592,7 @@ describe("till-station-queue — kitchen notices strip", () => {
       ],
     });
     const lines = rows(el).map((row) => row.querySelector(".notice-line")!.textContent!.trim());
-    expect(lines).toEqual(["\u22121× Steak", "+1× Steak", "2 ud× Burger"]);
+    expect(lines).toEqual(["\u22121× Steak", "+1× Steak", "2 ud Burger"]);
     const label = rows(el)[0]!.querySelector("[data-acknowledge]")!.getAttribute("aria-label");
     expect(label).toContain("\u22121× Steak");
   });
@@ -5898,7 +5898,7 @@ it("localises fractional kitchen lines, totals and overview counts in Spanish", 
       columns: { order: ["overview", "waiting", "preparing", "ready"], hidden: [], collapsed: [] },
     });
     expect(el.shadowRoot!.querySelector('[data-item="ti-1"]')!.textContent).toContain(
-      "0,375 kg× Paella",
+      "0,375 kg Paella",
     );
     expect(el.shadowRoot!.querySelector("[data-kitchen-counts]")!.textContent).toContain("2,5");
     expect(el.shadowRoot!.querySelectorAll("[data-overview-making]")[1]!.textContent).toBe("1,5");

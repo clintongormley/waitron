@@ -719,7 +719,7 @@ describe("A773 pass board widget: dishes", () => {
     const el = await inProgress([
       passItem({ name: "Pan", qty: "0.375", unitName: { "es-ES": "kg" }, unitPrecision: 3 }),
     ]);
-    expect(names(el)).toEqual(["0.375 kg× Pan"]);
+    expect(names(el)).toEqual(["0.375 kg Pan"]);
   });
 
   it("leaves the unit out for a dish sold in Each, and keeps it for every other unit", async () => {
@@ -749,7 +749,7 @@ describe("A773 pass board widget: dishes", () => {
         soldInEach: false,
       }),
     ]);
-    expect(names(el)).toEqual(["2× Croqueta", "0.5 kg× Pulpo", "200 g× Almendras"]);
+    expect(names(el)).toEqual(["2× Croqueta", "0.5 kg Pulpo", "200 g Almendras"]);
   });
 
   it("draws no allergy marker and no kitchen note on a card without them", async () => {
