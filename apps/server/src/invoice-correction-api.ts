@@ -92,11 +92,15 @@ export function mountInvoiceCorrectionApi(
         tenderId: body.tenderId,
       });
       const override = overrideOf(body);
-      // Read apart to name the invoice whose zones authorization checks, and the permission an
-      // approver's PIN is checked against before the write lock; the write reads both again.
+      // Read apart to name the invoice whose zones authorization checks, and, when an approver's
+      // PIN was sent, the permission it is checked against before the write lock; the write reads
+      // both again.
       const { saleId, permission } = await withTransaction(deps.db, async (tx) => ({
         saleId: await saleOfCorrection(tx, correctionId),
-        permission: await correctionCashPermission(tx, correctionId, ask, deps.clock.now().instant),
+        permission:
+          override === undefined
+            ? undefined
+            : await correctionCashPermission(tx, correctionId, ask, deps.clock.now().instant),
       }));
       const operator = {
         personId: session.personId,
@@ -124,7 +128,10 @@ export function mountInvoiceCorrectionApi(
           });
         },
         // The last cash files the corrective, which asks sale.rectify.
-        { permissions: [permission, "sale.rectify"], tender: "cash" },
+        {
+          permissions: permission === undefined ? ["sale.rectify"] : [permission, "sale.rectify"],
+          tender: "cash",
+        },
       );
       return c.json(result);
     }),

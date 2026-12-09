@@ -34,6 +34,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice } from "./cancel-credit.js";
 import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import { correctionCashPermission } from "./invoice-correction-cash.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { personHolding } from "./testing/session-holding.js";
@@ -60,6 +61,10 @@ import {
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
 );
+vi.mock("./invoice-correction-cash.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./invoice-correction-cash.js")>();
+  return { ...actual, correctionCashPermission: vi.fn(actual.correctionCashPermission) };
+});
 
 let venue: BillVenue;
 let reasonId: string;
@@ -739,6 +744,26 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
     expect(authorizersOf(cash!.tenderId)).toEqual([
       { authorized_by: corrector, requested_by: corrector },
     ]);
+  });
+
+  it("works out the permission a correction's cash needs ahead of the write only when an approver's PIN is sent", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const id = await opened(await sold(["10.00"]));
+    vi.mocked(correctionCashPermission).mockClear();
+
+    const answer = await giveCash(
+      id,
+      cashBody({ override: undefined }),
+      await cookieFor({ personId: corrector, pin: "3579" }),
+    );
+
+    expect(answer).toMatchObject({ status: 200 });
+    expect(correctionCashPermission).not.toHaveBeenCalled();
+    const onPin = await opened(await sold(["10.00"]));
+    expect(await giveCash(onPin, cashBody())).toMatchObject({ status: 200 });
+    expect(correctionCashPermission).toHaveBeenCalledOnce();
   });
 
   it("refuses cash from a cash payment received two days earlier, with no PIN, to a person who takes payments and corrects but lacks sale.refund, writing nothing", async () => {
