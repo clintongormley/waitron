@@ -740,8 +740,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### Expand and collapse
 
 - **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5.
-- **UNDECIDED:** the order screen's Done and its folded courses (A1984, approved 9 Dec 2026, boards `b1`, `b6`) draw a filled ▸ at the left of the heading, whose far end holds a count or Serve all, not the chevron at the far end (lane P's OWNER-PICK of 9 Dec 2026).
+- **Exception:** a heading whose far end holds its own count or action ("2 dishes", "Serve all") puts the open-and-close mark at its left instead: a small filled triangle pointing right closed and down open (the order screen's Done and its folded courses, A1984 boards `b1`, `b6`).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026 (desk 20261209-1731-p-a1984-expand-mark, option 1).
 
 ### Status badges and count badges
 
