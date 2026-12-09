@@ -253,7 +253,7 @@ describe("the order foot's Pay", () => {
     expect(foot(el, "pay")!.getAttribute("variant")).toBe("primary");
     expect(foot(el, "pay")!.hasAttribute("unavailable")).toBe(false);
     const { el: withDishes } = await mountFooter({ draftStore: unsent() });
-    expect(foot(withDishes, "pay")!.getAttribute("variant")).toBe("primary");
+    expect(foot(withDishes, "pay")!.getAttribute("variant")).toBe("secondary");
     expect(foot(withDishes, "pay")!.hasAttribute("unavailable")).toBe(true);
     expect(foot(withDishes, "pay")!.hasAttribute("disabled")).toBe(false);
   });

@@ -176,8 +176,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             ?data-counter-pay=${foot.counter}
             ?data-pay-and-send=${foot.payAndSend}
             variant=${
-              (foot.payPrimary || foot.payAndSend || foot.payUnavailable) &&
-              (!payOff || foot.payLoading)
+              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
                 ? "primary"
                 : "secondary"
             }

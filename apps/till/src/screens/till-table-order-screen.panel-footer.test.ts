@@ -635,7 +635,7 @@ describe("A803 pay scope", () => {
       const shown = controls();
       expect(shown.length).toBeGreaterThan(0);
       for (const [index, control] of shown.entries()) {
-        expect(control.getAttribute("variant")).toBe("primary");
+        expect(control.getAttribute("variant")).toBe("secondary");
         expect(control.hasAttribute("unavailable")).toBe(true);
         expect(control.hasAttribute("disabled")).toBe(false);
         expect((control as HTMLElement & { disabled?: boolean }).disabled ?? false).toBe(false);

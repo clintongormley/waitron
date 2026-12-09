@@ -3569,7 +3569,7 @@ export class TillTableOrderScreen extends LitElement {
         sheet
           ? nothing
           : html`<wt-button
-              variant="primary"
+              variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
               .unavailable=${this.#payQuiet("bill-pay")}
               data-pay-rest
               .disabled=${this.busy}
