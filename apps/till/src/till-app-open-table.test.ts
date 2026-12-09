@@ -1,6 +1,7 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { loadedAs } from "../test/page-load.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -2388,6 +2389,7 @@ describe("A803 opening bill", () => {
     await expect.poll(() => tableOrder(first.el)?.orderId).toBe("wo-4");
     first.host.remove();
 
+    loadedAs("reload");
     const resume = vi
       .fn()
       .mockResolvedValue({ personId: "p1", displayName: "Ana", permissions: [], locale: null });

@@ -2,6 +2,7 @@ import { waitForTableExit } from "../test/open-test-table.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
+import { loadedAs } from "../test/page-load.js";
 import {
   balanceOf,
   choosePayMethod,
@@ -26004,8 +26005,10 @@ describe("A737 post-invoice refund integration", () => {
     invoiceType: "F1" | "F2" = "F2",
     activity?: ReturnType<typeof fakeSessionActivity>,
     permissions: string[] = [],
+    signIn: "pin" | "restored" = "pin",
   ) {
     const getRefundableTenders = vi.fn().mockResolvedValue([cash]);
+    if (signIn === "restored") loadedAs("reload");
     const mounted = await mountApp({
       getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType }),
       getRefundableTenders,
@@ -26015,7 +26018,7 @@ describe("A737 post-invoice refund integration", () => {
     const el = mounted.el;
     if (activity) el.sessionActivity = activity as never;
     let basket: TillCounterScreen;
-    if ("resume" in overrides) {
+    if (signIn === "restored") {
       await signedInAgain(el);
       await startCounterBasket(el);
       basket = counter(el)!;
@@ -26701,7 +26704,13 @@ describe("A737 post-invoice refund integration", () => {
       first.el.remove();
 
       const resume = vi.fn().mockResolvedValue(stillSignedIn);
-      const { el } = await open(giving({ giveBack: giveBackCall, resume }));
+      const { el } = await open(
+        giving({ giveBack: giveBackCall, resume }),
+        "F2",
+        undefined,
+        [],
+        "restored",
+      );
       expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
       expect(refundKeys()).toHaveLength(1);
       await openGiveBack(el);
@@ -26774,6 +26783,7 @@ describe("A737 post-invoice refund integration", () => {
       first.el.remove();
       const activity = fakeSessionActivity();
       const resume = vi.fn().mockResolvedValue(stillSignedIn);
+      loadedAs("reload");
       const { el } = await mountWidget<TillApp>("till-app", {
         api: stubApi({ resume }),
         sessionActivity: activity as never,

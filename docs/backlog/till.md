@@ -765,8 +765,8 @@ start, and whether the till still knows the phone is enrolled when it reopens. T
 shows Chrome's own bar ("Waitron Point of Sale", box-fe29.waitron.local, ⋮) above the till, which
 Chrome draws for a page outside the installed app's scope: find why.
 Since A1982 a reload brings the person back from the tab's own storage (`sessionStorage`), which
-a new tab does not have; whether the installed app keeps it when swiped away and reopened has not
-been measured on a phone.
+a new tab does not have, and only on a load the browser reports as a reload; whether the installed
+app keeps that storage when swiped away and reopened has not been measured on a phone.
 
 ## A1980. A table's bill on the phone: menus, units, headings and one selection
 

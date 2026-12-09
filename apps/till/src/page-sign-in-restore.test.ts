@@ -4,6 +4,7 @@ import type { SessionPerson } from "./api/client.js";
 import type { ResumedSession } from "./api/device-session-api.js";
 import type { FirstReadView } from "./state/first-read.js";
 import * as pageSignIn from "./state/page-sign-in.js";
+import { loadedAs } from "../test/page-load.js";
 
 const ANA = { personId: "p1", displayName: "Ana" };
 
@@ -27,6 +28,7 @@ function fakeHost(resume: () => Promise<ResumedSession>) {
 }
 
 beforeEach(() => {
+  loadedAs("reload");
   pageSignIn.save({ ...ANA, idleBy: null });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 });

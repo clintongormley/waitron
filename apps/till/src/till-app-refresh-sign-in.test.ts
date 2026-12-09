@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clockApp, clockPage, signIn as keyInPin } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
+import { loadedAs } from "../test/page-load.js";
 import {
   emit,
   fakeSessionActivity,
@@ -48,7 +49,7 @@ async function settled(el: TillApp) {
 
 beforeEach(() => {
   resetDraftServer();
-  pageSignIn.clear();
+  loadedAs("reload");
 });
 
 afterEach(() => {
@@ -97,6 +98,24 @@ describe("a reload keeps the person signed in", () => {
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     expect(resume).not.toHaveBeenCalled();
   });
+
+  it.each(["navigate", "back_forward"] as const)(
+    "a page the browser loaded as %s, not as a reload, shows the lock screen, asks the box nothing and forgets the note",
+    async (type) => {
+      loadedAs(type);
+      pageSignIn.save({ ...ANA, idleBy: null });
+      const resume = vi.fn().mockResolvedValue(answer);
+      const logout = vi.fn().mockResolvedValue(undefined);
+      const { el } = await mountApp({ resume, logout });
+
+      await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+      await settled(el);
+      expect(resume).not.toHaveBeenCalled();
+      expect(logout).not.toHaveBeenCalled();
+      expect(pageSignIn.read()).toBeUndefined();
+      expect(shell(el)).toBeNull();
+    },
+  );
 
   it.each([
     [401, "session.required"],

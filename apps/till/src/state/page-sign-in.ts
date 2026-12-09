@@ -1,7 +1,7 @@
 /**
- * Who this tab believes is signed in, kept in `sessionStorage`: a reload of the tab keeps it and a
- * new tab starts without it, though a browser that reopens or duplicates a tab can carry it over.
- * Not a credential: the box's cookie is, and the box confirms the person before a restore.
+ * Who this tab believes is signed in, kept in `sessionStorage`. A reopened tab, or one this page
+ * opens, can carry it over, so the restore reads it only on a page the browser reports as reloaded
+ * ({@link reloaded}). Not a credential: the box's cookie is, and the box confirms the person first.
  */
 export interface PageSignIn {
   personId: string;
@@ -41,6 +41,12 @@ export function read(): PageSignIn | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Whether the browser reports this page's load as a reload. */
+export function reloaded(): boolean {
+  const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return load?.type === "reload";
 }
 
 export function save(note: PageSignIn): void {

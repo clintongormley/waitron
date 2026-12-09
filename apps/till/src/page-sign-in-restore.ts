@@ -117,7 +117,11 @@ export class PageSignInRestore {
   }
 
   #begin(): pageSignIn.PageSignIn | null {
-    const note = pageSignIn.read();
+    let note = pageSignIn.read();
+    if (note !== undefined && !pageSignIn.reloaded()) {
+      pageSignIn.clear();
+      note = undefined;
+    }
     if (note === undefined) {
       this.#end();
       return null;

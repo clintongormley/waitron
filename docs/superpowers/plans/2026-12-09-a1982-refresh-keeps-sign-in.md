@@ -141,6 +141,8 @@ confirms it.
   the till is on a spare box starts again at the page's own box (`apps/till/src/main.ts:31`,
   `api/server-router.ts:112`), which does not hold the spare's session: the restore is refused and
   the person signs in again.
+  2026-12-09, finish-branch review: the restore now also requires the page's navigation to be a
+  reload, so a reopened or opened tab shows the PIN screen.
 - No change to `POST`/`DELETE /api/session`, permissions, the PIN throttle or the cookie.
 
 ## Tasks (one implementer each, test first)
