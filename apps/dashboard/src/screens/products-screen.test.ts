@@ -895,8 +895,13 @@ describe("menu-screen", () => {
     const retries = page.getByRole("button", { name: "Try again", exact: true });
     expect(retries.elements()).toHaveLength(1);
     expect(table.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
+    const routing = await stubApi().getFolderRouting();
+    const reply = deferred<typeof routing>();
+    vi.mocked(api.getFolderRouting).mockReturnValueOnce(reply.promise);
     await retries.click();
     await expect.poll(() => retries.elements()).toHaveLength(0);
+    expect(el.shadowRoot!.activeElement?.localName).toBe("h1");
+    reply.resolve(routing);
     expect(api.listProducts).toHaveBeenCalledTimes(3);
     expect(api.getFolderRouting).toHaveBeenCalledTimes(3);
     expect(api.listCategories).toHaveBeenCalledTimes(2);

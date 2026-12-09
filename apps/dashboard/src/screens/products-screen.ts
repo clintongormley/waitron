@@ -77,7 +77,7 @@ export class ProductsScreen extends LitElement {
   @state() private initialLoadError: { error: unknown } | null = null;
   @state() private productsReadError: { error: unknown } | null = null;
   @state() private categoriesReadError: { error: unknown } | null = null;
-  @state() private retrying = false;
+  @state() private retrying: "table" | "with-routing" | null = null;
   @state() private routing: RoutingModel | null = null;
   @state() private routingError: { error: unknown } | null = null;
   @state() private courses: Course[] = [];
@@ -303,7 +303,7 @@ export class ProductsScreen extends LitElement {
 
   async #retryTable(retryRouting: boolean): Promise<void> {
     if (this.retrying) return;
-    this.retrying = true;
+    this.retrying = retryRouting ? "with-routing" : "table";
     try {
       if (!this.productsLoaded) {
         if (this.#queries.failing("getContentLanguages"))
@@ -317,7 +317,7 @@ export class ProductsScreen extends LitElement {
         ]);
       }
     } finally {
-      this.retrying = false;
+      this.retrying = null;
     }
   }
 
@@ -555,8 +555,9 @@ export class ProductsScreen extends LitElement {
       focus instanceof ShadowRoot &&
       composedContains(this, focus.host) &&
       focus.host.hasAttribute("data-first-read-retry") &&
-      this.#tableReadError() === null &&
-      this.routingError === null;
+      (focus.host.closest('[data-test="routing-unavailable"]')
+        ? this.routingError === null
+        : this.#tableReadError() === null);
     super.update(changed);
     if (leavingRetry) this.renderRoot.querySelector("h1")?.focus();
   }
@@ -583,7 +584,7 @@ export class ProductsScreen extends LitElement {
       </div>
       ${
         tableHidden && readError !== null
-          ? productsListLoadFeedback(readError.error, this.retrying, retry)
+          ? productsListLoadFeedback(readError.error, this.retrying !== null, retry)
           : nothing
       }
       <dashboard-product-browser
@@ -604,7 +605,7 @@ export class ProductsScreen extends LitElement {
         }}
         .courses=${this.courses}
         .routing=${this.routing}
-        .routingError=${retryTogether ? null : this.routingError}
+        .routingError=${retryTogether || this.retrying === "with-routing" ? null : this.routingError}
         .retryRouting=${() => this.#watchRouting()}
         .categories=${this.categories}
         .extraLists=${this.extraLists}

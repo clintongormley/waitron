@@ -329,6 +329,14 @@ export class StaffScreen extends LitElement {
     return load;
   }
 
+  #pendingRetry?: Promise<void>;
+
+  #retryPage(): Promise<void> {
+    return (this.#pendingRetry ??= this.#pages.reload().finally(() => {
+      this.#pendingRetry = undefined;
+    }));
+  }
+
   async #readList(refresh: boolean, retryPage: boolean): Promise<boolean> {
     if (
       refresh &&
@@ -630,7 +638,7 @@ export class StaffScreen extends LitElement {
     const sameReadFailure =
       readError === addressFailure?.code &&
       this.readUnreachable === (addressFailure.unreachable ?? false);
-    const retryList = () => (rolesFailed ? this.#load(listFailed, true) : this.#pages.reload());
+    const retryList = () => (rolesFailed ? this.#load(listFailed, true) : this.#retryPage());
     const retryAddress =
       retryAddressId === undefined
         ? undefined
@@ -684,7 +692,7 @@ export class StaffScreen extends LitElement {
           this.#listRefusals.clear();
           if (this.#pages.query === this.#shownQuery && event.detail.page !== this.#pages.page)
             this.#pages.move(event.detail.page);
-          else if (listFailed) void this.#pages.reload();
+          else if (listFailed) void this.#retryPage();
         }}
         .searchTerm=${this.search}
         .emptyMessage=${!this.anyPeople ? t("staff.empty") : tableNoMatches()}

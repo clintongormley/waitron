@@ -432,19 +432,19 @@ it("refreshes the page on screen after resetting a PIN when Next failed", async 
 
 it.each(["Try again", "Next page"])("retries the same next page with %s", async (button) => {
   const { el, api } = await mount();
+  const reply = deferred<PersonPage>();
   vi.mocked(api.listStaffPage)
     .mockRejectedValueOnce({ code: "server.internal" })
-    .mockResolvedValueOnce(result(["Next"], 1));
-  const next = () =>
-    page.elementLocator(
-      tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!,
-    );
-  await userEvent.click(next());
+    .mockReturnValueOnce(reply.promise);
+  const next = page.getByRole("button", { name: "Next page", exact: true });
+  await userEvent.click(next);
   const retry = () => tableOf(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   expect(await drawn(el)).toEqual(["Zed", "Ada"]);
-  await expect.element(next()).toBeVisible();
+  await expect.element(next).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: button, exact: true }));
+  await userEvent.click(next);
+  reply.resolve(result(["Next"], 1));
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Next"]));
   expect(api.listStaffPage).toHaveBeenCalledTimes(3);
   expect(api.listStaffPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
@@ -454,11 +454,8 @@ it.each(["Try again", "Next page"])("retries the same next page with %s", async 
 it("retries a changed filter from page zero after its read fails", async () => {
   const { el, api } = await mount();
   vi.mocked(api.listStaffPage).mockResolvedValueOnce(result(["Later"], 1));
-  const next = () =>
-    page.elementLocator(
-      tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!,
-    );
-  await userEvent.click(next());
+  const next = page.getByRole("button", { name: "Next page", exact: true });
+  await userEvent.click(next);
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Later"]));
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
   await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");

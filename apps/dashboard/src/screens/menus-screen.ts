@@ -1128,7 +1128,9 @@ export class MenusScreen extends LitElement {
             try {
               response = { status: 200, body: cached[part] ?? (await reads[part]()) };
             } catch (error) {
-              response = { status: 409, body: { error } };
+              if (this.#menuReadGeneration === generation && this.menuId === menuId)
+                this.#menuReadFailed(error, [part]);
+              return [part, undefined];
             }
             if (this.#menuReadGeneration === generation && this.menuId === menuId)
               this.#applyMenuRead(menuId, { [part]: response } as MenuReadResult);

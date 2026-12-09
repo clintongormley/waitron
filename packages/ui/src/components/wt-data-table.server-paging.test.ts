@@ -169,7 +169,6 @@ test("a failed page read offers one retry without resetting the current results 
     "Bills could not be loaded.",
   );
   const notice = root.querySelector<HTMLElement>("[data-first-read-failed]")!;
-  expect(getComputedStyle(notice).position).toBe("absolute");
   const headings = root.querySelector("thead")!;
   expect(Number(getComputedStyle(body).opacity)).toBeLessThan(normalOpacity);
   expect(getComputedStyle(headings).opacity).toBe("1");
@@ -204,6 +203,14 @@ test("a failed page read keeps an uncapped table tall enough to show its retaine
   await el.updateComplete;
 
   expect(scroll.getBoundingClientRect().height).toBeCloseTo(before);
+  el.style.width = "390px";
+  el.rows = el.rows.slice(0, 1);
+  const message = "Bills from the last three business days could not be loaded from the box.";
+  el.readError = { message, retry: vi.fn() };
+  await el.updateComplete;
+  const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+  const pager = root.querySelector(".pagination")!.getBoundingClientRect();
+  expect(pager.top).toBeGreaterThanOrEqual(panel.bottom);
 });
 
 test("a failed first read names the unreachable box in the empty list slot", async () => {

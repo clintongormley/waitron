@@ -101,6 +101,18 @@ export const tableMessageStyles = css`
     inset-block-start: var(--wt-refusal-heading-size);
   }
 
+  .table-rows[data-paged]:has(> [data-first-read-failed]:not(.inline))
+    > :is(.scroll, [data-first-read-failed]) {
+    grid-area: 1 / 1;
+  }
+
+  .table-rows[data-paged] > [data-first-read-failed]:not(.inline) {
+    position: relative;
+    align-self: start;
+    inset: auto;
+    margin-block-start: var(--wt-refusal-heading-size);
+  }
+
   .table-rows:has(> [data-first-read-failed]:not(.inline)) > .scroll tbody {
     opacity: var(--wt-opacity-disabled);
   }

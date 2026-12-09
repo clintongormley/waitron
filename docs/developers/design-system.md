@@ -487,8 +487,8 @@ first read's slot. With retained content, give the notice a positioned parent so
 that content with a shadow. For a connection failure, `connectionDetail` appears below the bold
 title. On Schedule, use the in-page panel for a reload so the retained shift actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
-the screen's own read. If the read returns a promise, the button keeps focus, shows progress and
-ignores presses until the promise settles. Pass `retrying` when the screen tracks that state itself. Use `readStateCopy` from
+the screen's own read. While the notice remains visible, a returned promise keeps the button busy
+and focused until it settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.

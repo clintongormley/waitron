@@ -422,20 +422,28 @@ export class OtherCardMachinesPanel extends LitElement {
 
   override render() {
     const draft = this.draft;
-    const firstReadFailed = draft === undefined && this.readError !== null;
+    const heading = html`<h2 id="other-card-machines-heading">
+        ${t("other_card_machines.heading")}
+      </h2>
+      <p class="muted">${t("other_card_machines.intro")}</p>`;
+    const notice = this.readError
+      ? dashboardReadNotice(this.readError.error, this.#watch)
+      : nothing;
+    if (draft === undefined && this.readError)
+      return html`<section aria-labelledby="other-card-machines-heading">
+        ${heading}
+        <div>${notice}</div>
+      </section>`;
     const checks = draft !== undefined && this.#feedback.attempted ? nameChecks(draft) : {};
     const errors = { ...this.#feedback.remaining(this.refusals), ...checks };
     const action = saveActionState(this.#scope);
     return html`<section aria-labelledby="other-card-machines-heading">
-      <h2 id="other-card-machines-heading">${t("other_card_machines.heading")}</h2>
-      <p class="muted">${t("other_card_machines.intro")}</p>
-      <div class=${firstReadFailed ? nothing : "settings-card"}>
-        ${this.readError ? dashboardReadNotice(this.readError.error, this.#watch) : nothing}
+      ${heading}
+      <div class="settings-card">
+        ${notice}
         ${
           draft === undefined
-            ? this.readError
-              ? nothing
-              : this.#machineRead.render()
+            ? this.#machineRead.render()
             : draft.length === 0
               ? emptyReadMessage(t("other_card_machines.empty"))
               : html`<div class="rows">
@@ -446,30 +454,26 @@ export class OtherCardMachinesPanel extends LitElement {
                   )}
                 </div>`
         }
-        ${
-          firstReadFailed
-            ? nothing
-            : html`<wt-form-actions .error=${this.#message(errors)}>
-                ${
-                  draft === undefined
-                    ? nothing
-                    : html`<wt-button
-                        slot="start"
-                        variant="secondary"
-                        ?disabled=${this.saving}
-                        @click=${() => this.#add()}
-                        >${t("other_card_machines.add")}</wt-button
-                      >`
-                }
-                <wt-button
-                  variant=${action.variant}
-                  ?disabled=${action.unchanged || this.saving || Object.keys(checks).length > 0}
-                  ?loading=${this.saving}
-                  @click=${() => void this.#save()}
-                  >${t("action.save")}</wt-button
-                >
-              </wt-form-actions>`
-        }
+        <wt-form-actions .error=${this.#message(errors)}>
+          ${
+            draft === undefined
+              ? nothing
+              : html`<wt-button
+                  slot="start"
+                  variant="secondary"
+                  ?disabled=${this.saving}
+                  @click=${() => this.#add()}
+                  >${t("other_card_machines.add")}</wt-button
+                >`
+          }
+          <wt-button
+            variant=${action.variant}
+            ?disabled=${action.unchanged || this.saving || Object.keys(checks).length > 0}
+            ?loading=${this.saving}
+            @click=${() => void this.#save()}
+            >${t("action.save")}</wt-button
+          >
+        </wt-form-actions>
       </div>
     </section>`;
   }

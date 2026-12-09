@@ -3023,7 +3023,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         ? this.#readState.error(this.readError, !retained)
         : nothing;
     const tags = this.#filterTags.active();
-    const rows = html`<div class="table-rows">
+    const rows = html`<div class="table-rows" ?data-paged=${Boolean(this.serverPaging?.total)}>
       <slot name="row-refusal" @slotchange=${placeRowRefusal}></slot>
       ${notice}${content}
     </div>`;

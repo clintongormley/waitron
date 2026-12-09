@@ -8845,16 +8845,17 @@ describe("the Home page tab", () => {
     expect(q(el, '[data-test="home-preview-error"]')).toBeNull();
   });
 
-  it("says the home page could not be loaded, and tries again", async () => {
+  it("shows the connection panel when Menu Home times out, and tries again", async () => {
     const client = api({
       getMenuHome: vi
         .fn()
-        .mockRejectedValueOnce(new Error("offline"))
+        .mockRejectedValueOnce({ code: "connection.timed_out" })
         .mockResolvedValue(menuHome()),
     });
     const el = await mount(client, HOME_PATH);
-    await vi.waitFor(() => expect(q(el, '[data-test="home-load-error"]')).not.toBeNull());
-    expect(text(q(el, '[data-test="home-load-error"] [role=alert]'))).toBe(t("home.error"));
+    await expect
+      .poll(() => q(el, '[data-test="home-load-error"] [data-stage="unreachable"]'))
+      .not.toBeNull();
     expect(control(el)).toBeNull();
     await click(el, "home-retry");
     await vi.waitFor(() => expect(control(el)).not.toBeNull());
