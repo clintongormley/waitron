@@ -2228,7 +2228,7 @@ it.each(counterItemsPaidScenarios)(
       );
       expect(api.printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-paid", confirmed.id);
       await expect
-        .poll(() => paidScreen()?.shadowRoot?.querySelector("[data-paid-slip-printed]"))
+        .poll(() => paidScreen()?.shadowRoot?.querySelector("[data-paid-slip-sent]"))
         .not.toBeNull();
     }
     const next = late ? "[data-pay-next]" : "[data-pay-rest]";

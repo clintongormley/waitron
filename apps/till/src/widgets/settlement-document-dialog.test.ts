@@ -1472,7 +1472,7 @@ async function mountItemsPaidSideways(
   await measured();
   const shadow = screen.shadowRoot!;
   const slip = shadow.querySelector<HTMLElement>(
-    "[data-print-payment-slip], [data-paid-slip-printed]",
+    "[data-print-payment-slip], [data-paid-slip-sent]",
   )!;
   const row = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!;
   return {

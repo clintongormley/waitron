@@ -25,10 +25,10 @@ function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
   if (action.state === "queued")
     return html`<p
-      class="slip-printed payment-slip-sent"
+      class="slip-sent payment-slip-sent"
       role="status"
       tabindex="-1"
-      data-paid-slip-printed
+      data-paid-slip-sent
       ${focusAfterSlip()}
     >
       ${t("payment_slip.queued")}
@@ -151,7 +151,7 @@ export class TillPaidScreen extends LitElement {
         margin-block-start: calc(var(--wt-space-1) / 2);
       }
 
-      .slip-printed {
+      .slip-sent {
         margin: calc(var(--wt-space-1) / 2) 0 0;
         text-align: center;
         display: grid;
@@ -180,7 +180,7 @@ export class TillPaidScreen extends LitElement {
 
         /* The tap stays 44 px and wholly under the receipt line, with its text at the top of it. */
         .slip,
-        .slip-printed {
+        .slip-sent {
           --slip-tap-below: calc(var(--wt-space-5) - var(--wt-space-1));
         }
 
@@ -188,14 +188,14 @@ export class TillPaidScreen extends LitElement {
           --wt-action-padding: 0 0 var(--slip-tap-below);
         }
 
-        .slip-printed {
+        .slip-sent {
           padding-block-end: var(--slip-tap-below);
         }
 
         /* What is still owed follows in the result's column: the tap's room below the text hangs
            over the list's top rather than pushing its first row under the foot, and takes the tap
            there because the sticky result paints above the list. */
-        :host([data-items-paid]) :is(.slip, .slip-printed) {
+        :host([data-items-paid]) :is(.slip, .slip-sent) {
           margin-block-end: calc(-1 * var(--slip-tap-below));
         }
 
