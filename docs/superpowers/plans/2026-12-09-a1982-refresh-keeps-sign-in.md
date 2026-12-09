@@ -54,8 +54,10 @@ confirms it.
      `till-session-routes.ts:154-155`), because `requireSession` proves the device only with the
      dev-device header or an action (`till-session.ts:230`);
    - the device's CURRENT profile still admits the person (`canUseDeviceProfile`,
-     `packages/identity/src/profile-admission.ts:27`), because changing a device's profile or a
-     profile's sign-in roles ends no session (`apps/server/src/device.ts:83-113`). Refused as
+     `packages/identity/src/profile-admission.ts:27`), because taking a role off a profile's
+     sign-in list ends no session (the dashboard's profile update calls `setProfileAdmission` and
+     nothing else). Changing a device's profile does end the sessions it no longer admits
+     (`endSessionsNotAdmitted`, `device-api.ts:896`, `device.ts:302`). Refused as
      `session.required` with a log-only `reason`.
    Suspension, a cleared or changed PIN already end sessions (`staff.ts:186-189, 357-359,
    373-377`; `profile.ts:394-398`), and permissions are re-read on each check
@@ -140,9 +142,8 @@ confirms it.
 the cookie only through `till-session.ts` helpers. Tests beside the existing session-route suites
 (a new `till-api.session-resume.test.ts`): answers the open session's person, name, permissions and
 locale; refuses with no cookie, after `DELETE`, with a person header naming someone else, with no
-person header, without the device cookie (device proof), for a removed device, for a device whose
-profile no longer admits the person (profile changed, and the person's role taken off the
-profile's sign-in list); answers on the per-device cookie under the dev-device header. Error codes
+person header, without the device cookie (device proof), for a removed device, when the person's role
+was taken off the device profile's sign-in list; answers on the per-device cookie under the dev-device header. Error codes
 reused, none new. Run `scripts/errors-reachable.test.ts` and the cookie-reader guard in
 `till-api.session-person.test.ts`.
 
