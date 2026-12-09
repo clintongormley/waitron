@@ -2321,6 +2321,58 @@ describe("A803 table pay", () => {
     expect(query(el, ".pay-manual-card")!.hasAttribute("unavailable")).toBe(false);
   });
 
+  describe("on a new bill whose only dishes are unsent", () => {
+    const tenders = [".pay", ".pay-card", ".pay-manual-card"];
+    async function mountEmpty(over: Partial<TillTenderPay> = {}) {
+      return (
+        await mountWidget<TillTenderPay>("till-tender-pay", {
+          store: new WorkingOrderStore(),
+          cardProvider: "sumup_cloud",
+          sumUpConnected: true,
+          takesManualCard: true,
+          ...over,
+        })
+      ).el;
+    }
+
+    it.each(tenders)(
+      "while quiet draws %s faded but enabled, and a tap on it says so and starts nothing",
+      async (selector) => {
+        const el = await mountEmpty({ payQuiet: true });
+        const quiet = vi.fn();
+        const started = vi.fn();
+        el.addEventListener("pay-quiet-tap", quiet);
+        for (const name of ["collect-card", "confirm-payment", "check-before-tender"])
+          el.addEventListener(name, started);
+        const button = query(el, selector)!;
+        expect(button.getAttribute("variant")).toBe("secondary");
+        expect(button.hasAttribute("unavailable")).toBe(true);
+        expect(button.hasAttribute("disabled")).toBe(false);
+
+        await userEvent.click(button);
+        await el.updateComplete;
+
+        expect(quiet).toHaveBeenCalledOnce();
+        expect(started).not.toHaveBeenCalled();
+        expect(query(el, selector)).not.toBeNull();
+        expect(query(el, 'wt-price-input[name="tendered"]')).toBeNull();
+        expect(query(el, 'wt-input[name="externalMachine"]')).toBeNull();
+      },
+    );
+
+    it.each(tenders)("while quiet and busy keeps %s disabled", async (selector) => {
+      const el = await mountEmpty({ payQuiet: true, busy: true });
+      expect(query(el, selector)!.hasAttribute("disabled")).toBe(true);
+    });
+
+    it.each(tenders)("when not quiet keeps %s disabled", async (selector) => {
+      const el = await mountEmpty();
+      const button = query(el, selector)!;
+      expect(button.hasAttribute("disabled")).toBe(true);
+      expect(button.hasAttribute("unavailable")).toBe(false);
+    });
+  });
+
   it("turned quiet with the card reference open, Confirm payment is quiet, says so and sends nothing, keeping what was typed", async () => {
     const el = await mountTable({ cardProvider: "none" });
     const quiet = vi.fn();

@@ -681,6 +681,25 @@ describe("A803 pay scope", () => {
       },
     );
 
+    it("keeps Cash and Card quiet but tappable on a wide till's new bill with nothing sent yet", async () => {
+      await page.viewport(1280, 800);
+      const { el } = await mountFooter({
+        party: { ...footerParty, outstanding: "0.00" },
+        bills: [{ ...footerBill, total: "0.00", outstanding: "0.00" }],
+        lines: [],
+        draftStore: withUnsent(),
+      });
+      await resized(el);
+      const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+      await tender.updateComplete;
+      expect(tender.store.lineCount).toBe(0);
+      await expectQuiet(el, () =>
+        [".pay", ".pay-card"].map((selector) =>
+          tender.shadowRoot!.querySelector<HTMLElement>(selector)!,
+        ),
+      );
+    });
+
     it("keeps Pay the rest quiet on a part-paid bill", async () => {
       const { el } = await mountFooter({ ...partPaid, draftStore: withUnsent() });
       await resized(el);

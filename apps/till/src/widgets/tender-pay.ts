@@ -793,7 +793,7 @@ export class TillTenderPay extends LitElement {
     });
   }
 
-  #renderTenderButtons(disabled: boolean) {
+  #renderTenderButtons(idleDisabled: boolean) {
     if (!this.payOffered || (this.counterFoot && this.store.lineCount === 0)) return nothing;
     if (this.#opensPaymentWindow() && this.counterFoot) return nothing;
     if (this.#opensPaymentWindow())
@@ -802,10 +802,12 @@ export class TillTenderPay extends LitElement {
         variant=${this.#tenderVariant("pay")}
         .loading=${this.busy && this.sendingTender === "pay"}
         size="md"
-        ?disabled=${disabled}
+        ?disabled=${idleDisabled}
         @click=${() => this.#openPaymentWindow()}
         >${t("action.pay")}</wt-button
       >`;
+    // A quiet tap must reach `#quietTap` to say why, even before the store holds a line.
+    const disabled = this.payQuiet ? this.busy : idleDisabled;
     if (!this.takesCash)
       return html`
         <p class="cash-at-till">${t("tender.cash_at_till")}</p>
