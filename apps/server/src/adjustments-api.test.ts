@@ -1608,6 +1608,11 @@ describe("what the till reads", () => {
       expect(await reasonNamed(venue.cookie.staff, venue.reasonId.complaint, ENGLISH_BROWSER)).toBe(
         "Guest complaint",
       );
+      const listed = await venue.app.request("/api/adjustment-reasons", {
+        headers: { cookie: venue.cookie.staff, ...ENGLISH_BROWSER },
+      });
+      expect(listed.status).toBe(200);
+      expect(listed.headers.get("Vary")).toBe("Accept-Language");
       const { billId } = await billWith(venue, [{ name: "Burger" }]);
       expect((await comp(billId, ENGLISH_BROWSER)).status).toBe(200);
       expect((await recordedOn(billId))[0]!.reasonName).toBe("Guest complaint");

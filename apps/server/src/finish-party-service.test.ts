@@ -115,10 +115,15 @@ async function fixture(paid = true, release: "hold" | "fire" = "hold", extras = 
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-async function post(p: Fixture, body: unknown = p.body, cookie = venue.cookie.staff) {
+async function post(
+  p: Fixture,
+  body: unknown = p.body,
+  cookie = venue.cookie.staff,
+  headers: Record<string, string> = {},
+) {
   const response = await venue.app.request(`/api/parties/${p.partyId}/finish`, {
     method: "POST",
-    headers: { "content-type": "application/json", cookie },
+    headers: { "content-type": "application/json", cookie, ...headers },
     body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };
@@ -227,12 +232,8 @@ describe("finishing paid food service", () => {
       [noHeader, REASONS.houseVoid.names.es],
     ] as const) {
       const p = await fixture();
-      const response = await venue.app.request(`/api/parties/${p.partyId}/finish`, {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: venue.cookie.staff, ...headers },
-        body: JSON.stringify(await confirm(p)),
-      });
-      expect(response.status).toBe(200);
+      const answer = await post(p, await confirm(p), venue.cookie.staff, headers);
+      expect(answer.status).toBe(200);
       const recorded = await venue.db
         .select({ reasonName: adjustments.reasonName })
         .from(adjustments)

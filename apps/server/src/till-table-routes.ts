@@ -80,7 +80,7 @@ import {
 } from "./till-request-fields.js";
 import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requestLocale } from "./adjustments-api.js";
+import { requestLocale } from "./login-locale.js";
 import { requireSession, assertStillSignedIn, assertRequestDevice } from "./till-session.js";
 import { snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";

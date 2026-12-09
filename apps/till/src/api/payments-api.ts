@@ -35,7 +35,7 @@ export type BillParty = { id: string; revision: number } | null;
 export type AdjustmentAction = "cancel" | "comp" | "discount_percent" | "discount_amount";
 /** A person's role, lowest first. */
 export type PersonRole = "staff" | "supervisor" | "manager" | "admin";
-/** One reason from `GET /api/adjustment-reasons`, named in the operator's language. */
+/** One reason from `GET /api/adjustment-reasons`. */
 export interface AdjustmentReason {
   id: string;
   name: string;

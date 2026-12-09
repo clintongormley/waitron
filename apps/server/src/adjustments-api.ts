@@ -37,7 +37,7 @@ import { runBodyIds, type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { requestCfg } from "./request-config.js";
 import { discardDraft } from "./order-drafts.js";
-import { resolveLoginLocale } from "./login-locale.js";
+import { requestLocale } from "./login-locale.js";
 import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -124,15 +124,6 @@ function requireApproverPermission(
   )
     throw invalid("permission");
   return value;
-}
-
-/** The request's `Accept-Language` matched to an installed language, else the venue's: what names a
- * reason for an operator with no saved language, so the list and the record agree. */
-export function requestLocale(
-  c: { req: { header(name: string): string | undefined } },
-  deps: { venueLocale: string },
-): string {
-  return resolveLoginLocale(c.req.header("Accept-Language"), deps.venueLocale);
 }
 
 /**
@@ -329,6 +320,7 @@ export function mountAdjustmentsApi(
           startsFinishTable: reason === start,
         }));
       });
+      c.header("Vary", "Accept-Language");
       return c.json(reasons);
     }),
   );
