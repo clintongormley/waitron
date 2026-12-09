@@ -555,29 +555,47 @@ it.each(["ended", "unauthorized", "lost reply", "later denial", "approved"])(
   },
 );
 
-it("Try again waits for the dashboard if the previous request ended and pairing is closed", async () => {
-  vi.useFakeTimers();
-  try {
-    const join = vi
-      .fn()
-      .mockResolvedValueOnce({ joinId: "jr-1", verificationNumber: "12" })
-      .mockRejectedValue({ code: "device.pairing_closed" });
-    const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
-      api: stubApi({ join, joinStatus: vi.fn().mockResolvedValue({ status: "not_approved" }) }),
-    });
-    typeName(el, "Bar tablet");
-    await flushFake(el);
-    query(el, "[data-submit]")!.click();
-    await flushFake(el);
-    await vi.advanceTimersByTimeAsync(2_000);
-    query(el, "[data-retry]")!.click();
-    await flushFake(el);
-    expect(query(el, "[data-start-over]")).not.toBeNull();
-    expect(join).toHaveBeenLastCalledWith("Bar tablet");
-  } finally {
-    vi.useRealTimers();
-  }
-});
+it.each(["device.pairing_closed", "device.join_full"])(
+  "keeps focus when Try again receives %s",
+  async (code) => {
+    vi.useFakeTimers();
+    try {
+      let refuse!: (reason: unknown) => void;
+      const join = vi
+        .fn()
+        .mockResolvedValueOnce({ joinId: "jr-1", verificationNumber: "12" })
+        .mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+      const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+        api: stubApi({ join, joinStatus: vi.fn().mockResolvedValue({ status: "not_approved" }) }),
+      });
+      typeName(el, "Bar tablet");
+      await flushFake(el);
+      query(el, "[data-submit]")!.click();
+      await flushFake(el);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const retry = query(el, "[data-retry]")!;
+      retry.focus();
+      retry.click();
+      await flushFake(el);
+      expect(retry.hasAttribute("loading")).toBe(true);
+      expect(el.shadowRoot!.activeElement).toBe(retry);
+      refuse({ code });
+      await flushFake(el);
+      if (code === "device.pairing_closed") {
+        expect(query(el, "[data-start-over]")).not.toBeNull();
+        expect(el.shadowRoot!.activeElement?.textContent?.trim()).toBe("Now open the dashboard");
+      } else {
+        const field = el.shadowRoot!.querySelector("wt-input")!;
+        expect(field.value).toBe("Bar tablet");
+        expect(bottomMessage(el)).toBe(codeMessage(code));
+        expect(field.shadowRoot?.activeElement).toBe(field.shadowRoot?.querySelector("input"));
+      }
+      expect(join).toHaveBeenLastCalledWith("Bar tablet");
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("keeps a refusal message until the next press", async () => {
   let settle!: (value: unknown) => void;

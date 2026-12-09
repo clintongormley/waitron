@@ -12,6 +12,7 @@ import {
   TickingClock,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-language-chooser.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
@@ -141,8 +142,18 @@ export class TillEnrolScreen extends LitElement {
         }
       }
 
+      wt-form-actions,
       wt-foot-button-bar {
         margin-block-start: auto;
+      }
+
+      wt-form-actions {
+        --wt-form-actions-surface: var(--wt-color-bg);
+        padding-block-end: 0;
+      }
+
+      :host(.dialog-enrol) wt-form-actions {
+        --wt-form-actions-surface: var(--wt-color-surface);
       }
 
       wt-foot-button-bar::part(footer) {
@@ -153,10 +164,6 @@ export class TillEnrolScreen extends LitElement {
 
       [data-submit] {
         flex: 1;
-      }
-
-      slot[name="actions-before"] {
-        display: contents;
       }
 
       .number {
@@ -285,7 +292,9 @@ export class TillEnrolScreen extends LitElement {
         }
       } else {
         this.#clock.stop();
+        const returningToName = this.phase !== "name";
         this.phase = "name";
+        if (returningToName) await this.#focusName();
       }
     } finally {
       if (this.isConnected && generation === this.#requestGeneration) this.busy = false;
@@ -346,8 +355,15 @@ export class TillEnrolScreen extends LitElement {
 
   async #returnToName(): Promise<void> {
     this.#leavePairingWait();
+    await this.#focusName();
+  }
+
+  async #focusName(): Promise<void> {
+    const generation = this.#requestGeneration;
     await this.updateComplete;
-    this.shadowRoot!.querySelector<HTMLElement>("[data-name]")?.focus();
+    if (generation === this.#requestGeneration && this.phase === "name") {
+      this.shadowRoot!.querySelector<HTMLElement>("[data-name]")?.focus();
+    }
   }
 
   #leavePairingWait(): void {
@@ -509,19 +525,21 @@ export class TillEnrolScreen extends LitElement {
           this.#onName(e);
         }}
       ></wt-input>
-      <wt-foot-button-bar layout="row">
-        ${formMessage(bottom, "message")}
-        <slot name="actions-before"></slot>
-        <wt-button
-          data-submit
-          variant="primary"
-          ?disabled=${nameError !== ""}
-          ?loading=${this.busy}
-          @click=${() => void this.#join()}
-        >
-          ${t("device.join_submit")}
-        </wt-button>
-      </wt-foot-button-bar>
+      <wt-form-actions>
+        <wt-foot-button-bar slot="above" layout="row">
+          ${formMessage(bottom, "message")}
+          <slot name="actions-before"></slot>
+          <wt-button
+            data-submit
+            variant="primary"
+            ?disabled=${nameError !== ""}
+            ?loading=${this.busy}
+            @click=${() => void this.#join()}
+          >
+            ${t("device.join_submit")}
+          </wt-button>
+        </wt-foot-button-bar>
+      </wt-form-actions>
     `;
   }
 

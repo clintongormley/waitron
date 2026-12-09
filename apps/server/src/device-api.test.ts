@@ -972,8 +972,6 @@ describe("GET /api/device/join/status", () => {
     expect(denied.status).toBe(200);
     expect(await denied.json()).toEqual({ status: "not_approved" });
 
-    // A well-formed cookie naming no request and no device folds into the SAME answer — denied,
-    // lapsed and never-existed are one recovery.
     const stranger = await send(app, "GET", "/api/device/join/status", {
       cookie: `${DEVICE_COOKIE}=${randomUUID()}.not-the-token`,
     });
