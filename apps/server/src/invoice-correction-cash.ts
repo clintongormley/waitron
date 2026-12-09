@@ -11,6 +11,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import { fillFrom } from "./give-back-plan.js";
 import {
   checkLegFileable,
   correctionLeft,
@@ -80,14 +81,14 @@ async function cashSources(tx: Transaction, saleId: string, tenderId: string | u
 }
 
 /** `amount` cents from `payments` in order, each up to its money left; short when they hold less. */
-function takenFrom<T extends { appliedRemaining: string }>(amount: number, payments: readonly T[]) {
-  const planned: { payment: T; cents: number }[] = [];
-  for (let rest = amount, i = 0; rest > 0 && i < payments.length; i++) {
-    const cents = Math.min(rest, decimalToCents(decimal(payments[i]!.appliedRemaining)));
-    planned.push({ payment: payments[i]!, cents });
-    rest -= cents;
-  }
-  return planned;
+function takenFrom<T extends { tenderId: string; appliedRemaining: string }>(
+  amount: number,
+  payments: readonly T[],
+) {
+  const byTender = new Map(payments.map((payment) => [payment.tenderId, payment]));
+  return fillFrom(amount, payments, (payment) =>
+    decimalToCents(decimal(payment.appliedRemaining)),
+  ).legs.map((leg) => ({ payment: byTender.get(leg.tenderId)!, cents: leg.cents }));
 }
 
 /** The one refund rule's facts for cash given back on a correction: for the card the request
