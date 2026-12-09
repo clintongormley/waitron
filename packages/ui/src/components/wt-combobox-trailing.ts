@@ -6,13 +6,13 @@ const SEPARATOR = " · ";
 export const trailingStyles = css`
   /* A line breaks only between parts, or inside a part wider than the line. A separator is drawn
      in the gap between two parts, held by the part on the side the lines are aligned to, so where
-     no part follows on its line it falls outside the box and is clipped; the gap is about as wide
-     as " · " in the system font. */
+     no part follows on its line it falls outside the box and is clipped. */
   .option-trailing {
     flex: none;
     display: flex;
     flex-wrap: wrap;
-    column-gap: 0.86em;
+    --trailing-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    column-gap: var(--trailing-gap);
     overflow-x: clip;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
@@ -27,7 +27,7 @@ export const trailingStyles = css`
   .trailing-separator {
     position: absolute;
     inset-inline-end: 100%;
-    width: 0.86em;
+    width: var(--trailing-gap);
     text-align: center;
   }
 
