@@ -219,6 +219,7 @@ export class TillDeferredClose {
     if (open.surface === "counter") {
       const { billId } = open;
       const invoice = this.options.counterInvoice(billId);
+      const waiting = this.options.counterWaiting().find((row) => row.id === billId);
       this.options.closeBillPaying();
       this.#openDeferred({
         from: "counter",
@@ -229,9 +230,12 @@ export class TillDeferredClose {
           invoiceType: invoice === null ? "F2" : "F1",
           recipient: invoice?.recipient ?? null,
           ...(invoice?.delivery === undefined ? {} : { invoiceDelivery: invoice.delivery }),
-          invoiceNumber: this.options.counterWaiting().find((row) => row.id === billId)
-            ?.invoiceNumber,
-          receiptLanguage: this.options.chosenReceiptLanguage(billId),
+          invoiceNumber: waiting?.invoiceNumber,
+          // An issued invoice's language is frozen, even one the venue no longer offers.
+          receiptLanguage:
+            waiting?.invoiceNumber === undefined
+              ? this.options.chosenReceiptLanguage(billId)
+              : waiting.invoiceLanguage,
         },
         visit: open.visit,
         label: this.options.counterBillName() ?? t("tab.counter"),

@@ -1057,6 +1057,7 @@ async function storedCounterPay(
   invoiceType: "F1" | "F2",
   over: Record<string, unknown> = {},
   placed = false,
+  order: Record<string, unknown> = {},
 ) {
   const api = deferredApi({
     [placed ? "retrievePlacedOrder" : "retrieveWorkingOrder"]: vi.fn().mockResolvedValue({
@@ -1068,6 +1069,7 @@ async function storedCounterPay(
       expectedEdit: null,
       invoiceType,
       ...(invoiceType === "F1" ? { recipient: TALLERES } : {}),
+      ...order,
       kitchenNote: { scope: { workingOrderId: "wo-9" }, note: null, revision: 0, ownerRevision: 0 },
       discounts: [],
       lines: [
@@ -1352,41 +1354,44 @@ it.each(["bill", "presented"] as const)(
   },
 );
 
+/** The Counter's waiting row of placed order wo-9 (30.00). */
+const placedWaiting = (over: Partial<CounterWaitingOrder> = {}): CounterWaitingOrder => ({
+  id: "wo-9",
+  orderNumber: 9,
+  label: null,
+  status: "placed",
+  openedAt: "2026-11-12T20:00:00.000Z",
+  settledAt: null,
+  readyAt: null,
+  zoneId: "zone-counter",
+  collectedAt: null,
+  total: "30.00",
+  counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+  canHandOver: false,
+  serviceMode: "ticket_then_pay",
+  items: [],
+  movableDishes: [],
+  ...over,
+});
+
+const placedBalance = () =>
+  vi
+    .fn()
+    .mockResolvedValue(
+      balanceOf({ workingOrderId: "wo-9", status: "placed", total: "30.00", outstanding: "30.00" }),
+    );
+
 it.each([false, true])(
   "recognizes whether this Counter invoice is already issued (issued=%s)",
   async (issued) => {
-    const waiting: CounterWaitingOrder = {
-      id: "wo-9",
-      orderNumber: 9,
-      label: null,
-      status: "placed",
-      openedAt: "2026-11-12T20:00:00.000Z",
-      settledAt: null,
-      readyAt: null,
-      zoneId: "zone-counter",
-      collectedAt: null,
-      total: "30.00",
-      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
-      canHandOver: false,
-      serviceMode: "ticket_then_pay",
-      ...(issued ? { invoiceNumber: "F-0007" } : {}),
-      items: [],
-      movableDishes: [],
-    };
+    const waiting = placedWaiting(issued ? { invoiceNumber: "F-0007", invoiceLanguage: "es" } : {});
     const { api, el } = await storedCounterPay(
       "F2",
       {
         retrieveWorkingOrder: vi
           .fn()
           .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
-        getBillBalance: vi.fn().mockResolvedValue(
-          balanceOf({
-            workingOrderId: "wo-9",
-            status: "placed",
-            total: "30.00",
-            outstanding: "30.00",
-          }),
-        ),
+        getBillBalance: placedBalance(),
         listCounterWaiting: vi
           .fn()
           .mockResolvedValue([
@@ -1402,6 +1407,41 @@ it.each([false, true])(
     expect(closing(el)!.bill).toMatchObject({ total: "30.00", issued });
     expect(text(closing(el)!.shadowRoot!.querySelector("[data-deferred-close-confirm]"))).toBe(
       t(issued ? "deferred_close.close" : "deferred_close.issue_and_close"),
+    );
+  },
+);
+
+it.each([
+  ["F1", { receiptLanguage: "ca" }],
+  ["F2", {}],
+] as const)(
+  "closes an issued Counter %s in the language it was issued in, which the venue no longer offers",
+  async (invoiceType, order) => {
+    const waiting = placedWaiting({ invoiceNumber: "F-0007", invoiceLanguage: "ca" });
+    const { api, el } = await storedCounterPay(
+      invoiceType,
+      {
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+        getBillBalance: placedBalance(),
+        listCounterWaiting: vi.fn().mockResolvedValue([waiting]),
+        closeDeferred: vi.fn(async () => ({
+          ...closedAs("not_applicable"),
+          workingOrderId: "wo-9",
+          total: "30.00",
+        })),
+      },
+      true,
+      order,
+    );
+    deferredButton(el)!.click();
+    await flush(el);
+    expect(closing(el)!.bill).toMatchObject({ issued: true });
+    await confirm(el);
+    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+      "wo-9",
+      expect.objectContaining({ invoiceType, receiptLanguage: "ca" }),
     );
   },
 );
