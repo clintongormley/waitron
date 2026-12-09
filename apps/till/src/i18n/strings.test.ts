@@ -138,7 +138,6 @@ describe("the till's Spanish Clear snooze label, and no aplazar for snooze in th
     "find_page.joined_deferred",
     "floor.deferred",
     "table.bill_deferred",
-    "waiting.deferred_not_handed_over",
     "deferred_close.ticket_unread",
     "deferred_close.already_closed",
   ]);

@@ -106,10 +106,16 @@ export function counterListPayButton(amount: string, scope: string, activate: ()
 }
 
 export const counterListRowStyles = css`
+  :host {
+    display: block;
+  }
   .counter-list-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
+    row-gap: var(--wt-space-3);
+    border-block-end: 1px solid var(--wt-color-border);
     column-gap: var(--wt-space-2);
     padding-block: 0;
     padding-inline: 0 var(--wt-space-3);
@@ -122,6 +128,7 @@ export const counterListRowStyles = css`
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
+    gap: var(--wt-space-1);
     min-width: 0;
     padding: var(--wt-space-2) 0 var(--wt-space-2) var(--wt-space-4);
     min-block-size: calc(
@@ -129,6 +136,7 @@ export const counterListRowStyles = css`
     );
   }
   .counter-list-row .number {
+    font-weight: var(--wt-font-weight-bold);
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   .counter-list-row .number,
@@ -149,6 +157,7 @@ export const counterListRowStyles = css`
     font-weight: var(--wt-font-weight-normal);
   }
   .counter-list-row .meta {
+    font-variant-numeric: tabular-nums;
     color: var(--wt-color-text);
     white-space: nowrap;
     text-align: end;
@@ -169,6 +178,12 @@ export const counterListRowStyles = css`
     list-style-position: inside;
   }
   .counter-list-row .order-preview .controls {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+    margin-inline-start: auto;
     padding: var(--wt-space-2) var(--wt-space-4);
   }
 `;

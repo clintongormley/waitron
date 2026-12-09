@@ -1,9 +1,8 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
-import { countText, currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { es } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillHeldOrders } from "./held-orders.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
@@ -46,26 +45,8 @@ const unlabeledOrder: HeldOrderSummary = {
 afterEach(cleanupWidgets);
 
 describe("till-held-orders", () => {
-  it("returns focus to the chosen order's Move control and leaves focus alone if it disappeared", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, unlabeledOrder],
-    });
-    const buttons = [...el.shadowRoot!.querySelectorAll(".move")];
-    await Promise.all(
-      buttons.map(
-        (button) => (button as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete,
-      ),
-    );
-    const second = buttons[1]!.shadowRoot!.querySelector("button")!;
-    el.focusMove("wo-2");
-    expect(second.matches(":focus")).toBe(true);
-    el.focusMove("gone");
-    expect(second.matches(":focus")).toBe(true);
-  });
-
   it("returns focus to the chosen parked order's row menu on the floor", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      floor: true,
       orders: [labeledOrder, unlabeledOrder],
     });
     const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
@@ -74,9 +55,10 @@ describe("till-held-orders", () => {
     await menu.updateComplete;
     el.focusMove("wo-2");
     expect(el.shadowRoot!.activeElement).toBe(menu);
-    expect(menu.shadowRoot!.activeElement).toBe(
-      menu.shadowRoot!.querySelector('button[part="trigger"]'),
-    );
+    const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]');
+    expect(menu.shadowRoot!.activeElement).toBe(trigger);
+    el.focusMove("gone");
+    expect(menu.shadowRoot!.activeElement).toBe(trigger);
   });
 
   describe("the numbers an order's dishes were sent to the kitchen under", () => {
@@ -84,14 +66,14 @@ describe("till-held-orders", () => {
       el.shadowRoot!.querySelector(".summary .number")!.textContent!.replace(/\s+/g, " ").trim();
 
     it.each([
-      ["en-GB", "#41 (was 40)"],
-      ["es-ES", "#41 (antes 40)"],
+      ["en-GB", "No. 41 (was 40)"],
+      ["es-ES", "N.º 41 (antes 40)"],
     ])("follow the order's number (%s)", async (locale, text) => {
       const previousLocale = currentLocale();
       setLocale(locale);
       try {
         const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-          orders: [{ ...labeledOrder, orderNumber: 41, formerNumbers: [40] }],
+          orders: [{ ...labeledOrder, label: null, orderNumber: 41, formerNumbers: [40] }],
         });
         expect(number(el)).toBe(text);
       } finally {
@@ -101,9 +83,9 @@ describe("till-held-orders", () => {
 
     it("leave a plain number on an order that never moved", async () => {
       const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [{ ...labeledOrder, orderNumber: 41 }],
+        orders: [{ ...labeledOrder, label: null, orderNumber: 41 }],
       });
-      expect(number(el)).toBe("#41");
+      expect(number(el)).toBe("No. 41");
     });
   });
 
@@ -113,7 +95,6 @@ describe("till-held-orders", () => {
 
   it("retrieves a Counter's parked order from the keyboard and keeps Discard separate", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      floor: true,
       orders: [labeledOrder],
     });
     const events: unknown[] = [];
@@ -128,333 +109,6 @@ describe("till-held-orders", () => {
       ["discard-order", { id: labeledOrder.id }],
     ]);
   });
-
-  it("shows the empty placeholder when there are no parked orders", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [] });
-    expect(el.shadowRoot!.querySelectorAll(".order")).toHaveLength(0);
-    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      t("held.empty"),
-    );
-  });
-
-  it("renders one row per parked order with its number, label, item count and total", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, unlabeledOrder],
-    });
-    const rows = el.shadowRoot!.querySelectorAll(".order");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]!.textContent).toContain("5");
-    expect(rows[0]!.textContent).toContain("Table 4");
-    expect(
-      [...rows[0]!.querySelectorAll("[data-count]")].map((chip) => chip.textContent!.trim()),
-    ).toEqual([countText(2, "order_counts.items", "order_counts.items_one")]);
-    expect(rows[0]!.textContent).toContain(formatMoney("3.00", currentLocale()));
-  });
-
-  it("shows how many items an order holds and how many are held and ready under its total, and no count beside the money", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [
-        { ...labeledOrder, counts: { ordered: 6, unsent: 0, held: 2, waiting: 0, ready: 2 } },
-      ],
-    });
-    const row = el.shadowRoot!.querySelector(".order")!;
-    const chips = [...row.querySelectorAll<HTMLElement>(".counts [data-count]")];
-    expect(chips.map((chip) => [chip.dataset.count, chip.textContent!.trim()])).toEqual([
-      ["ordered", countText(6, "order_counts.items", "order_counts.items_one")],
-      ["held", countText(2, "order_counts.held", "order_counts.held_one")],
-      ["ready", countText(2, "order_counts.ready", "order_counts.ready_one")],
-    ]);
-    const meta = row.querySelector(".meta")!;
-    expect(meta.textContent!.trim()).toBe(formatMoney("3.00", currentLocale()));
-    const counts = row.querySelector(".counts")!;
-    expect(meta.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(counts.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      meta.getBoundingClientRect().bottom,
-    );
-  });
-
-  it("renders an unlabelled order (label null) without crashing", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [unlabeledOrder],
-    });
-    const rows = el.shadowRoot!.querySelectorAll(".order");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.textContent).toContain("6");
-    expect(rows[0]!.textContent).toContain(formatMoney("1.50", currentLocale()));
-  });
-
-  describe("what wants attention on each order", () => {
-    const ana: HeldOrderSummary = {
-      ...unlabeledOrder,
-      id: "wo-7",
-      orderNumber: 7,
-      label: "Ana",
-      counts: { ordered: 4, unsent: 0, held: 0, waiting: 1, ready: 3 },
-      signals: [
-        {
-          kind: "ready",
-          byStation: [
-            {
-              stationId: "bar",
-              stationName: "Bar",
-              count: 2,
-              oldestReadyAt: null,
-              readyWarningAfterMinutes: 3,
-            },
-            {
-              stationId: "kitchen",
-              stationName: "Kitchen",
-              count: 1,
-              oldestReadyAt: null,
-              readyWarningAfterMinutes: 3,
-            },
-          ],
-        },
-        { kind: "long_wait", band: "overdue" },
-      ],
-    };
-    const chips = (row: Element) =>
-      [...row.querySelectorAll("[data-chip]")].map((chip) => chip.textContent!.trim());
-    const rowOf = (el: TillHeldOrders, number: number) =>
-      [...el.shadowRoot!.querySelectorAll(".order")].find((row) =>
-        row.querySelector(".number")!.textContent!.includes(`#${number}`),
-      )!;
-
-    beforeEach(() => setLocale("en"));
-    afterEach(() => setLocale("en"));
-
-    it("shows a counter tab with no table by its label, with its signals", async () => {
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [labeledOrder, ana],
-      });
-      const row = rowOf(el, 7);
-      expect(row.querySelector(".label")!.textContent!.trim()).toBe("Ana");
-      expect(chips(row)).toEqual(["Overdue"]);
-      expect(row.querySelector('[data-count="ready"]')!.textContent!.trim()).toBe(
-        countText(3, "order_counts.ready", "order_counts.ready_one"),
-      );
-      expect(chips(rowOf(el, 5))).toEqual([]);
-    });
-
-    it("shows an order with no label by its number, with its signals", async () => {
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [{ ...ana, label: null, signals: [{ kind: "long_wait", band: "forgotten" }] }],
-      });
-      const row = rowOf(el, 7);
-      expect(row.querySelector(".label")).toBeNull();
-      expect(chips(row)).toEqual(["Forgotten"]);
-    });
-
-    it("says them in Spanish", async () => {
-      setLocale("es");
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [ana] });
-      const row = rowOf(el, 7);
-      expect(chips(row)).toEqual([es["signal.wait_overdue"]]);
-      expect(row.querySelector('[data-count="ready"]')!.textContent!.trim()).toBe(
-        countText(3, "order_counts.ready", "order_counts.ready_one"),
-      );
-    });
-
-    it("says a single ready item in the Spanish singular", async () => {
-      setLocale("es");
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [{ ...ana, counts: { ...ana.counts, ready: 1 } }],
-      });
-      expect(rowOf(el, 7).querySelector('[data-count="ready"]')!.textContent!.trim()).toBe(
-        es["order_counts.ready_one"],
-      );
-    });
-  });
-
-  it("a Retrieve control emits a composed retrieve-order carrying its own id", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, unlabeledOrder],
-    });
-    let captured: CustomEvent<{ id: string }> | undefined;
-    el.addEventListener("retrieve-order", (event) => {
-      captured = event as CustomEvent<{ id: string }>;
-    });
-    el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.retrieve")[1]!.click();
-    expect(captured).toBeInstanceOf(CustomEvent);
-    expect(captured!.composed).toBe(true);
-    expect(captured!.detail).toEqual({ id: "wo-2" });
-  });
-
-  it("a Discard control emits a composed discard-order carrying its own id", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, unlabeledOrder],
-    });
-    let captured: CustomEvent<{ id: string }> | undefined;
-    el.addEventListener("discard-order", (event) => {
-      captured = event as CustomEvent<{ id: string }>;
-    });
-    el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.discard")[0]!.click();
-    expect(captured).toBeInstanceOf(CustomEvent);
-    expect(captured!.composed).toBe(true);
-    expect(captured!.detail).toEqual({ id: "wo-1" });
-  });
-
-  it("labels its Retrieve/Discard controls with the localised actions", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder],
-    });
-    expect(el.shadowRoot!.querySelector("wt-button.retrieve")!.textContent).toContain(
-      t("held.retrieve"),
-    );
-    expect(el.shadowRoot!.querySelector("wt-button.discard")!.textContent).toContain(
-      t("held.discard"),
-    );
-  });
-
-  it("gives each Retrieve/Discard control an order-specific accessible name", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, unlabeledOrder],
-    });
-    const retrieves = el.shadowRoot!.querySelectorAll("wt-button.retrieve");
-    const discards = el.shadowRoot!.querySelectorAll("wt-button.discard");
-    expect(retrieves[0]!.getAttribute("aria-label")).toBe(`${t("held.retrieve")} #5 Table 4`);
-    expect(discards[0]!.getAttribute("aria-label")).toBe(`${t("held.discard")} #5 Table 4`);
-    expect(retrieves[1]!.getAttribute("aria-label")).toBe(`${t("held.retrieve")} #6`);
-    expect(discards[1]!.getAttribute("aria-label")).toBe(`${t("held.discard")} #6`);
-  });
-});
-
-describe("A803 a table bill's number and name in the parked list", () => {
-  const tableBill: HeldOrderSummary = {
-    ...labeledOrder,
-    id: "wo-3",
-    orderNumber: 7,
-    label: null,
-    tableLabel: "4",
-    partyId: "party-1",
-    billNumber: 3,
-    billName: "Sam",
-  };
-  const label = (el: TillHeldOrders) =>
-    [...el.shadowRoot!.querySelectorAll(".summary .label")].map((span) => span.textContent);
-
-  it.each([
-    ["en-GB", ["4 · Bill 3 · Sam", "4 · Bill 1", "Table 4"]],
-    ["es-ES", ["4 · Cuenta 3 · Sam", "4 · Cuenta 1", "Table 4"]],
-  ])(
-    "names a table bill as the table screen does, and a counter order by its label (%s)",
-    async (locale, labels) => {
-      const previousLocale = currentLocale();
-      setLocale(locale);
-      try {
-        const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-          orders: [
-            tableBill,
-            { ...tableBill, id: "wo-4", billNumber: 1, billName: null },
-            labeledOrder,
-          ],
-        });
-        expect(label(el)).toEqual(labels);
-      } finally {
-        setLocale(previousLocale);
-      }
-    },
-  );
-
-  it("names a table bill stored with no number as the table screen does", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [{ ...tableBill, billNumber: null }],
-    });
-    expect(label(el)).toEqual(["4 · Bill · Sam"]);
-  });
-
-  it("gives Retrieve and Discard the bill's number and name", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [tableBill] });
-    expect(el.shadowRoot!.querySelector("wt-button.retrieve")!.getAttribute("aria-label")).toBe(
-      `${t("held.retrieve")} #7 4 · Bill 3 · Sam`,
-    );
-    expect(el.shadowRoot!.querySelector("wt-button.discard")!.getAttribute("aria-label")).toBe(
-      `${t("held.discard")} #7 4 · Bill 3 · Sam`,
-    );
-  });
-});
-
-describe("till-held-orders: a narrow card", () => {
-  it("keeps each order's count, total and what it still owes on one line at a phone's width, with the controls below", async () => {
-    const partlyPaid = { ...labeledOrder, outstanding: "1.00", hasPayments: true };
-    const { el, host } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [partlyPaid, unlabeledOrder],
-    });
-    host.style.width = "333px";
-    await el.updateComplete;
-
-    for (const meta of el.shadowRoot!.querySelectorAll<HTMLElement>(".meta")) {
-      const range = document.createRange();
-      range.selectNodeContents(meta);
-      const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
-      expect(lines.size, meta.textContent!).toBe(1);
-    }
-  });
-
-  it("wraps each order's counts inside its row at 320px wide", async () => {
-    const busy = {
-      ...labeledOrder,
-      outstanding: "1.00",
-      hasPayments: true,
-      counts: { ordered: 128, unsent: 12, held: 34, waiting: 56, ready: 78 },
-    };
-    const { el, host } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [busy, unlabeledOrder],
-    });
-    host.style.width = "320px";
-    await el.updateComplete;
-
-    const edge = host.getBoundingClientRect().right;
-    const counts = el.shadowRoot!.querySelector<HTMLElement>(".counts")!;
-    const chips = [...counts.querySelectorAll<HTMLElement>("[data-count]")];
-    expect(chips).toHaveLength(5);
-    expect(
-      new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size,
-    ).toBeGreaterThan(1);
-    for (const chip of chips)
-      expect(chip.getBoundingClientRect().right, chip.dataset.count).toBeLessThanOrEqual(edge);
-  });
-
-  it.each([320, 110])(
-    "keeps each order's controls clear of its summary at %ipx wide",
-    async (width) => {
-      const partlyPaid = {
-        ...labeledOrder,
-        outstanding: "1.00",
-        hasPayments: true,
-        counts: { ordered: 128, unsent: 12, held: 34, waiting: 56, ready: 78 },
-      };
-      const { el, host } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [partlyPaid, unlabeledOrder],
-      });
-      host.style.width = `${width}px`;
-      await el.updateComplete;
-
-      expect(
-        el.shadowRoot!.querySelectorAll(".order")[0]!.querySelectorAll("[data-count]"),
-      ).toHaveLength(5);
-      for (const order of el.shadowRoot!.querySelectorAll<HTMLElement>(".order")) {
-        const parts = [
-          ["the summary", order.querySelector(".summary")!],
-          ...[...order.querySelectorAll<HTMLElement>("[data-count]")].map(
-            (chip) => [`the ${chip.dataset.count} count`, chip] as const,
-          ),
-        ] as const;
-        for (const [name, part] of parts) {
-          const summary = part.getBoundingClientRect();
-          for (const control of order.querySelectorAll("wt-button")) {
-            const box = control.getBoundingClientRect();
-            const apart =
-              box.left >= summary.right ||
-              box.right <= summary.left ||
-              box.top >= summary.bottom ||
-              box.bottom <= summary.top;
-            expect(apart, `${control.className} overlaps ${name}`).toBe(true);
-          }
-        }
-      }
-    },
-  );
 });
 
 describe("till-held-orders: moving a counter order to a table", () => {
@@ -498,16 +152,6 @@ describe("till-held-orders: moving a counter order to a table", () => {
     tableRow("t6", "Table 6", { condition: "needs_clearing" }),
     tableRow("t9", "Table 9"),
   ];
-  const partyBill: HeldOrderSummary = {
-    ...labeledOrder,
-    id: "wo-7",
-    orderNumber: 7,
-    partyId: "v7",
-  };
-
-  const moveButtons = (el: TillHeldOrders) => [
-    ...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.move"),
-  ];
   const picker = (el: TillHeldOrders) =>
     el.shadowRoot!.querySelector<HTMLElement & { heading: string; open: boolean }>(
       "[data-table-picker]",
@@ -528,22 +172,10 @@ describe("till-held-orders: moving a counter order to a table", () => {
     });
     return details;
   }
-  async function openPicker(el: TillHeldOrders, index = 0): Promise<void> {
-    moveButtons(el)[index]!.click();
+  async function openPicker(el: TillHeldOrders): Promise<void> {
+    el.shadowRoot!.querySelector<HTMLButtonElement>("wt-row-actions [data-row-choice]")!.click();
     await el.updateComplete;
   }
-
-  it("offers Move to table on a counter order, and not on a party's bill listed beside it", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, partyBill],
-      tables,
-    });
-
-    const moves = moveButtons(el);
-    expect(moves).toHaveLength(1);
-    expect(moves[0]!.textContent!.trim()).toBe(t("held.move_to_table"));
-    expect(moves[0]!.getAttribute("aria-label")).toBe(`${t("held.move_to_table")} #5 Table 4`);
-  });
 
   it("says what a partly paid order still owes", async () => {
     const partlyPaid = { ...labeledOrder, outstanding: "1.00", hasPayments: true };
@@ -961,152 +593,4 @@ describe("till-held-orders: moving a counter order to a table", () => {
       expect(dialogs(el)).toEqual([]);
     });
   });
-});
-
-describe("A738 order item previews", () => {
-  const items = [
-    {
-      lineId: "dish-1",
-      name: "Staff soup (Large)",
-      quantity: "0.375",
-      note: "No salt <please>",
-      extras: [{ lineId: "extra-1", name: "Staff cheese", quantity: "0.75" }],
-    },
-    { lineId: "dish-2", name: "Staff water", quantity: "2", note: null, extras: [] },
-  ];
-  it("A738 toggles an order preview without retrieving it", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [{ ...labeledOrder, items }],
-    });
-    const events: unknown[] = [];
-    el.addEventListener("retrieve-order", (event) => events.push(event));
-    const summary = () => el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-    expect(summary()).not.toBeNull();
-    expect(summary().getAttribute("aria-expanded")).toBe("false");
-    await userEvent.click(summary());
-    await el.updateComplete;
-    expect(summary().getAttribute("aria-expanded")).toBe("true");
-    const preview = el.shadowRoot!.querySelector<HTMLElement>(".order-preview")!;
-    expect(preview.hidden).toBe(false);
-    expect(preview.querySelectorAll("[data-preview-dish]")).toHaveLength(2);
-    expect(preview.textContent).toContain("Staff soup (Large)");
-    expect(preview.textContent).toContain("0.375");
-    expect(preview.querySelector("[data-preview-extra]")!.textContent).toContain("0.75");
-    expect(preview.querySelector("[data-preview-extra]")!.textContent).toContain("Staff cheese");
-    expect(preview.textContent).toContain("No salt <please>");
-    expect(preview.querySelector("please")).toBeNull();
-    expect(preview.id).toBe(summary().getAttribute("aria-controls"));
-    await userEvent.click(summary());
-    await el.updateComplete;
-    expect(summary().getAttribute("aria-expanded")).toBe("false");
-    summary().focus();
-    await userEvent.keyboard("{Enter}");
-    await el.updateComplete;
-    expect(summary().getAttribute("aria-expanded")).toBe("true");
-    await userEvent.keyboard(" ");
-    await el.updateComplete;
-    expect(summary().getAttribute("aria-expanded")).toBe("false");
-    expect(events).toEqual([]);
-  });
-
-  it("A738 follows order identity through reordering and refresh and prunes vanished expansions", async () => {
-    const first = { ...labeledOrder, items };
-    const second = { ...labeledOrder, id: "other-order", orderNumber: 99, items: [] };
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [first, second],
-    });
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!);
-    await el.updateComplete;
-    el.orders = [
-      second,
-      { ...first, items: [{ ...items[0]!, name: "Refreshed stored name", note: "New note" }] },
-    ];
-    await el.updateComplete;
-    const summaries = el.shadowRoot!.querySelectorAll("button.summary");
-    expect([...summaries].map((button) => button.getAttribute("aria-expanded"))).toEqual([
-      "false",
-      "true",
-    ]);
-    const previews = el.shadowRoot!.querySelectorAll<HTMLElement>(".order-preview");
-    expect(previews[1]!.textContent).toContain("Refreshed stored name");
-    expect(previews[1]!.textContent).toContain("New note");
-    expect(previews[1]!.textContent).not.toContain("Staff water");
-    el.orders = [second];
-    await el.updateComplete;
-    el.orders = [first, second];
-    await el.updateComplete;
-    expect(
-      [...el.shadowRoot!.querySelectorAll("button.summary")].map((button) =>
-        button.getAttribute("aria-expanded"),
-      ),
-    ).toEqual(["false", "false"]);
-  });
-  it.each([false, true])(
-    "A738 row action retrieve-order does not toggle its preview (expanded %s)",
-    async (expanded) => {
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [{ ...labeledOrder, items }],
-      });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
-      const calls: unknown[] = [];
-      el.addEventListener("retrieve-order", (event) => calls.push((event as CustomEvent).detail));
-      await userEvent.click(
-        el.shadowRoot!.querySelector(".retrieve")!.shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
-      expect(calls).toEqual([{ id: labeledOrder.id }]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
-    },
-  );
-  it.each([false, true])(
-    "A738 row action discard-order does not toggle its preview (expanded %s)",
-    async (expanded) => {
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [{ ...labeledOrder, items }],
-      });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
-      const calls: unknown[] = [];
-      el.addEventListener("discard-order", (event) => calls.push((event as CustomEvent).detail));
-      await userEvent.click(
-        el.shadowRoot!.querySelector(".discard")!.shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
-      expect(calls).toEqual([{ id: labeledOrder.id }]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
-    },
-  );
-  it.each([false, true])(
-    "A738 row action move-held-order-open does not toggle its preview (expanded %s)",
-    async (expanded) => {
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [{ ...labeledOrder, items }],
-      });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
-      const calls: unknown[] = [];
-      el.addEventListener("move-held-order-open", (event) =>
-        calls.push((event as CustomEvent).detail),
-      );
-      await userEvent.click(
-        el.shadowRoot!.querySelector(".move")!.shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
-      expect(calls).toEqual([null]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
-    },
-  );
 });

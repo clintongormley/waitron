@@ -21380,19 +21380,25 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     return { promise, answer, refuse };
   }
 
-  it("lists each open order with its state when nothing is parked", async () => {
+  it("lists paid Preparing and unpaid Ready orders, and leaves handed-over orders out", async () => {
     const preparing = { ...paidOrder, counts: { ...paidOrder.counts, waiting: 1 } };
     const { el } = await counterWaiting({
       ...invoiceFirst,
       listCounterWaiting: vi.fn().mockResolvedValue([preparing, sentOrder, handedOrder]),
     });
 
-    expect(waitingList(el)!.orders).toEqual([preparing, sentOrder, handedOrder]);
-    expect(rowOf(el, "wo-paid")!.textContent).toContain(t("waiting.paid_not_handed_over"));
-    expect(rowOf(el, "wo-sent")!.textContent).toContain(t("waiting.sent_not_paid"));
-    expect(rowOf(el, "wo-handed")!.textContent).toContain(t("waiting.handed_over_not_paid"));
-    await userEvent.click(rowOf(el, "wo-sent")!.querySelector("button.summary")!);
-    expect(rowOf(el, "wo-sent")!.querySelector("[data-waiting-pay]")).not.toBeNull();
+    const sections = counterFloor(el)!.querySelector("till-counter-sections")!.shadowRoot!;
+    const labels = (id: string) =>
+      sections
+        .querySelector(`slot[name="${id}"]`)
+        ?.closest("section")
+        ?.getAttribute("aria-labelledby");
+    expect(labels(preparing.id)).toBe("preparing");
+    expect(labels(sentOrder.id)).toBe("ready");
+    expect(rowOf(el, handedOrder.id)).toBeUndefined();
+    const unpaid = rowOf(el, sentOrder.id)!;
+    expect(unpaid.querySelector("[data-waiting-pay]")).toBeVisible();
+    expect(unpaid.querySelector("[data-waiting-hand-over]")).toBeNull();
   });
 
   it("shows no waiting list, and no held-orders card, when nothing waits and nothing is held", async () => {
@@ -21409,8 +21415,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       retrievePlacedOrder: vi.fn().mockResolvedValue(placedRead("wo-sent")),
     });
     const row = rowOf(el, "wo-sent")!;
-    await userEvent.click(row.querySelector("button.summary")!);
-    expect(row.querySelector("[data-waiting-hand-over]")).not.toBeNull();
+    expect(row.querySelector("[data-waiting-hand-over]")).toBeNull();
 
     await userEvent.click(
       row.querySelector("[data-waiting-pay]")!.shadowRoot!.querySelector("button")!,
@@ -21989,30 +21994,31 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         .fn()
         .mockReturnValueOnce(older.promise)
         .mockReturnValueOnce(newer.promise);
+      const next = { ...sentOrder, id: "wo-next", orderNumber: 13 };
       const { el, c } = await counterWaiting({
         ...invoiceFirst,
-        listCounterWaiting: vi.fn().mockResolvedValue([sentOrder, handedOrder]),
+        listCounterWaiting: vi.fn().mockResolvedValue([sentOrder, next]),
         retrievePlacedOrder,
       });
       const own = c.store.id;
 
       pressPay(el, "wo-sent");
-      pressPay(el, "wo-handed");
+      pressPay(el, next.id);
       if (firstToAnswer === "the older") {
         older.answer(placedRead("wo-sent"));
         await flush(el);
         expect(c.store.id).toBe(own);
-        newer.answer(placedRead("wo-handed"));
+        newer.answer(placedRead(next.id));
         await flush(el);
       } else {
-        newer.answer(placedRead("wo-handed"));
+        newer.answer(placedRead(next.id));
         await flush(el);
-        expect(c.store.id).toBe("wo-handed");
+        expect(c.store.id).toBe(next.id);
         older.answer(placedRead("wo-sent"));
         await flush(el);
       }
 
-      expect(c.store.id).toBe("wo-handed");
+      expect(c.store.id).toBe(next.id);
       expect(alert(el)).toBeNull();
     },
   );

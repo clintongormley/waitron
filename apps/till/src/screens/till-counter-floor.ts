@@ -220,7 +220,6 @@ export class TillCounterFloor extends LitElement {
     if (isHeld(order))
       return html`<till-held-orders
         slot=${order.id}
-        floor
         ?inert=${this.ordersUnreachable}
         ?ready=${kind === "ready"}
         .now=${this.#clock.now}
@@ -230,7 +229,6 @@ export class TillCounterFloor extends LitElement {
       ></till-held-orders>`;
     return html`<till-counter-waiting
       slot=${order.id}
-      floor
       ?inert=${this.ordersUnreachable}
       ?ready=${kind === "ready"}
       .orders=${[order]}

@@ -234,6 +234,33 @@ it("offers Pay for a sent order whose last dish was cancelled with its €9 char
   expect(opened).toEqual([{ id: cancelled.id }]);
 });
 
+it("shows time from Send for Ready drinks that needed no preparation", async () => {
+  const sentAt = new Date(Date.now() - 150_000).toISOString();
+  const items = [{ lineId: "beer", name: "Beer", quantity: "1", note: null, extras: [] }];
+  const counts = { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 };
+  const noPreparation = { items, counts, sentAt, readyAt: null };
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [
+      {
+        ...ready,
+        ...noPreparation,
+        status: "placed",
+        canHandOver: false,
+        settledAt: null,
+        serviceMode: "ticket_then_pay",
+      },
+    ],
+    parked: [{ ...movedReady, ...noPreparation }],
+  });
+  const lists = [...el.shadowRoot!.querySelectorAll("till-held-orders, till-counter-waiting")];
+  expect(lists.map(({ ready }) => ready)).toEqual([true, true]);
+  for (const list of lists) {
+    await list.updateComplete;
+    expect(list.shadowRoot!.querySelector(".elapsed")?.textContent).toContain("2 min");
+  }
+});
+
 const shapes = (el: TillCounterFloor) =>
   [el.shadowRoot!, el.shadowRoot!.querySelector("till-counter-sections")!.shadowRoot!].flatMap(
     (root) => [...root.querySelectorAll(".first-content-read .read-list-shapes wt-placeholder")],
