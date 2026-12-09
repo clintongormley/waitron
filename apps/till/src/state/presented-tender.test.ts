@@ -37,7 +37,6 @@ function hostFor(answer: Answer) {
     close: vi.fn(),
     showRefusal: vi.fn(),
     rereadSetup: vi.fn(),
-    rememberMachine: vi.fn(),
   };
   return { host, handled };
 }
@@ -48,24 +47,33 @@ describe("sending the presented bill's unanswered payment again", () => {
     await new PresentedTender(host).resend();
     expect(host.payWhole).toHaveBeenCalledExactlyOnceWith(unanswered, expect.any(Function));
     expect(host.close).toHaveBeenCalledExactlyOnceWith(1);
-    expect(host.rememberMachine).not.toHaveBeenCalled();
-  });
-
-  it("remembers the listed machine once its payment is taken", async () => {
-    const { host } = hostFor("paid");
-    host.unanswered.mockReturnValue({
-      method: "card",
-      amount: "42.00",
-      otherCardMachineId: "bbva",
-    });
-    await new PresentedTender(host).resend();
-    expect(host.rememberMachine).toHaveBeenCalledExactlyOnceWith("bbva");
   });
 
   it("keeps the sheet locked, saying nothing, when it gets no answer again", async () => {
     const { host, handled } = hostFor({ error: new TypeError("Failed to fetch") });
     await new PresentedTender(host).resend();
     expect(handled).toEqual([true]);
+    expect(host.refuse).not.toHaveBeenCalled();
+    expect(host.close).not.toHaveBeenCalled();
+  });
+
+  it("a refusal naming the removed machine shows on the picker and reads setup again", async () => {
+    const { host, handled } = hostFor({
+      error: { code: "management.request_invalid", field: "otherCardMachineId", status: 400 },
+      earlierUnanswered: true,
+    });
+    host.unanswered.mockReturnValue({
+      method: "card",
+      amount: "42.00",
+      otherCardMachineId: "bbva",
+    });
+    await new PresentedTender(host).resend();
+    expect(handled).toEqual([true]);
+    expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith(1, {
+      code: "management.request_invalid",
+      field: "otherCardMachineId",
+    });
+    expect(host.rereadSetup).toHaveBeenCalledOnce();
     expect(host.refuse).not.toHaveBeenCalled();
     expect(host.close).not.toHaveBeenCalled();
   });
@@ -95,10 +103,9 @@ describe("paying the presented bill on a listed card machine", () => {
     });
     expect(host.rereadSetup).toHaveBeenCalledOnce();
     expect(host.refuse).not.toHaveBeenCalled();
-    expect(host.rememberMachine).not.toHaveBeenCalled();
   });
 
-  it("a recorded payment sends the machine and remembers it", async () => {
+  it("a recorded payment sends the machine and closes the sheet", async () => {
     const { host } = hostFor("paid");
     await new PresentedTender(host).pay(onMachine);
     expect(host.payWhole.mock.calls[0]![0]).toEqual({
@@ -107,6 +114,6 @@ describe("paying the presented bill on a listed card machine", () => {
       externalRef: "OP-7",
       otherCardMachineId: "bbva",
     });
-    expect(host.rememberMachine).toHaveBeenCalledExactlyOnceWith("bbva");
+    expect(host.close).toHaveBeenCalledExactlyOnceWith(1);
   });
 });

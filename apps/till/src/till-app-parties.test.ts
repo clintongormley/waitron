@@ -16,7 +16,7 @@ import {
   switchToBill,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { withCurrentKitchenStamps } from "../test/kitchen-stamps.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtDialog, WtRowActions } from "@waitron/ui";
@@ -5495,6 +5495,94 @@ describe("till-app: paying a bill by its state", () => {
       ],
     ]);
     expect(api.recordSale).not.toHaveBeenCalled();
+  });
+
+  it("on a till, names a presented bill's listed machine on Confirm payment and remembers it once answered", async () => {
+    const key = `waitron.otherCardMachine.${till.nif}`;
+    localStorage.removeItem(key);
+    onTestFinished(() => localStorage.removeItem(key));
+    const collectOrder = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(saleResult);
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        otherCardMachines: [{ id: "bank", name: "Bank counter", paysInto: "other" }],
+      }),
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, placedCheck]),
+      collectOrder,
+    });
+    const order = await openPartyTable(el);
+    emit(order, "take-payment", { workingOrderId: "wo-check" });
+    await flush(el);
+    emit(order, "pay-presented", { workingOrderId: "wo-check" });
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-presented-pay-dialog")!, "presented-pay", {
+      method: "manual",
+      externalRef: "OP-7",
+      otherCardMachineId: "bank",
+    });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")).toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
+
+    const form = tableOrder(el)!.shadowRoot!.querySelector("till-tender-pay")!;
+    await form.updateComplete;
+    expect(form.shadowRoot!.querySelector("[data-outside-card-details]")?.textContent).toBe(
+      "Bank counter",
+    );
+    form.shadowRoot!.querySelector<HTMLElement>("wt-button.confirm")!.click();
+    await flush(el);
+
+    const sent = {
+      method: "card",
+      amount: "30.00",
+      externalRef: "OP-7",
+      otherCardMachineId: "bank",
+    };
+    expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([sent, sent]);
+    expect(localStorage.getItem(key)).toBe("bank");
+  });
+
+  it("on a till, a presented bill's Confirm payment refused for its removed machine lets the payment go and reads setup again", async () => {
+    const collectOrder = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce({
+        code: "management.request_invalid",
+        field: "otherCardMachineId",
+        status: 400,
+      });
+    const getTill = vi.fn().mockResolvedValue({
+      ...till,
+      otherCardMachines: [{ id: "bank", name: "Bank counter", paysInto: "other" }],
+    });
+    const { el } = await mountApp({
+      getTill,
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, placedCheck]),
+      collectOrder,
+    });
+    const order = await openPartyTable(el);
+    emit(order, "take-payment", { workingOrderId: "wo-check" });
+    await flush(el);
+    emit(order, "pay-presented", { workingOrderId: "wo-check" });
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-presented-pay-dialog")!, "presented-pay", {
+      method: "manual",
+      otherCardMachineId: "bank",
+    });
+    await flush(el);
+    const form = () => tableOrder(el)!.shadowRoot!.querySelector("till-tender-pay");
+    expect(form()!.confirmation).toBeDefined();
+
+    const reads = getTill.mock.calls.length;
+    form()!.shadowRoot!.querySelector<HTMLElement>("wt-button.confirm")!.click();
+    await flush(el);
+    await expect.poll(() => getTill.mock.calls.length).toBe(reads + 1);
+    expect(banner(el)!.textContent).toContain(t("other_card.removed"));
+    expect(form()?.confirmation).toBeUndefined();
+    expect(collectOrder).toHaveBeenCalledTimes(2);
   });
 
   it("says a card payment is in progress when a presented bill's Pay is refused order.payment_in_flight", async () => {

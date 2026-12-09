@@ -847,6 +847,41 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
+  it("a card machine payment that got no answer, then refused for its removed machine, is let go and setup read again", async () => {
+    const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const stubs = onPhone(
+      { takeBillPayment },
+      {
+        otherCardMachines: [
+          { id: "terrace", name: "Terrace terminal", paysInto: "other" },
+          { id: "bar", name: "Bar terminal", paysInto: "other" },
+        ],
+      },
+    );
+    const { el } = await mountApp(stubs);
+    await pressPaySheet(el, await openPhoneTable(el));
+    await press(el, "[data-quiet-pay-manual]");
+    emit(inDialog(el, "wt-combobox")!, "wt-change", { value: "terrace" });
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10_000 }).toBe(true);
+
+    const reads = stubs.getTill.mock.calls.length;
+    const sends = takeBillPayment.mock.calls.length;
+    takeBillPayment.mockRejectedValueOnce({
+      code: "management.request_invalid",
+      field: "otherCardMachineId",
+      status: 400,
+    });
+    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => stubs.getTill.mock.calls.length).toBe(reads + 1);
+    expect(dialog(el)!.confirmationLocked).toBe(false);
+    expect(takeBillPayment).toHaveBeenCalledTimes(sends + 1);
+    const [first, ...again] = takeBillPayment.mock.calls.map((call) => call[1]);
+    for (const resent of again) expect(resent).toEqual(first);
+    expect(first).toMatchObject({ entry: "manual", otherCardMachineId: "terrace" });
+  });
+
   it("browser Back from Other card machine returns to the same share", async () => {
     const { el } = await mountApp(
       onPhone({
@@ -2230,6 +2265,90 @@ describe("a presented bill on a handheld", () => {
     });
     expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([on("terrace"), on("bar")]);
     expect(localStorage.getItem(key)).toBe("bar");
+  });
+
+  describe("a payment on a listed machine that got no answer", () => {
+    const key = `waitron.otherCardMachine.${till.nif}`;
+    const bar = { id: "bar", name: "Bar terminal", paysInto: "other" } as const;
+    const terrace = { id: "terrace", name: "Terrace terminal", paysInto: "other" } as const;
+    const onTerrace = {
+      method: "card",
+      amount: "120.00",
+      externalRef: "OP-7",
+      otherCardMachineId: "terrace",
+    };
+
+    /** Terrace terminal chosen and recorded with OP-7, no answer, and the sheet opened again on it. */
+    async function lockedOnTerrace(collectOrder: Mock) {
+      localStorage.removeItem(key);
+      onTestFinished(() => localStorage.removeItem(key));
+      const opened = await openPresented({ collectOrder }, { otherCardMachines: [bar, terrace] });
+      const { el, order } = opened;
+      await userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+      await presented(el)!.updateComplete;
+      emit(inPresented(el, "wt-combobox")!, "wt-change", { value: "terrace" });
+      emit(inPresented(el, 'wt-input[name="externalRef"]')!, "wt-change", { value: "OP-7" });
+      await presented(el)!.updateComplete;
+      await userEvent.click(inPresented(el, "[data-pay-continue]")!);
+      await flush(el);
+      expect(presented(el)).toBeNull();
+      expect(localStorage.getItem(key)).toBeNull();
+      await pressPaySheet(el, order);
+      await presented(el)!.updateComplete;
+      expect(inPresented(el, "[data-presented-pay-resend]")).not.toBeNull();
+      return opened;
+    }
+
+    it("still names the machine once setup drops it; refused for it, the payment is let go and the picker says so", async () => {
+      const collectOrder = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockRejectedValueOnce({
+          code: "management.request_invalid",
+          field: "otherCardMachineId",
+          status: 400,
+        })
+        .mockResolvedValue(ticket());
+      const { el, stubs } = await lockedOnTerrace(collectOrder);
+      (el as unknown as { otherCardMachines: unknown[] }).otherCardMachines = [bar];
+      await flush(el);
+      expect(text(inPresented(el, "[data-outside-card-details]"))).toBe("Terrace terminal");
+
+      const reads = stubs.getTill.mock.calls.length;
+      inPresented(el, "[data-presented-pay-resend]")!.click();
+      await flush(el);
+      await expect.poll(() => stubs.getTill.mock.calls.length).toBe(reads + 1);
+      expect(presented(el)!.confirmation).toBeUndefined();
+      expect(inPresented(el, "[data-presented-pay-resend]")).toBeNull();
+      expect(inPresented(el, "wt-combobox")).toHaveProperty("value", "");
+      expect(inPresented(el, "wt-combobox")).toHaveProperty("error", t("other_card.removed"));
+      expect(inPresented(el, 'wt-input[name="externalRef"]')).toHaveProperty("value", "OP-7");
+      expect(localStorage.getItem(key)).toBeNull();
+
+      emit(inPresented(el, "wt-combobox")!, "wt-change", { value: "bar" });
+      await presented(el)!.updateComplete;
+      await userEvent.click(inPresented(el, "[data-pay-continue]")!);
+      await flush(el);
+      expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([
+        onTerrace,
+        onTerrace,
+        { ...onTerrace, otherCardMachineId: "bar" },
+      ]);
+      expect(collectOrder.mock.calls[2]![2]).toBeUndefined();
+      expect(localStorage.getItem(key)).toBe("bar");
+    });
+
+    it("Confirm payment, answered, remembers the machine", async () => {
+      const collectOrder = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(ticket());
+      const { el } = await lockedOnTerrace(collectOrder);
+      inPresented(el, "[data-presented-pay-resend]")!.click();
+      await flush(el);
+      expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([onTerrace, onTerrace]);
+      expect(localStorage.getItem(key)).toBe("terrace");
+    });
   });
 
   it.each(["card", "cash"] as const)(

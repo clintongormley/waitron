@@ -196,6 +196,8 @@ export interface WholePayment {
   outstanding: string;
   bill: BillLookupRow | null;
   tender: Tender;
+  /** As `RetainedTender`'s: shown, never sent. */
+  machineName?: string;
   expectedEdit: BillEditExpected | null;
   closeZeroOnReader?: true;
   shownInvoice: ShownInvoice;

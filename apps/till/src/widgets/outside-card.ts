@@ -1,6 +1,8 @@
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import type { OutsideCardDetails } from "../api/payments-api.js";
+import type { TillOtherCardMachine } from "../api/device-session-api.js";
+import type { OutsideCardDetails, Tender } from "../api/payments-api.js";
+import type { CardEntry } from "../state/bill-payment.js";
 import { t } from "../i18n/t.js";
 
 export const outsideCardStyles = css`
@@ -80,4 +82,21 @@ export function outsideCardSummary(value: OutsideCardDetails) {
     ...(value.externalMachine ? [value.externalMachine] : []),
   ];
   return parts.length === 0 ? nothing : html`<p data-outside-card-details>${parts.join(" · ")}</p>`;
+}
+
+/** The name setup gives the listed machine a card names by id only. */
+export function listedMachineName(
+  card: Tender | CardEntry | undefined,
+  machines: readonly TillOtherCardMachine[],
+): string | undefined {
+  const id =
+    card !== undefined && "otherCardMachineId" in card ? card.otherCardMachineId : undefined;
+  return id === undefined ? undefined : machines.find((machine) => machine.id === id)?.name;
+}
+
+/** {@link outsideCardSummary}, naming the listed machine the card was taken on as `machineName`. */
+export function listedCardSummary(card: OutsideCardDetails, machineName: string | undefined) {
+  return outsideCardSummary(
+    machineName === undefined ? card : { ...card, externalMachine: machineName },
+  );
 }

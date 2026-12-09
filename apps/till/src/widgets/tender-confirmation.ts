@@ -1,13 +1,13 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { addDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
-import { outsideCardSummary } from "./outside-card.js";
+import { listedCardSummary } from "./outside-card.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { RetainedTender } from "./tender-pay.js";
 
 /** A payment that got no answer, drawn in the tender's styles, and the warning that it may have
  * gone through. Confirm payment, which sends it again, is drawn only with `onConfirm`. */
 export function renderTenderConfirmation(
-  { tender, outstanding }: RetainedTender,
+  { tender, outstanding, machineName }: RetainedTender,
   { busy, held, onConfirm }: { busy: boolean; held: boolean; onConfirm?: () => void },
 ): TemplateResult {
   const total =
@@ -16,7 +16,7 @@ export function renderTenderConfirmation(
       : outstanding;
   return html`
     <div class="summary">
-      ${outsideCardSummary(tender.method === "card" ? tender : {})}
+      ${listedCardSummary(tender.method === "card" ? tender : {}, machineName)}
       <p class="tender-kind">${t(tender.method === "cash" ? "tender.cash" : "tender.card")}</p>
       <div class="row">
         <span class="label">${t("label.total")}</span>

@@ -742,6 +742,37 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     expect(field(el, "externalRef")!.value).toBe("");
   });
 
+  it("let go on a refusal naming its machine, opens Other card machine on the sent operation number with the picker marked", async () => {
+    const machines = [
+      { id: "bbva", name: "BBVA", paysInto: "other" },
+      { id: "sabadell", name: "Sabadell", paysInto: "other" },
+    ] as const;
+    const el = await mount({
+      confirmation: { ...manual, tender: { ...manual.tender, otherCardMachineId: "bbva" } },
+      otherCardMachines: machines,
+    });
+    Object.assign(el, {
+      confirmation: undefined,
+      refusal: { code: "management.request_invalid", field: "otherCardMachineId" },
+    });
+    await el.updateComplete;
+
+    expect(resend(el)).toBeNull();
+    const picker = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!;
+    expect(picker.value).toBe("");
+    expect(picker.error).toBe(t("other_card.removed"));
+    expect(field(el, "externalRef")!.value).toBe("operation-17");
+    expect(charge(el).disabled).toBe(true);
+  });
+
+  it("let go on another refusal, returns to Pay", async () => {
+    const el = await mount({ confirmation: manual });
+    Object.assign(el, { confirmation: undefined, refusal: { code: "order.payment_in_flight" } });
+    await el.updateComplete;
+    expect(methods(el)).toEqual(["card", "cash", "manual"]);
+    expect(root(el).querySelector("wt-combobox")).toBeNull();
+  });
+
   it("another machine's form stays up while its payment is sent; with no answer it locks", async () => {
     const el = await mount();
     await pick(el, "manual");

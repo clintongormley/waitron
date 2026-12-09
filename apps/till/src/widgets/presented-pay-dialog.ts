@@ -1,4 +1,4 @@
-import { outsideCardValues, outsideCardSummary } from "./outside-card.js";
+import { listedCardSummary, listedMachineName, outsideCardValues } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import type { TillOtherCardMachine } from "../api/device-session-api.js";
 import { otherCardPay, otherCardPayStyles } from "./other-card-pay.js";
@@ -322,8 +322,15 @@ export class TillPresentedPayDialog extends LitElement {
     if (unanswered && !wasUnanswered && tenderFormOpen)
       void focusIn(this, "[data-presented-pay-close]");
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
-    if (changed.has("refusal") && this.refusal?.field === "otherCardMachineId")
+    if (changed.has("refusal") && this.refusal?.field === "otherCardMachineId") {
       this.otherCardMachineId = undefined;
+      // A Confirm payment refused for its machine lets the payment go: choose the machine again.
+      const sent = changed.get("confirmation")?.tender;
+      if (sent?.method === "card" && this.confirmation === undefined && this.takesManualCard) {
+        this.externalRef = sent.externalRef ?? "";
+        this.manualOpen = true;
+      }
+    }
     if (!this.busy && !this.#cash.shown && !this.manualOpen && this.confirmation === undefined) {
       const wanted = this.open && !this.autoPicking && payNeedsReader(this);
       if (wanted && !this.#rowWanted) this.openEquipmentRow();
@@ -622,7 +629,10 @@ export class TillPresentedPayDialog extends LitElement {
               .value=${tender.externalRef ?? ""}
             ></wt-input>`
       }
-      ${outsideCardSummary(tender.method === "card" ? this.#withMachineName(tender) : {})}
+      ${listedCardSummary(
+        tender.method === "card" ? tender : {},
+        confirmation.machineName ?? listedMachineName(tender, this.otherCardMachines),
+      )}
       ${this.busy ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
       ${payNotice(this.notice)}`;
     const actions = html`<wt-form-actions
@@ -649,11 +659,6 @@ export class TillPresentedPayDialog extends LitElement {
       </wt-button>
     </wt-form-actions>`;
     return { body, actions };
-  }
-
-  #withMachineName(tender: OutsideCardDetails & { otherCardMachineId?: string }) {
-    const machine = this.otherCardMachines.find(({ id }) => id === tender.otherCardMachineId);
-    return machine === undefined ? tender : { ...tender, externalMachine: machine.name };
   }
 
   #sentCash(tendered: string, outstanding: string): TemplateResult | typeof nothing {

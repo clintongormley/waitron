@@ -3,6 +3,7 @@ import {
   emptyPrintStatus,
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
+import { listedMachineName } from "./widgets/outside-card.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
@@ -364,6 +365,7 @@ import {
   payWindowRows,
   paymentAsk,
   paymentNotRecorded,
+  cardMachineRefused,
   refundSubmissionFor,
   refundOffered,
   refusalOf,
@@ -11502,12 +11504,15 @@ export class TillApp extends LitElement {
           invoiced: bill?.receiptAvailable === true,
           outstanding: bill?.outstanding ?? tender.amount,
           bill: null,
+          machineName: listedMachineName(tender, this.otherCardMachines),
         });
       }
       this.#unansweredWholePayments.set(key, payment);
       const result = await this.#sendWholePayment(api, id, payment);
       if (this.#unansweredWholePayments.get(key) === payment)
         this.#unansweredWholePayments.delete(key);
+      if (payment.tender.method === "card")
+        tillStorage.rememberOtherCardMachine(this.issuer?.nif, payment.tender.otherCardMachineId);
       if (
         session !== this.#operatorSession ||
         visit !== this.#orderVisit ||
@@ -11533,12 +11538,11 @@ export class TillApp extends LitElement {
       )
         return false;
       paidMeanwhile = isPaymentsReceived(error) || isInvoiceChanged(error);
-      if (refused?.(error, unanswered !== undefined) !== true)
-        this.errorKey = wholeTabErrorOf(
-          error,
-          { manualCard: detail.method === "card" },
-          unanswered !== undefined,
-        );
+      if (refused?.(error, unanswered !== undefined) !== true) {
+        const manualCard = detail.method === "card";
+        this.errorKey = wholeTabErrorOf(error, { manualCard }, unanswered !== undefined);
+        if (cardMachineRefused(error)) this.#noteSetupRevision(undefined, true);
+      }
     } finally {
       this.submitting = false;
       this.sendingTender = null;
@@ -11641,7 +11645,6 @@ export class TillApp extends LitElement {
     close: (id) => this.#closePresented(id),
     showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
     rereadSetup: () => this.#noteSetupRevision(undefined, true),
-    rememberMachine: (machine) => tillStorage.rememberOtherCardMachine(this.issuer?.nif, machine),
   });
 
   async #payPresentedOnReader(

@@ -192,6 +192,14 @@ const FRESH_ID_AFTER: ReadonlySet<string> = new Set([
   "reader.payment_in_progress",
 ]);
 
+/** The box refuses a card machine while reading the request, which refuses every send of the same
+ * body, or once its submission lookup has found no payment (`takeBillPaymentWithin`,
+ * apps/server/src/bill-payments.ts): either way nothing is recorded under the id. */
+export function cardMachineRefused(error: unknown): boolean {
+  const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
+  return code === "management.request_invalid" && field === "otherCardMachineId";
+}
+
 export function paymentNotRecorded(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   return (
@@ -200,7 +208,8 @@ export function paymentNotRecorded(error: unknown): boolean {
     code === "bill.unsent_dishes" ||
     code === "bill.allocation_changed" ||
     code === "party.out_of_date" ||
-    code === "invoice.choice_changed"
+    code === "invoice.choice_changed" ||
+    cardMachineRefused(error)
   );
 }
 

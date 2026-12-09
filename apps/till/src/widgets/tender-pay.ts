@@ -75,6 +75,9 @@ export type ConfirmPaymentDetail =
 export interface RetainedTender {
   tender: Tender;
   outstanding: string;
+  /** The listed machine's name when the card was sent, kept for staff to match its slip after
+   * setup drops it. Never sent: the request names the machine by id. */
+  machineName?: string;
 }
 
 export interface ParkOrderDetail {

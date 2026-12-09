@@ -1610,6 +1610,37 @@ describe("a contribution (design §8 test 2)", () => {
     expect(drawerJobCount()).toBe(jobsBefore + 1);
   });
 
+  it("replays a presented bill's whole payment on a machine removed since it was recorded", async () => {
+    onTestFinished(() => configureOtherMachines([]));
+    const billId = await bill120();
+    expect((await request("POST", `/api/working-orders/${billId}/place`, {})).status).toBe(200);
+    await configureOtherMachines([{ ...configuredMachine, paysInto: "other" }]);
+    const path = `/api/working-orders/${billId}/payments`;
+    const body = {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "card",
+      entry: "manual",
+      otherCardMachineId: configuredMachine.id,
+      applied: "120.00",
+      tip: "0.00",
+    };
+    const paid = await request("POST", path, body);
+    expect(paid.status).toBe(200);
+    expect(paid.json).toMatchObject({
+      outcome: "received",
+      payment: { externalMachine: configuredMachine.name },
+      balance: { status: "settled" },
+    });
+
+    await configureOtherMachines([]);
+    const replay = await request("POST", path, body);
+    expect(replay.status).toBe(200);
+    expect(replay.json.payment).toEqual(paid.json.payment);
+    expect(await paymentRows(billId)).toHaveLength(1);
+  });
+
   it("takes a card on the practice simulator, charging it with the outcome the operator chose", async () => {
     const billId = await bill120();
     const card = {
