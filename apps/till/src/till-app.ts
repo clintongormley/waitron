@@ -1274,6 +1274,7 @@ export class TillApp extends LitElement {
     this.#equipmentFlow.clearPendingNfc();
     this.#reloadAsked = false;
     this.#documentDelivery.stopDeliveryReread();
+    this.#customerChange.close();
     this.#stopPendingReread();
     this.#stopDepartmentTransfers();
     this.#partylessScope?.dispose();

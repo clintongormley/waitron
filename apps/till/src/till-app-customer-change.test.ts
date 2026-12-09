@@ -644,4 +644,41 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(tile()).toBeNull());
     expect(readCustomerChange).toHaveBeenCalledTimes(2);
   });
+
+  const queuedEmail = {
+    id: "delivery-1",
+    medium: "email",
+    designation: "original",
+    status: "queued",
+    invoiceRecipientEmail: "billing@acme.test",
+  };
+
+  it("leaves no read of a corrective being emailed waiting once the till leaves the page", async () => {
+    const { el, tile } = await openInvoice([...till.capabilities, "take-orders"]);
+    const getTransactionDeliveries = vi.fn().mockResolvedValue(printedDeliveries);
+    Object.assign(el.api, { getTransactionDeliveries });
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "details",
+            corrective: { ...failedDetails.corrective, sent: queuedEmail },
+          },
+        }),
+      );
+      await vi.waitFor(() => expect(factsLine(el) ?? endLine(el)).toMatch(/is being emailed/));
+      // Only the line's next read is timed with the fake clock installed after the app started.
+      expect(vi.getTimerCount()).toBe(1);
+      el.remove();
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(20_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(getTransactionDeliveries).not.toHaveBeenCalledWith("corrective-2");
+  });
 });
