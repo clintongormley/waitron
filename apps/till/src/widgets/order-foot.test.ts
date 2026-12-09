@@ -1,7 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./order-foot.test-helpers.js";
 import type { TestOrderFoot as TillOrderFoot } from "./order-foot.test-helpers.js";
@@ -27,6 +33,17 @@ const button = (el: TillOrderFoot, kind: "menu" | "pay" | "send") =>
   el.shadowRoot!.querySelector<WtButton>(`wt-button[data-foot="${kind}"]`);
 const inner = (b: WtButton) => b.shadowRoot!.querySelector("button")!;
 const words = (b: WtButton) => b.textContent!.replace(/\s+/g, " ").trim();
+/** The rows a button's words sit on, by where each word's box starts. */
+function lines(b: WtButton): number {
+  const tops = new Set<number>();
+  const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) if (rect.width > 0) tops.add(Math.round(rect.top));
+  }
+  return tops.size;
+}
 
 describe.each([
   ["en-GB", ["Menu", "Pay €59.00", "Send 5"]],
@@ -147,6 +164,47 @@ it("draws Send quiet and disabled when the screen disables it", async () => {
   expect(words(send)).toBe("Send 5");
   expect(send.variant).toBe("secondary");
   expect(send.disabled).toBe(true);
+});
+
+describe("on a 390 px phone", () => {
+  let size: [number, number];
+  beforeEach(async () => {
+    size = [innerWidth, innerHeight];
+    await page.viewport(390, 844);
+  });
+  afterEach(async () => {
+    await page.viewport(...size);
+  });
+
+  it.each(["es-ES", "en-GB"] as const)(
+    "keeps each word of the %s foot on one line while Send shows its spinner",
+    async (locale) => {
+      setLocale(locale);
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const { el } = await mountWidget<TillOrderFoot>("test-order-foot", {
+        menu: true,
+        payAmount: "2.50",
+        sendCount: 1,
+      });
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      placeGlyphsFractionally(el.shadowRoot!);
+      for (const b of buttons(el)) placeGlyphsFractionally(b.shadowRoot!);
+      await document.fonts.ready;
+      expect(getComputedStyle(buttons(el)[0]!).fontFamily).toBe(PHONE_FONT);
+      const heights = () => buttons(el).map((b) => b.getBoundingClientRect().height);
+      const still = heights();
+      expect(buttons(el).map(lines)).toEqual([1, 1, 1]);
+
+      el.sendLoading = true;
+      await el.updateComplete;
+      await button(el, "send")!.updateComplete;
+
+      expect(inner(button(el, "send")!).querySelector("wt-spinner")).not.toBeNull();
+      expect(buttons(el).map(lines)).toEqual([1, 1, 1]);
+      expect(heights()).toEqual(still);
+    },
+  );
 });
 
 describe("taps", () => {

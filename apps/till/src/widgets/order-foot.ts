@@ -50,6 +50,13 @@ export const orderFootStyles = css`
     flex: 1 1 auto;
   }
 
+  /* Send's spinner and its gap take their room from Send's own padding, so a 390 px Spanish foot
+     keeps Pay's and Send's words on one line while it sends. */
+  .foot-bar .send[loading]::part(button) {
+    gap: var(--wt-space-1);
+    padding-inline: var(--wt-space-1);
+  }
+
   .foot-bar [data-selected-bin] {
     inline-size: calc(var(--wt-tap-min) + var(--wt-space-2));
     --wt-action-padding: 0;
@@ -176,8 +183,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             ?data-counter-pay=${foot.counter}
             ?data-pay-and-send=${foot.payAndSend}
             variant=${
-              (foot.payPrimary || foot.payAndSend || foot.payUnavailable) &&
-              (!payOff || foot.payLoading)
+              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
                 ? "primary"
                 : "secondary"
             }

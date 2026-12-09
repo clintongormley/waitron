@@ -3386,7 +3386,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     const order = await openTable(el);
     await showBillFooter(order);
     expect(order.draftStore!.lineCount).toBe(1);
-    expect((await payButton(order)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(order)).getAttribute("variant")).toBe("secondary");
     expect((await payButton(order)).hasAttribute("unavailable")).toBe(true);
     const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
 
@@ -3481,7 +3481,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     const order = await openTable(el);
     await showBillFooter(order);
     expect(order.shadowRoot!.querySelector('[data-take-over="draft-p2"]')).not.toBeNull();
-    expect((await payButton(order)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(order)).getAttribute("variant")).toBe("secondary");
     expect((await payButton(order)).hasAttribute("unavailable")).toBe(true);
     const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
 
@@ -3762,7 +3762,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await showBillFooter(shown);
     expect(shown.orderId).toBe("wo-5");
     expect(shown.billPaymentHeld).toBe(false);
-    expect((await payButton(shown)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(shown)).getAttribute("variant")).toBe("secondary");
     expect((await payButton(shown)).hasAttribute("unavailable")).toBe(true);
     expect((await payButton(shown)).hasAttribute("disabled")).toBe(false);
     await userEvent.click(shown.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!);
