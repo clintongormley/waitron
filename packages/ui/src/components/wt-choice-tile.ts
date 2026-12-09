@@ -25,8 +25,12 @@ export class WtChoiceTile extends LitElement {
         gap: var(--wt-choice-gap);
         inline-size: 100%;
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
-        /* Padding gives back what a picked tile's thicker border takes, so picking moves nothing. */
-        padding-block: calc(var(--wt-field-line-width-active) - var(--wt-choice-border-width));
+        /* Padding gives back what a picked tile's thicker border takes, so picking moves nothing.
+           The space keeps a label too tall for the minimum height off the border, and is small
+           enough that a two-line label still fits the minimum. */
+        padding-block: calc(
+          var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
+        );
         padding-inline: calc(
           var(--wt-space-4) - var(--wt-choice-border-width) - var(--wt-field-line-width)
         );

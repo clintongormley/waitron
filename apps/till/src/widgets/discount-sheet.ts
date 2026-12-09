@@ -76,6 +76,9 @@ export class TillDiscountSheet extends LitElement {
       .targets {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .tiles wt-choice-tile::part(button) {
+        block-size: 100%;
+      }
       .kinds {
         grid-auto-columns: minmax(0, 1fr);
         grid-auto-flow: column;

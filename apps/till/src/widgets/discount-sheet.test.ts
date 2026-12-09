@@ -634,6 +634,47 @@ it("names each What tile whose label another shares by its price, and no other t
   ]);
 });
 
+describe("the What row on a 390 px phone", () => {
+  beforeEach(() => page.viewport(390, 844));
+  afterEach(() => page.viewport(1280, 900));
+  const boxes = (el: TillDiscountSheet) =>
+    [...root(el).querySelectorAll("[data-discount-target]")].map((option) => {
+      const inner = option.shadowRoot!;
+      return {
+        button: inner.querySelector("button")!.getBoundingClientRect(),
+        label: inner.querySelector('[part="label"]')!.getBoundingClientRect(),
+      };
+    });
+
+  it("draws tiles of a row at one height, with room between a long name and the border", async () => {
+    const extra = { ...cheese, name: "Coca-Cola Zero (with Cola)" };
+    const { el } = await mount({
+      target: {
+        ...single,
+        name: "Cola",
+        extras: [
+          { ...extra, total: "1.00" },
+          { ...extra, lineId: "zero-2", total: "1.50" },
+        ],
+      },
+    });
+    await tap(el, '[data-reason="Staff meal"]');
+    const [whole, first, second] = boxes(el);
+    expect(first!.button.top).toBeCloseTo(whole!.button.top, 0);
+    expect(whole!.button.height).toBeCloseTo(first!.button.height, 0);
+    for (const { button, label } of [whole!, first!, second!]) {
+      expect(label.top - button.top).toBeGreaterThanOrEqual(4);
+      expect(button.bottom - label.bottom).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("keeps one-line tiles at their usual height", async () => {
+    const { el } = await mount({ target: withExtras });
+    await tap(el, '[data-reason="Staff meal"]');
+    for (const { button } of boxes(el)) expect(button.height).toBeCloseTo(56, 0);
+  });
+});
+
 describe("a tile chosen by keyboard keeps focus while its preview is read and after it arrives", () => {
   const bacon: AdjustTarget = { ...cheese, lineId: "bacon", name: "Bacon", total: "1.50" };
   const focused = (el: TillDiscountSheet) => {

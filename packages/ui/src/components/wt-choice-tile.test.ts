@@ -657,3 +657,28 @@ test("a medium-weight row-sized action measures its label again when its text ch
   expect([after.width, after.height]).toEqual([before.width, before.height]);
   await vi.waitFor(() => expectIconLevelWithFirstLine(tile));
 });
+
+test("keeps a label taller than the minimum height off the border, and a two-line one at it", async () => {
+  const gaps = async (label: string) => {
+    const tile = await mount(
+      `<wt-choice-tile style="width: 171px" label="${label}" hint="€1.50" check-position="hidden"></wt-choice-tile>`,
+    );
+    await document.fonts.ready;
+    const button = tile.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const words = tile.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+    return {
+      height: button.height,
+      lines: textLines(tile.shadowRoot!.querySelector('[part="label"]')!).length,
+      top: words.top - button.top,
+      bottom: button.bottom - words.bottom,
+    };
+  };
+  const tall = await gaps("Coca-Cola Zero (with Cola)");
+  expect(tall.height).toBeGreaterThan(56);
+  expect(tall.top).toBeGreaterThanOrEqual(6);
+  expect(tall.bottom).toBeGreaterThanOrEqual(6);
+  cleanup();
+  const twoLines = await gaps("Coca-Cola Zero");
+  expect(twoLines.lines).toBe(2);
+  expect(twoLines.height).toBe(56);
+});
