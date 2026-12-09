@@ -22,6 +22,7 @@ import type { RequestEffects, TradingContext } from "./trading-context.js";
 import { requireLiveStation } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
+import { readStaffUnitNames } from "./staff-unit-names.js";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -118,11 +119,15 @@ export async function readMadeHereItems(
     ...foundIds,
     ...children.map((child) => child.id),
   ]);
+  const unitNames = await readStaffUnitNames(db, [
+    ...foundIds,
+    ...children.map((child) => child.id),
+  ]);
   return rows.map((row) => ({
     lineId: row.lineId,
     name: staffPresentationName(row),
     quantity: thousandthsToDecimal(row.quantity ?? row.lineQuantity),
-    unitName: row.unitName,
+    unitName: unitNames.get(row.lineId) ?? row.unitName,
     soldInEach: each.has(row.lineId),
     optionSnapshots: row.optionSnapshots,
     extras: children
@@ -130,7 +135,7 @@ export async function readMadeHereItems(
       .map((child) => ({
         name: child.name,
         quantity: thousandthsToDecimal(child.quantity),
-        unitName: child.unitName,
+        unitName: unitNames.get(child.id) ?? child.unitName,
         soldInEach: each.has(child.id),
         perDish: perDishOptionQuantity(
           thousandthsToDecimal(child.quantity),

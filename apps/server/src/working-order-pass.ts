@@ -39,6 +39,7 @@ import {
   minutesSince,
 } from "./working-order-station-queue.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
+import { readStaffUnitNames } from "./staff-unit-names.js";
 
 /** One item on the cross-station expo board. */
 export interface ExpoItem {
@@ -163,6 +164,10 @@ export async function readPassRows(
     tx,
     rows.map((row) => row.lineId),
   );
+  const unitNames = await readStaffUnitNames(
+    tx,
+    rows.map((row) => row.lineId),
+  );
   const former = await readFormerNumbers(
     tx,
     rows.map((row) => row.orderId),
@@ -191,7 +196,7 @@ export async function readPassRows(
       name: kitchenPresentationName(row),
       optionSnapshots: row.optionSnapshots,
       qty: thousandthsToDecimal(row.quantity),
-      unitName: row.unitName,
+      unitName: unitNames.get(row.lineId) ?? row.unitName,
       unitPrecision: row.unitPrecision,
       soldInEach: soldInEach.has(row.lineId),
       stationName: row.stationName,

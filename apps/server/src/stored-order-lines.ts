@@ -50,6 +50,7 @@ import { stillMovable } from "./station-move.js";
 import type { TradingContext } from "./trading-context.js";
 import { dishesWithHeldExtra, dishWaitsInHeldGroup } from "./working-order-serving.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
+import { readStaffUnitNames } from "./staff-unit-names.js";
 
 export const productActive = sql<number>`(${products.active} and (${parentProducts.id} is null or ${parentProducts.active}))`;
 /** A line's product can be sold now: Active and Available, and so is its parent for a variant. */
@@ -550,6 +551,10 @@ export async function readBillLines(
     .orderBy(workingOrderLines.lineNo);
   const contexts = await VENUE_SERVICE.listLineContexts(tx, tabId);
   const nutrition = await readDisplayLineNutrition(tx, rows);
+  const unitNames = await readStaffUnitNames(
+    tx,
+    rows.flatMap((row) => (row.parentLineId === null && !row.countsWholePortions ? [row.id] : [])),
+  );
   const menuItemByLine = new Map(
     contexts.map((context) => [context.workingOrderLineId, context.menuItemId]),
   );
@@ -605,7 +610,7 @@ export async function readBillLines(
       unitPrecision: row.unitPrecision,
       countsWholePortions: row.countsWholePortions,
       ...(row.parentLineId === null && !row.countsWholePortions && row.unitName !== null
-        ? { unitName: row.unitName }
+        ? { unitName: unitNames.get(row.id) ?? row.unitName }
         : {}),
       unitPriceGross: centsToDecimal(row.unitPriceGross),
       ...(row.listUnitPriceGross === null

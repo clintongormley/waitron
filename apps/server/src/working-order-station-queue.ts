@@ -46,6 +46,7 @@ import { type StationQueueMove, readStationQueueMoves } from "./station-queue-mo
 import type { WorkingOrderStatus } from "./working-order-context.js";
 import { passStationsByGroup } from "./working-order-pass-groups.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
+import { readStaffUnitNames } from "./staff-unit-names.js";
 
 /** One unserved, fired line of an open tab, as `listTablesWithState`'s JSON aggregate emits it. */
 interface UnservedLine {
@@ -265,6 +266,10 @@ export async function readQueueSubItems(
     tx,
     childRows.flatMap((child) => (child.unitName == null ? [] : [child.id])),
   );
+  const unitNames = await readStaffUnitNames(
+    tx,
+    childRows.flatMap((child) => (counted.has(child.id) ? [] : [child.id])),
+  );
   const published = await readPublishedDeclarations(tx, [...parents, ...childRows]);
   for (const child of childRows) {
     const quantity = thousandthsToDecimal(child.quantity);
@@ -272,7 +277,10 @@ export async function readQueueSubItems(
     const amountPerDish =
       child.unitName == null || counted.has(child.id)
         ? { perDish: perDishOptionQuantity(quantity, dishes) }
-        : { amount: divideDecimal(quantity, dishes, QUANTITY_SCALE), unitName: child.unitName };
+        : {
+            amount: divideDecimal(quantity, dishes, QUANTITY_SCALE),
+            unitName: unitNames.get(child.id) ?? child.unitName,
+          };
     if (child.ticketId !== null) {
       const refs = crossRefsByLine.get(child.parentLineId!) ?? [];
       refs.push({
@@ -517,6 +525,10 @@ export async function listStationQueues(
           [...rest.values()].flatMap((items) => items.map((item) => item.workingOrderLineId)),
         )
       : new Set<string>();
+  const unitNames = await readStaffUnitNames(tx, [
+    ...rows.map((row) => row.workingOrderLineId),
+    ...[...rest.values()].flatMap((items) => items.map((item) => item.workingOrderLineId)),
+  ]);
 
   const nowMs = Date.now();
   const printProblems = await stationOrdersWithPrintProblem(
@@ -565,7 +577,7 @@ export async function listStationQueues(
                   id: item.ticketItemId,
                   name: item.name,
                   quantity: item.quantity,
-                  unitName: item.unitName,
+                  unitName: unitNames.get(item.workingOrderLineId) ?? item.unitName,
                   unitPrecision: item.unitPrecision,
                   soldInEach: restSoldInEach.has(item.workingOrderLineId),
                   stationName: item.stationName,
@@ -602,7 +614,7 @@ export async function listStationQueues(
       name: kitchenPresentationName(row),
       optionSnapshots: row.optionSnapshots,
       quantity: thousandthsToDecimal(row.quantity),
-      unitName: row.unitName,
+      unitName: unitNames.get(row.workingOrderLineId) ?? row.unitName,
       unitPrecision: row.unitPrecision,
       soldInEach: soldInEach.has(row.workingOrderLineId),
       modifiers: modifiersByParent.get(row.workingOrderLineId) ?? [],

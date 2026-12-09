@@ -43,6 +43,7 @@ import { notSetMenuLine } from "./set-menu-bill.js";
 import { stillMovable } from "./station-move.js";
 import { earliestTime, latestTime } from "./time-order.js";
 import { dishesWithHeldExtra, isReleased, dishReleased } from "./working-order-serving.js";
+import { readStaffUnitNames } from "./staff-unit-names.js";
 
 export interface OrderGroup {
   id: string;
@@ -602,6 +603,10 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
       asc(workingOrderLines.lineNo),
     );
   const nutrition = await readDisplayLineNutrition(tx, lines);
+  const unitNames = await readStaffUnitNames(
+    tx,
+    lines.flatMap((line) => (line.parentLineId === null && !line.countAsPortions ? [line.id] : [])),
+  );
   const extras = new Map<string, CurrentOrderExtra[]>();
   const cancellations = await readLineCancellations(
     tx,
@@ -713,7 +718,9 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
         : {}),
       unitPrecision: line.unitPrecision,
       countsWholePortions: line.countAsPortions,
-      ...(!line.countAsPortions && line.unitName !== null ? { unitName: line.unitName } : {}),
+      ...(!line.countAsPortions && line.unitName !== null
+        ? { unitName: unitNames.get(line.id) ?? line.unitName }
+        : {}),
       servedQuantity: thousandthsToDecimal(line.servedQuantity),
       servedAt: line.servedAt,
       released: dishReleased(line, heldExtras.has(line.id)),
