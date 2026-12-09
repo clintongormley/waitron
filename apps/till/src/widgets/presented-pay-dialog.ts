@@ -189,7 +189,8 @@ export class TillPresentedPayDialog extends LitElement {
   @state() private manualOpen = false;
   @state() private externalRef = "";
   @state() private otherCardMachineId?: string;
-  /** The refusal still shown: it goes when the field it names changes, or at the next request. */
+  /** The refusal still shown: it goes at the next request, or when the cash handed over or the
+   * card machine it names changes. */
   @state() private shownRefusal: PayRefusal | null = null;
   #rowWanted = false;
   readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
@@ -515,6 +516,7 @@ export class TillPresentedPayDialog extends LitElement {
       reference: this.externalRef,
       refused,
       feedback: refused ? "" : this.#bottomMessage(new Map()),
+      notice: this.notice,
       busy: this.busy,
       ready: this.#manualCard() !== undefined && !this.#held("manual"),
       row: this.#landscape.matches,

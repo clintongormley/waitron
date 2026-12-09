@@ -453,6 +453,50 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     },
   );
 
+  it("Enter in the operation number records it, and sends nothing while no machine is chosen", async () => {
+    const enter = (el: TillPresentedPayDialog) =>
+      field(el, "externalRef")!
+        .shadowRoot!.querySelector("input")!
+        .dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+        );
+    const unchosen = await mount({ otherCardMachines: [bbva, sabadell] });
+    await pick(unchosen, "manual");
+    const none = capture<PresentedPayDetail>(unchosen, "presented-pay");
+    await type(unchosen, "externalRef", "4821");
+    enter(unchosen);
+    await unchosen.updateComplete;
+    expect(none).toEqual([]);
+
+    const el = await openOther();
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await type(el, "externalRef", "4821");
+    enter(el);
+    await el.updateComplete;
+    expect(paid).toEqual([{ method: "manual", externalRef: "4821", otherCardMachineId: bbva.id }]);
+  });
+
+  it("shows a reader's pick-up notice", async () => {
+    const el = await openOther();
+    const picked = t("equipment.picked_up").replace("{item}", "Lector 3");
+    el.notice = { message: picked, tone: "info" };
+    await el.updateComplete;
+    expect(picker(el)).not.toBeNull();
+    expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(picked);
+  });
+
+  it("a refusal naming the operation number shows on the screen's bottom line, and goes at the next request", async () => {
+    const el = await mount({
+      refusal: { code: "management.request_invalid", field: "externalRef" },
+      otherCardMachines: [bbva],
+    });
+    await pick(el, "manual");
+    expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
+    expect(field(el, "externalRef")!.error).toBe("");
+    await take(el);
+    expect(actions(el).error).toBe("");
+  });
+
   it("It was declined returns to Pay and sends nothing", async () => {
     const el = await openOther();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");

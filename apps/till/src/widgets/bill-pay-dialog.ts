@@ -2347,6 +2347,7 @@ export class TillBillPayDialog extends LitElement {
         ? ""
         : this.#bottomMessage(new Map()) ||
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      notice: this.notice,
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
       row: this.#landscape.matches,
