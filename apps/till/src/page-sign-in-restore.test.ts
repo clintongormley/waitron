@@ -97,3 +97,32 @@ it("decides nothing and draws nothing while someone is signed in", () => {
   expect(new PageSignInRestore(host).decide(false)).toBeUndefined();
   expect(shown).toEqual([]);
 });
+
+it("a box asked early is not asked again when the boot finishes, and its answer signs the person in", async () => {
+  const answer = { ...ANA, permissions: [], locale: null };
+  const resume = vi.fn(async (): Promise<ResumedSession> => answer);
+  const { host } = fakeHost(resume);
+  const restore = new PageSignInRestore(host);
+  const decision = restore.decide(true)!;
+  restore.ask();
+  expect(resume).toHaveBeenCalledOnce();
+
+  await restore.finish(decision);
+  expect(resume).toHaveBeenCalledOnce();
+  expect(host.signIn).toHaveBeenCalledExactlyOnceWith(answer);
+});
+
+it("a boot that decided nothing asks the box nothing early", () => {
+  const resume = vi.fn(async (): Promise<ResumedSession> => ({
+    ...ANA,
+    permissions: [],
+    locale: null,
+  }));
+  const { host, moveOn } = fakeHost(resume);
+  const restore = new PageSignInRestore(host);
+  restore.decide(true);
+  moveOn();
+  restore.decide(false);
+  restore.ask();
+  expect(resume).not.toHaveBeenCalled();
+});

@@ -91,7 +91,7 @@ export class PageSignInRestore {
    * device read; {@link finish} still judges the answer after the boot. */
   ask(): void {
     const decision = this.#restoring ? this.#decision : undefined;
-    if (!decision || decision.asked || this.#moved(decision.before)) return;
+    if (!decision || this.#moved(decision.before)) return;
     if (!idleEnded(decision.note, this.#host.timeoutSeconds()))
       decision.asked = this.#ask(decision);
   }
