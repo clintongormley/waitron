@@ -145,8 +145,8 @@ export function sentRow(view: SentRowView): TemplateResult {
     >
       ${contents}
     </button>
-    ${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}${view.opened}
-    ${view.under ?? nothing} ${view.end ?? nothing}
+    ${view.opened} ${view.under ?? nothing}
+    ${view.end ?? nothing}${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}
   </li>`;
 }
 
