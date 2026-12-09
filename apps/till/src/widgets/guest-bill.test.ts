@@ -1101,6 +1101,15 @@ describe("till-guest-bill on a sideways phone", () => {
     await measured();
   }
 
+  // Sideways, each foot label takes the width it needs, so the foot's height depends on the font:
+  // measure with a phone's, not the test machine's.
+  async function usePhoneFont(el: HTMLElement) {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+  }
+
   for (const [width, height] of [
     [844, 390],
     [740, 360],
@@ -1111,8 +1120,9 @@ describe("till-guest-bill on a sideways phone", () => {
     [360, 640],
     [1024, 768],
   ] as const) {
-    it(`shows the custom amount's field and every key above the foot without scrolling at ${width}×${height}`, async () => {
+    it(`shows the custom amount's field and every key above the foot without scrolling at ${width}×${height}${width > height ? ", with a phone's font" : ""}`, async () => {
       const el = await mountAt(width, height);
+      if (width > height) await usePhoneFont(el);
       await toCustomStep(el);
       const pad = root(el).querySelector("till-numeric-pad")!;
       const zero = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!;
@@ -1270,8 +1280,9 @@ describe("till-guest-bill on a sideways phone", () => {
     [640, 360, 100, true],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}% in ${language}`, async () => {
+      it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height ? " and a phone's font" : ""} in ${language}`, async () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
+        if (width > height) await usePhoneFont(el);
         await toCustomStep(el);
         const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
         const type = async (keys: Iterable<string>) => {
