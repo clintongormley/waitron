@@ -1452,8 +1452,8 @@ describe("TillApi", () => {
         tendered: "2.00",
       }),
     });
-    fetchStub.mockResolvedValueOnce(jsonResponse({}));
-    await api.printPaymentSlip("wo1", r.slipPaymentId!);
+    fetchStub.mockResolvedValueOnce(jsonResponse({ slip: "reader" }));
+    expect(await api.printPaymentSlip("wo1", r.slipPaymentId!)).toEqual({ slip: "reader" });
     expect(fetchStub.mock.calls.at(-1)![0]).toBe("/api/working-orders/wo1/payment-slip");
     expect(postedBodies(fetchStub).at(-1)).toEqual({ paymentId: "cash-payment" });
   });

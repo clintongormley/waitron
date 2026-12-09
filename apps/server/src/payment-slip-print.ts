@@ -129,9 +129,7 @@ async function enqueueSlips(
     .from(taxpayer)
     .leftJoin(settings, eq(settings.module, BUSINESS_DAY_SETTINGS.module))
     .where(eq(taxpayer.id, 1));
-  /* v8 ignore start -- the taxpayer row is the database's one row; presentation still degrades */
-  if (header === undefined) return;
-  /* v8 ignore stop */
+  if (header === undefined) throw new Error("Cannot build a payment slip without the taxpayer");
   const { doc } = decodeSettingsRow(header.businessDay ?? undefined, BUSINESS_DAY_SETTINGS);
   const timeZone = knownZone(doc.timeZone);
   const order = await readReceiptOrder(tx, workingOrderId);

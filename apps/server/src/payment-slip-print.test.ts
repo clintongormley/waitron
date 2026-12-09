@@ -415,7 +415,23 @@ it("answers that a slip was queued, and again for a slip already queued", async 
   expect(await venue.db.select().from(printJobs)).toHaveLength(before + 1);
 });
 
-it("answers that the reader prints its own slip when its setting was switched on after the payment", async () => {
+it("refuses, queuing nothing, when the box holds no taxpayer to head the slip", async () => {
+  const id = await tabWith(venue, "Red wine bottle");
+  const paymentId = await readerPaymentOn(id);
+  const [held] = await venue.db.select().from(taxpayer);
+  onTestFinished(async () => {
+    await withTransaction(venue.db, (tx) => tx.insert(taxpayer).values(held!));
+  });
+  await withTransaction(venue.db, (tx) => tx.delete(taxpayer));
+  const before = (await venue.db.select().from(printJobs)).length;
+
+  const printed = await printPaymentSlip(id, paymentId);
+
+  expect(printed.status, JSON.stringify(printed.json)).toBe(500);
+  expect(await venue.db.select().from(printJobs)).toHaveLength(before);
+});
+
+it("answers that the reader is set to print its own slip when that setting was switched on after the payment", async () => {
   const [reader] = await venue.db
     .select()
     .from(cardReaders)
