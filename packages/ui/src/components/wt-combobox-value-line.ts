@@ -53,12 +53,13 @@ export const valueLineStyles = css`
 `;
 
 /** The shortest a closed field cuts a name to before its trailing text moves under it: the first
- * word and an ellipsis, or its first six characters and an ellipsis when that word is longer. */
+ * word and an ellipsis, or its first six characters and an ellipsis when that word is longer; a
+ * name of one word of seven characters or fewer stays whole. */
 export function leastName(name: string): string {
-  const words = name.trim().split(/\s+/);
-  const first = [...words[0]!];
-  if (words.length === 1 && first.length <= LEAST_CHARACTERS + 1) return name;
-  return `${first.length > LEAST_CHARACTERS ? first.slice(0, LEAST_CHARACTERS).join("") : words[0]}…`;
+  const characters = [...name.trim()];
+  const first = [...name.trim().split(/\s/)[0]!];
+  if (first.length === characters.length && first.length <= LEAST_CHARACTERS + 1) return name;
+  return `${first.slice(0, LEAST_CHARACTERS).join("")}…`;
 }
 
 const LEAST_CHARACTERS = 6;

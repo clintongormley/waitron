@@ -17,6 +17,7 @@ import "./wt-input.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { focusFirstInvalid } from "../interactive.js";
 import { submitOnEnter } from "../submit-on-enter.js";
+import { leastName } from "./wt-combobox-value-line.js";
 
 test("the dropdown chevron paints wide enough to read", async () => {
   registerIcons({ "test-dropdown-chevron": DROPDOWN_ICONS["chevron-down"]! });
@@ -5008,6 +5009,32 @@ const besideName = (trailing: HTMLElement, value: HTMLElement) => {
 const underName = (trailing: HTMLElement, value: HTMLElement) =>
   trailing.getBoundingClientRect().top >= value.getBoundingClientRect().bottom - 0.5 &&
   Math.abs(trailing.getBoundingClientRect().left - value.getBoundingClientRect().left) < 1;
+
+test("a closed name's least is its first word and an ellipsis, six characters where that word is longer, or a short single word whole", () => {
+  expect(
+    [
+      "Bar",
+      " Bar ",
+      "Kitchen",
+      "Downstairs",
+      "Back bar",
+      " Back bar",
+      "Back\tbar",
+      "Office printer",
+      "Downstairs terrace",
+    ].map(leastName),
+  ).toEqual([
+    "Bar",
+    " Bar ",
+    "Kitchen",
+    "Downst…",
+    "Back…",
+    "Back…",
+    "Back…",
+    "Office…",
+    "Downst…",
+  ]);
+});
 
 test("a closed field whose name and trailing text both fit draws both whole on one line", async () => {
   const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
