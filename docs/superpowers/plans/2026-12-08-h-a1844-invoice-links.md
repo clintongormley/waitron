@@ -1,5 +1,10 @@
 # A1844 · Open an issued invoice from its row link
 
+**9 December update.** The watcher split the work at 21:01. First, give each row a link and
+show the matching invoice in the dated list when the link opens in another tab. Click and Enter
+open the page preview that landed in #5600. The next pull request opens that same preview from
+the address and uses the shared missing-item panel from #5386.
+
 Ctrl-click, Cmd-click, middle-click or Copy link on an Invoices row opens a small window over the matching invoice. **Download PDF** saves the file. **Close** returns to the ordinary dated list. Plain click and Enter keep today's audited PDF open and save fallback. The owner agreed to links and to windows opening over the list on 4 December. On 8 December at 09:35 the owner chose “Keep it a download (Recommended)” for the PDF action in the linked tab. Order invoice mentions, filing cases and month files have their own scope. [A1844 §2 and §5](../specs/2026-12-04-items-open-as-links-design.md) · Owner record `desk/done/20261207-2248-h-a1844-invoice-pdf-link.md`.
 
 **Current design.** Use the Reports frames `option-report-A.png`, `option-filters-A.png` and `option-dates-A.png` in `DESIGN.md`, approved 2 December with one-of-each Rounds 11 and 12. Propose the shared Dashboard dialog with the formatted invoice number as title and Close and Download PDF as its two controls. The watcher cleared the lookup and link on 8 December at 11:00. The proposed window requires the owner’s drawing decision. Show the real shared dialog over the matching row at 1440 and 390 pixels in light and dark. For a saved link that cannot open, the owner's 8 December 10:41 answer was “we have just had a design come through for situations like this, with the floating red bar. use the same answer” (`desk/done/20261208-0607-p-gone-item-notice.md`). Build the missing-item panel after the shared panel in #5386 lands. Lane P owns the rulebook.
