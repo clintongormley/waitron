@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtButton, WtDialog, WtFormActions, WtInput, WtSwitch } from "@waitron/ui";
-import { cleanupWidgets, dialogClosed, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, computedLength, dialogClosed, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -99,6 +99,17 @@ it.each([390, 1280])("shows an ordinary copy name whole at %ipx", async (width) 
   expect(box.left).toBeGreaterThanOrEqual(0);
   expect(box.right).toBeLessThanOrEqual(width);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+});
+
+it("gives the fields block the shared form width", async () => {
+  const before = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...before));
+  await page.viewport(1280, 900);
+  const { el, dialog } = await open({ kind: "copy", name: "Christmas" });
+  expect(window.innerWidth).toBe(1280);
+  expect(dialog.querySelector(".fields")!.getBoundingClientRect().width).toBe(
+    computedLength(el.shadowRoot!, "var(--wt-form-max-width)"),
+  );
 });
 
 it("Save as new theme opens savable, its switch as asked", async () => {

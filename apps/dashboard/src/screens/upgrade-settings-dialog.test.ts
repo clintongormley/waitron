@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { DashboardApi } from "../api/client.js";
 import { type BoxUpgradeSettings } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
+  computedLength,
   dialogClosed,
   dialogMessageOf,
   mountWidget,
@@ -198,6 +199,18 @@ it("shows empty hours for a box with none saved and keeps them empty on save", a
     start: null,
     end: null,
   });
+});
+
+it("gives the fields block the shared form width", async () => {
+  const before = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...before));
+  await page.viewport(1280, 900);
+  const { dialog } = await open();
+  expect(window.innerWidth).toBe(1280);
+  expect(field(dialog, "start")).not.toBeNull();
+  expect(dialog.querySelector(".fields")!.getBoundingClientRect().width).toBe(
+    computedLength(dialog.getRootNode() as ShadowRoot, "var(--wt-form-max-width)"),
+  );
 });
 
 it("reads the settings once when asked to open while already open", async () => {

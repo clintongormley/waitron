@@ -685,7 +685,10 @@ What each element sends, and what its code does not show at a glance:
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
   `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
-  `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `wt-modal` adds
+  `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `form-width` sets
+  that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
+  not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
+  `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
   a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give

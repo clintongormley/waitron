@@ -4,7 +4,7 @@ import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { ReaderStatusKey } from "./reader-status.js";
-import { cleanupWidgets, computedColour, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, computedColour, computedLength, mountWidget } from "./test-helpers.js";
 import "./reader-details-dialog.js";
 
 type Dialog = HTMLElementTagNameMap["dashboard-reader-details-dialog"];
@@ -41,15 +41,6 @@ const q = (el: Dialog, test: string) =>
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
 const rows = (el: Dialog) =>
   [...el.shadowRoot!.querySelectorAll("dt")].map((dt) => [text(dt), text(dt.nextElementSibling)]);
-function computedLength(root: ShadowRoot, value: string): number {
-  const probe = document.createElement("span");
-  probe.style.display = "block";
-  probe.style.width = value;
-  root.append(probe);
-  const width = probe.getBoundingClientRect().width;
-  probe.remove();
-  return width;
-}
 const dotOf = (el: Dialog) =>
   q(el, "reader-details-status")!.querySelector("dashboard-status-dot")!;
 const spinnerOf = (el: Dialog) => dotOf(el).shadowRoot!.querySelector("wt-spinner");
