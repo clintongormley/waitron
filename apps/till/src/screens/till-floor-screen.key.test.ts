@@ -48,7 +48,7 @@ function table(id: string, zoneId: string, x: number, placed = true): TableState
   };
 }
 
-const zones = [zone("z1", "Comedor", 0), zone("z2", "Terraza", 1)];
+const zones = [zone("z1", "Dining room", 0), zone("z2", "Terrace", 1)];
 const tables = [table("t1", "z1", 2), table("t2", "z1", 6), table("t3", "z2", 2)];
 
 afterEach(async () => {
@@ -112,7 +112,7 @@ describe("till-floor-screen: the map's Key", () => {
       signals: [{ kind: "bill_requested" as const, requestedAt: new Date().toISOString() }],
     };
     const el = await mount({
-      zones: [zones[0]!, { ...zones[1]!, name: "Terraza cubierta junto al jardín de invierno" }],
+      zones: [zones[0]!, { ...zones[1]!, name: "Covered terrace beside the winter garden" }],
       tables: [tables[0]!, tables[1]!, billed],
       wideFloor: true,
       allZones: true,

@@ -4436,7 +4436,7 @@ export const es: Record<StringKey, string> = {
   "floor.key_borders": "Bordes",
   "floor.key_seated": "Ocupada, nada pendiente",
   "floor.key_unsent_detail": "O platos por entregar",
-  "floor.key_needs_you": "Te necesita",
+  "floor.key_needs_you": "Necesita atención",
   "floor.key_needs_you_detail":
     "Marchar el siguiente pase, un plato agotado, tomar nota, pasar por la mesa",
   "floor.key_clear_or_move": "Por recoger o mover",

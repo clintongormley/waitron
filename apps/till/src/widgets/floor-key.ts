@@ -8,10 +8,12 @@ import {
   renderFloorPulse,
   renderFloorRing,
 } from "@waitron/ui";
+import { menuPanelWide } from "@waitron/ui/src/components/menu-panel-placement.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
+import { trackDialog } from "./track-dialog.js";
 import { KEY_BORDERS, KEY_COLOURS, type KeyBorder, type KeyRow } from "../state/floor-key.js";
 
 /** The floor map's Key button and the sheet it opens: what each table colour and border means. */
@@ -75,7 +77,6 @@ export class TillFloorKey extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      /* Between a group's rows only, from the label's start, as the drawing has it. */
       .row + .row::before {
         content: "";
         position: absolute;
@@ -95,7 +96,8 @@ export class TillFloorKey extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      /* The map's table outline on every swatch, so a pale fill still reads on the sheet. */
+      /* A line on every swatch, so a pale fill still reads on the sheet. The till's maps draw it
+         only on free and plain tables. */
       .swatch {
         position: relative;
         flex: none;
@@ -132,9 +134,7 @@ export class TillFloorKey extends LitElement {
   }
 
   readonly #measure = (): void => {
-    this.wide =
-      innerWidth >
-      parseFloat(getComputedStyle(this).getPropertyValue("--wt-menu-sheet-panel-breakpoint"));
+    this.wide = menuPanelWide(this);
   };
 
   readonly #open = (): void => {
@@ -165,6 +165,7 @@ export class TillFloorKey extends LitElement {
         >
       </div>
       <wt-step-sheet
+        ${trackDialog()}
         .open=${this.open}
         aria-label=${t("floor.key")}
         focus-sheet

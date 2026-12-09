@@ -22,11 +22,11 @@ export const KEY_COLOURS: readonly KeyRow<Exclude<FloorMapFill, "plain">>[] = [
   { fill: "calm", label: "floor.key_seated", kinds: ["nothing-needed", "held"] },
   {
     fill: "seated",
-    label: "floor.unsent_mark",
+    label: "floor.job_not_sent",
     detail: "floor.key_unsent_detail",
     kinds: ["not-sent", "delivery"],
   },
-  { fill: "bill", label: "signal.bill_requested", kinds: ["bill"] },
+  { fill: "bill", label: "floor.job_bill", kinds: ["bill"] },
   { fill: "ready", label: "floor.job_collect", kinds: ["ready"] },
   {
     fill: "warning",

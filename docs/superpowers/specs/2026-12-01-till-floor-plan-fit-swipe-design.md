@@ -215,6 +215,11 @@ marks?"):
   key's list against the fills and outlines the map can draw.
 - English and Spanish words; the guide's floor section names the Key button.
 
+9 December 2026, as built (A1985): where a row names a job it uses the map's words: "Not sent", with
+"Or dishes to deliver" below it; "Wants to pay"; "Collect ready dishes"; and "Needs you", whose second
+line also names taking the order. The dashed edge reads "Needs clearing or moving". On All zones the
+Key has its own row above the room cards.
+
 ### 10. The table sheet, aligned (owner)
 
 The owner, on table 3's sheet: "the alignment here is a bit messy". In the owner's screenshot the

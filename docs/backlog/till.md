@@ -442,14 +442,12 @@ A508. Show the owner, on the running till:
   started flush against the left edge — seen inside a test frame only, so check the running till
   first.
 
-Two owner suggestions are open; settle them here:
+One owner suggestion is open; settle it here:
 
 - "Dashes should maybe be used for any table which is unoccupied" (owner, 2026-10-18, Q42 notes) —
   Free, Reserved and Needs clearing all dashed, told apart by colour and cue. Weighed in A797's
   revision (2026-10-21, pictures `08-unoccupied-dashes`), asked as Q51 (e); a small slice in
   A757's area if approved.
-- "It feels like we need a key of the different states when we click the ?" (owner, 2026-10-18).
-  Settled by A1985: a Key button on the map, shown whether help is on or not.
 
 ## A937. Measure the owner's real floor plan once it is drawn
 
