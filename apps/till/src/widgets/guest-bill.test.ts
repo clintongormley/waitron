@@ -25,7 +25,6 @@ import {
   pageAt,
   PHONE_FONT,
   resetPage,
-  textRects,
 } from "./test-helpers.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
@@ -940,13 +939,17 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(Math.abs(noTip!.width - leaveTip!.width)).toBeLessThan(1);
   });
 
-  it("draws the foot's two buttons the same height when one label wraps", async () => {
-    const el = await mountAt(568, 320, { ...fiveDishes, language: "es-ES" });
-    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map(
-      (button) => button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+  it("stacks the foot's two buttons, each 52 px tall, where their labels cannot share the row on one line each", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map((button) =>
+      button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
     );
-    expect(noTip).toBeGreaterThan(52);
-    expect(leaveTip).toBe(noTip);
+    expect([noTip!.height, leaveTip!.height]).toEqual([52, 52]);
+    expect(leaveTip!.top).toBeGreaterThanOrEqual(noTip!.bottom);
   });
 
   it("shows every tip tile whole, three across, without scrolling", async () => {
@@ -1017,6 +1020,7 @@ describe("till-guest-bill on a sideways phone", () => {
     [667, 375],
     [390, 844],
     [390, 667],
+    [360, 640],
     [1024, 768],
   ] as const) {
     it(`shows the custom amount's field and every key above the foot without scrolling at ${width}×${height}`, async () => {
@@ -1036,6 +1040,17 @@ describe("till-guest-bill on a sideways phone", () => {
         expect(zero.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           footBar(el).getBoundingClientRect().top,
         );
+        // The field's focus ring is drawn outside it, where the scrolling body would cut it off.
+        const input = root(el).querySelector("wt-price-input")!;
+        expect(input.hasAttribute("active")).toBe(true);
+        const field = input.shadowRoot!.querySelector('[part~="field"]')!;
+        const ring = getComputedStyle(field);
+        expect(ring.outlineStyle).toBe("solid");
+        expect(
+          field.getBoundingClientRect().top -
+            parseFloat(ring.outlineWidth) -
+            parseFloat(ring.outlineOffset),
+        ).toBeGreaterThanOrEqual(body(el).getBoundingClientRect().top);
       };
       fits();
       // With the line under the field that says the amount is short of the bill.
@@ -1213,17 +1228,32 @@ describe("till-guest-bill on a sideways phone", () => {
     [667, 375],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps every key of the custom amount above the foot, however many lines the foot takes, with a phone's font at ${width}×${height} in ${language}`, async () => {
+      it(`keeps each foot button one line and 52 px tall on every step, and every key of the custom amount above the foot, with a phone's font at ${width}×${height} in ${language}`, async () => {
         const face = await loadPhoneFont();
         onTestFinished(() => void document.fonts.delete(face));
         const el = await mountAt(width, height, view({ language, total: "73.20" }));
         el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await measured();
+        const oneRowOfOneLine = () => {
+          const [first, second] = [...footBar(el).querySelectorAll("wt-button")].map((button) =>
+            button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
+          );
+          expect([first!.height, second!.height, second!.top]).toEqual([52, 52, first!.top]);
+        };
+        oneRowOfOneLine();
         await toCustomStep(el);
-        if (language === "en-GB" && width === 640) {
-          const done = root(el).querySelector("[data-guest-tip-done]")!;
-          const lines = new Set(textRects(done).map((rect) => Math.round(rect.top)));
-          expect(lines.size).toBe(2);
-        }
+        oneRowOfOneLine();
+        root(el)
+          .querySelector("[data-guest-custom-back]")!
+          .shadowRoot!.querySelector("button")!
+          .click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("[data-guest-tip]")).not.toBeNull();
+        oneRowOfOneLine();
+        root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+        await el.updateComplete;
+        await measured();
         const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
         const fits = () => {
           expect(body(el).scrollTop).toBe(0);

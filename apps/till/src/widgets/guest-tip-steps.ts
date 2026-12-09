@@ -61,10 +61,11 @@ export const guestTipStyles = css`
   .custom till-numeric-pad[compact] {
     max-inline-size: none;
   }
-  /* With compact keys, drop the space above the field, the row's margins and the keypad's top
-     padding, to make room for the line kept for the message. */
+  /* With compact keys, cut the space above the field to its focus ring's width (the ring is drawn
+     outside the field, and the scrolling body would cut it off), and drop the row's margins and the
+     keypad's top padding, to make room for the line kept for the message. */
   .custom[data-compact] wt-price-input {
-    margin-block-start: 0;
+    margin-block-start: var(--wt-field-line-width-active);
   }
   .custom[data-compact] .custom-row {
     margin-block: 0;
@@ -76,11 +77,8 @@ export const guestTipStyles = css`
   /* Bill over Tip under the field, in its column, in every language; a figure too long for its
      line wraps to the line's end. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-    /* No space above the field and keys: with it, a foot whose label wraps to two lines covers the
-       last row of keys at 640×360. */
     .custom-entry {
       grid-template-rows: auto 1fr;
-      padding-block-start: 0;
     }
     .custom .custom-entry wt-price-input {
       margin-block-start: 0;

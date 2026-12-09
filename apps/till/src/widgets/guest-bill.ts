@@ -139,8 +139,11 @@ export class TillGuestBill extends LitElement {
           inset-block-end: 0;
           background: var(--wt-color-bg);
         }
+        /* Equal halves, unless a label would wrap in its half: that button then takes its label's
+           width, and the other the rest. */
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
+          min-inline-size: fit-content;
         }
       }
     `,
