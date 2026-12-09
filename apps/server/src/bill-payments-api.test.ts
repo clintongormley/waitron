@@ -3956,7 +3956,9 @@ describe("the invoice at full payment (design §8 test 8)", () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
 
-    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
+    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
+      closeConfirmed: true,
+    });
 
     expect(voided.status).toBe(200);
     expect(await statusOf(billId)).toBe("settled");
@@ -3977,7 +3979,9 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       payments: suite.db.all(sql`select * from bill_payments where working_order_id = ${billId}`),
       adjustments: suite.db.all(sql`select * from adjustments where working_order_id = ${billId}`),
     });
-    const { path, body } = await cancelItemRequest(suite.db, billId, 2);
+    const { path, body } = await cancelItemRequest(suite.db, billId, 2, undefined, {
+      closeConfirmed: true,
+    });
     const before = snapshot();
     expect(before.lines.map((line) => (line as { sent_at: unknown }).sent_at)).toEqual([
       null,
@@ -4035,7 +4039,9 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
 
-    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
+    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
+      closeConfirmed: true,
+    });
 
     expect(voided.status).toBe(200);
     await expectInvoicedOnDevice(billId, 2500);
@@ -4056,7 +4062,9 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     await raiseLine(billId, 2, "2");
     expect((await contribute(billId, "28.00")).status).toBe(200);
 
-    const edited = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1");
+    const edited = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1", {
+      closeConfirmed: true,
+    });
 
     expect(edited.status).toBe(200);
     await expectInvoicedOnDevice(billId, 2800);
@@ -4111,11 +4119,15 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     route: "void" | "split" | "partial cancel" | "held edit",
   ) {
     if (route === "void") {
-      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
+      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
+        closeConfirmed: true,
+      });
     }
     if (route === "split") return splitOff(billId, [2]);
     if (route === "partial cancel") {
-      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1");
+      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1", {
+        closeConfirmed: true,
+      });
     }
     const [steak] = await inTx((tx) =>
       tx
@@ -5665,7 +5677,13 @@ describe("the ticket after a refund", () => {
     );
     const jobsBefore = new Set((await documentJobs()).map((job) => job.id));
 
-    expect((await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2)).status).toBe(200);
+    expect(
+      (
+        await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
+          closeConfirmed: true,
+        })
+      ).status,
+    ).toBe(200);
 
     await printSaleReceipt(
       { db: suite.db, backend },

@@ -268,7 +268,7 @@ export async function cancelItemRequest(
   orderId: string,
   lineNo: number,
   quantity?: string,
-  overrides: Partial<CancelItemAsk> = {},
+  overrides: Partial<CancelItemAsk> & { closeConfirmed?: boolean } = {},
 ) {
   const observed = await withTransaction(db, async (tx) => {
     const current = await observedCancelItem(tx, orderId, lineNo, quantity);
@@ -295,7 +295,7 @@ export async function cancelItemHttp(
   orderId: string,
   lineNo: number,
   quantity?: string,
-  overrides: Partial<CancelItemAsk> = {},
+  overrides: Partial<CancelItemAsk> & { closeConfirmed?: boolean } = {},
 ) {
   const { path, body } = await cancelItemRequest(db, orderId, lineNo, quantity, overrides);
   return send(app, cookie, "POST", path, body);
