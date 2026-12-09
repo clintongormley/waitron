@@ -5558,7 +5558,7 @@ export class TillApp extends LitElement {
       this.foundSlip = null;
       this.result = result;
       this.findingBill = false;
-      this.#showTicket(billId, !invoiced, paid);
+      this.#showTicket(billId, !invoiced, { ...paid, found: true });
     },
     rereadInvoice: (billId) => void this.#rereadFoundInvoice(billId),
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
@@ -6671,7 +6671,7 @@ export class TillApp extends LitElement {
       ? this.capabilities.filter((flag) => flag !== "hand-keyed-card-payment")
       : this.capabilities;
     return html`<till-presented-pay-dialog
-      .panelInset=${this.#payOrderPanePlacement(open).start}
+      .panelInset=${this.#payOrderPanePlacement(open.found ? "find-bill" : open).start}
       .sumUpConnected=${this.sumUpConnected}
       .otherCardMachines=${this.otherCardMachines}
       .otherCardMachineVenue=${this.issuer?.nif}
@@ -11731,13 +11731,17 @@ export class TillApp extends LitElement {
       result: this.result!,
       paidTable: this.#settlement.view(),
       counterPaid,
-      panelInset: this.#payOrderPanePlacement({
-        surface: document.surface,
-        // Split Paid stays in the source basket’s column.
-        billId: counterPaid
-          ? this.#store.id
-          : (this.activeTabId ?? this.ticketWorkingOrderId ?? ""),
-      }).start,
+      panelInset: this.#payOrderPanePlacement(
+        document.found
+          ? "find-bill"
+          : {
+              surface: document.surface,
+              // Split Paid stays in the source basket’s column.
+              billId: counterPaid
+                ? this.#store.id
+                : (this.activeTabId ?? this.ticketWorkingOrderId ?? ""),
+            },
+      ).start,
       paymentSlip: this.#paymentSlip(this.ticketWorkingOrderId, document.slipPaymentId),
       canOpenDrawer: this.#mayOpenDrawer,
       canPrintReceipt: this.#mayPrintReceipt,
@@ -12883,6 +12887,7 @@ export class TillApp extends LitElement {
           this.findingBill
             ? html`<till-find-bill-dialog
                   .bill=${this.collectionBill}
+                  .behindPay=${this.#presentedNow()?.found === true && this.#payOrderPanePlacement("find-bill").start > 0}
                   .unconfirmed=${this.collectionBill !== null && this.#unansweredWholePayments.has(this.collectionBill.workingOrderId)}
                   .takesCash=${this.#takesCash()}
                   .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}

@@ -58,6 +58,13 @@ export class TillFindBillDialog extends LitElement {
           calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
         );
       }
+      /* Pay beside the results stands in the window's place. */
+      wt-dialog[data-behind-pay] {
+        --wt-dialog-scrim: transparent;
+      }
+      wt-dialog[data-behind-pay]::part(dialog) {
+        opacity: 0;
+      }
       .summary {
         display: flex;
         flex-direction: column;
@@ -87,6 +94,8 @@ export class TillFindBillDialog extends LitElement {
   @property({ attribute: false }) bill: BillLookupRow | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) unconfirmed = false;
+  /** Pay is open for the bill in the order column's place. */
+  @property({ type: Boolean }) behindPay = false;
   @property({ type: Boolean }) takesCash = false;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ type: Boolean }) takesReaderCard = false;
@@ -204,6 +213,7 @@ export class TillFindBillDialog extends LitElement {
     const deferred = bill.deferred !== undefined && !this.unconfirmed;
     return html`<wt-dialog
       ${trackDialog()}
+      ?data-behind-pay=${this.behindPay}
       .open=${this.active}
       .heading=${t(this.choosingPlace ? "find_bill.reopen_at" : "find_bill.title")}
       .dismissible=${!this.busy && !this.unconfirmed}

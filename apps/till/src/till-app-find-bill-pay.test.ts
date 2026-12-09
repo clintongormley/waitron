@@ -35,7 +35,21 @@ import {
   equipmentItem,
   roleOf,
 } from "../test/pay-equipment-fixtures.js";
-import { cleanupWidgets, draftServer, mountWidget } from "./widgets/test-helpers.js";
+import {
+  backFromCash,
+  chooseCash,
+  deepActive,
+  openFoundCash,
+  openFoundPay,
+  pressCashFoot,
+} from "../test/cash-pay.js";
+import {
+  cleanupWidgets,
+  draftServer,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -970,6 +984,10 @@ const offered = (shown: Element) =>
     (way) => shown.shadowRoot!.querySelector(`[data-quiet-pay-${way}]`) !== null,
   );
 
+/** The red line over Pay's buttons. */
+const redLine = (shown: Element) =>
+  shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+
 it("after a reader timeout, Pay over the window offers only Charge, also once S/101 is opened again, and Charge resends the same submission", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
@@ -990,6 +1008,7 @@ it("after a reader timeout, Pay over the window offers only Charge, also once S/
   shown = await openPay(el);
 
   expect(offered(shown)).toEqual([true, false, false]);
+  expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(2);
@@ -1018,6 +1037,7 @@ it("a reader timeout whose resend the reader then declines leaves S/101 reading 
   await reopen(el);
   await flush(el);
   expect(windowOf(el)!.error).toBeUndefined();
+  expect(redLine(await openPay(el))).toBe("");
 });
 
 it("after a reader timeout whose resend the box refuses as already in progress, a declined new Charge gives Pay every way back and S/101 reads as unconfirmed no longer", async () => {
@@ -1467,4 +1487,106 @@ it("Cash pressed as the till's box connection is replaced sends nothing", async 
 
   expect(posts).toEqual([]);
   expect(ticket(el)).toBeNull();
+});
+
+/** The native dialog a till element draws itself in. */
+const boxOf = (shown: Element) =>
+  shown
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector("dialog")!
+    .getBoundingClientRect();
+const edges = (shown: Element) => {
+  const { left, right } = boxOf(shown);
+  return [left, right];
+};
+
+it("at 1280 px every step of Pay over the window, and Paid, takes the order column's 420 px on the right", async () => {
+  await pageAt(1280, 800);
+  onTestFinished(resetPage);
+  let answer!: (response: Response) => void;
+  const { el } = await findBill(
+    [() => new Promise<Response>((done) => (answer = done)), receivedCash],
+    {},
+    {
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" }))),
+    },
+  );
+  const column = [860, 1280];
+
+  const shown = await openFoundPay(windowOf(el)!);
+  const inPay = (selector: string) => shown.shadowRoot!.querySelector<HTMLElement>(selector)!;
+  expect(edges(shown), "Pay").toEqual(column);
+
+  inPay("[data-quiet-pay-manual]").click();
+  await flush(el);
+  expect(inPay("[data-other-card-declined]")).not.toBeNull();
+  expect(edges(shown), "Other card machine").toEqual(column);
+  inPay("[data-other-card-declined]").click();
+  await flush(el);
+
+  inPay("[data-quiet-pay-card]").click();
+  await vi.waitFor(() => expect(inPay("till-card-waiting")).not.toBeNull());
+  expect(edges(shown), "at the reader").toEqual(column);
+  answer(await readerAnswer("declined"));
+  await vi.waitFor(() => expect(redLine(shown)).toBe(t("bill_pay.card_declined")));
+  expect(edges(shown), "declined").toEqual(column);
+
+  inPay("[data-quiet-pay-cash]").click();
+  await flush(el);
+  expect(inPay("[data-cash-pay]")).not.toBeNull();
+  expect(edges(shown), "Cash").toEqual(column);
+  await chooseCash(shown, t("bill_pay.cash_exact"));
+  await pressCashFoot(shown);
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  await flush(el);
+  expect(edges(ticket(el)!), "Paid").toEqual(column);
+});
+
+it("Pay over the window follows the till's screen as it is turned or resized", async () => {
+  await pageAt(1280, 800);
+  onTestFinished(resetPage);
+  const { el } = await findBill([]);
+  const shown = await openFoundPay(windowOf(el)!);
+
+  for (const [width, height, left] of [
+    [1024, 768, 604],
+    [800, 1024, 400],
+    [390, 844, 0],
+    [844, 390, 0],
+    [1100, 800, 680],
+  ] as const) {
+    await page.viewport(width, height);
+    await vi.waitFor(() => expect(edges(shown), `${width} by ${height}`).toEqual([left, width]));
+  }
+});
+
+it("at 1280 px Pay stands in place of the window, and Back puts the window back with its Pay button focused", async () => {
+  await pageAt(1280, 800);
+  onTestFinished(resetPage);
+  const { el } = await findBill([]);
+  const form = windowOf(el)!;
+  const drawn = () => {
+    const box = form.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    return [
+      getComputedStyle(box).opacity,
+      getComputedStyle(box, "::backdrop").backgroundColor !== "rgba(0, 0, 0, 0)",
+    ];
+  };
+  expect(drawn()).toEqual(["1", true]);
+  form.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.focus();
+
+  const shown = await openFoundCash(form);
+  expect(drawn()).toEqual(["0", false]);
+  await backFromCash(shown);
+  expect(pay(el)).toBe(shown);
+  shown
+    .shadowRoot!.querySelector("wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await flush(el);
+
+  expect(drawn()).toEqual(["1", true]);
+  expect((deepActive()!.getRootNode() as ShadowRoot).host.hasAttribute("data-pay")).toBe(true);
 });

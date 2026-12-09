@@ -65,6 +65,8 @@ import {
 type Method = "card" | "cash" | "manual";
 type Field = "tendered";
 
+const UNCONFIRMED = "deferred_close.payment_unconfirmed";
+
 export type PresentedPayDetail =
   | { method: "card"; readerId?: string; simulationOutcome?: SimulationOutcome }
   | { method: "cash"; tendered: string }
@@ -386,9 +388,16 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #bottomMessage(): string {
-    return this.shownRefusal !== null && this.#refusalField() === null
-      ? refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered })
-      : "";
+    const parts: string[] = [];
+    if (this.shownRefusal !== null && this.#refusalField() === null)
+      parts.push(refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }));
+    if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
+    return parts.join(" ");
+  }
+
+  /** Pay offers only the reader and no newer refusal says why. */
+  #saysUnconfirmed(): boolean {
+    return this.readerOnly && this.shownRefusal === null;
   }
 
   #changed(field: Field): void {
@@ -648,7 +657,11 @@ export class TillPresentedPayDialog extends LitElement {
       >
         ${t("deferred_close.title")}
       </wt-button>
-      ${reason === null ? nothing : html`<p data-pay-deferred-reason>${reason}</p>`}`;
+      ${
+        offer.state !== "off" || (offer.reason === UNCONFIRMED && this.#saysUnconfirmed())
+          ? nothing
+          : html`<p data-pay-deferred-reason>${reason}</p>`
+      }`;
   }
 
   /** The payment sent with no answer, as it was sent; nothing in it can change. */
