@@ -451,6 +451,8 @@ From A342 (#1366, several values in one table filter):
 - Not changed, single-choice dropdowns outside `wt-data-table`: the Add products dialog's
   Category, the Staff screen's Role and the Orders screen's Status (a server query). Each could
   take several values later if wanted.
+- A1913 (2026-12-10) moves Orders’ Status into the shared table’s Filters panel. It still
+  accepts one status.
 
 From W69 (#1325, warn before discarding unsaved changes):
 

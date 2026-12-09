@@ -10,9 +10,9 @@ const pageDateFilters = new Set([
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts",
 ]);
 
-// Reads Lit markup in dashboard source files. It cannot trace a filter rendered in another module
-// or determine which request a control updates.
-it("puts the date chip before Filters on shared dashboard tables", () => {
+// A screen that draws its own filter row passes. This reads Lit markup in dashboard source files.
+// It cannot trace a filter rendered in another module or tell which request a date changes.
+it("puts the date chip first on dashboard tables that use the shared Filters panel", () => {
   const dashboardFiles = [
     ...sourceFilesIn(root, "apps/dashboard/src"),
     ...sourceFilesIn(root, "packages").filter((file) =>

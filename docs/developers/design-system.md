@@ -1082,7 +1082,11 @@ the first two return focus to the button.
 Put the `wt-date-range-filter` that filters this table in `toolbar-date`. The date chip leads the
 toolbar, followed by Filters, `toolbar-start`, Expand all, `toolbar-end`, Search and Customise.
 Custom date fields open on their own row below the chip and Filters. At stacked-search widths,
-that row sits above Search and Customise. Put a screen-owned search field in `toolbar-search` to fill
+that row sits above Search and Customise.
+[`shared-table-date-filters.test.ts`](../../scripts/shared-table-date-filters.test.ts) checks
+for misplaced date chips in dashboard source files with a shared table and Filters panel.
+It reads markup and cannot tell which request a date changes.
+Put a screen-owned search field in `toolbar-search` to fill
 the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
 they fit. A slotted Search shares the Filters line when there is no column chooser. When a table

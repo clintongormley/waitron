@@ -1494,8 +1494,9 @@ describe("dashboard Orders", () => {
     });
   });
 
-  it("shows a backwards range under To without sending the invalid range", async () => {
-    history.replaceState(null, "", "/orders/from/2026-09-10/to/2026-09-20");
+  it("removes tags while a backwards date range is refused", async () => {
+    const address = "/orders/status/open/from/2026-09-10/to/2026-09-20/credited/yes/table/Terrace";
+    history.replaceState(null, "", address);
     const { el, api } = await loaded();
     const choose = (name: string, value: string) =>
       (el.shadowRoot!.querySelector(`[name=${name}]`) ?? dateFilterField(el, name)).dispatchEvent(
@@ -1507,7 +1508,18 @@ describe("dashboard Orders", () => {
       expect(dateFilterField(el, "to").error).toBe("The final date is before the first date."),
     );
     expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe("");
-    expect(location.pathname).toBe("/orders/from/2026-09-10/to/2026-09-20");
+    expect(location.pathname).toBe(address);
+    for (const [action, count] of [
+      [/Status: Open/, "Filters 2"],
+      ["Clear all", "Filters"],
+    ] as const) {
+      await page.getByRole("button", { name: action }).click();
+      await expect
+        .element(page.getByRole("button", { name: count, exact: true }), { timeout: 1000 })
+        .toBeVisible();
+    }
+    expect(dateFilterField(el, "to").value).toBe("2026-09-01");
+    expect(location.pathname).toBe(address);
     expect(api.background.listOrdersPage).not.toHaveBeenCalled();
   });
 

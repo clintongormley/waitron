@@ -109,10 +109,6 @@ export const tableFilterStyles = css`
     }
   }
 
-  .table-toolbar {
-    reading-flow: flex-visual;
-  }
-
   .table-search-end {
     --compact-search-basis: calc(var(--wt-tap-min) * 3);
     display: flex;

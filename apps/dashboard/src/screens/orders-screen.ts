@@ -536,7 +536,9 @@ export class OrdersScreen extends LitElement {
   }
 
   #panelTags(): TableFilterTag[] {
-    const { status, credited, staff, table } = this.#pages.query ?? DEFAULT_ORDERS_FILTER;
+    const { status, credited, staff } = this.filter;
+    // Keep typed text pending, but remove an explicitly cleared tag even while dates block reads.
+    const table = this.filter.table === undefined ? undefined : this.#pages.query?.table;
     const tags: TableFilterTag[] = [];
     const add = <Key extends (typeof PANEL_FIELDS)[number]>(
       key: Key,

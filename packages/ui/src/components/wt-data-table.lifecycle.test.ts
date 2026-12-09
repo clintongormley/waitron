@@ -88,7 +88,7 @@ test("an empty table shows its date control when it is the only toolbar control"
 
 test("the date control appears before Filters in the toolbar", async () => {
   const el = (await mount(
-    '<wt-data-table aria-label="Items"><button slot="toolbar-date">Dates</button></wt-data-table>',
+    '<wt-data-table aria-label="Items"><button slot="toolbar-date">Dates</button><button slot="toolbar-end">Actions</button><input slot="toolbar-search" aria-label="Search"></wt-data-table>',
   )) as WtDataTable<Item>;
   el.columns = [nameColumn, statusColumn];
   await el.updateComplete;
@@ -100,6 +100,10 @@ test("the date control appears before Filters in the toolbar", async () => {
   date.focus();
   await userEvent.keyboard("{Tab}");
   expect(el.shadowRoot!.activeElement).toBe(part(el, ".filters-trigger"));
+  for (const slot of ["toolbar-end", "toolbar-search"]) {
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement?.getAttribute("slot")).toBe(slot);
+  }
 });
 
 test("fits Filters and Search side by side in a phone-width table without a chooser", async () => {

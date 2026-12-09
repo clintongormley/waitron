@@ -8359,7 +8359,7 @@ test("Filters is drawn first, as an icon button named by its label and its count
     columns: [withStatus[0]!, { ...status, filter: { ...status.filter!, initial: "active" } }],
   });
   const toolbar = root.querySelector(".table-toolbar")!;
-  expect(toolbar.firstElementChild).toBe(trigger);
+  expect([...toolbar.children].find((child) => child.getClientRects().length)).toBe(trigger);
   const search = el.querySelector("input")!;
   expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
     search.getBoundingClientRect().left,
@@ -8397,7 +8397,8 @@ test("a table with a filter column and no other setting draws the Filters icon b
       const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
       const search = root.querySelector(".table-search")!;
       const panel = root.querySelector<HTMLElement>(".filters-panel")!;
-      expect(root.querySelector(".table-toolbar")!.firstElementChild).toBe(trigger);
+      const toolbar = root.querySelector(".table-toolbar")!;
+      expect([...toolbar.children].find((child) => child.getClientRects().length)).toBe(trigger);
       expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
         search.getBoundingClientRect().left,
       );
