@@ -47,17 +47,19 @@ export function inset(styles: CSSStyleDeclaration): number {
   );
 }
 
-/** Keeps `crop` in view; its top may be brought down to `top` px, clear of what covers the map there. */
+/** Keeps `crop` in view. A crop too wide to lie beside `corner`, which covers the view's top right,
+ * may be brought down below it. */
 export function clampView(
   { x, y, scale }: { x: number; y: number; scale: number },
   crop: PlanRect,
   size: { width: number; height: number },
-  top: number,
+  corner: { width: number; height: number } | null,
 ): { x: number; y: number; scale: number } {
+  const covered = corner && crop.width * scale > size.width - corner.width ? corner.height : 0;
   return {
     scale,
     x: keepPlanInView(x, crop.x * scale, (crop.x + crop.width) * scale, size.width),
-    y: keepPlanInView(y, crop.y * scale, (crop.y + crop.height) * scale, size.height, top),
+    y: keepPlanInView(y, crop.y * scale, (crop.y + crop.height) * scale, size.height, covered),
   };
 }
 

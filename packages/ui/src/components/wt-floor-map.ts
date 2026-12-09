@@ -669,7 +669,7 @@ export class WtFloorMap extends LitElement {
     const reachY = fit.y * scale;
     this.#view =
       this.compact && crop
-        ? compactFloor.clampView({ x, y, scale }, crop, size, this.#corner.size()?.height ?? 0)
+        ? compactFloor.clampView({ x, y, scale }, crop, size, this.#corner.size())
         : {
             scale,
             x: Math.min(size.width, Math.max(0, x + reachX)) - reachX,

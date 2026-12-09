@@ -202,6 +202,18 @@ it("lets a zoomed compact map pan its corner table out from under the corner", a
   expect(await panned(true)).toBeCloseTo(44, 0);
 });
 
+it("pans a zoomed compact map no lower for a room that fits beside the corner", async () => {
+  const column = full.filter((_, i) => i % 4 === 0);
+  const { el } = await map(column, true, { compact: true });
+  zoom(el, 200, 200, -50);
+  pointer(el, "pointerdown", el, 2, 2);
+  pointer(el, "pointermove", el, 2, 900);
+  pointer(el, "pointerup", el, 2, 900);
+  await settled(el);
+  expect(boxOf(el, "t12").bottom).toBeGreaterThan(400);
+  expect(boxOf(el, "t0").top).toBeCloseTo(0, 0);
+});
+
 it("keeps the corner clear while a drag grows the plan, and after the table lands", async () => {
   const { el } = await map(full);
   const fitted = boxes(el);
