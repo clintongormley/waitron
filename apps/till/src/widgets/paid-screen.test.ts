@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import { html } from "lit";
 import { userEvent } from "vitest/browser";
 import { deepActive } from "../../test/cash-pay.js";
+import { COUNTER_PAID_PANES } from "../../test/counter-paid-pane.js";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -707,5 +708,50 @@ describe("till-paid-screen", () => {
 
     await pageAt(1280, 800);
     await expect.poll(() => tick(el).getBoundingClientRect().width).toBe(56);
+  });
+
+  it("docked in the Counter's pane at 1024x768 in Spanish with three actions and a refusal, puts the slip link in the result under the receipt line at the full 44 px tap height, and the refusal above the buttons", async () => {
+    const { pane } = COUNTER_PAID_PANES.find(({ window }) => window.height === 768)!;
+    await pageAt(1024, 768);
+    onTestFinished(resetPage);
+    setLocale("es");
+    const el = await mount({
+      next: t("paid.items_next_guest"),
+      payRest: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
+      backToTable: fill(t("paid.counter_back_order"), {
+        place: fill(t("find_page.order_number"), { number: "12" }),
+      }),
+      slip: { print: () => {} },
+      refusal: t("deferred_close.unanswered"),
+    });
+    el.toggleAttribute("data-counter-paid", true);
+    el.toggleAttribute("data-counter-docked", true);
+    Object.assign(el.parentElement!.style, {
+      position: "fixed",
+      insetInlineStart: `${pane.left}px`,
+      insetBlockStart: `${pane.top}px`,
+      inlineSize: `${pane.width}px`,
+      blockSize: `${pane.height}px`,
+    });
+    await inPhoneFont(el);
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    expect({
+      footWidth: footer(el).getBoundingClientRect().width,
+      slipInsidePane:
+        box(".slip").left >= pane.left && box(".slip").right <= pane.left + pane.width,
+      tap: slipButton(el)!.getBoundingClientRect().height,
+      refusalAboveButtons:
+        box(".form-message").bottom <=
+        Math.min(
+          ...["[data-pay-next]", "[data-pay-rest]", "[data-pay-close]"].map((at) => box(at).top),
+        ),
+      placement: slipPlacement(el),
+    }).toEqual({
+      footWidth: pane.width,
+      slipInsidePane: true,
+      tap: 44,
+      refusalAboveButtons: true,
+      placement: PLACED,
+    });
   });
 });

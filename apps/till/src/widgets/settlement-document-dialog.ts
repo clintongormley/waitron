@@ -90,6 +90,18 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         }
       }
 
+      till-paid-screen[data-counter-docked] > [data-paid-cash-change] {
+        padding-block: var(--wt-space-2);
+      }
+
+      till-paid-screen[data-counter-docked] .items-paid-remaining h2 {
+        padding-block-start: var(--wt-space-1);
+      }
+
+      till-paid-screen[data-counter-docked] .items-paid-remaining wt-dish-pick-row::part(row) {
+        min-block-size: var(--wt-tap-min);
+      }
+
       .paid-receipt[data-delivery-failed] .receipt-status {
         color: var(--wt-color-danger);
         --wt-action-text: var(--wt-color-danger);
