@@ -49,6 +49,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
+import { confineTo, personHolding } from "./testing/session-holding.js";
 
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 
@@ -709,6 +710,46 @@ describe("server-held cancellation approval bounds a linked refund", () => {
       personId: venue.staffId,
       authorizedBy: venue.managerId,
       viaOverride: true,
+    });
+  });
+
+  describe("a saved approver who no longer holds Refund payments", () => {
+    async function heldThenLost() {
+      const approver = await personHolding(venue.db, ["sale.refund", "adjustment.approve"]);
+      const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
+      const paid = await pay(b, "37.00");
+      const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1", true, {
+        requestedBy: venue.staffId,
+        approvedBy: approver,
+      });
+      return { approver, paid, burger };
+    }
+    const refusal = { code: "authorization.not_permitted", params: { permission: "sale.refund" } };
+
+    it("does not stand in for the staff requester, writing nothing", async () => {
+      const { approver, paid, burger } = await heldThenLost();
+      await confineTo(venue.db, approver, ["adjustment.approve"]);
+      const before = await ledgers();
+      const answer = await staffRefund(paid, refundBody(paid, "12.00", [burger]));
+      expect(answer.status).toBe(403);
+      expect(answer.json).toEqual(refusal);
+      expect(await ledgers()).toEqual(before);
+    });
+
+    it("no longer covers a retry of the refund recorded under them", async () => {
+      const { approver, paid, burger } = await heldThenLost();
+      const first = await staffRefund(paid, refundBody(paid, "12.00", [burger]));
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      const id = (first.json as { id: string }).id;
+      await confineTo(venue.db, approver, ["adjustment.approve"]);
+      const retry = await send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/tender-refunds/${id}/retry`,
+        {},
+      );
+      expect(retry.json).toEqual(refusal);
     });
   });
 

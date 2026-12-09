@@ -369,8 +369,15 @@ async function pay(b: Tab, parts: readonly Part[], tip = "0.00") {
   return brandSaleId(sale!.id);
 }
 
-/** A still-charge cancel of `quantity` of the dish; `refundHandoff` is the Refund tick. */
-async function cancel(b: Tab, name: Dish, quantity: string, refundHandoff: boolean) {
+/** A still-charge cancel of `quantity` of the dish; `refundHandoff` is the Refund tick, and
+ * `approvedBy` the person whose PIN approved its refund. */
+async function cancel(
+  b: Tab,
+  name: Dish,
+  quantity: string,
+  refundHandoff: boolean,
+  approvedBy?: string,
+) {
   const lineId = b.line(name);
   const answer = await inTx(venue, async (tx) => {
     const [party] = await tx.select().from(parties).where(eq(parties.id, b.partyId));
@@ -385,6 +392,7 @@ async function cancel(b: Tab, name: Dish, quantity: string, refundHandoff: boole
       expectedContext: await readCancellationContext(tx, b.partyId, lineId),
       submissionId: randomUUID(),
       ...(refundHandoff ? { refundHandoff: true } : {}),
+      ...(approvedBy === undefined ? {} : { refundApprovedBy: approvedBy }),
     };
     return cancelItem(
       tx,
@@ -2720,6 +2728,37 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
     const resent = await give(saleId, withoutCancel, venue.cookie);
     expectRefusedUnwritten(resent, "authorization.not_permitted", after);
     expect(resent.json).toEqual({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.refund" },
+    });
+  });
+
+  it("does not stand in a cancel's approver who no longer holds Refund payments: the preview asks for it and the give-back is refused, writing nothing", async () => {
+    const approver = await personHolding(venue.db, ["sale.refund", "adjustment.approve"]);
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "34.00" }]);
+    const cancelId = await cancel(b, "Paella", "1", true, approver);
+    const [cancelRow] = await venue.db
+      .select()
+      .from(adjustments)
+      .where(eq(adjustments.id, cancelId));
+    expect(cancelRow!.approvedBy).toBe(approver);
+    await confineTo(venue.db, approver, ["adjustment.approve"]);
+    const paella = [lineOf(await read(saleId), "Paella").id];
+    const request = ask("dishes", "18.50", { lineIds: paella, fromCancel: [cancelId] });
+    const previewed = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      request,
+    );
+    expect(previewed.json).toMatchObject({ needs: ["sale.refund"] });
+    const body = await giveBody(saleId, request);
+    const before = effects();
+    const answer = await give(saleId, body, venue.cookie);
+    expectRefusedUnwritten(answer, "authorization.not_permitted", before);
+    expect(answer.json).toEqual({
       code: "authorization.not_permitted",
       params: { permission: "sale.refund" },
     });
