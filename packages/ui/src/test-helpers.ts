@@ -418,7 +418,7 @@ export async function elementPixels(el: Element): Promise<(x: number, y: number)
  */
 export const PHONE_FONT = '"Waitron test phone font"';
 
-const PHONE_FONT_FILE = new URL("../test/fonts/phone-noto-sans.ttf", import.meta.url);
+export const PHONE_FONT_FILE = new URL("../test/fonts/phone-noto-sans.ttf", import.meta.url);
 
 /** Loads {@link PHONE_FONT} into the document, every weight; delete the face returned when done. */
 export async function loadPhoneFont(): Promise<FontFace> {

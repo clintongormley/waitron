@@ -743,6 +743,16 @@ describe("captionMetrics", () => {
     expect(changed?.inset).toBe(6);
   });
 
+  it("gives new metrics once a font finishes loading, its styles unchanged", () => {
+    const root = probes();
+    const metrics = captionMetrics(root);
+    expect(captionMetrics(root)).toBe(metrics);
+    document.fonts.dispatchEvent(new Event("loadingdone"));
+    const reloaded = captionMetrics(root);
+    expect(reloaded).not.toBe(metrics);
+    expect(captionMetrics(root)).toBe(reloaded);
+  });
+
   it("counts a spacing the page does not declare as no space", () => {
     const root = probes();
     root.style.removeProperty("--wt-space-1");

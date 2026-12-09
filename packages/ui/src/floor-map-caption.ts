@@ -138,8 +138,12 @@ let measuring: CanvasRenderingContext2D | null = null;
 
 let lastMetrics: { styles: string; metrics: CaptionMetrics } | null = null;
 
-/** The last call's object while the styles it reads are unchanged, so a caller may compare it to
- * skip work. */
+/** A face that finishes loading can change the text's widths without changing the computed styles. */
+let fontLoads = 0;
+let watchingFonts = false;
+
+/** The last call's object while the styles it reads are unchanged and no font has finished
+ * loading since, so a caller may compare it to skip work. */
 export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMetrics | undefined {
   const name = root.querySelector(".name-probe");
   const job = root.querySelector(".job-probe");
@@ -147,6 +151,10 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   measuring ??= document.createElement("canvas").getContext("2d");
   const canvas = measuring;
   if (canvas === null) return undefined;
+  if (!watchingFonts) {
+    watchingFonts = true;
+    document.fonts.addEventListener("loadingdone", () => fontLoads++);
+  }
   const styles = getComputedStyle(name);
   const jobStyle = getComputedStyle(job);
   const fontFor = ({ fontWeight, fontSize, fontFamily }: CSSStyleDeclaration) =>
@@ -164,7 +172,7 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
     wideInset: styles.getPropertyValue("--wt-space-3"),
     tapMin: styles.getPropertyValue("--wt-tap-min"),
   };
-  const key = Object.values(read).join("|");
+  const key = [fontLoads, ...Object.values(read)].join("|");
   if (lastMetrics?.styles === key) return lastMetrics.metrics;
   const { nameFont, jobFont } = read;
   const jobWidthOf = (text: string) => {

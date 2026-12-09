@@ -1,6 +1,6 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
+import { cleanup, loadPhoneFont, mount, PHONE_FONT, PHONE_FONT_FILE } from "../test-helpers.js";
 import type { FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
 import "./wt-floor-map.js";
 
@@ -44,6 +44,11 @@ async function compactMap(width: number, height: number, tables: FloorMapTable[]
   map.tables = tables;
   await map.updateComplete;
   await vi.waitFor(() => expect(button(map, tables[0]!.id)).toBeTruthy());
+  if (font !== undefined) {
+    await document.fonts.ready;
+    const probe = map.shadowRoot!.querySelector(".name-probe")!;
+    expect(getComputedStyle(probe).fontFamily).toBe(font);
+  }
   return { map, scroller };
 }
 
@@ -168,10 +173,15 @@ it("keeps a table's shown name in a short-name room when its short name is no na
 
 it("keeps every full name in a room where every full name fits", async () => {
   await page.viewport(390, 700);
-  const { map } = await compactMap(340, 320, [
-    { ...table("left", 3, 8, 8), label: "Riverside 12", shortName: "R12" },
-    { ...table("right", 14, 8, 8), label: "Riverside 14", shortName: "R14" },
-  ]);
+  const { map } = await compactMap(
+    340,
+    320,
+    [
+      { ...table("left", 3, 8, 8), label: "Riverside 12", shortName: "R12" },
+      { ...table("right", 14, 8, 8), label: "Riverside 14", shortName: "R14" },
+    ],
+    PHONE_FONT,
+  );
   for (const [id, label] of [
     ["left", "Riverside 12"],
     ["right", "Riverside 14"],
@@ -183,6 +193,29 @@ it("keeps every full name in a room where every full name fits", async () => {
 
 const nameOf = (map: WtFloorMap, id: string) =>
   button(map, id).querySelector('[part="name"]')?.textContent;
+
+it("re-decides the room's name form at the next render once a wider caption font finishes loading", async () => {
+  await page.viewport(390, 700);
+  // The phone font's file at two and a half times the size; until it loads, the names measure in the phone font.
+  // TypeScript's DOM types lack `sizeAdjust`; Chromium honours it.
+  const wide = { weight: "100 900", sizeAdjust: "250%" };
+  const late = new FontFace("Waitron late wide font", `url(${PHONE_FONT_FILE.href})`, wide);
+  onTestFinished(() => {
+    document.fonts.delete(late);
+  });
+  const tables = [
+    { ...table("left", 3, 8, 8), label: "Riverside 12", shortName: "R12" },
+    { ...table("right", 14, 8, 8), label: "Riverside 14", shortName: "R14" },
+  ];
+  const { map } = await compactMap(340, 320, tables, `"Waitron late wide font", ${PHONE_FONT}`);
+  expect(["left", "right"].map((id) => nameOf(map, id))).toEqual(["Riverside 12", "Riverside 14"]);
+  document.fonts.add(late);
+  await late.load();
+  await document.fonts.ready;
+  map.requestUpdate();
+  await map.updateComplete;
+  expect(["left", "right"].map((id) => nameOf(map, id))).toEqual(["R12", "R14"]);
+});
 
 it.each<{
   change: string;
@@ -309,7 +342,7 @@ it("keeps a short-name room short when a cue gives a round table room for its fu
     { ...table("other", 9, 2, 5), label: "Bar 2", shortName: "B2" },
     table("anchor", 14, 2, 8),
   ];
-  const { map } = await compactMap(340, 320, at(null));
+  const { map } = await compactMap(340, 320, at(null), PHONE_FONT);
   map.fitRoundCaptions = true;
   await map.updateComplete;
   expect(nameOf(map, "round")).toBe("W2");
