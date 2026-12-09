@@ -414,7 +414,7 @@ describe("an unavailable button: looks disabled, still focusable, still answers 
     return { ...paint(el), border: style.borderTopColor, cursor: style.cursor };
   };
 
-  test.each(["primary", "secondary", "danger", "ghost"] as const)(
+  test.each(["primary", "secondary", "danger", "ghost", "link"] as const)(
     "a %s button paints exactly as when disabled, hovered or not",
     async (variant) => {
       const tokens = () => {

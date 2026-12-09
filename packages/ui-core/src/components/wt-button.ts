@@ -149,6 +149,12 @@ export class WtButton extends LitElement {
         :host([variant="link"]) .control[aria-disabled="true"] {
           color: GrayText;
         }
+        /* Specific enough to beat the final colours below, which a contrast theme would otherwise
+           turn into an enabled button's. A loading button keeps the look it has without this. */
+        :host([unavailable]:not([loading], [variant="link"])) .control[aria-disabled="true"] {
+          color: GrayText;
+          border-color: GrayText;
+        }
         wt-spinner {
           --wt-spinner-forced-arc: ButtonText;
         }
