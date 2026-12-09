@@ -148,7 +148,9 @@ confirms it.
   `api/server-router.ts:112`), which does not hold the spare's session: the restore is refused and
   the person signs in again.
   2026-12-09, finish-branch review: the restore now also requires the page's navigation to be a
-  reload, so a reopened or opened tab shows the PIN screen.
+  reload, which supersedes the sentence above for every load the browser does not report as a
+  reload (measured in Chromium: a tab this page opens, a Back or Forward visit, a fresh
+  navigation); what "Reopen closed tab" or a session restore reports is not measured.
 - No change to `POST`/`DELETE /api/session`, permissions, the PIN throttle or the cookie.
 
 ## Tasks (one implementer each, test first)
