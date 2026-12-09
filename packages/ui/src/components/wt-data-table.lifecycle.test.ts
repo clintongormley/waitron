@@ -77,6 +77,31 @@ async function frames(): Promise<void> {
 const part = (el: WtDataTable<Item>, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 
+test("an empty table shows its date control when it is the only toolbar control", async () => {
+  const el = (await mount(
+    '<wt-data-table aria-label="Items"><button slot="toolbar-date">Dates</button></wt-data-table>',
+  )) as WtDataTable<Item>;
+  el.columns = [nameColumn];
+  await el.updateComplete;
+  expect(el.querySelector("button")!.getBoundingClientRect().height).toBeGreaterThan(0);
+});
+
+test("the date control appears before Filters in the toolbar", async () => {
+  const el = (await mount(
+    '<wt-data-table aria-label="Items"><button slot="toolbar-date">Dates</button></wt-data-table>',
+  )) as WtDataTable<Item>;
+  el.columns = [nameColumn, statusColumn];
+  await el.updateComplete;
+  const date = el.querySelector("button")!;
+  expect(date.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(date.getBoundingClientRect().right).toBeLessThan(
+    part(el, ".filters-trigger").getBoundingClientRect().left,
+  );
+  date.focus();
+  await userEvent.keyboard("{Tab}");
+  expect(el.shadowRoot!.activeElement).toBe(part(el, ".filters-trigger"));
+});
+
 test("fits Filters and Search side by side in a phone-width table without a chooser", async () => {
   const el = await itemTable({ searchable: true, columns: [nameColumn, statusColumn] });
   el.style.width = "390px";

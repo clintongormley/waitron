@@ -2806,7 +2806,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const hasFilters = this.#hasFilters();
     const chooser = this.#offersChooser();
     const slotted = (name: string) => this.querySelector(`:scope > [slot="${name}"]`) !== null;
-    const start = slotted("toolbar-start");
+    const leading = slotted("toolbar-date") || slotted("toolbar-start");
     const end = slotted("toolbar-end");
     const search = slotted("toolbar-search");
     const expandAll = this.#renderExpandAll();
@@ -2814,13 +2814,14 @@ export class WtDataTable<Row = unknown> extends LitElement {
       !this.searchable &&
       !hasFilters &&
       !chooser &&
-      !start &&
+      !leading &&
       !end &&
       !search &&
       expandAll === nothing
     )
       return nothing;
     return html`<div class="table-toolbar" part="toolbar">
+      <slot name="toolbar-date"></slot>
       ${hasFilters ? this.#renderFiltersTrigger(activeCount) : nothing}
       <slot name="toolbar-start"></slot>
       ${
