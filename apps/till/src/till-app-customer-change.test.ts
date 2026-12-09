@@ -644,4 +644,78 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(tile()).toBeNull());
     expect(readCustomerChange).toHaveBeenCalledTimes(2);
   });
+  const queuedEmail = {
+    id: "delivery-1",
+    medium: "email",
+    designation: "original",
+    status: "queued",
+    invoiceRecipientEmail: "billing@acme.test",
+  };
+
+  it("draws a moved invoice's refused email from the ticket's own later read of it", async () => {
+    const receipt = vi.fn((saleId: string) =>
+      Promise.resolve({
+        ...invoiceOf("120.00"),
+        invoiceNumber: saleId === "invoice-8" ? "FF-0008" : "FF-0007",
+        invoiceType: "F1",
+      }),
+    );
+    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"], receipt);
+    const refused = { ...queuedEmail, status: "failed", emailFailure: "mail.address_refused" };
+    let invoice8: ReturnType<typeof failedRead> = {
+      ...failedRead(queuedEmail, true),
+      actions: { ...failedRead(queuedEmail, true).actions, retryOriginal: null },
+    };
+    const getTransactionDeliveries = vi.fn((saleId: string) =>
+      Promise.resolve(saleId === "invoice-8" ? invoice8 : printedDeliveries),
+    );
+    Object.assign(el.api, { getTransactionDeliveries });
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: { ...moved, invoice: { ...moved.invoice, sent: queuedEmail } },
+      }),
+    );
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe("invoice-8"));
+    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledWith("invoice-8"));
+    await vi.waitFor(() => expect(factsLine(el) ?? endLine(el)).toMatch(/is being emailed/));
+    invoice8 = failedRead(refused, true);
+    ticket().dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }));
+    await vi.waitFor(() =>
+      expect(redLines(el)).toEqual([
+        "The email could not be sent: the mail server refused the address billing@acme.test.",
+      ]),
+    );
+  });
+
+  it("leaves no read of a corrective being emailed waiting once the till leaves the page", async () => {
+    const { el, tile } = await openInvoice([...till.capabilities, "take-orders"]);
+    const getTransactionDeliveries = vi.fn().mockResolvedValue(printedDeliveries);
+    Object.assign(el.api, { getTransactionDeliveries });
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "details",
+            corrective: { ...failedDetails.corrective, sent: queuedEmail },
+          },
+        }),
+      );
+      await vi.waitFor(() => expect(factsLine(el) ?? endLine(el)).toMatch(/is being emailed/));
+      // Only the line's next read is timed with the fake clock installed after the app started.
+      expect(vi.getTimerCount()).toBe(1);
+      el.remove();
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(20_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(getTransactionDeliveries).not.toHaveBeenCalledWith("corrective-2");
+  });
 });

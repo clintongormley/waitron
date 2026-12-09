@@ -4,10 +4,10 @@ import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeDocument, CustomerChangeOutcome } from "./api/customer-change-api.js";
-import type { InvoiceDeliveryAttempt } from "./api/invoice-delivery-api.js";
+import type { InvoiceDeliveryAttempt, InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import { customerChangeEnd, customerChangeParts } from "./state/customer-change-words.js";
 import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
-import { invoicePrintDestination } from "./screens/ticket-delivery.js";
+import { DELIVERY_REREAD_MS, invoicePrintDestination } from "./screens/ticket-delivery.js";
 import {
   endLineResendControls,
   resendRefusal,
@@ -40,6 +40,9 @@ export interface CustomerChangeFlowDeps {
   receipt(): object | null;
   /** Whether this till may print receipts, as Find a bill's resend and reprint of a document ask. */
   printsReceipts(): boolean;
+  /** The ticket's own latest read of `saleId`'s deliveries, undefined before its first, while the
+   * ticket reads that sale's deliveries itself; null otherwise. */
+  ticketDeliveries(saleId: string): { status: InvoiceDeliveryStatus | null | undefined } | null;
 }
 
 /** The end line on the ticket the change left, and what it says. */
@@ -49,6 +52,9 @@ interface Done {
   old: string;
   /** The document that could not be sent, offered again under the line; null when not offered. */
   resend: EndLineResend | null;
+  /** Whether a failed send may be offered again under the line: on a till that prints receipts,
+   * and not where the ticket shows the document. */
+  offers: boolean;
   line: string;
   parts: EndLineParts;
 }
@@ -77,6 +83,9 @@ const SETTINGS_FAULTS = new Set([
   "email.test_tls_refused",
 ]);
 
+const beingEmailed = (sent: InvoiceDeliveryAttempt | null | undefined) =>
+  sent?.medium === "email" && (sent.status === "queued" || sent.status === "sending");
+
 /** Whether `sent` failed for a cause an unchanged resend cannot get past. */
 const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
   sent?.emailFailure !== undefined && SETTINGS_FAULTS.has(sent.emailFailure);
@@ -90,6 +99,7 @@ export class CustomerChangeFlow {
   #from: object | null = null;
   /** The change waiting for the invoice to open again; dropped by a sign-out or a new opening. */
   #pending: object | null = null;
+  #following: ReturnType<typeof setTimeout> | undefined;
 
   constructor(deps: CustomerChangeFlowDeps) {
     this.#deps = deps;
@@ -106,6 +116,7 @@ export class CustomerChangeFlow {
   close(): void {
     this.#open = this.#from = null;
     this.#done = this.#pending = null;
+    clearTimeout(this.#following);
     this.#deps.host.requestUpdate();
   }
 
@@ -133,22 +144,74 @@ export class CustomerChangeFlow {
       // Still the ticket the change was made from, showing what the box held before it.
       const stayed = !opened && receipt !== null && receipt === from;
       if ((opened || stayed) && this.#pending === pending && receipt !== null) {
-        const document = sentDocument(outcome);
         // A ticket showing the document offers its own sending again.
-        const offered =
-          customerChangeParts(outcome).failed &&
-          this.#deps.printsReceipts() &&
-          !(opened && document.saleId === shown);
-        const print = outcome.kind === "details" ? ("reprint" as const) : null;
-        const resend = offered
-          ? { document, sendAgain: null, print, busy: false, refusal: "" }
-          : null;
-        this.#draw({ receipt, outcome, old, resend, line: "", parts: NO_END_PARTS });
-        if (offered) void this.#offerWays(receipt, document);
+        const offers =
+          this.#deps.printsReceipts() && !(opened && sentDocument(outcome).saleId === shown);
+        this.#show({ receipt, outcome, old, offers, resend: null, line: "", parts: NO_END_PARTS });
+        this.ticketDeliveriesRead();
       }
       if (stayed) this.#deps.readOffer();
       this.#deps.focusTicket();
     });
+  }
+
+  #show(done: Done): void {
+    const document = sentDocument(done.outcome);
+    const offered = done.offers && customerChangeParts(done.outcome).failed;
+    const print = done.outcome.kind === "details" ? ("reprint" as const) : null;
+    const resend = offered ? { document, sendAgain: null, print, busy: false, refusal: "" } : null;
+    this.#draw({ ...done, resend });
+    if (offered) void this.#offerWays(done.receipt, document);
+  }
+
+  #follow(receipt: object, document: CustomerChangeDocument): void {
+    clearTimeout(this.#following);
+    this.#following = setTimeout(() => void this.#reread(receipt, document), DELIVERY_REREAD_MS);
+  }
+
+  /** Rereads the document's deliveries while the line still says it is being emailed, and redraws
+   * the line from the attempt once that is no longer being sent. */
+  async #reread(receipt: object, document: CustomerChangeDocument): Promise<void> {
+    const onLine = () =>
+      this.#done?.receipt === receipt &&
+      sentDocument(this.#done.outcome) === document &&
+      this.#deps.receipt() === receipt;
+    if (!onLine()) return;
+    let current;
+    try {
+      current = (await this.#deps.api().getTransactionDeliveries(document.saleId)).current;
+    } catch {
+      current = undefined;
+    }
+    if (!onLine()) return;
+    if (!this.#settle(document, current)) this.#follow(receipt, document);
+  }
+
+  /** Has the line take the ticket's latest delivery read while it says the document it shows is
+   * being emailed. */
+  ticketDeliveriesRead(): void {
+    const done = this.#done;
+    if (done === null || this.#deps.receipt() !== done.receipt) return;
+    const document = sentDocument(done.outcome);
+    const ticket = this.#deps.ticketDeliveries(document.saleId);
+    if (ticket !== null && beingEmailed(document.sent))
+      this.#settle(document, ticket.status?.current);
+  }
+
+  /** Redraws the line from `current` once that is no longer being sent; whether it did. */
+  #settle(
+    document: CustomerChangeDocument,
+    current: InvoiceDeliveryAttempt | null | undefined,
+  ): boolean {
+    if (current == null || beingEmailed(current)) return false;
+    // The read names the address only to a till that may deliver invoices; the answer named it.
+    const email = current.invoiceRecipientEmail ?? document.sent?.invoiceRecipientEmail;
+    const sent =
+      current.medium === "email" && email !== undefined
+        ? { ...current, invoiceRecipientEmail: email }
+        : current;
+    this.#show({ ...this.#done!, outcome: withSent(this.#done!.outcome, sent) });
+    return true;
   }
 
   /** Adds what Find a bill's delivery read of the document offers: Send again where the box offers
@@ -196,6 +259,10 @@ export class CustomerChangeFlow {
         }),
       },
     };
+    const document = sentDocument(outcome);
+    // A ticket that reads the document's deliveries itself feeds the line (`ticketDeliveriesRead`).
+    if (beingEmailed(document.sent) && this.#deps.ticketDeliveries(document.saleId) === null)
+      this.#follow(done.receipt, document);
     this.#deps.host.requestUpdate();
   }
 

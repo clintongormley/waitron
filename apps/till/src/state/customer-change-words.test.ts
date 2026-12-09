@@ -224,6 +224,16 @@ describe("customerChangeEnd", () => {
       "The email could not be sent: Waitron Cloud did not accept it.",
       "customer_change.email_failed_cloud_refused",
     ],
+    [
+      "mail.address_refused",
+      "The email could not be sent: the mail server refused the address.",
+      "customer_change.email_failed_address_refused_unnamed",
+    ],
+    [
+      "mail.relay_allowance_exhausted",
+      "The email could not be sent: this venue has used its email allowance in Waitron Cloud.",
+      "customer_change.email_failed_allowance",
+    ],
   ];
 
   it("says why an email failed as the red line, the document as issued, in English and Spanish", () => {
@@ -254,6 +264,24 @@ describe("customerChangeEnd", () => {
       setLocale("es");
       expect(failedWith(unknown).failure, unknown).toBe(codeMessage("server.internal", "es"));
     }
+  });
+
+  it("names the address the mail server refused", () => {
+    const failed = customerChangeEnd({
+      kind: "details",
+      corrective: corrective(
+        attempt({
+          medium: "email",
+          status: "failed",
+          emailFailure: "mail.address_refused",
+          invoiceRecipientEmail: "ana@exmple.com",
+        }),
+      ),
+    });
+    expect(failed).toEqual({
+      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      failure: "The email could not be sent: the mail server refused the address ana@exmple.com.",
+    });
   });
 
   it("says a refusal of sending again in place of the email's cause", () => {

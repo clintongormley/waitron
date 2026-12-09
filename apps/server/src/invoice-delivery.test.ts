@@ -2005,6 +2005,37 @@ describe("invoice mail pass", () => {
     });
   });
 
+  it.each([
+    ["mail.address_refused", 1],
+    ["mail.relay_allowance_exhausted", 1],
+    ["email.test_refused", 2],
+  ] as const)(
+    "after a %s refusal leaves %i attempt(s), failed first",
+    async (failureCode, attempts) => {
+      const { delivery } = await queued();
+      await claimMailAt(delivery.id, start.toISOString());
+      const mail = (await readMail(suite.db, `invoice:${delivery.id}`))!;
+      const owner = invoiceMail({ db: suite.db, readDocument: documentFor });
+      await withTransaction(suite.db, async (tx) => {
+        const [sending] = await tx
+          .select()
+          .from(invoiceDeliveries)
+          .where(eq(invoiceDeliveries.id, delivery.id));
+        await owner.settle(
+          tx,
+          mail,
+          { status: "rejected", failureCode, serverRefused: true },
+          start,
+          sending,
+        );
+      });
+      const history = await rows();
+      expect(history[0]).toMatchObject({ status: "failed", reported_outcome: "failed" });
+      expect(history).toHaveLength(attempts);
+      expect(await suite.db.select().from(outgoingMail)).toHaveLength(attempts);
+    },
+  );
+
   it("ends a fresh invoice mail claim as uncertain when boot abandons it", async () => {
     const { delivery } = await queued();
     await claimMailAt(delivery.id, start.toISOString());

@@ -17,6 +17,7 @@ import {
   startInvoiceEmail,
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
+import { RESEND_REFUSALS } from "./invoice-delivery-status.js";
 import { composeInvoiceEmail, invoiceOutcome, type InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
@@ -91,7 +92,8 @@ export function invoiceMail(deps: {
       }
       const attempt = mail.params.attempt as number;
       if (delivery) {
-        await settleInvoiceEmail(tx, delivery, attempt, invoiceOutcome(outcome), now);
+        const retry = !(outcome.status === "rejected" && RESEND_REFUSALS.has(outcome.failureCode));
+        await settleInvoiceEmail(tx, delivery, attempt, invoiceOutcome(outcome), now, retry);
       } else if (outcome.status === "unknown" && outcome.failureCode === "mail.claim_abandoned") {
         await abandonInvoiceEmail(tx, mail.subjectId, now);
       }

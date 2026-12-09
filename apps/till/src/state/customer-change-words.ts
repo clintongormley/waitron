@@ -63,6 +63,8 @@ const EMAIL_FAILURES: Record<string, StringKey> = {
   "email.test_timeout": "customer_change.email_failed_timeout",
   "email.test_refused": "customer_change.email_failed_server_refused",
   "mail.relay_refused": "customer_change.email_failed_cloud_refused",
+  "mail.address_refused": "customer_change.email_failed_address_refused_unnamed",
+  "mail.relay_allowance_exhausted": "customer_change.email_failed_allowance",
 };
 
 /** The red line for a failed email `sent`: its cause, else the generic sentence; "" for any other
@@ -70,6 +72,10 @@ const EMAIL_FAILURES: Record<string, StringKey> = {
 function emailFailureLine(sent: InvoiceDeliveryAttempt | null): string {
   if (sent?.medium !== "email" || sent.status !== "failed") return "";
   const cause = sent.emailFailure;
+  if (cause === "mail.address_refused" && sent.invoiceRecipientEmail !== undefined)
+    return fill(t("customer_change.email_failed_address_refused"), {
+      email: sent.invoiceRecipientEmail,
+    });
   return cause !== undefined && Object.hasOwn(EMAIL_FAILURES, cause)
     ? t(EMAIL_FAILURES[cause]!)
     : codeMessage("server.internal");

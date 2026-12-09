@@ -1664,6 +1664,41 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(label(el, "email-invoice")).toBe("Enviar a otra dirección");
     });
 
+    it("keeps Send to another address when the server offers no resend of a refused email", async () => {
+      const { el } = await mountF1({
+        deliveries: statusOf(attempt({ id: "d7", medium: "email", status: "failed" }), {
+          retryOriginal: null,
+          email: emailOffer,
+        }),
+      });
+      expect(button(el, "email-again")).toBeNull();
+      expect(label(el, "email-invoice")).toBe("Send to another address");
+    });
+
+    it("keeps Send to another address for an unknown email the server offers to send again", async () => {
+      const { el } = await mountF1({
+        deliveries: statusOf(attempt({ id: "d7", medium: "email", status: "unknown" }), {
+          retryOriginal: { medium: "email" },
+          email: emailOffer,
+        }),
+      });
+      expect(label(el, "email-again")).toBe("Send the email again");
+      expect(label(el, "email-invoice")).toBe("Send to another address");
+    });
+
+    it("labels a copy after a copy's email failed once the invoice was delivered", async () => {
+      const { el } = await mountF1({
+        deliveries: {
+          ...statusOf(attempt({ medium: "email", status: "failed", designation: "duplicate" }), {
+            email: { designation: "duplicate" },
+          }),
+          originalCompleted: true,
+        },
+      });
+      expect(button(el, "email-again")).toBeNull();
+      expect(label(el, "email-invoice")).toBe("Send a copy by email");
+    });
+
     it.each([
       ["R1", true],
       ["R4", true],

@@ -13,6 +13,7 @@ import {
   isCorrectiveFullInvoice,
   deliveryWords,
   invoicePrintDestination,
+  originalEmailEnded,
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
@@ -684,7 +685,7 @@ export class TillTicketView extends LitElement {
               data-test="email-invoice"
               ?disabled=${busy}
               @click=${() => this.dispatchEvent(new CustomEvent("email-invoice", { bubbles: true, composed: true }))}
-              >${t(emailAgainId ? "invoice.email_other" : email.designation === "duplicate" ? "invoice.email_copy" : "invoice.email_send")}</wt-button
+              >${t(originalEmailEnded(status) ? "invoice.email_other" : email.designation === "duplicate" ? "invoice.email_copy" : "invoice.email_send")}</wt-button
             >`
           : nothing
       }

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0c4e31a3-4726-4249-8712-54944eaad238",
+  "id": "b64fcff1-e26f-402b-9f5f-45c2dd26feb0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -20068,7 +20068,7 @@
         },
         "outgoing_mail_failure_ck": {
           "name": "outgoing_mail_failure_ck",
-          "value": "\"outgoing_mail\".\"failure_code\" in ('email.test_host_not_found', 'email.test_connection_refused', 'email.test_starttls_refused', 'email.test_tls_refused', 'email.test_certificate_untrusted', 'email.test_login_refused', 'email.test_login_required', 'email.test_timeout', 'email.test_refused', 'mail.compose_failed', 'mail.claim_failed', 'mail.claim_abandoned', 'mail.relay_refused', 'mail.relay_unknown')"
+          "value": "\"outgoing_mail\".\"failure_code\" in ('email.test_host_not_found', 'email.test_connection_refused', 'email.test_starttls_refused', 'email.test_tls_refused', 'email.test_certificate_untrusted', 'email.test_login_refused', 'email.test_login_required', 'email.test_timeout', 'email.test_refused', 'mail.compose_failed', 'mail.claim_failed', 'mail.claim_abandoned', 'mail.relay_refused', 'mail.relay_unknown', 'mail.address_refused', 'mail.relay_allowance_exhausted')"
         },
         "outgoing_mail_attempts_ck": {
           "name": "outgoing_mail_attempts_ck",

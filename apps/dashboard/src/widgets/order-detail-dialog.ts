@@ -189,7 +189,11 @@ function historyLines(
 }
 
 function emailLabel(status: OrderDeliveries): StringKey {
-  if (status.actions.retryOriginal?.medium === "email") return "orders.email_other";
+  // Not from the resend offer, which the server withholds after some refusals (`RESEND_REFUSALS`).
+  const ended = status.current?.status === "failed" || status.current?.status === "unknown";
+  if (!status.originalCompleted && status.current?.medium === "email" && ended) {
+    return "orders.email_other";
+  }
   return status.actions.email?.designation === "duplicate" ? "orders.email_copy" : "orders.email";
 }
 

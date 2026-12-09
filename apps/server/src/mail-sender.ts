@@ -87,7 +87,11 @@ export function smtpMailOutcome(
 ): Exclude<MailSettlement, { status: "expired" }> {
   if (sent.status === "sent") return sent;
   if (sent.status === "rejected") {
-    return { status: "rejected", failureCode: sent.reason, serverRefused: sent.serverRefused };
+    return {
+      status: "rejected",
+      failureCode: sent.addressRefused ? "mail.address_refused" : sent.reason,
+      serverRefused: sent.serverRefused,
+    };
   }
   return { status: "unknown", failureCode: sent.reason };
 }

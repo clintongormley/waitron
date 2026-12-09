@@ -201,7 +201,8 @@ Introduce el correo del cliente y pulsa **Enviar** al pie de la ventana. Imprimi
 independientes. Si la caja dice **Puede que ya se haya entregado**, pregunta al cliente o mira la
 impresora antes de volver a enviarlo. Si falla el envío, o el cliente
 no lo tiene, pulsa **Volver a enviar el correo** para repetirlo a la misma dirección o elige otra
-dirección.
+dirección. No se ofrece si el servidor de correo ha rechazado la dirección o si el local ha agotado
+su cupo de correos de Waitron Cloud.
 
 Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una venta nueva. En
 **Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
@@ -375,7 +376,8 @@ Para una factura completa antigua sin cuenta, o una factura rectificativa, ábre
 elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
 completado un original, una impresora de tickets para una copia compacta. Una factura rectificativa, o una factura completa hecha a partir de
 un ticket, también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
-**Volver a enviar el correo** si falló. Una factura rectificativa que no ha llegado a su cliente
+**Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección o
+el local haya agotado su cupo de correos de Waitron Cloud. Una factura rectificativa que no ha llegado a su cliente
 también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
 falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets

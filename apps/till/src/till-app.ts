@@ -722,6 +722,12 @@ export class TillApp extends LitElement {
         ?.read(),
     receipt: () => this.historicalReceipt,
     printsReceipts: () => this.#mayPrintReceipt,
+    ticketDeliveries: (saleId) => {
+      const target = this.#documentDelivery.ticketDeliveryTarget();
+      return target?.transaction && target.id === saleId
+        ? { status: this.#documentDelivery.view.invoiceDeliveries }
+        : null;
+    },
   });
 
   readonly #payInvoices = payInvoiceFlows({
@@ -1276,6 +1282,7 @@ export class TillApp extends LitElement {
     this.#equipmentFlow.clearPendingNfc();
     this.#reloadAsked = false;
     this.#documentDelivery.stopDeliveryReread();
+    this.#customerChange.close();
     this.#stopPendingReread();
     this.#stopDepartmentTransfers();
     this.#partylessScope?.dispose();
@@ -2459,6 +2466,7 @@ export class TillApp extends LitElement {
     saveEquipment: (event) => this.#equipmentFlow.onEquipmentChange(event),
     receiptLanguages: () => this.receiptLanguages,
     reportError: (error) => (this.errorKey = error),
+    invoiceDeliveriesRead: () => this.#customerChange.ticketDeliveriesRead(),
   });
   /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;

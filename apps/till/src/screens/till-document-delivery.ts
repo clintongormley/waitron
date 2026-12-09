@@ -112,6 +112,8 @@ interface TillDocumentDeliveryCallbacks {
   ): Promise<DeviceEquipment | { error: string } | undefined>;
   receiptLanguages(): string[];
   reportError(error: CounterError | undefined): void;
+  /** Told after each read of the ticket's invoice deliveries lands in `view`. */
+  invoiceDeliveriesRead(): void;
 }
 
 export class TillDocumentDelivery {
@@ -487,6 +489,7 @@ export class TillDocumentDelivery {
       if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoiceDeliveryReads)
         return;
       this.#update({ invoiceDeliveries: status, invoiceDeliveriesReadFailed: false });
+      this.callbacks.invoiceDeliveriesRead();
       if (this.#view.invoicePrinterBlocked && this.#invoicePrinterSaved) {
         const offered = status?.actions.print?.printers[0];
         const confirmed =
