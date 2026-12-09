@@ -10,7 +10,12 @@ and the watcher's 9 Dec 22:03 direction in Lane H's questions.
 preview drawn at 1440 and 390 in Lane H's `receipts/a1844-invoice-preview/owner-preview/`, approved
 8 Dec at 14:02 (“Build it as drawn”) and shipped in #5600. The owner's 8 Dec 10:41 answer uses the
 floating pale red panel for a saved link that cannot open (desk `20261208-0607-p-gone-item-notice.md`).
-The 8 Dec 11:35 linked-tab drawings preceded the approved preview.
+Use the floating panel placement in r7b and r16 in `mockups/2026-12-09-refusal-look/` in the
+campaign's shared folder, per the watcher's 9 Dec 22:18 clearance. r16 shows it on Invoices.
+The 8 Dec 11:35 linked-tab drawings preceded the approved preview. The darker red and the
+month-file refusal are Lane B's work.
+
+Design rule change: a saved invoice link that cannot open shows the floating red panel over the list, in one sentence.
 
 **Pieces used.** Keep `wt-data-table`, its row links, filter toolbar and `wt-date-range-filter`.
 Reuse `invoice-preview-dialog.ts` with its existing modal, images, read feedback and footer actions.
@@ -32,9 +37,11 @@ with the table's `row-refusal` slot for the red notice. Reuse the localized Invo
    restore the list on Back and reopen on Forward. Ignore a close report after the address changed.
 3. In `invoice-preview-dialog.ts`, open the existing preview GET directly with the addressed ID.
    Start with the existing localized Invoice title if the number is unknown. Use the returned number
-   for the heading and filename, with Download disabled until a number is known. Reuse the
+   for the heading and filename. If the read fails, use the number from the loaded list when it
+   contains the invoice. Disable Download only when neither source has the number. Reuse the
    window's cancellation guard. On a malformed ID or `invoice_delivery.not_found`, clear the item
-   and show the red notice. Clear the notice on a new open, dismissal or list filter action.
+   and show the red notice. Keep the notice when the dead ID leaves the address. Clear it on a new
+   open, dismissal or list filter action.
    Keep the existing retry or authorization feedback for other failures and the app's sign-in handling.
 4. Remove the interim list's `saleId` filter from `reporting-api.ts`, `tax-office-api.ts` and
    `tax-office-list.ts` and its dedicated client and server test cases. The preview GET now owns
