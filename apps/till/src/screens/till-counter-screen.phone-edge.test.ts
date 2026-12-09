@@ -394,13 +394,13 @@ it("draws the mode strip against the phone Counter's top bar, as against the tab
 it("keeps a held order's long name to the heading's one line at 390 px, cut at its end", async () => {
   const { screen } = await counterAt(390);
   const title = () => screen.shadowRoot!.querySelector<HTMLElement>("#counter-title .order-title")!;
-  Object.assign(screen, { heldOrderNumber: 428, heldOrderName: "Lucía" });
+  Object.assign(screen, { heldOrderNumber: 428, heldOrderName: "Lucy" });
   await screen.updateComplete;
   await frame();
   const short = title().getBoundingClientRect().height;
   expect(title().scrollWidth, "a short name is not cut").toBeLessThanOrEqual(title().clientWidth);
 
-  const name = "Mesa de cumpleaños de María José Fernández";
+  const name = "Birthday table for Mary Josephine Fernandes";
   screen.heldOrderName = name;
   await screen.updateComplete;
   await frame();
