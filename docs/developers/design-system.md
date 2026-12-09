@@ -298,7 +298,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-menu-count-ring-width` (the ring the till's menu tiles draw round a count),
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
-`--wt-keyboard-top` (0px; only the till sets them), `--wt-form-max-width`,
+`--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it), `--wt-form-max-width`,
 `--wt-field-max-width`, `--wt-cell-name-max-width`,
 `--wt-stepper-field-width`, `--wt-stepper-button-width`,
 `--wt-slider-thumb-size` (`wt-slider`'s thumb; its marks are inset by half of it),

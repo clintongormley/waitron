@@ -90,6 +90,8 @@
      dashboard never does, so they stay 0px there. */
   --wt-keyboard-inset: 0px;
   --wt-keyboard-top: 0px;
+  /* The highest a wt-step-sheet's wide panel may put its top; the till sets it on the sheet. */
+  --wt-step-sheet-panel-top: 0px;
   /* How wide a field in a wt-modal may grow. Fields read --wt-field-max-width, which is none here and
      which wt-modal sets to --wt-form-max-width on its body. */
   --wt-form-max-width: 36rem;
