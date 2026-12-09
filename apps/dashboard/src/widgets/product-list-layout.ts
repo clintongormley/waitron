@@ -333,16 +333,22 @@ export const fullRowProductsMediaStyles = css`
     gap: var(--wt-space-2);
     max-inline-size: none;
   }
+  wt-data-table[phone-rows]:not([data-list])::part(price-amount) {
+    white-space: nowrap;
+  }
   @container products-tree (inline-size < 22.5rem) {
+    wt-data-table[phone-rows]:not([data-list])::part(price-amount) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     wt-data-table[phone-rows]:not([data-list])::part(phone-row-top) {
-      position: relative;
       flex-wrap: wrap;
       padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
     }
     wt-data-table[phone-rows]:not([data-list])::part(phone-tree-media) {
       position: absolute;
-      inset-block-start: 0;
-      inset-inline-end: 0;
+      inset-block-start: var(--wt-space-3);
+      inset-inline-end: var(--wt-tap-min);
     }
     wt-data-table[phone-rows]:not([data-list])::part(phone-row-title) {
       flex: 1 1 10ch;
@@ -354,9 +360,6 @@ export const fullRowProductsMediaStyles = css`
   }
   wt-data-table[phone-rows]:not([data-list])::part(phone-row-toggle) {
     margin-block-start: calc(-1 * var(--wt-space-2));
-  }
-  wt-data-table[phone-rows]:not([data-list])::part(price-layout) {
-    padding-block-start: 0;
   }
   wt-data-table[phone-rows]:not([data-list])::part(product-media),
   wt-data-table[phone-rows]:not([data-list])::part(swatch-button) {

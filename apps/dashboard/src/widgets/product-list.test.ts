@@ -4375,8 +4375,12 @@ describe("a product's variants in the list", () => {
     const dish = cecina();
     dish.name = "Mushroom croquettes with roasted garlic and aged sheep cheese";
     dish.available = false;
-    dish.variants[1]!.unitPrice = "12345.75";
-    const { table, root } = await mountDeli({ products: [dish] });
+    dish.unit = { ...dish.unit!, id: "weight", abbreviation: { es: "kg" } };
+    dish.unitId = "weight";
+    dish.variants[0]!.effective.unitPrice = "1234.50";
+    dish.variants[1]!.effective.unitPrice = "12345.75";
+    const { el, table, root } = await mountDeli({ selecting: true, products: [dish] });
+    el.reordering = true;
     await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
     expect(table.hasAttribute("narrow")).toBe(true);
     const filter = root.querySelector<WtCombobox>('wt-combobox[data-filter="available"]')!;
@@ -4386,7 +4390,10 @@ describe("a product's variants in the list", () => {
     const row = root.querySelector('tr[data-row-key="cecina"]')!;
     const price = row.querySelector('[data-test="price"]')!.getBoundingClientRect();
     const actions = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect();
-    expect(price.top >= row.querySelector("strong")!.getBoundingClientRect().bottom).toBe(true);
+    const name = row.querySelector("strong")!.getBoundingClientRect();
+    for (const { left, top } of [name, price])
+      expect(root.elementFromPoint(left + 2, top + 2)).toBe(row.querySelector("a.row-activate"));
+    expect(price.top).toBeGreaterThanOrEqual(name.bottom);
     expect(price.right).toBeLessThanOrEqual(actions.left);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
   });

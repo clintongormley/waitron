@@ -1393,9 +1393,12 @@ export class ProductList extends LitElement {
             label=${`${t("staff.actions")}: ${folder.name}`}
             data-test=${`actions-folder-${folder.id}`}
             @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-              const menu = event.currentTarget as HTMLElement;
-              menu.closest("tr")?.part.toggle("category-actions-open", event.detail.open);
-              menu.closest("td")?.part.toggle("category-actions-open", event.detail.open);
+              const row = (event.currentTarget as HTMLElement).closest("tr");
+              if (!row) return;
+              row.part.toggle("category-actions-open", event.detail.open);
+              for (const cell of row.cells) {
+                cell.part.toggle("category-actions-open", event.detail.open);
+              }
             }}
             >${this.#addItems(folder.id)}
             <wt-button

@@ -82,9 +82,6 @@ export const productRowStyles = css`
     white-space: normal;
     font-variant-numeric: tabular-nums;
   }
-  wt-data-table[phone-rows]:not([data-list])::part(price-amount) {
-    white-space: nowrap;
-  }
   wt-data-table[phone-rows]:not([data-list])::part(phone-variant-name),
   wt-data-table[phone-rows]:not([data-list])::part(phone-variant-status) {
     padding-inline-start: var(--wt-space-3);
