@@ -401,8 +401,6 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   } else if (t.method === "cash") {
     row(label.cash, formatMoney(addDecimal(facts.total, decimal(t.change)), locale));
     row(label.change, formatMoney(t.change, locale));
-  } else if (t.method === "deferred") {
-    text(label.deferredPayment);
   } else if (t.method === "card") {
     if (t.card === undefined) text(label.card);
     else cardRows(t.card, decimal(t.charged));
@@ -412,6 +410,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
       row(label.charged, formatMoney(t.charged, locale));
     }
   }
+  if (t.method === "deferred") text(label.deferredPayment);
   if (deferred !== undefined) {
     if (deferred.owed !== undefined)
       row(label.owed, formatMoney(deferred.owed, locale), 0, { bold: true });

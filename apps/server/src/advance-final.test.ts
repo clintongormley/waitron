@@ -31,6 +31,7 @@ import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
 import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { readDeferredCloseOffer } from "./deferred-close.js";
 import { endMeal } from "./meal-end.js";
 import { owesOriginal } from "./owed-receipts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -744,7 +745,11 @@ describe("the rest's invoice takes the advances off", () => {
   it("deferred close takes off a till advance: its record carries 81.82 and 8.18 and €90 is owed", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");
-    const request = await kit.requestFor(bill.billId, "90.00", bill.partyId, { partyFinish: null });
+    const offer = await inTx(venue, (tx) => readDeferredCloseOffer(tx, bill.billId));
+    expect(offer?.total).toBe("120.00");
+    const request = await kit.requestFor(bill.billId, offer!.total, bill.partyId, {
+      partyFinish: null,
+    });
 
     await kit.close(request);
 

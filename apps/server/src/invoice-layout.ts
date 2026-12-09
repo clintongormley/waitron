@@ -519,15 +519,15 @@ function paymentLines(facts: ReceiptFacts): Line[] {
   ];
   if (deferred !== undefined) {
     const { account, owed: left } = deferred;
-    const owing: Line[] =
-      left === undefined
-        ? []
-        : [...listedOf(), { text: `${labels.owed} ${money(left)}`, bold: true }];
-    if (account === null) return [...owing, { text: `${labels.deferredPayment}.` }];
+    const shown: Line[] = [
+      ...listedOf(),
+      ...(left === undefined ? [] : [{ text: `${labels.owed} ${money(left)}`, bold: true }]),
+    ];
+    if (account === null) return [...shown, { text: `${labels.deferredPayment}.` }];
     const instruction = labels.transferInstruction.replace("{number}", () => band.invoiceNumber);
     const iban = `${labels.iban}: ${formatIban(account.iban)}`;
     return [
-      ...owing,
+      ...shown,
       { text: `${labels.deferredPayment}. ${instruction}` },
       {
         text:

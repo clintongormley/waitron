@@ -117,9 +117,10 @@ export async function readTenderBlock(
     })
     .from(tenders)
     .where(eq(tenders.saleId, saleId))
+    // A sale holding a deferred line reads as deferred, whatever part payments it holds besides.
     // Two tenders can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
-    .orderBy(tenders.settledAt, sql`${tenders}.rowid`)
+    .orderBy(sql`${tenders.method} <> 'deferred'`, tenders.settledAt, sql`${tenders}.rowid`)
     .limit(1);
   // Invoice-first issuance legitimately precedes the tender.
   if (row === undefined) return { method: "unpaid" };

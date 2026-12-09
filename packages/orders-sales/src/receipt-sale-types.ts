@@ -72,8 +72,9 @@ export interface TillSaleResult extends ReceiptPresentation, ReceiptIssuerFacts 
   vatBreakdown: { rate: string; base: string; tax: string }[];
   /** The FILED line list (goods identification, art. 7.1.e). */
   lines: TillSaleLine[];
-  /** The sale's FIRST tender by settle time, read back from the committed tender and payment rows;
-   * `payments` lists them all when the bill was paid in parts. */
+  /** `deferred` when the sale holds a deferred line; otherwise its FIRST tender by settle time, read
+   * back from the committed tender and payment rows. `payments` lists them all when the bill was
+   * paid in parts. */
   tender: TenderBlock;
   /** Every bill payment the sale was paid with, or, while it is unpaid, received so far. */
   payments?: BillTenderLine[];

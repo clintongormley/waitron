@@ -265,6 +265,35 @@ describe("deferred-payment instructions on the documents", () => {
   const numberOf = async (saleId: string): Promise<string> =>
     (await inTx(t.venue, (tx) => readTransactionReceipt(t.venue.backend, tx, t.venue.cfg, saleId)))
       .invoiceNumber;
+  const a4Lines = async (saleId: string): Promise<string[]> => {
+    const document = await inTx(t.venue, (tx) =>
+      readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, saleId),
+    );
+    return layoutA4Invoice(document)
+      .flatMap((one) =>
+        one.elements.flatMap((element) => (element.kind === "text" ? [element.text] : [])),
+      )
+      .map((line) => flat([line]));
+  };
+  const cashFive = `${labels.cash} ${formatMoney("5.00", "es-ES")}`;
+  /** A cancelled or restated original's payments, then «Pago aplazado.», and nothing it owes. */
+  const expectPaymentsThenDeferredAlone = async (saleId: string): Promise<void> => {
+    const transfer = labels.transferInstruction.split("{number}")[0]!.trim();
+    const roll = (await receiptLines(saleId, "80mm")).map((line) => flat([line]));
+    expect(roll.indexOf(cashFive)).toBeGreaterThan(-1);
+    expect(roll.indexOf(labels.deferredPayment)).toBeGreaterThan(roll.indexOf(cashFive));
+    const page = await a4Lines(saleId);
+    const cash = page.indexOf(cashFive);
+    expect(cash).toBeGreaterThan(-1);
+    expect(page[cash + 1]).toBe(`${labels.deferredPayment}.`);
+    for (const lines of [roll, page]) {
+      expect(flat(lines)).not.toContain(labels.paid);
+      expect(flat(lines)).not.toContain(labels.owed);
+      expect(flat(lines)).not.toContain(labels.iban);
+      expect(flat(lines)).not.toContain(transfer);
+    }
+    expect(roll).not.toContain(labels.paymentMethodHeading);
+  };
 
   it("prints the heading, the instruction and the account on a 58 mm roll", async () => {
     await setAccount(IBAN, BANK);
@@ -371,6 +400,7 @@ describe("deferred-payment instructions on the documents", () => {
     for (const id of [partPaid.originalSaleId, partPaid.creditSaleId]) {
       expect(flat(await receiptLines(id, "80mm"))).not.toContain(labels.owed);
     }
+    await expectPaymentsThenDeferredAlone(partPaid.originalSaleId);
     const page = await inTx(t.venue, (tx) =>
       readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, moved.originalSaleId),
     );
@@ -387,6 +417,27 @@ describe("deferred-payment instructions on the documents", () => {
       element.kind === "text" ? [element.text] : [],
     );
     expect(flat(texts)).not.toContain(transfer);
+  });
+
+  it("prints a part-paid deferred original that a restatement replaced with its payment and «Pago aplazado.» alone", async () => {
+    await setAccount(IBAN, BANK);
+    const sale = await partPaidDeferredSale({ cash: "5.00" });
+    await inTx(t.venue, (tx) =>
+      insertCorrective(tx, sale.id, { total: "0.00", restates: sale.id, restatedTotal: "12.00" }),
+    );
+    await expectPaymentsThenDeferredAlone(sale.id);
+  });
+
+  it("prints a part-paid deferred A4 invoice's payment and what is still owed when the venue has no bank account", async () => {
+    await setAccount("", "");
+    onTestFinished(() => setAccount(IBAN, BANK));
+    const sale = await partPaidDeferredSale({ cash: "5.00" });
+    const page = await a4Lines(sale.id);
+    const owed = page.indexOf(`${labels.owed} ${formatMoney("7.00", "es-ES")}`);
+    expect(page[owed - 1]).toBe(cashFive);
+    expect(page[owed + 1]).toBe(`${labels.deferredPayment}.`);
+    expect(flat(page)).not.toContain(labels.paid);
+    expect(flat(page)).not.toContain(labels.iban);
   });
 
   it("lists a part payment, then what is still owed as the deferred line's amount, then the transfer", async () => {

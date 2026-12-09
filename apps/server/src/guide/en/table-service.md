@@ -1738,11 +1738,11 @@ add as **Counter till**. Where a device's profile does not, a manager switches o
 to be paid later** in that profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
-number, and print your bank account. On a bill that already held a payment, they list that
-payment first, then **Remaining** with what is still owed. Without a bank account in **Venue
-settings → Business** ([how to set it](table-service.md#business-details)), they say only
-**Deferred payment**. If
-the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**.
+number, and print your bank account. On a bill that already held a payment, they show what is
+still owed as **Remaining**. Without a bank account in **Venue settings → Business**
+([how to set it](table-service.md#business-details)), they ask for no transfer and say
+**Deferred payment**. If the customer later asks for a full invoice, make the receipt a full
+invoice from **Find a bill**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.
