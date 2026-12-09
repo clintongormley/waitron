@@ -3326,6 +3326,41 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       });
     });
 
+    it("takes all but a €0.05 dish off at 10% with the split the close sends, leaving 0.04 and 0.01", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(
+        backend,
+        nineEuroReceipt({
+          total: "11.05",
+          lines: [
+            row("Paella", "1", "10.00", "10.00", "11.00"),
+            { ...row("Sweet", "1", "10.00", "0.05", "0.05"), lineNo: 2 },
+          ],
+          vatBreakdown: split(["10.00", "10.05", "1.00"]),
+          settlement: {
+            kind: "immediate",
+            tenders: [{ method: "card", amount: "11.05", tipAmount: "0.00", settledAt: BASE }],
+          },
+        }),
+      );
+      const [paellaId] = await lineIds(receiptId);
+
+      // Priced fresh, the Sweet alone is 0.04 and 0.01: 0.05 and 0.00 is a pair AEAT refuses.
+      const { saleId } = await correct(backend, receiptId, {
+        total: "-11.00",
+        lines: [row("Paella", "-1", "10.00", "-10.01", "-11.00", paellaId)],
+        partialVatBreakdown: split(["10.00", "-10.01", "-0.99"]),
+      });
+
+      expect(await stored(saleId)).toMatchObject({
+        total: -1100,
+        vatBreakdown: [{ rate: "10.00", base: "-10.01", tax: "-0.99" }],
+        restatesSaleId: receiptId,
+        restatedTotal: 5,
+        restatedVatBreakdown: [{ rate: "10.00", base: "0.04", tax: "0.01" }],
+      });
+    });
+
     it("restates to the cent a split sent as the fresh pricing less the last version", async () => {
       const backend = new KeepsRequestsBackend(suite.db);
       const receiptId = await paellaAlone(backend);

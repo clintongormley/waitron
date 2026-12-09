@@ -72,16 +72,16 @@ plus the change (`restate`, `restatement-figures.ts:22`). Today `restatementFigu
 the check. After this change it passes, so €8.95 given back of a €9.00 receipt (8.19 + 0.81 at
 10%) files a substitution of 0.04 + 0.01 (`apps/server/src/give-back-restatement.e2e.test.ts:242`), and €35.99 given back of a
 €36.00 receipt (32.72 + 3.28 at 10%) files a substitution of 0.01 + 0.00 (`:257`). The fallback still serves a correction sent as lines without a split, whose VAT is
-worked out from the line bases (`packages/core/src/record-correction.test.ts:3328`).
+worked out from the line bases (`packages/core/src/record-correction.test.ts:3672`).
 
 **Reopen (A1950, #5633).** A close sends the fresh price less the latest version, so what it
 restates is `rateLines`' fresh pricing (`pricing.ts:193-236`), which already applies the cent rule
 (`:217`). I did not test lines of opposite sign cancelling to base 0.00. Where a close only takes
 lines off at a rate, #5633 checks it against `correctionBaseAtRate`. For one €0.05 dish left, that
 check expects 0.05 + 0.00 today while the fresh pricing gives 0.04 + 0.01; after this change both give
-0.04 + 0.01. #5633 touches neither `correction-allocation.ts` nor `pricing.ts`. Whichever of this PR
-and #5633 lands second adds a test: a reopen close leaving one €0.05 dish at 10% is accepted and
-leaves 0.04 + 0.01 (watcher, 22:12).
+0.04 + 0.01. #5633 touches neither `correction-allocation.ts` nor `pricing.ts`. #5633 landed first,
+so this branch adds the test the watcher asked for (22:12): a reopen close leaving one €0.05 dish at
+10% is accepted and leaves 0.04 + 0.01 (`packages/core/src/record-correction.test.ts:3329`).
 
 **Already written:** nothing changes (before go-live, CLAUDE.md §3).
 
