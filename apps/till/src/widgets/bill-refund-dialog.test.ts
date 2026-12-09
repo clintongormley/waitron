@@ -174,7 +174,7 @@ it("resets the overpaid refund when changing payments, and only returns the amou
   ).toBeGreaterThanOrEqual(20);
   expect(
     text(root(el).querySelector('input[name="refundPayout"][value="cash"]')!.closest("label")),
-  ).toContain("Needs a PIN with Refund payments permission.");
+  ).toContain("Needs a PIN with Give cash refunds permission.");
   expect(button(el, "[data-refund-close]").slot).toBe("secondary");
   expect(
     field(el, "amount")!.compareDocumentPosition(root(el).querySelector("[data-refund-reason]")!) &
@@ -251,7 +251,7 @@ it("shows the amount going back in cash and asks for a refund PIN even within th
   );
   expect(getComputedStyle(note).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
-    "Enter a PIN with Refund payments permission",
+    "Enter a PIN with Give cash refunds permission",
   );
   await choose(el, "twice");
   const asks = capture<RefundAsk>(el, "bill-refund-continue");

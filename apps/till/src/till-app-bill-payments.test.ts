@@ -9046,7 +9046,7 @@ describe("till-app: giving back a bill payment", () => {
       expect(cash).not.toBeNull();
       cash!.click();
     });
-    expect(approval(el)?.reason).toBe("Enter a PIN with Refund payments permission");
+    expect(approval(el)?.reason).toBe("Enter a PIN with Give cash refunds permission");
     expect(inRefund(el, "[data-refund-terminal]")).toBeNull();
     expect(refunds()).toEqual([]);
     await pinPad(el, "1234");

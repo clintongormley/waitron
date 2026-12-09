@@ -22,10 +22,24 @@ it("names the permission to correct an issued document", () => {
 });
 
 it("names the till's Refund action as the till does in Spanish", () => {
-  for (const key of ["permission.sale.refund.help", "permission.sale.rectify.help"] as const) {
-    expect(es[key], key).toContain("Devolución en el recibo de una caja");
-    expect(es[key], key).not.toContain("Devolver dinero");
-  }
+  expect(es["permission.sale.rectify.help"]).toContain("Devolución en el recibo de una caja");
+  expect(es["permission.sale.rectify.help"]).not.toContain("Devolver dinero");
+});
+
+it.each([
+  [
+    "en-GB",
+    "Give cash refunds",
+    "Cash back for a card payment, cash refunds on a bill closed on an earlier day, and refunds keyed on the separate card terminal.",
+  ],
+  [
+    "es-ES",
+    "Dar devoluciones en efectivo",
+    "Efectivo por un pago con tarjeta, devoluciones en efectivo de una cuenta cerrada otro día y devoluciones hechas en un datáfono aparte.",
+  ],
+])("names in %s the cash refund permission for what it guards", (locale, label, help) => {
+  expect(catalogues[locale]!["permission.sale.refund"]).toBe(label);
+  expect(catalogues[locale]!["permission.sale.refund.help"]).toContain(help);
 });
 
 // The server asks Take payments for the till's Reopen bill.
@@ -38,7 +52,16 @@ it.each([
   expect(catalogues[locale]!["permission.payment.take.help"]).toContain(words);
 });
 
-// evaluateCancel asks Approve discounts, not Refund payments, to remove a started or served dish's charge.
+it.each([
+  ["en-GB", "refund them to the card"],
+  ["es-ES", "devuelve los pagos a la tarjeta"],
+  ["ca-ES", "retorna’ls a la targeta"],
+  ["ca-ES-valencia", "retorna’ls a la targeta"],
+])("says in %s that Take payments refunds a payment to its card", (locale, words) => {
+  expect(catalogues[locale]!["permission.payment.take.help"]).toContain(words);
+});
+
+// evaluateCancel asks Approve discounts, not Give cash refunds, to remove a started or served dish's charge.
 it.each([
   [
     "en-GB",
@@ -61,7 +84,7 @@ it.each([
     "ja s’han enviat o servit",
   ],
 ])(
-  "says in %s that Approve discounts, not Refund payments, removes a started dish's charge",
+  "says in %s that Approve discounts, not Give cash refunds, removes a started dish's charge",
   (locale, approve, refund) => {
     const catalogue = catalogues[locale]!;
     expect(catalogue["permission.adjustment.approve.help"]).toContain(approve);

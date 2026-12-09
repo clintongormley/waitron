@@ -1173,7 +1173,7 @@ describe("How it goes back", () => {
     );
     expect(api.giveBack).not.toHaveBeenCalled();
     const pin = root(el).querySelector("till-supervisor-override-dialog")!;
-    expect(pin.sheet?.prompt).toBe("Enter a PIN with Refund payments permission");
+    expect(pin.sheet?.prompt).toBe("Enter a PIN with Give cash refunds permission");
     pin.dispatchEvent(
       new CustomEvent("override-confirm", {
         detail: { personId: "boss", pin: "1234" },
@@ -3745,7 +3745,7 @@ describe("a give-back still under way", () => {
     cash()!.click();
     await vi.waitFor(() =>
       expect(under.querySelector("till-supervisor-override-dialog")?.sheet?.prompt).toBe(
-        "Enter a PIN with Refund payments permission",
+        "Enter a PIN with Give cash refunds permission",
       ),
     );
     expect(text(under.querySelector('[data-hint="cash-for-card"]'))).toContain(
