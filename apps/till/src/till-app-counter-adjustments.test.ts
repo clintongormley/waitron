@@ -6186,6 +6186,40 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(vi.mocked(api.getBillBalance).mock.calls.length).toBe(readsBefore + 1);
   });
 
+  it("lets neither the cancel's preview nor its read of what the bill has taken reach the sheet opened again after it closed", async () => {
+    const answer = deferred<AdjustmentPreview>();
+    const read = deferred<Awaited<ReturnType<TillApi["getBillBalance"]>>>();
+    const { el } = await opened({ previewAdjustment: vi.fn(() => answer.promise) });
+    const readsBefore = vi.mocked(api.getBillBalance).mock.calls.length;
+    vi.mocked(api.getBillBalance).mockImplementationOnce(() => read.promise);
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.previewAdjustment).mock.calls.length).toBe(1);
+    await expect.poll(() => vi.mocked(api.getBillBalance).mock.calls.length).toBe(readsBefore + 1);
+
+    emit(extraSheet(el)!, "adjust-close");
+    await flush(el);
+    expect(extraSheet(el)).toBeNull();
+    await userEvent.click(page.elementLocator(inBasket(el, "[data-cancel-extra]")!));
+    await flush(el);
+    await expect.poll(() => extraSheet(el)).not.toBeNull();
+    await extraSheet(el)!.updateComplete;
+
+    answer.resolve(leaves("8.50"));
+    read.resolve({ ...balance("0.00", "9.50"), status: "open" });
+    await flush(el, 6);
+    await extraSheet(el)?.updateComplete;
+
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(extraSheet(el)).not.toBeNull();
+    expect(extraSheet(el)!.busy).toBe(false);
+    expect(extraSheet(el)!.preview).toBeNull();
+    expect(extraSheet(el)!.stop).toBe(false);
+    expect(inExtra(el, "[data-cancel-confirm]")).toBeNull();
+    expect(inExtra(el, '[data-reason="r-mistake"]')).not.toBeNull();
+    expect(inExtra(el, '[data-reason="r-mistake"]')!.hasAttribute("busy")).toBe(false);
+  });
+
   it("opens the receipt and lets the order go when the cancel's answer carries an invoice", async () => {
     const { el } = await opened({
       listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("8.50", "1.00")]),
