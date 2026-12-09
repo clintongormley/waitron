@@ -536,8 +536,8 @@ respuestas lo quitan de la cuenta.
 no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
 qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
-cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el PIN de un
-supervisor.
+cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el PIN de alguien
+con **Aprobar descuentos**.
 
 **Atrás**, con el nombre del plato, vuelve a la hoja **Más** (⋮) del plato; desde **¿Por qué?**
 vuelve a las respuestas. Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
@@ -647,8 +647,7 @@ devolución**; un responsable o encargado aprueba registrarla con su PIN. Consul
 
 Después de **Cancelar y devolver**, o de **Cerrar mesa** con platos marcados, la ventana se abre en
 **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
-ticket, la aprobación de la cancelación cubre ese dinero, así que no se pide otro PIN salvo que
-devuelvas más. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
+ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
 cubre el dinero que va en una factura rectificativa: salvo que tengas
 **Devolver pagos** y también **Emitir tickets y facturas rectificativos**, un responsable o
 encargado lo aprueba con su PIN.
