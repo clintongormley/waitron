@@ -177,7 +177,7 @@ an advance." (`bill_refund.excess_on_advance`) goes when PR 3 lands.
 | Cash back for a card payment | the cash permission | a holder's PIN when the person lacks it (O7) |
 | Cash refund of a payment received on an earlier day | the cash permission | the same |
 | A refund keyed by hand on the separate card terminal (O16) | the cash permission | the same |
-| Remove the charge of a dish the kitchen has started or served (O15) | Approve discounts (`adjustment.approve`); storage unchanged (2026-12-09, lane L questions.md, WATCHER 2026-12-09 09:23) | a holder's PIN when the person lacks it |
+| Remove the charge of a dish already sent or served (O15) | Approve discounts (`adjustment.approve`); storage unchanged (2026-12-09, lane L questions.md, WATCHER 2026-12-09 09:23) | a holder's PIN when the person lacks it |
 | Reopen a bill closed today | anyone who takes payments | none |
 | Reopen a bill closed on an earlier day | Issue corrective receipts and invoices (`sale.rectify`) | a holder's PIN when the person lacks it |
 | Other discounts and cancels inside a reopened bill | today's discount and cancel rights, unchanged | as today |

@@ -234,11 +234,11 @@ export const valencianUsersAndAccessRoles = {
     "Retorna pagaments. A la caixa, l’acció de retorn del rebut també necessita este permís. L’excepció és quan una finestra oberta des de Cancel·la i retorna o Tanca la taula només torna l’import dels plats cancel·lats, sense factura rectificativa i sense usar un terminal de targetes independent. També cal per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre este permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requerix un altre permís.",
-  "permission.adjustment.approve.help":
-    "Aplica descomptes més enllà dels límits del motiu o del compte, trau el càrrec d’un plat que la cuina ja ha començat o servit i aprova les dues coses per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
   "permission.order.custom_item": "Afig articles personalitzats",
   "permission.order.custom_item.help":
     "Cobra un article que no està en la carta. Introduïx el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tinga que introduïsca el seu PIN.",
+  "permission.adjustment.approve.help":
+    "Aplica descomptes més enllà dels límits del motiu o del compte, trau el càrrec d’un plat que la cuina ja ha començat o servit i aprova les dues coses per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
   "permission.fiscal.remedy": "Corregix els enviaments fiscals",
   "permission.fiscal.view.help":
     "Consulta les dades del certificat fiscal i els avisos fiscals. Per a instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
