@@ -137,6 +137,7 @@ export class OrdersScreen extends LitElement {
   @property({ attribute: false }) canExport = false;
   /** The session holds `personal_data.export`. */
   @property({ attribute: false }) canExportPersonalData = false;
+  @property({ attribute: false }) canInspectInvoices = false;
   @state() private filter: OrdersFilter = DEFAULT_ORDERS_FILTER;
   @state() private page?: OrdersPageDto;
   @state() private customDates = false;
@@ -644,6 +645,7 @@ export class OrdersScreen extends LitElement {
         .opener=${this.#detailOpener}
         .mayReprint=${mayReprint}
         .mayExport=${this.canExport}
+        .canInspectInvoices=${this.canInspectInvoices}
         @order-reprint=${(event: CustomEvent<{ row: OrderRowDto }>) => {
           this.#openPrint(event.detail.row, true);
         }}

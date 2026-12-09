@@ -9,7 +9,6 @@ import {
   UrlStateController,
   baseStyles,
   belongsToComposition,
-  encodePathSegment,
   navigationGuardFor,
   pageTitleStyles,
   type DataTableColumn,
@@ -48,7 +47,7 @@ import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, invoicePreviewAddress } from "../navigation.js";
 import {
   clockTime,
   monthName,
@@ -400,7 +399,7 @@ export class TaxOfficeScreen extends LitElement {
   #invoicePath(id: string): string | null {
     if (this.#shown === undefined) return null;
     const { from, to } = this.#shown;
-    return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(id)}`;
+    return invoicePreviewAddress(from, to, id);
   }
 
   async #open(invoice: TaxOfficeInvoiceDto, opener: HTMLElement): Promise<void> {

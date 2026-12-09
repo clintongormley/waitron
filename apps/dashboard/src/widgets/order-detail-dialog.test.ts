@@ -8,7 +8,7 @@ import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
-import type { OrderDetailDto } from "../api/orders-api.js";
+import type { OrderDetailDto, OrderInvoiceReferenceDto } from "../api/orders-api.js";
 import "./order-detail-dialog.js";
 import type { OrderDetailDialog } from "./order-detail-dialog.js";
 
@@ -51,6 +51,8 @@ const detail: OrderDetailDto = {
     {
       kind: "invoice",
       number: "A/12",
+      saleId: "00000000-0000-4000-8000-000000000001",
+      issueDay: "2026-09-30",
       issuedAt: "2026-09-30T12:30:00Z",
       total: "30.00",
       rungBy: "Luis",
@@ -58,6 +60,8 @@ const detail: OrderDetailDto = {
     {
       kind: "corrective",
       number: "R/2",
+      saleId: "00000000-0000-4000-8000-000000000002",
+      issueDay: "2026-09-30",
       issuedAt: "2026-09-30T13:30:00Z",
       total: "-15.00",
       rungBy: "Luis",
@@ -234,19 +238,24 @@ it.each([
   ["es-ES", "Sustituida por"],
 ])("names an invoice's replacement as what replaced it, in %s", async (locale, words) => {
   setLocale(locale);
+  const replacement: OrderDetailDto["invoices"][number] = {
+    ...detail.invoices[0]!,
+    kind: "replacement",
+    number: "R/3",
+    saleId: "00000000-0000-4000-8000-000000000003",
+    issueDay: "2026-10-01",
+  };
   const api = {
     getOrder: vi.fn().mockResolvedValue({
       ...detail,
-      invoices: [
-        detail.invoices[0]!,
-        { ...detail.invoices[0]!, kind: "replacement", number: "R/3", total: "30.00" },
-      ],
+      invoices: [detail.invoices[0]!, replacement],
     }),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
     api,
     orderId: "bill-1",
+    canInspectInvoices: true,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("R/3"));
   const invoices = [...el.shadowRoot!.querySelectorAll("li")]
@@ -254,6 +263,10 @@ it.each([
     .filter((text) => text.includes("R/3"));
   expect(invoices).toHaveLength(1);
   expect(invoices[0]).toMatch(new RegExp(`^${words} R/3 `));
+  const link = [...el.shadowRoot!.querySelectorAll("a")].find((item) => item.textContent === "R/3");
+  expect(link?.getAttribute("href")).toBe(
+    "/invoices/from/2026-10-01/to/2026-10-01/invoice/00000000-0000-4000-8000-000000000003",
+  );
 });
 
 it.each(["en-GB", "es-ES"])(
@@ -265,8 +278,8 @@ it.each(["en-GB", "es-ES"])(
       getOrder: vi.fn().mockResolvedValue({
         ...detail,
         reissue: {
-          invoice: { number: "FF/12", customer: "Acme SL" },
-          credit: { number: "FS/140", replacement: null },
+          invoice: { ...reissuedInvoice, number: "FF/12", customer: "Acme SL" },
+          credit: { ...reissuedCredit, number: "FS/140", replacement: null },
         },
       }),
       liveData: new LiveData(),
@@ -288,6 +301,22 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
+const reissuedInvoice: OrderInvoiceReferenceDto = {
+  number: "F/12",
+  saleId: "00000000-0000-4000-8000-000000000012",
+  issueDay: "2026-08-31",
+};
+const reissuedCredit: OrderInvoiceReferenceDto = {
+  number: "R/140",
+  saleId: "00000000-0000-4000-8000-000000000140",
+  issueDay: "2026-09-01",
+};
+const creditReplacement: OrderInvoiceReferenceDto = {
+  number: "R/7",
+  saleId: "00000000-0000-4000-8000-000000000007",
+  issueDay: "2026-10-01",
+};
+
 it.each(["en-GB", "es-ES"])(
   "names the credit's replacement beside the credit, in %s",
   async (locale) => {
@@ -297,8 +326,16 @@ it.each(["en-GB", "es-ES"])(
       getOrder: vi.fn().mockResolvedValue({
         ...detail,
         reissue: {
-          invoice: { number: "FF/12", customer: "Acme SL" },
-          credit: { number: "FS/140", replacement: "R/7" },
+          invoice: {
+            ...reissuedInvoice,
+            number: "FF/12",
+            customer: "<Acme SL>",
+          },
+          credit: {
+            ...reissuedCredit,
+            number: "FS/140",
+            replacement: creditReplacement,
+          },
         },
       }),
       liveData: new LiveData(),
@@ -306,6 +343,7 @@ it.each(["en-GB", "es-ES"])(
     const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
       api,
       orderId: "bill-1",
+      canInspectInvoices: true,
     });
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("FF/12"));
     const shown = [...el.shadowRoot!.querySelectorAll("li")]
@@ -314,9 +352,28 @@ it.each(["en-GB", "es-ES"])(
     expect(shown).toEqual([
       strings["orders.detail.reissued_credit_replaced"]
         .replace("{invoice}", "FF/12")
-        .replace("{customer}", "Acme SL")
+        .replace("{customer}", "<Acme SL>")
         .replace("{credit}", "FS/140")
         .replace("{replacement}", "R/7"),
+    ]);
+    expect(
+      [...el.shadowRoot!.querySelectorAll("[data-reissue] a")].map((link) => [
+        link.textContent,
+        link.getAttribute("href"),
+      ]),
+    ).toEqual([
+      [
+        "FF/12",
+        "/invoices/from/2026-08-31/to/2026-08-31/invoice/00000000-0000-4000-8000-000000000012",
+      ],
+      [
+        "FS/140",
+        "/invoices/from/2026-09-01/to/2026-09-01/invoice/00000000-0000-4000-8000-000000000140",
+      ],
+      [
+        "R/7",
+        "/invoices/from/2026-10-01/to/2026-10-01/invoice/00000000-0000-4000-8000-000000000007",
+      ],
     ]);
   },
 );
@@ -336,8 +393,11 @@ it.each([
         ...detail,
         reissue: {
           moved: true,
-          invoice: { number: "F/12", customer: "Lighthouse Supplies SA" },
-          credit: { number: "R/140", replacement },
+          invoice: { ...reissuedInvoice, customer: "Lighthouse Supplies SA" },
+          credit: {
+            ...reissuedCredit,
+            replacement: replacement === null ? null : creditReplacement,
+          },
         },
       }),
       liveData: new LiveData(),
@@ -378,8 +438,11 @@ it.each([
         ...detail,
         reissue: {
           correctedDetails: true,
-          invoice: { number: "F/12", customer: "Harbour Foods Ltd" },
-          credit: { number: "R/140", replacement },
+          invoice: { ...reissuedInvoice, customer: "Harbour Foods Ltd" },
+          credit: {
+            ...reissuedCredit,
+            replacement: replacement === null ? null : creditReplacement,
+          },
         },
       }),
       liveData: new LiveData(),

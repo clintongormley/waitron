@@ -60,7 +60,13 @@ export interface OrderLine {
   creditedTo: string | null;
 }
 
-export interface OrderInvoice {
+export interface OrderInvoiceReference {
+  number: string;
+  saleId: string;
+  issuedAt: string;
+}
+
+export interface OrderInvoice extends OrderInvoiceReference {
   kind: "invoice" | "corrective" | "replacement";
   invoiceType?: "F1" | "F2";
   recipient?: {
@@ -72,8 +78,6 @@ export interface OrderInvoice {
     identifierCountryCode?: string;
   };
   taxpayerDomicile?: string;
-  number: string;
-  issuedAt: string;
   total: Decimal;
   rungBy: string | null;
 }
@@ -86,8 +90,8 @@ export interface OrderReissue {
   moved?: true;
   /** Set when the sale was a full invoice invoiced again to the same customer (`sameCustomer`). */
   correctedDetails?: true;
-  invoice: { number: string; customer: string };
-  credit: { number: string; replacement: string | null };
+  invoice: OrderInvoiceReference & { customer: string };
+  credit: OrderInvoiceReference & { replacement: OrderInvoiceReference | null };
 }
 
 export interface OrderTender {
@@ -434,6 +438,19 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
   }));
 }
 
+function invoiceReference(invoice: {
+  id: string;
+  code: string;
+  number: number;
+  issuedAt: string;
+}): OrderInvoiceReference {
+  return {
+    saleId: invoice.id,
+    number: formatInvoiceNumber(invoice.code, invoice.number),
+    issuedAt: invoice.issuedAt,
+  };
+}
+
 async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoice[]> {
   // The customer as the invoice's newest version (`latestVersionIdSql`) names them.
   const latest = alias(sales, "latest_version");
@@ -501,22 +518,19 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
             },
           }
         : {}),
-      number: formatInvoiceNumber(invoice.code, invoice.number),
-      issuedAt: invoice.issuedAt,
+      ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,
     })),
     ...replacements.map((invoice): OrderInvoice => ({
       kind: "replacement",
-      number: formatInvoiceNumber(invoice.code, invoice.number),
-      issuedAt: invoice.issuedAt,
+      ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,
     })),
     ...corrections.map((invoice): OrderInvoice => ({
       kind: "corrective",
-      number: formatInvoiceNumber(invoice.code, invoice.number),
-      issuedAt: invoice.issuedAt,
+      ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,
     })),
@@ -536,6 +550,7 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
       code: invoiceSeries.code,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
+      issuedAt: sales.issuedAt,
       ...customerColumns,
     })
     .from(sales)
@@ -558,13 +573,10 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
   const now = storedCounterparty(invoice)!;
   return {
     ...(was !== null && (sameCustomer(was, now) ? { correctedDetails: true } : { moved: true })),
-    invoice: { number: formatInvoiceNumber(invoice.code, invoice.number), customer: now.legalName },
+    invoice: { ...invoiceReference(invoice), customer: now.legalName },
     credit: {
-      number: formatInvoiceNumber(credit.code, credit.number),
-      replacement:
-        replacement === undefined
-          ? null
-          : formatInvoiceNumber(replacement.code, replacement.number),
+      ...invoiceReference(credit),
+      replacement: replacement === undefined ? null : invoiceReference(replacement),
     },
   };
 }

@@ -3741,6 +3741,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .canExport=${this.#sessionPermissions.includes("report.export")}
           .canExportPersonalData=${this.#sessionPermissions.includes("personal_data.export")}
+          .canInspectInvoices=${this.#canOpenScreen("invoices")}
           @admin-sign-in=${() => void this.#onLogout()}
         ></dashboard-orders-screen>`;
       case "access-roles":

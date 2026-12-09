@@ -336,7 +336,7 @@ describe("a receipt made a full invoice", () => {
     const party = await seatedWith(venue, "Small beer");
     const swap = await seedReissuedReceipt(venue, party.tabId, { refundBeer: true });
     const detail = await detailOf(party.tabId);
-    expect(detail.reissue).toEqual({
+    expect(detail.reissue).toMatchObject({
       invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
       credit: { number: swap.credit.number, replacement: null },
     });
@@ -364,11 +364,11 @@ describe("a receipt made a full invoice", () => {
         .from(sales)
         .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
         .where(eq(sales.id, id));
-      return row!.number;
+      return { saleId: id, number: row!.number };
     });
-    expect((await detailOf(party.tabId)).reissue).toEqual({
-      invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
-      credit: { number: swap.credit.number, replacement },
+    expect((await detailOf(party.tabId)).reissue).toMatchObject({
+      invoice: { ...swap.fullInvoice, customer: REISSUE_CUSTOMER.legalName },
+      credit: { ...swap.credit, replacement },
     });
   });
 });

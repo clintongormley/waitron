@@ -12,6 +12,8 @@ uses the Reports and date-filter frames approved 2 December and the invoice prev
 8 December at 14:02, “Build it as drawn (Recommended)”, recorded in the watcher's archived
 questions and desk `done/20261208-1234-h-a1844-invoice-preview.md`. The saved-address plan names
 its 1440 and 390 drawings and the newer r7b and r16 notice drawings.
+The watcher cleared this inline treatment on 10 December at 00:47, citing the owner’s 4 December
+link decision and the existing Set menus link style.
 
 **Pieces used.** Keep `order-detail-dialog.ts` and its `wt-dialog`, localized numbers, amounts and
 dates. Use an inline anchor with the shared text-colour token and the focus ring from `baseStyles`,
@@ -40,8 +42,9 @@ Design rule change: invoice numbers within Order details are inline links in the
    render an inline link per document. Move the existing dated preview path into
    `invoicePreviewAddress(from, to, saleId)` in `navigation.ts` and use it in both screens. Substitute
    links into the reissue translations as parts, following `menu-preview-changes.ts`. Render
-   customer names as text and leave invoice numbers as text when permission is absent. Customer search,
-   the Orders table and filing cases are separate follow-ups. Print and Download keep their paths.
+   customer names as text and leave invoice numbers as text when permission is absent. Customer
+   search and filing cases are separate follow-ups. The Orders table keeps one link per row
+   (A1844 D2.5). Print and Download keep their paths.
 3. Run the three server files from step 1, the Dashboard shell, Order details and Invoices preview
    checks, both typechecks and the unchanged menu, Till refresh and fiscal gates. In the demo use
    Enter and middle-click on an older invoice. Check its issue day and Back to the order. Inspect
