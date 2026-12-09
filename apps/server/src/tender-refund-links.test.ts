@@ -736,7 +736,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
     });
   });
 
-  describe("a saved approver who no longer holds Refund payments", () => {
+  describe("a saved approver who no longer holds Give cash refunds", () => {
     async function heldThenLost() {
       const approver = await personHolding(venue.db, ["sale.refund", "adjustment.approve"]);
       const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
@@ -766,7 +766,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
       const id = (first.json as { id: string }).id;
       await confineTo(venue.db, approver, ["adjustment.approve"]);
       const retry = await send(
-        venue.app,
+        laterDayApp(),
         venue.cookie.staff,
         "POST",
         `/api/tender-refunds/${id}/retry`,

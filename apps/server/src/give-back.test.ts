@@ -2913,7 +2913,7 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
     });
   });
 
-  it("does not stand in a cancel's approver who no longer holds Refund payments: the preview asks for it and the give-back is refused, writing nothing", async () => {
+  it("does not stand in, for an earlier day's cash, a cancel's approver who no longer holds Give cash refunds: the preview asks for it and the give-back is refused, writing nothing", async () => {
     const approver = await personHolding(venue.db, ["sale.refund", "adjustment.approve"]);
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "34.00" }]);
@@ -2926,8 +2926,9 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
     await confineTo(venue.db, approver, ["adjustment.approve"]);
     const paella = [lineOf(await read(saleId), "Paella").id];
     const request = ask("dishes", "18.50", { lineIds: paella, fromCancel: [cancelId] });
+    const later = nextDays();
     const previewed = await send(
-      venue.app,
+      later,
       venue.cookie,
       "POST",
       `/api/transactions/${saleId}/give-back/preview`,
@@ -2936,7 +2937,7 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
     expect(previewed.json).toMatchObject({ needs: ["sale.refund"] });
     const body = await giveBody(saleId, request);
     const before = effects();
-    const answer = await give(saleId, body, venue.cookie);
+    const answer = await give(saleId, body, venue.cookie, later);
     expectRefusedUnwritten(answer, "authorization.not_permitted", before);
     expect(answer.json).toEqual({
       code: "authorization.not_permitted",
