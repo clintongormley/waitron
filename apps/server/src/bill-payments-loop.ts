@@ -12,7 +12,6 @@ import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
-import { withSettledSlip, type SettledSlipPrinter } from "./payment-slip-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { GuestCountChoice } from "./receipt-guests.js";
 import "./errors.js";
@@ -55,7 +54,6 @@ export async function settleFromProviderRow(
   deps: BillPaymentsLoopDeps,
   billPaymentId: string,
   now: Date,
-  print: SettledSlipPrinter,
   guestCount?: GuestCountChoice,
 ): Promise<SettledFromRow> {
   await requireEconomicWrite(tx, deps.cfg, deps.admission);
@@ -66,7 +64,6 @@ export async function settleFromProviderRow(
   }
   const failed = async (): Promise<SettledFromRow> => {
     await failBillPayment(tx, deps, deps.cfg, billPaymentId, now, undefined);
-    await print(tx, billPaymentId);
     return { settled: "failed" };
   };
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
@@ -105,7 +102,6 @@ export async function settleFromProviderRow(
     provided.settledAt === null ? now : new Date(provided.settledAt),
     { guestCount, datedByLatestAcceptance: true },
   );
-  await print(tx, billPaymentId);
   return { settled: "received", invoice: done.invoice };
 }
 
@@ -141,16 +137,14 @@ export async function settlePendingBillPayments(
     if (deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true) break;
     const now = deps.clock.now().instant;
     try {
-      const { settled } = await withSettledSlip((print) =>
-        withIssuanceTransaction(
-          deps.db,
-          // The stop can arrive while this waits for the write lock.
-          (tx): Promise<SettledFromRow | { settled: "stopped" }> =>
-            stopSignal?.aborted === true
-              ? Promise.resolve({ settled: "stopped" })
-              : settleFromProviderRow(tx, deps, id, now, print),
-          deps.log,
-        ),
+      const { settled } = await withIssuanceTransaction(
+        deps.db,
+        // The stop can arrive while this waits for the write lock.
+        (tx): Promise<SettledFromRow | { settled: "stopped" }> =>
+          stopSignal?.aborted === true
+            ? Promise.resolve({ settled: "stopped" })
+            : settleFromProviderRow(tx, deps, id, now),
+        deps.log,
       );
       if (settled === "stopped") break;
       if (settled !== "left") pass[settled] += 1;

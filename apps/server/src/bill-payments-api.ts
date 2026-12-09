@@ -177,10 +177,6 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   if (guestCount !== undefined) request.guestCount = guestCount;
   const shownInvoice = parseShownInvoice(body.shownInvoice);
   if (shownInvoice !== undefined) request.shownInvoice = shownInvoice;
-  if (body.printCardSlip !== undefined) {
-    if (typeof body.printCardSlip !== "boolean") throw invalid("printCardSlip");
-    request.printCardSlip = body.printCardSlip;
-  }
   if (request.method === "card") {
     request.entry = oneOf(body.entry, ["manual", "reader"] as const, "entry");
   } else if (body.entry !== undefined) {
@@ -381,13 +377,12 @@ export function mountBillPaymentsApi(
           activeStop = stop;
           readerStops.set(stopKey, { sessionId, deviceId: device.deviceId, stop });
         },
-        settleCapturedReplay: async (tx, paymentId, now, print, guestCount) => {
+        settleCapturedReplay: async (tx, paymentId, now, guestCount) => {
           const settled = await settleFromProviderRow(
             tx,
             { ...fiscal, cfg: saleCfg },
             paymentId,
             now,
-            print,
             guestCount,
           );
           return settled.settled === "received" ? settled.invoice : null;

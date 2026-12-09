@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6d9dc8b3-4304-4ec2-bb2f-b8435b059aa8",
+  "id": "0c4e31a3-4726-4249-8712-54944eaad238",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9279,14 +9279,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "slip_wanted": {
-          "name": "slip_wanted",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "own_receipt": {
           "name": "own_receipt",

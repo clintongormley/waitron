@@ -1053,7 +1053,6 @@
   "src/pay-for-items.set-menus.test.ts": 8.6,
   "src/pay-for-items.test.ts": 4.2,
   "src/pay-owing-nothing.test.ts": 4.6,
-  "src/payment-slip-print.disk-full.test.ts": 3.6,
   "src/payment-slip-print.test.ts": 15.1,
   "src/payment-slip.test.ts": 1.5,
   "src/payments-api.clock-behind.test.ts": 3.1,

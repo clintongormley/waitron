@@ -1870,18 +1870,13 @@ a 4 MiB database it fails `ENOSPC` copying the database. Both times the box's da
 secrets are left as they were. It calls `openSmallDisk("restore", 32)`, and CI
 mounts a seventh 32 MiB tmpfs at `$RUNNER_TEMP/full-disk/restore` in the same step.
 
-`apps/server/src/payment-slip-full-disk.e2e.test.ts` keeps its suite's database on a small disk
-(it points `TMPDIR` there before `useVenueDb` makes it), fills the disk to 1 MiB free and makes the
-payment slip 8 MiB. A card payment the payment check settles, and one charged while the till
-waits, are recorded `received` with no slip queued; with the second attempt without the slip
-removed from `withSettledSlip` (`apps/server/src/payment-slip-print.ts`), the payment check's case
-stayed unrecorded with `storage.disk_full` and the till's answered `507
-sale.charged_not_recorded` with reason `disk_full` (2026-11-20, macOS HFS+ image). Its two Pay for items cases fill the disk to 0 bytes after emptying the change log: a large
+`apps/server/src/pay-for-items-full-disk.e2e.test.ts` keeps its suite's database on a small disk
+(it points `TMPDIR` there before `useVenueDb` makes it). Its two Pay for items cases fill the disk to 0 bytes after emptying the change log: a large
 bill's preview answers its figure and notes nothing; on a printed bill of 301 lines the preview
 answers its figure, noting nothing, or `storage.disk_full` (noted by the store when SQLite refuses with
 errcode 13, as on CI's tmpfs), and the payment is refused
-`storage.disk_full` and noted. It calls `openSmallDisk("payment-slip",
-32)`, and CI mounts an eighth 32 MiB tmpfs at `$RUNNER_TEMP/full-disk/payment-slip` in the same
+`storage.disk_full` and noted. It calls `openSmallDisk("pay-for-items",
+32)`, and CI mounts an eighth 32 MiB tmpfs at `$RUNNER_TEMP/full-disk/pay-for-items` in the same
 step.
 
 **A test that runs a backup through the supervisor or boot depends on the machine's free disk.**

@@ -347,34 +347,6 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     expect(declined).toHaveProperty("receivedAfterRow", 7);
   });
 
-  it("keeps the slip choice it was written with, through every change of state", async () => {
-    const unasked = await insertPayment();
-    const [row] = await inTx((tx) =>
-      tx.select().from(billPayments).where(eq(billPayments.id, unasked)),
-    );
-    expect(row).toHaveProperty("slipWanted", false);
-    const asked = await insertPayment({ slipWanted: true });
-    for (const change of [
-      "slip_wanted = 0",
-      "state = 'received', received_at = '2026-09-27T12:00:00.000Z', slip_wanted = 0",
-      "state = 'failed', failed_at = '2026-09-27T12:05:00.000Z', slip_wanted = 0",
-    ]) {
-      expect(
-        triggerRaised(
-          await captureError(() => updatePayment(asked, change)),
-          BILL_PAYMENT_CHANGE_REFUSAL,
-        ),
-      ).toBe(true);
-    }
-    await updatePayment(asked, "state = 'received', received_at = '2026-09-27T12:00:00.000Z'");
-    expect(
-      triggerRaised(
-        await captureError(() => updatePayment(asked, "state = 'declined', slip_wanted = 0")),
-        BILL_PAYMENT_CHANGE_REFUSAL,
-      ),
-    ).toBe(true);
-  });
-
   describe("bill_payments columns and checks", () => {
     it("refuses to rewrite the expected cash on a settled waiter float", async () => {
       const waiter = await seedPerson(suite.db, { displayName: "Settled waiter" });

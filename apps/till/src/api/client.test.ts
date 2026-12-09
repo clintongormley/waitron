@@ -1609,56 +1609,6 @@ describe("TillApi", () => {
     expect(retried.submissionId).not.toBe(unanswered.submissionId);
   });
 
-  it("never asks the box to print a card slip with a whole-bill payment on an open or placed bill, or a reader part payment", async () => {
-    const openBill = wholeBillReplies("open", "1.50");
-    await new TillApi("", openBill).recordSale(
-      [],
-      { method: "card", amount: "1.50" },
-      "wo1",
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { billId: "wo1", editorVersion: 1, draftId: null, draftRevision: null },
-      "eat_in",
-      null,
-    );
-    const placedBill = wholeBillReplies("placed", "1.50");
-    const api = new TillApi("", placedBill);
-    await api.collectOrder("wo1", { method: "cash", amount: "2.00" }, undefined, null, null);
-    await api.collectOrder("wo1", { method: "card", amount: "1.50" }, undefined, null, null);
-    await api.pay({
-      dining: "eat_in",
-      expectedEdit: null,
-      id: "wo1",
-      lines: [],
-      shownInvoice: null,
-    });
-    const partPayment = vi.fn().mockResolvedValue(jsonResponse({ outcome: "received" }));
-    await new TillApi("", partPayment).takeBillPayment("wo1", {
-      expectedEdit: null,
-      kind: "contribution",
-      amount: "1.00",
-      method: "card",
-      entry: "reader",
-      readerId: "reader-1",
-      submissionId: "sub-1",
-      applied: "1.00",
-      tip: "0.00",
-      shownInvoice: null,
-    });
-
-    const bodies = [openBill, placedBill, partPayment].flatMap(postedBodies);
-    expect(bodies.map((body) => [body.method, body.entry])).toEqual([
-      ["card", "manual"],
-      ["cash", undefined],
-      ["card", "manual"],
-      ["card", "reader"],
-      ["card", "reader"],
-    ]);
-    expect(bodies.filter((body) => "printCardSlip" in body)).toEqual([]);
-  });
-
   it("sends the source when collecting with Other card machine", async () => {
     const fetchStub = wholeBillReplies("placed", "1.50");
     await new TillApi("", fetchStub).collectOrder(

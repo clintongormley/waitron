@@ -49,8 +49,6 @@ export type TenderBlock =
 export interface TillSaleResult extends ReceiptPresentation, ReceiptIssuerFacts {
   /** `venueAddressLine` of the venue read for `venueAddress`. */
   venueAddressLine: string;
-  /** The payer asked for a payment slip and none could be queued. */
-  slipPrintFailed?: true;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment: boolean;
   /** The letterhead the sale's documents carry, with the department it names; absent when it

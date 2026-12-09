@@ -31,7 +31,6 @@ import {
 } from "@waitron/identity";
 import { codeOf } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
-import { withSettledSlip, type SettledSlipPrinter } from "./payment-slip-print.js";
 import { inPinTurn, withPinCheckAhead } from "./pin-check-ahead.js";
 import { type PaymentsApiDeps, PAYMENTS_MANAGE } from "./payments-api-deps.js";
 import { mountPaymentsReaderAdoptionRoutes } from "./payments-reader-adoption-routes.js";
@@ -128,20 +127,18 @@ export function mountPaymentsApi(app: Hono, deps: PaymentsApiDeps, log: Logger):
   const pinGated = async <T>(
     sessionId: string,
     pin: unknown,
-    fn: (tx: Transaction, personId: string, print: SettledSlipPrinter) => Promise<T>,
+    fn: (tx: Transaction, personId: string) => Promise<T>,
     permission: Permission = PAYMENTS_MANAGE,
   ): Promise<T> => {
     const credential = await managerPinToCheck(sessionId, pin, permission);
     const transaction = (checked: SecretCheck | undefined) =>
-      withSettledSlip((print) =>
-        gated(
-          sessionId,
-          async (tx, personId) => {
-            await verifyThrottledCredential(tx, personId, pin, attempts, checked);
-            return fn(tx, personId, print);
-          },
-          permission,
-        ),
+      gated(
+        sessionId,
+        async (tx, personId) => {
+          await verifyThrottledCredential(tx, personId, pin, attempts, checked);
+          return fn(tx, personId);
+        },
+        permission,
       );
     if (typeof credential.pin !== "string") {
       // Count malformed attempts after the earlier PIN checks have settled, without deriving a key.

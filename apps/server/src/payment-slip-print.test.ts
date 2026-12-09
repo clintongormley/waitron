@@ -2,7 +2,7 @@ import { billShare } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeEach, describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billPayments,
   devices,
@@ -22,23 +22,20 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { readBillEditState } from "./bill-editing.js";
-import { enqueueRequestedPaymentSlip } from "./payment-slip-print.js";
-import { AppError, decimal } from "@waitron/shared";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { decimal } from "@waitron/shared";
 import type { DiskFullState } from "./disk-full-state.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { cardReaders } from "@waitron/payments";
-import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { validateCapabilities } from "@waitron/layouts";
 import {
   claimPrintJobs,
-  createPrinter,
   MAX_DELIVERY_ATTEMPTS,
   reportPrintJob,
   resendPrintJob,
 } from "@waitron/printing";
 import {
   fiscalRecordCount,
-  paymentRows,
   provisionBillVenue,
   seatedWith,
   send,
@@ -53,7 +50,6 @@ import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import {
   layOutSaleReceipt,
-  printerLookup,
   refreshWaitingOriginals,
   type LayOutSaleReceipt,
 } from "./receipt-print.js";
@@ -94,6 +90,21 @@ const readerContribution = {
   tip: "0.00",
 } as const;
 
+/** Presses Print payment slip for one payment, as the till's confirmation does. */
+function printPaymentSlip(orderId: string, paymentId: string) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${orderId}/payment-slip`, {
+    paymentId,
+  });
+}
+
+async function printedPaymentSlip(orderId: string, paid: { json: unknown }) {
+  const printed = await printPaymentSlip(
+    orderId,
+    (paid.json as { payment: { id: string } }).payment.id,
+  );
+  expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+}
+
 it("a bill payment's slip shows no amount owed", async () => {
   const billId = await tabWith(venue, "Red wine bottle");
   const before = (await venue.db.select().from(printJobs)).length;
@@ -105,10 +116,10 @@ it("a bill payment's slip shows no amount owed", async () => {
     {
       submissionId: randomUUID(),
       ...readerContribution,
-      printCardSlip: true,
     },
   );
   expect(paid.status).toBe(200);
+  await printedPaymentSlip(billId, paid);
   const jobs = (await venue.db.select().from(printJobs)).slice(before);
   expect(jobs).toHaveLength(1);
   const text = decodeTicket(jobs[0]!.payload);
@@ -126,88 +137,33 @@ it("prints the payment instant on the next date in the venue's time zone", async
   const billId = await tabWith(venue, "Red wine bottle");
 
   const before = await venue.db.select().from(printJobs);
-  await withTransaction(venue.db, (tx) =>
-    enqueueRequestedPaymentSlip(
-      tx,
-      venue.cfg,
-      billId,
-      true,
-      {
-        method: "cash",
-        charged: 1000,
-        tip: 0,
-        tendered: 1000,
-        paidAt: "2026-09-12T23:30:00.000Z",
-        reference: null,
-        machine: null,
-      },
-      printerLookup(tx, venue.cfg.origin),
-    ),
-  );
-  const jobs = await venue.db.select().from(printJobs);
-  expect(jobs).toHaveLength(before.length + 1);
-  expect(decodeTicket(jobs.at(-1)!.payload)).toContain("13 sept 2026, 01:30");
-});
-
-it("prints a requested slip only for the fresh confirmed reader capture", async () => {
-  const billId = await tabWith(venue, "Red wine bottle");
-  const body = {
-    submissionId: randomUUID(),
-    ...readerContribution,
-    printCardSlip: true,
-  };
-  const before = await venue.db.select().from(printJobs);
   const paid = await send(
-    venue.app,
+    venue.appAt(clockAtIso("2026-09-12T23:30:00.000Z")),
     venue.cookie,
     "POST",
     `/api/working-orders/${billId}/payments`,
-    body,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "10.00",
+      method: "cash",
+      tendered: "10.00",
+      applied: "10.00",
+      tip: "0.00",
+    },
   );
-  expect(paid.status).toBe(200);
-  const jobs = await venue.db.select().from(printJobs);
-  expect(jobs).toHaveLength(before.length + 1);
-  expect(decodeTicket(jobs.at(-1)!.payload)).not.toContain("20,00");
-  expect(decodeTicket(jobs.at(-1)!.payload)).not.toContain(receiptLabelsFor("es-ES").duplicate);
-  expect(opensDrawer(jobs.at(-1)!.payload)).toBe(false);
-  const replay = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    { ...body, printCardSlip: false },
-  );
-  expect(replay.status).toBe(200);
-  expect(await venue.db.select().from(printJobs)).toHaveLength(jobs.length);
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  await printedPaymentSlip(billId, paid);
+  const slips = (await venue.db.select().from(printJobs))
+    .slice(before.length)
+    .map((job) => decodeTicket(job.payload))
+    .filter((text) => text.includes(receiptLabelsFor("es-ES").paymentHeading));
+  expect(slips).toHaveLength(1);
+  expect(slips[0]).toContain("13 sept 2026, 01:30");
 });
-
-it.each([null, "true", 1])(
-  "refuses non-boolean slip choice %j before charging",
-  async (printCardSlip) => {
-    const billId = await tabWith(venue, "Red wine bottle");
-    const calls = venue.card.collectCalls.length;
-    const paid = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        ...readerContribution,
-        printCardSlip,
-      },
-    );
-    expect(paid.status).toBe(400);
-    expect(paid.json).toMatchObject({
-      code: "management.request_invalid",
-      params: { field: "printCardSlip" },
-    });
-    expect(venue.card.collectCalls).toHaveLength(calls);
-  },
-);
 
 it.each(["whole", "short", "presented", "issued"])(
-  "prints the %s card slip on capture and prints nothing on retry",
+  "prints the %s card slip when Print payment slip is pressed, and nothing on a retried payment",
   async (kind) => {
     const id = await tabWith(venue, "Red wine bottle");
     if (kind === "issued")
@@ -238,11 +194,11 @@ it.each(["whole", "short", "presented", "issued"])(
       submissionId: randomUUID(),
       amount: "30.00",
       applied: "30.00",
-      printCardSlip: true,
     };
     const paid = await send(venue.app, venue.cookie, "POST", path, body);
     expect(paid.status).toBe(200);
     expect(paid.json).toMatchObject({ outcome: "received" });
+    await printedPaymentSlip(id, paid);
     if (kind === "short") {
       expect(paid.json).toMatchObject({
         payment: { state: "received", applied: "10.00" },
@@ -266,139 +222,23 @@ it.each(["whole", "short", "presented", "issued"])(
   },
 );
 
-it.each(["before", "during"])(
-  "keeps money received and warns when the selected slip printer disappears %s collect",
-  async (when) => {
-    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
-    onTestFinished(async () => {
-      await withTransaction(venue.db, (tx) =>
-        tx
-          .update(devices)
-          .set({ paymentSlipPrinterId: device!.paymentSlipPrinterId })
-          .where(eq(devices.id, venue.deviceId)),
-      );
-    });
-    if (when === "before")
-      await withTransaction(venue.db, (tx) =>
-        tx
-          .update(devices)
-          .set({ paymentSlipPrinterId: null })
-          .where(eq(devices.id, venue.deviceId)),
-      );
-    const billId = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    const calls = venue.card.collectCalls.length;
-    const release = venue.card.holdNextCollect();
-    const paid = send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      printCardSlip: true,
-    });
-    try {
-      await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(calls + 1));
-      await withTransaction(venue.db, (tx) =>
-        tx
-          .update(devices)
-          .set({ paymentSlipPrinterId: null })
-          .where(eq(devices.id, venue.deviceId)),
-      );
-    } finally {
-      release();
-    }
-    const answer = await paid;
-    expect(answer.status).toBe(200);
-    expect(answer.json).toMatchObject({
-      outcome: "received",
-      slipPrintFailed: true,
-      balance: { received: "10.00" },
-    });
-    expect(await venue.db.select().from(printJobs)).toHaveLength(before);
-  },
-);
-
-it("prints no slip, and says so, when the device's slip printer is changed during collect", async () => {
-  const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
-  onTestFinished(async () => {
-    await withTransaction(venue.db, (tx) =>
-      tx
-        .update(devices)
-        .set({ paymentSlipPrinterId: device!.paymentSlipPrinterId })
-        .where(eq(devices.id, venue.deviceId)),
-    );
-  });
-  const log = vi.fn();
-  const billId = await tabWith(venue, "Red wine bottle");
-  const before = (await venue.db.select().from(printJobs)).length;
-  const calls = venue.card.collectCalls.length;
-  const release = venue.card.holdNextCollect();
-  const paid = send(
-    venue.appWith({ log }),
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    { submissionId: randomUUID(), ...readerContribution, printCardSlip: true },
-  );
-  try {
-    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(calls + 1));
-    await withTransaction(venue.db, async (tx) => {
-      const other = await createPrinter(tx, {
-        name: "Other slips",
-        transport: "cloud_poll",
-        pollId: `poll-${randomUUID()}`,
-      });
-      await tx
-        .update(devices)
-        .set({ paymentSlipPrinterId: other.id })
-        .where(eq(devices.id, venue.deviceId));
-    });
-  } finally {
-    release();
-  }
-  const answer = await paid;
-  expect(answer.json).toMatchObject({ outcome: "received", slipPrintFailed: true });
-  expect(log).toHaveBeenCalledWith("warn", "payment.slip_print_failed", {
-    workingOrderId: billId,
-    reason: "printer_changed",
-  });
-  expect(await venue.db.select().from(printJobs)).toHaveLength(before);
-});
-
-it("keeps the order language chosen before the reader answers", async () => {
-  const billId = await tabWith(venue, "Red wine bottle");
-  const before = (await venue.db.select().from(printJobs)).length;
-  const calls = venue.card.collectCalls.length;
-  const release = venue.card.holdNextCollect();
-  const paid = send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
-    submissionId: randomUUID(),
-    ...readerContribution,
-    printCardSlip: true,
-  });
-  try {
-    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(calls + 1));
-    await withTransaction(venue.db, (tx) =>
-      tx.update(workingOrders).set({ receiptLocale: "en-GB" }).where(eq(workingOrders.id, billId)),
-    );
-  } finally {
-    release();
-  }
-  expect((await paid).status).toBe(200);
-  const jobs = await venue.db.select().from(printJobs);
-  expect(jobs).toHaveLength(before + 1);
-  expect(decodeTicket(jobs.at(-1)!.payload)).toContain(receiptLabelsFor("es-ES").paymentHeading);
-  expect(decodeTicket(jobs.at(-1)!.payload)).not.toContain(
-    receiptLabelsFor("en-GB").paymentHeading,
-  );
-});
-
 const readerPayments = [
   [
     "a reader bill payment",
-    (id: string) =>
-      send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-        submissionId: randomUUID(),
-        ...readerContribution,
-        printCardSlip: true,
-      }),
+    async (id: string) => {
+      const paid = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${id}/payments`,
+        {
+          submissionId: randomUUID(),
+          ...readerContribution,
+        },
+      );
+      if (paid.status === 200) await printedPaymentSlip(id, paid);
+      return paid;
+    },
   ],
 ] as const;
 
@@ -470,118 +310,6 @@ async function readerPaymentOn(
   return (paid.json as { payment: { id: string } }).payment.id;
 }
 
-it.each(["cash", "manual"])("accepts a slip field on %s payments", async (method) => {
-  const id = await tabWith(venue, "Red wine bottle");
-  const pay = (printCardSlip: unknown) =>
-    send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount: "10.00",
-      method: method === "cash" ? "cash" : "card",
-      ...(method === "cash" ? { tendered: "10.00" } : { entry: "manual" }),
-      applied: "10.00",
-      tip: "0.00",
-      printCardSlip,
-    });
-  const heading = receiptLabelsFor("es-ES").paymentHeading;
-  const slips = async () =>
-    (await venue.db.select().from(printJobs)).filter((job) =>
-      decodeTicket(job.payload).includes(heading),
-    ).length;
-  const before = await slips();
-  expect((await pay(false)).status).toBe(200);
-  expect(await slips()).toBe(before);
-  const malformed = await pay("yes");
-  expect(malformed.status).toBe(400);
-  expect(malformed.json).toMatchObject({
-    code: "management.request_invalid",
-    params: { field: "printCardSlip" },
-  });
-});
-
-it("does not print an unrequested or unanswered attempt, and prints a declined one as not taken", async () => {
-  for (const outcome of ["off", "decline", "timeout"] as const) {
-    const id = await tabWith(venue, "Red wine bottle");
-    if (outcome === "decline") venue.card.failNextCollect();
-    if (outcome === "timeout") venue.card.stallNextCollect();
-    const before = (await venue.db.select().from(printJobs)).length;
-    const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      ...(outcome === "off" ? {} : { printCardSlip: true }),
-    });
-    expect(paid.status).toBe(200);
-    expect(paid.json).toMatchObject({
-      outcome: outcome === "off" ? "received" : outcome === "decline" ? "declined" : "timeout",
-    });
-    const jobs = (await venue.db.select().from(printJobs)).slice(before);
-    expect(jobs).toHaveLength(outcome === "decline" ? 1 : 0);
-    if (outcome === "decline")
-      expect(decodeTicket(jobs[0]!.payload)).toContain(
-        receiptLabelsFor("es-ES").paymentNotTakenHeading,
-      );
-  }
-});
-
-it("recovers received money after an unclear answer and prints the asked-for slip once", async () => {
-  const id = await tabWith(venue, "Red wine bottle");
-  const before = (await venue.db.select().from(printJobs)).length;
-  venue.card.crashNextCollect("captured");
-  const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-    submissionId: randomUUID(),
-    ...readerContribution,
-    printCardSlip: true,
-  });
-  expect(paid.status).toBe(500);
-  for (let pass = 0; pass < 2; pass++) {
-    await settlePendingBillPayments({
-      admission: testTradingAdmission(),
-      db: venue.db,
-      backend: venue.backend,
-      clock: venue.clock,
-      cfg: venue.cfg,
-    });
-    expect(await venue.db.select().from(printJobs)).toHaveLength(before + 1);
-  }
-  const balance = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}/payments`);
-  expect(balance.json).toMatchObject({ received: "10.00" });
-});
-
-it("keeps a received payment when enqueueing its requested slip fails", async () => {
-  const log = vi.fn();
-  const id = await tabWith(venue, "Red wine bottle");
-  const before = (await venue.db.select().from(printJobs)).length;
-  venue.db.run(
-    sql`create temp trigger refuse_slip before insert on print_jobs begin select raise(abort, 'printer refused'); end`,
-  );
-  try {
-    const answer = await send(
-      venue.appWith({ log }),
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${id}/payments`,
-      {
-        submissionId: randomUUID(),
-        ...readerContribution,
-        printCardSlip: true,
-      },
-    );
-    expect(answer.status).toBe(200);
-    expect(log).toHaveBeenCalledWith("warn", "payment.slip_print_failed", {
-      workingOrderId: id,
-      reason: "enqueue_failed",
-    });
-    expect(answer.json).toMatchObject({
-      outcome: "received",
-      slipPrintFailed: true,
-      balance: { received: "10.00" },
-    });
-    expect(await venue.db.select().from(printJobs)).toHaveLength(before);
-  } finally {
-    venue.db.run(sql`drop trigger refuse_slip`);
-  }
-});
-
 it("uses the explicitly selected reader's own-slip setting", async () => {
   const readers = await venue.db.select().from(cardReaders);
   const [holder] = await venue.db
@@ -613,22 +341,25 @@ it("uses the explicitly selected reader's own-slip setting", async () => {
     submissionId: randomUUID(),
     ...readerContribution,
     readerId: readers[1]!.id,
-    printCardSlip: true,
   });
   expect(paid.status).toBe(200);
   expect(venue.card.collectCalls.at(-1)).toHaveProperty("readerId", readers[1]!.id);
+  await printedPaymentSlip(id, paid);
   expect(await venue.db.select().from(printJobs)).toHaveLength(before + 1);
   const other = await tabWith(venue, "Red wine bottle");
-  expect(
-    (
-      await send(venue.app, venue.cookie, "POST", `/api/working-orders/${other}/payments`, {
-        submissionId: randomUUID(),
-        ...readerContribution,
-        readerId: readers[0]!.id,
-        printCardSlip: true,
-      })
-    ).status,
-  ).toBe(200);
+  const otherPaid = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${other}/payments`,
+    {
+      submissionId: randomUUID(),
+      ...readerContribution,
+      readerId: readers[0]!.id,
+    },
+  );
+  expect(otherPaid.status).toBe(200);
+  await printedPaymentSlip(other, otherPaid);
   expect(await venue.db.select().from(printJobs)).toHaveLength(before + 1);
 });
 
@@ -654,13 +385,12 @@ it.each([true, false])(
       amount: "30.00",
       applied: "30.00",
       readerId: reader!.id,
-      printCardSlip: true,
     });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(paid.json).toMatchObject({ outcome: "received" });
-    expect(paid.json).not.toHaveProperty("slipPrintFailed");
     expect(venue.card.collectCalls.at(-1)).toHaveProperty("readerId", reader!.id);
+    await printedPaymentSlip(id, paid);
     const slips = (await venue.db.select().from(printJobs))
       .slice(before)
       .filter((job) =>
@@ -672,77 +402,8 @@ it.each([true, false])(
   },
 );
 
-it("rolls back the card payment when preparing its optional slip fails", async () => {
-  const id = await tabWith(venue, "Red wine bottle");
-  const calls = venue.card.collectCalls.length;
-  venue.db.run(sql`create temp table printers (broken text)`);
-  try {
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${id}/payments`,
-      {
-        submissionId: randomUUID(),
-        ...readerContribution,
-        printCardSlip: true,
-      },
-    );
-    expect(answer.status).toBe(500);
-    expect(venue.card.collectCalls).toHaveLength(calls);
-    expect(await paymentRows(venue, id)).toEqual([]);
-  } finally {
-    venue.db.run(sql`drop table temp.printers`);
-  }
-});
-
-it("ignores a forged slip request without the print capability", async () => {
-  const profiles = await venue.db.select().from(deviceProfiles);
-  onTestFinished(() =>
-    withTransaction(venue.db, async (tx) => {
-      for (const profile of profiles)
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: profile.capabilities })
-          .where(eq(deviceProfiles.id, profile.id));
-    }),
-  );
-  await withTransaction(venue.db, async (tx) => {
-    for (const profile of profiles)
-      await tx
-        .update(deviceProfiles)
-        .set({
-          capabilities: validateCapabilities(profile.capabilities).filter(
-            (capability) => capability !== "print-receipt",
-          ),
-        })
-        .where(eq(deviceProfiles.id, profile.id));
-  });
-  const id = await tabWith(venue, "Red wine bottle");
-  const before = (await venue.db.select().from(printJobs)).length;
-  const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-    submissionId: randomUUID(),
-    ...readerContribution,
-    printCardSlip: true,
-  });
-  expect(paid.status).toBe(200);
-  expect(paid.json).toMatchObject({ outcome: "received" });
-  expect(await venue.db.select().from(printJobs)).toHaveLength(before);
-});
-
 describe("a payment after the ticket was issued", () => {
   const labels = receiptLabelsFor("es-ES");
-
-  it("makes every caller of enqueueRequestedPaymentSlip state the cash handed over, null for a card", () => {
-    type Payment = Parameters<typeof enqueueRequestedPaymentSlip>[4];
-    expectTypeOf<Payment["tendered"]>().toEqualTypeOf<number | null>();
-  });
-
-  it("makes every caller say the operation number and machine, null when none was typed", () => {
-    type Payment = Parameters<typeof enqueueRequestedPaymentSlip>[4];
-    expectTypeOf<Payment["reference"]>().toEqualTypeOf<string | null>();
-    expectTypeOf<Payment["machine"]>().toEqualTypeOf<string | null>();
-  });
 
   /**
    * A bill whose ticket was issued and its original printed through Print the bill; a full invoice
@@ -916,31 +577,6 @@ describe("a payment after the ticket was issued", () => {
     });
   }
 
-  /** The cash drawer opened, and the sale's receipt prints: the slip's refusal undid nothing else. */
-  async function expectDrawerAndReceipt(before: number, orderId: string) {
-    const since = (
-      await venue.db
-        .select()
-        .from(printJobs)
-        .orderBy(sql`${printJobs}.rowid`)
-    ).slice(before);
-    expect(since.map((job) => job.kind)).toEqual(["drawer"]);
-    const printed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/sales/${orderId}/receipt`,
-      {},
-    );
-    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
-    const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
-    const receipts = await venue.db
-      .select()
-      .from(printJobs)
-      .where(and(eq(printJobs.saleId, sale!.id), eq(printJobs.kind, "document")));
-    expect(receipts).toHaveLength(1);
-  }
-
   it.each([
     ["cash", "Efectivo"],
     ["hand-keyed card", "Tarjeta"],
@@ -951,10 +587,11 @@ describe("a payment after the ticket was issued", () => {
       const open = await tabWith(venue, "Red wine bottle");
       const before = await jobCount();
 
-      const asked = await billPayment(open, { ...pay("5.00"), printCardSlip: true });
+      const asked = await billPayment(open, pay("5.00"));
 
       expect(asked.status, JSON.stringify(asked.json)).toBe(200);
-      expect(asked.json).not.toHaveProperty("slipPrintFailed");
+      expect(await slipsSince(before)).toHaveLength(0);
+      await printedPaymentSlip(open, asked);
       const beforeTicket = await slipsSince(before);
       expect(beforeTicket).toHaveLength(1);
       expectPaymentSlip(beforeTicket[0]!, "5,00", "A/");
@@ -978,9 +615,11 @@ describe("a payment after the ticket was issued", () => {
       const bill = await billPrintedByPrintTheBill();
       const afterPrint = await jobCount();
 
-      const later = await billPayment(bill.id, { ...pay("5.00"), printCardSlip: true });
+      const later = await billPayment(bill.id, pay("5.00"));
 
       expect(later.status, JSON.stringify(later.json)).toBe(200);
+      expect(await slipsSince(afterPrint)).toHaveLength(0);
+      await printedPaymentSlip(bill.id, later);
       const afterTicket = await slipsSince(afterPrint);
       expect(afterTicket).toHaveLength(1);
       expectPaymentSlip(afterTicket[0]!, "5,00", bill.invoiceNumber);
@@ -1093,21 +732,15 @@ describe("a payment after the ticket was issued", () => {
       lines: [row(labels.paymentAmount, "2,00")],
     },
   ];
-  const askedSlip = { whenPaying: "as it is paid", afterwards: "from its confirmation" } as const;
+  it.each(amountCases)(
+    "a slip asked for from its confirmation prints the amounts of $name",
+    async ({ body, lines }) => {
+      const id = await tabWith(venue, "Red wine bottle");
+      const before = await jobCount();
 
-  it.each(
-    amountCases.flatMap((entry) => Object.values(askedSlip).map((asked) => ({ ...entry, asked }))),
-  )("a slip asked for $asked prints the amounts of $name", async ({ body, lines, asked }) => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = await jobCount();
-
-    const paid = await billPayment(id, {
-      ...body,
-      ...(asked === askedSlip.whenPaying ? { printCardSlip: true } : {}),
-    });
-    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect(paid.json).toMatchObject({ outcome: "received" });
-    if (asked === askedSlip.afterwards) {
+      const paid = await billPayment(id, body);
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      expect(paid.json).toMatchObject({ outcome: "received" });
       const [payment] = await venue.db
         .select({ id: billPayments.id })
         .from(billPayments)
@@ -1120,58 +753,42 @@ describe("a payment after the ticket was issued", () => {
         { paymentId: payment!.id },
       );
       expect(printed.status, JSON.stringify(printed.json)).toBe(200);
-    }
-
-    const slips = await slipsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(amountLines(slips[0]!)).toEqual(lines);
-  });
-
-  it.each(Object.values(askedSlip))(
-    "a slip asked for %s prints the change of the cash that pays a bill's balance",
-    async (asked) => {
-      const bill = await billPrintedByPrintTheBill();
-      expect((await billPayment(bill.id, cash("28.00"))).status).toBe(200);
-      const before = await jobCount();
-
-      const paid = await billPayment(bill.id, {
-        ...cash("2.00"),
-        tendered: "3.00",
-        ...(asked === askedSlip.whenPaying ? { printCardSlip: true } : {}),
-      });
-      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-      if (asked === askedSlip.afterwards) {
-        const payments = await venue.db
-          .select({ id: billPayments.id, tendered: billPayments.tendered })
-          .from(billPayments)
-          .where(eq(billPayments.workingOrderId, bill.id));
-        const last = payments.find(({ tendered }) => tendered === 300)!;
-        const printed = await send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          `/api/working-orders/${bill.id}/payment-slip`,
-          { paymentId: last.id },
-        );
-        expect(printed.status, JSON.stringify(printed.json)).toBe(200);
-      }
 
       const slips = await slipsSince(before);
       expect(slips).toHaveLength(1);
-      expect(amountLines(slips[0]!)).toEqual([
-        row(labels.paymentAmount, "2,00"),
-        row(labels.cashTendered, "3,00"),
-        row(labels.change, "1,00"),
-      ]);
+      expect(amountLines(slips[0]!)).toEqual(lines);
     },
   );
+
+  it("a slip asked for from its confirmation prints the change of the cash that pays a bill's balance", async () => {
+    const bill = await billPrintedByPrintTheBill();
+    expect((await billPayment(bill.id, cash("28.00"))).status).toBe(200);
+    const before = await jobCount();
+
+    const paid = await billPayment(bill.id, {
+      ...cash("2.00"),
+      tendered: "3.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    await printedPaymentSlip(bill.id, paid);
+
+    const slips = await slipsSince(before);
+    expect(slips).toHaveLength(1);
+    expect(amountLines(slips[0]!)).toEqual([
+      row(labels.paymentAmount, "2,00"),
+      row(labels.cashTendered, "3,00"),
+      row(labels.change, "1,00"),
+    ]);
+  });
 
   it("a counter cash sale's slip prints the cash handed over and the change", async () => {
     const before = await jobCount();
 
-    const sold = await counterSale({ tendered: "50.00", printCardSlip: true });
+    const workingOrderId = randomUUID();
+    const sold = await counterSale({ tendered: "50.00" }, workingOrderId);
 
     expect(sold.status, JSON.stringify(sold.json)).toBe(200);
+    await printedPaymentSlip(workingOrderId, sold);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expect(amountLines(slips[0]!)).toEqual([
@@ -1264,15 +881,16 @@ describe("a payment after the ticket was issued", () => {
   });
 
   it.each([true, false])(
-    "does not queue a second reader slip when the reader makes its own (%s) or a slip was already requested",
+    "prints one reader slip when Print payment slip is pressed twice, none if the reader prints its own (own slip: %s)",
     async (ownSlip) => {
       await withTransaction(venue.db, (tx) =>
         tx.update(cardReaders).set({ printsOwnSlipAutomatically: ownSlip }),
       );
       const id = await tabWith(venue, "Red wine bottle");
       const before = await jobCount();
-      const paid = await billPayment(id, { ...readerContribution, printCardSlip: !ownSlip });
+      const paid = await billPayment(id, readerContribution);
       expect(paid.status).toBe(200);
+      await printedPaymentSlip(id, paid);
       expect(await slipsSince(before)).toHaveLength(ownSlip ? 0 : 1);
       const [payment] = await venue.db
         .select({ id: billPayments.id })
@@ -1324,10 +942,12 @@ describe("a payment after the ticket was issued", () => {
   it("a counter cash sale prints a slip only when asked", async () => {
     const before = await jobCount();
 
-    const asked = await counterSale({ printCardSlip: true });
+    const workingOrderId = randomUUID();
+    const asked = await counterSale({}, workingOrderId);
 
     expect(asked.status, JSON.stringify(asked.json)).toBe(200);
-    expect(asked.json).not.toHaveProperty("slipPrintFailed");
+    expect(await slipsSince(before)).toHaveLength(0);
+    await printedPaymentSlip(workingOrderId, asked);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expect(asked.json.invoice).toMatchObject({ invoiceNumber: expect.any(String) });
@@ -1336,25 +956,16 @@ describe("a payment after the ticket was issued", () => {
     expect(methodLine(slips[0]!, labels.cash)).toBe(true);
     expect((await counterSale({})).status).toBe(200);
     expect(await slipsSince(before)).toHaveLength(1);
-    const malformed = await counterSale({ printCardSlip: "yes" });
-    expect(malformed.status).toBe(400);
-    expect(malformed.json).toMatchObject({
-      code: "management.request_invalid",
-      params: { field: "printCardSlip" },
-    });
   });
 
   it("a hand-keyed card counter sale prints one slip naming the card when asked", async () => {
     const before = await jobCount();
 
-    const asked = await counterSale({
-      method: "card",
-      entry: "manual",
-      printCardSlip: true,
-    });
+    const workingOrderId = randomUUID();
+    const asked = await counterSale({ method: "card", entry: "manual" }, workingOrderId);
 
     expect(asked.status, JSON.stringify(asked.json)).toBe(200);
-    expect(asked.json).not.toHaveProperty("slipPrintFailed");
+    await printedPaymentSlip(workingOrderId, asked);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expect(asked.json.invoice).toMatchObject({ invoiceNumber: expect.any(String) });
@@ -1367,16 +978,20 @@ describe("a payment after the ticket was issued", () => {
   it("another card machine's counter sale slip names the machine and the operation number typed", async () => {
     const before = await jobCount();
 
-    const asked = await counterSale({
-      method: "card",
-      entry: "manual",
-      externalProvider: "other",
-      externalRef: "OP-77",
-      externalMachine: "SumUp Solo",
-      printCardSlip: true,
-    });
+    const workingOrderId = randomUUID();
+    const asked = await counterSale(
+      {
+        method: "card",
+        entry: "manual",
+        externalProvider: "other",
+        externalRef: "OP-77",
+        externalMachine: "SumUp Solo",
+      },
+      workingOrderId,
+    );
 
     expect(asked.status, JSON.stringify(asked.json)).toBe(200);
+    await printedPaymentSlip(workingOrderId, asked);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expect(methodLine(slips[0]!, `${labels.card} · SumUp Solo`)).toBe(true);
@@ -1393,80 +1008,22 @@ describe("a payment after the ticket was issued", () => {
     expect(await slipsSince(before)).toHaveLength(0);
   });
 
-  it("a payment that settles the bill keeps its sale when its asked-for slip cannot be queued", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    refuseSlips();
-    const before = await jobCount();
-
-    const paid = await billPayment(id, { ...cash("30.00"), printCardSlip: true });
-
-    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect(paid.json).toMatchObject({ outcome: "received", slipPrintFailed: true });
-    expect(fiscalRecordCount(venue, id)).toBe(1);
-    const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
-    expect(sale).toBeDefined();
-    await expectDrawerAndReceipt(before, id);
-    expect(await slipsSince(before)).toHaveLength(0);
-  });
-
-  it("a counter cash sale keeps its sale when its asked-for slip cannot be queued", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    refuseSlips();
-    const before = await jobCount();
-    const workingOrderId = randomUUID();
-
-    const sold = await counterSale({ printCardSlip: true }, workingOrderId);
-
-    expect(sold.status, JSON.stringify(sold.json)).toBe(200);
-    expect(sold.json).toMatchObject({ slipPrintFailed: true });
-    expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
-    const [sale] = await venue.db
-      .select()
-      .from(sales)
-      .where(eq(sales.workingOrderId, workingOrderId));
-    expect(sale).toBeDefined();
-    await expectDrawerAndReceipt(before, workingOrderId);
-    expect(await slipsSince(before)).toHaveLength(0);
-  });
-
-  it("a replayed payment or counter sale prints no second slip", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = await jobCount();
-    const body = { submissionId: randomUUID(), ...cash("5.00"), printCardSlip: true };
-
-    const first = await billPayment(id, body);
-    const again = await billPayment(id, body);
-
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(again.json).toEqual(first.json);
-    expect(await slipsSince(before)).toHaveLength(1);
-
-    const workingOrderId = randomUUID();
-    const sold = await counterSale({ printCardSlip: true }, workingOrderId);
-    const resold = await counterSale({ printCardSlip: true }, workingOrderId);
-
-    expect(sold.status, JSON.stringify(sold.json)).toBe(200);
-    expect(resold.status, JSON.stringify(resold.json)).toBe(200);
-    expect(resold.json.invoice).toEqual(sold.json.invoice);
-    expect(await slipsSince(before)).toHaveLength(2);
-  });
-
   it("a cash payment of an issued ticket prints a payment slip when asked", async () => {
     const bill = await billPrintedByPrintTheBill();
     const before = await jobCount();
 
-    const part = await billPayment(bill.id, { ...cash("5.00"), printCardSlip: true });
+    const part = await billPayment(bill.id, cash("5.00"));
 
     expect(part.status, JSON.stringify(part.json)).toBe(200);
+    await printedPaymentSlip(bill.id, part);
     const afterPart = await slipsSince(before);
     expect(afterPart).toHaveLength(1);
     expectPaymentSlip(afterPart[0]!, "5,00", bill.invoiceNumber);
 
-    const last = await billPayment(bill.id, { ...cash("25.00"), printCardSlip: true });
+    const last = await billPayment(bill.id, cash("25.00"));
 
     expect(last.status, JSON.stringify(last.json)).toBe(200);
+    await printedPaymentSlip(bill.id, last);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(2);
     expectPaymentSlip(slips[1]!, "25,00", bill.invoiceNumber);
@@ -1893,9 +1450,9 @@ describe("a payment after the ticket was issued", () => {
     it("a payment slip resent from the print queue prints the bytes it was queued with", async () => {
       const bill = await billPrintedByPrintTheBill();
       const before = await jobCount();
-      expect((await billPayment(bill.id, { ...cash("5.00"), printCardSlip: true })).status).toBe(
-        200,
-      );
+      const paid = await billPayment(bill.id, cash("5.00"));
+      expect(paid.status).toBe(200);
+      await printedPaymentSlip(bill.id, paid);
       const [slip] = await slipsSince(before);
       expect(slip).toMatchObject({ saleId: null, receiptCopy: null });
       await withTransaction(venue.db, (tx) =>
@@ -2053,9 +1610,10 @@ describe("a payment after the ticket was issued", () => {
     const bill = await billPrintedByPrintTheBill();
     const before = await jobCount();
 
-    const paid = await billPayment(bill.id, { ...typedCard("30.00"), printCardSlip: true });
+    const paid = await billPayment(bill.id, typedCard("30.00"));
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    await printedPaymentSlip(bill.id, paid);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expectPaymentSlip(slips[0]!, "30,00", bill.invoiceNumber);
@@ -2070,10 +1628,10 @@ describe("a payment after the ticket was issued", () => {
       externalProvider: "other",
       externalRef: "OP-77",
       externalMachine: "SumUp Solo",
-      printCardSlip: true,
     });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    await printedPaymentSlip(bill.id, paid);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expect(methodLine(slips[0]!, `${labels.card} · SumUp Solo`)).toBe(true);
@@ -2090,7 +1648,6 @@ describe("a payment after the ticket was issued", () => {
         entry: "manual",
         externalProvider: "other",
         externalMachine: "SumUp Solo",
-        printCardSlip: true,
       };
       const id =
         path === "Find a bill's Pay"
@@ -2110,7 +1667,7 @@ describe("a payment after the ticket was issued", () => {
           : await billPayment(id, { ...outside, amount: "10.00", applied: "10.00" });
 
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-      expect(paid.json).not.toHaveProperty("slipPrintFailed");
+      await printedPaymentSlip(id, paid);
       const slips = await slipsSince(before);
       expect(slips).toHaveLength(1);
       expect(methodLine(slips[0]!, `${labels.card} · SumUp Solo`)).toBe(true);
@@ -2142,7 +1699,8 @@ describe("a payment after the ticket was issued", () => {
     await withTransaction(venue.db, (tx) => seedVenueSettings(tx, { invoiceLocales: ["en-GB"] }));
     const before = (await venue.db.select().from(printJobs)).length;
 
-    await readerPaymentOn(id, { printCardSlip: true });
+    const expectPrinted = await printPaymentSlip(id, await readerPaymentOn(id));
+    expect(expectPrinted.status, JSON.stringify(expectPrinted.json)).toBe(200);
 
     expect(await slipLanguagesSince(before)).toEqual(["es-ES"]);
   });
@@ -2164,68 +1722,14 @@ describe("a payment after the ticket was issued", () => {
     },
   );
 
-  it.each(["counter sale", "bill payment"] as const)(
-    "a cash %s queues its drawer ahead of its slip on a shared printer",
-    async (path) => {
-      const bill = await billPrintedByPrintTheBill();
-      const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
-      onTestFinished(async () => {
-        await withTransaction(venue.db, (tx) =>
-          tx
-            .update(devices)
-            .set({
-              paymentSlipPrinterId: device!.paymentSlipPrinterId,
-              cashDrawerPrinterId: device!.cashDrawerPrinterId,
-            })
-            .where(eq(devices.id, venue.deviceId)),
-        );
-      });
-      const { printerId, agentId } = await withTransaction(venue.db, async (tx) => {
-        const printer = await createPrinter(tx, {
-          name: "Counter printer",
-          transport: "network_tcp",
-          host: `${randomUUID()}.printer.test`,
-          hasCashDrawer: true,
-        });
-        await tx
-          .update(devices)
-          .set({ paymentSlipPrinterId: printer.id, cashDrawerPrinterId: printer.id })
-          .where(eq(devices.id, venue.deviceId));
-        const [agent] = await tx
-          .insert(printAgents)
-          .values({ name: "Counter agent", tokenHash: "scrypt$fixture" })
-          .returning({ id: printAgents.id });
-        return { printerId: printer.id, agentId: agent!.id };
-      });
-
-      const paid =
-        path === "counter sale"
-          ? await counterSale({ printCardSlip: true })
-          : await billPayment(bill.id, { ...cash("5.00"), printCardSlip: true });
-
-      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-      const queued = await venue.db
-        .select()
-        .from(printJobs)
-        .where(eq(printJobs.printerId, printerId));
-      expect(queued.map((job) => job.kind).sort()).toEqual(["document", "drawer"]);
-      const [first] = await withTransaction(venue.db, (tx) =>
-        claimPrintJobs(tx, agentId, { visibleKeys: [], printerId }),
-      );
-      expect(queued.find((job) => job.id === first!.id)!.kind).toBe("drawer");
-    },
-  );
-
   it("a reader part payment of an issued ticket prints exactly one slip", async () => {
     const bill = await billPrintedByPrintTheBill();
     const before = await jobCount();
 
-    const paid = await billPayment(bill.id, {
-      ...readerContribution,
-      printCardSlip: true,
-    });
+    const paid = await billPayment(bill.id, readerContribution);
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    await printedPaymentSlip(bill.id, paid);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expectPaymentSlip(slips[0]!, "10,00", bill.invoiceNumber);
@@ -2282,9 +1786,10 @@ describe("a payment after the ticket was issued", () => {
     );
     const before = await jobCount();
 
-    const paid = await billPayment(bill.id, { ...cash("5.00"), printCardSlip: true });
+    const paid = await billPayment(bill.id, cash("5.00"));
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    await printedPaymentSlip(bill.id, paid);
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
     expect(decodeTicket(slips[0]!.payload)).toContain("5,00");
@@ -2319,347 +1824,50 @@ describe("a payment after the ticket was issued", () => {
     const bill = await billPrintedByPrintTheBill();
     const before = await jobCount();
 
-    const paid = await billPayment(bill.id, { ...cash("5.00"), printCardSlip: true });
+    const paid = await billPayment(bill.id, cash("5.00"));
 
     expect(paid.status).toBe(200);
-    expect(paid.json).toMatchObject({ slipPrintFailed: true });
-    expect(await slipsSince(before)).toHaveLength(0);
-  });
-
-  it("a profile without print-receipt prints no slip for a payment", async () => {
-    const bill = await billPrintedByPrintTheBill();
-    const profiles = await venue.db.select().from(deviceProfiles);
-    onTestFinished(() =>
-      withTransaction(venue.db, async (tx) => {
-        for (const profile of profiles)
-          await tx
-            .update(deviceProfiles)
-            .set({ capabilities: profile.capabilities })
-            .where(eq(deviceProfiles.id, profile.id));
-      }),
+    const printed = await printPaymentSlip(
+      bill.id,
+      (paid.json as { payment: { id: string } }).payment.id,
     );
-    await withTransaction(venue.db, async (tx) => {
-      for (const profile of profiles)
-        await tx
-          .update(deviceProfiles)
-          .set({
-            capabilities: validateCapabilities(profile.capabilities).filter(
-              (capability) => capability !== "print-receipt",
-            ),
-          })
-          .where(eq(deviceProfiles.id, profile.id));
-    });
-    const before = await jobCount();
-
-    const paid = await billPayment(bill.id, { ...cash("5.00"), printCardSlip: true });
-
-    expect(paid.status).toBe(200);
-    expect(paid.json).not.toHaveProperty("slipPrintFailed");
+    expect(printed).toMatchObject({ status: 409, json: { code: "receipt.no_printer" } });
     expect(await slipsSince(before)).toHaveLength(0);
-  });
-
-  it("keeps a cash payment when enqueueing its slip fails", async () => {
-    const { id } = await billPrintedByPrintTheBill();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    onTestFinished(() => warn.mockRestore());
-    venue.db.run(
-      sql`create temp trigger refuse_slip before insert on print_jobs when new.kind = 'document' begin select raise(abort, 'printer refused'); end`,
-    );
-    try {
-      const paid = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/working-orders/${id}/payments`,
-        {
-          submissionId: randomUUID(),
-          kind: "contribution",
-          amount: "5.00",
-          method: "cash",
-          tendered: "5.00",
-          applied: "5.00",
-          tip: "0.00",
-          printCardSlip: true,
-        },
-      );
-      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-      expect(paid.json).toMatchObject({ balance: { received: "5.00" }, slipPrintFailed: true });
-      expect(warn).toHaveBeenCalledWith(
-        "receipt.optional_document_failed",
-        expect.objectContaining({ operation: "enqueueRequestedPaymentSlip", workingOrderId: id }),
-      );
-    } finally {
-      venue.db.run(sql`drop trigger refuse_slip`);
-    }
   });
 });
 
-describe("a slip asked for on a reader payment whose answer comes later", () => {
-  const labels = receiptLabelsFor("es-ES");
-  const checkPayments = () =>
-    settlePendingBillPayments({
-      admission: testTradingAdmission(),
-      db: venue.db,
-      backend: venue.backend,
-      clock: venue.clock,
-      cfg: venue.cfg,
-    });
-  const jobsSince = async (before: number) =>
-    (await venue.db.select().from(printJobs)).slice(before).map((job) => decodeTicket(job.payload));
-  const payLost = async (
-    id: string,
-    lost: () => void,
-    slip: { printCardSlip?: boolean; tip?: string; addedTip?: string } = { printCardSlip: true },
-  ) => {
-    lost();
-    const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      ...slip,
-    });
-    expect(paid.status).toBe(500);
-    const [row] = await venue.db
-      .select()
-      .from(billPayments)
-      .where(eq(billPayments.workingOrderId, id));
-    expect(row!.state).toBe("pending");
-    return row!;
+it("a payment the full-disk stop refuses before the reader is failed, and prints nothing", async () => {
+  const id = await tabWith(venue, "Red wine bottle");
+  const before = (await venue.db.select().from(printJobs)).length;
+  const calls = venue.card.collectCalls.length;
+  let looks = 0;
+  // Clear when the payment begins; a refusal noted by the time it would ask the reader.
+  const disk: DiskFullState = {
+    noteRefused: () => {},
+    noted: () => (looks += 1) > 1,
+    since: () => null,
+    full: () => Promise.resolve(false),
   };
-  const captured = () => venue.card.crashNextCollect("captured");
-  const neverAsked = () => {
-    vi.spyOn(venue.card, "collect").mockRejectedValueOnce(new Error("the request was lost"));
-  };
-
-  it("prints the card's slip once when the payment check finds it charged", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    await payLost(id, captured);
-    expect(await jobsSince(before)).toEqual([]);
-    await liftPaymentGuard(venue.db, () =>
-      venue.db.execute(
-        sql`update payments set card_scheme = 'VISA', card_last4 = '5838', card_entry_mode = 'contactless', card_auth_code = '328600' where working_order_id = ${id}`,
-      ),
-    );
-    await checkPayments();
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentHeading);
-    expect(slips[0]).toContain("Visa ****5838");
-    expect(slips[0]).toContain(labels.paymentContactless);
-    expect(slips[0]).toContain("328600");
-    expect(slips[0]).not.toContain(labels.charged);
-    expect(slipRowOf(slips[0]!, labels.paymentAmount)).toContain("10,00");
-  });
-
-  it("prints a slip saying the payment was not taken once when the payment check finds no charge", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    await payLost(id, neverAsked, { printCardSlip: true, tip: "1.00", addedTip: "1.00" });
-    await checkPayments();
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentNotTakenHeading);
-    expect(slips[0]).not.toContain(labels.paymentHeading);
-    expect(slips[0]).not.toContain(labels.charged);
-    expect(slipRowOf(slips[0]!, labels.paymentAmount)).toContain("10,00");
-  });
-
-  it.each([{ printCardSlip: false }, {}])(
-    "prints nothing when no slip was asked for (%o)",
-    async (asked) => {
-      const id = await tabWith(venue, "Red wine bottle");
-      const before = (await venue.db.select().from(printJobs)).length;
-      const row = await payLost(id, captured, asked);
-      expect(row.slipWanted).toBe(false);
-      await checkPayments();
-      expect(await jobsSince(before)).toEqual([]);
-    },
+  const paid = await send(
+    venue.appWith({ disk }),
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/payments`,
+    { submissionId: randomUUID(), ...readerContribution },
   );
-
-  it("prints nothing for a reader that prints its own slip", async () => {
-    await withTransaction(venue.db, (tx) =>
-      tx.update(cardReaders).set({ printsOwnSlipAutomatically: true }),
-    );
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    const row = await payLost(id, captured);
-    expect(row.slipWanted).toBe(false);
-    await checkPayments();
-    expect(await jobsSince(before)).toEqual([]);
+  expect(paid.json).toMatchObject({ code: "storage.disk_full" });
+  expect(venue.card.collectCalls).toHaveLength(calls);
+  const [row] = await venue.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, id));
+  expect(row).toMatchObject({ state: "failed" });
+  await settlePendingBillPayments({
+    admission: testTradingAdmission(),
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    cfg: venue.cfg,
   });
-
-  it("keeps the payment and warns when the device has no slip printer by then", async () => {
-    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
-    onTestFinished(async () => {
-      await withTransaction(venue.db, (tx) =>
-        tx
-          .update(devices)
-          .set({ paymentSlipPrinterId: device!.paymentSlipPrinterId })
-          .where(eq(devices.id, venue.deviceId)),
-      );
-    });
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    const row = await payLost(id, captured);
-    await withTransaction(venue.db, (tx) =>
-      tx.update(devices).set({ paymentSlipPrinterId: null }).where(eq(devices.id, venue.deviceId)),
-    );
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    onTestFinished(() => warn.mockRestore());
-    await checkPayments();
-    expect(await jobsSince(before)).toEqual([]);
-    const [settled] = await venue.db.select().from(billPayments).where(eq(billPayments.id, row.id));
-    expect(settled!.state).toBe("received");
-    expect(warn).toHaveBeenCalledWith("receipt.optional_document_failed", {
-      operation: "printSettledPaymentSlip",
-      workingOrderId: id,
-      code: "receipt.document_failed",
-    });
-  });
-
-  it("the till's retry that finds the card charged prints the slip once, and a further retry prints nothing", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    const whole = {
-      submissionId: randomUUID(),
-      kind: "share",
-      shareOf: 1,
-      method: "card",
-      entry: "reader",
-      applied: "30.00",
-      tip: "0.00",
-      printCardSlip: true,
-    };
-    captured();
-    const pay = () =>
-      send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, whole);
-    const lost = await pay();
-    expect(lost.status, JSON.stringify(lost.json)).toBe(500);
-    expect(await jobsSince(before)).toEqual([]);
-    const retried = await pay();
-    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
-    expect(retried.json).toMatchObject({ outcome: "received" });
-    expect((await pay()).status).toBe(200);
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips.filter((slip) => slip.includes(labels.paymentHeading))).toHaveLength(1);
-  });
-
-  it("two payment checks at once settle a charged payment once and print one slip", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    await payLost(id, captured);
-    const passes = await Promise.all([checkPayments(), checkPayments()]);
-    expect(passes.map((pass) => pass.errors)).toEqual([[], []]);
-    expect(passes.reduce((sum, pass) => sum + pass.received, 0)).toBe(1);
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentHeading);
-  });
-
-  it("a reader with no network at a waiting till prints the not-taken slip once", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    venue.card.offlineNextCollect();
-    const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      printCardSlip: true,
-    });
-    expect(paid.json).toMatchObject({ outcome: "network_unavailable" });
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentNotTakenHeading);
-  });
-
-  it("a reader that refuses to start prints the not-taken slip once and the till hears why", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    vi.spyOn(venue.card, "collect").mockRejectedValueOnce(
-      new AppError("reader.payment_in_progress", { readerId: randomUUID() }),
-    );
-    const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      printCardSlip: true,
-    });
-    expect(paid.json).toMatchObject({ code: "reader.payment_in_progress" });
-    const [row] = await venue.db
-      .select()
-      .from(billPayments)
-      .where(eq(billPayments.workingOrderId, id));
-    expect(row!.state).toBe("failed");
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentNotTakenHeading);
-  });
-
-  it("a payment the full-disk stop refuses before the reader is failed, and prints nothing", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    const calls = venue.card.collectCalls.length;
-    let looks = 0;
-    // Clear when the payment begins; a refusal noted by the time it would ask the reader.
-    const disk: DiskFullState = {
-      noteRefused: () => {},
-      noted: () => (looks += 1) > 1,
-      since: () => null,
-      full: () => Promise.resolve(false),
-    };
-    const paid = await send(
-      venue.appWith({ disk }),
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${id}/payments`,
-      { submissionId: randomUUID(), ...readerContribution, printCardSlip: true },
-    );
-    expect(paid.json).toMatchObject({ code: "storage.disk_full" });
-    expect(venue.card.collectCalls).toHaveLength(calls);
-    const [row] = await venue.db
-      .select()
-      .from(billPayments)
-      .where(eq(billPayments.workingOrderId, id));
-    expect(row).toMatchObject({ state: "failed", slipWanted: true });
-    await checkPayments();
-    expect(await jobsSince(before)).toEqual([]);
-  });
-
-  it("a declined card at a waiting till prints the not-taken slip once", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    venue.card.failNextCollect();
-    const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      printCardSlip: true,
-    });
-    expect(paid.json).toMatchObject({ outcome: "declined" });
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentNotTakenHeading);
-  });
-
-  it("a card charged while the till waits prints one slip, and the payment check adds none", async () => {
-    const id = await tabWith(venue, "Red wine bottle");
-    const before = (await venue.db.select().from(printJobs)).length;
-    const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
-      submissionId: randomUUID(),
-      ...readerContribution,
-      printCardSlip: true,
-    });
-    expect(paid.json).toMatchObject({ outcome: "received" });
-    await checkPayments();
-    const slips = await jobsSince(before);
-    expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain(labels.paymentHeading);
-  });
+  expect(await venue.db.select().from(printJobs)).toHaveLength(before);
 });
-
-function slipRowOf(text: string, label: string): string {
-  return text.split("\n").find((line) => line.startsWith(label)) ?? "";
-}

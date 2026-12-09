@@ -1,4 +1,3 @@
-import { setTipsForTest } from "./testing/payment-settings.js";
 import { readBillTenderLines } from "./receipt-payments.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDevice, seedPerson, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
@@ -11,7 +10,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -35,7 +34,6 @@ import {
   withTransaction,
   workingOrderLines,
   workingOrders,
-  settings,
   nextInvoiceNumberOf,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -86,7 +84,6 @@ import {
 } from "./testing/bill-payment-fixture.js";
 import { deploymentEnvironment } from "./config.js";
 import { ALL_MODULES } from "./modules.js";
-import { receiptLabelsFor } from "@waitron/country-packs";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import { createTable } from "./testing/live-table.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
@@ -323,50 +320,6 @@ function take(billId: string, request: BillPaymentRequest) {
     request,
     venue.operator,
   );
-}
-
-/** Two hand-keyed card payments that settle the bill, each asking for its slip. */
-async function cardsWithSlips(
-  billId: string,
-  cfg: typeof venue.cfg,
-  order: readonly { applied: string; tip: string }[],
-  printCardSlip = true,
-) {
-  await setTipsForTest(suite.db, true);
-  for (const { applied, tip } of order) {
-    const paid = await takeBillPayment(
-      { ...fiscal(), admission: testTradingAdmission() },
-      cfg,
-      billId,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: applied,
-        method: "card",
-        entry: "manual",
-        applied,
-        addedTip: tip,
-        tip,
-        printCardSlip,
-      },
-      venue.operator,
-    );
-    expect(paid).not.toHaveProperty("slipPrintFailed");
-  }
-}
-
-async function slipsSince(before: readonly { id: string }[]) {
-  // In the order they were written: `rowid`, as `print_jobs` has no sequence of its own.
-  const jobs = await inTx((tx) =>
-    tx
-      .select({ id: printJobs.id, payload: printJobs.payload })
-      .from(printJobs)
-      .orderBy(sql`rowid`),
-  );
-  return jobs
-    .filter((job) => !before.some((old) => old.id === job.id))
-    .map((job) => decodeTicket(job.payload))
-    .filter((text) => text.includes(receiptLabelsFor("es-ES").paymentHeading));
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<string | undefined> {
@@ -3492,49 +3445,6 @@ describe("the invoice at full payment", () => {
       await inTx((tx) => tx.select().from(payments).where(eq(payments.workingOrderId, billId))),
     ).toEqual([]);
   });
-
-  it.each(["es-ES", "en-GB"])(
-    "prints a requested slip for each card payment, each with its own tip (config %s)",
-    async (locale) => {
-      const billId = await tabWith("Steak", "Cake");
-      const before = await inTx((tx) => tx.select({ id: printJobs.id }).from(printJobs));
-
-      const settingsReads = async (bill: string, printCardSlip: boolean) => {
-        const selects = vi.spyOn(suite.db, "select");
-        try {
-          await cardsWithSlips(
-            bill,
-            { ...venue.cfg, locale },
-            [
-              { applied: "20.00", tip: "0.00" },
-              { applied: "23.00", tip: "2.00" },
-            ],
-            printCardSlip,
-          );
-          return selects.mock.calls.filter(
-            ([fields]) =>
-              fields !== undefined &&
-              "document" in fields &&
-              (fields.document as { module?: unknown })?.module === settings.module,
-          ).length;
-        } finally {
-          selects.mockRestore();
-        }
-      };
-      const unasked = await settingsReads(await tabWith("Steak", "Cake"), false);
-      expect(await slipsSince(before)).toHaveLength(0);
-      expect(await settingsReads(billId, true)).toBe(unasked);
-      expect(await statusOf(billId)).toBe("settled");
-
-      const printed = await slipsSince(before);
-      expect(printed).toHaveLength(2);
-      // In the order the money moved: the €20.00 card with no tip, then the €23.00 one with its tip.
-      expect(printed[0]).toContain("20,00");
-      expect(printed[0]).not.toContain("Propina");
-      expect(printed[1]).toContain("23,00");
-      expect(printed[1]).toContain("Propina");
-    },
-  );
 });
 
 describe("the receipt's payments, taken within one millisecond", () => {
@@ -3698,23 +3608,6 @@ describe("the bill's payments, taken within one millisecond", () => {
     const balance = await inTx((tx) => readBillBalance(tx, billId));
 
     expect(balance.payments[0]!.refunds.map((refund) => refund.appliedAmount)).toEqual(decimals);
-  });
-
-  it("prints the card slips in the order the cards were taken", async () => {
-    const billId = await tabWith("Steak", "Cake");
-    const before = await inTx((tx) => tx.select({ id: printJobs.id }).from(printJobs));
-
-    await cardsWithSlips(billId, venue.cfg, [
-      { applied: "23.00", tip: "2.00" },
-      { applied: "20.00", tip: "0.00" },
-    ]);
-
-    const printed = await slipsSince(before);
-    expect(printed).toHaveLength(2);
-    expect(printed[0]).toContain("23,00");
-    expect(printed[0]).toContain("Propina");
-    expect(printed[1]).toContain("20,00");
-    expect(printed[1]).not.toContain("Propina");
   });
 });
 

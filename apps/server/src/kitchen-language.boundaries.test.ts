@@ -333,11 +333,13 @@ it("A964 language boundaries preserve saved receipt-language card bytes and fisc
       entry: "reader",
       basket: { zoneId: offers.zoneId, lines: [{ menuItemId: offers.menuItemId, quantity: "1" }] },
       receiptLanguage: "ca-ES",
-      printCardSlip: true,
     });
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(paid.json.outcome).toBe("received");
-    expect(paid.json).not.toHaveProperty("slipPrintFailed");
+    const printed = await send(v.app, v.cookie, "POST", `/api/working-orders/${id}/payment-slip`, {
+      paymentId: (paid.json as { payment: { id: string } }).payment.id,
+    });
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     const [payment] = await v.db.select().from(payments).where(eq(payments.workingOrderId, id));
     expect(payment!.settledAt).not.toBeNull();
     const [sale] = await v.db.select().from(sales).where(eq(sales.workingOrderId, id));

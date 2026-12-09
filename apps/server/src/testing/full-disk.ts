@@ -143,7 +143,7 @@ export type FullDiskFolder =
   | "handover"
   | "placement"
   | "restore"
-  | "payment-slip";
+  | "pay-for-items";
 
 /** Each filling test file has its own filesystem; imageMiB sizes the macOS image only. */
 export function openSmallDisk(

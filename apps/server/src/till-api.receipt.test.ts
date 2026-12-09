@@ -492,7 +492,7 @@ async function ringSale(
   return workingOrderId;
 }
 
-/** A counter cash sale whose payer asked for a payment slip. */
+/** A counter cash sale, then Print payment slip for its payment; answers the slip request. */
 async function cashSaleAskingSlip(app: Hono, cookie: string, menuItemId: string) {
   const workingOrderId = randomUUID();
   const res = await app.request(`/api/working-orders/${workingOrderId}/payments`, {
@@ -506,11 +506,16 @@ async function cashSaleAskingSlip(app: Hono, cookie: string, menuItemId: string)
       method: "cash",
       tendered: "1.50",
       basket: { lines: [{ menuItemId, quantity: "1" }] },
-      printCardSlip: true,
     }),
   });
   expect(res.status).toBe(200);
-  return (await res.json()) as { slipPrintFailed?: true };
+  const { payment } = (await res.json()) as { payment: { id: string } };
+  const slip = await app.request(`/api/working-orders/${workingOrderId}/payment-slip`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ paymentId: payment.id }),
+  });
+  return { status: slip.status, json: (await slip.json()) as Record<string, unknown> };
 }
 
 /** Queues the slip of an order's card payment, asked for after the payment. */
@@ -2674,7 +2679,7 @@ describe("payment slip persisted capture facts", () => {
     expect(text).toContain("354739");
     expect(text).not.toContain(labels.paymentEntry);
   });
-  it("prints the slip asked for at a card payment taken with no reader", async () => {
+  it("prints a simulated reader payment's slip when Print payment slip is pressed afterwards", async () => {
     const { cfg, each, operatorId } = await setupVenue();
     await configureReceipt({ printerId: await makePrinter() });
     const app = new Hono();
@@ -2697,11 +2702,17 @@ describe("payment slip persisted capture facts", () => {
         method: "card",
         entry: "reader",
         simulationOutcome: "captured",
-        printCardSlip: true,
         basket: { lines: linesOf(each.menuItemId, "1") },
       }),
     });
     expect(response.status).toBe(200);
+    const { payment } = (await response.json()) as { payment: { id: string } };
+    const printed = await app.request(`/api/working-orders/${id}/payment-slip`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `${cookie}; ${deviceCookie}` },
+      body: JSON.stringify({ paymentId: payment.id }),
+    });
+    expect(printed.status).toBe(200);
     const slips = (await printJobsFor()).filter((job) =>
       decodeTicket(new Uint8Array(job.payload)).includes(receiptLabelsFor("es-ES").paymentHeading),
     );
@@ -2720,9 +2731,9 @@ describe("payment slip persisted capture facts", () => {
     const app = new Hono();
     mountTillApi(app, apiDeps(cfg), noopLog);
     const cookie = await login(app, cfg, operatorId);
-    expect(await cashSaleAskingSlip(app, cookie, each.menuItemId)).not.toHaveProperty(
-      "slipPrintFailed",
-    );
+    expect(await cashSaleAskingSlip(app, cookie, each.menuItemId)).toMatchObject({
+      status: 200,
+    });
     const [job] = (await printJobsFor()).filter((printed) =>
       decodeTicket(new Uint8Array(printed.payload)).includes("JUSTIFICANTE DE PAGO"),
     );
@@ -2738,22 +2749,6 @@ describe("payment slip persisted capture facts", () => {
     const lines = printedLines(payload);
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(30);
     expect(lines.join("\n")).toContain("€");
-  });
-});
-
-describe("payment slip with nothing to print", () => {
-  it("keeps a cash sale whose requested slip finds no payment slip printer, and says so", async () => {
-    const { cfg, each, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: null });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await login(app, cfg, operatorId);
-    expect(await cashSaleAskingSlip(app, cookie, each.menuItemId)).toMatchObject({
-      slipPrintFailed: true,
-    });
-    expect(await saleCount()).toBe(1);
-    expect(await fiscalRecordCount()).toBe(1);
-    expect(await printJobsFor()).toEqual([]);
   });
 });
 
@@ -3168,7 +3163,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
     });
     const onA = await signIn(a.cookie);
 
-    await cashSaleAskingSlip(app, onA, each.menuItemId);
+    expect(await cashSaleAskingSlip(app, onA, each.menuItemId)).toMatchObject({ status: 200 });
 
     expect((await jobs()).map((job) => job.printerId)).toEqual([s1]);
   });
@@ -3203,7 +3198,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
       body: JSON.stringify({ role: "payment_slip", selection: { id: r1 }, via: "list" }),
     });
     expect(switched.status).toBe(200);
-    await cashSaleAskingSlip(app, onA, each.menuItemId);
+    expect(await cashSaleAskingSlip(app, onA, each.menuItemId)).toMatchObject({ status: 200 });
 
     expect((await jobs()).map((job) => job.printerId)).toEqual([r1]);
   });

@@ -8,7 +8,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -24,8 +24,6 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { createPrinter } from "@waitron/printing";
-import { receiptLabelsFor } from "@waitron/country-packs";
-import { decodeTicket } from "./testing/decode-ticket.js";
 import { assignMenuToVenue, createMenu, createCategory, createProduct } from "@waitron/menu";
 import { listAvailableProducts } from "@waitron/menu";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -666,7 +664,6 @@ async function strandBillPayment(
   amount = "1.50",
   startedOn: string = v.cfg.origin.deviceId,
   requester?: { personId: string; at: string },
-  slipWanted = false,
 ): Promise<string> {
   const [bill] = await suite.db
     .insert(billPayments)
@@ -682,7 +679,6 @@ async function strandBillPayment(
       ...(requester === undefined ? {} : { createdAt: requester.at }),
       source: "device",
       deviceId: startedOn,
-      slipWanted,
     })
     .returning({ id: billPayments.id });
   const billPaymentId = bill!.id;
@@ -919,7 +915,7 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     });
   });
 
-  it("fails a payment whose PaymentIntent was still waiting for a card, once Stripe cancels it", async () => {
+  it("fails a payment whose PaymentIntent was still waiting for a card, once Stripe cancels it, and refuses a second Resolve", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, {
@@ -928,11 +924,17 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     });
 
     const res = await send(v, "POST", billResolvePath(id));
+    const again = await send(v, "POST", billResolvePath(id));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "not_charged" });
     expect((await billPaymentOf(id)).state).toBe("failed");
     expect(saleIdsFor(orderId)).toEqual([]);
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
   });
 
   it("refuses outcome_unconfirmed when Stripe cannot be reached, leaving the payment pending", async () => {
@@ -1199,15 +1201,21 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     expect(await orderOf(orderId)).toEqual({ status: "open" });
   });
 
-  it("fails a payment no provider was asked to charge", async () => {
+  it("fails a payment no provider was asked to charge, and refuses a second Resolve", async () => {
     const v = await setup();
     const id = await strandBillPayment(v, await openOrder(v), { kind: "none" });
 
     const res = await send(v, "POST", billResolvePath(id));
+    const again = await send(v, "POST", billResolvePath(id));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "not_charged" });
     expect((await billPaymentOf(id)).state).toBe("failed");
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
   });
 
   it.each([
@@ -1317,12 +1325,13 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
 describe("POST /management-api/payments/bill-payments/:id/attest", () => {
   const NOTE = "SumUp dashboard shows transaction TX-1 successful";
 
-  it("records a confirmed receipt with the manager and note, and issues the invoice it completes", async () => {
+  it("records a confirmed receipt with the manager and note, issues the invoice it completes, and refuses the same record again", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, { kind: "failed" });
 
     const res = await post(v, attestPath(id), { outcome: "received", note: NOTE, pin: "1234" });
+    const again = await post(v, attestPath(id), { outcome: "received", note: NOTE, pin: "1234" });
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { outcome: string; invoiceNumber?: string };
@@ -1338,6 +1347,12 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
       sql`select t.bill_payment_id, t.method from tenders t join sales s on s.id = t.sale_id where s.working_order_id = ${orderId}`,
     );
     expect(tender).toEqual({ bill_payment_id: id, method: "card" });
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
+    expect(saleIdsFor(orderId)).toHaveLength(1);
   });
 
   it("does not automatically print an attested invoice", async () => {
@@ -1397,12 +1412,13 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
     expect(saleIdsFor(orderId)).toEqual([]);
   });
 
-  it("records a confirmed failure with the manager and note, releasing the payment", async () => {
+  it("records a confirmed failure with the manager and note, releasing the payment, and refuses the same record again", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, { kind: "failed" });
 
     const res = await post(v, attestPath(id), { outcome: "failed", note: NOTE, pin: "1234" });
+    const again = await post(v, attestPath(id), { outcome: "failed", note: NOTE, pin: "1234" });
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "not_charged" });
@@ -1412,6 +1428,11 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
       attestationNote: NOTE,
     });
     expect(saleIdsFor(orderId)).toEqual([]);
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
   });
 
   it.each(["failed", "received"] as const)(
@@ -1839,7 +1860,6 @@ describe("provider-confirmed partial-refund release", () => {
       unidentified?: boolean;
       supported?: boolean;
       amount?: string;
-      slipWanted?: boolean;
     } = {},
   ) {
     const evidence = {
@@ -1858,15 +1878,7 @@ describe("provider-confirmed partial-refund release", () => {
     const v = await setup({ extra: provider, partialRefundRelease: options.supported ?? true });
     const orderId = await openOrder(v);
     const bill = options.bill
-      ? await strandBillPayment(
-          v,
-          orderId,
-          { kind: "captured" },
-          options.amount,
-          undefined,
-          undefined,
-          options.slipWanted,
-        )
+      ? await strandBillPayment(v, orderId, { kind: "captured" }, options.amount)
       : null;
     const key = { provider: provider.provider, paymentRef: randomUUID() };
     await withTransaction(suite.db, async (tx) => {
@@ -1996,37 +2008,6 @@ describe("provider-confirmed partial-refund release", () => {
     ).toEqual([{ amount: 110 }, { amount: 40 }]);
     expect(await post(v, retainPath(payment.id), allocation).then((r) => r.status)).toBe(200);
     expect(lookup).toHaveBeenCalledTimes(1);
-  });
-
-  it("retaining a pending bill payment's money prints its asked-for slip once", async () => {
-    const { v, payment, evidence } = await partial({ bill: "pending", slipWanted: true });
-    await slipPrinterFor(v.cfg.origin.deviceId);
-    evidence.refunds.pop();
-    expect((await post(v, retainPath(payment.id), allocation)).status).toBe(200);
-    expect((await post(v, retainPath(payment.id), allocation)).status).toBe(200);
-    expect(slipsPrinted()).toEqual(["taken"]);
-  });
-
-  it("retaining money keeps the payment received when its slip's write ends the transaction", async () => {
-    const { v, bill, payment, evidence } = await partial({ bill: "pending", slipWanted: true });
-    await slipPrinterFor(v.cfg.origin.deviceId);
-    evidence.refunds.pop();
-    const warn = slipsEndTheirTransaction();
-    expect((await post(v, retainPath(payment.id), allocation)).status).toBe(200);
-    expect((await billPaymentOf(bill!)).state).toBe("received");
-    expect(slipsPrinted()).toEqual([]);
-    expect(warn).toHaveBeenCalledWith(
-      "receipt.optional_document_failed",
-      expect.objectContaining({ operation: "printSettledPaymentSlip" }),
-    );
-  });
-
-  it("releasing a charge refunded in full prints no slip, though one was asked for", async () => {
-    const { v, bill, payment } = await partial({ bill: "pending", slipWanted: true });
-    await slipPrinterFor(v.cfg.origin.deviceId);
-    expect((await send(v, "POST", releasePath(payment.id))).status).toBe(200);
-    expect((await billPaymentOf(bill!)).state).toBe("failed");
-    expect(slipsPrinted()).toEqual([]);
   });
 
   it("shows a bill-first excess as tip and issues net tenders, refusing it when tips are off", async () => {
@@ -2376,180 +2357,5 @@ describe("provider-confirmed partial-refund release", () => {
     expect(result.status).toBe(409);
     expect((await errorOf(result)).code).toBe("payment.not_stuck");
     expect(lookup).not.toHaveBeenCalled();
-  });
-});
-
-async function slipPrinterFor(deviceId: string): Promise<void> {
-  await withTransaction(suite.db, async (tx) => {
-    const printer = await createPrinter(tx, {
-      name: "Slips",
-      transport: "cloud_poll",
-      pollId: `poll-${randomUUID()}`,
-    });
-    await tx
-      .update(devices)
-      .set({ paymentSlipPrinterId: printer.id })
-      .where(eq(devices.id, deviceId));
-  });
-}
-
-/**
- * From here until the case ends, queueing a document ends the whole transaction it is in, as a full
- * disk can (conventions-data.md, "A full disk sometimes ends the whole transaction"). Answers the
- * silenced `console.warn`.
- */
-function slipsEndTheirTransaction() {
-  suite.db.run(sql`create temp trigger slip_ends_transaction before insert on print_jobs
-    when new.kind = 'document' begin select raise(rollback, 'no room for the slip'); end`);
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  onTestFinished(() => {
-    suite.db.run(sql`drop trigger slip_ends_transaction`);
-    warn.mockRestore();
-  });
-  return warn;
-}
-
-/** Each payment slip queued so far: "taken", "not taken", or "other" for any other document. */
-function slipsPrinted(): string[] {
-  const labels = ["es-ES", "ca-ES", "gl-ES", "eu-ES", "en-GB"].map(receiptLabelsFor);
-  return suite.db
-    .all<{ payload: Uint8Array }>(sql`select payload from print_jobs order by rowid`)
-    .map(({ payload }) => decodeTicket(payload))
-    .map((text) =>
-      labels.some((l) => text.includes(l.paymentNotTakenHeading))
-        ? "not taken"
-        : labels.some((l) => text.includes(l.paymentHeading))
-          ? "taken"
-          : "other",
-    );
-}
-
-describe("a slip asked for on a payment a manager settles", () => {
-  it("Resolve prints the slip once for a card the provider charged", async () => {
-    const v = await setup();
-    await slipPrinterFor(v.cfg.origin.deviceId);
-    const id = await strandBillPayment(
-      v,
-      await openOrder(v),
-      { kind: "attempting", intent: { status: "succeeded", amountReceived: 150 } },
-      "1.50",
-      undefined,
-      undefined,
-      true,
-    );
-    expect((await send(v, "POST", billResolvePath(id))).status).toBe(200);
-    expect((await send(v, "POST", billResolvePath(id))).status).toBe(409);
-    expect(slipsPrinted()).toEqual(["taken"]);
-  });
-
-  it.each([
-    [
-      "the provider cancelled",
-      { kind: "attempting", intent: { status: "requires_payment_method" } },
-    ],
-    ["no provider row", { kind: "none" }],
-  ] as const)("Resolve prints a not-taken slip once when %s", async (_, provided) => {
-    const v = await setup();
-    await slipPrinterFor(v.cfg.origin.deviceId);
-    const id = await strandBillPayment(
-      v,
-      await openOrder(v),
-      provided as Provided,
-      "1.50",
-      undefined,
-      undefined,
-      true,
-    );
-    expect((await send(v, "POST", billResolvePath(id))).status).toBe(200);
-    expect((await send(v, "POST", billResolvePath(id))).status).toBe(409);
-    expect(slipsPrinted()).toEqual(["not taken"]);
-  });
-
-  it.each([
-    ["received", "taken"],
-    ["failed", "not taken"],
-  ] as const)("Record outcome %s prints the matching slip once", async (outcome, slip) => {
-    const v = await setup();
-    await slipPrinterFor(v.cfg.origin.deviceId);
-    const id = await strandBillPayment(
-      v,
-      await openOrder(v),
-      { kind: "failed" },
-      "1.50",
-      undefined,
-      undefined,
-      true,
-    );
-    const body = { outcome, note: "Checked with the provider", pin: "1234" };
-    expect((await post(v, attestPath(id), body)).status).toBe(200);
-    expect((await post(v, attestPath(id), body)).status).toBe(409);
-    expect(slipsPrinted()).toEqual([slip]);
-  });
-
-  it.each([
-    ["Resolve", "charged", "received"],
-    ["Resolve", "not charged", "failed"],
-    ["Resolve", "cancelled at the provider", "failed"],
-    ["Record outcome", "received", "received"],
-    ["Record outcome", "failed", "failed"],
-  ] as const)(
-    "%s (%s) keeps the outcome when the slip's write ends the transaction",
-    async (route, outcome, state) => {
-      const v = await setup();
-      await slipPrinterFor(v.cfg.origin.deviceId);
-      const provided: Provided =
-        route === "Record outcome"
-          ? { kind: "failed" }
-          : outcome === "charged"
-            ? { kind: "attempting", intent: { status: "succeeded", amountReceived: 150 } }
-            : outcome === "cancelled at the provider"
-              ? { kind: "attempting", intent: { status: "requires_payment_method" } }
-              : { kind: "none" };
-      const id = await strandBillPayment(
-        v,
-        await openOrder(v),
-        provided,
-        "1.50",
-        undefined,
-        undefined,
-        true,
-      );
-      const warn = slipsEndTheirTransaction();
-      const answer =
-        route === "Resolve"
-          ? await send(v, "POST", billResolvePath(id))
-          : await post(v, attestPath(id), {
-              outcome,
-              note: "Checked with the provider",
-              pin: "1234",
-            });
-      expect(answer.status).toBe(200);
-      expect((await billPaymentOf(id)).state).toBe(state);
-      expect(slipsPrinted()).toEqual([]);
-      expect(warn).toHaveBeenCalledWith(
-        "receipt.optional_document_failed",
-        expect.objectContaining({ operation: "printSettledPaymentSlip" }),
-      );
-    },
-  );
-
-  it("prints at the slip printer of the device the payment began on", async () => {
-    const v = await setup();
-    await slipPrinterFor(v.otherDeviceId);
-    const id = await strandBillPayment(
-      v,
-      await openOrder(v),
-      { kind: "failed" },
-      "1.50",
-      v.otherDeviceId,
-      undefined,
-      true,
-    );
-    const body = { outcome: "received", note: "Checked with the provider", pin: "1234" };
-    expect((await post(v, attestPath(id), body)).status).toBe(200);
-    const [device] = await suite.db.select().from(devices).where(eq(devices.id, v.otherDeviceId));
-    expect(suite.db.all<{ printer_id: string }>(sql`select printer_id from print_jobs`)).toEqual([
-      { printer_id: device!.paymentSlipPrinterId },
-    ]);
   });
 });

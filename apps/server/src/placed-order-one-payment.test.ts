@@ -492,7 +492,6 @@ describe("cancelling a placed order respects stored cards", () => {
         { ...venue, admission: testTradingAdmission() },
         pending!.id,
         new Date(),
-        async () => ({}),
       );
     });
     const before = snapshot();
