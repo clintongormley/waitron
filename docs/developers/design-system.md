@@ -1519,8 +1519,9 @@ key in another language, such as the guest's; it defaults to the staff's. Cash a
 amount, which mark the field the keys type into rather than the keypad, add
 `keypadAmountEntryStyles` with the selector of the element holding both. For a phone held
 sideways, both also add `sidewaysAmountEntryStyles(layout, entry)`: the field in a 170 px column
-left of the keypad, both at the top, and the screen's other words and figures in the half beside
-them. Cash moves its field under its figures below 370 px tall.
+left of the keypad, both at the top, and the screen's other words and figures in the room beside
+them. Add it after the screen's own rules for the field and keypad, whose field rule it overrides
+only by coming later. Cash moves its field under its figures below 370 px tall.
 
 A form says nothing about errors until the operator first presses its primary action (owner rule,
 2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves

@@ -122,9 +122,9 @@ export function keypadAmountEntryStyles(container: string) {
 }
 
 /** On a phone held sideways, for a screen whose `layout` holds its words and figures and then
- * `entry`, which holds an {@link amountEntry}'s field and keypad: the figures take one half, and the
- * field sits in a 170 px column left of the keypad in the other, both at the top. The keypad's half
- * keeps room for three 56 px keys. Add it after the screen's own rules for the field and keypad. */
+ * `entry`, which holds an {@link amountEntry}'s field and keypad: the field sits in a 170 px column
+ * left of the keypad, both at the top. Their side keeps room for the field and three 56 px keys and
+ * the figures take the rest. Add it after the screen's own rules for the field and keypad. */
 export function sidewaysAmountEntryStyles(layout: string, entry: string) {
   const outer = unsafeCSS(layout);
   const inner = unsafeCSS(entry);
