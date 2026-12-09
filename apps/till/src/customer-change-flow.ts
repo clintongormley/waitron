@@ -72,17 +72,15 @@ function withSent(
     : { ...outcome, invoice: { ...outcome.invoice, sent } };
 }
 
-/** Causes an unchanged resend meets again. STARTTLS is not here: its code also covers the server's
- * 454, a temporary refusal (`smtp-failure.ts`). */
-const UNCHANGED_RESEND_FAILS = new Set([
+/** Causes a resend meets again until someone changes the box's mail settings. STARTTLS is not
+ * here: its code also covers the server's 454, a temporary refusal (`smtp-failure.ts`). */
+const SETTINGS_FAULTS = new Set([
   "mail.not_set_up",
   "mail.no_receipt_contact",
   "email.test_login_refused",
   "email.test_login_required",
   "email.test_certificate_untrusted",
   "email.test_tls_refused",
-  "mail.address_refused",
-  "mail.relay_allowance_exhausted",
 ]);
 
 const beingEmailed = (sent: InvoiceDeliveryAttempt | null | undefined) =>
@@ -90,7 +88,7 @@ const beingEmailed = (sent: InvoiceDeliveryAttempt | null | undefined) =>
 
 /** Whether `sent` failed for a cause an unchanged resend cannot get past. */
 const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
-  sent?.emailFailure !== undefined && UNCHANGED_RESEND_FAILS.has(sent.emailFailure);
+  sent?.emailFailure !== undefined && SETTINGS_FAULTS.has(sent.emailFailure);
 
 /** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`. */
 export class CustomerChangeFlow {

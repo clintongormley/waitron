@@ -233,7 +233,11 @@ describe("CustomerChangeFlow", () => {
     ["mail.relay_allowance_exhausted", ["data-end-line-print"]],
   ] as const)
     it(`offers ${controls.length === 1 ? "only to print" : "to send and print"} a corrective whose email failed with ${emailFailure}, under its cause`, async () => {
-      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([], true));
+      const read = deliveries([], true);
+      // The box itself stops offering the email again after these two (`invoice-delivery-status.ts`).
+      if (["mail.address_refused", "mail.relay_allowance_exhausted"].includes(emailFailure))
+        read.actions.retryOriginal = null;
+      const getTransactionDeliveries = vi.fn().mockResolvedValue(read);
       const { opener, screen } = flow({ getTransactionDeliveries });
       opener.start({ saleId: "sale-1", view: changeView() });
       const shown = (shownReceipt = { saleId: "sale-1" });
