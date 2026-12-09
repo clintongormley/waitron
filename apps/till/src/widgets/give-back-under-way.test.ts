@@ -1368,6 +1368,24 @@ describe("an approver is asked only once the box refuses the person", () => {
     expect(pin.authorizers).toEqual(rectifiers);
   });
 
+  it("asks for a refund approver, not a Give cash refunds one, when a separate terminal's refund is refused for sale.refund", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue(HAND_KEYED);
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
+    const { el } = await mount(OPEN, api);
+
+    await recordOnTerminal(el);
+    const pin = await pinDialog(el);
+
+    expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
+    expect(t("give_back.approval_prompt")).not.toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("offers the holders of payment.take when the box refuses the person for it", async () => {
     const api = fakeApi();
     api.refundTransaction.mockRejectedValueOnce(
