@@ -49,7 +49,7 @@ The owner then set out one model:
 | O12 | Every screen is drawn and described **so lanes do not invent layouts**. | "i want the designs nailed down so that lanes don't invent layouts" |
 | O13 | Approach A (section 7): fix the bill first, then the money, as small pull requests that each delete what they replace. | "A" |
 | O14 | **A refund may leave a closed bill owing.** "€10 back from what I paid" refunds money only; the receipt stays; the bill shows Still to pay. "€10 off the bill" is a Reopen. | "in the first case, the bill would be left owing and somebody else might have to pay the missing amount. i think this is correct and allowable. the receipt itself doesn't change, just how the bill has been paid. So allow it" |
-| O15 | **Removing the charge of a dish already sent or served** moves from Refund payments to the **discount permissions** (Approve discounts), as a 100% discount. | picker: "Move it to the discount permissions" |
+| O15 | **Removing the charge of a dish already sent or served** moves from Refund payments to the **discount permissions** (Approve discounts). How a removal is stored does not change: "as a 100% discount" was this spec's gloss, not the owner's words (2026-12-09, lane L questions.md, WATCHER 2026-12-09 09:23). | picker: "Move it to the discount permissions" |
 | O16 | **A refund keyed by hand on the separate card terminal** needs the cash permission, a holder's PIN only when the person lacks it. | picker: "Treat it like cash (Recommended)" |
 | O17 | **Finish table's "Cancel and refund €X"** for unserved dishes on a paid bill stays one press, done as a Reopen: reopen, take the dishes off, close (print the corrected receipt, one corrective), then frame 4. | picker: "One press, done as a Reopen (Recommended)" |
 | O18 | **A full invoice splits as a receipt does** (O4): bill 1's invoice is corrected down to what stays on it, by substitution to the same customer (R4 "S" for a split alone, R1 "S" when an amount also changed); bill 2 gets a new full invoice or receipt. Emptying bill 1 still takes it to zero (R4 by differences). Added after approval, 8 December evening. | picker: "Same as tickets (Recommended)", to "Should full invoices work the same way as tickets?" |
@@ -177,7 +177,7 @@ an advance." (`bill_refund.excess_on_advance`) goes when PR 3 lands.
 | Cash back for a card payment | the cash permission | a holder's PIN when the person lacks it (O7) |
 | Cash refund of a payment received on an earlier day | the cash permission | the same |
 | A refund keyed by hand on the separate card terminal (O16) | the cash permission | the same |
-| Remove the charge of a dish already sent or served (O15) | Approve discounts (`adjustment.approve`), as a 100% discount | a holder's PIN when the person lacks it |
+| Remove the charge of a dish the kitchen has started or served (O15) | Approve discounts (`adjustment.approve`); storage unchanged (2026-12-09, lane L questions.md, WATCHER 2026-12-09 09:23) | a holder's PIN when the person lacks it |
 | Reopen a bill closed today | anyone who takes payments | none |
 | Reopen a bill closed on an earlier day | Issue corrective receipts and invoices (`sale.rectify`) | a holder's PIN when the person lacks it |
 | Other discounts and cancels inside a reopened bill | today's discount and cancel rights, unchanged | as today |

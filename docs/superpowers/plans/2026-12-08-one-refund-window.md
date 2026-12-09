@@ -405,7 +405,9 @@ permission list, and the till's `payments-api.ts:25, 52`, `give-back-*.ts` and `
   `adjustment.approve` cancelling a served dish → needs approval by `adjustment.approve`; a person
   with `adjustment.approve` → allowed; an unsent dish → allowed for anyone who may cancel. In
   `line-cancel-api.test.ts`, cancelling a served dish with a supervisor-without-discounts' PIN →
-  `adjustment.approval_required`; with a manager's PIN → done, the dish stays as a 100% discount.
+  `adjustment.approval_required`; with a manager's PIN → done, the dish comes off the bill and an adjustment row with
+  `action: "cancel"` records the approver. (Corrected 2026-12-09, lane L questions.md, WATCHER 2026-12-09 09:23: O15 moves the approval
+  and leaves how a removal is stored unchanged.)
 - [ ] **Step 2:** run them → FAIL.
 - [ ] **Step 3:** change `evaluateCancel` and the wire type; trace every reader of the old shape
   (`rg '"refund"' packages/adjustments apps/server/src/adjustment* apps/till/src/state`) and move it. Leave the refund handoff's
@@ -454,6 +456,10 @@ the card provider on Check card payments."), and the guide paragraph it added on
 payments** shows with this permission alone, renaming the permission in both. `payment.take`'s description gains "refund
 them to the card" (its "reopen a printed bill" sentence stays; `permissions.test.ts:31-39` pins it).
 `adjustment.approve`'s description gains "and remove the charge of a dish already sent".
+
+2026-12-09: the Roles sentence move was done in 1-ii, in four languages: Refund payments lost
+"removing charges for dishes already sent or served", and Approve discounts gained "remove the
+charge of a dish the kitchen has started or served"; a `permissions.test.ts` case pins both.
 
 - [ ] **Step 1:** update `permissions.test.ts`'s `sale.refund` case to the new sentence; run → FAIL.
 - [ ] **Step 2:** change the strings in four languages and the guide sentences that describe who
