@@ -10,7 +10,9 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import {
   appliesAtOnce,
   approvalText,
+  billWouldClose,
   buttonParts,
+  cancelStopLines,
   countError,
   coveredAmount,
   discountChoice,
@@ -744,6 +746,46 @@ describe("appliesAtOnce", () => {
     const nearest = preview({ reduction: "3.28", billTotal: { before: "30.00", after: "26.72" } });
     expect(appliesAtOnce(asked, nearest, "0.00")).toBe(false);
     expect(appliesAtOnce({ ...asked, amount: "3.28" }, nearest, "0.00")).toBe(true);
+  });
+});
+
+describe("billWouldClose", () => {
+  const leaves = (after: string) =>
+    preview({ reduction: "1.00", billTotal: { before: "9.50", after } });
+
+  it("is true when the new total reaches zero or what the bill has taken", () => {
+    expect(billWouldClose(leaves("0.00"), undefined)).toBe(true);
+    expect(billWouldClose(leaves("8.50"), "8.50")).toBe(true);
+    expect(billWouldClose(leaves("8.50"), "9.00")).toBe(true);
+  });
+
+  it("is false while the new total stays above zero and above what the bill has taken", () => {
+    expect(billWouldClose(leaves("8.50"), "8.49")).toBe(false);
+    expect(billWouldClose(leaves("8.50"), "0.00")).toBe(false);
+    expect(billWouldClose(leaves("8.50"), undefined)).toBe(false);
+    expect(billWouldClose(leaves("8.50"), null)).toBe(false);
+  });
+});
+
+describe("cancelStopLines", () => {
+  const cancel = { action: "cancel" as const, reasonId: "Void", note: null };
+  const goes = (before: string, after: string) =>
+    `The bill goes from ${money(before)} to ${money(after)}`;
+
+  it("says the bill's before and after once when the cancel would close it", () => {
+    const leaves = preview({ reduction: "1.00", billTotal: { before: "9.50", after: "8.50" } });
+    expect(cancelStopLines(cancel, leaves, "8.50")).toEqual([goes("9.50", "8.50")]);
+  });
+
+  it("says the bill's before and after when what the bill has taken is unknown", () => {
+    const leaves = preview({ reduction: "1.00", billTotal: { before: "9.50", after: "8.50" } });
+    expect(cancelStopLines(cancel, leaves, undefined)).toEqual([goes("9.50", "8.50")]);
+    expect(cancelStopLines(cancel, leaves, "0.00")).toEqual([goes("9.50", "8.50")]);
+  });
+
+  it("says the bill's change once when it differs from what the cancel takes off", () => {
+    const held = preview({ reduction: "1.50", billTotal: { before: "9.45", after: "8.10" } });
+    expect(cancelStopLines(cancel, held, undefined)).toEqual([goes("9.45", "8.10")]);
   });
 });
 

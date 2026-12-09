@@ -209,6 +209,15 @@ it("stops with the bill's before and after and a danger button when the host say
   expect(confirms).toHaveLength(1);
 });
 
+it("stops with the bill's before and after when what the bill has taken is unknown", async () => {
+  const { el } = await mount({ received: undefined });
+  await tap(el, '[data-reason="Mistake"]');
+  await answer(el, { preview: preview(), stop: true });
+  expect(find(el, "[data-cancel-fact]")!.textContent!.trim()).toBe(
+    "The bill goes from €10.00 to €8.00",
+  );
+});
+
 it("Back from the stop returns to the reasons, or to few words for a reason needing a note", async () => {
   const { el, events } = await mount({ received: "8.00" });
   await tap(el, '[data-reason="Mistake"]');

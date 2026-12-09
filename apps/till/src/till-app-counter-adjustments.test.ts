@@ -6101,6 +6101,91 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     ]);
   });
 
+  const billGoes = (before: string, after: string) =>
+    t("adjust.bill_goes")
+      .replace("{before}", formatMoney(before, "en"))
+      .replace("{after}", formatMoney(after, "en"));
+
+  it("cancels on one tap when a 10% discount held on the dish makes the bill fall by less than the extra, nothing paid", async () => {
+    const { el } = await opened({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "1.50",
+          nominalValue: "1.50",
+          billTotal: { before: "9.45", after: "8.10" },
+        }),
+      ),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 4);
+
+    expect(vi.mocked(api.previewAdjustment).mock.calls).toEqual([["wo-9", cancelAsk]]);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
+    ]);
+    expect(extraSheet(el)).toBeNull();
+  });
+
+  it("cancels on one tap when the held list does not hold the order and the box says nothing is taken", async () => {
+    const { el } = await opened({ listWorkingOrders: vi.fn().mockResolvedValue([]) });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 4);
+
+    expect(vi.mocked(api.previewAdjustment).mock.calls).toEqual([["wo-9", cancelAsk]]);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("stops with the bill's before and after when the held list does not hold the order and the box says the cancel reaches what it has taken", async () => {
+    const { el } = await opened({
+      listWorkingOrders: vi.fn().mockResolvedValue([]),
+      getBillBalance: vi.fn().mockResolvedValue(balance("8.50", "1.00")),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => inExtra(el, "[data-cancel-confirm]")).not.toBeNull();
+    await flush(el, 4);
+
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(inExtra(el, "[data-cancel-fact]")?.textContent).toContain(billGoes("9.50", "8.50"));
+  });
+
+  it("stops with the bill's before and after when what the bill has taken cannot be read, and its button applies", async () => {
+    const { el } = await opened({
+      getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => inExtra(el, "[data-cancel-confirm]")).not.toBeNull();
+    await flush(el, 4);
+
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(inExtra(el, "[data-cancel-fact]")?.textContent).toContain(billGoes("9.50", "8.50"));
+    await expect.poll(() => extraSheet(el)!.busy).toBe(false);
+    await tapExtra(el, "[data-cancel-confirm]");
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("reads what the bill has taken while the cancel's preview is still out", async () => {
+    let answer!: (value: AdjustmentPreview) => void;
+    const { el } = await opened({
+      previewAdjustment: vi.fn(
+        () => new Promise<AdjustmentPreview>((resolve) => (answer = resolve)),
+      ),
+    });
+    const readsBefore = vi.mocked(api.getBillBalance).mock.calls.length;
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.previewAdjustment).mock.calls.length).toBe(1);
+    await expect.poll(() => vi.mocked(api.getBillBalance).mock.calls.length).toBe(readsBefore + 1);
+    answer(leaves("8.50"));
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    expect(vi.mocked(api.getBillBalance).mock.calls.length).toBe(readsBefore + 1);
+  });
+
   it("opens the receipt and lets the order go when the cancel's answer carries an invoice", async () => {
     const { el } = await opened({
       listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("8.50", "1.00")]),

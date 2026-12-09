@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
-import { factLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
+import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { voidReasons } from "./reason-picker.js";
 import { fewWordsStep, fewWordsStyles, reasonStep } from "./reason-steps.js";
@@ -15,8 +15,8 @@ type Step = "reasons" | "few-words" | "stop";
 
 /**
  * Cancel… for an extra, as a step sheet: the reasons, and a few words where the reason needs them.
- * A tap on a reason, or the few words' button, sends `adjust-preview` marked `oneTap`; where the
- * host's `stop` says the cancel would close the bill, its danger button sends `adjust-confirm`.
+ * A tap on a reason, or the few words' button, sends `adjust-preview` marked `oneTap`; once the
+ * host sets `stop` with the preview, the sheet's danger button sends `adjust-confirm`.
  * A dismiss sends `adjust-close`.
  */
 @customElement("till-extra-cancel-sheet")
@@ -46,7 +46,7 @@ export class TillExtraCancelSheet extends LitElement {
   @property({ attribute: false }) reasons: AdjustmentReason[] = [];
   /** The box's answer to the last `adjust-preview`. */
   @property({ attribute: false }) preview: AdjustmentPreview | null = null;
-  /** The host's word that the previewed cancel would close the bill, so it waits for a second tap. */
+  /** The host's word that the previewed cancel waits for the danger button. */
   @property({ type: Boolean }) stop = false;
   /** What the bill has already taken. */
   @property({ attribute: false }) received: string | null | undefined = undefined;
@@ -95,12 +95,7 @@ export class TillExtraCancelSheet extends LitElement {
       if (step === "reasons") this.step = "reasons";
       else if (step === "few_words" && this.reason !== null) this.step = "few-words";
     }
-    if (
-      (changed.has("preview") || changed.has("stop")) &&
-      this.stop &&
-      this.preview !== null &&
-      this.#asked !== null
-    )
+    if (changed.has("preview") && this.stop && this.preview !== null && this.#asked !== null)
       this.step = "stop";
   }
 
@@ -149,7 +144,7 @@ export class TillExtraCancelSheet extends LitElement {
   }
 
   #stopStep() {
-    const facts = factLines(this.#asked!, this.preview!, this.received);
+    const facts = cancelStopLines(this.#asked!, this.preview!, this.received);
     return html`${facts.map((line) => html`<p data-sheet-message data-cancel-fact>${line}</p>`)}
       <div class="go" data-sheet-keep>
         <wt-button

@@ -32,7 +32,7 @@ import type { AdjustmentChoice, AdjustTarget } from "../state/adjust-target.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
-import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
+import { approvalText, appliesAtOnce, billWouldClose } from "../state/discount-answers.js";
 import {
   counterDiscounted,
   counterGiven,
@@ -141,9 +141,10 @@ export class TillAdjustments {
     });
   }
 
-  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: the larger of
-   * what the box last said while the sheet was open and what the table's party bill or the
-   * Counter's order in its held list says, since a larger figure only ever stops the sheet more. */
+  /** What the bill has already taken, as a one-tap Free or an extra's Cancel is weighed against
+   * it: the larger of what the box last said while the sheet was open and what the table's party
+   * bill or the Counter's order in its held list says, since a larger figure only ever stops the
+   * sheet more. */
   #received(open: Adjusting): string | undefined {
     const bill =
       open.surface === "counter"
@@ -357,26 +358,37 @@ export class TillAdjustments {
     const open = this.host.adjusting;
     if (open === null || open.busy || !this.#adjustmentReady(open)) return;
     this.host.adjusting = { ...open, choice, refusal: null, busy: true, stop: false };
+    const cancel = open.kind === "cancel" && oneTap === true;
     try {
-      const preview = await (open.bill?.api ?? this.host.api).previewAdjustment(
-        open.orderId,
-        this.#adjustAsk(open, choice),
-      );
+      // A cancel applies at once only when what the bill has taken is known, so it is read beside
+      // the preview rather than after it.
+      const [preview, read] = await Promise.all([
+        (open.bill?.api ?? this.host.api).previewAdjustment(
+          open.orderId,
+          this.#adjustAsk(open, choice),
+        ),
+        cancel ? this.#takenNow(open) : undefined,
+      ]);
       let now = this.#adjustingNow(open.id);
       if (now === null) return;
-      let atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
-      let taken: string | undefined;
-      if (atOnce) {
-        taken = await this.#takenNow(now);
-        now = this.#adjustingNow(open.id);
-        if (now === null) return;
-        atOnce = taken !== undefined && appliesAtOnce(choice, preview, taken);
+      let taken = read;
+      let atOnce: boolean;
+      if (cancel) {
+        atOnce = taken !== undefined && !billWouldClose(preview, this.#received({ ...now, taken }));
+      } else {
+        atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
+        if (atOnce) {
+          taken = await this.#takenNow(now);
+          now = this.#adjustingNow(open.id);
+          if (now === null) return;
+          atOnce = taken !== undefined && appliesAtOnce(choice, preview, taken);
+        }
       }
       this.host.adjusting = {
         ...now,
         preview,
         busy: false,
-        stop: now.kind === "cancel" && !atOnce,
+        stop: cancel && !atOnce,
         ...(taken === undefined ? {} : { taken }),
       };
       if (atOnce) await this.#onAdjustConfirm();

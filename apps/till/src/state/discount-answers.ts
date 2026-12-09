@@ -185,13 +185,13 @@ export function discountChoice(state: DiscountState): AdjustmentChoice {
 }
 
 /** What the bill loses, or, when its set menus make its change differ, what it goes to. */
-function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
-  const change = subtractDecimal(decimal(before), decimal(after));
-  if (compareDecimal(change, decimal(reduction)) === 0)
+function billChange(preview: AdjustmentPreview): string {
+  const { reduction, billTotal } = preview;
+  if (takesOffItsReduction(preview))
     return fill(t("adjust.takes_off"), { amount: money(reduction) });
-  if (compareDecimal(change, decimal("0")) === 0)
-    return fill(t("adjust.bill_stays"), { total: money(before) });
-  return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
+  if (compareDecimal(decimal(billTotal.before), decimal(billTotal.after)) === 0)
+    return fill(t("adjust.bill_stays"), { total: money(billTotal.before) });
+  return billGoes(preview);
 }
 
 /** The box's facts about a previewed choice: what the bill loses or goes to, the set menu's
@@ -332,21 +332,46 @@ export function factLines(
   received: string | null | undefined,
 ): string[] {
   const facts = previewFacts(choice, preview);
-  const { before, after } = preview.billTotal;
-  const plain =
-    compareDecimal(subtractDecimal(decimal(before), decimal(after)), decimal(preview.reduction)) ===
-    0;
-  const ends =
-    compareDecimal(decimal(after), decimal("0")) <= 0 ||
-    (received !== null &&
-      received !== undefined &&
-      compareDecimal(decimal(after), decimal(received)) <= 0);
-  const bill = !plain
+  const bill = !takesOffItsReduction(preview)
     ? facts.billChange
-    : ends
-      ? fill(t("adjust.bill_goes"), { before: money(before), after: money(after) })
+    : billWouldClose(preview, received)
+      ? billGoes(preview)
       : null;
   return [facts.replaces, facts.nearest, bill].filter((line): line is string => line !== null);
+}
+
+/** Whether the bill's new total falls by exactly what the preview takes off. */
+function takesOffItsReduction({ reduction, billTotal: { before, after } }: AdjustmentPreview) {
+  return compareDecimal(subtractDecimal(decimal(before), decimal(after)), decimal(reduction)) === 0;
+}
+
+function billGoes({ billTotal: { before, after } }: AdjustmentPreview): string {
+  return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
+}
+
+/** Whether the bill's new total reaches zero, or `received`, what it has already taken. */
+export function billWouldClose(
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): boolean {
+  const after = decimal(preview.billTotal.after);
+  return (
+    compareDecimal(after, decimal("0")) <= 0 ||
+    (received !== null && received !== undefined && compareDecimal(after, decimal(received)) <= 0)
+  );
+}
+
+/** The muted lines above an extra's Cancel's danger button: `factLines`, with the bill's before and
+ * after added where those leave the bill out. */
+export function cancelStopLines(
+  choice: AdjustmentChoice,
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): string[] {
+  const lines = factLines(choice, preview, received);
+  return takesOffItsReduction(preview) && !billWouldClose(preview, received)
+    ? [...lines, billGoes(preview)]
+    : lines;
 }
 
 /**

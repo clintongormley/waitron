@@ -123,8 +123,8 @@ export interface Adjusting {
   replacesDiscountId?: string;
   /** What the box said the bill had taken when last asked while the sheet was open. */
   taken?: string;
-  /** An extra's one-tap Cancel whose preview says it would close the bill: it waits for the
-   * sheet's danger button. */
+  /** An extra's one-tap Cancel that waits for the sheet's danger button: its preview's new total
+   * reaches zero or what the bill has taken, or what the bill has taken could not be read. */
   stop?: boolean;
   /** The sent row whose ⋮ opened it: drawn as the Discount sheet, whose Back reopens that ⋮. */
   sentLineId?: string;
