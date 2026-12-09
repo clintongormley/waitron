@@ -20,14 +20,25 @@ type SmtpSendOptions = { timeoutMs?: number; ca?: string } & (
   | { transport?: never; requireLogin?: boolean }
 );
 
-// A bare 550 or 553 is read as an address refusal unless it mentions relaying, so a server's relay
-// policy never blames, or prints, the recipient's address.
+// Enhanced status codes from RFC 3463 and RFC 7505 that name the recipient's address: X.1.1, X.1.2,
+// X.1.3, X.1.6 and X.1.10. Without one, only a 550 or 553 whose text names an unknown recipient is
+// read as an address refusal; a relay, rcpthosts or sender mention never is.
+const RECIPIENT_ADDRESS_CODES = new Set(["1.1", "1.2", "1.3", "1.6", "1.10"]);
+const RECIPIENT_WORDING =
+  /no such (user|mailbox|recipient)|(user|recipient|mailbox) (unknown|not found|does not exist)|unknown (user|recipient|mailbox)|bad recipient|invalid recipient/i;
+
 function refusesAddress(error: object, reply: number): boolean {
   if (!("command" in error) || error.command !== "RCPT TO" || reply < 500) return false;
   const text = "response" in error && typeof error.response === "string" ? error.response : "";
-  const extended = /^\d{3}[ -](\d)\.(\d{1,3})\.\d{1,3}\b/.exec(text);
-  if (extended) return extended[1] === "5" && extended[2] === "1";
-  return (reply === 550 || reply === 553) && !/relay/i.test(text);
+  if (/relay|rcpthosts|sender/i.test(text)) return false;
+  const codes = text
+    .split("\n")
+    .map((line) => /^\d{3}[ -](\d)\.(\d{1,3}\.\d{1,3})\b/.exec(line))
+    .filter((code) => code !== null);
+  if (codes.length > 0) {
+    return codes.every((code) => code[1] === "5" && RECIPIENT_ADDRESS_CODES.has(code[2]!));
+  }
+  return (reply === 550 || reply === 553) && RECIPIENT_WORDING.test(text);
 }
 
 export function statusAsBefore(outcome: SmtpSendOutcome): "sent" | "rejected" | "unknown" {

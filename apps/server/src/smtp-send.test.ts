@@ -465,10 +465,30 @@ describe("SMTP hand-over", () => {
 it.each([
   ["550 5.1.1 <admin@example.test>: User unknown", true],
   ["553 5.1.3 Bad recipient address syntax", true],
+  ["550 5.1.2 Bad destination system address", true],
+  ["550 5.1.6 Mailbox has moved", true],
+  ["556 5.1.10 Recipient address has null MX", true],
   ["550 No such user here", true],
+  ["550 unknown user", true],
+  ["550-5.1.1 The email account that you tried to reach does not exist.\r\n550 5.1.1 Try again", true],
   ["550 5.7.1 Relaying denied", false],
   ["550 relay not permitted", false],
   ["450 4.2.1 Mailbox busy", false],
+  ["551 User not local", false],
+  ["552 5.2.2 Mailbox full", false],
+  ["554 5.7.1 <admin@example.test>: Recipient address rejected: Access denied", false],
+  ["553 sorry, that domain isn't in my list of allowed rcpthosts", false],
+  ["550 Policy requires an approved sending host", false],
+  ["550 5.1.7 Bad sender mailbox address syntax", false],
+  ["550 5.1.8 Bad sender system address", false],
+  ["550 5.1.0 Address rejected", false],
+  ["550 5.1.1 Relaying denied", false],
+  ["550-Please see the reason below\r\n550 5.7.1 Access denied", false],
+  ["550 Requested action not taken: mailbox unavailable", false],
+  ["550 Sender unknown", false],
+  ["550 5.1.1 <ops@venue.test>: Sender address rejected: User unknown", false],
+  ["550 Sender address rejected: User unknown", false],
+  ["550-5.1.1 Unknown user\r\n550 5.7.1 Access denied", false],
 ] as const)("marks a refused address only for %j", async (reply, addressRefused) => {
   const rig = await smtpRig("accepted", false, { recipientReply: reply });
   try {
@@ -479,6 +499,22 @@ it.each([
       ...(addressRefused ? { addressRefused: true } : {}),
     });
     expect(rig.messages).toEqual([]);
+  } finally {
+    await rig.close();
+  }
+});
+
+it("never marks a refused address for a refusal of the sender", async () => {
+  const rig = await smtpRig("accepted", false, {
+    senderReply: "550 5.1.1 <admin@example.test>: User unknown",
+  });
+  try {
+    expect(await sendSmtpMessage(rig.config, message, { timeoutMs: 2000 })).toEqual({
+      status: "rejected",
+      serverRefused: true,
+      reason: "email.test_refused",
+    });
+    expect(rig.recipients).toEqual([]);
   } finally {
     await rig.close();
   }

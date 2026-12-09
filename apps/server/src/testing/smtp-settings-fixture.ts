@@ -38,6 +38,7 @@ export async function smtpRig(
     pipelining?: boolean;
     echoRecipient?: boolean;
     recipientReply?: string;
+    senderReply?: string;
   } = {},
 ) {
   const material = options.wrongHostname ? smtpWrongHostTls : smtpTestTls;
@@ -105,6 +106,8 @@ export async function smtpRig(
           return;
         } else if (line.startsWith("MAIL") && reply === "login-required") {
           socket.write("530 secret-smtp-password authentication required\r\n");
+        } else if (line.startsWith("MAIL") && options.senderReply !== undefined) {
+          socket.write(`${options.senderReply}\r\n`);
         } else if (line.startsWith("RCPT")) {
           recipient = /<([^>]*)>/.exec(line)?.[1] ?? "";
           recipients.push(recipient);
