@@ -741,8 +741,8 @@ export class PaymentsApi extends KitchenApi {
   }
   /** Gives money back from one payment of the bill →
    * `POST /api/working-orders/:id/payments/:paymentId/refunds`. Refuses, among others,
-   * `authorization.not_permitted`, `pin.invalid`, `bill.refund_exceeds_payment`,
-   * `bill.refund_unsupported` and `bill.manual_refund_pin_required`. */
+   * `authorization.not_permitted`, `pin.invalid`, `bill.refund_exceeds_payment` and
+   * `bill.refund_unsupported`. */
   refundBillPayment(
     billId: string,
     paymentId: string,

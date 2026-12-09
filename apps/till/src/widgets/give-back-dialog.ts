@@ -502,10 +502,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step = { ...step, attempted: true };
       return;
     }
-    const ask = { ...step.ask, manualConfirmed: true };
-    // Recording a separate-terminal refund always requires a PIN.
-    const rights = [...new Set<GiveBackRight>([...step.needs, "sale.refund"])];
-    await this.#askApprover(this.#submitting(ask, rights));
+    await this.#authorized(this.#submitting({ ...step.ask, manualConfirmed: true }, step.needs));
   }
   async #authorized(sending: Sending): Promise<void> {
     if (sending.rights.length === 0) await this.#send(sending);
@@ -789,6 +786,7 @@ export class TillGiveBackDialog extends LitElement {
         answer?.leftUnderWay,
         (cashInstead) => this.#set({ cashInstead }),
         this.confirming || this.sending,
+        answer?.needs.includes("sale.refund") === true,
       )}
       ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(

@@ -210,7 +210,6 @@ it("asks for an ordinary reason and approval above the excess", async () => {
   const el = await mount({
     payment,
     suggested: "10.00",
-    pinFreeUpTo: "10.00",
     overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
   });
   const requests = capture<RefundAsk>(el, "bill-refund-continue");
@@ -230,7 +229,7 @@ it("asks for an ordinary reason and approval above the excess", async () => {
 });
 
 it("shows the drawer notice when one cash payment can refund the excess", async () => {
-  const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+  const el = await mount({ suggested: "10.00" });
   expect(text(root(el).querySelector("[data-cash-payout-note]"))).toBe(
     "€10.00 will be refunded in cash. The cash drawer opens.",
   );
@@ -241,7 +240,6 @@ it("shows the amount going back in cash and asks for a refund PIN even within th
     payment: { ...cardWithTip, entry: "manual" },
     takesCash: true,
     suggested: "10.00",
-    pinFreeUpTo: "15.00",
   });
   const cash = root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]');
   expect(cash, "a cash-capable till offers cash on a card payment").not.toBeNull();
@@ -686,9 +684,10 @@ describe.each(["en", "es"] as const)(
     const keyed = paymentOf({ method: "card", entry: "manual", tendered: null, change: null });
     const words = (key: keyof typeof es) => (locale === "en" ? t(key) : es[key]);
 
-    it("says no PIN is needed for an amount up to pinFreeUpTo", async () => {
+    const holds = { card: false, cash: false };
+    it("says no PIN is needed when the person holds the right the refund needs", async () => {
       setLocale(locale);
-      const el = await mount({ payment: keyed, pinFreeUpTo: "15.00" });
+      const el = await mount({ payment: keyed, needsApproval: holds });
       await pick(el, "part");
       await type(el, "amount", "15");
       expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
@@ -702,13 +701,14 @@ describe.each(["en", "es"] as const)(
           .replace(/\s+/g, " "),
       );
 
-      const cash = await mount({ pinFreeUpTo: "60.00" });
+      const cash = await mount({ needsApproval: holds });
       expect(root(cash).querySelector("[data-refund-next]")).toBeNull();
     });
 
-    it("says a manager approves an amount above it", async () => {
+    const lacks = { card: true, cash: true };
+    it("says a manager approves when the person lacks it", async () => {
       setLocale(locale);
-      const el = await mount({ payment: keyed, pinFreeUpTo: "15.00" });
+      const el = await mount({ payment: keyed, needsApproval: lacks });
       expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
         words("bill_refund.terminal_next"),
       );
@@ -718,7 +718,7 @@ describe.each(["en", "es"] as const)(
         words("bill_refund.terminal").replace("{amount}", money("50.00")).replace(/\s+/g, " "),
       );
 
-      const cash = await mount({ pinFreeUpTo: "15.00" });
+      const cash = await mount({ needsApproval: lacks });
       expect(text(root(cash).querySelector("[data-refund-next]"))).toBe(
         words("bill_refund.approval_next"),
       );
@@ -805,7 +805,7 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
   });
 
   it("replaces the overpaid excess it opened on with the first key", async () => {
-    const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+    const el = await mount({ suggested: "10.00" });
     expect(field(el, "amount")!.value).toBe("10.00");
     await pressPad(el, "5");
     expect(field(el, "amount")!.value).toBe("5");
@@ -814,7 +814,7 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
   });
 
   it("refunds nothing on a page Enter while the excess it opened on is untouched", async () => {
-    const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+    const el = await mount({ suggested: "10.00" });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "much");
     expect(button(el, "[data-refund-continue]").disabled).toBe(false);

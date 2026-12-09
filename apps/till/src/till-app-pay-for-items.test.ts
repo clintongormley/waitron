@@ -4296,6 +4296,7 @@ describe("till-app: giving back money just taken on this bill", () => {
     applied: "15.00",
     tendered: null,
     change: null,
+    refundNeeds: { toCard: "sale.refund", inCash: "sale.refund" },
   });
   const keyedOverpaid = (overpaid: string) =>
     balanceOf({
@@ -4330,8 +4331,13 @@ describe("till-app: giving back money just taken on this bill", () => {
   const refunds = () => vi.mocked(api.refundBillPayment).mock.calls.map(([, , request]) => request);
 
   /** wo-4 holding `keyed` with `overpaid` over its total: the Refund window opened on `keyed` by
-   * Give back (by Pay's Refund when nothing is overpaid) and a reason chosen and continued. */
-  async function giveBackKeyed(overrides: Record<string, unknown>, overpaid: string) {
+   * Give back (by Pay's Refund when nothing is overpaid) and a reason chosen and continued, by
+   * someone holding `permissions`. */
+  async function giveBackKeyed(
+    overrides: Record<string, unknown>,
+    overpaid: string,
+    permissions = ["payment.take", "sale.refund"],
+  ) {
     const { el } = await mountApp({
       getPartyBills: vi
         .fn()
@@ -4343,7 +4349,7 @@ describe("till-app: giving back money just taken on this bill", () => {
       listAdjustmentReasons: vi.fn().mockResolvedValue([cancelReason]),
       ...overrides,
     });
-    const order = await openTable(el);
+    const order = await openTable(el, permissions);
     if (overpaid === "0.00") {
       await openDialog(el, "rest");
       await press(el, `[data-payment-refund="${keyed.id}"]`);
@@ -4386,7 +4392,7 @@ describe("till-app: giving back money just taken on this bill", () => {
     await flush(el);
   }
 
-  it("a hand-keyed give-back within the excess is recorded with no PIN", async () => {
+  it("a hand-keyed give-back by someone who holds Give cash refunds is recorded with no PIN", async () => {
     const el = await giveBackKeyed(
       { refundBillPayment: vi.fn().mockResolvedValue(givenBack) },
       "5.00",
@@ -4433,9 +4439,9 @@ describe("till-app: giving back money just taken on this bill", () => {
     const refundBillPayment = vi
       .fn()
       .mockRejectedValueOnce({
-        code: "bill.manual_refund_pin_required",
+        code: "authorization.not_permitted",
         status: 403,
-        paymentId: keyed.id,
+        permission: "sale.refund",
       })
       .mockResolvedValue(givenBack);
     const el = await giveBackKeyed({ refundBillPayment }, "5.00");
@@ -4457,10 +4463,11 @@ describe("till-app: giving back money just taken on this bill", () => {
     expect(refundDialog(el)).toBeNull();
   });
 
-  it("any other hand-keyed refund asks the PIN first, as today", async () => {
+  it("a hand-keyed refund by someone without Give cash refunds asks the PIN first", async () => {
     const el = await giveBackKeyed(
       { refundBillPayment: vi.fn().mockResolvedValue(givenBack) },
       "0.00",
+      ["payment.take"],
     );
 
     inRefund(el, "[data-refund-terminal-done]")!.click();

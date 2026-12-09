@@ -111,10 +111,7 @@ export const APPROVER_OR_RIGHT_REFUSALS = new Set([
   ...APPROVER_REFUSALS,
   "authorization.not_permitted",
 ]);
-export const NEEDS_APPROVER = new Set([
-  "authorization.not_permitted",
-  "tender.manual_refund_pin_required",
-]);
+export const NEEDS_APPROVER = new Set(["authorization.not_permitted"]);
 
 /** Where the window is once Give back is pressed. */
 export type Step =
@@ -160,7 +157,12 @@ export const recoveryLinkOf = (refused: Refused) => recoveryLink(recoveryOf(refu
 /** The separate terminal's step (picture g): staff give the money back there, then confirm. */
 export function terminalStep(
   ask: Pick<GiveBackAsk, "expected">,
-  state: { confirmed: boolean; attempted: boolean; sending: boolean },
+  state: {
+    confirmed: boolean;
+    attempted: boolean;
+    sending: boolean;
+    needs: readonly GiveBackRight[];
+  },
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
 ) {
   const total = money(sumOf(ask.expected.map((part) => part.amount)));
@@ -186,7 +188,7 @@ export function terminalStep(
             </p>`
           : nothing
       }
-      <p class="muted">${t("give_back.terminal_pin")}</p>
+      ${state.needs.length > 0 ? html`<p class="muted">${t("give_back.terminal_pin")}</p>` : nothing}
     </div>
     <wt-form-actions
       ><wt-button slot="cancel" variant="secondary" data-terminal-back @click=${on.back}

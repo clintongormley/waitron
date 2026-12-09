@@ -482,12 +482,12 @@ import {
   billName,
   billToShow,
   canCloseRefundedZeroBill,
-  givesBackOverpaid,
   issuedTableBill,
   outstandingAmountsSeen,
   overpaidOf,
   owing,
   paidInPart,
+  refundNeedsApproval,
   shownBills,
   stillToPay,
   storedInvoiceOf,
@@ -584,7 +584,6 @@ import {
   billRefunding,
   chooseRefundPayment,
   directBillRefund,
-  issuedRefund,
   focusAfterRefundApproval,
   focusAfterRefundView,
   refundNoticeOf,
@@ -7816,6 +7815,7 @@ export class TillApp extends LitElement {
           : this.#shownBill(open.billId, open.surface).label,
       panelInset: this.#payOrderPanePlacement(open).start,
       takesCash: this.#takesCash(),
+      permissions: this.permissions,
       approvers: this.refundApprovers,
       approverError: this.refundApproverError,
       choose: (payment) => {
@@ -13370,9 +13370,7 @@ export class TillApp extends LitElement {
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
-    const balance = refundBalance(open, this.billPaying);
-    const pinFree = !issuedRefund(balance) && givesBackOverpaid(balance, asked);
-    if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
+    if (refundNeedsApproval(open.payment, asked.cashInstead === true, this.permissions))
       await this.#askRefundApprover(open.id);
     else await this.#sendRefund(sending);
   }
@@ -13446,9 +13444,7 @@ export class TillApp extends LitElement {
         const unconfirmed = settle(error);
         if (
           override === undefined &&
-          ["authorization.not_permitted", "bill.manual_refund_pin_required"].includes(
-            (error as { code?: string }).code ?? "",
-          ) &&
+          (error as { code?: string }).code === "authorization.not_permitted" &&
           this.#billRefundingNow(open.id) !== null
         )
           await this.#askRefundApprover(open.id);

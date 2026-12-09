@@ -1040,7 +1040,6 @@ declare module "@waitron/shared" {
      * `advance.taken_off_final_invoice` while that invoice is settled, its payments hold money or
      * its bill can be reopened (`reopenBill`). */
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
-    "tender.manual_refund_pin_required": { tenderId: string };
     "tender.refund_unavailable": { tenderId: string };
     "tender.refund_in_progress": { tenderId: string };
     "tender.refund_not_found": { refundId: string };
@@ -1056,9 +1055,6 @@ declare module "@waitron/shared" {
      * no refund route Waitron can record before asking.
      */
     "bill.refund_unsupported": { paymentId: string };
-    /** A standalone-terminal refund that needs `sale.refund`, as one giving back more than the bill
-     * is paid over its total does, requires the PIN of a holder of it on this request. */
-    "bill.manual_refund_pin_required": { paymentId: string };
     /**
      * A card refund of the bill is still pending: until the card provider shows its outcome, the
      * bill's payments, what its lines charge, and its invoice stay as they are.

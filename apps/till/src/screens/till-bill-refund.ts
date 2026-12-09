@@ -6,7 +6,7 @@ import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
-import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
+import { billNumberLabel, overpaidOf, refundNeedsApproval } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
@@ -239,6 +239,7 @@ export function renderBillRefunding(view: {
   billLabel: string | undefined;
   panelInset: number;
   takesCash: boolean;
+  permissions: readonly string[];
   approvers?: StaffMember[];
   approverError: ApproverRefusal | null;
   choose: (payment: BillPaymentView) => void;
@@ -268,7 +269,10 @@ export function renderBillRefunding(view: {
       .panelInset=${view.panelInset}
       .payment=${open.payment}
       .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment) : null)}
-      .pinFreeUpTo=${excessOnly ? null : excess}
+      .needsApproval=${{
+        card: refundNeedsApproval(open.payment, false, view.permissions),
+        cash: refundNeedsApproval(open.payment, true, view.permissions),
+      }}
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .terminal=${open.terminal}

@@ -89,7 +89,6 @@ const refusesChosenWay = (refusal: { code: string; params: Record<string, unknow
  * checked before anything is written. */
 const FIRST_SEND_REFUSALS = new Set([
   "authorization.not_permitted",
-  "tender.manual_refund_pin_required",
   "pin.invalid",
   "pin.throttled",
 ]);

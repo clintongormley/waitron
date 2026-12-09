@@ -19,7 +19,6 @@ it.each([
   "tender.refund_unavailable",
   "tender.refund_in_progress",
   "tender.refund_not_found",
-  "tender.manual_refund_pin_required",
 ])("explains settled-tender refusal %s in English and Spanish", (code) => {
   for (const locale of ["en", "es"]) {
     expect(codeMessage(code, locale)).not.toBe(codeMessage("unknown", locale));
@@ -364,7 +363,6 @@ it("explains each refusal a bill paid in parts can give, in both languages, nami
     "bill.payment_not_found",
     "bill.refund_exceeds_payment",
     "bill.refund_unsupported",
-    "bill.manual_refund_pin_required",
     "bill.refund_in_progress",
     "payment.not_refundable",
     "payment.refund_exceeds_capture",

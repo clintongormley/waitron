@@ -10,11 +10,10 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
-import { moneyPlus, type RefundAsk } from "./bill-payment.js";
 import { paymentsHoldMoney } from "./deferred-close.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
@@ -32,15 +31,16 @@ export function reservedOf(balance: Pick<BillBalance, "reserved"> | null): strin
     : reserved;
 }
 
-export function givesBackOverpaid(
-  balance: Pick<BillBalance, "overpaid"> | null,
-  asked: Pick<RefundAsk, "appliedAmount" | "tipAmount">,
+/** Whether `permissions` lack the right the box says this refund of `payment` needs: to its card,
+ * or in cash when `cashInstead` or the payment was cash. False when the box names none. */
+export function refundNeedsApproval(
+  payment: Pick<BillPaymentView, "method" | "refundNeeds">,
+  cashInstead: boolean,
+  permissions: readonly string[],
 ): boolean {
-  const over = overpaidOf(balance);
-  return (
-    over !== null &&
-    compareDecimal(moneyPlus(asked.appliedAmount, asked.tipAmount), decimal(over)) <= 0
-  );
+  const needed =
+    payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];
+  return needed !== undefined && !permissions.includes(needed);
 }
 
 /** Open or placed; unlike `stillToPay`, counts an open bill with nothing outstanding. */

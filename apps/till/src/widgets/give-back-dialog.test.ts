@@ -12,6 +12,7 @@ import type {
   GiveBackOutcome,
   GiveBackPreview,
   GiveBackRequest,
+  GiveBackRight,
   GiveBackView,
   GiveBackWrite,
 } from "../api/give-back-types.js";
@@ -1199,6 +1200,36 @@ describe("How it goes back", () => {
     );
   });
 
+  it.each([
+    [["sale.refund"] as GiveBackRight[], true],
+    [[] as GiveBackRight[], false],
+  ])(
+    "under cash for a card, says a PIN is needed only when the preview names %j",
+    async (needs, said) => {
+      const api = withView({
+        ways: [
+          { ...CARD, allowedHere: false, cashInstead: { available: true, reason: null } },
+          { ...CARD, way: "card-2", last4: "1928" },
+        ],
+      });
+      api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+        ...previewFor(request),
+        needs,
+      }));
+      const { el } = await mount(api);
+      await choose(el, "goodwill");
+      await reason(el, "complaint");
+      await type(el, "5");
+      await openRefundMethod(el);
+      way(el, "card-1")!.click();
+      await vi.waitFor(() =>
+        expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
+      );
+      await el.updateComplete;
+      await expect.poll(() => text(root(el)).includes(t("refund_payout.pin"))).toBe(said);
+    },
+  );
+
   it("fits the Spanish back label at phone width", async () => {
     const viewport = { width: innerWidth, height: innerHeight };
     onTestFinished(() => page.viewport(viewport.width, viewport.height));
@@ -2195,7 +2226,7 @@ describe("sending", () => {
 
   it.each([
     [{ code: "authorization.not_permitted", permission: "sale.rectify" }, "sale.rectify"],
-    [{ code: "tender.manual_refund_pin_required" }, "sale.refund"],
+    [{ code: "authorization.not_permitted", permission: "sale.refund" }, "sale.refund"],
   ])(
     "asks for an approver when the write refuses %o, which the preview did not name",
     async (refusal, right) => {
@@ -2299,6 +2330,7 @@ describe("sending", () => {
     answer({
       ...previewFor({ purpose: "goodwill", amount: "10.00", extra: "0.00", way: "card-1" }),
       manual: true,
+      needs: ["sale.refund"],
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe("");
@@ -2343,6 +2375,38 @@ describe("sending", () => {
       manualConfirmed: true,
       override: { personId: "boss", pin: "1234" },
     });
+  });
+
+  it("records the separate terminal's refund with no PIN when the preview names no right the person lacks", async () => {
+    const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+    answering(api, { manual: true, needs: [] });
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "10");
+    await openRefundMethod(el);
+    way(el, "card-1")!.click();
+    await el.updateComplete;
+    submit(el).click();
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(
+      t("give_back.terminal_pin"),
+    );
+    const done = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=terminal-done]",
+    )!;
+    done.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    await vi.waitFor(() =>
+      expect(outcomeText(el)).toContain(
+        "€10.00 refunded on the separate card terminal is recorded.",
+      ),
+    );
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(approval(el)).toBeNull();
+    expect(sent(api)).toMatchObject({ manualConfirmed: true });
+    expect(sent(api).override).toBeUndefined();
   });
 
   it("shows a saved card refund and its Check again when the receipt cannot be read", async () => {

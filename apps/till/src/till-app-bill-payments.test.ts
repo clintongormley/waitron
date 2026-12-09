@@ -8119,8 +8119,13 @@ describe("till-app: giving back a bill payment", () => {
     applied: "50.00",
     tendered: null,
     change: null,
+    refundNeeds: { toCard: "sale.refund", inCash: "sale.refund" },
   });
-  const readerCard = paymentOf({ ...keyedCard, entry: "reader" });
+  const readerCard = paymentOf({
+    ...keyedCard,
+    entry: "reader",
+    refundNeeds: { toCard: "payment.take", inCash: "sale.refund" },
+  });
   const refundOf = (over: Partial<BillRefundView> = {}): BillRefundView => ({
     id: "r-1",
     paymentId: "pay-1",
@@ -8353,7 +8358,6 @@ describe("till-app: giving back a bill payment", () => {
 
     expect(dialog(el) !== null).toBe(false);
     expect(refundDialog(el)?.payment.id).toBe("cash-new");
-    expect(refundDialog(el)?.pinFreeUpTo).toBe("30.00");
     const refund = refundDialog(el);
     const refundPath = location.pathname;
     inRefund(el, "[data-refund-continue]")!.click();
@@ -8483,7 +8487,6 @@ describe("till-app: giving back a bill payment", () => {
       }
 
       await expect.poll(() => refundDialog(el)?.suggested).toBe("30.00");
-      expect(refundDialog(el)?.pinFreeUpTo).toBeNull();
       expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
       expect(dialog(el) === null).toBe(direct);
       const amount = () =>
@@ -9000,7 +9003,6 @@ describe("till-app: giving back a bill payment", () => {
     expect(text(inRefund(el, "[data-refund-reason]"))).toContain(t("bill_pay.overpaid"));
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
-    expect(refundDialog(el)!.pinFreeUpTo).toBeNull();
     inRefund(el, "[data-refund-terminal-done]")!.click();
     await flush(el);
     expect(approval(el)).not.toBeNull();
@@ -9072,6 +9074,82 @@ describe("till-app: giving back a bill payment", () => {
       t("bill_refund.done_cash").replace("{amount}", money("50.00")),
     );
     expect(text(inDialog(el, "[data-payment-refunded]"))).toBe("Refunded in cash: €50.00");
+  });
+
+  describe("asks for a PIN only when the operator lacks the right the box names", () => {
+    const supervisor = ["payment.take", "sale.refund"];
+    const card = readerCard;
+
+    async function askAs(
+      permissions: string[],
+      payment: BillPaymentView,
+      refundBillPayment: ReturnType<typeof vi.fn>,
+      cash = false,
+    ): Promise<TillApp> {
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([partly]),
+        getBillBalance: vi.fn().mockResolvedValue(holding(payment)),
+        listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+        ...refundReasons(),
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-cash"] }),
+        refundBillPayment,
+      });
+      await openTable(el, permissions);
+      await openDialog(el, "rest");
+      await press(el, `[data-payment-refund="${payment.id}"]`);
+      await chooseRefundReason(el, "Charged twice", () => {
+        if (cash) inRefund(el, 'input[name="refundPayout"][value="cash"]')!.click();
+      });
+      return el;
+    }
+
+    it("a supervisor gives cash back for a card payment with no PIN step and no override", async () => {
+      const refundBillPayment = vi
+        .fn()
+        .mockResolvedValue(givenBack(card, refundOf({ method: "cash" })));
+      const el = await askAs(supervisor, card, refundBillPayment, true);
+      expect(approval(el)).toBeNull();
+      expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+      expect(refunds()).toHaveLength(1);
+      expect(refunds()[0]!.request).toMatchObject({ cashInstead: true });
+      expect(refunds()[0]!.request).not.toHaveProperty("override");
+    });
+
+    it("staff giving cash back for the same card payment see the PIN step before anything is sent", async () => {
+      const refundBillPayment = vi.fn();
+      const el = await askAs(["payment.take"], card, refundBillPayment, true);
+      expect(approval(el)).not.toBeNull();
+      expect(refundBillPayment).not.toHaveBeenCalled();
+    });
+
+    it("staff refunding a card payment in full to the card see no PIN step", async () => {
+      const refundBillPayment = vi.fn().mockResolvedValue(givenBack(card, refundOf()));
+      const el = await askAs(["payment.take"], card, refundBillPayment);
+      expect(approval(el)).toBeNull();
+      expect(refunds()).toHaveLength(1);
+      expect(refunds()[0]!.request).not.toHaveProperty("override");
+      expect(refunds()[0]!.request).not.toHaveProperty("cashInstead");
+    });
+
+    it("a supervisor records a hand-keyed card's terminal refund with no PIN step", async () => {
+      const keyed: BillPaymentView = {
+        ...keyedCard,
+        refundNeeds: { toCard: "sale.refund", inCash: "sale.refund" },
+      };
+      const refundBillPayment = vi.fn().mockResolvedValue(givenBack(keyed, refundOf()));
+      const el = await askAs(supervisor, keyed, refundBillPayment);
+      expect(text(inRefund(el, "[data-refund-terminal]"))).toBe(
+        t("bill_refund.terminal_no_pin").replace("{amount}", money("50.00")),
+      );
+      inRefund(el, "[data-refund-terminal-done]")!.click();
+      await flush(el);
+      expect(approval(el)).toBeNull();
+      expect(refunds()).toHaveLength(1);
+      expect(refunds()[0]!.request).toMatchObject({ manualConfirmed: true });
+      expect(refunds()[0]!.request).not.toHaveProperty("override");
+    });
   });
 
   it("gives back a hand-keyed card on its terminal first, then records it with one manager's PIN", async () => {

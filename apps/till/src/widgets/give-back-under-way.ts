@@ -768,7 +768,7 @@ export class TillGiveBackUnderWay extends LitElement {
     if (step !== null)
       return terminalStep(
         { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
-        { ...step, sending: this.busy },
+        { ...step, sending: this.busy, needs: ["sale.refund"] },
         {
           confirm: (confirmed) => {
             this.terminal = { ...step, confirmed };
