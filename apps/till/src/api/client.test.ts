@@ -1,7 +1,13 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { PERSON_HEADER, type Dining } from "@waitron/shared";
 import clientSource from "./client.ts?raw";
-import { SESSION_PERSON_REFUSAL, TillApi, isNetworkFailure, type KitchenNotice } from "./client.js";
+import {
+  SESSION_PERSON_REFUSAL,
+  TillApi,
+  isNetworkFailure,
+  type KitchenNotice,
+  type SessionPerson,
+} from "./client.js";
 import type { MyAbsence, MyShift, MySwap } from "./attendance-api.js";
 import type { FloorZone, TableState, EndMealRequest, EndedMeal } from "./floor-api.js";
 import type { LateSend } from "./drafts-api.js";
@@ -7360,14 +7366,32 @@ describe("TillApi: the tab's person on every request", () => {
     expect(elsewhere).toEqual(["readonly #fetchImpl: FetchLike;", "this.#fetchImpl = fetchImpl;"]);
   });
 
-  it("logout takes no argument and sends no body", async () => {
-    const fetchStub = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }));
+  it("logout takes at most the person to name, and sends no body", async () => {
+    const fetchStub = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ ok: true })));
     const api = new TillApi("", fetchStub);
 
     await api.logout();
+    await api.logout({ personId: "p1" });
 
-    expectTypeOf(api.logout).parameters.toEqualTypeOf<[]>();
-    expect(fetchStub.mock.calls[0]![1]?.body).toBeUndefined();
+    expectTypeOf(api.logout).parameters.toEqualTypeOf<[person?: SessionPerson]>();
+    expect(fetchStub.mock.calls.map(([, init]) => init?.body)).toEqual([undefined, undefined]);
+  });
+
+  it("logout given a person names that person, whoever the source names, and tells no listener of a refusal", async () => {
+    const fetchStub = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ error: { code: SESSION_PERSON_REFUSAL } }, 409));
+    const refused = vi.fn();
+    const api = new TillApi("", fetchStub);
+    api.namePersonFrom(() => null, refused);
+
+    await expect(api.logout({ personId: "p1" })).rejects.toMatchObject({ status: 409 });
+
+    const [path, init] = fetchStub.mock.calls[0]!;
+    expect([path, init?.method, personOf(init)]).toEqual(["/api/session", "DELETE", "p1"]);
+    expect(refused).not.toHaveBeenCalled();
   });
 
   it("resume asks the box for the person it names, whoever the source names", async () => {

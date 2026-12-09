@@ -16,7 +16,7 @@ import {
   type HistoricalReceiptOpening,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
-import { PageSignInRestore } from "./page-sign-in-restore.js";
+import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
 import { watchPendingCard } from "./state/pending-card-watch.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
@@ -1209,7 +1209,6 @@ export class TillApp extends LitElement {
   readonly #restore = new PageSignInRestore({
     api: () => this.api,
     moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
-    person: (to) => (to === undefined ? this.#tabPerson : (this.#tabPerson = to)),
     show: (view, read) => ((this.signInReadView = view), (this.#signInRead = read)),
     refused: () => this.frontDoor !== undefined || this.deviceMode,
     answered: () => this.#identityBoot === this.#bootGeneration && this.isConnected,
@@ -1439,7 +1438,7 @@ export class TillApp extends LitElement {
   #venueLocaleReady = false;
   #loginPending = false;
   @state() private signInReadView?: FirstReadView;
-  #signInRead?: { cancel: () => void; retry: () => void; displayName: string };
+  #signInRead?: SignInRead;
 
   #stopSignInRead(): void {
     this.#signInRead?.cancel();
@@ -3669,7 +3668,7 @@ export class TillApp extends LitElement {
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
     this.#preLoginChoice = undefined;
     this.#tabPerson = { personId: signedIn.personId };
-    this.#restore.save(signedIn, this.#inactivityTimeoutSeconds);
+    this.#restore.save(signedIn);
     await this.#enterSignedIn(signedIn);
   }
 

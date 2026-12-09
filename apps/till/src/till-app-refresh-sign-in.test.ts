@@ -124,16 +124,12 @@ describe("a reload keeps the person signed in", () => {
   ])("a box refusing %i %s shows the lock screen and forgets the note", async (status, code) => {
     pageSignIn.save({ ...ANA, idleBy: null });
     const person = personSource();
-    const named: (string | null)[] = [];
-    const resume = vi.fn(async () => {
-      named.push(person.now());
-      throw { status, code };
-    });
+    const resume = vi.fn().mockRejectedValue({ status, code });
     const { el } = await mountApp({ resume, namePersonFrom: person.namePersonFrom });
 
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
-    expect(named).toEqual(["p1"]);
+    expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
     expect(pageSignIn.read()).toBeUndefined();
     expect(shell(el)).toBeNull();
     expect(person.now()).toBeNull();
@@ -155,21 +151,17 @@ describe("a reload keeps the person signed in", () => {
 
   it("past the idle sign-out ends the box's session for that person and shows the lock screen", async () => {
     pageSignIn.save({ ...ANA, idleBy: Date.now() - 1 });
-    const person = personSource();
-    const named: (string | null)[] = [];
-    const logout = vi.fn(async () => void named.push(person.now()));
+    const logout = vi.fn().mockResolvedValue(undefined);
     const resume = vi.fn().mockResolvedValue(answer);
     const { el } = await mountApp({
       resume,
       logout,
-      namePersonFrom: person.namePersonFrom,
       getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
     });
 
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
-    await vi.waitFor(() => expect(logout).toHaveBeenCalledOnce());
-    expect(named).toEqual(["p1"]);
+    await vi.waitFor(() => expect(logout).toHaveBeenCalledExactlyOnceWith({ personId: "p1" }));
     expect(resume).not.toHaveBeenCalled();
     expect(pageSignIn.read()).toBeUndefined();
   });
@@ -342,8 +334,7 @@ describe("the idle sign-out across a reload", () => {
     vi.spyOn(Date, "now").mockImplementation(() => now);
     pageSignIn.save({ ...ANA, idleBy: 1_000_500 });
     const person = personSource();
-    const named: (string | null)[] = [];
-    const logout = vi.fn(async () => void named.push(person.now()));
+    const logout = vi.fn().mockResolvedValue(undefined);
     const resume = vi.fn(async () => {
       now = 1_001_000;
       return answer;
@@ -358,8 +349,7 @@ describe("the idle sign-out across a reload", () => {
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
     expect(resume).toHaveBeenCalledOnce();
-    expect(logout).toHaveBeenCalledOnce();
-    expect(named).toEqual(["p1"]);
+    expect(logout).toHaveBeenCalledExactlyOnceWith({ personId: "p1" });
     expect((el as unknown as { operatorName: string }).operatorName).toBe("");
     expect(pageSignIn.read()).toBeUndefined();
     expect(person.now()).toBeNull();
@@ -384,21 +374,17 @@ describe("the idle sign-out across a reload", () => {
 
   it("a device whose idle sign-out was turned on since ends the box's session for a note with no time", async () => {
     pageSignIn.save({ ...ANA, idleBy: null });
-    const person = personSource();
-    const named: (string | null)[] = [];
-    const logout = vi.fn(async () => void named.push(person.now()));
+    const logout = vi.fn().mockResolvedValue(undefined);
     const resume = vi.fn().mockResolvedValue(answer);
     const { el } = await mountApp({
       resume,
       logout,
-      namePersonFrom: person.namePersonFrom,
       getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
     });
 
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
-    await vi.waitFor(() => expect(logout).toHaveBeenCalledOnce());
-    expect(named).toEqual(["p1"]);
+    await vi.waitFor(() => expect(logout).toHaveBeenCalledExactlyOnceWith({ personId: "p1" }));
     expect(resume).not.toHaveBeenCalled();
     expect(pageSignIn.read()).toBeUndefined();
     expect((el as unknown as { operatorName: string }).operatorName).toBe("");
