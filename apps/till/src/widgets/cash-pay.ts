@@ -35,6 +35,9 @@ import {
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
 
+/** The panel and content `PanelKeysFit` fits for Cash, wherever Cash is shown. */
+export const CASH_PANEL = { panel: "[data-cash-pay]", content: ".cash-pay" };
+
 export function cashDraft(
   leave: LeaveCoordinator | undefined,
   parent: object,
@@ -510,10 +513,7 @@ export class CashPayHost {
 
   constructor(host: LitElement) {
     this.#host = host;
-    this.#fit = new PanelKeysFit(host, compactKeys(host), {
-      panel: "[data-cash-pay]",
-      content: ".cash-pay",
-    });
+    this.#fit = new PanelKeysFit(host, compactKeys(host), CASH_PANEL);
   }
 
   get shown(): boolean {

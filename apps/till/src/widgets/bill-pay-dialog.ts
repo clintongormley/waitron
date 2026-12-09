@@ -134,7 +134,7 @@ import {
 } from "../state/pay-equipment.js";
 import type { CardProvider } from "./tender-pay.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
-import { cashDraft, cashPay } from "./cash-pay.js";
+import { CASH_PANEL, cashDraft, cashPay } from "./cash-pay.js";
 import {
   comparablePayment,
   leavePaymentDraft,
@@ -296,10 +296,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private selectedAmount: PayAmountName | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
-  readonly #cashFit = new PanelKeysFit(this, this.#compactKeys, {
-    panel: "[data-cash-pay]",
-    content: ".cash-pay",
-  });
+  readonly #cashFit = new PanelKeysFit(this, this.#compactKeys, CASH_PANEL);
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
   get #shownRefusal(): PayRefusal | null {
     if (!this.#feedback.shows("refusal")) return null;
