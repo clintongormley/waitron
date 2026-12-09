@@ -26,6 +26,7 @@ import {
   UNSELLABLE_LINE_REFUSALS,
 } from "../state/refusal-errors.js";
 import type { PreparedTableAllergy, TableAllergyRead } from "../state/till-app-types.js";
+import type { WorkingOrderStore } from "../state/working-order.js";
 import { allergyFieldRefusal, dishesKey } from "../till-app-helpers.js";
 import type {
   AllergyConfirmDetail,
@@ -90,23 +91,23 @@ export class TableAllergy {
     return this.#dialog !== null;
   }
 
-  #unsent = 0;
+  readonly #unsent = new WeakMap<WorkingOrderStore, number>();
 
-  /** A Send has started but its order has not gone out: the draft is saving, or its allergy
-   * question is being read, waits for an answer, or is asked again after a refusal. */
-  get sendPending(): boolean {
-    return this.#unsent > 0;
+  /** Whether this draft's order is not going out yet: its save, or the allergy read or question
+   * before it, has not finished, or the question is asked again after a refusal. */
+  sendPending(store: WorkingOrderStore | null): boolean {
+    return store !== null && (this.#unsent.get(store) ?? 0) > 0;
   }
 
-  /** Counts a Send as pending until the returned function is first called. */
-  holdSend(): () => void {
-    this.#unsent += 1;
+  /** Counts the draft's send as pending until the returned function is first called. */
+  holdSend(store: WorkingOrderStore): () => void {
+    this.#unsent.set(store, (this.#unsent.get(store) ?? 0) + 1);
     this.host.requestUpdate();
     let held = true;
     return () => {
       if (!held) return;
       held = false;
-      this.#unsent -= 1;
+      this.#unsent.set(store, this.#unsent.get(store)! - 1);
       this.host.requestUpdate();
     };
   }
@@ -480,11 +481,13 @@ export class TableAllergy {
       : null;
   }
 
+  /** `sending` is the draft this write sends, held pending while the question is asked again. */
   async write<T>(
     prepared: PreparedTableAllergy,
     write: (command: AllergyCommand, signal: AbortSignal) => Promise<T>,
     lateSend?: LateSend,
     submissionId: string = crypto.randomUUID(),
+    sending?: WorkingOrderStore,
   ): Promise<{ value: T } | null> {
     let command: AllergyCommand = {
       submissionId,
@@ -524,7 +527,7 @@ export class TableAllergy {
           this.close(false, prepared.key);
           throw error;
         }
-        const asking = this.holdSend();
+        const asking = sending === undefined ? () => {} : this.holdSend(sending);
         let result: AllergySendResult;
         try {
           if (isPartyOutOfDate(error) || refusal?.refused === "allergy.out_of_date")

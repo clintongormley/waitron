@@ -294,7 +294,7 @@ export class TableDraftSend {
     const session = this.host.operatorSession;
     const live = () => session === this.host.operatorSession;
     store.sending = true;
-    const unsent = this.host.tableAllergy.holdSend();
+    const unsent = this.host.tableAllergy.holdSend(store);
     const visit = this.host.orderVisit;
     let followUp: DraftFollowUp;
     try {
@@ -587,6 +587,7 @@ export class TableDraftSend {
         },
         lateSend,
         submissionId,
+        sync.store,
       );
       if (written === null) return;
       submitted = written.value;
@@ -616,7 +617,7 @@ export class TableDraftSend {
             submission,
             sent,
             live,
-            this.host.tableAllergy.holdSend(),
+            this.host.tableAllergy.holdSend(sync.store),
             true,
             lateSend,
             given?.patch.ticks.length === 0 ? given : undefined,

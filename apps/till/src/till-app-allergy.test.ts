@@ -1354,6 +1354,52 @@ describe("A669 table orchestration", () => {
     release();
     await vi.waitFor(() => expect(store.sending).toBe(false));
   });
+  it("shows a table's sending status while another table's Send still waits for its save", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    const saveDraft = vi.fn((...args: Parameters<typeof server.saveDraft>) =>
+      args[0] === "v7" ? new Promise<never>(() => {}) : server.saveDraft(...args),
+    );
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) =>
+      allergyView("none", target),
+    );
+    const { el } = await mountApp({ submitDraft: submit, saveDraft, previewPartyAllergy: preview });
+    await openTable(el, "t7");
+    await addDish(el);
+    const seven = draft(el);
+    await userEvent.click(
+      tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(saveDraft.mock.calls.some(([id]) => id === "v7")).toBe(true));
+    await flush(el);
+    expect(seven.sending).toBe(true);
+
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+    await flush(el, 6);
+    expect(tableOrder(el)!.party?.id).toBe("v1");
+    await addDish(el);
+    const four = draft(el);
+    expect(four).not.toBe(seven);
+    const screen = tableOrder(el)!;
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(seven.sending).toBe(true);
+    expect(screen.shadowRoot!.querySelector("[data-round-sending]")?.textContent?.trim()).toBe(
+      "Sending the order…",
+    );
+
+    release();
+    await vi.waitFor(() => expect(four.sending).toBe(false));
+  });
   it("cancels without sending or dropping the draft", async () => {
     const { el } = await mountApp();
     await openTable(el);

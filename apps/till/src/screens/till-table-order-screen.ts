@@ -633,7 +633,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The visible half of the app's single-flight fiscal guard. */
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
-  /** A Send has started but its order has not gone out yet, so it is not said to be sending. */
+  /** The shown draft's order is not going out yet, so it is not said to be sending. */
   @property({ type: Boolean }) sendPending = false;
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) openingTable?: TableState;
