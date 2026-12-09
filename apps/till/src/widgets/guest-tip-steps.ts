@@ -31,9 +31,6 @@ export const guestTipStyles = css`
       font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
     }
   }
-  .tips wt-choice-tile::part(label) {
-    font-size: calc(var(--wt-font-size-xl) - var(--wt-space-1) / 2);
-  }
   .tips {
     display: grid;
     gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);

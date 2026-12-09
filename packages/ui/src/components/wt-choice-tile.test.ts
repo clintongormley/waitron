@@ -550,7 +550,7 @@ test("a tile with no size keeps the default tile's 56px height, 18px label and 1
   expect(getComputedStyle(tile.shadowRoot!.querySelector("[part=hint]")!).fontSize).toBe("14px");
 });
 
-test("a large tile is 64px with its 22px bold label 20px in and its muted 18px hint on the same line at the right end", async () => {
+test("a large tile is 64px with its 20px bold label 20px in and its muted 18px hint on the same line at the right end", async () => {
   const tile = await mount(
     '<wt-choice-tile size="large" check-position="hidden" style="inline-size: 358px" label="10%" hint="€7.32"></wt-choice-tile>',
   );
@@ -562,7 +562,7 @@ test("a large tile is 64px with its 22px bold label 20px in and its muted 18px h
   const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
   const box = button.getBoundingClientRect();
   expect(box.height).toBe(64);
-  expect(getComputedStyle(label).fontSize).toBe("22px");
+  expect(getComputedStyle(label).fontSize).toBe("20px");
   expect(getComputedStyle(label).fontWeight).toBe("600");
   expect(getComputedStyle(label).color).toBe("rgb(20, 21, 22)");
   expect(getComputedStyle(hint).fontSize).toBe("18px");
@@ -600,7 +600,7 @@ test("picking a large hidden-check tile keeps its pressed state, paints the chos
   expect(hint.getBoundingClientRect().right).toBe(before.hint.right);
 });
 
-test("a large immediate-action tile with no hint is 64px, its 22px label 20px in, with no pressed state", async () => {
+test("a large immediate-action tile with no hint is 64px, its 20px label 20px in, with no pressed state", async () => {
   const tile = await mount(
     '<wt-choice-tile size="large" check-position="none" label="Custom amount"></wt-choice-tile>',
   );
@@ -609,7 +609,7 @@ test("a large immediate-action tile with no hint is 64px, its 22px label 20px in
   expect(button.hasAttribute("aria-pressed")).toBe(false);
   expect(tile.shadowRoot!.querySelector("[part=hint]")).toBeNull();
   expect(button.getBoundingClientRect().height).toBe(64);
-  expect(getComputedStyle(label).fontSize).toBe("22px");
+  expect(getComputedStyle(label).fontSize).toBe("20px");
   expect(label.getBoundingClientRect().left - button.getBoundingClientRect().left).toBe(20);
 });
 
