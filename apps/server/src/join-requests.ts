@@ -476,8 +476,7 @@ async function pendingStatus(
  *
  * The id is carried THROUGH accept — an accepted request becomes a `devices` row with the same id and
  * the same token hash — so one selector answers both questions and the joiner's cookie is set once, at
- * join, and never re-issued. Denied, lapsed and never-existed all fold into `not_approved`: the
- * joiner's recovery is identical in every case.
+ * join, and never re-issued. `not_approved` tells the device it can ask again.
  */
 export async function readJoinStatus(
   db: Database,

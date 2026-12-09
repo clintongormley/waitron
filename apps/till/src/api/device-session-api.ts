@@ -140,10 +140,7 @@ export interface DeviceJoinResult {
   joinId: string;
   verificationNumber: string;
 }
-/**
- * `GET /api/device/join/status` success. `not_approved` folds denied, lapsed and never-existed
- * together: the joiner's recovery is to knock again in every one of those cases.
- */
+/** `GET /api/device/join/status` success. The device can ask again after `not_approved`. */
 export interface DeviceJoinStatus {
   status: "pending" | "approved" | "not_approved";
 }

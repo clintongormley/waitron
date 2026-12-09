@@ -473,7 +473,7 @@ it("Start over stops waiting, and a late answer cannot pair a new draft", async 
   }
 });
 
-it.each(["ended", "unauthorized", "lost reply", "approved"])(
+it.each(["ended", "unauthorized", "lost reply", "later denial", "approved"])(
   "Start over handles %s",
   async (result) => {
     vi.useFakeTimers();
@@ -485,8 +485,10 @@ it.each(["ended", "unauthorized", "lost reply", "approved"])(
       if (result === "lost reply") {
         joinStatus.mockImplementationOnce(() => new Promise((resolve) => (finishPoll = resolve)));
       }
+      if (result === "later denial") joinStatus.mockResolvedValueOnce({ status: "pending" });
       const withdrawJoin = vi.fn(async () => {
         if (result === "unauthorized") throw { code: "device.unauthorized" };
+        if (result === "later denial") throw new Error("offline");
         if (result === "lost reply") return new Promise((_, reject) => (refuseWithdrawal = reject));
         return { status: result };
       });
@@ -515,7 +517,16 @@ it.each(["ended", "unauthorized", "lost reply", "approved"])(
         expect(query(el, "h1")?.textContent?.trim()).toBe("Bar tablet is paired");
         return;
       }
+      if (result === "later denial") {
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(query(el, "[data-number]")?.textContent?.trim()).toBe("47");
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(el.shadowRoot!.activeElement?.textContent?.trim()).toBe("This request has ended");
+        return;
+      }
       if (result === "lost reply") {
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(joinStatus).toHaveBeenCalledTimes(1);
         finishPoll({ status: "not_approved" });
         await flushFake(el);
         expect(query(el, "[data-number]")?.textContent?.trim()).toBe("47");
@@ -536,6 +547,8 @@ it.each(["ended", "unauthorized", "lost reply", "approved"])(
       query(el, "[data-submit]")!.click();
       await flushFake(el);
       expect(join.mock.calls).toEqual([["Bar tablet"], ["Patio"]]);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(query(el, "[data-retry]")?.textContent?.trim()).toBe("Try again");
     } finally {
       vi.useRealTimers();
     }

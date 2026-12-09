@@ -271,8 +271,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
   );
 
   // ── Am I in yet? (the joiner's own cookie) ─────────────────────────────────────────────────────────
-  // Pending, approved and not_approved are the only three answers, and the last folds denied, lapsed
-  // and never-existed together: the joiner's recovery is to knock again in every case.
   app.get("/api/device/join/status", (c) =>
     run(c, log, async () => {
       const parsed = parseDeviceCookie(readDeviceCookie(c));

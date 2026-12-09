@@ -373,7 +373,9 @@ export class TillEnrolScreen extends LitElement {
     }
     if (generation !== this.#requestGeneration || this.phase !== "waiting" || this.#detailsRead)
       return;
-    if (status === "approved") {
+    if (status === "pending") {
+      this.#triedWithdrawal = false;
+    } else if (status === "approved") {
       this.#clock.stop();
       await this.#confirmPairing(this.joinId);
     } else if (status === "not_approved") {
