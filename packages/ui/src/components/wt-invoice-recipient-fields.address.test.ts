@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
+import {
+  countryNameFor,
+  type CloudAddressOperation,
+  type CloudAddressReply,
+} from "@waitron/country-packs";
 import { cleanup, mount as mountHost } from "../test-helpers.js";
 import { englishRecipientLabels as labels } from "../../test/invoice-recipient-labels.js";
 import "./wt-invoice-recipient-fields.js";
@@ -106,9 +110,9 @@ it("empties the province for an address in a country Waitron knows no areas of",
 
 it("fills nothing from an address in another country, says why, and drops the line on a new country", async () => {
   const el = await mount();
-  await edit(el, "address", "Calle Mía 5");
+  await edit(el, "address", "12 Main Street");
   await choose(el, { ...MADRID, countryCode: "PT" });
-  expect(value(el, "address")).toBe("Calle Mía 5");
+  expect(value(el, "address")).toBe("12 Main Street");
   expect(value(el, "postalCode")).toBe("");
   expect(lookup(el).message).toBe("That address is not in Spain.");
   await edit(el, "countryCode", "PT");
@@ -125,10 +129,11 @@ it("drops the other-country line once a matching address is chosen", async () =>
 it("names the other country in the host's language", async () => {
   const el = await mount({
     locale: "es-ES",
-    labels: { ...labels, addressLookupOtherCountry: "No está en {country}." },
+    labels: { ...labels, addressLookupOtherCountry: "Not in {country}." },
   });
   await choose(el, { ...MADRID, countryCode: "PT" });
-  expect(lookup(el).message).toBe("No está en España.");
+  expect(lookup(el).message).toBe(`Not in ${countryNameFor("ES", "es-ES")}.`);
+  expect(lookup(el).message).not.toBe(`Not in ${countryNameFor("ES", "en")}.`);
 });
 
 it.each(["postalCode", "locality", "province", "countryCode"])(
