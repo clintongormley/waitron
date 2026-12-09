@@ -2322,6 +2322,15 @@ there are none, through `counterTarget(closed, pick)`, which a list drawing its 
 no word in front; a table held by another party with no name of its own reads "Seated". Tests:
 `table-picker.test.ts`.
 
+### Other card machine (till)
+
+`otherCardPay(view)` (`apps/till/src/widgets/other-card-pay.ts`) returns the whole screen, drawn
+through `quietPay`; the caller adds `otherCardPayStyles` to its styles. The caller holds the state
+and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `busy` and `ready`.
+The screen sends no events; it calls `choose(id)`, `type(reference)`, `record()` (It went through),
+`decline()` (It was declined) and `back()`. Tests: `bill-pay-dialog.test.ts` and
+`presented-pay-dialog.test.ts`.
+
 ### The notice strip (till)
 
 `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`) is app-owned, not a `wt-*`
