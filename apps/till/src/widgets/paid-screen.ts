@@ -192,9 +192,9 @@ export class TillPaidScreen extends LitElement {
           padding-block-end: var(--slip-tap-below);
         }
 
-        /* What is still owed follows in the result's column: the tap's room below the text hangs
-           over the list's top rather than pushing its first row under the foot, and takes the tap
-           there because the sticky result paints above the list. */
+        /* On Items Paid and Counter Paid the tap hangs over the top of what follows in the
+           result's column instead of pushing it down; the sticky result paints above it, so a
+           press there reaches the slip. */
         :host([data-items-paid]) :is(.slip, .slip-sent) {
           margin-block-end: calc(-1 * var(--slip-tap-below));
         }
