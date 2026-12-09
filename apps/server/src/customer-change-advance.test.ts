@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { sales, workingOrders } from "@waitron/db";
+import { saleLines, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listAccountantExport } from "./accountant-export.js";
@@ -105,6 +105,38 @@ async function creditTotalsOf(saleId: string): Promise<number[]> {
   return rows.map((row) => row.total);
 }
 
+/** The lines of `saleId`, in order, with what ties each to a payment on account and the line it
+ * reverses. */
+function linesOf(saleId: string) {
+  return venue()
+    .db.select({
+      id: saleLines.id,
+      correctsLineId: saleLines.correctsLineId,
+      lineGross: saleLines.lineGross,
+      advanceRole: saleLines.advanceRole,
+      deductsSaleId: saleLines.deductsSaleId,
+    })
+    .from(saleLines)
+    .where(eq(saleLines.saleId, saleId))
+    .orderBy(saleLines.lineNo);
+}
+
+/** The lines of the one credit filed against `saleId`, without their own ids. */
+async function creditLinesOf(saleId: string) {
+  const credits = await inTx(venue(), (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, saleId)),
+  );
+  expect(credits).toHaveLength(1);
+  return (await linesOf(credits[0]!.id)).map(
+    ({ correctsLineId, lineGross, advanceRole, deductsSaleId }) => ({
+      correctsLineId,
+      lineGross,
+      advanceRole,
+      deductsSaleId,
+    }),
+  );
+}
+
 describe("the paper of a full invoice that took a payment on account off, moved to another customer", () => {
   it("the new invoice lists only the €90.00 paid on the night, not the payment on account it takes off again", async () => {
     const billId = await tastingMenuBill("30.00");
@@ -172,6 +204,22 @@ describe("Reopen bill on a printed full invoice nobody paid, moved to another cu
 
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     expect(await creditTotalsOf(invoiceSaleId)).toEqual([-9000]);
+    const [advanceId] = await advancesOf(billId);
+    const [menu, deduction] = await linesOf(invoiceSaleId);
+    expect(deduction).toMatchObject({
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: advanceId,
+    });
+    expect(await creditLinesOf(invoiceSaleId)).toEqual([
+      { correctsLineId: menu!.id, lineGross: -12000, advanceRole: null, deductsSaleId: null },
+      {
+        correctsLineId: deduction!.id,
+        lineGross: 3000,
+        advanceRole: "deduction",
+        deductsSaleId: advanceId,
+      },
+    ]);
   });
 
   it("control: the same bill not moved reopens", async () => {
@@ -218,6 +266,11 @@ describe("Nothing was served on a printed full invoice nobody paid, moved to ano
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await creditTotalsOf(invoiceSaleId)).toEqual([-12000]);
+    const [menu, ...rest] = await linesOf(invoiceSaleId);
+    expect(rest).toEqual([]);
+    expect(await creditLinesOf(invoiceSaleId)).toEqual([
+      { correctsLineId: menu!.id, lineGross: -12000, advanceRole: null, deductsSaleId: null },
+    ]);
   });
 
   it("is refused before any credit while the bill holds a payment on account, and files nothing", async () => {
