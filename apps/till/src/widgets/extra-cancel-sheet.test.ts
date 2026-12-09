@@ -237,6 +237,17 @@ it("draws the lead in the stop's muted facts style", async () => {
   expect(lead).toEqual(style("[data-cancel-fact]"));
 });
 
+it("draws the few-words button at the stop button's height", async () => {
+  const { el } = await mount({ received: "8.00" });
+  await tap(el, '[data-reason="Other"]');
+  await type(el, "cold");
+  const height = (selector: string) => find(el, selector)!.getBoundingClientRect().height;
+  const fewWords = height("[data-few-words-confirm]");
+  await tap(el, "[data-few-words-confirm]");
+  await answer(el, { preview: preview(), stop: true });
+  expect(fewWords).toBe(height("[data-cancel-confirm]"));
+});
+
 it("stops with the bill's before and after when what the bill has taken is unknown", async () => {
   const { el } = await mount({ received: undefined });
   await tap(el, '[data-reason="Mistake"]');

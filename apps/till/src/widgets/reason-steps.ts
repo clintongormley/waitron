@@ -106,6 +106,7 @@ export function fewWordsStep(view: FewWordsStepView): TemplateResult {
     <wt-button
       data-few-words-confirm
       variant=${view.variant ?? "danger"}
+      size="lg"
       .disabled=${note === ""}
       .loading=${view.busy}
       @click=${() => {

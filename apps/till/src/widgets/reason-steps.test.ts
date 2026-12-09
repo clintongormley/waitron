@@ -233,3 +233,18 @@ it("the few-words step's button can be primary", async () => {
   const host = await draw(fewWordsStep(fewWords({ note: "cold", variant: "primary" }).view));
   expect(host.querySelector("wt-button")!.getAttribute("variant")).toBe("primary");
 });
+
+it("draws the few-words step's button at the large till size, as a sheet's last-step button", async () => {
+  const host = await draw(
+    html`${fewWordsStep(fewWords({ note: "cold" }).view)}<wt-button
+        data-large
+        size="lg"
+        variant="danger"
+        >Cancel 2 Croquettes</wt-button
+      >`,
+  );
+  const height = (selector: string) =>
+    host.querySelector<HTMLElement>(selector)!.getBoundingClientRect().height;
+  expect(height("[data-large]")).toBeGreaterThan(44);
+  expect(height("[data-few-words-confirm]")).toBe(height("[data-large]"));
+});
