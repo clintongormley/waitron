@@ -186,6 +186,22 @@ it("stops a pan with the point it fits at its centre at the map's edge", async (
   expect(await pan(-9000, -9000)).toEqual([200, 200]);
 });
 
+it("lets a zoomed compact map pan its corner table out from under the corner", async () => {
+  const panned = async (cornered: boolean) => {
+    const { el } = await map(full, cornered, { compact: true });
+    zoom(el, 200, 200, -50);
+    pointer(el, "pointerdown", el, 2, 2);
+    pointer(el, "pointermove", el, 2, 900);
+    pointer(el, "pointerup", el, 2, 900);
+    await settled(el);
+    const { top, bottom } = boxOf(el, "t3");
+    expect(bottom - top).toBeGreaterThan(90);
+    return top;
+  };
+  expect(await panned(false)).toBeCloseTo(0, 0);
+  expect(await panned(true)).toBeCloseTo(44, 0);
+});
+
 it("keeps the corner clear while a drag grows the plan, and after the table lands", async () => {
   const { el } = await map(full);
   const fitted = boxes(el);

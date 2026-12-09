@@ -644,7 +644,8 @@ export class WtFloorMap extends LitElement {
 
   /**
    * Scales the view by `ratio` about (mx, my), host px, then moves it by (dx, dy); the scale stays
-   * between the fitted scale and MAX_ZOOM times it, and the crop's centre within the host. Does nothing while
+   * between the fitted scale and MAX_ZOOM times it and, unless `compact`, the point the fit draws at
+   * the map's centre within the host. Does nothing while
    * the view's scale is not above 0, as on a hidden host the map has refitted, so showing it refits.
    */
   #moveView(ratio: number, mx: number, my: number, dx: number, dy: number): void {
@@ -668,7 +669,7 @@ export class WtFloorMap extends LitElement {
     const reachY = fit.y * scale;
     this.#view =
       this.compact && crop
-        ? compactFloor.clampView({ x, y, scale }, crop, size)
+        ? compactFloor.clampView({ x, y, scale }, crop, size, this.#corner.size()?.height ?? 0)
         : {
             scale,
             x: Math.min(size.width, Math.max(0, x + reachX)) - reachX,

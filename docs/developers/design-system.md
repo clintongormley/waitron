@@ -887,9 +887,10 @@ side unless motion is reduced. The arrows (part `page-hint`, `--wt-tap-min` squa
 zoomed too; they are hidden unless the page shows `::part(page-hint)`, as the till does at phone
 width. `copy.pagePrevious` and `copy.pageNext` name them, `{zone}` standing for the room.
 Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
-fitted view then draws the room lower, and smaller where that is not enough, only when a table would
+fitted view then draws the room lower or smaller, only when a table would
 reach into the space the element and its margins take there. It reads the element's size, not its
-place, and fits again when that size changes; a zoomed or moved view stays where it is. A map with
+place, and fits again when that size changes; a zoomed or moved view stays where it is. A zoomed
+`compact` map can be panned until its tables are below the element. A map with
 no room clear of the corner keeps its usual fit.
 
 `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) belongs to the till. It takes no inputs and

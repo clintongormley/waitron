@@ -7,8 +7,7 @@ export interface KeyRow<Fill extends FloorMapFill = FloorMapFill> {
   fill: Fill;
   label: StringKey;
   detail?: StringKey;
-  /** A ring outside the swatch, pulsing. Reduced motion stops only its motion here; on the map,
-   * outside forced colours, it hides the ring. */
+  /** A ring outside the swatch, pulsing. Reduced motion stops only its motion here. */
   pulse?: FloorMapPulse;
   kinds: readonly MapKind[];
 }

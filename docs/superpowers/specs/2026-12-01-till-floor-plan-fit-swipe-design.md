@@ -216,8 +216,9 @@ marks?"):
 - English and Spanish words; the guide's floor section names the Key button.
 
 9 December 2026, as built (A1985): where a row names a job it uses the map's words: "Not sent", with
-"Or dishes to deliver" below it; "Wants to pay"; "Collect ready dishes"; and "Needs you", whose second
-line also names taking the order. The dashed edge reads "Needs clearing or moving". On All zones the
+"Or dishes to deliver" below it; "Wants to pay"; and "Collect ready dishes". "Needs you" stays as drawn;
+its second line also names taking the order. Overdue also shows the map's outer pulsing ring. The dashed
+edge reads "Needs clearing or moving". On All zones the
 Key has its own row above the room cards.
 
 ### 10. The table sheet, aligned (owner)

@@ -47,20 +47,28 @@ export function inset(styles: CSSStyleDeclaration): number {
   );
 }
 
+/** Keeps `crop` in view; its top may be brought down to `top` px, clear of what covers the map there. */
 export function clampView(
   { x, y, scale }: { x: number; y: number; scale: number },
   crop: PlanRect,
   size: { width: number; height: number },
+  top: number,
 ): { x: number; y: number; scale: number } {
   return {
     scale,
     x: keepPlanInView(x, crop.x * scale, (crop.x + crop.width) * scale, size.width),
-    y: keepPlanInView(y, crop.y * scale, (crop.y + crop.height) * scale, size.height),
+    y: keepPlanInView(y, crop.y * scale, (crop.y + crop.height) * scale, size.height, top),
   };
 }
 
-function keepPlanInView(offset: number, start: number, end: number, size: number): number {
+function keepPlanInView(
+  offset: number,
+  start: number,
+  end: number,
+  size: number,
+  covered = 0,
+): number {
   const low = Math.min(-start, size - end);
-  const high = Math.max(-start, size - end);
+  const high = Math.max(covered - start, size - end);
   return Math.min(high, Math.max(low, offset));
 }

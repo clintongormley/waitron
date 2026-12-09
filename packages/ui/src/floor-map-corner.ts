@@ -23,8 +23,9 @@ const EPSILON = 1e-6;
 
 /**
  * `fit` itself where no table reaches into `map`'s top right `corner`. Otherwise the room drawn
- * lower, and smaller only as far as lowering it would push `crop` less than `inset` px from the
- * map's bottom. A map with no room left clear of the corner keeps `fit`.
+ * lower, or smaller so that it ends beside or below the corner, whichever keeps it larger, with
+ * `crop` at least `inset` px from the map's bottom. A map with no room left clear of the corner
+ * keeps `fit`.
  */
 export function fitClearOfCorner(
   fit: Fit,
@@ -91,6 +92,17 @@ export class FloorMapCorner implements ReactiveController {
     this.#watched = null;
   }
 
+  /** The space the element and its margins take, or null while it has no size. */
+  size(): Size | null {
+    const { corner } = this.#host;
+    if (corner === null || corner.offsetWidth === 0) return null;
+    const style = getComputedStyle(corner);
+    return {
+      width: corner.offsetWidth + parseFloat(style.marginLeft) + parseFloat(style.marginRight),
+      height: corner.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom),
+    };
+  }
+
   /** {@link fitClearOfCorner} for the element's size now; `fit` while it has none. */
   clear(
     fit: Fit,
@@ -99,13 +111,7 @@ export class FloorMapCorner implements ReactiveController {
     inset: number,
     placements: readonly PlanPlacement[],
   ): Fit {
-    const { corner } = this.#host;
-    if (corner === null || corner.offsetWidth === 0) return fit;
-    const style = getComputedStyle(corner);
-    const size = {
-      width: corner.offsetWidth + parseFloat(style.marginLeft) + parseFloat(style.marginRight),
-      height: corner.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom),
-    };
-    return fitClearOfCorner(fit, size, map, crop, inset, placements);
+    const size = this.size();
+    return size === null ? fit : fitClearOfCorner(fit, size, map, crop, inset, placements);
   }
 }
