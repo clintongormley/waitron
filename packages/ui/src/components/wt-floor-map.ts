@@ -13,12 +13,7 @@ import {
   type FloorMapPulse,
   floorMapFillStyles,
 } from "../floor-map-fills.js";
-import {
-  captionStyles,
-  captionMetrics,
-  renderCaption,
-  type CaptionMetrics,
-} from "../floor-map-caption.js";
+import { captionStyles, captionMetrics } from "../floor-map-caption.js";
 import * as compactFloor from "../floor-map-compact.js";
 import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-ring.js";
 import "../floor-chips.js";
@@ -26,6 +21,7 @@ import "./wt-icon.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel } from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
+import { captionOf, type GroupCaption, RoomNameForm } from "./floor-map-room-names.js";
 import {
   type PlanPlacement,
   type PlanRect,
@@ -35,9 +31,7 @@ import {
   fitScale,
   joinOverlapArea,
   nearestClearStep,
-  showsCue,
   sameRect,
-  showsName,
   unionRect,
 } from "../floor-plan-geometry.js";
 
@@ -156,12 +150,6 @@ interface Group {
   /** False on a linked group after the first. */
   drawsName: boolean;
   fixed: boolean;
-}
-
-interface GroupCaption {
-  cue: FloorMapCue | null;
-  job: FloorMapJob | null;
-  caption: ReturnType<typeof renderCaption> | null;
 }
 
 const DEFAULT_COPY: FloorMapCopy = { label: "Tables", allergy: "Allergy" };
@@ -335,12 +323,7 @@ export class WtFloorMap extends LitElement {
 
   #drag: Drag | null = null;
 
-  /** Held until the refit after a drag's release, whose fits would otherwise change the room's
-   * form under the finger. */
-  #shortNameRoom = false;
-
-  /** The inputs `#shortNameRoom` was last decided for, so a render that only pans keeps it. */
-  #shortNameInputs: readonly unknown[] = [];
+  #roomNames = new RoomNameForm();
 
   #travel: Travel | null = null;
 
@@ -1086,72 +1069,29 @@ export class WtFloorMap extends LitElement {
       (this.#focusedId === null ? undefined : this.#groupOf.get(this.#focusedId)) ??
       this.#readingOrder[0];
     const metrics = captionMetrics(this.renderRoot);
-    // One form per room (owner, 2026-12-09), decided without job lines, cues or rings: once any
-    // table needs its short name, every table with a narrower short name shows it.
-    const inputs = [
+    const captionFor = (g: Group, preferShort: boolean, bare?: boolean) =>
+      captionOf(g, view.scale, targets?.get(g), metrics, this.fitRoundCaptions, preferShort, bare);
+    const shortNames = this.#roomNames.shortNames(
       this.#groups,
-      view.scale,
-      metrics,
-      this.fitRoundCaptions,
       // Every stool's target is the same square.
-      targets?.values().next().value?.width,
-    ];
-    if (
+      [view.scale, metrics, this.fitRoundCaptions, targets?.values().next().value?.width],
       // Fitted to a drag and untouched: the view still waits for `#refitAfterDrag`.
-      (!this.#fittedToDrag || this.#touched) &&
-      inputs.some((input, i) => input !== this.#shortNameInputs[i])
-    ) {
-      this.#shortNameInputs = inputs;
-      this.#shortNameRoom = this.#groups.some((g) => {
-        const { caption } = this.#captionOf(g, view, targets?.get(g), metrics, false, true);
-        return caption !== null && caption.name !== g.label;
-      });
-    }
+      !this.#fittedToDrag || this.#touched,
+      (g) => captionFor(g, false, true),
+    );
     return html`${this.#links.map((linked) => this.#renderLink(linked, view, targets))}${repeat(
       this.#groups,
       (g) => g.key,
-      (g) => {
-        const target = targets?.get(g);
-        const caption = this.#captionOf(g, view, target, metrics, this.#shortNameRoom);
-        return this.#renderGroup(g, view, still, g === tabStop, target, caption);
-      },
+      (g) =>
+        this.#renderGroup(
+          g,
+          view,
+          still,
+          g === tabStop,
+          targets?.get(g),
+          captionFor(g, shortNames),
+        ),
     )}${this.#renderFixedDrag(view, targets)}`;
-  }
-
-  /** `bare` leaves out the group's cue and ring. */
-  #captionOf(
-    group: Group,
-    view: View,
-    target: PlanRect | undefined,
-    metrics: CaptionMetrics | undefined,
-    preferShortLabel: boolean,
-    bare = false,
-  ): GroupCaption {
-    const { members } = group;
-    const box = target ?? group.box;
-    const [first] = members as [FloorMapTable, ...FloorMapTable[]];
-    const merged = members.length > 1;
-    const drawn = merged ? box : first.placement;
-    const named = group.drawsName && showsName(target ?? drawn, view.scale);
-    const cue = !bare && named && showsCue(drawn, view.scale) ? first.cue : null;
-    const job = first.job ?? null;
-    const caption = named
-      ? renderCaption({
-          label: group.label,
-          shortLabel: group.shortLabel,
-          preferShortLabel,
-          cue,
-          job,
-          metrics,
-          width: box.width * view.scale,
-          height: box.height * view.scale,
-          round: this.fitRoundCaptions && !merged && first.placement.shape === "round",
-          allergy: members.some((member) => member.allergy),
-          outlined: !bare && members.some((member) => member.outline !== null),
-          fill: merged ? first.fill : undefined,
-        })
-      : null;
-    return { cue, job, caption };
   }
 
   #renderGroup(

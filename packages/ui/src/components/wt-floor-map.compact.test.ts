@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount } from "../test-helpers.js";
+import { cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
 import type { FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
 import "./wt-floor-map.js";
 
@@ -19,12 +19,20 @@ const table = (id: string, x: number, y: number, width = 2, height = width): Flo
 
 afterEach(cleanup);
 
+let phoneFont: FontFace;
+beforeAll(async () => {
+  phoneFont = await loadPhoneFont();
+});
+afterAll(() => {
+  document.fonts.delete(phoneFont);
+});
+
 const button = (map: WtFloorMap, id: string) =>
   map.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-table-id="${id}"]`)!;
 const plan = (map: WtFloorMap) => map.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
 const hint = (map: WtFloorMap) => map.shadowRoot!.querySelector(".pan-hint");
 
-async function compactMap(width: number, height: number, tables: FloorMapTable[]) {
+async function compactMap(width: number, height: number, tables: FloorMapTable[], font?: string) {
   const scroller = await mount(`
     <div style="height: ${height}px; overflow: auto">
       <wt-floor-map compact style="width: ${width}px; height: ${height}px"></wt-floor-map>
@@ -32,6 +40,7 @@ async function compactMap(width: number, height: number, tables: FloorMapTable[]
     </div>`);
   const map = scroller.querySelector<WtFloorMap>("wt-floor-map")!;
   map.copy = { pan: panCopy };
+  if (font !== undefined) map.style.setProperty("--wt-font-family", font);
   map.tables = tables;
   await map.updateComplete;
   await vi.waitFor(() => expect(button(map, tables[0]!.id)).toBeTruthy());
@@ -185,7 +194,7 @@ it.each<{
 }>([
   {
     change: "a job line",
-    size: 5,
+    size: 6.5,
     before: { cue: { icon: "floor-ready", text: "2" } },
     after: {
       cue: { icon: "floor-ready", text: "2" },
@@ -195,14 +204,15 @@ it.each<{
   },
   {
     change: "a delivery cue",
-    size: 5,
+    size: 6.5,
     before: {},
     after: { fill: "seated", cue: { icon: "floor-step", text: "2 to deliver", compact: "2" } },
     subject: ["Window 2", "W2"],
   },
   {
     change: "a waiting ring",
-    size: 4.75,
+    // A ring takes 2px from the name's room; in the phone font "Terrace 4" clears both by about 1px.
+    size: 5.52,
     before: {},
     after: { outline: "waiting" },
     subject: ["Terrace 4", "T4"],
@@ -219,10 +229,10 @@ it.each<{
         shortName,
         ...state,
       },
-      { ...table("other", 8, 2, size), label: "Bar 2", shortName: "B2" },
-      table("anchor", 14, 2, 8),
+      { ...table("other", 10, 2, size), label: "Bar 2", shortName: "B2" },
+      table("anchor", 18, 2, 8),
     ];
-    const { map } = await compactMap(340, 320, at(before));
+    const { map } = await compactMap(340, 320, at(before), PHONE_FONT);
     expect(nameOf(map, "subject")).toBe(label);
     expect(nameOf(map, "other")).toBe("Bar 2");
     map.tables = at(after);
