@@ -1,7 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./order-foot.test-helpers.js";
 import type { TestOrderFoot as TillOrderFoot } from "./order-foot.test-helpers.js";
@@ -174,11 +180,18 @@ describe("on a 390 px phone", () => {
     "keeps each word of the %s foot on one line while Send shows its spinner",
     async (locale) => {
       setLocale(locale);
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
       const { el } = await mountWidget<TillOrderFoot>("test-order-foot", {
         menu: true,
         payAmount: "2.50",
         sendCount: 1,
       });
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      placeGlyphsFractionally(el.shadowRoot!);
+      for (const b of buttons(el)) placeGlyphsFractionally(b.shadowRoot!);
+      await document.fonts.ready;
+      expect(getComputedStyle(buttons(el)[0]!).fontFamily).toBe(PHONE_FONT);
       const heights = () => buttons(el).map((b) => b.getBoundingClientRect().height);
       const still = heights();
       expect(buttons(el).map(lines)).toEqual([1, 1, 1]);
