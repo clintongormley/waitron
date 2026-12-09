@@ -69,7 +69,7 @@ export type Approval =
       permission: "adjustment.approve";
       limit: { kind: "reason" | "bill"; amount: Decimal | null; percentBp: number | null };
     }
-  | { by: "refund"; permission: "sale.refund" };
+  | { by: "served"; permission: "adjustment.approve" };
 
 export type AdjustmentVerdict =
   | { kind: "allowed" }
@@ -181,9 +181,12 @@ export function evaluateCancel(reason: AdjustmentReason, req: CancelRequest): Ad
   if (lacksNote(reason, req.note)) return { kind: "refused", code: "adjustment.note_required" };
   if (
     (req.stage === "fired" || req.stage === "served") &&
-    !req.actorPermissions.has("sale.refund")
+    !req.actorPermissions.has("adjustment.approve")
   ) {
-    return { kind: "needs_approval", approval: { by: "refund", permission: "sale.refund" } };
+    return {
+      kind: "needs_approval",
+      approval: { by: "served", permission: "adjustment.approve" },
+    };
   }
   return { kind: "allowed" };
 }

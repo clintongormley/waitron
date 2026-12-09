@@ -877,14 +877,16 @@ describe("a cancel's approval through the route (A758 D12, D13)", () => {
     action: "cancel",
   });
 
-  it("says in the preview that a fired dish's cancel needs someone who can give refunds", async () => {
+  it("says in the preview that a fired dish's cancel needs someone who can approve discounts", async () => {
     const { billId } = await billWith(venue, [{ name: "Burger" }]);
     const preview = await postCancel(billId, await cancel(billId), {
       cookie: venue.cookie.staff,
       path: "/preview",
     });
     expect(preview.status).toBe(200);
-    expect(preview.json).toMatchObject({ needsApproval: { by: "refund" } });
+    expect(preview.json).toMatchObject({
+      needsApproval: { by: "served", permission: "adjustment.approve" },
+    });
     expect(await recordedOn(billId)).toEqual([]);
   });
 
@@ -895,7 +897,7 @@ describe("a cancel's approval through the route (A758 D12, D13)", () => {
     expect(refused.status).toBe(403);
     expect(refused.json).toEqual({
       code: "adjustment.approval_required",
-      params: { approval: "refund" },
+      params: { approval: "served" },
     });
     expect(await recordedOn(billId)).toEqual([]);
 
@@ -961,7 +963,7 @@ describe("a cancel's approval through the route (A758 D12, D13)", () => {
     expect(refused.status).toBe(403);
     expect(refused.json).toEqual({
       code: "adjustment.approval_required",
-      params: { approval: "refund" },
+      params: { approval: "served" },
     });
     expect(await recordedOn(billId)).toEqual([]);
     expect(await rowsOf(venue, billId)).toHaveLength(1);

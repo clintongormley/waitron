@@ -17,6 +17,7 @@ import {
   parties,
   printJobs,
   products,
+  roles,
   saleLines,
   sales,
   serviceCommands,
@@ -662,9 +663,71 @@ describe("the public cancellation read and command", () => {
     expect(refused.status).toBe(403);
     expect(refused.json).toEqual({
       code: "adjustment.approval_required",
-      params: { approval: "refund" },
+      params: { approval: "served" },
     });
     expect(await frozen()).toEqual(before);
+  });
+
+  async function servedFixture() {
+    const p = await fixture("fire");
+    await inTx(venue, async (tx) => {
+      const [party] = await tx.select().from(parties).where(eq(parties.id, p.partyId));
+      await markServed(tx, venue.cfg, p.partyId, [{ lineId: p.parent.id, quantity: "2" }], {
+        expectedPartyRevision: party!.revision,
+        submissionId: randomUUID(),
+        operatorId: venue.staffId,
+      });
+    });
+    return p;
+  }
+
+  async function withoutSupervisorApprove<T>(run: () => Promise<T>): Promise<T> {
+    const [supervisor] = await venue.db
+      .select({ permissions: roles.permissions })
+      .from(roles)
+      .where(eq(roles.builtInKey, "supervisor"));
+    const held = supervisor!.permissions;
+    expect(held).toEqual(expect.arrayContaining(["sale.refund", "adjustment.approve"]));
+    await venue.db
+      .update(roles)
+      .set({ permissions: held.filter((permission) => permission !== "adjustment.approve") })
+      .where(eq(roles.builtInKey, "supervisor"));
+    try {
+      return await run();
+    } finally {
+      await venue.db
+        .update(roles)
+        .set({ permissions: held })
+        .where(eq(roles.builtInKey, "supervisor"));
+    }
+  }
+
+  it("refuses removing a served dish's charge on the PIN of a supervisor who can refund but not approve discounts", async () => {
+    const p = await servedFixture();
+    const body = await bodyFor(p, {
+      approver: { personId: venue.supervisorId, pin: PINS.supervisor },
+    });
+    const before = await frozen();
+    const refused = await withoutSupervisorApprove(() => post(p, body));
+    expect(refused.status).toBe(403);
+    expect(refused.json).toEqual({
+      code: "adjustment.approval_required",
+      params: { approval: "served" },
+    });
+    expect(await frozen()).toEqual(before);
+  });
+
+  it("removes a served dish's charge on a manager's PIN, recorded as their approved cancel", async () => {
+    const p = await servedFixture();
+    const answer = await post(
+      p,
+      await bodyFor(p, { approver: { personId: venue.managerId, pin: PINS.manager } }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(
+      (await frozen()).adjustments.filter((row) => row.workingOrderId === p.billId),
+    ).toMatchObject([{ action: "cancel", approvedBy: venue.managerId }]);
+    expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
   });
 
   it("removes fired food without a reason after preparation No", async () => {

@@ -1352,13 +1352,13 @@ describe("a cancel's approval (A758 D12, D13)", () => {
     }
   });
 
-  it("staff are refused a fired dish without a PIN, naming refunds", async () => {
+  it("staff are refused a fired dish without a PIN, naming Approve discounts", async () => {
     const { billId } = await bill([{ name: "Burger" }]);
     expect(await preview(billId, await cancel(billId))).toMatchObject({
-      needsApproval: { by: "refund" },
+      needsApproval: { by: "served", permission: "adjustment.approve" },
     });
     await refusedWith(billId, await cancel(billId), "adjustment.approval_required", {
-      approval: "refund",
+      approval: "served",
     });
   });
 
@@ -1387,7 +1387,7 @@ describe("a cancel's approval (A758 D12, D13)", () => {
       billId,
       await cancel(billId, { approver: approverPin(venue.staffId, PINS.staff) }),
       "adjustment.approval_required",
-      { approval: "refund" },
+      { approval: "served" },
     );
   });
 
@@ -1408,7 +1408,7 @@ describe("a cancel's approval (A758 D12, D13)", () => {
     const { billId } = await bill([{ name: "Burger" }]);
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
     await refusedWith(billId, await cancel(billId), "adjustment.approval_required", {
-      approval: "refund",
+      approval: "served",
     });
   });
 

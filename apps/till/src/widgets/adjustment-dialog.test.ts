@@ -720,33 +720,33 @@ describe("till-adjustment-dialog: before confirming", () => {
     );
   });
 
-  it("names refunds for a cancel, and asks for approval", async () => {
+  it("names Approve discounts for a cancel, and asks for approval", async () => {
     const { el } = await atConfirm(
       {
         kind: "cancel",
         reasons: [reason("Void", { kind: "void", actions: ["cancel"] })],
-        preview: preview({ needsApproval: { by: "refund", permission: "sale.refund" } }),
+        preview: preview({ needsApproval: { by: "served", permission: "adjustment.approve" } }),
       },
       (el) => chooseReason(el, "Void"),
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "This needs the PIN of someone who can give refunds.",
+      "This needs the PIN of someone who can approve discounts.",
     );
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });
 
-  it("names refunds for a cancel in Spanish", async () => {
+  it("names Approve discounts for a cancel in Spanish", async () => {
     setLocale("es");
     const { el } = await atConfirm(
       {
         kind: "cancel",
         reasons: [reason("Void", { kind: "void", actions: ["cancel"] })],
-        preview: preview({ needsApproval: { by: "refund", permission: "sale.refund" } }),
+        preview: preview({ needsApproval: { by: "served", permission: "adjustment.approve" } }),
       },
       (el) => chooseReason(el, "Void"),
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "Esto necesita el PIN de alguien que pueda hacer devoluciones.",
+      "Esto necesita el PIN de alguien que pueda aprobar descuentos.",
     );
   });
 

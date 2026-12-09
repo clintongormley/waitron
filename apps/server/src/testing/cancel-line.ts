@@ -75,7 +75,7 @@ export function cancelReasonId(tx: Transaction): Promise<string> {
 }
 
 /** A person with `id`, added as a supervisor when no person has that id: an adjustment is
- * requested by someone, and a supervisor holds the refund permission a sent dish's cancel needs. */
+ * requested by someone, and a supervisor holds Approve discounts, which a sent dish's cancel needs. */
 export async function ensureOperator(tx: Transaction, id: string): Promise<string> {
   if (!(await tx.select({ id: persons.id }).from(persons).where(eq(persons.id, id)))[0]) {
     await seedPersons(tx, { id, displayName: `Operator ${id}`, role: "supervisor" });
