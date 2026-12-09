@@ -153,6 +153,18 @@ describe("a table's sent dish cancels in a step sheet", () => {
     ).not.toBeNull();
   });
 
+  it("comes back under the order column when the window narrows from 1280 × 800 to 390 × 844", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    await openCancelSheet(el);
+    const inset = () =>
+      cancelSheet(el)!.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
+    expect(inset()).not.toBe("0px 0px");
+
+    await page.viewport(390, 844);
+    await expect.poll(inset).toBe("0px 0px");
+  });
+
   it("cancels the whole remaining measure after a charged cancellation", async () => {
     const getCancellation = async (target: unknown, lineId: string) => {
       const read = await cancellationStubs().getCancellation(target, lineId);

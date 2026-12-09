@@ -151,6 +151,19 @@ describe("a table's sent dish moves station in a step sheet", () => {
     expect(Math.abs(step.width - dish.width)).toBeLessThanOrEqual(1);
   });
 
+  it("comes back under the order column when the window narrows from 1280 × 800 to 390 × 844", async () => {
+    await page.viewport(1280, 800);
+    const { el, screen } = await tableWithSentWine();
+    screen.style.width = "";
+    await flush(el);
+    const sheet = await openStationSheet(el);
+    const inset = () => sheet.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
+    expect(inset()).not.toBe("0px 0px");
+
+    await page.viewport(390, 844);
+    await expect.poll(inset).toBe("0px 0px");
+  });
+
   it.each([390, 1280])(
     "draws the stations across the same surface as the dish actions at %i wide",
     async (width) => {
