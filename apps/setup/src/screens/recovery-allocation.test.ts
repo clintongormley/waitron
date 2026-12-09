@@ -123,7 +123,7 @@ it.each(["source", "node", "action", "extra", "malformed", "too-large"])(
     await entry.updateComplete;
     expect(
       entry.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=record]")!.error,
-    ).not.toBe("");
+    ).toBe("The recovery record for the selected backup was not accepted.");
   },
 );
 it("uses the prepared stream digest rather than the generation's display locator", async () => {
