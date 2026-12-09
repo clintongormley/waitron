@@ -10880,8 +10880,8 @@ export class TillApp extends LitElement {
 
   /**
    * A presented bill is charged through `collectOrder`; an open one through `recordSale`, which files
-   * its stored lines and ignores the basket, so `[]` is sent. The Counter basket belongs to a
-   * different order. Shares `submitting` with {@link #onConfirmPayment}.
+   * its stored lines and ignores the basket, so `[]` is sent. Neither saves the Counter basket, which
+   * belongs to a different order. Shares `submitting` with {@link #onConfirmPayment}.
    */
   async #onPayTab(event: Event): Promise<void> {
     await this.#payWholeTab((event as CustomEvent<ConfirmPaymentDetail>).detail);
