@@ -90,6 +90,11 @@ export class TableAllergy {
     return this.#dialog !== null;
   }
 
+  /** The question is on screen and waiting for its answer, not saving one. */
+  get asking(): boolean {
+    return this.#dialog !== null && !this.#dialog.busy;
+  }
+
   private get tableAllergyView(): PartyAllergyRead | null {
     return this.#view;
   }

@@ -1219,6 +1219,41 @@ describe("A669 table orchestration", () => {
       });
     },
   );
+  it("shows no sending status while the allergy question is open, and shows it once answered", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    const { el } = await mountApp({ submitDraft: submit });
+    await openTable(el);
+    await addDish(el);
+    const screen = tableOrder(el)!;
+    const store = draft(el);
+    const status = () => screen.shadowRoot!.querySelector("[data-round-sending]");
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el, 6);
+    expect(draft(el).sending).toBe(true);
+    expect(status()).toBeNull();
+    expect(screen.shadowRoot!.querySelector("[data-round-controls]")!.hasAttribute("inert")).toBe(
+      true,
+    );
+
+    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(status()?.textContent?.trim()).toBe("Sending the order…");
+
+    release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(submit.mock.calls[0]![2]).toMatchObject({
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+  });
   it("cancels without sending or dropping the draft", async () => {
     const { el } = await mountApp();
     await openTable(el);
