@@ -481,7 +481,7 @@ export class TillPayEquipment extends LitElement {
     const printer = payPrinterOf(equipment);
     return this.#field(
       "receipt",
-      printer.kind === "ready" || printer.kind === "switched_off" ? printer : null,
+      printer.kind === "ready" ? printer : null,
       printerChoices(equipment),
       printerWarning(printer),
     );

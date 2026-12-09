@@ -332,7 +332,7 @@ export class TillDeviceSheet extends LitElement {
     }
     if (role.role === "receipt") {
       const printer = payPrinterOf(this.equipment);
-      return printer.kind === "ready" || printer.kind === "switched_off" ? printer : null;
+      return printer.kind === "ready" ? printer : null;
     }
     return role.resolved;
   }

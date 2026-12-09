@@ -9304,24 +9304,23 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     }
 
     it.each([
-      ["chosen and switched off", off("item"), switchedOffLine, UNAVAILABLE_BAR_PRINTER.id],
-      ["the default, switched off", off("default"), switchedOffLine, UNAVAILABLE_BAR_PRINTER.id],
+      ["chosen and switched off", off("item"), switchedOffLine],
+      ["the default, switched off", off("default"), switchedOffLine],
       [
         "listed with none set",
         roleOf("receipt", null, [BAR_PRINTER, TERRACE_PRINTER]),
         () => t("pay_equipment.printer_none"),
-        "",
       ],
     ] as const)(
-      "a printer %s marks the device button, shows the switched-off printer or an empty field, and warns; Charge stays enabled and the card is sent",
-      async (_how, receipt, warning, shown) => {
+      "a printer %s marks the device button and leaves the printer empty with a warning; Charge stays enabled and the card is sent",
+      async (_how, receipt, warning) => {
         const el = await onForm(receipt);
 
         expect(deviceSheetOpen(el)).toBe(false);
         expect(
           deviceSheet(el)!.shadowRoot!.querySelector("[data-device-sheet-badge]"),
         ).not.toBeNull();
-        expect(field(el, "receiptPrinterId").value).toBe(shown);
+        expect(field(el, "receiptPrinterId").value).toBe("");
         expect(printerWarning(el)).toBe(warning());
         expect(continueDisabled(el)).toBe(false);
         await takeCard(el);

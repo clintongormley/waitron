@@ -246,22 +246,6 @@ describe("till-pay-equipment", () => {
       expect(printer.options.map((each) => each.label)).toEqual(["Barra", "Terraza"]);
     });
 
-    it("a switched-off receipt printer that is no longer listed reads its plain name, then its paper and desactivada", async () => {
-      const back = item("p5", "Barra de atrás", { kind: "receipt", available: false });
-      const el = await mount({
-        open: true,
-        equipment: equipment(chosen(back, [BAR_PRINTER, TERRACE_PRINTER])),
-      });
-      const printer = box(el, "receiptPrinterId")!;
-      expect(printer.value).toBe("p5");
-      expect(printer.options[0]).toEqual({
-        value: "p5",
-        fixed: true,
-        label: "Barra de atrás",
-        trailing: "papel de ticket · desactivada",
-      });
-    });
-
     it("a printer it prints on that is no longer listed reads its plain name, then its paper", async () => {
       const back = item("p5", "Barra de atrás", { kind: "receipt" });
       const el = await mount({
@@ -336,13 +320,13 @@ describe("till-pay-equipment", () => {
       expect(free.disabled).toBeFalsy();
     });
 
-    it("shows a switched-off printer as chosen and selects the resolved reader", async () => {
+    it("leaves a field empty unless it is ready and selects the resolved reader", async () => {
       const off = item("p1", "Barra", { available: false });
       const el = await mount({
         open: true,
         equipment: equipment(chosen(off, [BAR_PRINTER, TERRACE_PRINTER]), byDefault(L1, [L1, L2])),
       });
-      expect(box(el, "receiptPrinterId")!.value).toBe("p1");
+      expect(box(el, "receiptPrinterId")!.value).toBe("");
       expect(box(el, "receiptPrinterId")!.hint).toBe("");
       expect(box(el, "cardReaderId")!.value).toBe("r1");
       expect(box(el, "cardReaderId")!.hint).toBe("");
@@ -487,10 +471,10 @@ describe("till-pay-equipment", () => {
       ["chosen", chosen(OFF, [BAR_PRINTER, TERRACE_PRINTER])],
       ["by default", byDefault(OFF, [BAR_PRINTER, TERRACE_PRINTER])],
     ] as const)(
-      "a switched-off printer %s stays in the printer field and warns the ticket waits for it",
+      "a switched-off printer %s leaves the printer field empty and warns the ticket waits for it",
       async (_how, receipt) => {
         const el = await mount({ open: true, equipment: equipment(receipt) });
-        expect(box(el, "receiptPrinterId")!.value).toBe("p1");
+        expect(box(el, "receiptPrinterId")!.value).toBe("");
         expect(box(el, "receiptPrinterId")!.invalid).toBe(false);
         expect(warning(el)).toBe(
           t("pay_equipment.printer_switched_off").replace("{item}", "Barra"),
