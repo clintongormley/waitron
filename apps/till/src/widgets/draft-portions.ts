@@ -17,7 +17,7 @@ import {
 } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { rowMore } from "./row-text.js";
+import { quantitySizer, rowMore } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 
 function portionKey(line: OrderLine, marked: boolean): string | null {
@@ -190,7 +190,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
     @contextmenu=${preventTouchContextMenu}
   >
     ${selecting === undefined ? nothing : html`<span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>`}
-    <span class="row-qty">${count}</span>
+    <span class="row-qty">${count}${quantitySizer}</span>
     <span class="row-text"
       ><span class="row-name">${lineProductName(family[0]!.product)}</span>
       ${

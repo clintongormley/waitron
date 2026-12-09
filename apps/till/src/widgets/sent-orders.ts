@@ -49,6 +49,7 @@ import {
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
+import { RowQuantities } from "./row-quantities.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
 import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
@@ -197,6 +198,7 @@ export class TillSentOrders extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    new RowQuantities(this);
   }
   override connectedCallback(): void {
     this.#opening = "";

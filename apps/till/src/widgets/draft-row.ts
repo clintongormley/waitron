@@ -35,6 +35,9 @@ import {
   rowMore,
   rowNote,
   rowTextStyles,
+  quantityCell,
+  quantitySizer,
+  quantitySizerStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { lineTotal } from "./price-was.js";
@@ -244,7 +247,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
         @click=${view.open}
         @contextmenu=${preventTouchContextMenu}
       >
-        <span class="row-qty">${quantity}</span>
+        <span class="row-qty">${quantity}${quantitySizer}</span>
         <span class="row-text"
           ><span class="row-name"
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
@@ -657,6 +660,7 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  ${quantitySizerStyles}
   ${allergenChipStyles}
   ${dietBadgeStyles}
   .draft-grip {
@@ -799,7 +803,7 @@ export const draftRowSlotStyles = css`
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns:
-      ${GRIP_WIDTH} minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)
+      ${GRIP_WIDTH} fit-content(calc(0.4 * (100% - ${GRIP_WIDTH} - var(--wt-tap-min))))
       minmax(0, 1fr) auto var(--wt-tap-min);
     align-items: center;
     box-sizing: border-box;
@@ -861,7 +865,7 @@ export const draftRowSlotStyles = css`
     min-height: calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width));
     box-shadow: none;
     grid-template-columns:
-      minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)
+      fit-content(calc(0.4 * (100% - var(--wt-tap-min))))
       minmax(0, 1fr) auto var(--wt-tap-min);
   }
   .draft-family-controls > :is(.draft-grip, .draft-row-select) {
@@ -907,6 +911,7 @@ export const draftRowSlotStyles = css`
     font-size: var(--wt-font-size-lg);
   }
   .draft-family-row .row-qty {
+    ${quantityCell}
     font-weight: var(--wt-font-weight-bold);
   }
   .draft-family-row .row-name {

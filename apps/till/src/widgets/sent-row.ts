@@ -7,7 +7,14 @@ import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { countedExtraText, sentQuantityText, servedOfText } from "./dish-format.js";
-import { GRIP_WIDTH, rowLineBleed, rowMore, rowNote, rowTextStyles } from "./row-text.js";
+import {
+  GRIP_WIDTH,
+  quantitySizer,
+  rowLineBleed,
+  rowMore,
+  rowNote,
+  rowTextStyles,
+} from "./row-text.js";
 import "./fired-ago.js";
 
 export interface SentRowView {
@@ -96,7 +103,7 @@ function cells(
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
 ) {
-  return html`<span class="row-qty">${sentQuantityText(dish, quantity)}</span
+  return html`<span class="row-qty">${sentQuantityText(dish, quantity)}${quantitySizer}</span
     ><span class="row-text"
       ><span class="row-name"
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
