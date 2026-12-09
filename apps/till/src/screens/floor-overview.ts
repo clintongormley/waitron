@@ -85,6 +85,9 @@ export const floorOverviewStyles = css`
   .overview-maps-area > till-floor-key {
     justify-self: end;
   }
+  .overview-maps-area > till-floor-key::part(tap) {
+    padding-inline-end: 0;
+  }
   .overview-maps {
     display: grid;
     align-content: start;

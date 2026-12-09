@@ -105,7 +105,7 @@ describe("till-floor-screen: the map's Key", () => {
     expect(keys(el)[0]!.closest("[data-floor-overview]")).not.toBeNull();
   });
 
-  it("keeps All zones' Key off every room card, even one with a long name and a badge", async () => {
+  it("lines All zones' Key up with the room cards' end and off every card, even one with a long name and a badge", async () => {
     await pageAt(1280, 800);
     const billed = {
       ...table("t3", "z2", 2),
@@ -124,6 +124,11 @@ describe("till-floor-screen: the map's Key", () => {
     expect(button.width).toBeGreaterThan(0);
     for (const card of cards())
       expect(overlaps(button, card.getBoundingClientRect()), card.textContent!).toBe(false);
+    expect(button.right).toBeCloseTo(cards()[1]!.getBoundingClientRect().right, 1);
+    const tap = keys(el)[0]!.shadowRoot!.querySelector(".tap")!;
+    expect(tap.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      parseFloat(getComputedStyle(tap).getPropertyValue("--wt-tap-min")),
+    );
   });
 
   it.each([

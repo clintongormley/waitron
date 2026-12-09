@@ -69,6 +69,7 @@ export class TillFloorKey extends LitElement {
         align-items: center;
         gap: var(--wt-menu-row-gap);
         min-block-size: var(--wt-menu-row-height);
+        padding-block: calc(var(--wt-space-3) / 2);
         padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
         font-size: var(--wt-menu-row-label-size);
         overflow-wrap: anywhere;
@@ -153,7 +154,7 @@ export class TillFloorKey extends LitElement {
   }
 
   override render() {
-    return html`<div class="tap" @click=${this.#open}>
+    return html`<div class="tap" part="tap" @click=${this.#open}>
         <wt-button
           data-floor-key-button
           size="sm"

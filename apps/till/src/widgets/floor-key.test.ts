@@ -107,6 +107,22 @@ describe("till-floor-key", () => {
     }
   });
 
+  it("keeps every row's words clear of the divider lines, with one-line rows at the menu row height", async () => {
+    await pageAt(390, 844);
+    const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
+    await openKey(el);
+    const rows = [...rowsOf(el, "colours"), ...rowsOf(el, "borders")];
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      const words = row.lastElementChild!.getBoundingClientRect();
+      expect(words.top - box.top, text(row)).toBeGreaterThanOrEqual(6);
+      expect(box.bottom - words.bottom, text(row)).toBeGreaterThanOrEqual(6);
+    }
+    expect(rows[0]!.getBoundingClientRect().height).toBe(
+      parseFloat(getComputedStyle(el).getPropertyValue("--wt-menu-row-height")),
+    );
+  });
+
   it("outlines every swatch so a pale fill reads on the sheet", async () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     await openKey(el);
