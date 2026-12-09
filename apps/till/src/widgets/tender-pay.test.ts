@@ -2290,6 +2290,37 @@ describe("A803 table pay", () => {
     },
   );
 
+  it("while quiet draws Other card machine greyed out but enabled beside the reader's Card, and a tap on it says so and opens nothing", async () => {
+    const el = await mountTable({
+      payQuiet: true,
+      cardProvider: "sumup_cloud",
+      sumUpConnected: true,
+      takesManualCard: true,
+    });
+    const quiet = vi.fn();
+    const started = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    for (const name of ["collect-card", "confirm-payment", "check-before-tender"])
+      el.addEventListener(name, started);
+    const other = query(el, ".pay-manual-card")!;
+    expect(other.getAttribute("variant")).toBe("secondary");
+    expect(other.hasAttribute("unavailable")).toBe(true);
+    expect(other.hasAttribute("disabled")).toBe(false);
+    expect(query(el, ".pay-card")!.hasAttribute("unavailable")).toBe(true);
+
+    await userEvent.click(other);
+    await el.updateComplete;
+
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(started).not.toHaveBeenCalled();
+    expect(query(el, 'wt-input[name="externalMachine"]')).toBeNull();
+    expect(query(el, ".pay-manual-card")).not.toBeNull();
+
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(query(el, ".pay-manual-card")!.hasAttribute("unavailable")).toBe(false);
+  });
+
   it("turned quiet with the card reference open, Confirm payment is quiet, says so and sends nothing, keeping what was typed", async () => {
     const el = await mountTable({ cardProvider: "none" });
     const quiet = vi.fn();

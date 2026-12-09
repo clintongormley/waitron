@@ -303,6 +303,7 @@ export class TenderPayCard {
           ? html`<wt-button
               class="pay-manual-card"
               variant="secondary"
+              .unavailable=${host.payQuiet}
               size="md"
               .loading=${this.#options.reading === "card"}
               ?disabled=${disabled || this.tipInvalid()}
