@@ -173,10 +173,24 @@ export function payHeldInvoice(
   const id = open.billId;
   const bill =
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
-  const chosen = facts.chosen?.orderId === id ? facts.chosen.invoice : undefined;
-  const stored =
-    bill ?? open.found?.invoice ?? (facts.stored?.orderId === id ? facts.stored : undefined);
-  return heldInvoiceOf(chosen, stored);
+  const read = bill ?? open.found?.invoice;
+  return read === undefined
+    ? counterHeldInvoice(id, facts)
+    : heldInvoiceOf(chosenFor(id, facts), read);
+}
+
+/** The choice {@link payHeldInvoice} reads for the Counter bill `id`: this till's own choice, then
+ * the Counter order as last read. Unlike a found row's, its customer carries the address a deferred
+ * close sends. */
+export function counterHeldInvoice(id: string, facts: Pick<PayInvoiceFacts, "chosen" | "stored">) {
+  return heldInvoiceOf(
+    chosenFor(id, facts),
+    facts.stored?.orderId === id ? facts.stored : undefined,
+  );
+}
+
+function chosenFor(id: string, facts: Pick<PayInvoiceFacts, "chosen">) {
+  return facts.chosen?.orderId === id ? facts.chosen.invoice : undefined;
 }
 
 export function saveReceiptInstead(

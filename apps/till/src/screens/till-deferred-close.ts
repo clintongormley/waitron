@@ -58,7 +58,7 @@ interface DeferredCloseOptions {
   counterRevision(): number;
   receiptLanguages(): readonly string[];
 
-  /** The full invoice the Counter bill is set for (`heldInvoiceOf`); null for a simplified one. */
+  /** The full invoice Pay holds for the Counter bill (`counterHeldInvoice`); null for a simplified one. */
   counterInvoice(billId: string): HeldInvoice<NonNullable<PartyBill["recipient"]>> | null;
   counterBillName(): string | undefined;
   chosenReceiptLanguage(billId: string): string | undefined;

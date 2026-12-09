@@ -2599,13 +2599,7 @@ export class TillApp extends LitElement {
     counterWaiting: () => this.counterWaiting,
     counterRevision: () => this.#store.revision,
     receiptLanguages: () => this.receiptLanguages,
-    counterInvoice: (billId) => {
-      const stored = this.#counterStoredInvoice;
-      return heldInvoiceOf(
-        this.invoiceChoice?.orderId === billId ? this.invoiceChoice.invoice : undefined,
-        stored?.orderId === billId ? stored : undefined,
-      );
-    },
+    counterInvoice: (billId) => payInvoice.counterHeldInvoice(billId, this.#payInvoiceFacts()),
     counterBillName: () => this.#counterBillName(),
     chosenReceiptLanguage: (...args) => this.#chosenReceiptLanguage(...args),
     paymentBillLabel: (...args) => this.#paymentBillLabel(...args),
