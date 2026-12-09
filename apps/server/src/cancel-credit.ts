@@ -98,8 +98,10 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
 >;
 
 /**
- * Credit what is left of an issued invoice (`standingCredit`), or all of it when nothing corrected
- * it, with a corrective filed under the request's device; settles nothing. A
+ * Credit the invoice a correction of `invoice` is filed against (`correctionTargetFor`): what is
+ * left of it (`standingCredit`), or each of its own lines reversed whole while no correction
+ * changes what it owes (`earlierCorrectionsOf`), a line taking an advance off included. Filed
+ * under the request's device; settles nothing. A
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and to `sendFiledCorrective`, under `credit.personId`, the way the give-back form would default
  * to (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none.
@@ -129,10 +131,10 @@ export async function creditToZero(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
   const { total, lines } =
-    target !== invoice.id || (await earlierCorrectionsOf(tx, target)).corrections.length > 0
+    (await earlierCorrectionsOf(tx, target)).corrections.length > 0
       ? await standingCredit(tx, target)
       : {
-          total: centsToDecimal(-invoice.total),
+          total: centsToDecimal(-(await totalOf(tx, target, invoice))),
           lines: reversedLines(
             await tx
               .select()
@@ -171,6 +173,12 @@ export async function creditToZero(
       way ?? undefined,
     );
   return corrective.saleId;
+}
+
+async function totalOf(tx: Transaction, saleId: SaleId, known: IssuedInvoice): Promise<number> {
+  if (saleId === known.id) return known.total;
+  const [sale] = await tx.select({ total: sales.total }).from(sales).where(eq(sales.id, saleId));
+  return sale!.total;
 }
 
 export function reversedLines(rows: (typeof saleLines.$inferSelect)[]): RecordSaleLine[] {

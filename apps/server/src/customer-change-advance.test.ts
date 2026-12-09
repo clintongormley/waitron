@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
+import * as fixture from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 // A €120.00 tasting menu to Harbour Foods that took a €30.00 payment on account, made as a plain
@@ -76,6 +78,30 @@ async function paperPayments(saleId: string) {
   };
 }
 
+async function partyOf(billId: string): Promise<{ partyId: string; tabId: string }> {
+  const [bill] = await inTx(venue(), (tx) =>
+    tx
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId)),
+  );
+  return { partyId: bill!.partyId!, tabId: billId };
+}
+
+/** Prints the bill nobody has paid; its full invoice's sale. */
+async function printedUnpaid(billId: string): Promise<string> {
+  await fixture.printed(venue(), await partyOf(billId));
+  return (await fixture.invoiceOf(venue(), billId)).id;
+}
+
+/** The credits filed against `saleId`, as their totals in cents. */
+async function creditTotalsOf(saleId: string): Promise<number[]> {
+  const rows = await inTx(venue(), (tx) =>
+    tx.select({ total: sales.total }).from(sales).where(eq(sales.correctsSaleId, saleId)),
+  );
+  return rows.map((row) => row.total);
+}
+
 describe("the paper of a full invoice that took a payment on account off, moved to another customer", () => {
   it("the new invoice lists only the €90.00 paid on the night, not the payment on account it takes off again", async () => {
     const billId = await tastingMenuBill("30.00");
@@ -93,5 +119,76 @@ describe("the paper of a full invoice that took a payment on account off, moved 
       total: "90.00",
       payments: [["cash", "90.00", []]],
     });
+  });
+});
+
+describe("Reopen bill on a printed full invoice nobody paid, moved to another customer", () => {
+  it("credits the new invoice line for line, its payment-on-account line included, when it took a payment on account off", async () => {
+    const billId = await tastingMenuBill("30.00");
+    const saleId = await printedUnpaid(billId);
+    const invoiceSaleId = await moved(saleId);
+
+    const reopened = await fixture.split(venue(), billId, venue().cookie);
+
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    expect(await creditTotalsOf(invoiceSaleId)).toEqual([-9000]);
+  });
+
+  it("control: the same bill not moved reopens", async () => {
+    const billId = await tastingMenuBill("30.00");
+    const saleId = await printedUnpaid(billId);
+
+    const reopened = await fixture.split(venue(), billId, venue().cookie);
+
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    expect(await creditTotalsOf(saleId)).toEqual([-9000]);
+  });
+
+  it("control: a moved bill with no payment on account reopens", async () => {
+    const billId = await tastingMenuBill();
+    const saleId = await printedUnpaid(billId);
+    const invoiceSaleId = await moved(saleId);
+
+    const reopened = await fixture.split(venue(), billId, venue().cookie);
+
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    expect(await creditTotalsOf(invoiceSaleId)).toEqual([-12000]);
+  });
+});
+
+describe("Nothing was served on a printed full invoice nobody paid, moved to another customer", () => {
+  /** Prints the bill before anything is served; its full invoice's sale. */
+  async function printedUnserved(billId: string): Promise<string> {
+    const ticket = await fixture.printBill(venue(), await partyOf(billId), billId, true);
+    expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
+    return (await fixture.invoiceOf(venue(), billId)).id;
+  }
+
+  const nothingServed = (billId: string) =>
+    send(venue().app, adminCookie, "POST", `/api/working-orders/${billId}/cancel`, {
+      reason: "Wrong table",
+    });
+
+  it("credits the new invoice line for line", async () => {
+    const billId = await tastingMenuBill();
+    const saleId = await printedUnserved(billId);
+    const invoiceSaleId = await moved(saleId);
+
+    const answer = await nothingServed(billId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await creditTotalsOf(invoiceSaleId)).toEqual([-12000]);
+  });
+
+  it("is refused before any credit while the bill holds a payment on account, and files nothing", async () => {
+    const billId = await tastingMenuBill("30.00");
+    const saleId = await printedUnserved(billId);
+    const invoiceSaleId = await moved(saleId);
+
+    const answer = await nothingServed(billId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toMatchObject({ code: "bill.payments_received" });
+    expect(await creditTotalsOf(invoiceSaleId)).toEqual([]);
   });
 });
