@@ -79,8 +79,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           padding-block: var(--wt-space-2);
         }
 
-        /* Tighter than on the upright Paid screens (the docked Counter pane below matches), leaving
-           the result's column room for the first owed dish. */
+        /* Tighter than on the upright Paid screens, leaving the result's column room for the first
+           owed dish. */
         till-paid-screen[data-counter-paid] .items-paid-remaining h2 {
           padding-block-start: var(--wt-space-1);
         }
@@ -92,10 +92,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
       till-paid-screen[data-counter-docked] > [data-paid-cash-change] {
         padding-block: var(--wt-space-2);
-      }
-
-      till-paid-screen[data-counter-docked] .items-paid-remaining h2 {
-        padding-block-start: var(--wt-space-1);
       }
 
       till-paid-screen[data-counter-docked] .items-paid-remaining wt-dish-pick-row::part(row) {

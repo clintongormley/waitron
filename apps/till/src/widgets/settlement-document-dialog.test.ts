@@ -2016,8 +2016,8 @@ it.each(
     // need a scroll in the docked pane. At 1000x481 after a card with nothing owed, Handed over's
     // bottom is 10 px below the foot's top with the printer's name on two lines, 16 px after a
     // failed receipt, 24 px after a failed slip and 49 px after both. After cash with a dish owed,
-    // the first owed dish's bottom is 15 px below it at 1024x768 after both failed. Each ceiling is
-    // that measurement rounded up, plus a pixel.
+    // the first owed dish's bottom is below it at 1024x768: under 1 px after a failed slip and 25 px
+    // after both. Each ceiling is that measurement rounded down, plus a pixel.
     const handOverCeiling =
       height === 481 && payment === "card" && balance === "settled"
         ? (
@@ -2033,7 +2033,7 @@ it.each(
       payment === "cash with change" && balance === "owed"
         ? (
             {
-              768: { "receipt and slip failed": 16 },
+              768: { "slip failed": 1, "receipt and slip failed": 26 },
             } as Partial<Record<number, Partial<Record<typeof state, number>>>>
           )[height]?.[state]
         : undefined;
@@ -2079,6 +2079,31 @@ it.each(
               ? "clear"
               : clearOrScrolledWithin(firstOwedCeiling),
     });
+  },
+);
+
+it.each(
+  COUNTER_PAID_PANES.filter(({ window }) => window.height >= 768).map(
+    ({ window, pane }) => [window.width, window.height, pane] as const,
+  ),
+)(
+  "at %ix%i, Counter Paid docked in the Counter's pane with a dish owed starts the owed heading's words as far under the paid card as upright",
+  async (width, height, pane) => {
+    const headingGap = async (layout: typeof pane | "full screen") => {
+      const { el } = await mountCounterPaid(layout, "cash with change", "slip offered", 1);
+      const card = el.shadowRoot!.querySelector(".items-paid-card")!.getBoundingClientRect();
+      const heading = el.shadowRoot!.querySelector(".items-paid-remaining h2")!;
+      const gap =
+        heading.getBoundingClientRect().top +
+        parseFloat(getComputedStyle(heading).paddingTop) -
+        card.bottom;
+      el.remove();
+      return gap;
+    };
+    await pageInPhoneFont("en", 390, 844);
+    const upright = await headingGap("full screen");
+    await pageInPhoneFont("en", width, height);
+    expect(await headingGap(pane)).toBeCloseTo(upright, 1);
   },
 );
 
