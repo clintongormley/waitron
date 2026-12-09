@@ -451,74 +451,6 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect((await t.close(staleRequest)).workingOrderId).toBe(stale.tabId);
   });
 
-  it("a bill still holding money from an earlier part payment keeps it and owes the rest, as one whose payments were all declined or given back in full owes it all", async () => {
-    const held = await seatedWith(t.venue, "House salad");
-    expect((await payPart(held, "5.00")).status).toBe(200);
-    const partlyBack = await seatedWith(t.venue, "House salad");
-    await payPartAndGiveBack(partlyBack, "5.00", "2.00");
-
-    for (const [party, kept] of [
-      [held, 500],
-      [partlyBack, 300],
-    ] as const) {
-      const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
-      expect((await saleById(closed.saleId)).total).toBe(1200);
-      expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
-        {
-          method: "cash",
-          amount: kept,
-          tip: 0,
-          billPaymentId: expect.any(String),
-          saleDeviceId: t.venue.cfg.origin.deviceId,
-        },
-        {
-          method: "deferred",
-          amount: 1200 - kept,
-          tip: 0,
-          billPaymentId: null,
-          saleDeviceId: t.venue.cfg.origin.deviceId,
-        },
-      ]);
-    }
-
-    const declined = await seatedWith(t.venue, "House salad");
-    t.venue.card.failNextCollect();
-    expect((await payPart(declined, "12.00", "card")).json).toMatchObject({
-      outcome: "declined",
-      payment: { state: "failed" },
-      balance: { received: "0.00", reserved: "0.00" },
-    });
-    const cashBack = await seatedWith(t.venue, "House salad");
-    expect((await payPartAndGiveBack(cashBack, "5.00", "5.00")).json).toMatchObject({
-      balance: { received: "0.00" },
-    });
-    const cardBack = await seatedWith(t.venue, "House salad");
-    await payPartAndGiveBack(cardBack, "5.00", "5.00", "card");
-
-    for (const party of [declined, cashBack, cardBack]) {
-      const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
-      expect(closed.workingOrderId).toBe(party.tabId);
-      expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
-        {
-          method: "deferred",
-          amount: 1200,
-          tip: 0,
-          billPaymentId: null,
-          saleDeviceId: t.venue.cfg.origin.deviceId,
-        },
-      ]);
-    }
-    const { id: cardSaleId } = await issuedSaleOf(cardBack.tabId);
-    expect(
-      await inTx(t.venue, (tx) =>
-        tx
-          .select({ state: payments.state, saleId: payments.saleId })
-          .from(payments)
-          .where(eq(payments.workingOrderId, cardBack.tabId)),
-      ),
-    ).toEqual([{ state: "refunded", saleId: cardSaleId }]);
-  });
-
   it("a bill whose card payment is still being taken", async () => {
     const billId = await t.counterOrder("open");
     await inTx(t.venue, (tx) => seedPendingCardPayment(tx, billId));
@@ -529,6 +461,38 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
     expect(error.code).toBe("order.payment_in_flight");
     expect(error.params).toEqual({ workingOrderId: billId });
+  });
+
+  it("a bill with a card part payment whose refund is still pending", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    const paid = await payPart(party, "5.00", "card");
+    expect(paid.status).toBe(200);
+    const paymentId = (paid.json.payment as { id: string }).id;
+    t.venue.card.scriptNextRefund({
+      made: false,
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    const asked = await send(
+      t.venue.app,
+      t.venue.cookie,
+      "POST",
+      `/api/working-orders/${party.tabId}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "2.00",
+        tipAmount: "0.00",
+        reason: "Overcharged",
+        override: { personId: t.venue.adminId, pin: "1234" },
+      },
+    );
+    expect(asked.json).toMatchObject({ refund: { state: "pending" } });
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await t.requestFor(party.tabId, "12.00", party.partyId)),
+    );
+
+    expect(error.code).toBe("bill.refund_in_progress");
+    expect(await tendersOfBill(t.venue, party.tabId)).toEqual([]);
   });
 
   it("a bill an emergency switch or a restore left for staff, open, placed or issued, whichever box opened it, serving the same bills after a planned handover", async () => {
@@ -1005,6 +969,74 @@ describe("closeBillDeferredTx on a bill holding part payments", () => {
       { saleId: closed.saleId, method: "cash", amount: 300 },
       { saleId: closed.saleId, method: "deferred", amount: 400 },
     ]);
+  });
+
+  it("a bill still holding money from an earlier part payment keeps it and owes the rest, as one whose payments were all declined or given back in full owes it all", async () => {
+    const held = await seatedWith(t.venue, "House salad");
+    expect((await payPart(held, "5.00")).status).toBe(200);
+    const partlyBack = await seatedWith(t.venue, "House salad");
+    await payPartAndGiveBack(partlyBack, "5.00", "2.00");
+
+    for (const [party, kept] of [
+      [held, 500],
+      [partlyBack, 300],
+    ] as const) {
+      const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+      expect((await saleById(closed.saleId)).total).toBe(1200);
+      expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
+        {
+          method: "cash",
+          amount: kept,
+          tip: 0,
+          billPaymentId: expect.any(String),
+          saleDeviceId: t.venue.cfg.origin.deviceId,
+        },
+        {
+          method: "deferred",
+          amount: 1200 - kept,
+          tip: 0,
+          billPaymentId: null,
+          saleDeviceId: t.venue.cfg.origin.deviceId,
+        },
+      ]);
+    }
+
+    const declined = await seatedWith(t.venue, "House salad");
+    t.venue.card.failNextCollect();
+    expect((await payPart(declined, "12.00", "card")).json).toMatchObject({
+      outcome: "declined",
+      payment: { state: "failed" },
+      balance: { received: "0.00", reserved: "0.00" },
+    });
+    const cashBack = await seatedWith(t.venue, "House salad");
+    expect((await payPartAndGiveBack(cashBack, "5.00", "5.00")).json).toMatchObject({
+      balance: { received: "0.00" },
+    });
+    const cardBack = await seatedWith(t.venue, "House salad");
+    await payPartAndGiveBack(cardBack, "5.00", "5.00", "card");
+
+    for (const party of [declined, cashBack, cardBack]) {
+      const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+      expect(closed.workingOrderId).toBe(party.tabId);
+      expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
+        {
+          method: "deferred",
+          amount: 1200,
+          tip: 0,
+          billPaymentId: null,
+          saleDeviceId: t.venue.cfg.origin.deviceId,
+        },
+      ]);
+    }
+    const { id: cardSaleId } = await issuedSaleOf(cardBack.tabId);
+    expect(
+      await inTx(t.venue, (tx) =>
+        tx
+          .select({ state: payments.state, saleId: payments.saleId })
+          .from(payments)
+          .where(eq(payments.workingOrderId, cardBack.tabId)),
+      ),
+    ).toEqual([{ state: "refunded", saleId: cardSaleId }]);
   });
 
   it("refuses a bill its part payments already cover, issuing nothing", async () => {

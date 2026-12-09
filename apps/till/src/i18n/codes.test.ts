@@ -1054,8 +1054,8 @@ it("words the merge refusal for invoice details that changed, in both languages"
 });
 
 const deferredTaken = [
-  "Someone has already taken a payment on this bill, closed it or cancelled it. The bill on screen now shows what happened.",
-  "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
+  "This bill has already been paid, closed or cancelled.",
+  "Esta cuenta ya se ha cobrado, cerrado o anulado.",
 ] as const;
 const deferredCorrected = [
   "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",

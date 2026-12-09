@@ -1209,8 +1209,8 @@ const CASH_TAKES: Record<string, { en: string; es: string }> = {
 const GENERIC = CODE_MESSAGES["server.internal"]!;
 
 const DEFERRED_TAKEN = {
-  en: "Someone has already taken a payment on this bill, closed it or cancelled it. The bill on screen now shows what happened.",
-  es: "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
+  en: "This bill has already been paid, closed or cancelled.",
+  es: "Esta cuenta ya se ha cobrado, cerrado o anulado.",
 };
 const DEFERRED_CORRECTED = {
   en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
