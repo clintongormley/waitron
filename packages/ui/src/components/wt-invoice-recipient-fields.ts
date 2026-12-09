@@ -51,7 +51,7 @@ export type InvoiceSend =
  * block's own choices use. */
 export type InvoicePrinterOption = Pick<
   ComboboxOption,
-  "value" | "label" | "group" | "description" | "valueLabel"
+  "value" | "label" | "group" | "description" | "valueLabel" | "trailing"
 >;
 
 /** Address fields as typed, with the address line they sent. */
@@ -164,7 +164,8 @@ function samePrinters(a: InvoicePrinterOption[], b: InvoicePrinterOption[] = [])
         option.label === other.label &&
         option.group === other.group &&
         option.description === other.description &&
-        option.valueLabel === other.valueLabel
+        option.valueLabel === other.valueLabel &&
+        option.trailing === other.trailing
       );
     })
   );

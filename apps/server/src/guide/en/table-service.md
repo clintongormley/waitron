@@ -320,8 +320,9 @@ table order to return to **Find a bill**.
 
 Open a sale in **Find a bill** to check its receipt in the 80 mm paper layout. The receipt uses
 the language it was issued in. For a paper copy, choose **Print again**. In the sheet that opens, choose a
-**Printer**: this device's receipt printer comes first while it is switched on, then the other receipt printers this device
-can use and, for a full invoice, the printers that print it whole (an A4 one ends in "· A4"). When
+**Printer**: the A4 printers, then the receipt printers, with this device's receipt printer first while it is switched on
+and the others this device can use by name. A4 printers, and receipt printers that print a full invoice whole, appear only
+for a full invoice. When
 more than one language is offered for a copy, **Language** starts on the receipt's language.
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's

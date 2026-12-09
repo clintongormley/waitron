@@ -24,6 +24,7 @@ import {
   cutAbove,
   cutThroughRow,
   dismissPickerPopup,
+  headingRoom,
   popupIndex,
   popupPlacement,
   scrollForThreeRows,
@@ -259,7 +260,7 @@ export class WtCombobox extends LitElement {
       .list {
         padding: var(--wt-space-1);
         scroll-padding-block: var(--wt-space-1);
-        max-height: min(60vh, calc(var(--wt-dropdown-row-height) * 6));
+        max-height: min(60vh, calc(var(--wt-dropdown-row-height) * 6 + var(--heading-room, 0px)));
         overflow-y: auto;
       }
 
@@ -937,6 +938,7 @@ export class WtCombobox extends LitElement {
     this.popup.style.maxWidth = `${innerWidth - 16}px`;
     keepWordsWhole(this.listbox);
     this.listbox.style.maxHeight = "";
+    this.listbox.style.setProperty("--heading-room", `${headingRoom(this.listbox, 6)}px`);
     const natural = this.popup.getBoundingClientRect();
     const bounds = this.stayInBox ? this.boxBounds() : { top: 0, bottom: innerHeight };
     let maxHeight: number;

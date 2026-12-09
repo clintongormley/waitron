@@ -7,6 +7,7 @@ import { es } from "../i18n/strings.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { WtCombobox } from "@waitron/ui";
 import { t as uiText, setLocale } from "../i18n/t.js";
+import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -880,8 +881,9 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     expect(field).not.toBeNull();
     expect(field.options.map((item) => [item.value, item.label])).toEqual([
       ["", "Inherit: Office"],
-      ["p2", "Bar · receipt paper"],
+      ["p2", "Bar"],
     ]);
+    expect(field.options[1]!.trailing).toBe("receipt paper");
     expect(field.closest('[role="status"]')).toBeNull();
     field.dispatchEvent(
       new CustomEvent("wt-change", {
@@ -925,7 +927,12 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     await userEvent.click(button(el, "document-invoice")!);
     const field = el.shadowRoot!.querySelector("wt-combobox")!;
     expect(field.value).toBe("p1");
-    expect(field.options.at(-1)).toEqual({ value: "p1", label: "Old office · A4", fixed: true });
+    expect(field.options.at(-1)).toEqual({
+      value: "p1",
+      label: "Old office",
+      trailing: "A4 · switched off",
+      fixed: true,
+    });
     const pick = (value: string) =>
       field.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
     pick("p1");
@@ -1678,9 +1685,11 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         if (delivered) expect(label(el, "email-invoice")).toBe("Send by email");
         await userEvent.click(button(el, "reprint")!);
         const printers = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=printerId]");
-        expect(printers?.options.some((option) => option.label === "Office · A4") ?? false).toBe(
-          delivered,
-        );
+        expect(
+          printers?.options.some(
+            (option) => option.label === "Office" && option.trailing === "A4",
+          ) ?? false,
+        ).toBe(delivered);
       },
     );
 
@@ -1707,7 +1716,9 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(label(el, "delivery-email-address")).toBe("Last email address: guest@example.test");
       await userEvent.click(button(el, "reprint")!);
       const printers = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=printerId]")!;
-      expect(printers.options.map((option) => option.label)).toEqual(["Office · A4"]);
+      expect(printers.options.map((option) => [option.label, option.trailing])).toEqual([
+        ["Office", "A4"],
+      ]);
     });
 
     it.each([
@@ -2329,13 +2340,54 @@ describe("A790 recorded document then printer", () => {
     await press(el, "document-print-toggle");
     await press(el, "document-receipt");
     const picker = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=receiptPrinterId]")!;
+    const paper = printerDetailWords("es-ES").receipt;
     expect(await shownOptions(picker)).toEqual([
       "Heredar: Ninguna",
-      ...["Zeta", "Alley", "beta", "Kitchen"].map(
-        (name) => `${name} · ${uiText("invoice.receipt_paper")}`,
-      ),
+      ...["Zeta", "Alley", "beta", "Kitchen"].map((name) => `${name} ${paper}`),
     ]);
+    expect(picker.options.slice(1).map((option) => [option.label, option.trailing])).toEqual(
+      ["Zeta", "Alley", "beta", "Kitchen"].map((name) => [name, paper]),
+    );
   });
+
+  const englishDetail = { receipt: "receipt paper", busy: "busy", switchedOff: "switched off" };
+  const receiptRows = (words: typeof englishDetail) => [
+    { value: "bar", label: "Bar", trailing: words.receipt },
+    { value: "patio", label: "Patio", trailing: `${words.receipt} · ${words.busy}` },
+    {
+      value: "old",
+      label: "Old bar",
+      trailing: `${words.receipt} · ${words.switchedOff}`,
+      fixed: true,
+    },
+  ];
+
+  it.each([
+    ["en-GB", englishDetail, printerDetailWords("es-ES")],
+    ["es-ES", printerDetailWords("es-ES"), englishDetail],
+  ])(
+    "names each paid-bill receipt printer plainly, its paper and state in grey (%s)",
+    async (locale, words, otherWords) => {
+      setLocale(locale);
+      const holder = { deviceId: "d2", deviceName: "Till 2", personName: null };
+      const patio = equipmentItem("patio", "Patio", {
+        kind: "receipt",
+        portable: true,
+        heldBy: holder,
+      });
+      const old = equipmentItem("old", "Old bar", { kind: "receipt", available: false });
+      const { el } = await mountChoice({ receiptEquipment: roleOf("receipt", old, [bar, patio]) });
+      await press(el, "document-print-toggle");
+      await press(el, "document-receipt");
+      const picker = el.shadowRoot!.querySelector<WtCombobox>(
+        "wt-combobox[name=receiptPrinterId]",
+      )!;
+      const shown = picker.options.slice(1);
+      expect(shown).toEqual(receiptRows(words));
+      const other = receiptRows(otherWords);
+      shown.forEach((row, index) => expect(row.trailing).not.toBe(other[index]!.trailing));
+    },
+  );
 
   it("opens F1 document choices without printing, then Receipt's named destination and Back", async () => {
     const { el } = await mountChoice();

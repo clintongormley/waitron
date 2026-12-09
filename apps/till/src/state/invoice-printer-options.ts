@@ -1,4 +1,5 @@
-import { t } from "../i18n/t.js";
+import { printerDetail } from "@waitron/ui";
+import { currentLocale, t } from "../i18n/t.js";
 import type {
   InvoiceDeliveryChoice,
   InvoiceDeliveryOptions,
@@ -10,22 +11,73 @@ import { byDefaultThenName } from "./printer-order.js";
 /** The Printer row of the device's own A4 invoice printer. */
 export const OWN_A4 = "a4";
 
+/** A printer in a till list of invoice or document printers; `own` is the device's own. */
+export interface ListedPrinter {
+  name: string;
+  kind: "a4" | "receipt";
+  own?: "invoice" | "receipt" | null;
+}
+
+const ownInvoice = (printer: ListedPrinter) => printer.own === "invoice";
+
+/** The A4 printers: `first`, then the others by name. */
+function a4Of<P extends ListedPrinter>(printers: readonly P[], first: (printer: P) => boolean) {
+  return byDefaultThenName(
+    printers.filter((printer) => printer.kind === "a4"),
+    first,
+  );
+}
+
+/** The receipt printers: `first`, then its own receipt printer, then the others by name. */
+function receiptsOf<P extends ListedPrinter>(
+  printers: readonly P[],
+  first: (printer: P) => boolean,
+) {
+  const receipts = printers.filter((printer) => printer.kind === "receipt");
+  return [
+    ...receipts.filter(first),
+    ...byDefaultThenName(
+      receipts.filter((printer) => !first(printer)),
+      (printer) => printer.own === "receipt",
+    ),
+  ];
+}
+
 /** The A4 printers offered: its own invoice printer first, then the others by name. */
 export function a4Printers(options: InvoiceDeliveryOptions | null): InvoicePrinterChoice[] {
-  const printers = (options?.printers ?? []).filter((printer) => printer.kind === "a4");
-  return byDefaultThenName(printers, (printer) => printer.own === "invoice");
+  return a4Of(options?.printers ?? [], ownInvoice);
 }
 
 /** The receipt printers offered: its own invoice printer, its own receipt printer, then the
  * others by name. */
 export function receiptPrinters(options: InvoiceDeliveryOptions | null): InvoicePrinterChoice[] {
-  const printers = (options?.printers ?? []).filter((printer) => printer.kind === "receipt");
+  return receiptsOf(options?.printers ?? [], ownInvoice);
+}
+
+/** Every printer list the till draws for an invoice or a document: under its heading, the A4
+ * printers, then the receipt printers, each in {@link a4Of} and {@link receiptsOf} order, with
+ * its paper in grey and a caption on the device's own. */
+export function groupedPrinterOptions<P extends ListedPrinter>(
+  printers: readonly P[],
+  value: (printer: P) => string,
+  first: (printer: P) => boolean = ownInvoice,
+): InvoicePrinterOption[] {
+  const caption = (printer: P) =>
+    printer.own === "invoice"
+      ? { description: t("invoice.own_printer") }
+      : printer.own === "receipt"
+        ? { description: t("invoice.own_receipt_printer") }
+        : {};
+  const row = (printer: P, group: string) => ({
+    value: value(printer),
+    label: printer.name,
+    group,
+    trailing: printerDetail(currentLocale(), { paper: printer.kind }),
+    ...caption(printer),
+  });
   return [
-    ...printers.filter((printer) => printer.own === "invoice"),
-    ...byDefaultThenName(
-      printers.filter((printer) => printer.own !== "invoice"),
-      (printer) => printer.own === "receipt",
-    ),
+    ...a4Of(printers, first).map((printer) => row(printer, t("invoice.printers_a4"))),
+    ...receiptsOf(printers, first).map((printer) => row(printer, t("invoice.printers_receipt"))),
   ];
 }
 
@@ -38,32 +90,18 @@ export function printerRow(printer: InvoicePrinterChoice): string {
   return printer.own === "invoice" && printer.kind === "a4" ? OWN_A4 : printer.id;
 }
 
-/** Under its heading, each A4 printer by name, closed as "{name} (A4)"; then each receipt
- * printer by name, closed as "{name} (receipt)", or receipt paper. */
+/** Under its heading, each A4 printer by name, then each receipt printer by name, or receipt
+ * paper; each printer's paper follows its name in grey, open and closed. */
 export function invoicePrinterOptions(
   options: InvoiceDeliveryOptions | null,
 ): InvoicePrinterOption[] {
-  const a4 = t("invoice.printers_a4");
-  const receipts = t("invoice.printers_receipt");
-  const own = t("invoice.own_printer");
-  const ownReceipt = t("invoice.own_receipt_printer");
-  const plain = { value: "receipt", label: t("invoice.delivery_receipt"), group: receipts };
+  const plain = {
+    value: "receipt",
+    label: t("invoice.delivery_receipt"),
+    group: t("invoice.printers_receipt"),
+  };
   return [
-    ...a4Printers(options).map((printer) => ({
-      value: printerRow(printer),
-      label: printer.name,
-      group: a4,
-      valueLabel: t("invoice.printer_a4").replace("{printer}", () => printer.name),
-      ...(printer.own === "invoice" ? { description: own } : {}),
-    })),
-    ...receiptPrinters(options).map((printer) => ({
-      value: printer.id,
-      label: printer.name,
-      group: receipts,
-      valueLabel: t("invoice.printer_receipt").replace("{printer}", () => printer.name),
-      ...(printer.own === "invoice" ? { description: own } : {}),
-      ...(printer.own === "receipt" ? { description: ownReceipt } : {}),
-    })),
+    ...groupedPrinterOptions(options?.printers ?? [], printerRow),
     ...(plainReceipt(options) ? [plain] : []),
   ];
 }

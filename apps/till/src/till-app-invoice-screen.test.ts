@@ -127,10 +127,12 @@ describe("the till opens the full invoice as a full screen", () => {
     )!;
     expect(printer.error).toBe(t("invoice.delivery_printer_changed"));
     expect(
-      (printer as unknown as { options: { label: string; valueLabel?: string }[] }).options.map(
-        (o) => o.valueLabel ?? o.label,
-      ),
-    ).toContain(t("invoice.printer_a4").replace("{printer}", "Bar"));
+      (
+        printer as unknown as {
+          options: { label: string; trailing?: string; valueLabel?: string }[];
+        }
+      ).options.map((o) => [o.valueLabel ?? o.label, o.trailing]),
+    ).toContainEqual(["Bar", "A4"]);
   });
   it("names a changed printer above the foot when Email it was chosen while the save was sent", async () => {
     let refuse!: (error: unknown) => void;

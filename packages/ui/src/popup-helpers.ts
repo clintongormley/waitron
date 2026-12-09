@@ -285,6 +285,18 @@ export function scrollForThreeRows(
   box.scrollTop += below + down >= above + up ? down : -up;
 }
 
+/** The height of the group headings drawn above `list`'s option number `rows + 1`, so a cap of
+ * `rows` rows' height counts choices, not headings. */
+export function headingRoom(list: HTMLElement, rows: number): number {
+  const next = list.querySelectorAll('[role="option"]')[rows];
+  let room = 0;
+  for (const heading of list.querySelectorAll(".group-heading")) {
+    if (next && !(heading.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+    room += heading.getBoundingClientRect().height;
+  }
+  return room;
+}
+
 /** A height of at most `room` for `list` whose bottom edge cuts a row between a quarter and three
  * quarters of the way down, so the list reads as going on. */
 export function cutThroughRow(list: HTMLElement, room: number): number {
