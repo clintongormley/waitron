@@ -84,6 +84,7 @@ import {
 import {
   NEEDS_APPROVER,
   afterCheck,
+  approvalPrompt,
   approverRights,
   checkReceipt,
   checkRefusalText,
@@ -965,7 +966,7 @@ export class TillGiveBackDialog extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.draft.cashInstead || this.#lost()?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(approvalPrompt(this.draft.cashInstead || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.#coverRefund}

@@ -638,6 +638,13 @@ export const stillStarting = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
   outcome.parts.every((part) => part.state === "not_started");
 
+export const approvalPrompt = (
+  cashInstead: boolean,
+  rights: readonly GiveBackRight[] = [],
+): StringKey =>
+  cashInstead && rights.length === 1 && rights[0] === "sale.refund"
+    ? "refund_payout.pin"
+    : "give_back.approval_prompt";
 /** The rights an approver must hold for a send refused for one: those the preview named, and the
  * one the refusal names. */
 export function approverRights(

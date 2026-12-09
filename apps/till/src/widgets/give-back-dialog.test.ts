@@ -1200,6 +1200,40 @@ describe("How it goes back", () => {
     );
   });
 
+  it("asks for a correction approver, not a Give cash refunds one, when cash for a card needs sale.rectify", async () => {
+    const api = withView({
+      ways: [
+        { ...CARD, allowedHere: false, cashInstead: { available: true, reason: null } },
+        { ...CARD, way: "card-2", last4: "1928" },
+      ],
+    });
+    api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+      ...previewFor(request),
+      needs: ["sale.rectify"],
+    }));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    await openRefundMethod(el);
+    way(el, "card-1")!.click();
+    await vi.waitFor(() =>
+      expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
+    );
+    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+    submit(el).click();
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("till-supervisor-override-dialog")).not.toBeNull(),
+    );
+    const pin = root(el).querySelector("till-supervisor-override-dialog")!;
+
+    expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
+    expect(t("give_back.approval_prompt")).not.toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledWith(["sale.rectify"], {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it.each([
     [["sale.refund"] as GiveBackRight[], true],
     [[] as GiveBackRight[], false],
