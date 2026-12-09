@@ -70,6 +70,9 @@ async function mount(props: Partial<TillFloorScreen>) {
 }
 
 const keys = (el: TillFloorScreen) => [...el.shadowRoot!.querySelectorAll("till-floor-key")];
+const keyButton = (key: Element) => key.shadowRoot!.querySelector("[data-floor-key-button]")!;
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe("till-floor-screen: the map's Key", () => {
   it.each([
@@ -87,7 +90,9 @@ describe("till-floor-screen: the map's Key", () => {
     );
     const sheet = key.shadowRoot!.querySelector("wt-step-sheet")!;
     await expect.poll(() => sheet.open).toBe(true);
-    expect(sheet.heading).toBe("Key");
+    expect(sheet.shadowRoot!.querySelector('[role="dialog"]')!.getAttribute("aria-label")).toBe(
+      "Key",
+    );
   });
 
   it("puts one Key on All zones' small maps", async () => {
@@ -98,6 +103,44 @@ describe("till-floor-screen: the map's Key", () => {
       .toBe(2);
     expect(keys(el)).toHaveLength(1);
     expect(keys(el)[0]!.closest("[data-floor-overview]")).not.toBeNull();
+  });
+
+  it("keeps All zones' Key off every room card, even one with a long name and a badge", async () => {
+    await pageAt(1280, 800);
+    const billed = {
+      ...table("t3", "z2", 2),
+      signals: [{ kind: "bill_requested" as const, requestedAt: new Date().toISOString() }],
+    };
+    const el = await mount({
+      zones: [zones[0]!, { ...zones[1]!, name: "Terraza cubierta junto al jardín de invierno" }],
+      tables: [tables[0]!, tables[1]!, billed],
+      wideFloor: true,
+      allZones: true,
+    });
+    const cards = () => [...el.shadowRoot!.querySelectorAll(".overview-room")];
+    await expect.poll(() => cards().length).toBe(2);
+    expect(cards()[1]!.querySelector(".floor-zone-mark")).not.toBeNull();
+    const button = keyButton(keys(el)[0]!).getBoundingClientRect();
+    expect(button.width).toBeGreaterThan(0);
+    for (const card of cards())
+      expect(overlaps(button, card.getBoundingClientRect()), card.textContent!).toBe(false);
+  });
+
+  it.each([
+    [1024, 768],
+    [1280, 800],
+  ])("opens the wide panel without covering its Key at %i px", async (width, height) => {
+    await pageAt(width, height);
+    const el = await mount({ wideFloor: true });
+    const key = keys(el)[0]!;
+    await userEvent.click(page.elementLocator(keyButton(key)));
+    const sheet = key.shadowRoot!.querySelector("wt-step-sheet")!;
+    await expect.poll(() => sheet.hasAttribute("data-sheet-panel")).toBe(true);
+    await expect.poll(() => sheet.hasAttribute("data-placing")).toBe(false);
+    const panel = sheet.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+    expect(panel.height).toBeGreaterThan(0);
+    expect(panel.bottom).toBeLessThanOrEqual(height);
+    expect(overlaps(panel, keyButton(key).getBoundingClientRect())).toBe(false);
   });
 
   it("puts no Key on a list, which draws no table colours", async () => {

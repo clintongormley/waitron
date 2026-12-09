@@ -77,15 +77,13 @@ export const floorOverviewStyles = css`
     padding-block: var(--wt-space-3);
   }
   .overview-maps-area {
-    position: relative;
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--wt-space-2);
     min-block-size: 0;
   }
   .overview-maps-area > till-floor-key {
-    position: absolute;
-    inset-block-start: var(--wt-space-1);
-    inset-inline-end: var(--wt-space-1);
-    z-index: 1;
+    justify-self: end;
   }
   .overview-maps {
     display: grid;

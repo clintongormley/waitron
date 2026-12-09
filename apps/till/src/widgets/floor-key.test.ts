@@ -17,6 +17,8 @@ const root = (el: TillFloorKey) => el.shadowRoot!;
 const keyButton = (el: TillFloorKey) =>
   root(el).querySelector<HTMLElement>("[data-floor-key-button]")!;
 const sheet = (el: TillFloorKey) => root(el).querySelector("wt-step-sheet")!;
+const dialogName = (el: TillFloorKey) =>
+  sheet(el).shadowRoot!.querySelector('[role="dialog"]')!.getAttribute("aria-label");
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 
 async function openKey(el: TillFloorKey): Promise<void> {
@@ -40,7 +42,14 @@ describe("till-floor-key", () => {
   it("opens a sheet headed Key with its Colours and Borders", async () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     await openKey(el);
-    expect(sheet(el).heading).toBe("Key");
+    expect(dialogName(el)).toBe("Key");
+    const title = root(el).querySelector("[data-floor-key-title]")!;
+    expect(text(title)).toBe("Key");
+    expect(Number(getComputedStyle(title).fontWeight)).toBeGreaterThanOrEqual(600);
+    expect(parseFloat(getComputedStyle(title).fontSize)).toBeGreaterThan(
+      parseFloat(getComputedStyle(root(el).querySelector("[data-sheet-heading]")!).fontSize),
+    );
+    expect(getComputedStyle(title).textTransform).toBe("none");
     expect([...root(el).querySelectorAll("[data-sheet-heading]")].map(text)).toEqual([
       "Colours",
       "Borders",
@@ -67,7 +76,7 @@ describe("till-floor-key", () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     expect(text(keyButton(el))).toBe("Leyenda");
     await openKey(el);
-    expect(sheet(el).heading).toBe("Leyenda");
+    expect(dialogName(el)).toBe("Leyenda");
     expect([...root(el).querySelectorAll("[data-sheet-heading]")].map(text)).toEqual([
       "Colores",
       "Bordes",
@@ -77,6 +86,35 @@ describe("till-floor-key", () => {
       "Con retraso",
       "Por recoger o mover",
     ]);
+  });
+
+  it("divides the rows of a group, inset past the swatch, with no line under a group's last row", async () => {
+    const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
+    await openKey(el);
+    for (const group of ["colours", "borders"] as const) {
+      const rows = rowsOf(el, group);
+      const line = (row: Element) => getComputedStyle(row, "::before");
+      expect(line(rows[0]!).content).toBe("none");
+      for (const row of rows.slice(1)) {
+        expect(line(row).borderTopStyle).toBe("solid");
+        expect(parseFloat(line(row).borderTopWidth)).toBeGreaterThan(0);
+        const swatch = row.querySelector(".swatch")!.getBoundingClientRect();
+        expect(row.getBoundingClientRect().left + parseFloat(line(row).left)).toBeGreaterThan(
+          swatch.right,
+        );
+      }
+      expect(getComputedStyle(rows.at(-1)!).borderBottomStyle).toBe("none");
+    }
+  });
+
+  it("outlines every swatch so a pale fill reads on the sheet", async () => {
+    const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
+    await openKey(el);
+    for (const swatch of root(el).querySelectorAll<HTMLElement>(".swatch")) {
+      const style = getComputedStyle(swatch);
+      expect(parseFloat(style.borderTopWidth), swatch.dataset["fill"]).toBeGreaterThan(0);
+      expect(style.borderTopColor, swatch.dataset["fill"]).not.toBe("rgba(0, 0, 0, 0)");
+    }
   });
 
   it("draws Forgotten with its pulse ring, still there under reduced motion", async () => {

@@ -11,6 +11,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
+import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { KEY_BORDERS, KEY_COLOURS, type KeyBorder, type KeyRow } from "../state/floor-key.js";
 
 /** The floor map's Key button and the sheet it opens: what each table colour and border means. */
@@ -20,6 +21,7 @@ export class TillFloorKey extends LitElement {
     baseStyles,
     floorMapFillStyles,
     floorRingStyles,
+    billRefundSheetTitleStyles,
     css`
       :host {
         display: block;
@@ -57,7 +59,12 @@ export class TillFloorKey extends LitElement {
         display: block;
       }
 
+      .sheet-title {
+        padding-inline: var(--wt-menu-row-padding-start);
+      }
+
       .row {
+        position: relative;
         display: flex;
         align-items: center;
         gap: var(--wt-menu-row-gap);
@@ -67,13 +74,27 @@ export class TillFloorKey extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      /* Between a group's rows only, from the label's start, as the drawing has it. */
+      .row + .row::before {
+        content: "";
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: calc(
+            var(--wt-menu-row-padding-start) + var(--wt-space-6) + 2 * var(--wt-space-1) +
+              var(--wt-menu-row-gap)
+          )
+          0;
+        border-block-start: var(--wt-sheet-row-divider-width, var(--wt-field-line-width)) solid
+          var(--wt-color-border);
+      }
+
       .row small {
         display: block;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
 
-      /* As the map draws a table's shape (floor-map-styles.ts), with the till's line on a fill. */
+      /* The map's table outline on every swatch, so a pale fill still reads on the sheet. */
       .swatch {
         position: relative;
         flex: none;
@@ -84,10 +105,6 @@ export class TillFloorKey extends LitElement {
         border-radius: var(--wt-radius-sm);
       }
 
-      .swatch:not([data-fill="free"], [data-fill="plain"]) {
-        border-color: transparent;
-      }
-
       .swatch[data-outline="clearing"] {
         border: var(--wt-space-1) dashed var(--wt-color-warning);
       }
@@ -95,6 +112,8 @@ export class TillFloorKey extends LitElement {
   ];
 
   @state() private open = false;
+  /** Whether the sheet is a wide panel, which keeps clear of the Key button beside it. */
+  @state() private wide = false;
   @query("wt-button") private button!: HTMLElement | null;
 
   #row(row: KeyRow, outline?: KeyBorder["outline"]): TemplateResult {
@@ -111,8 +130,30 @@ export class TillFloorKey extends LitElement {
     </div>`;
   }
 
+  readonly #measure = (): void => {
+    this.wide =
+      innerWidth >
+      parseFloat(getComputedStyle(this).getPropertyValue("--wt-menu-sheet-panel-breakpoint"));
+  };
+
+  readonly #open = (): void => {
+    this.#measure();
+    window.addEventListener("resize", this.#measure);
+    this.open = true;
+  };
+
+  readonly #close = (): void => {
+    window.removeEventListener("resize", this.#measure);
+    this.open = false;
+  };
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener("resize", this.#measure);
+  }
+
   override render() {
-    return html`<div class="tap" @click=${() => (this.open = true)}>
+    return html`<div class="tap" @click=${this.#open}>
         <wt-button
           data-floor-key-button
           size="sm"
@@ -124,12 +165,14 @@ export class TillFloorKey extends LitElement {
       </div>
       <wt-step-sheet
         .open=${this.open}
-        heading=${t("floor.key")}
+        aria-label=${t("floor.key")}
         focus-sheet
         .anchor=${this.button}
+        .clear=${this.wide ? this.button : null}
         align="end"
-        @wt-step-sheet-dismiss=${() => (this.open = false)}
+        @wt-step-sheet-dismiss=${this.#close}
       >
+        <h2 class="sheet-title" data-floor-key-title>${t("floor.key")}</h2>
         <span data-sheet-heading>${t("floor.key_colours")}</span>
         <div data-floor-key-group="colours">${KEY_COLOURS.map((row) => this.#row(row))}</div>
         <span data-sheet-heading>${t("floor.key_borders")}</span>
