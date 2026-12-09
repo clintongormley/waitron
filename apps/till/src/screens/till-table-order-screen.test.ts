@@ -4420,6 +4420,40 @@ describe("till-table-order-screen", () => {
       expect(targetIds(el)).toEqual(["t6", "t7", "t9"]);
     });
 
+    it("Move guests lists the guests' own room first, then the other rooms in the floor's order", async () => {
+      const { party } = partyTables();
+      const room = (id: string, displayOrder: number): FloorZone => ({
+        id,
+        name: id,
+        closesAt: null,
+        closed: false,
+        displayOrder,
+        active: true,
+        hasPlan: true,
+        layoutSetName: null,
+        layoutDue: null,
+        serviceMode: "table_tab",
+      });
+      const at = (id: string, label: string, zoneId: string) => tableState({ id, label, zoneId });
+      const { el } = await mount({
+        lines: [pendingLine],
+        orderId: "wo-4",
+        party,
+        zones: [room("zone-terrace", 0), room("zone-dining", 1), room("zone-bar", 2)],
+        tables: [
+          { ...at("t4", "Dining 1", "zone-dining"), condition: "held", party },
+          at("b1", "Bar 1", "zone-bar"),
+          at("d10", "Dining 10", "zone-dining"),
+          at("d2", "Dining 2", "zone-dining"),
+          at("r1", "Terrace 1", "zone-terrace"),
+        ],
+      });
+      await toMenu(el);
+      click(el, '[data-action="move"]');
+      await el.updateComplete;
+      expect(targetIds(el)).toEqual(["d2", "d10", "r1", "b1"]);
+    });
+
     describe("an area that does not seat guests", () => {
       const zone = (id: string, serviceMode: FloorZone["serviceMode"]): FloorZone => ({
         id,
@@ -4464,8 +4498,8 @@ describe("till-table-order-screen", () => {
           await el.updateComplete;
           expect(targetIds(el)).toEqual(
             action === "move"
-              ? ["unknown", "t6", "t7", "t8", "t9"]
-              : ["counter", "unknown", "t6", "t7", "t8", "t9"],
+              ? ["t6", "t9", "t7", "t8", "unknown"]
+              : ["counter", "t6", "t9", "t7", "t8", "unknown"],
           );
 
           el.zones = setUp.zones;
@@ -4482,8 +4516,8 @@ describe("till-table-order-screen", () => {
           await el.updateComplete;
           expect(targetIds(el)).toEqual(
             action === "move"
-              ? ["unknown", "t6", "t7", "t8", "t9"]
-              : ["counter", "unknown", "t6", "t7", "t8", "t9"],
+              ? ["t6", "t9", "t7", "t8", "unknown"]
+              : ["counter", "t6", "t9", "t7", "t8", "unknown"],
           );
         },
       );
@@ -4500,7 +4534,7 @@ describe("till-table-order-screen", () => {
         expect(targetIds(el)).toEqual(["t6", "t9"]);
         el.tables = setUp.tables.filter((table) => table.id !== "t4");
         await el.updateComplete;
-        expect(targetIds(el)).toEqual(["t6", "t7", "t8", "t9"]);
+        expect(targetIds(el)).toEqual(["t6", "t9", "t7", "t8"]);
       });
 
       it("keeps moving a presented bill into a closed area available", async () => {
@@ -4513,7 +4547,7 @@ describe("till-table-order-screen", () => {
         await toMenu(el);
         click(el, '[data-action="move-bill"]');
         await el.updateComplete;
-        expect(targetIds(el)).toEqual(["counter", "t6", "t7", "t8", "t9"]);
+        expect(targetIds(el)).toEqual(["counter", "t6", "t9", "t7", "t8"]);
       });
 
       describe("Move this bill's counter", () => {
@@ -4529,7 +4563,7 @@ describe("till-table-order-screen", () => {
           await toMenu(el);
           click(el, '[data-action="move-bill"]');
           await el.updateComplete;
-          expect(targetIds(el)).toEqual(["counter", "t6", "t7", "t8", "t9"]);
+          expect(targetIds(el)).toEqual(["counter", "t6", "t9", "t7", "t8"]);
           const counterChoice = el.shadowRoot!.querySelector('[data-target="counter"]')!;
           expect(counterChoice.shadowRoot?.textContent ?? counterChoice.textContent).toContain(
             t("floor.closed"),
@@ -4537,7 +4571,7 @@ describe("till-table-order-screen", () => {
 
           el.zones = [...setUp.zones, counter(false)];
           await el.updateComplete;
-          expect(targetIds(el)).toEqual(["counter", "t6", "t7", "t8", "t9"]);
+          expect(targetIds(el)).toEqual(["counter", "t6", "t9", "t7", "t8"]);
           expect(counterChoice.shadowRoot?.textContent ?? counterChoice.textContent).not.toContain(
             t("floor.closed"),
           );
@@ -4553,7 +4587,7 @@ describe("till-table-order-screen", () => {
           await toMenu(el);
           click(el, '[data-action="move-bill"]');
           await el.updateComplete;
-          expect(targetIds(el)).toEqual(["counter", "t6", "t7", "t8", "t9"]);
+          expect(targetIds(el)).toEqual(["counter", "t6", "t9", "t7", "t8"]);
         });
 
         it("keeps the counter for a presented bill when its area is closed", async () => {
@@ -4567,7 +4601,7 @@ describe("till-table-order-screen", () => {
           await toMenu(el);
           click(el, '[data-action="move-bill"]');
           await el.updateComplete;
-          expect(targetIds(el)).toEqual(["counter", "t6", "t7", "t8", "t9"]);
+          expect(targetIds(el)).toEqual(["counter", "t6", "t9", "t7", "t8"]);
         });
 
         it("still offers the closed Counter when no other table is available", async () => {
@@ -4586,8 +4620,8 @@ describe("till-table-order-screen", () => {
       });
 
       it.each([
-        ["Move guests", "move", ["t6", "t7", "t9"]],
-        ["Move this bill", "move-bill", ["counter", "t6", "t7", "t9"]],
+        ["Move guests", "move", ["t6", "t9", "t7"]],
+        ["Move this bill", "move-bill", ["counter", "t6", "t9", "t7"]],
       ])(
         "%s leaves out a free table in a pay-first area, and keeps one there another party holds",
         async (_name, action, offered) => {
@@ -4606,7 +4640,7 @@ describe("till-table-order-screen", () => {
           await toMenu(el);
           click(el, '[data-action="move"]');
           await el.updateComplete;
-          expect(targetIds(el)).toEqual(["t6", "t7", "t9"]);
+          expect(targetIds(el)).toEqual(["t6", "t9", "t7"]);
         },
       );
 
