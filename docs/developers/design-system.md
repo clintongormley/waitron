@@ -430,8 +430,8 @@ primitive that reflects `disabled` in a narrower-than-44px host to guard this fl
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.
 The link opens with Enter and supports the browser's new-tab gestures. Enabled links use system
-button colours in forced-colours mode. Use `loading`, `aria-description`, `aria-haspopup`, `aria-expanded`
-and `aria-invalid` on action buttons.
+button colours in forced-colours mode. Use `loading`, `unavailable`, `aria-description`, `aria-haspopup`,
+`aria-expanded` and `aria-invalid` on action buttons.
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
@@ -896,7 +896,12 @@ for a named link. Use `pinnedRowLink` to keep the address available in a sticky 
 
 `wt-button` has no `type` property (see Forms). `wt-button loading` ignores presses and marks itself
 `aria-disabled` but stays focusable; swap the label to what is happening, which is then the one thing
-announced. A button switched off with `?disabled=${busy}` is not `loading`. `wt-spinner` on its own is
+announced. A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
+is for an action that cannot go ahead now but whose tap should say why: it paints exactly as
+`disabled` does in every variant and is marked `aria-disabled`, but stays focusable and passes its
+click on, so the screen's handler starts nothing and shows the reason. `disabled` takes the button
+out of the tab order and swallows the click. `unavailable` applies to action buttons, not `href`
+links. `wt-spinner` on its own is
 a `role="progressbar"`, not a live region, so give `label` the localized text; beside a status text
 that announces itself, use `wt-spinner decorative`.
 
