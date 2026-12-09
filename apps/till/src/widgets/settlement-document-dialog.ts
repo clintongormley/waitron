@@ -1,5 +1,5 @@
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WtDialog } from "@waitron/ui";
 import { deliveryWords } from "../screens/ticket-delivery.js";
@@ -16,6 +16,7 @@ import { counterItemsPaid, itemsPaid, itemsPaidStyles } from "./items-paid.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { trackDialog } from "./track-dialog.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./paid-screen.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -70,6 +71,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
       [data-paid-cash-change] {
         margin-block-start: var(--wt-space-2);
+      }
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        till-paid-screen[data-counter-paid] > [data-paid-cash-change] {
+          margin-block-end: 0;
+          padding-block: var(--wt-space-2);
+        }
       }
 
       .paid-receipt[data-delivery-failed] .receipt-status {

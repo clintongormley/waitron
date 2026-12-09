@@ -537,7 +537,7 @@ export class PaymentsApi extends KitchenApi {
     super(request);
     this.#request = request;
   }
-  /** `reader`: nothing was queued, as the payment's card reader prints its own slip. */
+  /** `reader`: nothing was queued, as the payment's card reader is set to print its own slip. */
   printPaymentSlip(orderId: string, paymentId: string): Promise<{ slip: "queued" | "reader" }> {
     return this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
   }

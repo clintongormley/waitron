@@ -75,7 +75,7 @@ export function readerButtonLabel(reader: string, amount: string): string {
 }
 
 export const paymentSlipStyles = css`
-  .payment-slip-sent {
+  .payment-slip-answer {
     color: var(--wt-color-text-muted);
   }
 `;
@@ -582,7 +582,7 @@ declare global {
 }
 
 export interface PaymentSlipAction {
-  /** `reader`: the box queued nothing because the payment's card reader prints its own slip. */
+  /** `reader`: the box queued nothing because the payment's card reader is set to print its own slip. */
   state?: "sending" | "queued" | "reader" | "failed";
   print: () => void;
 }
@@ -606,7 +606,7 @@ function focusAfterSlip(): DirectiveResult {
 /** What takes the slip button's place once the box answers: plain text, so it cannot print twice. */
 export function paymentSlipAnswer(state: "queued" | "reader") {
   return html`<p
-    class="payment-slip-sent"
+    class="payment-slip-answer"
     role="status"
     tabindex="-1"
     ?data-payment-slip-queued=${state === "queued"}

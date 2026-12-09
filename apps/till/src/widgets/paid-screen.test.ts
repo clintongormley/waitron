@@ -601,10 +601,10 @@ describe("till-paid-screen", () => {
   });
 
   it.each([
-    ["en", "No slip sent: the card reader prints its own"],
-    ["es", "Justificante no enviado: el lector imprime el suyo"],
+    ["en", "No slip sent: this card reader is set to print its own"],
+    ["es", "Justificante no enviado: este lector está configurado para imprimir el suyo"],
   ] as const)(
-    "in %s, says no slip was sent when the box answers that the reader prints its own",
+    "in %s, says no slip was sent when the box answers that the reader is set to print its own",
     async (locale, words) => {
       setLocale(locale);
       const slip: PaymentSlipAction = { print: () => {} };

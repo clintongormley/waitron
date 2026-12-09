@@ -143,7 +143,7 @@ export class TillPaidScreen extends LitElement {
         margin-block-start: calc(var(--wt-space-1) / 2);
       }
 
-      .result > .payment-slip-sent {
+      .result > .payment-slip-answer {
         margin: calc(var(--wt-space-1) / 2) 0 0;
         text-align: center;
         display: grid;
@@ -170,23 +170,23 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        /* Counter Paid stacks the change panel and the paid dishes beside the result, never under
-           it, so Handed over stays clear of the foot. */
-        :host([data-counter-paid]:not([data-counter-docked])) .paid {
+        /* Counter Paid puts what fills its default slot in the second column, so the result's height
+           never pushes Handed over down towards the foot. */
+        :host([data-counter-paid]) .paid {
           grid-template-rows: auto auto 1fr;
         }
 
-        :host([data-counter-paid]:not([data-counter-docked])) .result {
+        :host([data-counter-paid]) .result {
           grid-row: 1 / span 3;
         }
 
-        :host([data-counter-paid]:not([data-counter-docked])) slot:not([name])::slotted(*) {
+        :host([data-counter-paid]) slot:not([name])::slotted(*) {
           grid-column: 2;
         }
 
         /* The tap is at least 44 px (taller when its words take two lines) and wholly under the receipt line, with its text at the top of it. */
         .slip,
-        .result > .payment-slip-sent {
+        .result > .payment-slip-answer {
           --slip-tap-below: calc(var(--wt-space-5) - var(--wt-space-1));
         }
 
@@ -194,14 +194,14 @@ export class TillPaidScreen extends LitElement {
           --wt-action-padding: 0 0 var(--slip-tap-below);
         }
 
-        .result > .payment-slip-sent {
+        .result > .payment-slip-answer {
           padding-block-end: var(--slip-tap-below);
         }
 
-        /* On Items Paid and Counter Paid the tap hangs over the top of what follows in the
-           result's column instead of pushing it down; the sticky result paints above it, so a
-           press there reaches the slip. */
-        :host([data-items-paid]) :is(.slip, .result > .payment-slip-sent) {
+        /* The tap hangs below the slip without lengthening the result's column. On Items Paid it
+           lies over the top of what follows there; the sticky result paints above it, so a press
+           there reaches the slip. */
+        :host([data-items-paid]) :is(.slip, .result > .payment-slip-answer) {
           margin-block-end: calc(-1 * var(--slip-tap-below));
         }
 
