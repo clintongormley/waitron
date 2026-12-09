@@ -1270,26 +1270,32 @@ describe("till-guest-bill on a sideways phone", () => {
     });
   }
 
-  it("scrolls every key of the custom amount into view above a foot that stays put at 568×320", async () => {
-    const el = await mountAt(568, 320);
-    await toCustomStep(el);
-    const keys = [
-      ...root(el).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
-    ];
-    const footAt = footBar(el).getBoundingClientRect();
-    expect(footAt.bottom).toBeLessThanOrEqual(window.innerHeight);
-    for (const key of keys) {
-      key.scrollIntoView({ block: "nearest" });
-      // A scroll position is a whole pixel, so a key can end a fraction of one past the foot's top.
-      await expect
-        .poll(() => key.getBoundingClientRect().bottom)
-        .toBeLessThanOrEqual(footAt.top + 0.5);
-      expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        body(el).getBoundingClientRect().top - 0.5,
-      );
-      expect(footBar(el).getBoundingClientRect().top).toBe(footAt.top);
-    }
-  });
+  for (const [width, height, textScale] of [
+    [568, 320, 100],
+    [640, 360, 130],
+  ] as const) {
+    it(`scrolls every key of the custom amount into view above a foot that stays put at ${width}×${height} with text at ${textScale}%${textScale !== 100 ? " and a phone's font" : ""}`, async () => {
+      const el = await mountAt(width, height, fiveDishes, textScale);
+      if (textScale !== 100) await usePhoneFont(el);
+      await toCustomStep(el);
+      const keys = [
+        ...root(el).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+      ];
+      const footAt = footBar(el).getBoundingClientRect();
+      expect(footAt.bottom).toBeLessThanOrEqual(window.innerHeight);
+      for (const key of keys) {
+        key.scrollIntoView({ block: "nearest" });
+        // A scroll position is a whole pixel, so a key can end a fraction of one past the foot's top.
+        await expect
+          .poll(() => key.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(footAt.top + 0.5);
+        expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          body(el).getBoundingClientRect().top - 0.5,
+        );
+        expect(footBar(el).getBoundingClientRect().top).toBe(footAt.top);
+      }
+    });
+  }
 
   /** Opens `step`, with Done on where the step has one. */
   async function toStep(el: TillGuestBill, step: "the bill" | "the tip" | "the custom amount") {
@@ -1422,6 +1428,7 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(field[0]! - keys[0]!).toBeCloseTo(keys[1]! - field[1]!, 1);
   });
 
+  // At 640×360 with text at 130% the last row of keys may end up to 5 px under the foot's top.
   for (const [width, height, textScale, clearOfFoot] of [
     [390, 844, 100, true],
     [390, 667, 100, true],
@@ -1430,11 +1437,12 @@ describe("till-guest-bill on a sideways phone", () => {
     [360, 640, 130, true],
     [844, 390, 100, true],
     [844, 390, 130, true],
+    [667, 375, 130, true],
     [640, 360, 100, true],
     [640, 360, 130, false],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height || textScale !== 100 ? " and a phone's font" : ""} in ${language}`, async () => {
+      it(`keeps every key ${clearOfFoot ? "above the foot" : "within 6 px of the foot's top"} and still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height || textScale !== 100 ? " and a phone's font" : ""} in ${language}`, async () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
         if (width > height || textScale !== 100) await usePhoneFont(el);
         await toCustomStep(el);
@@ -1449,8 +1457,12 @@ describe("till-guest-bill on a sideways phone", () => {
         const keys = () => {
           const zero = pad.querySelector('[data-key="0"]')!.getBoundingClientRect();
           expect(body(el).scrollTop).toBe(0);
-          if (clearOfFoot) {
-            expect(zero.bottom).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+          expect(zero.bottom).toBeLessThanOrEqual(
+            footBar(el).getBoundingClientRect().top + (clearOfFoot ? 0 : 6),
+          );
+          if (width > height) {
+            const [back, done] = footButtons(el);
+            expect(done!.top).toBe(back!.top);
           }
           return [pad.querySelector('[data-key="1"]')!.getBoundingClientRect().top, zero.bottom];
         };
