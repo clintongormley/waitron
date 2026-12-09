@@ -1,4 +1,4 @@
-import { discardUnsavedLeave } from "../test/bill-pay-app.js";
+import { billPaymentsBanner, discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import type { TillNoticeStrip } from "./widgets/notice-strip.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -5532,7 +5532,7 @@ describe("till-app: paying a bill by its state", () => {
 
     expect(api.recordSale).not.toHaveBeenCalled();
     expect(api.collectOrder).not.toHaveBeenCalled();
-    expect(banner(el)!.textContent).toContain(t("bill.pay_with_bill_payments"));
+    expect(billPaymentsBanner(el)!.message).toContain(t("bill.pay_with_bill_payments"));
   });
 
   it("takes no single payment for a bill whose only payment is a card still at the reader", async () => {
@@ -5547,7 +5547,7 @@ describe("till-app: paying a bill by its state", () => {
 
     expect(api.recordSale).not.toHaveBeenCalled();
     expect(api.collectOrder).not.toHaveBeenCalled();
-    expect(banner(el)!.textContent).toContain(t("bill.pay_with_bill_payments"));
+    expect(billPaymentsBanner(el)!.message).toContain(t("bill.pay_with_bill_payments"));
   });
 
   it.each([

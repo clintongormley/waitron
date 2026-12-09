@@ -14,6 +14,7 @@ import {
   tableOrder,
   text,
   till,
+  billPaymentsBanner,
 } from "../test/bill-pay-app.js";
 import { counter, defaultMenu, fixtureOffers, tenderPay } from "../test/till-app-fixture.js";
 import { formatMoney } from "@waitron/shared";
@@ -591,7 +592,7 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
 
     const payLabel = (el: TillApp) =>
       text(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay]"));
-    const notice = (el: TillApp) => text(root(el).querySelector<HTMLElement>('[role="alert"]'));
+    const notice = (el: TillApp) => billPaymentsBanner(el)?.message ?? "";
     const topBar = (el: TillApp) =>
       counter(el)!
         .shadowRoot!.querySelector("till-basket")!

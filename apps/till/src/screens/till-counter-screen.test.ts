@@ -324,6 +324,68 @@ it("keeps the first counter menu choice focused, on its own line above Search wi
   }
 });
 
+describe("the Counter's heading", () => {
+  const openService = {
+    open: true,
+    zoneOpen: true,
+    periodName: "Lunch",
+    periodOccurrenceKey: '["department","2026-10-12","Lunch","08:00"]',
+    keepOpen: null,
+    closedZoneName: null,
+  };
+  const heading = (el: TillCounterScreen) => {
+    const title = el.shadowRoot!.querySelector("#counter-title")!;
+    return {
+      title: title.querySelector(".round-title")?.textContent?.trim() ?? null,
+      line:
+        title
+          .querySelector("p:not([data-service-open])")
+          ?.textContent?.replace(/\s+/g, " ")
+          .trim() ?? null,
+      status: title.querySelector("[data-service-open]"),
+    };
+  };
+
+  it.each([
+    ["a name", { heldOrderNumber: 428, heldOrderName: "Lucía" }, "No. 428 · Lucía"],
+    ["an empty name", { heldOrderNumber: 428, heldOrderName: "" }, "No. 428"],
+    ["no name", { heldOrderNumber: 428 }, "No. 428"],
+    ["a round", { heldOrderNumber: 41, heldOrderName: "Lucía", roundNumber: 41 }, "No. 41 · Lucía"],
+  ])(
+    "names the held order it has open, with %s",
+    async (_case, over: Partial<TillCounterScreen>, title) => {
+      const previous = currentLocale();
+      try {
+        setLocale("en-GB");
+        const { el } = await mount({
+          zoneName: "Downstairs bar",
+          service: openService,
+          ...over,
+        });
+        expect(heading(el)).toEqual({ title, line: "Counter · Downstairs bar", status: null });
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
+
+  it("keeps the service line for a new order", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("en-GB");
+      const { el } = await mount({ zoneName: "Downstairs bar", service: openService });
+      const { title, line, status } = heading(el);
+      expect([title, line]).toEqual([null, null]);
+      expect(el.shadowRoot!.querySelector("#counter-title")?.textContent).toContain(
+        "Counter · Downstairs bar",
+      );
+      expect(status?.textContent?.trim()).toMatch(/^Open/);
+    } finally {
+      setLocale(previous);
+    }
+  });
+});
+
 describe("closed zone ordering", () => {
   it("shows the closed area beside the menu and retained Counter basket", async () => {
     const previous = currentLocale();

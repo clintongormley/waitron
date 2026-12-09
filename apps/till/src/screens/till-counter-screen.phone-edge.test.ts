@@ -11,6 +11,7 @@ import {
   errorNotice,
   makeNowNotice,
   menuChangedNotice,
+  partPaidNotice,
   pendingZonesNotice,
   updateBanner,
 } from "../widgets/page-notices.js";
@@ -206,6 +207,10 @@ const lager: MadeHereItem = {
 const pageNotices: [string, () => HTMLElement, ((notice: HTMLElement) => Element)?][] = [
   ["the update bar", () => drawn(updateBanner(() => {}))],
   ["a red notice", () => drawn(errorNotice("Could not save"))],
+  [
+    "the part-paid notice",
+    () => drawn(partPaidNotice("€52.00 to pay. Part of this bill is already paid.")),
+  ],
   ["the zones line", () => drawn(pendingZonesNotice("Park, send or cancel this order"))],
   ["the zone read notice", () => drawn(zoneReadNotice("Zones could not be read", () => {}, false))],
   [

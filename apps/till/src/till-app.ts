@@ -276,6 +276,7 @@ import {
   errorNotice,
   makeNowNotice,
   menuChangedNotice,
+  partPaidNotice,
   pendingZonesNotice,
   updateBanner,
 } from "./widgets/page-notices.js";
@@ -2280,6 +2281,7 @@ export class TillApp extends LitElement {
     name?: string;
     fromCopy?: true;
     roundNumber?: number;
+    orderNumber: number;
   };
 
   #canAddCounterRound(): boolean {
@@ -2292,11 +2294,15 @@ export class TillApp extends LitElement {
     );
   }
 
-  #counterBillName(): string | undefined {
+  #shownCounterBill() {
     const order = this.#counterBillEdit;
     return order?.id === this.#store.id && order.visit === this.#store.loadGeneration
-      ? order.name
+      ? order
       : undefined;
+  }
+
+  #counterBillName(): string | undefined {
+    return this.#shownCounterBill()?.name;
   }
 
   #counterExpectedEdit(id: string): BillEditExpected | null {
@@ -6491,6 +6497,7 @@ export class TillApp extends LitElement {
       name: order.billName,
       fromCopy: order.fromCopy,
       roundNumber: listed !== null && order.canAddRound ? order.orderNumber : undefined,
+      orderNumber: order.orderNumber,
     };
     this.#counterStoredInvoice = storedInvoiceOf(order.id, order);
     this.counterDiningChoice = { orderId: order.id, choice: order.diningChoice };
@@ -13830,6 +13837,8 @@ export class TillApp extends LitElement {
         .paidPane=${counterPaid !== undefined}
         .cancellingLineId=${this.cancellingItem?.counter === undefined ? undefined : this.cancellingItem.lineId}
         .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
+        .heldOrderNumber=${this.#shownCounterBill()?.orderNumber}
+        .heldOrderName=${this.#shownCounterBill() && (this.#counterBillName() ?? this.#store.label)}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}
@@ -14572,7 +14581,9 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
-      return errorNotice(said);
+      return typeof error === "object" && "billPayments" in error
+        ? partPaidNotice(said)
+        : errorNotice(said);
     };
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];
