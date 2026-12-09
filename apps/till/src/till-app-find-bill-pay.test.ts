@@ -1,21 +1,41 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  billOf,
   cardPaymentOf,
+  choosePayMethod,
+  closeBillPay,
+  dialog,
   emit,
+  equipmentWith,
+  floor,
   flush,
+  heldTable,
   invoiceOf,
   money,
   openTable,
   paymentOf,
+  press,
+  pressPayDish,
   resetBillPayDrafts,
+  reviewItems,
   shell,
+  skipGuestBill,
   stubApi,
+  tableOrder,
+  takeBillPaymentFromDialog,
+  takenOf,
   till,
+  type,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, json, listPage } from "../test/find-bill-fixtures.js";
-import { BAR_PRINTER, SECOND_READER, roleOf } from "../test/pay-equipment-fixtures.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  BAR_PRINTER,
+  SECOND_READER,
+  equipmentItem,
+  roleOf,
+} from "../test/pay-equipment-fixtures.js";
+import { cleanupWidgets, draftServer, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -1024,6 +1044,164 @@ it("a Charge that failed to reach the box before any payment was sent leaves Pay
   expect(posts).toHaveLength(0);
   expect(offered(shown)).toEqual([true, true, true]);
   expect(windowOf(el)!.error).toBeUndefined();
+});
+
+/** S/101 as Find a bill and table 4 read it: a printed bill still at the table, waiting for
+ * payment. */
+const waiting = { ...found, partyId: "v1", collectionStatus: "waiting_for_payment" as const };
+const printedAtTable = billOf({
+  workingOrderId: "wo-52",
+  status: "placed",
+  invoiceNumber: "S/101",
+  receiptAvailable: true,
+  total: "52.00",
+  outstanding: "52.00",
+});
+/** The box's answer to a reader card sent from the table's Pay window: no answer from the reader. */
+const windowReaderTimeout = {
+  ...takenOf(
+    {
+      method: "card",
+      entry: "reader",
+      applied: "52.00",
+      tendered: null,
+      change: null,
+      state: "pending",
+    },
+    { workingOrderId: "wo-52", total: "52.00", reserved: "52.00", outstanding: "0.00" },
+  ),
+  outcome: "timeout",
+};
+
+/** S/101 found in Find a bill and charged on the reader from Pay over its window, which the
+ * reader did not answer; Pay and the window are then closed. */
+async function payTimedOut(apiOver: Record<string, unknown>) {
+  const drafts = draftServer();
+  drafts.bills.add("wo-52");
+  const opened = await findBill(
+    [() => readerAnswer("timeout")],
+    {},
+    {
+      getFindBill: vi.fn().mockResolvedValue(waiting),
+      listBills: vi.fn().mockResolvedValue(listPage([waiting])),
+      getBillBalance: vi.fn().mockResolvedValue(owing),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" }))),
+      listDrafts: drafts.listDrafts,
+      saveDraft: drafts.saveDraft,
+      submitDraft: drafts.submitDraft,
+      ...apiOver,
+    },
+  );
+  const { el } = opened;
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  await flush(el);
+  expect(offered(shown)).toEqual([true, false, false]);
+  emit(shown, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  return opened;
+}
+
+/** Opens table 4, holding S/101, from the floor and, from its Pay, the bill-payment window on
+ * S/101, for `way`. */
+async function payAtTable(
+  el: TillApp,
+  api: TillApi,
+  way: "whole" | "items" = "whole",
+): Promise<void> {
+  vi.mocked(api.getTablesState).mockResolvedValue([heldTable({ openingBillId: "wo-52" })]);
+  vi.mocked(api.getPartyBills).mockResolvedValue([printedAtTable]);
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await flush(el);
+  emit(floor(el), "open-table", { tableId: "t4", seated: true });
+  await flush(el);
+  await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-52"));
+  tableOrder(el).openPay(way);
+  await flush(el);
+  await skipGuestBill(el);
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+}
+
+/** Opens Find a bill's window on `row`, then Pay over it. */
+async function payFound(el: TillApp, row: typeof found) {
+  emit(shell(el), "find-bill");
+  await flush(el);
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await vi.waitFor(() => expect(windowOf(el)?.bill?.workingOrderId).toBe(row.workingOrderId));
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: row.workingOrderId });
+  await vi.waitFor(() => expect(pay(el)).not.toBeNull());
+  await flush(el);
+  return pay(el)!;
+}
+
+it.each([
+  ["the reader", () => vi.fn().mockResolvedValue(windowReaderTimeout)],
+  ["the box", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
+])(
+  "after Pay's reader timeout on S/101, a reader card from the table's Pay window that %s did not answer leaves Pay over Find a bill offering only Charge",
+  async (_, sending) => {
+    const takeBillPayment = sending();
+    const { el, api } = await payTimedOut({
+      previewBillPayment: vi.fn().mockResolvedValue({
+        kind: "allocated",
+        applied: "52.00",
+        tip: "0.00",
+        charged: "52.00",
+        change: null,
+      }),
+      takeBillPayment,
+    });
+
+    await payAtTable(el, api);
+    await choosePayMethod(el, "card");
+    await takeBillPaymentFromDialog(el);
+    await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
+    await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false), { timeout: 5_000 });
+    await flush(el, 6);
+    await closeBillPay(el);
+
+    expect(offered(await payFound(el, waiting))).toEqual([true, false, false]);
+  },
+);
+
+it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill offering only Charge on that bill", async () => {
+  const reopened = {
+    ...waiting,
+    workingOrderId: "wo-53",
+    invoiceNumber: "S/102",
+    saleId: "s-102",
+    edit: { ...waiting.edit, billId: "wo-53" },
+  };
+  const payForItems = vi.fn().mockResolvedValue({
+    billId: "wo-9",
+    payment: takenOf(
+      { applied: "12.00", tendered: "50.00", change: "38.00" },
+      { workingOrderId: "wo-9", status: "settled", total: "12.00", received: "12.00" },
+    ),
+    sourceBalance: { ...owing, workingOrderId: "wo-53", status: "open", total: "40.00" },
+  });
+  const { el, api } = await payTimedOut({
+    previewItemPayment: vi
+      .fn()
+      .mockResolvedValue({ total: "12.00", applied: "12.00", tip: "0.00", change: "38.00" }),
+    payForItems,
+  });
+
+  await payAtTable(el, api, "items");
+  await pressPayDish(el, 4);
+  await reviewItems(el);
+  await type(el, "tendered", "50");
+  await press(el, "[data-pay-continue]");
+  await vi.waitFor(() => expect(payForItems).toHaveBeenCalledOnce());
+  await flush(el, 6);
+  vi.mocked(api.getFindBill).mockResolvedValue(reopened);
+
+  expect(offered(await payFound(el, reopened))).toEqual([true, false, false]);
 });
 
 it("a reader payment the box takes for less than the bill owes offers its payment slip in the window when a slip printer is free", async () => {
