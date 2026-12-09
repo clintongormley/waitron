@@ -1272,7 +1272,7 @@ describe("the public cancellation read and command", () => {
     expect((await post(p, body)).status).toBe(200);
   });
 
-  it("uses the venue language for the recorded reason when the request configuration differs", async () => {
+  it("with no request language, records the reason in the venue's display language, not the trading configuration's", async () => {
     const p = await startedFixture();
     const reason = await notedVoidReason();
     const app = new Hono();

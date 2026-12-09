@@ -90,10 +90,12 @@ export async function finishPartyService(
   cfg: OriginConfig,
   args: FinishPartyArgs,
   attendance?: OrderAttendance,
+  /** Names a cancelled dish's reason for an operator with no language of their own. */
+  fallbackLocale: string = cfg.locale,
 ): Promise<FinishPartyAnswer> {
   const { admission, ...command } = args;
   await requireEconomicWrite(tx, cfg, admission);
-  const run = () => finish(tx, cfg, args, attendance);
+  const run = () => finish(tx, cfg, args, attendance, fallbackLocale);
   if (args.submissionId === undefined) {
     if (args.cancellations !== undefined || args.collect !== undefined)
       throw invalid("submissionId");
@@ -134,7 +136,8 @@ async function finish(
   tx: Transaction,
   cfg: OriginConfig,
   args: FinishPartyArgs,
-  attendance?: OrderAttendance,
+  attendance: OrderAttendance | undefined,
+  fallbackLocale: string,
 ): Promise<FinishPartyAnswer> {
   const { remaining } = await readFinishState(tx, args);
   const dishes: UnservedDish[] = [];
@@ -244,6 +247,7 @@ async function finish(
       },
       args.operatorId,
       attendance,
+      { fallbackLocale },
     );
     refundLinks.push(...(answer.refundLinks ?? []));
   }

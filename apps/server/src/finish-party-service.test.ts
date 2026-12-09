@@ -56,6 +56,7 @@ import {
   inTx,
   placeGrouped,
   provisionAdjustmentVenue,
+  REASONS,
   rowsOf,
   takeawayRates,
   type AdjustmentVenue,
@@ -114,10 +115,15 @@ async function fixture(paid = true, release: "hold" | "fire" = "hold", extras = 
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-async function post(p: Fixture, body: unknown = p.body, cookie = venue.cookie.staff) {
+async function post(
+  p: Fixture,
+  body: unknown = p.body,
+  cookie = venue.cookie.staff,
+  headers: Record<string, string> = {},
+) {
   const response = await venue.app.request(`/api/parties/${p.partyId}/finish`, {
     method: "POST",
-    headers: { "content-type": "application/json", cookie },
+    headers: { "content-type": "application/json", cookie, ...headers },
     body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };
@@ -215,6 +221,25 @@ describe("finishing paid food service", () => {
     expect(after.tenders).toEqual(before.tenders);
     expect(await post(p, body)).toEqual({ status: 200, body: { state: "closed" } });
     expect(await snapshot(p)).toEqual(after);
+  });
+
+  it("records a cancelled dish's reason in the browser's language for an operator with none, else the venue's", async () => {
+    expect(venue.venueLocale).toBe("es-ES");
+    const english = { "accept-language": "en-GB,en;q=0.9" };
+    const noHeader: Record<string, string> = {};
+    for (const [headers, expected] of [
+      [english, REASONS.houseVoid.names.en],
+      [noHeader, REASONS.houseVoid.names.es],
+    ] as const) {
+      const p = await fixture();
+      const answer = await post(p, await confirm(p), venue.cookie.staff, headers);
+      expect(answer.status).toBe(200);
+      const recorded = await venue.db
+        .select({ reasonName: adjustments.reasonName })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, p.billId));
+      expect(recorded.map((row) => row.reasonName)).toEqual([expected, expected]);
+    }
   });
 
   it.each(["missing", "duplicate", "extra", "quantity"])(

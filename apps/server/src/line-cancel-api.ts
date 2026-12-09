@@ -17,6 +17,7 @@ import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { parseCancellationContext, parseWithFree } from "./line-cancel-input.js";
 import { parseBillEditExpected } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
+import { requestLocale } from "./login-locale.js";
 import { invalid } from "./bill-allocation.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -390,7 +391,7 @@ export function mountLineCancelApi(
                   operatorId: session.personId,
                 },
                 ask.approver,
-                deps.venueLocale,
+                requestLocale(c, deps),
               );
       const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withIssuanceTransaction(
@@ -428,7 +429,7 @@ export function mountLineCancelApi(
                   ? undefined
                   : { recorder: deps.attendance, clock: deps.clock },
                 {
-                  venueLocale: deps.venueLocale,
+                  fallbackLocale: requestLocale(c, deps),
                   completeAdjustment: async (billId) => {
                     const invoice = await issueIfFullyPaid(
                       tx,

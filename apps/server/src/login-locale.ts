@@ -16,3 +16,11 @@ export function resolveLoginLocale(
   const fallback = isSupportedLocale(venueLocale) ? venueLocale : FALLBACK_LOCALE;
   return matchLocale(parseAcceptLanguage(header), SUPPORTED_LOCALE_CODES, fallback);
 }
+
+/** What names a reason for an operator with no saved language, so the list and the record agree. */
+export function requestLocale(
+  c: { req: { header(name: string): string | undefined } },
+  deps: { venueLocale: string },
+): string {
+  return resolveLoginLocale(c.req.header("Accept-Language"), deps.venueLocale);
+}

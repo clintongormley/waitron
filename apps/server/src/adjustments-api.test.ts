@@ -1,6 +1,7 @@
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
-import { cancelItemHttp } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelItemRequest } from "./testing/cancel-line.js";
+import type { CancelItemAsk } from "./line-cancel.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -1563,6 +1564,141 @@ describe("what the till reads", () => {
 
     expect(answer.status).toBe(200);
     expect((await recordedOn(billId))[0]!.reasonName).toBe("Guest complaint");
+  });
+
+  describe("for an operator with no language of their own, at a Spanish venue", () => {
+    const ENGLISH_BROWSER = { "accept-language": "en-GB,en;q=0.9" };
+    const reasonNamed = async (cookie: string, id: string, headers: Record<string, string>) =>
+      (
+        (await send(venue.app, cookie, "GET", "/api/adjustment-reasons", undefined, headers))
+          .json as unknown as { id: string; name: string }[]
+      ).find((reason) => reason.id === id)!.name;
+    const comp = async (billId: string, headers: Record<string, string>) =>
+      send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/working-orders/${billId}/adjustments`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: await revisionOf(billId),
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+          ...(await todayLine(venue, billId, 1)),
+          reasonId: venue.reasonId.complaint,
+          action: "comp",
+          note: null,
+        },
+        headers,
+      );
+    const cancelDish = async (
+      billId: string,
+      overrides: Partial<CancelItemAsk>,
+      headers: Record<string, string>,
+    ) => {
+      const { path, body } = await cancelItemRequest(venue.db, billId, 1, undefined, {
+        reasonId: venue.reasonId.houseVoid,
+        preparationStarted: true,
+        ...overrides,
+      });
+      return send(venue.app, venue.cookie.supervisor, "POST", path, body, headers);
+    };
+
+    it("names a reason in the browser's language and records it in that language", async () => {
+      expect(venue.venueLocale).toBe("es-ES");
+      expect(await reasonNamed(venue.cookie.staff, venue.reasonId.complaint, ENGLISH_BROWSER)).toBe(
+        "Guest complaint",
+      );
+      const listed = await venue.app.request("/api/adjustment-reasons", {
+        headers: { cookie: venue.cookie.staff, ...ENGLISH_BROWSER },
+      });
+      expect(listed.status).toBe(200);
+      expect(listed.headers.get("Vary")).toBe("Accept-Language");
+      const { billId } = await billWith(venue, [{ name: "Burger" }]);
+      expect((await comp(billId, ENGLISH_BROWSER)).status).toBe(200);
+      expect((await recordedOn(billId))[0]!.reasonName).toBe("Guest complaint");
+    });
+
+    it("records a dish cancel's reason in the browser's language, its charge removed or kept", async () => {
+      expect(
+        await reasonNamed(venue.cookie.supervisor, venue.reasonId.houseVoid, ENGLISH_BROWSER),
+      ).toBe("House void");
+      const removed = await billWith(venue, [{ name: "Burger" }]);
+      const answer = await cancelDish(removed.billId, {}, ENGLISH_BROWSER);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect((await recordedOn(removed.billId))[0]!.reasonName).toBe("House void");
+
+      const kept = await billWith(venue, [{ name: "Burger" }]);
+      const keptAnswer = await cancelDish(kept.billId, { outcome: "keep_charge" }, ENGLISH_BROWSER);
+      expect(keptAnswer.status, JSON.stringify(keptAnswer.json)).toBe(200);
+      expect((await recordedOn(kept.billId))[0]!.reasonName).toBe("House void");
+    });
+
+    it("names and records a reason in the venue's language with no header, or one matching no installed language", async () => {
+      const noHeader: Record<string, string> = {};
+      for (const headers of [noHeader, { "accept-language": "ja-JP,ja;q=0.9" }]) {
+        expect(await reasonNamed(venue.cookie.staff, venue.reasonId.complaint, headers)).toBe(
+          "Queja",
+        );
+        const { billId } = await billWith(venue, [{ name: "Burger" }]);
+        expect((await comp(billId, headers)).status).toBe(200);
+        expect((await recordedOn(billId))[0]!.reasonName).toBe("Queja");
+        const cancelled = await billWith(venue, [{ name: "Burger" }]);
+        expect((await cancelDish(cancelled.billId, {}, headers)).status).toBe(200);
+        expect((await recordedOn(cancelled.billId))[0]!.reasonName).toBe(
+          REASONS.houseVoid.names.es,
+        );
+      }
+    });
+  });
+
+  it("keeps an operator's own language whatever the browser asks for", async () => {
+    await inTx(venue, (tx) =>
+      tx
+        .update(persons)
+        .set(withFoldedPersonChanges({ locale: "es-ES" }))
+        .where(eq(persons.id, venue.staffId)),
+    );
+    try {
+      const listed = await send(
+        venue.app,
+        venue.cookie.staff,
+        "GET",
+        "/api/adjustment-reasons",
+        undefined,
+        { "accept-language": "en-GB,en;q=0.9" },
+      );
+      expect(
+        (listed.json as unknown as { id: string; name: string }[]).find(
+          (reason) => reason.id === venue.reasonId.complaint,
+        )!.name,
+      ).toBe("Queja");
+      const { billId } = await billWith(venue, [{ name: "Burger" }]);
+      const answer = await send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/working-orders/${billId}/adjustments`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: await revisionOf(billId),
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+          ...(await todayLine(venue, billId, 1)),
+          reasonId: venue.reasonId.complaint,
+          action: "comp",
+          note: null,
+        },
+        { "accept-language": "en-GB,en;q=0.9" },
+      );
+      expect(answer.status).toBe(200);
+      expect((await recordedOn(billId))[0]!.reasonName).toBe("Queja");
+    } finally {
+      await inTx(venue, (tx) =>
+        tx
+          .update(persons)
+          .set(withFoldedPersonChanges({ locale: null }))
+          .where(eq(persons.id, venue.staffId)),
+      );
+    }
   });
 
   it("gives the price a comped or discounted line had before, and nothing on a line never adjusted", async () => {

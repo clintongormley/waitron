@@ -80,6 +80,7 @@ import {
 } from "./till-request-fields.js";
 import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
+import { requestLocale } from "./login-locale.js";
 import { requireSession, assertStillSignedIn, assertRequestDevice } from "./till-session.js";
 import { snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
@@ -427,6 +428,7 @@ export function mountTillTableRoutes(
             deps.attendance === undefined
               ? undefined
               : { recorder: deps.attendance, clock: deps.clock },
+            requestLocale(c, deps),
           );
         }),
       );

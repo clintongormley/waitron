@@ -2045,19 +2045,19 @@ describe("the reason as it was (plan D20)", () => {
     });
   });
 
-  it("records the reason's name in the operator's language", async () => {
+  it("records the reason's name in the fallback language for an operator with none", async () => {
     const { billId } = await bill([{ name: "Burger" }]);
     await adjustWritten(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "comp",
       reasonId: venue.reasonId.complaint,
     });
-    // The operator has no language of their own, so the venue's display language, es-ES in this
-    // venue, is used.
+    // The operator has no language of their own, so the fallback language passed in, here the
+    // venue's es-ES, is used.
     expect((await recordedOn(billId))[0]!.reasonName).toBe("Queja");
   });
 
-  it("falls back to the venue's display language, as the till's reasons list does, not the receipt's", async () => {
+  it("names the reason in the fallback language it is given, not the receipt's, for an operator with none", async () => {
     const { billId } = await bill([{ name: "Burger" }]);
     const lineId = await lineIdOf(venue, billId, 1);
     expect(venue.cfg.locale).toBe("es-ES");
