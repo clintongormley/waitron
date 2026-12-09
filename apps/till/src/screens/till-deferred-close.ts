@@ -421,8 +421,9 @@ export class TillDeferredClose {
 
   /**
    * The bill is closed as a deferred payment, as `result` says: the window closes and, as after a
-   * bill payment, the documents window opens on the closed bill. Back on the bill's screen, a party
-   * the close finished leaves the screen as Finish table does, and the bills are read again.
+   * bill payment, the documents window opens on the closed bill, or on its invoice's newest
+   * version. Back on the bill's screen, a party the close finished leaves the screen as Finish
+   * table does, and the bills are read again.
    */
   async #onDeferredClosed(id: number, result: CloseDeferredResult, send: DeferredSend) {
     const open = this.#deferredNow(id);

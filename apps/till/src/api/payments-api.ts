@@ -217,9 +217,10 @@ export interface TillSaleResult extends ReceiptPresentation {
   slipPaymentId?: string;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment?: boolean;
-  /** The newest version of the invoice the sale now stands for, when that is not the sale itself:
-   * the full invoice it was made into or moved to, or a correction restating its full invoice; the
-   * document that asks for a deferred payment's transfer. Absent while there is none. */
+  /** The newest version (`latestVersionIdSql`) of the invoice the sale now stands for, when that is
+   * not the sale itself: of the full invoice it was made into or moved to, else of its own full
+   * invoice once corrected or replaced; the document that asks for a deferred payment's transfer.
+   * Absent while there is none. */
   newestVersion?: { saleId: string; number: string };
   invoiceEvidence?: InvoiceEvidence;
   issuedOffsetMinutes?: number;

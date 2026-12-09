@@ -3,7 +3,7 @@
 Lane L. Queued by the owner on 8 December at 21:02 ("Land + queue the gap (Recommended)", desk
 `done/20261208-2003-l-a1643-land-5624.md`). The watcher cleared it on 9 December at 11:21 as
 option A of §3, not to be put to the owner, with the changes folded in below; the build follows,
-test first.
+test first. File and line pointers are to `main` at 97a032ebbd, before the build.
 
 **Words used here.** A *full invoice* (AEAT code F1) names a business customer and its tax number.
 *AEAT* is the Spanish tax agency, and *filing* means sending it a record in Waitron's hash-chained
@@ -29,7 +29,7 @@ payment**; pressing it closes the bill, and the paper handed over names Harbour 
   `deferred_close.ineligible`, reason `correction` (`apps/server/src/deferred-close.ts:281-285`
   and `:339-354`, read). That line dates from 10 November (`git blame`), so it predates #5624.
   Find a bill catches the refusal and offers nothing (`apps/server/src/find-bill-api.ts:33-47`,
-  read). The table and Counter Pay windows show the tile from their own state, which has no
+  read). The table's Pay window shows the tile from its own state, which has no
   correction check (`apps/till/src/state/deferred-close.ts:123-132`, read), so there the press
   is what fails. **Run:** a temporary test on a left-unpaid table bill showed Find a bill's
   `close` offer before the correction, `null` after it, and a press answered `409
@@ -111,7 +111,7 @@ moves and replacements already use: the newest document asks for the transfer.
    then corrected: the till opens the new invoice's newest version. The paper needs no new test:
    it reads only rows present after either order (`receipt-deferred-payment.test.ts:94`). The
    till already opens the document the field names from all three places (Find a bill, a table,
-   the Counter go through `#showDeferredTicket`). Files: `apps/server/src/till-sale.ts`,
+   the Counter go through `#showDeferredTicket`; the Counter never defers a full invoice). Files: `apps/server/src/till-sale.ts`,
    `packages/orders-sales/src/receipt-sale-types.ts`, `apps/till/src/api/payments-api.ts`,
    `apps/till/src/screens/till-deferred-close.ts`.
 3. **Pin the export row** for defer-after-correction in `deferred-payment-export.test.ts`. No code
@@ -125,8 +125,8 @@ applies. Migration: no. **The owner lands it.**
 
 ## 5. What a person sees
 
-Find a bill shows its existing Defer payment row on these bills, the table and Counter press
-succeeds, and option A opens a different existing document afterwards. No new look; design rule
+Find a bill shows its existing Defer payment row on these bills, the table press succeeds (Counter
+Pay turns Defer payment off for any full invoice, `apps/till/src/state/deferred-close.ts:75-78`), and option A opens a different existing document afterwards. No new look; design rule
 change: none.
 
 **Current design:** Find a bill's collection window, A1914's R1, R1-es and R6 with R2, R1b and

@@ -336,7 +336,8 @@ async function chargedForASale(
 
 const corrections = alias(sales, "corrections");
 
-/** An issued invoice is reused only while nothing has corrected, paid or voided it. */
+/** An issued invoice is reused only while nothing has paid or voided it, or corrected more than
+ * its customer's details. */
 async function refuseTouchedSale(
   tx: Transaction,
   saleId: string,
