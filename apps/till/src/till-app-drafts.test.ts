@@ -3334,6 +3334,9 @@ const noAnswer = (...args: unknown[]) =>
 
 const sending = (el: TillApp) =>
   tableOrder(el)!.shadowRoot!.querySelector("[data-round-sending]") !== null;
+/** The round takes no edits while a Send is under way, before its status line shows too. */
+const roundLocked = (el: TillApp) =>
+  tableOrder(el)!.shadowRoot!.querySelector("[data-round-controls]")!.hasAttribute("inert");
 
 describe("till-app: a refused save when the draft is sent", () => {
   it("sends the refused edits again at Send, and says the refusal", async () => {
@@ -4028,11 +4031,12 @@ describe("till-app: how long a send may take", () => {
 
     await vi.advanceTimersByTimeAsync(149_999);
     await settle(el);
-    expect(sending(el)).toBe(true);
+    expect(roundLocked(el)).toBe(true);
+    expect(sending(el)).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await settle(el);
 
-    expect(sending(el)).toBe(false);
+    expect(roundLocked(el)).toBe(false);
     expect(api.submitDraft).not.toHaveBeenCalled();
     expect(banner(el)!.textContent).toContain(t("table.error"));
   });
@@ -4063,11 +4067,12 @@ describe("till-app: how long a send may take", () => {
 
     await vi.advanceTimersByTimeAsync(149_999);
     await settle(el);
-    expect(sending(el)).toBe(true);
+    expect(roundLocked(el)).toBe(true);
+    expect(sending(el)).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await settle(el);
 
-    expect(sending(el)).toBe(false);
+    expect(roundLocked(el)).toBe(false);
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 

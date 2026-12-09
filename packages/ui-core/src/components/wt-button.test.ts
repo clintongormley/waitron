@@ -407,6 +407,77 @@ test.each([
   },
 );
 
+describe("an unavailable button: looks disabled, still focusable, still answers a tap", () => {
+  const look = (el: Element) => {
+    const inner = el.shadowRoot!.querySelector("button")!;
+    const style = getComputedStyle(inner);
+    return { ...paint(el), border: style.borderTopColor, cursor: style.cursor };
+  };
+
+  test.each(["primary", "secondary", "danger", "ghost", "link"] as const)(
+    "a %s button paints exactly as when disabled, hovered or not",
+    async (variant) => {
+      const tokens = () => {
+        paintDistinctColourTokens();
+        host.style.setProperty("--wt-color-primary-hover", "rgb(4, 5, 6)");
+        host.style.setProperty("--wt-color-danger-hover", "rgb(4, 5, 6)");
+        host.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
+      };
+      const off = await mount(`<wt-button variant="${variant}" disabled>x</wt-button>`);
+      tokens();
+      const disabledLook = look(off);
+      const el = await mount(`<wt-button variant="${variant}" unavailable>x</wt-button>`);
+      tokens();
+      expect(look(el)).toEqual(disabledLook);
+      const inner = el.shadowRoot!.querySelector("button")!;
+      await userEvent.hover(inner);
+      expect(inner.matches(":hover")).toBe(true);
+      expect(look(el)).toEqual(disabledLook);
+    },
+  );
+
+  test("is marked aria-disabled, stays focusable and passes its click on", async () => {
+    const el = (await mount("<wt-button unavailable>Pay</wt-button>")) as HTMLElement & {
+      unavailable: boolean;
+    };
+    expect(el.unavailable).toBe(true);
+    const inner = el.shadowRoot!.querySelector("button")!;
+    expect(inner.getAttribute("aria-disabled")).toBe("true");
+    expect(inner.disabled).toBe(false);
+    expect(inner.hasAttribute("aria-busy")).toBe(false);
+    await userEvent.keyboard("{Tab}");
+    expect(el.shadowRoot!.activeElement).toBe(inner);
+    let clicks = 0;
+    el.addEventListener("click", () => clicks++);
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(el);
+    expect(clicks).toBe(2);
+  });
+
+  test("reflects to an attribute and drops aria-disabled when cleared", async () => {
+    const el = (await mount("<wt-button>Pay</wt-button>")) as HTMLElement & {
+      unavailable: boolean;
+      updateComplete: Promise<unknown>;
+    };
+    el.unavailable = true;
+    await el.updateComplete;
+    expect(el.hasAttribute("unavailable")).toBe(true);
+    el.unavailable = false;
+    await el.updateComplete;
+    expect(el.hasAttribute("unavailable")).toBe(false);
+    expect(el.shadowRoot!.querySelector("button")!.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  test("control: a disabled button swallows the same click", async () => {
+    const el = await mount("<wt-button disabled>Pay</wt-button>");
+    let clicks = 0;
+    el.addEventListener("click", () => clicks++);
+    await userEvent.click(el, { force: true });
+    (el.shadowRoot!.querySelector("button") as HTMLButtonElement).click();
+    expect(clicks).toBe(0);
+  });
+});
+
 describe("a button at work (till spec §7.17, picture cf 5)", () => {
   type Button = HTMLElement & { loading: boolean; updateComplete: Promise<unknown> };
 

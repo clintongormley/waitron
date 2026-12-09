@@ -67,3 +67,32 @@ test.each(["primary", "secondary", "danger", "ghost", "link"])(
     expect(parseFloat(getComputedStyle(link).outlineWidth)).toBeGreaterThan(0);
   },
 );
+
+const forcedPaint = (el: Element) => {
+  const { color, backgroundColor, borderTopColor } = getComputedStyle(
+    el.shadowRoot!.querySelector("button")!,
+  );
+  return { color, backgroundColor, borderTopColor };
+};
+
+test.each(["primary", "secondary", "danger", "ghost", "link"])(
+  "in a contrast theme, an unavailable %s button paints its text and border as when disabled",
+  async (variant) => {
+    const disabled = await mount(`<wt-button variant="${variant}" disabled>Pay</wt-button>`);
+    const unavailable = await mount(`<wt-button variant="${variant}" unavailable>Pay</wt-button>`);
+    const enabled = await mount(`<wt-button variant="${variant}">Pay</wt-button>`);
+    await emulateForcedColours("active");
+    expect(forcedPaint(enabled).color).not.toBe(forcedPaint(disabled).color);
+    expect(forcedPaint(unavailable)).toEqual(forcedPaint(disabled));
+  },
+);
+
+test.each(["primary", "secondary", "danger", "ghost", "link"])(
+  "in a contrast theme, a loading %s button paints the same whether unavailable or not",
+  async (variant) => {
+    const loading = await mount(`<wt-button variant="${variant}" loading>Pay</wt-button>`);
+    const both = await mount(`<wt-button variant="${variant}" loading unavailable>Pay</wt-button>`);
+    await emulateForcedColours("active");
+    expect(forcedPaint(both)).toEqual(forcedPaint(loading));
+  },
+);

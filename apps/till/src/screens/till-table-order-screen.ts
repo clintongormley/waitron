@@ -245,7 +245,7 @@ import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
 import { itemsPayLines } from "../state/bill-payment.js";
-import { billHasUnsent, billUnsentText } from "../state/bill-unsent.js";
+import { billHasUnsent } from "../state/bill-unsent.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type SentRow } from "../state/sent-sections.js";
 import {
@@ -633,6 +633,10 @@ export class TillTableOrderScreen extends LitElement {
   /** The visible half of the app's single-flight fiscal guard. */
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
+  /** The shown draft's order is not going out yet, so it is not said to be sending. */
+  @property({ type: Boolean }) sendPending = false;
+  /** The allergy question for the shown draft's send is open. */
+  @property({ type: Boolean }) allergyAsking = false;
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) openingTable?: TableState;
   @property({ attribute: false }) menuFirstRead?: FirstReadView;
@@ -2382,6 +2386,7 @@ export class TillTableOrderScreen extends LitElement {
       removeDisabled: off || counts.remove === 0,
       moveDisabled: off || !this.#canDragDraft(store),
       sendDisabled: off || counts.send === 0,
+      sendLoading: this.#sendLoading(store),
       onRemove: () => {
         const lines = this.#selected
           .ticked(store.lines)
@@ -2435,6 +2440,7 @@ export class TillTableOrderScreen extends LitElement {
           : null,
       payAmountPending: this.#payQuoteOut(store),
       payPrimary: !this.#billHasUnsent(),
+      payUnavailable: !payAndSend && this.#payQuiet("sheet"),
       payDisabled:
         this.busy ||
         (payAndSend &&
@@ -2446,6 +2452,7 @@ export class TillTableOrderScreen extends LitElement {
           ? null
           : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
       sendDisabled: store !== null && this.#sendAllDisabled(store),
+      sendLoading: store !== null && this.#sendLoading(store),
       onMenu: () => this.#requestPane("menu"),
       onPay: () => {
         if (payAndSend) {
@@ -2962,7 +2969,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #roundControl(draft: WorkingOrderStore): TemplateResult {
     return html`${
-        draft.sending
+        draft.sending && !this.sendPending
           ? html`<p class="round-sending" role="status" data-round-sending>
               ${this.takeOverSent !== null ? t("table.taking_over") : this.#sent.sendingWords()}
             </p>`
@@ -3330,6 +3337,11 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
+  /** The send is saving the draft or reading the allergy question, with no question open. */
+  #sendLoading(store: WorkingOrderStore): boolean {
+    return store.sending && this.sendPending && !this.allergyAsking;
+  }
+
   #sendAllDisabled(store: WorkingOrderStore): boolean {
     return this.#draftActionsBusy(store) || !store.lines.some((line) => this.#draftSendable(line));
   }
@@ -3504,10 +3516,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #payUnsent(): TemplateResult | typeof nothing {
     if (this.payUnsentFor === null) return nothing;
-    const shown = this.#shownBill;
-    return html`<p class="pay-unsent" role="alert" data-pay-unsent>
-      ${billUnsentText(shown === undefined ? undefined : billLabel(shown))}
-    </p>`;
+    return html`<p class="pay-unsent" role="alert" data-pay-unsent>${t("bill_pay.unsent")}</p>`;
   }
 
   /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
@@ -3560,7 +3569,8 @@ export class TillTableOrderScreen extends LitElement {
         sheet
           ? nothing
           : html`<wt-button
-              variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
+              variant="primary"
+              .unavailable=${this.#payQuiet("bill-pay")}
               data-pay-rest
               .disabled=${this.busy}
               @click=${() => {

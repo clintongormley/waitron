@@ -603,7 +603,7 @@ describe("A803 pay scope", () => {
   });
 
   describe("quiet Pay while this bill has unsent dishes", () => {
-    const sentence = "Bill 1. This bill cannot be paid while it has unsent dishes.";
+    const sentence = "This bill cannot be paid while it has unsent dishes.";
     const othersDraft = (lines = withUnsent().lines) => ({
       id: "d-ana",
       revision: 1,
@@ -635,7 +635,8 @@ describe("A803 pay scope", () => {
       const shown = controls();
       expect(shown.length).toBeGreaterThan(0);
       for (const [index, control] of shown.entries()) {
-        expect(control.getAttribute("variant")).toBe("secondary");
+        expect(control.getAttribute("variant")).toBe("primary");
+        expect(control.hasAttribute("unavailable")).toBe(true);
         expect(control.hasAttribute("disabled")).toBe(false);
         expect((control as HTMLElement & { disabled?: boolean }).disabled ?? false).toBe(false);
         // Tapped at the window's bottom edge, as after scrolling down a long bill.
@@ -684,6 +685,22 @@ describe("A803 pay scope", () => {
       const { el } = await mountFooter({ ...partPaid, draftStore: withUnsent() });
       await resized(el);
       await expectQuiet(el, () => [q(el, "[data-pay-sheet]")!]);
+    });
+
+    it("keeps Pay the rest quiet on a part-paid bill that the Pay sheet does not take", async () => {
+      const { el } = await mountFooter({
+        ...partPaid,
+        lines: [],
+        bills: [
+          { ...footerBill, total: "0.00", hasPayments: true, outstanding: "8.00" },
+          twoBills.bills[1]!,
+        ],
+        draftStore: withUnsent(),
+      });
+      await resized(el);
+      const rest = () => q(el, "[data-pay-rest]");
+      expect(rest()).not.toBeNull();
+      await expectQuiet(el, () => [rest()!]);
     });
 
     it("keeps a handheld's Pay quiet", async () => {
@@ -749,6 +766,7 @@ describe("A803 pay scope", () => {
       const payments = capture(el, "bill-pay");
       await userEvent.click(q(el, "[data-pay-sheet]")!);
       expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("secondary");
+      expect(q(el, "[data-pay-sheet]")!.hasAttribute("unavailable")).toBe(false);
       expect(q(el, "[data-pay-unsent]")).toBeNull();
       expect(payments.map((event) => event.detail.way)).toEqual(["whole"]);
     });
@@ -870,7 +888,7 @@ describe("A803 pay scope", () => {
         await expectQuiet(
           el,
           await payButtons(el),
-          "Cuenta 1. Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
+          "Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
         );
       } finally {
         setLocale("en");

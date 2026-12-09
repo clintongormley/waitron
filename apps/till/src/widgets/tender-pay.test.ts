@@ -2259,7 +2259,7 @@ describe("A803 table pay", () => {
   });
 
   it.each([".pay", ".pay-card"])(
-    "while quiet draws %s secondary and enabled, and a tap on it says so and starts nothing",
+    "while quiet draws %s greyed out but enabled, and a tap on it says so and starts nothing",
     async (selector) => {
       const el = await mountTable({ payQuiet: true });
       const quiet = vi.fn();
@@ -2268,7 +2268,8 @@ describe("A803 table pay", () => {
       for (const name of ["collect-card", "confirm-payment", "place-order", "park-order"])
         el.addEventListener(name, started);
       const button = query(el, selector)!;
-      expect(button.getAttribute("variant")).toBe("secondary");
+      expect(button.getAttribute("variant")).toBe("primary");
+      expect(button.hasAttribute("unavailable")).toBe(true);
       expect(button.hasAttribute("disabled")).toBe(false);
 
       await userEvent.click(button);
@@ -2289,6 +2290,37 @@ describe("A803 table pay", () => {
     },
   );
 
+  it("while quiet draws Other card machine greyed out but enabled beside the reader's Card, and a tap on it says so and opens nothing", async () => {
+    const el = await mountTable({
+      payQuiet: true,
+      cardProvider: "sumup_cloud",
+      sumUpConnected: true,
+      takesManualCard: true,
+    });
+    const quiet = vi.fn();
+    const started = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    for (const name of ["collect-card", "confirm-payment", "check-before-tender"])
+      el.addEventListener(name, started);
+    const other = query(el, ".pay-manual-card")!;
+    expect(other.getAttribute("variant")).toBe("secondary");
+    expect(other.hasAttribute("unavailable")).toBe(true);
+    expect(other.hasAttribute("disabled")).toBe(false);
+    expect(query(el, ".pay-card")!.hasAttribute("unavailable")).toBe(true);
+
+    await userEvent.click(other);
+    await el.updateComplete;
+
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(started).not.toHaveBeenCalled();
+    expect(query(el, 'wt-input[name="externalMachine"]')).toBeNull();
+    expect(query(el, ".pay-manual-card")).not.toBeNull();
+
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(query(el, ".pay-manual-card")!.hasAttribute("unavailable")).toBe(false);
+  });
+
   it("turned quiet with the card reference open, Confirm payment is quiet, says so and sends nothing, keeping what was typed", async () => {
     const el = await mountTable({ cardProvider: "none" });
     const quiet = vi.fn();
@@ -2302,7 +2334,8 @@ describe("A803 table pay", () => {
     await el.updateComplete;
 
     const confirm = query(el, ".confirm")!;
-    expect(confirm.getAttribute("variant")).toBe("secondary");
+    expect(confirm.getAttribute("variant")).toBe("primary");
+    expect(confirm.hasAttribute("unavailable")).toBe(true);
     expect(confirm.hasAttribute("disabled")).toBe(false);
     await userEvent.click(confirm);
     await el.updateComplete;
@@ -2315,12 +2348,86 @@ describe("A803 table pay", () => {
     el.payQuiet = false;
     await el.updateComplete;
     expect(query(el, ".confirm")!.getAttribute("variant")).toBe("primary");
+    expect(query(el, ".confirm")!.hasAttribute("unavailable")).toBe(false);
     await userEvent.click(query(el, ".confirm")!);
     expect(confirmed).toHaveBeenCalledOnce();
     expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({
       method: "card",
       externalRef: "OP-1",
     });
+    expect(quiet).toHaveBeenCalledOnce();
+  });
+
+  it("turned quiet on the Cash screen, its take-cash button is greyed out, says so and takes nothing", async () => {
+    const el = await mountTable();
+    const quiet = vi.fn();
+    const confirmed = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    el.addEventListener("confirm-payment", confirmed);
+    click(el, ".pay");
+    await el.updateComplete;
+    await pressCashKeys(el, ["5"]);
+    expect(cashFoot(el).getAttribute("variant")).toBe("primary");
+    el.payQuiet = true;
+    await el.updateComplete;
+
+    const foot = cashFoot(el);
+    expect(foot.getAttribute("variant")).toBe("primary");
+    expect(foot.hasAttribute("unavailable")).toBe(true);
+    expect(foot.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(foot);
+    await el.updateComplete;
+
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(cashScreen(el)).not.toBeNull();
+
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(cashFoot(el).hasAttribute("unavailable")).toBe(false);
+    await userEvent.click(cashFoot(el));
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      method: "cash",
+      amount: "5",
+    });
+  });
+
+  it("turned quiet on a declined card, its Retry is greyed out, says so and starts no card payment", async () => {
+    const el = await mountTable();
+    const quiet = vi.fn();
+    const started = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    click(el, ".pay-card");
+    await el.updateComplete;
+    el.cardOutcome = { outcome: "declined" };
+    await el.updateComplete;
+    for (const name of ["collect-card", "check-before-tender"]) el.addEventListener(name, started);
+    expect(query(el, ".retry")!.getAttribute("variant")).toBe("primary");
+    el.payQuiet = true;
+    await el.updateComplete;
+
+    const retry = query(el, ".retry")!;
+    expect(retry.getAttribute("variant")).toBe("primary");
+    expect(retry.hasAttribute("unavailable")).toBe(true);
+    expect(retry.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(retry);
+    await el.updateComplete;
+
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(started).not.toHaveBeenCalled();
+    expect(query(el, ".retry")).not.toBeNull();
+    expect(query(el, ".collecting")).toBeNull();
+
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(query(el, ".retry")!.hasAttribute("unavailable")).toBe(false);
+    const collected = vi.fn();
+    el.addEventListener("collect-card", collected);
+    await userEvent.click(query(el, ".retry")!);
+    await el.updateComplete;
+    expect(collected).toHaveBeenCalledOnce();
+    expect(query(el, ".collecting")).not.toBeNull();
     expect(quiet).toHaveBeenCalledOnce();
   });
 });

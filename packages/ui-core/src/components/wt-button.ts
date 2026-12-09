@@ -149,6 +149,12 @@ export class WtButton extends LitElement {
         :host([variant="link"]) .control[aria-disabled="true"] {
           color: GrayText;
         }
+        /* Specific enough to beat the final colours below, which a contrast theme would otherwise
+           turn into an enabled button's. A loading button keeps the look it has without this. */
+        :host([unavailable]:not([loading], [variant="link"])) .control[aria-disabled="true"] {
+          color: GrayText;
+          border-color: GrayText;
+        }
         wt-spinner {
           --wt-spinner-forced-arc: ButtonText;
         }
@@ -160,6 +166,7 @@ export class WtButton extends LitElement {
 
       /* Final colours, so no fade on top. */
       :host([variant="primary"][disabled]:not([loading])) button,
+      :host([variant="primary"][unavailable]:not([loading])) button,
       :host([variant="primary"]) a[aria-disabled="true"] {
         background: var(--wt-action-background, var(--wt-color-primary-disabled));
         color: var(--wt-action-text, var(--wt-color-on-primary-disabled));
@@ -167,6 +174,7 @@ export class WtButton extends LitElement {
       }
 
       :host([variant="danger"][disabled]:not([loading])) button,
+      :host([variant="danger"][unavailable]:not([loading])) button,
       :host([variant="danger"]) a[aria-disabled="true"] {
         background: var(--wt-action-background, var(--wt-color-danger-disabled));
         color: var(--wt-action-danger-text, var(--wt-color-on-danger-disabled));
@@ -208,6 +216,9 @@ export class WtButton extends LitElement {
    * spinner leads the label. The label stays visible — and is the one thing announced — so the caller swaps
    * it for what is happening ("Scanning…" / "Buscando…") in the screen's own language. */
   @property({ type: Boolean, reflect: true }) loading = false;
+  /** Looks disabled and is marked `aria-disabled`, but stays focusable and passes its click on, so
+   * the screen can say why the action is not available now. */
+  @property({ type: Boolean, reflect: true }) unavailable = false;
 
   // Shadows the native ARIAMixin accessor so the value reaches the inner control — the
   // element that is actually focusable and clickable. The host's own aria-label attribute (which
@@ -261,7 +272,7 @@ export class WtButton extends LitElement {
         type="button"
         part="button"
         ?disabled=${this.disabled}
-        aria-disabled=${this.loading && !this.disabled ? "true" : nothing}
+        aria-disabled=${(this.loading || this.unavailable) && !this.disabled ? "true" : nothing}
         aria-busy=${this.loading ? "true" : nothing}
         aria-label=${this.ariaLabel ?? nothing}
         aria-description=${this.ariaDescription ?? nothing}

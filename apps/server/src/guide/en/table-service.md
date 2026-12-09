@@ -984,8 +984,8 @@ paid with a simplified invoice and others are not, **Back to the table** opens t
 
 Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has your
 new dishes, or another person's unsent dishes for it are shown with their **Take over
-draft** button, a tap on **Pay** or any other button that starts a payment starts no payment and
-says why, such as **Bill 1. This bill cannot be paid while it has unsent dishes.** Send or remove
+draft** button, **Pay** and the other buttons that start a payment are greyed out. A tap on one
+starts no payment and says why: **This bill cannot be paid while it has unsent dishes.** Send or remove
 your own dishes. To remove them, hold one of your new dishes, tap any others, then tap
 the bin. For someone else's, tap **Take over draft** first, then send or remove them.
 Unsent dishes on another bill at the table do not hold this one back. If a payment of this bill was

@@ -15,6 +15,7 @@ export interface TenderCashView {
   billName: string;
   due: string;
   busy: boolean;
+  unavailable: boolean;
   insets?: () => OrderSheetInsets;
   back: () => void;
   proceed: () => void;
@@ -53,6 +54,7 @@ export class TenderCash extends CashPayHost {
         recovery: nothing,
         busy: view.busy,
         ready,
+        unavailable: view.unavailable,
         backLabel: t("tab.counter"),
         back: view.back,
         proceed: view.proceed,

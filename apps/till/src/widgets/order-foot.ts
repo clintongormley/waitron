@@ -13,6 +13,8 @@ export interface OrderFoot {
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   readonly payPrimary?: boolean;
+  /** Draws Pay greyed out but still tappable, so the screen can say why it cannot be paid now. */
+  readonly payUnavailable?: boolean;
   readonly payLoading?: boolean;
   readonly counter?: boolean;
   readonly counterRound?: boolean;
@@ -22,6 +24,7 @@ export interface OrderFoot {
    * Send. */
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
+  readonly sendLoading?: boolean;
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
   readonly help?: TemplateResult;
   readonly busy?: boolean;
@@ -173,10 +176,12 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             ?data-counter-pay=${foot.counter}
             ?data-pay-and-send=${foot.payAndSend}
             variant=${
-              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
+              (foot.payPrimary || foot.payAndSend || foot.payUnavailable) &&
+              (!payOff || foot.payLoading)
                 ? "primary"
                 : "secondary"
             }
+            .unavailable=${foot.payUnavailable === true}
             .loading=${foot.payLoading === true}
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
@@ -196,7 +201,8 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             class="send"
             data-foot="send"
             data-draft-action="send-all"
-            variant=${sendOff ? "secondary" : "primary"}
+            variant=${sendOff && !foot.sendLoading ? "secondary" : "primary"}
+            .loading=${foot.sendLoading === true}
             .disabled=${busy || sendOff}
             @click=${run(foot.onSend, sendOff)}
             >${

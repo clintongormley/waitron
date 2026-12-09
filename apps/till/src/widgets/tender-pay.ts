@@ -187,8 +187,9 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) receiptLanguages: string[] = [];
   /** False at a table, whose orders are not parked: no Hold. */
   @property({ type: Boolean }) parks = true;
-  /** Cash and Card are drawn quiet but stay enabled; a tap dispatches `pay-quiet-tap` and starts
-   * nothing, so the screen can say why. */
+  /** Cash, Card, Other card machine, Confirm payment, a declined card's Retry and the Cash screen's
+   * take-cash button are greyed out but stay tappable; a tap dispatches `pay-quiet-tap` and starts nothing, so the
+   * screen can say why. */
   @property({ type: Boolean }) payQuiet = false;
   /** False while the order is paid more than it comes to: its excess is settled first. */
   @property({ type: Boolean }) payOffered = true;
@@ -739,7 +740,9 @@ export class TillTenderPay extends LitElement {
 
   #tenderVariant(action: "cash" | "card" | "pay"): "primary" | "secondary" {
     if (this.busy && this.sendingTender !== action) return "secondary";
-    return this.payQuiet || this.held || (!this.busy && this.store.lineCount === 0)
+    return (this.payQuiet && action === "pay") ||
+      this.held ||
+      (!this.busy && this.store.lineCount === 0)
       ? "secondary"
       : "primary";
   }
@@ -813,6 +816,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
+          .unavailable=${this.payQuiet}
           .loading=${(this.busy && this.sendingTender === "cash") || this.#reading === "cash"}
           size="md"
           ?disabled=${disabled}
@@ -939,6 +943,7 @@ export class TillTenderPay extends LitElement {
         billName: this.store.label || t("floor.unsent_bill_unnumbered"),
         due: this.#due,
         busy: this.busy,
+        unavailable: this.payQuiet,
         insets: this.readOrderSheetInsets,
         back: () => this.#cancel(),
         proceed: () => {
@@ -956,7 +961,8 @@ export class TillTenderPay extends LitElement {
       <div class="actions" @keydown=${(event: KeyboardEvent) => this.#onFormKey(event)}>
         <wt-button
           class="confirm"
-          variant=${this.payQuiet ? "secondary" : "primary"}
+          variant="primary"
+          .unavailable=${this.payQuiet}
           size="lg"
           ?disabled=${this.busy}
           @click=${() => {

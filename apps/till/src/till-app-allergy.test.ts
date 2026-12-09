@@ -27,6 +27,7 @@ import {
   addDish,
   dialog,
   allergyView,
+  menu,
   party,
   table,
   till,
@@ -102,6 +103,9 @@ describe("A669 live table editor", () => {
     await vi.waitFor(() => expect(form.view.snapshot?.revision).toBe(4));
     expect(submit).toHaveBeenCalledOnce();
     expect(dialog(el)).toBe(form);
+    await flush(el, 6);
+    expect(draft(el).sending).toBe(true);
+    expect(tableOrder(el)!.shadowRoot!.querySelector("[data-round-sending]")).toBeNull();
     await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
     expect(submit.mock.calls[1]![2]).toMatchObject({
@@ -1219,6 +1223,410 @@ describe("A669 table orchestration", () => {
       });
     },
   );
+  it("shows no sending status while the allergy question is read or open, and shows it once answered", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    let read!: () => void;
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) => {
+      await reading;
+      return allergyView(null, target);
+    });
+    const { el } = await mountApp({ submitDraft: submit, previewPartyAllergy: preview });
+    await openTable(el);
+    await addDish(el);
+    const screen = tableOrder(el)!;
+    const store = draft(el);
+    const status = () => screen.shadowRoot!.querySelector("[data-round-sending]");
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
+    await flush(el, 6);
+    expect(store.sending).toBe(true);
+    expect(dialog(el)).toBeNull();
+    expect(status()).toBeNull();
+
+    read();
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el, 6);
+    expect(draft(el).sending).toBe(true);
+    expect(status()).toBeNull();
+    expect(screen.shadowRoot!.querySelector("[data-round-controls]")!.hasAttribute("inert")).toBe(
+      true,
+    );
+
+    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(status()?.textContent?.trim()).toBe("Sending the order…");
+
+    release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(submit.mock.calls[0]![2]).toMatchObject({
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+  });
+  it("with no allergy question to ask, shows no sending status while the draft saves or the question is read, and shows it while the order is sent", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    let read!: () => void;
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) => {
+      await reading;
+      return allergyView("none", target);
+    });
+    let save!: () => void;
+    const saving = new Promise<void>((resolve) => (save = resolve));
+    const saveDraft = vi.fn(async (...args: Parameters<typeof server.saveDraft>) => {
+      await saving;
+      return server.saveDraft(...args);
+    });
+    const { el } = await mountApp({ submitDraft: submit, previewPartyAllergy: preview, saveDraft });
+    await openTable(el);
+    await addDish(el);
+    const screen = tableOrder(el)!;
+    const store = draft(el);
+    const status = () => screen.shadowRoot!.querySelector("[data-round-sending]");
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+    await flush(el, 6);
+    expect(store.sending).toBe(true);
+    expect(preview).not.toHaveBeenCalled();
+    expect(status()).toBeNull();
+
+    save();
+    await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
+    await flush(el, 6);
+    expect(status()).toBeNull();
+
+    read();
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+    expect(status()?.textContent?.trim()).toBe("Sending the order…");
+
+    release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(status()).toBeNull();
+  });
+  it.each(["send-all", "fire-selected"])(
+    "spins %s while the draft saves and the allergy question is read, but not while the question is open or the order is sent",
+    async (action) => {
+      let release!: () => void;
+      const answered = new Promise<void>((resolve) => (release = resolve));
+      const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+        await answered;
+        return server.submitDraft(...args);
+      });
+      let read!: () => void;
+      const reading = new Promise<void>((resolve) => (read = resolve));
+      const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) => {
+        await reading;
+        return allergyView(null, target);
+      });
+      let save!: () => void;
+      const saving = new Promise<void>((resolve) => (save = resolve));
+      const saveDraft = vi.fn(async (...args: Parameters<typeof server.saveDraft>) => {
+        await saving;
+        return server.saveDraft(...args);
+      });
+      const { el } = await mountApp({
+        submitDraft: submit,
+        previewPartyAllergy: preview,
+        saveDraft,
+      });
+      await openTable(el);
+      await addDish(el);
+      const screen = tableOrder(el)!;
+      const store = draft(el);
+      if (action === "fire-selected") {
+        store.setLinePlaces([0], { kind: "new", slot: 1 });
+        await screen.updateComplete;
+        await pressTick(screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
+      }
+      const sendButton = () =>
+        screen.shadowRoot!.querySelector<HTMLElement & { loading: boolean }>(
+          `[data-draft-action="${action}"]`,
+        )!;
+      const busy = () =>
+        sendButton().shadowRoot!.querySelector("button")?.getAttribute("aria-busy") ?? null;
+      await userEvent.click(sendButton());
+      await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+      await flush(el, 6);
+      expect(store.sending).toBe(true);
+      expect(sendButton().loading).toBe(true);
+      expect(busy()).toBe("true");
+
+      save();
+      await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
+      await flush(el, 6);
+      expect(sendButton().loading).toBe(true);
+
+      read();
+      await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+      await flush(el, 6);
+      expect(store.sending).toBe(true);
+      expect(sendButton().loading).toBe(false);
+      expect(busy()).toBeNull();
+
+      await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+      await flush(el);
+      expect(sendButton().loading).toBe(false);
+
+      release();
+      await vi.waitFor(() => expect(store.sending).toBe(false));
+      await flush(el);
+      expect(sendButton()?.loading ?? false).toBe(false);
+    },
+  );
+  it("with no allergy question to ask, spins Send while the draft saves and the question is read, and stops once the order is sent", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    let read!: () => void;
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) => {
+      await reading;
+      return allergyView("none", target);
+    });
+    let save!: () => void;
+    const saving = new Promise<void>((resolve) => (save = resolve));
+    const saveDraft = vi.fn(async (...args: Parameters<typeof server.saveDraft>) => {
+      await saving;
+      return server.saveDraft(...args);
+    });
+    const { el } = await mountApp({ submitDraft: submit, previewPartyAllergy: preview, saveDraft });
+    await openTable(el);
+    await addDish(el);
+    const screen = tableOrder(el)!;
+    const store = draft(el);
+    const sendButton = () =>
+      screen.shadowRoot!.querySelector<HTMLElement & { loading: boolean }>('[data-foot="send"]')!;
+    await userEvent.click(sendButton());
+    await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+    await flush(el, 6);
+    expect(sendButton().loading).toBe(true);
+
+    save();
+    await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
+    await flush(el, 6);
+    expect(sendButton().loading).toBe(true);
+
+    read();
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+    expect(store.sending).toBe(true);
+    expect(screen.shadowRoot!.querySelector("[data-round-sending]")).not.toBeNull();
+    expect(sendButton().loading).toBe(false);
+
+    release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    await flush(el);
+    expect(sendButton().loading).toBe(false);
+  });
+  it("after a cancelled allergy question, the next Send shows its sending status once answered", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    const { el } = await mountApp({ submitDraft: submit });
+    await openTable(el);
+    await addDish(el);
+    const screen = tableOrder(el)!;
+    const store = draft(el);
+    const status = () => screen.shadowRoot!.querySelector("[data-round-sending]");
+    const send = () =>
+      userEvent.click(
+        screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+      );
+    await send();
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    await flush(el);
+
+    await send();
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el, 6);
+    expect(status()).toBeNull();
+    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(status()?.textContent?.trim()).toBe("Sending the order…");
+
+    release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+  });
+  it("shows a table's sending status while another table's Send still waits for its save", async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      await answered;
+      return server.submitDraft(...args);
+    });
+    const saveDraft = vi.fn((...args: Parameters<typeof server.saveDraft>) =>
+      args[0] === "v7" ? new Promise<never>(() => {}) : server.saveDraft(...args),
+    );
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) =>
+      allergyView("none", target),
+    );
+    const { el } = await mountApp({ submitDraft: submit, saveDraft, previewPartyAllergy: preview });
+    await openTable(el, "t7");
+    await addDish(el);
+    const seven = draft(el);
+    await userEvent.click(
+      tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(saveDraft.mock.calls.some(([id]) => id === "v7")).toBe(true));
+    await flush(el);
+    expect(seven.sending).toBe(true);
+
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+    await flush(el, 6);
+    expect(tableOrder(el)!.party?.id).toBe("v1");
+    await addDish(el);
+    const four = draft(el);
+    expect(four).not.toBe(seven);
+    const screen = tableOrder(el)!;
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+    );
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(seven.sending).toBe(true);
+    expect(screen.shadowRoot!.querySelector("[data-round-sending]")?.textContent?.trim()).toBe(
+      "Sending the order…",
+    );
+
+    release();
+    await vi.waitFor(() => expect(four.sending).toBe(false));
+  });
+  /** Sends one of two dishes on a till whose first submit is refused for a menu change, with the
+   * retry's save and read waiting for `go`, or its save refused. */
+  async function sendAcrossMenuChange(retriedSave: "waits" | "refused") {
+    let version = "v1";
+    const held: { call: string; go: () => void }[] = [];
+    let saveRefused = false;
+    const retrying = () => version === "v2" && submit.mock.calls.length === 1 && !saveRefused;
+    const pause = (call: string) =>
+      retrying() ? new Promise<void>((go) => held.push({ call, go })) : Promise.resolve();
+    const sent = { release: () => {} };
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      if (submit.mock.calls.length === 1) {
+        version = "v2";
+        throw { code: "menu.version_changed", status: 409, menus: [] };
+      }
+      await new Promise<void>((resolve) => (sent.release = resolve));
+      return server.submitDraft(...args);
+    });
+    const saveDraft = vi.fn(async (...args: Parameters<typeof server.saveDraft>) => {
+      if (retriedSave === "refused" && retrying()) {
+        saveRefused = true;
+        throw { code: "menu_period.not_running" };
+      }
+      await pause("save");
+      return server.saveDraft(...args);
+    });
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) => {
+      await pause("read");
+      const view = allergyView("none", target);
+      const revision = tableOrder(el)!.party!.revision;
+      return { ...view, snapshot: { ...view.snapshot, revision } };
+    });
+    const { el } = await mountApp({
+      submitDraft: submit,
+      saveDraft,
+      previewPartyAllergy: preview,
+      listZoneOffers: vi.fn(async () => menu(version)),
+    });
+    await openTable(el);
+    await addDish(el);
+    const store = draft(el);
+    const steak = store.lines[0]!.product;
+    store.addProduct(
+      {
+        ...steak,
+        id: "product-offer-flan",
+        productId: "product-offer-flan",
+        menuItemId: "offer-flan",
+        name: "Flan",
+      },
+      "1",
+    );
+    store.setLinePlaces([0, 1], { kind: "new", slot: 1 });
+    await flush(el);
+    const screen = tableOrder(el)!;
+    await pressTick(screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!,
+    );
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    const status = () => screen.shadowRoot!.querySelector("[data-round-sending]");
+    /** The next Send, on the same draft, shows its line once its order goes out. */
+    const sendRest = async () => {
+      expect(tableOrder(el)).toBe(screen);
+      const calls = submit.mock.calls.length;
+      await userEvent.click(
+        screen.shadowRoot!.querySelector<HTMLElement>(
+          '[data-draft-action="send-all"], [data-draft-action="fire-selected"]',
+        )!,
+      );
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(calls + 1));
+      await flush(el);
+      expect(status()?.textContent?.trim()).toBe("Sending the order…");
+      sent.release();
+      await vi.waitFor(() => expect(store.sending).toBe(false));
+    };
+    return { el, store, submit, held, sent, status, sendRest };
+  }
+  it("after a Send refused for a menu change, shows no sending status while the retry saves or reads, and shows it once the retry and the next Send go out", async () => {
+    const { el, store, submit, held, sent, status, sendRest } = await sendAcrossMenuChange("waits");
+    for (const call of ["save", "read"]) {
+      await vi.waitFor(() => expect(held.map((each) => each.call)).toEqual([call]));
+      await flush(el, 6);
+      expect(store.sending).toBe(true);
+      expect(status()).toBeNull();
+      held.shift()!.go();
+    }
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    await flush(el);
+    expect(status()?.textContent?.trim()).toBe("Sending the order…");
+    sent.release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(status()).toBeNull();
+    expect(store.lineCount).toBe(1);
+
+    await sendRest();
+  });
+  it("after a Send refused for a menu change whose retried save is refused, the next Send shows its sending status", async () => {
+    const { store, submit, held, sendRest } = await sendAcrossMenuChange("refused");
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(submit).toHaveBeenCalledOnce();
+    expect(held).toEqual([]);
+    expect(store.lineCount).toBe(2);
+
+    await sendRest();
+  });
   it("cancels without sending or dropping the draft", async () => {
     const { el } = await mountApp();
     await openTable(el);

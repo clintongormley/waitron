@@ -26,6 +26,7 @@ import {
   UNSELLABLE_LINE_REFUSALS,
 } from "../state/refusal-errors.js";
 import type { PreparedTableAllergy, TableAllergyRead } from "../state/till-app-types.js";
+import type { WorkingOrderStore } from "../state/working-order.js";
 import { allergyFieldRefusal, dishesKey } from "../till-app-helpers.js";
 import type {
   AllergyConfirmDetail,
@@ -88,6 +89,27 @@ export class TableAllergy {
 
   get open(): boolean {
     return this.#dialog !== null;
+  }
+
+  readonly #unsent = new WeakMap<WorkingOrderStore, number>();
+
+  /** Whether this draft's order is not going out yet: its save, or the allergy read or question
+   * before it, has not finished, or the question is asked again after a refusal. */
+  sendPending(store: WorkingOrderStore | null): boolean {
+    return store !== null && (this.#unsent.get(store) ?? 0) > 0;
+  }
+
+  /** Counts the draft's send as pending until the returned function is first called. */
+  holdSend(store: WorkingOrderStore): () => void {
+    this.#unsent.set(store, (this.#unsent.get(store) ?? 0) + 1);
+    this.host.requestUpdate();
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.#unsent.set(store, this.#unsent.get(store)! - 1);
+      this.host.requestUpdate();
+    };
   }
 
   private get tableAllergyView(): PartyAllergyRead | null {
@@ -459,11 +481,13 @@ export class TableAllergy {
       : null;
   }
 
+  /** `sending` is the draft this write sends, held pending while the question is asked again. */
   async write<T>(
     prepared: PreparedTableAllergy,
     write: (command: AllergyCommand, signal: AbortSignal) => Promise<T>,
     lateSend?: LateSend,
     submissionId: string = crypto.randomUUID(),
+    sending?: WorkingOrderStore,
   ): Promise<{ value: T } | null> {
     let command: AllergyCommand = {
       submissionId,
@@ -503,19 +527,25 @@ export class TableAllergy {
           this.close(false, prepared.key);
           throw error;
         }
-        if (isPartyOutOfDate(error) || refusal?.refused === "allergy.out_of_date")
-          await this.#reviewTableAllergy(open);
-        if (!prepared.current() || this.allergyDialog?.key !== prepared.key) return null;
-        const retained = this.allergyDialog;
-        const result = await new Promise<AllergySendResult>((resolve) => {
-          this.allergyDialog = {
-            ...retained,
-            busy: false,
-            refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
-            resolve,
-            fieldRefusal: allergyFieldRefusal(error),
-          };
-        });
+        const asking = sending === undefined ? () => {} : this.holdSend(sending);
+        let result: AllergySendResult;
+        try {
+          if (isPartyOutOfDate(error) || refusal?.refused === "allergy.out_of_date")
+            await this.#reviewTableAllergy(open);
+          if (!prepared.current() || this.allergyDialog?.key !== prepared.key) return null;
+          const retained = this.allergyDialog;
+          result = await new Promise<AllergySendResult>((resolve) => {
+            this.allergyDialog = {
+              ...retained,
+              busy: false,
+              refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
+              resolve,
+              fieldRefusal: allergyFieldRefusal(error),
+            };
+          });
+        } finally {
+          asking();
+        }
         if (result.kind !== "ready" || !prepared.current()) return null;
         const revision = this.allergyDialog?.view.snapshot.revision ?? prepared.revision;
         command = {

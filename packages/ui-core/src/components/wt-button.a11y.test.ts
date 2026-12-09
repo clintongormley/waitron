@@ -55,6 +55,19 @@ describe.each(["light", "dark"] as const)("wt-button a11y (%s theme)", (theme) =
     await expectNoA11yViolations(host);
   });
 
+  test("unavailable button", async () => {
+    await mountThemed("<wt-button unavailable>Pay</wt-button>", theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test.each(["primary", "danger", "link"] as const)("unavailable %s variant", async (variant) => {
+    await mountThemed(`<wt-button variant="${variant}" unavailable>Pay</wt-button>`, theme);
+    await expect
+      .element(page.getByRole("button", { name: "Pay" }))
+      .toHaveAttribute("aria-disabled", "true");
+    await expectNoA11yViolations(host);
+  });
+
   test("disabled button with an accessible description", async () => {
     const el = await mountThemed(
       `<wt-button disabled aria-description="Uses the main product's photo">Remove image</wt-button>`,

@@ -430,8 +430,8 @@ primitive that reflects `disabled` in a narrower-than-44px host to guard this fl
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.
 The link opens with Enter and supports the browser's new-tab gestures. Enabled links use system
-button colours in forced-colours mode. Use `loading`, `aria-description`, `aria-haspopup`, `aria-expanded`
-and `aria-invalid` on action buttons.
+button colours in forced-colours mode. Use `loading`, `unavailable`, `aria-description`, `aria-haspopup`,
+`aria-expanded` and `aria-invalid` on action buttons.
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
@@ -896,7 +896,12 @@ for a named link. Use `pinnedRowLink` to keep the address available in a sticky 
 
 `wt-button` has no `type` property (see Forms). `wt-button loading` ignores presses and marks itself
 `aria-disabled` but stays focusable; swap the label to what is happening, which is then the one thing
-announced. A button switched off with `?disabled=${busy}` is not `loading`. `wt-spinner` on its own is
+announced. A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
+is for an action that cannot go ahead now but whose tap should say why: it paints as `disabled`
+does in every variant, except that a `loading` button keeps its loading look, and is marked
+`aria-disabled`, but stays focusable and passes its click on, so the screen's handler starts nothing and shows the reason. `disabled` takes the button
+out of the tab order and swallows the click. `unavailable` applies to action buttons, not `href`
+links. `wt-spinner` on its own is
 a `role="progressbar"`, not a live region, so give `label` the localized text; beside a status text
 that announces itself, use `wt-spinner decorative`.
 
@@ -1222,7 +1227,7 @@ first that takes focus keeps it, and when none does focus stays where the browse
 hands focus back itself, from `wt-close` or after the update, still has the last word.
 
 Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`, `disabled`,
-`loading`, `decorative`, `checked`, `invalid`, `open`) all reflect to attributes, which is what makes
+`loading`, `unavailable`, `decorative`, `checked`, `invalid`, `open`) all reflect to attributes, which is what makes
 `:host([variant="..."])`-style styling possible — see "Adding a primitive" below.
 
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
@@ -1637,8 +1642,9 @@ editor, below):
   load, and its own variant once it can act, keeping its own variant while its own action is being
   sent (owner, 2026-10-08, A416). The same holds for a button disabled because its row's own state
   rules the action out (owner, 2026-10-08, A427); which conditions disable it is unchanged.
-  **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5): the till's Pay
-  buttons are drawn `secondary` but not `disabled`, and the tap explains (`bill_pay.unsent`). Guards: in `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts`
+  **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5; greyed out, A1976):
+  the till's Pay buttons are drawn `unavailable`, painted as `disabled` but still tappable, and the
+  tap explains (`bill_pay.unsent`). Guards: in `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts`
   ("quiet Pay while this bill has unsent dishes"), `widgets/tender-pay.test.ts` ("A803 table pay"),
   `till-app-bill-payments.test.ts` ("A803 quiet Pay …") and
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).

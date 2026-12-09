@@ -288,6 +288,7 @@ export class TenderPayCard {
       <wt-button
         class="pay-card"
         variant=${this.#options.cardVariant()}
+        .unavailable=${host.payQuiet}
         .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
         size="md"
         ?disabled=${disabled || this.tipInvalid()}
@@ -302,6 +303,7 @@ export class TenderPayCard {
           ? html`<wt-button
               class="pay-manual-card"
               variant="secondary"
+              .unavailable=${host.payQuiet}
               size="md"
               .loading=${this.#options.reading === "card"}
               ?disabled=${disabled || this.tipInvalid()}
@@ -444,8 +446,11 @@ export class TenderPayCard {
             : html`<wt-button
                 class="retry"
                 variant="primary"
+                .unavailable=${host.payQuiet}
                 size="lg"
-                @click=${() => this.#retryCard(orderId)}
+                @click=${() => {
+                  if (!this.#options.quietTap()) this.#retryCard(orderId);
+                }}
               >
                 ${t("card.retry")}
               </wt-button>`
@@ -500,7 +505,8 @@ export class TenderPayCard {
       <div class="actions">
         <wt-button
           class="confirm"
-          variant=${host.payQuiet ? "secondary" : "primary"}
+          variant="primary"
+          .unavailable=${host.payQuiet}
           size="lg"
           ?disabled=${host.busy || this.tipInvalid()}
           @click=${() => {

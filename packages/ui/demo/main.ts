@@ -106,6 +106,7 @@ const panel = (theme: "light" | "dark") => `
     </div>
     <div class="row">
       <wt-button loading>Searching…</wt-button>
+      <wt-button variant="primary" unavailable>Pay</wt-button>
       <wt-spinner size="sm" label="Loading"></wt-spinner>
       <wt-spinner label="Loading"></wt-spinner>
       <wt-spinner size="lg" label="Loading"></wt-spinner>

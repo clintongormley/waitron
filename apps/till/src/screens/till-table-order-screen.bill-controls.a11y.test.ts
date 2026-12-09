@@ -224,7 +224,9 @@ describe.each(["light", "dark"] as const)("A803 quiet Pay, %s theme", (theme) =>
       );
       await resized(el);
       const pay = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
-      expect(pay.getAttribute("variant")).toBe("secondary");
+      expect(pay.getAttribute("variant")).toBe("primary");
+      expect(pay.hasAttribute("unavailable")).toBe(true);
+      expect(pay.hasAttribute("disabled")).toBe(false);
       await expectNoA11yViolations(host);
 
       await userEvent.click(pay);

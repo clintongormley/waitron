@@ -721,7 +721,7 @@ marked as the critique's.
 - **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about
   60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
 
-## A1976. Refusals the person notices, and a Send that always answers
+## A1976. Refusals the person notices
 
 The owner, 9 December 2026: "that red box isn't very visible. i think we need a more prominent way of
 showing errors, maybe a floating red box?". Mock-ups go to the owner. The house rules on what a
@@ -730,16 +730,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
 - **One noticeable way to show a refusal on every till screen**, perhaps a floating red box, in the
   shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
   (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
-- **Pay greys out while the bill has unsent dishes** (owner chose this over Pay sending them first).
-  Tapped anyway, it says why, the new way, without "Bill 1." in front of "This bill cannot be paid
-  while it has unsent dishes." (`bill_pay.unsent`).
-- **Send sometimes does nothing.** In the critique's demo run, Send on one table did nothing several
-  times: `POST /api/dead-ends/draft` answered 200 `{"sends":true}`, then no allergy question, no send
-  request and no message, and the floor showed the table as both "Take the order" and "Not sent". A
-  fresh table worked; the first table had been seated by an interrupted run. Find the cause; a Send
-  always sends or says why not.
-- **"Sending the order…" shows behind the allergy question** before anything is sent
-  (`apps/till/src/screens/sent-change-flow.ts`). Show no status until the question is answered.
 
 ## A1978. The installed phone app opens on the device's PIN screen
 
