@@ -475,14 +475,13 @@ for the one whose shapes should remain while the other read shows the waiting no
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. With retained content, give the notice a positioned parent so it floats over
-that content with a shadow. On Schedule, use the in-page panel for a reload so the retained
-shift actions stay visible. For a connection failure, `connectionDetail` appears below the bold title.
-Only the message is inside `role="alert"`. **Try again** stays outside the announcement and
-calls the screen's own read. Where the notice stays on screen
-while that read is out, pass `retrying` so the button stays where it is, keeps focus and ignores
-presses. Use `readStateCopy` from `@waitron/ui/src/i18n/read-state-strings.js` for the shared
-English and Spanish wording for waiting, retry and connection failure. Keep the last content
-available through a failed refresh.
+that content with a shadow. For a connection failure, `connectionDetail` appears below the bold
+title. On Schedule, use the in-page panel for a reload so the retained shift actions stay visible.
+Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
+the screen's own read. Where the notice stays on screen while that read is out, pass `retrying` so
+the button stays where it is, keeps focus and ignores presses. Use `readStateCopy` from
+`@waitron/ui/src/i18n/read-state-strings.js` for the shared English and Spanish wording for waiting,
+retry and connection failure. Keep the last content available through a failed refresh.
 `scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
 lists the forms it misses.
 
