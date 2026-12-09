@@ -493,7 +493,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   buzzes for presses it then drops; PIN digits and dish taps go missing.
   [Detail](backlog/till.md#a1983-a-buzz-means-the-press-was-taken-and-no-tap-is-lost).
 
-- **A1984. A quieter order screen on the phone (owner, 2026-12-09).** One line on top; Done, to
+- **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** One line on top; Done, to
   attend to and the new order; ⋮ for the bill with the table's menu one row in; a tap on a dish opens
   its sheet; one check at Send; tips on by default with the guest's bill always at Pay; Back from a
   dish's Options no longer blocks the menu page. Drawings approved; spec

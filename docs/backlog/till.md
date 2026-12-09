@@ -836,6 +836,9 @@ or I click a menu item to order it and it buzzes, but it hasn't accepted what i'
 
 ## A1984. A quieter order screen on the phone
 
+The same design at every width: the tablet and till order column is the phone screen, piece for
+piece (spec §10; owner: "it shouldn't be like using two different UIs").
+
 The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 390 px: "always
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.

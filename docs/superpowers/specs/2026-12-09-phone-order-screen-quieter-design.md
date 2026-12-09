@@ -1,11 +1,12 @@
-# A quieter order screen on the phone (A1984)
+# A quieter order screen, phone and till (A1984)
 
 Status: approved by the owner, 9 December 2026 (the five drawing boards and the decisions below; the
 owner's "ok" after board 5). Written for the builders (whichever lanes the watcher picks) and for the
 plan reader.
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-09-order-screen-quieter/`.
-`order.html` is the page; `b1.png` to `b5.png` are its five boards at 390-point phones, light theme;
+`order.html` is the page; `b1.png` to `b5.png` are its five boards at 390-point phones and `b6.png` the
+same screen on a tablet or till (1180 points), light theme;
 `node render.mjs` (with the workspace's Playwright) retakes them. The critique behind it is in the
 main checkout's `apps/till/.impeccable/critique/2026-12-09T15-09-43Z__src-screens-till-table-order-screen-ts.md`
 (not tracked by git).
@@ -262,8 +263,20 @@ the floor's copy still needs its lines to wrap.
 `j`) are superseded for the phone by these boards; lane P updates `DESIGN.md` (each building PR writes
 its `Design rule change:` line).
 
-## 10. Not drawn
+## 10. One design at every width
 
-Dark theme; the wide till (tablet and counter), which keeps its own layout unless a builder finds a
-shared piece that changes both, in which case it asks first; the floor plan's own table sheet beyond
-§3.2's note.
+The owner, 9 December, on the first version of this spec, which left the wide till alone: "things
+should be consistent between the two layouts. it shouldn't be like using two different UIs".
+
+Board 6. On a tablet or a fixed till the menu stays open on the left and the order column on the
+right is the phone's screen, piece for piece: the same one-line top (§1), the same three parts (§2),
+the same ⋮ bill menu with the table's menu one row in (§3), the same dish sheet (§4) and Send check
+(§5). Sheets open inside the order column, leaving the menu as it is. The only difference is the
+footer: no Menu button, because the menu is always on screen (Pay | Send). The Counter uses the same
+column. Build each piece once, shared by both widths; a difference between them needs the owner's
+agreement.
+
+## 11. Not drawn
+
+Dark theme; the till's own bottom bar on the order screen at wide width (zone, person, help, ≡ as
+`till/ai` draws it on the floor) is unchanged; the floor plan's own table sheet beyond §3.2's note.
