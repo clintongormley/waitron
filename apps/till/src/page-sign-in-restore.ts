@@ -38,6 +38,10 @@ interface Decision {
 const idlePassed = (note: pageSignIn.PageSignIn) =>
   note.idleBy !== null && Date.now() >= note.idleBy;
 
+/** Judged by the device's idle sign-out as it is now: a note with no time had none to keep. */
+const idleEnded = (note: pageSignIn.PageSignIn, timeoutSeconds: number | null) =>
+  timeoutSeconds !== null && (note.idleBy === null || idlePassed(note));
+
 /** Brings the person this tab noted back in after a reload, once the box confirms them. */
 export class PageSignInRestore {
   readonly #host: PageSignInHost;
@@ -87,7 +91,7 @@ export class PageSignInRestore {
     const stale = () =>
       turn !== this.#turn || host.moment().some((value, index) => value !== before[index]);
     if (stale()) return;
-    if (idlePassed(note)) return this.#endIdle(note);
+    if (idleEnded(note, host.timeoutSeconds())) return this.#endIdle(note);
     if (host.refused() || !host.answered()) {
       if (host.refused()) pageSignIn.clear();
       return this.#end();
@@ -108,7 +112,7 @@ export class PageSignInRestore {
       return this.#end();
     }
     if (stale()) return release();
-    if (idlePassed(note)) {
+    if (idleEnded(note, host.timeoutSeconds())) {
       release();
       return this.#endIdle(note);
     }

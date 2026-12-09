@@ -159,7 +159,12 @@ describe("a reload keeps the person signed in", () => {
     const named: (string | null)[] = [];
     const logout = vi.fn(async () => void named.push(person.now()));
     const resume = vi.fn().mockResolvedValue(answer);
-    const { el } = await mountApp({ resume, logout, namePersonFrom: person.namePersonFrom });
+    const { el } = await mountApp({
+      resume,
+      logout,
+      namePersonFrom: person.namePersonFrom,
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
+    });
 
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
@@ -343,7 +348,12 @@ describe("the idle sign-out across a reload", () => {
       now = 1_001_000;
       return answer;
     });
-    const { el } = await mountApp({ resume, logout, namePersonFrom: person.namePersonFrom });
+    const { el } = await mountApp({
+      resume,
+      logout,
+      namePersonFrom: person.namePersonFrom,
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
+    });
 
     await vi.waitFor(() => expect(lock(el)).not.toBeNull());
     await settled(el);
@@ -353,6 +363,61 @@ describe("the idle sign-out across a reload", () => {
     expect((el as unknown as { operatorName: string }).operatorName).toBe("");
     expect(pageSignIn.read()).toBeUndefined();
     expect(person.now()).toBeNull();
+  });
+
+  it("a device whose idle sign-out was turned off since restores a note whose time has passed", async () => {
+    pageSignIn.save({ ...ANA, idleBy: Date.now() - 1 });
+    const resume = vi.fn().mockResolvedValue(answer);
+    const logout = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountApp({
+      resume,
+      logout,
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: null }),
+    });
+
+    await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+    await settled(el);
+    expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+    expect(logout).not.toHaveBeenCalled();
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("Ana");
+  });
+
+  it("a device whose idle sign-out was turned on since ends the box's session for a note with no time", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const person = personSource();
+    const named: (string | null)[] = [];
+    const logout = vi.fn(async () => void named.push(person.now()));
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({
+      resume,
+      logout,
+      namePersonFrom: person.namePersonFrom,
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
+    });
+
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    await settled(el);
+    await vi.waitFor(() => expect(logout).toHaveBeenCalledOnce());
+    expect(named).toEqual(["p1"]);
+    expect(resume).not.toHaveBeenCalled();
+    expect(pageSignIn.read()).toBeUndefined();
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+  });
+
+  it("a device with an idle sign-out restores a note whose time has not come", async () => {
+    pageSignIn.save({ ...ANA, idleBy: Date.now() + 60_000 });
+    const resume = vi.fn().mockResolvedValue(answer);
+    const logout = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountApp({
+      resume,
+      logout,
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
+    });
+
+    await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+    await settled(el);
+    expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it("hiding the page while the idle timer is not running keeps the noted time on a device that signs out when idle", async () => {
