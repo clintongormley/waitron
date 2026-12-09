@@ -175,7 +175,8 @@ extra, or opens the PIN window when a refund approver is needed; a reason that n
 to a few words first. When the box's preview says the bill would reach zero or be fully paid, the
 sheet stops instead and shows the bill's before and after with a button that cancels; it also stops
 when what the bill has taken cannot be read (the owner's rule of 2026-12-07 for a step that would
-close the bill, applied here by default; whether the dish's Cancel follows is with the watcher).
+close the bill, applied here by default; the dish's Cancel follows in A1762 PR 6c, watcher
+2026-12-09).
 `till-adjustment-dialog` is gone.
 
 ### 3. Discount (owner approved phones 3 and 4)

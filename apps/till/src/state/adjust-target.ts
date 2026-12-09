@@ -22,7 +22,7 @@ import type { WorkingOrderStore } from "./working-order.js";
 
 export type AdjustKind = "cancel" | "comp" | "discount";
 
-/** What an adjustment acts on, as the dialog names it before anything is done. */
+/** What an adjustment acts on. */
 export interface AdjustTarget {
   /** The dish or the extra; null for the whole bill. */
   lineId: string | null;
@@ -37,8 +37,8 @@ export interface AdjustTarget {
   /** What the action can take off: the dish with its extras, the extra, or the whole bill. */
   total: string;
   /** One unit's price, with its share of any extras, when the dish is several whole units the
-   * action may take part of (a cancel one or all, the Discount window a count); null when only the
-   * whole of it can be adjusted (a weighed dish, or an extra). */
+   * action may take part of; null when only the whole of it can be adjusted (a weighed dish, or an
+   * extra). */
   unitTotal: string | null;
   extras?: AdjustTarget[];
   started?: boolean;

@@ -1190,7 +1190,7 @@ describe("till-app: a refused adjustment", () => {
 });
 
 describe("till-app: the adjustment flow and the operator's session", () => {
-  it("closes the dialog when the till locks", async () => {
+  it("closes the sheet when the till locks", async () => {
     const activity = sessionActivityStub();
     const { el } = await mountApp({}, activity);
     const order = await openTable4(el);
@@ -1238,7 +1238,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     expect(sheet(el)).toBeNull();
   });
 
-  it("sends one preview while one is out, and none of its answer reaches a closed dialog", async () => {
+  it("sends one preview while one is out, and none of its answer reaches a closed sheet", async () => {
     const answer = deferred<AdjustmentPreview>();
     const { el } = await mountApp({ previewAdjustment: vi.fn(() => answer.promise) });
     const order = await openTable4(el);
@@ -1257,7 +1257,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     expect(sheet(el)).toBeNull();
   });
 
-  it("says nothing of a refused preview once the dialog is closed", async () => {
+  it("says nothing of a refused preview once the sheet is closed", async () => {
     const answer = deferred<AdjustmentPreview>();
     const { el } = await mountApp({ previewAdjustment: vi.fn(() => answer.promise) });
     const order = await openTable4(el);
@@ -1270,7 +1270,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it("opens no PIN prompt when the approvers arrive after the dialog closed", async () => {
+  it("opens no PIN prompt when the approvers arrive after the sheet closed", async () => {
     const approvers = deferred<{ personId: string; displayName: string }[]>();
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
@@ -1344,7 +1344,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     expect(sheet(el)).toBeNull();
   });
 
-  it("closes a dialog whose apply is out when the till leaves the table, and that apply's answer closes no dialog opened after", async () => {
+  it("closes a sheet whose apply is out when the till leaves the table, and that apply's answer closes no sheet opened after", async () => {
     const finished = deferred<void>();
     const answer = deferred<unknown>();
     const { el } = await mountApp({

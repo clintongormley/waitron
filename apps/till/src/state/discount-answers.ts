@@ -124,7 +124,7 @@ export function coveredAmount(state: DiscountState): string {
 }
 
 /** The typed value in the form it is sent; left as typed when it is no amount. */
-export function typedNumber(value: string): string {
+function typedNumber(value: string): string {
   const number = parseDecimalInput(value) ?? value.trim();
   return TYPED_AMOUNT.test(number) ? number.replace(/^0+(?=\d)/, "") : number;
 }
@@ -185,7 +185,7 @@ export function discountChoice(state: DiscountState): AdjustmentChoice {
 }
 
 /** What the bill loses, or, when its set menus make its change differ, what it goes to. */
-export function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
+function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
   const change = subtractDecimal(decimal(before), decimal(after));
   if (compareDecimal(change, decimal(reduction)) === 0)
     return fill(t("adjust.takes_off"), { amount: money(reduction) });

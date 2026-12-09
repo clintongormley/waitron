@@ -36,7 +36,7 @@ import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
 import {
   counterDiscounted,
   counterGiven,
-  discountSheetView,
+  adjustmentSheetView,
 } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
@@ -104,23 +104,23 @@ interface TillAdjustmentsHost {
 }
 
 export class TillAdjustments {
-  /** Each opening gets its own ID so an answer to a closed dialog cannot change the next one. */
+  /** Each opening gets its own ID so an answer to a closed sheet cannot change the next one. */
   #adjustments = 0;
-  /** Gives focus back to what opened the Discount sheet, once a dismissal closes it. */
+  /** Gives focus back to what opened the sheet, once a dismissal closes it. */
   #refocus = () => {};
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
-    return open === null ? nothing : this.#discountSheet(open);
+    return open === null ? nothing : this.#sheet(open);
   }
 
-  #discountSheet(open: Adjusting): TemplateResult {
+  #sheet(open: Adjusting): TemplateResult {
     const preview = open.preview;
     const giving = this.host.billDiscounts.givingWords(preview, open.surface === "counter");
     const reason = open.reasons.find((row) => row.id === open.choice?.reasonId);
-    return discountSheetView({
+    return adjustmentSheetView({
       root: this.host.root,
       open,
       received: this.#received(open),
@@ -298,7 +298,7 @@ export class TillAdjustments {
       : this.host.hasLeftOrder(open.orderId, open.visit);
   }
 
-  /** The order the dialog adjusts, read again after an answer: the table's bill with its party and
+  /** The order the sheet adjusts, read again after an answer: the table's bill with its party and
    * what it owes, or the counter's stored order into the basket. Not `read` when the counter's was
    * not loaded again with its lines; why has been said, unless the basket had moved on. */
   async #rereadAdjusted(open: Adjusting): Promise<Reread> {
@@ -504,8 +504,7 @@ export class TillAdjustments {
     }
   }
 
-  /** A refusal goes where it can be acted on: a PIN's in the PIN prompt, one naming a field under
-   * that field, back on the form, and any other above the dialog's action. */
+  /** A refusal goes where it can be acted on: a PIN's in the PIN prompt, any other on the sheet. */
   async #onAdjustRefused(
     error: unknown,
     stage: "preview" | "approvers" | "apply" | "approved",
@@ -566,7 +565,7 @@ export class TillAdjustments {
   }
 
   /**
-   * The bill changed on another device since the dialog opened. It closes, the bill is read again,
+   * The bill changed on another device since the sheet opened. It closes, the bill is read again,
    * and the message says what changed; nothing is sent again, so the person acts again on what
    * they now see.
    */

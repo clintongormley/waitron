@@ -9,7 +9,7 @@ import { counterStep, orderStep, sentDishStep } from "./sent-dish-step.js";
 import { type ApproverRefusal } from "./supervisor-override-dialog.js";
 import "./supervisor-override-dialog.js";
 
-export interface DiscountSheetView {
+export interface AdjustmentSheetView {
   /** Where the table or Counter screen is drawn. */
   root: ParentNode;
   open: Adjusting;
@@ -57,7 +57,7 @@ export function counterGiven(open: Adjusting): readonly string[] {
  * sent dish, where the dish's ⋮ sheet was, whose Back reopens that sheet; for anything else, under
  * the order column with no Back. The Counter's, with no Back: beside the basket row of what it
  * discounts or cancels, else from the bottom. */
-export function discountSheetView(view: DiscountSheetView): TemplateResult {
+export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
   const { open } = view;
   const busy = open.busy || view.approvers !== undefined;
   const state = { showing: view.showing, close: view.close, busy };

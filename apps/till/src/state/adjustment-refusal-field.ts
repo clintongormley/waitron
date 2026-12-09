@@ -2,7 +2,7 @@ import type { AdjustKind } from "./adjust-target.js";
 
 export type RefusalField = "reason" | "note" | "value" | "quantity";
 
-/** The field of the form a refusal is about, or null when it is about none the form shows. */
+/** The field a refusal is about, or null. */
 export function refusalField(
   code: string,
   kind: AdjustKind,

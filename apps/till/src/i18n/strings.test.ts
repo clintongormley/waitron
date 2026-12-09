@@ -304,7 +304,7 @@ describe("the till's comp words follow the Discount window's (design D10)", () =
   it.each([
     ["en", en],
     ["es", es],
-  ])("titles the bill's comp with the Discount window's word (%s)", (_, strings) => {
+  ])("starts Discount the bill with the Discount… word (%s)", (_, strings) => {
     const word = strings["comp.title"].replace(/…$/, "");
     expect(strings["table.discount_bill"].startsWith(word)).toBe(true);
   });

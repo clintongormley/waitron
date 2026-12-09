@@ -113,7 +113,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) orderInFlight = false;
   /** The stored order's pending discounts; kept while the basket is read only (D23). */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
-  /** The dish the Cancel sheet is open for, whose row is boxed as an opened row is. */
+  /** The dish, or the extra, the Cancel sheet is open for, whose row is boxed as an opened row is. */
   @property({ attribute: false }) cancellingLineId?: string;
 
   /** Built when {@link storedLines} changes, not searched for line by line on every render. */
@@ -157,7 +157,7 @@ export class TillBasket extends LitElement {
     this.#pressedLine = null;
   };
 
-  /** The Cancel drawn for the sent dish, or the row of portions, holding line `lineId`. */
+  /** The Cancel drawn for the sent dish, the row of portions or an extra, holding line `lineId`. */
   cancelControl(lineId: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(
       `[data-cancel-dish~="${CSS.escape(lineId)}"]`,
