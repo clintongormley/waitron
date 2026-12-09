@@ -1,8 +1,9 @@
 # A1964 · Defer payment after a customer's details are corrected on an unpaid full invoice
 
 Lane L. Queued by the owner on 8 December at 21:02 ("Land + queue the gap (Recommended)", desk
-`done/20261208-2003-l-a1643-land-5624.md`). This plan writes no code; it puts one fiscal choice to
-the owner, then the build follows, test first.
+`done/20261208-2003-l-a1643-land-5624.md`). The watcher cleared it on 9 December at 11:21 as
+option A of §3, not to be put to the owner, with the changes folded in below; the build follows,
+test first.
 
 **Words used here.** A *full invoice* (AEAT code F1) names a business customer and its tax number.
 *AEAT* is the Spanish tax agency, and *filing* means sending it a record in Waitron's hash-chained
@@ -80,8 +81,12 @@ choose. The choice is which existing document the guest's paper and the accounta
   defer-then-correct case that works today, and the row would then lead with a document whose own
   total is 0 while its Total column shows 37.00.
 
-I recommend **A**: the guest gets the right details, the export does not change, and the paper
-follows the rule moves and replacements already use (the newest document asks for the transfer).
+**Settled: A** (watcher, 9 December, 11:21). It is what "defer first, correct afterwards" already
+does today: that flow prints the corrective with the transfer quoting the corrective's own number
+(`apps/server/src/receipt-deferred-payment.ts:34-57`, which follows a restatement back to the
+deferred sale), and its export row keeps the original number (`deferred-payment-export.test.ts:297-329`).
+A only makes both orders give the same result, so it is no new decision. It also follows the rule
+moves and replacements already use: the newest document asks for the transfer.
 
 ## 4. Tasks (test first in each)
 
@@ -89,13 +94,24 @@ follows the rule moves and replacements already use (the newest document asks fo
    and `deferred-close-refusal.test.ts`: after a details correction the offer is present and the
    close settles the original invoice; after a move then a correction of the new invoice, likewise;
    a restatement that changes amounts and a correction by differences are still refused
-   `correction`. Then, in `touchedSaleQuery` (`deferred-close.ts`), stop counting a corrective that
+   `correction`. Each case is tested at one layer: the refusals still in force (a restatement that
+   changes amounts, a correction by differences, and a move followed by a correction that changes
+   amounts) go in `deferred-close-refusal.test.ts` only, and `find-bill-deferred-close.test.ts`
+   gets one case, the offer appearing after a details correction. Then, in `touchedSaleQuery` (`deferred-close.ts`), stop counting a corrective that
    restates with total 0 and an empty VAT split, which means no change of figures
    (`docs/developers/conventions-data.md:1341-1343`). Run `scripts/corrective-sums.test.ts`.
 2. **Open the newest version after Defer** (option A). Failing tests first: `readSettledTicket`
-   names the bill's invoice's newest version when there is one; that paper quotes the corrective's
-   number on the 80 mm roll and on A4; after Defer from Find a bill, a table and the Counter, the
-   till opens it. Files: `apps/server/src/till-sale.ts`, `apps/till/src/api/payments-api.ts`,
+   names the newest version of the invoice the bill now stands for when that is not the bill's own
+   invoice. It reuses `latestVersionIdSql` on the moved-to invoice, falling back to the bill's own,
+   as `newestCustomerJoin` does (`apps/server/src/newest-customer.ts:10-16`), in place of the
+   hand-written replacement join (`till-sale.ts:274-293`). The field it fills, `reissuedAs`, is
+   renamed to say it is the newest document to open; `readSettledTicket`'s own `invoiceNumber`
+   stays the bill's (it has many callers). This also covers a moved invoice whose new invoice was
+   then corrected: the till opens the new invoice's newest version. The paper needs no new test:
+   it reads only rows present after either order (`receipt-deferred-payment.test.ts:94`). The
+   till already opens the document the field names from all three places (Find a bill, a table,
+   the Counter go through `#showDeferredTicket`). Files: `apps/server/src/till-sale.ts`,
+   `packages/orders-sales/src/receipt-sale-types.ts`, `apps/till/src/api/payments-api.ts`,
    `apps/till/src/screens/till-deferred-close.ts`.
 3. **Pin the export row** for defer-after-correction in `deferred-payment-export.test.ts`. No code
    change expected.
@@ -124,13 +140,12 @@ as built on main.
 `wt-form-actions.ts` (unchanged); the documents window, `apps/till/src/screens/till-ticket-view.ts`
 and the found receipt a moved invoice already opens (`#openHistoricalReceipt`,
 `apps/till/src/till-app.ts:5569`); the paper, `apps/server/src/receipt-document.ts` and
-`invoice-layout.ts` as they stand. No new piece.
+`invoice-layout.ts` as they stand; the newest version of an invoice, `latestVersionIdSql`
+(`apps/server/src/latest-version-sql.ts`), applied as `newestCustomerJoin` applies it
+(`apps/server/src/newest-customer.ts`). No new piece.
 
 ## 6. Questions for the owner
 
-1. **Which number and customer do the paper and the export name after a details correction?**
-   Recommended: A, the corrected invoice on the paper and the original on the export row. Others:
-   B, the original on both; C, the corrected invoice on both.
-2. **Should the same rule cover a moved invoice whose new invoice was then corrected?** Recommended:
-   yes, the paper opens the new invoice's newest version. Today it opens the new invoice as first
-   issued (`till-sale.ts:274-293`), which shows the details from before the correction.
+None. Question 1 (which number and customer) is settled as A in §3. Question 2 (a moved invoice
+whose new invoice was then corrected) is dropped: Task 2's use of `latestVersionIdSql` on the
+moved-to invoice opens that invoice's newest version without a separate rule.
