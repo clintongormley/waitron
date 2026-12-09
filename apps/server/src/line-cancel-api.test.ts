@@ -1764,6 +1764,10 @@ describe("a cancel that would close the bill", () => {
     expect(after.bills.find((b) => b.id === p.billId)?.status).toBe("settled");
     expect((await post(p, confirmed)).json).toEqual(closed.json);
     expect(await everything()).toEqual(after);
+    const unflagged = await post(p, body);
+    expect(unflagged.status, JSON.stringify(unflagged.json)).toBe(200);
+    expect(unflagged.json).toEqual(closed.json);
+    expect(await everything()).toEqual(after);
   });
 
   it("refuses a Counter order's closing cancel without the flag and closes it with the flag", async () => {
