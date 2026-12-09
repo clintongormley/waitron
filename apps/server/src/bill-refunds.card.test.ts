@@ -454,6 +454,18 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
       status: 200,
       json: { refund: first.answer.json.refund },
     });
+    const other = await tillCookieHolding(["payment.take"], "8642");
+    expect(
+      (
+        await refund(billId, cash.id, {
+          applied: "10.00",
+          submissionId: first.submissionId,
+          withoutPin: true,
+          app,
+          cookie: other,
+        })
+      ).answer,
+    ).toMatchObject({ status: 200, json: { refund: first.answer.json.refund } });
     expect(await refundRowsOf(cash.id)).toHaveLength(1);
   });
 
