@@ -181,7 +181,7 @@ export class TillExtraCancelSheet extends LitElement {
       }}
       >${
         step === "reasons"
-          ? html`<p data-sheet-message data-cancel-lead>${this.#lead()}</p>
+          ? html`<p data-sheet-message class="fact" data-cancel-lead>${this.#lead()}</p>
               ${reasonStep({
                 reasons: voidReasons(this.reasons),
                 loading: false,

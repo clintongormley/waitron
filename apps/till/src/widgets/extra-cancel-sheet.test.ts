@@ -219,6 +219,24 @@ it("draws the stop with no heading, as the Discount sheet's stop, named for its 
   expect(sheet(el).ariaLabel).toBe("Cancel Cheese (with Croquetas)");
 });
 
+it("draws the lead in the stop's muted facts style", async () => {
+  const { el } = await mount({ received: "8.00", target: { ...cheese, kitchenTold: true } });
+  const token = getComputedStyle(el).getPropertyValue("--wt-color-text-muted").trim();
+  const probe = document.createElement("span");
+  root(el).append(probe);
+  probe.style.color = token;
+  const muted = getComputedStyle(probe).color;
+  const style = (selector: string) => {
+    const { color, fontSize, fontWeight } = getComputedStyle(find(el, selector)!);
+    return { color, fontSize, fontWeight };
+  };
+  const lead = style("[data-cancel-lead]");
+  expect(lead.color).toBe(muted);
+  await tap(el, '[data-reason="Mistake"]');
+  await answer(el, { preview: preview(), stop: true });
+  expect(lead).toEqual(style("[data-cancel-fact]"));
+});
+
 it("stops with the bill's before and after when what the bill has taken is unknown", async () => {
   const { el } = await mount({ received: undefined });
   await tap(el, '[data-reason="Mistake"]');
