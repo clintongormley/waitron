@@ -14,8 +14,11 @@ import { counterHandOverButton } from "./counter-waiting.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
-  .items-paid-card {
+  .items-paid-card,
+  .items-paid-remaining {
     margin-inline: var(--wt-space-3);
+  }
+  .items-paid-card {
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
       calc(var(--wt-space-3) + var(--wt-space-1) / 2);
     border: 1px solid var(--wt-color-border);
