@@ -1,4 +1,4 @@
-import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -14,15 +14,17 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OtherCardMachine, OtherCardMachinesView } from "../api/payments-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 
 const NAME_MAX = 60;
@@ -60,7 +62,7 @@ export class OtherCardMachinesPanel extends LitElement {
     settingsCardStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
-    firstReadNoticeStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -168,8 +170,8 @@ export class OtherCardMachinesPanel extends LitElement {
     this.#watch();
   }
 
-  #watch = (): void => {
-    void this.#queries
+  #watch = (): Promise<void> => {
+    return this.#queries
       .watch("getOtherCardMachines", [], (view) => this.#received(view))
       .catch(() => {});
   };
@@ -420,25 +422,15 @@ export class OtherCardMachinesPanel extends LitElement {
 
   override render() {
     const draft = this.draft;
+    const firstReadFailed = draft === undefined && this.readError !== null;
     const checks = draft !== undefined && this.#feedback.attempted ? nameChecks(draft) : {};
     const errors = { ...this.#feedback.remaining(this.refusals), ...checks };
     const action = saveActionState(this.#scope);
     return html`<section aria-labelledby="other-card-machines-heading">
       <h2 id="other-card-machines-heading">${t("other_card_machines.heading")}</h2>
       <p class="muted">${t("other_card_machines.intro")}</p>
-      <div class="settings-card">
-        ${
-          this.readError
-            ? firstReadNotice(
-                isUnreachableReadError(this.readError.error)
-                  ? "unreachable"
-                  : { failed: codeMessage(codeOf(this.readError.error)) },
-                readStateCopy(currentLocale()),
-                this.#watch,
-                true,
-              )
-            : nothing
-        }
+      <div class=${firstReadFailed ? nothing : "settings-card"}>
+        ${this.readError ? dashboardReadNotice(this.readError.error, this.#watch) : nothing}
         ${
           draft === undefined
             ? this.readError
@@ -454,26 +446,30 @@ export class OtherCardMachinesPanel extends LitElement {
                   )}
                 </div>`
         }
-        <wt-form-actions .error=${this.#message(errors)}>
-          ${
-            draft === undefined
-              ? nothing
-              : html`<wt-button
-                  slot="start"
-                  variant="secondary"
-                  ?disabled=${this.saving}
-                  @click=${() => this.#add()}
-                  >${t("other_card_machines.add")}</wt-button
-                >`
-          }
-          <wt-button
-            variant=${action.variant}
-            ?disabled=${action.unchanged || this.saving || Object.keys(checks).length > 0}
-            ?loading=${this.saving}
-            @click=${() => void this.#save()}
-            >${t("action.save")}</wt-button
-          >
-        </wt-form-actions>
+        ${
+          firstReadFailed
+            ? nothing
+            : html`<wt-form-actions .error=${this.#message(errors)}>
+                ${
+                  draft === undefined
+                    ? nothing
+                    : html`<wt-button
+                        slot="start"
+                        variant="secondary"
+                        ?disabled=${this.saving}
+                        @click=${() => this.#add()}
+                        >${t("other_card_machines.add")}</wt-button
+                      >`
+                }
+                <wt-button
+                  variant=${action.variant}
+                  ?disabled=${action.unchanged || this.saving || Object.keys(checks).length > 0}
+                  ?loading=${this.saving}
+                  @click=${() => void this.#save()}
+                  >${t("action.save")}</wt-button
+                >
+              </wt-form-actions>`
+        }
       </div>
     </section>`;
   }

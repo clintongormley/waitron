@@ -10,7 +10,7 @@ import type {
   ProductBatchNotice,
 } from "./product-availability-actions.js";
 
-export function productRoutingFeedback(error: unknown, retry: () => void) {
+export function productRoutingFeedback(error: unknown, retry?: () => void) {
   return html`<div slot="toolbar-bottom" data-test="routing-unavailable">
     ${dashboardReadNotice(error, retry, t("folders.routing_unavailable"))}
   </div>`;

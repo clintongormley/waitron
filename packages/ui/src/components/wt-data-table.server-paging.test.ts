@@ -182,7 +182,7 @@ test("a failed page read offers one retry without resetting the current results 
   expect(search.value).toBe("Zed");
   expect(filters.isConnected).toBe(true);
   expect(filters.getAttribute("aria-expanded")).toBe("true");
-  expect(root.querySelector(".pagination")).toBeNull();
+  expect(root.querySelector(".pagination [role=status]")?.textContent).toContain("51–100");
   expect(queries.map((query) => query.search)).toEqual(["", "Zed"]);
   await userEvent.click(page.getByRole("button", { name: "Close filters" }));
   const button = page.getByRole("button", { name: "Try again" });

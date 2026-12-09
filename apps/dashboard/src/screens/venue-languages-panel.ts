@@ -903,7 +903,7 @@ export class VenueLanguagesPanel extends LitElement {
             }
           `
         : this.readError
-          ? dashboardReadNotice(this.readError.error, () => void this.#load())
+          ? dashboardReadNotice(this.readError.error, () => this.#load())
           : html`<p role="status">${t("content_languages.loading")}</p>`,
     })}
     ${draft && this.#opening ? this.#editor(this.#opening, draft) : nothing}`;

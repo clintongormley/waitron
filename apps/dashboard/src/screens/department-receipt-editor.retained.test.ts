@@ -200,10 +200,14 @@ it("a failed initial read offers native Retry and uses the localized fallback fo
     HTMLElementTagNameMap["dashboard-department-receipt-editor"]
   >("dashboard-department-receipt-editor", { api, subject: { id: "bar", name: "Bar" } });
   await expect
-    .poll(() => receiptRoot(el).querySelector(".error[role=alert]")?.textContent)
+    .poll(() =>
+      receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+    )
     .toBe(codeMessage("server.internal_error"));
   expect(app.textContent).not.toContain("internal details");
-  await userEvent.click(page.elementLocator(receiptRoot(el).querySelector("wt-button")!));
+  await userEvent.click(
+    page.elementLocator(receiptRoot(el).querySelector<HTMLElement>("[data-first-read-retry]")!),
+  );
   await expect.poll(() => receiptRoot(el).querySelector("[name=email]")).toBeTruthy();
   expect(el.savedOperationDescription).toBe("Dining service");
 });

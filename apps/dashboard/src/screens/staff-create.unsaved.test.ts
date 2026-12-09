@@ -5,7 +5,6 @@ import { LitElement, html } from "lit";
 import { LeaveController, registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { setLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./staff-screen.js";
@@ -75,9 +74,9 @@ it("staff creation commits before a refused list refresh and clears the saved in
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm]")!.click();
   await expect.poll(() => dirtyAtRefresh).toBe(false);
   await expect.poll(() => form.open).toBe(false);
-  expect(screen.shadowRoot!.querySelector(".error")!.textContent).toContain(
-    codeMessage("connection.failed"),
-  );
+  await expect
+    .element(page.getByRole("alert").filter({ hasText: "Can't reach the box." }))
+    .toBeVisible();
   screen.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add]")!.click();
   await screen.updateComplete;
   await form.updateComplete;

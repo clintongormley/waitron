@@ -3034,12 +3034,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
         this.#hasFilters()
           ? html`<div class="table-body">${this.#renderFiltersPanel()}${rows}</div>`
           : rows
-      }${this.#renderPaging()}`;
+      }${this.#renderPaging(retained)}`;
   }
 
-  #renderPaging() {
+  #renderPaging(retained: boolean) {
     const paging = this.serverPaging;
-    if (!paging?.total || this.loading || this.readError || this.errorMessage) return nothing;
+    if (!paging?.total || this.loading || (this.readError && !retained) || this.errorMessage)
+      return nothing;
     const offset = paging.page * paging.pageSize;
     const hasRows = offset < paging.total;
     const move = (event: Event, page: number) => {

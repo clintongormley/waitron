@@ -94,7 +94,9 @@ it.each(cases)(
         { api },
         theme,
       );
-      await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy();
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]"))
+        .toBeTruthy();
       await expectNoA11yViolations(host);
       expect(el.scrollWidth).toBeLessThanOrEqual(390);
     } finally {

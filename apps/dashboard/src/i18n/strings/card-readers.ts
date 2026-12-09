@@ -3,7 +3,6 @@ import type { StringKey } from "../strings.js";
 export const catalanCardReaders = {
   "payments.settings_heading": "Configuració",
   "payments.settings_refreshed": "La configuració de pagaments ha canviat mentre l’editaves.",
-  "payments.settings_retry": "Torna-ho a provar",
   "payments.test_providers_label": "Fes servir els comptes de prova dels proveïdors de targetes",
   "payments.test_providers_hint":
     "En aquest servidor de preparació, pots cobrar amb targeta amb el compte de prova del proveïdor, en lloc de fer servir el simulador.",

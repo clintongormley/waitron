@@ -22,6 +22,7 @@ import {
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import type {
   PhoneRowSummary,
   TablePhoneRow,
@@ -179,6 +180,7 @@ export class ProductList extends LitElement {
   @property({ attribute: false }) addressCategoryId: string | null = null;
   @property({ type: Boolean }) selecting = false;
   @property({ type: Boolean }) loading = false;
+  @property({ attribute: false }) readError?: TableReadError;
   /** Whether rows carry grips and can be dragged. On by default, so a mount that wants a tree
    * without them passes `.reordering=${false}`. */
   @property({ type: Boolean, reflect: true }) reordering = true;
@@ -1689,6 +1691,7 @@ export class ProductList extends LitElement {
         .rowLinkDraggable=${false}
         .rowClickLabel=${(row: ListRow) =>
           row.kind === "product" ? `${t("action.edit")}: ${(row.variant ?? row.product).name}` : ""}
+        .readError=${this.readError}
         .rows=${this.#rowList}
         .rowCellParts=${() => "products-cell"}
         .columns=${this.#columns()}

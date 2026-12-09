@@ -209,7 +209,7 @@ it("an accepted write clears protection before a failed refresh", async () => {
   });
   await change(panel, "addressLine1", "Different street");
   click(panel, "save");
-  await expect.poll(() => panel.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => panel.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy();
   expect(writes).toEqual([
     { changes: { addressLine1: "Different street" }, expected: venueDetailsFixture().details },
   ]);

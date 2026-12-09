@@ -196,7 +196,7 @@ for (const discovery of [false, true]) {
     }
     await expect
       .poll(() => q(screen, "[data-first-read-failed] [role=alert]")?.textContent?.trim())
-      .toBe("Couldn't load your card readers. The box didn't answer.");
+      .toBe("Can't reach the box.");
     expect(unload()).toBe(false);
   });
 }

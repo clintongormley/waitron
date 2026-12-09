@@ -306,7 +306,7 @@ export class VenueDefaultsPanel extends LitElement {
     const editing = Boolean(this.draft);
     return html`${
       this.readError
-        ? dashboardReadNotice(this.readError.error, () => void this.#load())
+        ? dashboardReadNotice(this.readError.error, () => this.#load())
         : !model
           ? html`<p role="status">${t("venue_settings.loading")}</p>`
           : nothing

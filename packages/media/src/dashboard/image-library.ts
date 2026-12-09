@@ -31,7 +31,7 @@ import {
   QueryController,
   currentLocale,
   isUnreachableReadError,
-  hasCodeMessage,
+  readFailureText,
   codeMessage,
   codeOf,
   subscribeLocale,
@@ -582,16 +582,11 @@ export class ImageLibrary extends LitElement {
     }
   }
   #loadNotice(error: unknown) {
-    const code = codeOf(error);
-    const subject = t("image.load_error");
-    const message =
-      code !== "server.internal" && hasCodeMessage(code)
-        ? `${subject} ${codeMessage(code)}`
-        : subject;
+    const message = readFailureText(codeOf(error), t("image.load_error"));
     return firstReadNotice(
       isUnreachableReadError(error) ? "unreachable" : { failed: message },
       readStateCopy(currentLocale()),
-      () => void this.#load(),
+      () => this.#load(),
       true,
     );
   }

@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import { withStaffPages } from "../testing/staff-page-fixture.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import type { DownloadedFile } from "@waitron/dashboard-kit";
@@ -288,10 +289,9 @@ describe("staff-screen: download their data", () => {
     expect(alertText(el)).toBe(
       "Mar$&ta is on this list, but the box has no record of them. That is a fault in Waitron.",
     );
-    const readFailure = [...el.shadowRoot!.querySelectorAll<HTMLElement>("p.error[role=alert]")];
-    expect(readFailure.map((line) => line.textContent!.trim())).toEqual([
-      codeMessage("connection.failed"),
-    ]);
+    await expect
+      .element(page.getByRole("alert").filter({ hasText: "Can't reach the box." }))
+      .toBeVisible();
   });
 
   it("does not say the list was reloaded when the reload failed, in Spanish", async () => {

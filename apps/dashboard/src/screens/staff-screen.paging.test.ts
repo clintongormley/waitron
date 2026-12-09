@@ -212,7 +212,9 @@ it("retries a failed address lookup without losing its person or page", async ()
   });
   const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
-  expect(retry()!.closest("[data-stage]")?.getAttribute("data-stage")).toBe("unreachable");
+  const notice = retry()!.closest<HTMLElement>("[data-stage]")!;
+  expect(notice.getAttribute("data-stage")).toBe("unreachable");
+  expect(getComputedStyle(notice).marginBlockEnd).toBe("12px");
   expect(location.pathname).toBe("/staff/person/Outside");
   await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
   const firstRow = tableOf(el).shadowRoot!.querySelector("tbody tr[data-row-key]")!;
@@ -386,7 +388,7 @@ it("ignores a replaced search reply and recovers a read failure after typing", a
   expect(await drawn(el)).toEqual(["Bea"]);
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
   search(el, "broken");
-  const retry = () => el.shadowRoot!.querySelector("[data-first-read-retry]");
+  const retry = () => tableOf(el).shadowRoot!.querySelector("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   vi.mocked(api.listStaffPage).mockResolvedValue(result(["Recovered"]));
   search(el, "recover");
@@ -394,7 +396,41 @@ it("ignores a replaced search reply and recovers a read failure after typing", a
   expect(retry()).toBeNull();
 });
 
-it("retries the same next page after a refused read", async () => {
+it("keeps waiting for a slow next page when Next is pressed again", async () => {
+  const { el, api } = await mount();
+  const reply = deferred<PersonPage>();
+  vi.mocked(api.listStaffPage).mockReturnValueOnce(reply.promise);
+  const next = tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!;
+  next.click();
+  await expect.poll(() => vi.mocked(api.listStaffPage).mock.calls.length).toBe(2);
+  next.click();
+  reply.resolve(result(["Next"], 1));
+  await expect.poll(() => drawn(el)).toEqual(["Next"]);
+  expect(api.listStaffPage).toHaveBeenCalledTimes(2);
+});
+
+it("refreshes the page on screen after resetting a PIN when Next failed", async () => {
+  const { el, api } = await mount();
+  const resetPin = vi.fn().mockResolvedValue(undefined);
+  Object.assign(api, { resetPin });
+  const read = vi.mocked(api.listStaffPage);
+  read.mockRejectedValueOnce({ code: "server.internal" });
+  tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!.click();
+  await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  tableOf(el).dispatchEvent(
+    new CustomEvent("person-action", {
+      detail: { personId: "Ada", action: "reset-pin" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-dialog")?.open).toBe(true);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-row-action]")!.click();
+  await expect.poll(() => read.mock.calls[2]?.[0].page).toBe(0);
+  expect(resetPin).toHaveBeenCalledExactlyOnceWith("Ada");
+});
+
+it.each(["Try again", "Next page"])("retries the same next page with %s", async (button) => {
   const { el, api } = await mount();
   vi.mocked(api.listStaffPage)
     .mockRejectedValueOnce({ code: "server.internal" })
@@ -404,11 +440,11 @@ it("retries the same next page after a refused read", async () => {
       tableOf(el).shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!,
     );
   await userEvent.click(next());
-  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  const retry = () => tableOf(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   expect(await drawn(el)).toEqual(["Zed", "Ada"]);
   await expect.element(next()).toBeVisible();
-  await userEvent.click(retry()!);
+  await userEvent.click(page.getByRole("button", { name: button, exact: true }));
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Next"]));
   expect(api.listStaffPage).toHaveBeenCalledTimes(3);
   expect(api.listStaffPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
@@ -426,7 +462,7 @@ it("retries a changed filter from page zero after its read fails", async () => {
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Later"]));
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
   await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");
-  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  const retry = () => tableOf(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   vi.mocked(api.listStaffPage).mockResolvedValueOnce(result(["Filtered"], 0));
   await userEvent.click(retry()!);
@@ -447,7 +483,7 @@ it("retries a failed search when there is no next Users page", async () => {
 
   read.mockRejectedValueOnce({ code: "connection.failed" });
   search(el, "Bea");
-  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  const retry = () => tableOf(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   expect(retry()!.closest("[data-stage]")?.getAttribute("data-stage")).toBe("unreachable");
   expect(await drawn(el)).toEqual(["Ada"]);

@@ -182,9 +182,6 @@ export class VenueDetailsPanel extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
-      .retry {
-        justify-self: start;
-      }
     `,
   ];
   @property({ attribute: false }) section: "business" | "venue" = "venue";
@@ -879,7 +876,7 @@ export class VenueDetailsPanel extends LitElement {
     );
     return html`${
       this.readError && !formError
-        ? dashboardReadNotice(this.readError.error, () => void this.#load())
+        ? dashboardReadNotice(this.readError.error, () => this.#load())
         : nothing
     }
     ${

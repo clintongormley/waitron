@@ -1946,14 +1946,14 @@ describe("the menus list's Status column and its changes link", () => {
       const client = mixed({
         getMenuStatuses: vi
           .fn()
-          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockRejectedValueOnce({ code: "authorization.not_permitted" })
           .mockResolvedValue(statuses()),
       });
       const el = await mount(client);
       const message = () => q(el, '[data-test="statuses-error"]');
       await vi.waitFor(() =>
         expect(text(message())).toBe(
-          `Could not check which menus are published. ${codeMessage("server.internal")}`,
+          `Could not check which menus are published. ${codeMessage("authorization.not_permitted")}`,
         ),
       );
       expect(message()!.getAttribute("role")).toBe("alert");
@@ -10983,6 +10983,8 @@ it.each(["available", "offline"])(
     if (refresh === "offline") {
       await vi.waitFor(() => expect(q(el, '[data-test="load-error"]')).not.toBeNull());
       expect(el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")).toBeNull();
+      expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull();
+      expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-dinner"]')).not.toBeNull();
       await click(el, "retry");
     }
     await vi.waitFor(() =>

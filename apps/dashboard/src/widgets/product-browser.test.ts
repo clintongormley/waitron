@@ -5530,7 +5530,10 @@ const routingLine = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="routing-unavailable"]');
 
 it("says above the list that routing could not be read, when there are categories", async () => {
-  const el = await mountBrowser({ routingError: { error: { code: "server.internal" } } });
+  const el = await mountBrowser({
+    routingError: { error: { code: "server.internal" } },
+    retryRouting: async () => {},
+  });
   const table = await tableOf(el);
   const line = routingLine(el);
   expect(line).not.toBeNull();

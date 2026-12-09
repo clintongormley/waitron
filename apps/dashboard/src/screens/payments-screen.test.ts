@@ -2,7 +2,13 @@ import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
-import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
+import {
+  createRequest,
+  LiveData,
+  readFailureText,
+  registerCatalogue,
+  type FetchLike,
+} from "@waitron/dashboard-kit";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { regionalDashboardCatalogues } from "../i18n/strings.js";
@@ -1833,7 +1839,11 @@ describe("payments-screen remaining edges", () => {
 });
 
 describe("the card readers' load failure", () => {
-  const UNKNOWN_EN = "Request unsuccessful, please try again.";
+  const UNKNOWN_EN = readFailureText(
+    "server.internal",
+    "Couldn't load your card readers.",
+    codeMessage("server.internal", "en"),
+  );
   it.each([
     [
       "en-GB",
@@ -1847,14 +1857,14 @@ describe("the card readers' load failure", () => {
     ],
     ["en-GB", "connection.failed", "Can't reach the box."],
     ["en-GB", "connection.timed_out", "Can't reach the box."],
-    ["en-GB", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
-    ["en-GB", "reader.made_up_code", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    ["en-GB", "server.internal", UNKNOWN_EN],
+    ["en-GB", "reader.made_up_code", UNKNOWN_EN],
     [
       "gl-ES",
       "authorization.not_permitted",
       "Couldn't load your card readers. You don't have permission to do that",
     ],
-    ["gl-ES", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    ["gl-ES", "server.internal", UNKNOWN_EN],
     ["gl-ES", "connection.timed_out", "Can't reach the box."],
     [
       "ca-ES",
@@ -1864,7 +1874,11 @@ describe("the card readers' load failure", () => {
     [
       "ca-ES",
       "server.internal",
-      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${codeMessage("server.internal", "ca-ES")}`,
+      readFailureText(
+        "server.internal",
+        regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"],
+        codeMessage("server.internal", "ca-ES"),
+      ),
     ],
     ["ca-ES-valencia", "connection.timed_out", readStateCopy("ca-ES-valencia").unreachable],
   ])("says what failed in %s when the list is refused with %s", async (locale, code, words) => {
@@ -3143,7 +3157,10 @@ describe("the readers list while it loads and when it cannot load", () => {
   it.each([
     ["connection.failed", "Can't reach the box."],
     ["connection.timed_out", "Can't reach the box."],
-    ["server.internal", "Couldn't load your card readers. Request unsuccessful, please try again."],
+    [
+      "authorization.not_permitted",
+      "Couldn't load your card readers. You don't have permission to do that",
+    ],
   ])("names a failed list in its own notice, with no page alert (%s)", async (code, words) => {
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());

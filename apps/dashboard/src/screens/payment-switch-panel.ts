@@ -1,9 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -12,12 +9,16 @@ import type { PaymentSettingsEdit, PaymentSettingsView } from "../api/payments-a
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
 type Field = "tipsEnabled" | "testProviders";
 
-export const paymentSwitchStyles = [switchHintStyles, firstReadNoticeStyles];
+export const paymentSwitchStyles = [switchHintStyles, dashboardReadNoticeStyles];
 
 /** A Prepare box alone may switch test accounts on, so a value read elsewhere is sent off. */
 function asRead(view: PaymentSettingsView): Omit<PaymentSettingsEdit, "revision"> {
@@ -57,8 +58,8 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this.#watch();
   }
 
-  #watch(): void {
-    void this.#queries
+  #watch(): Promise<void> {
+    return this.#queries
       .watch("getPaymentSettings", [], (view) => this.#received(view))
       .catch(() => {});
   }
@@ -153,14 +154,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   protected renderReadError() {
     return this.readError
       ? html`<div data-test="read-error">
-          ${firstReadNotice(
-            isUnreachableReadError(this.readError.error)
-              ? "unreachable"
-              : { failed: codeMessage(codeOf(this.readError.error)) },
-            readStateCopy(currentLocale()),
-            () => this.#watch(),
-            true,
-          )}
+          ${dashboardReadNotice(this.readError.error, () => this.#watch())}
         </div>`
       : nothing;
   }

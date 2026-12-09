@@ -1,5 +1,7 @@
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type { RoutingModel } from "@waitron/venue-service/routing";
@@ -34,7 +36,7 @@ import {
 } from "../widgets/delete-extra-lists.js";
 import { refusalText } from "../widgets/delete-refusal.js";
 import { productsWithAvailability } from "../widgets/product-tree-availability.js";
-import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import {
   productsListLoadFeedback,
   restartSharedLanguagesRead,
@@ -299,7 +301,7 @@ export class ProductsScreen extends LitElement {
     return this.productsLoaded ? null : this.initialLoadError;
   }
 
-  async #retryTable(): Promise<void> {
+  async #retryTable(retryRouting: boolean): Promise<void> {
     if (this.retrying) return;
     this.retrying = true;
     try {
@@ -311,6 +313,7 @@ export class ProductsScreen extends LitElement {
         await Promise.allSettled([
           this.#productsQueries.failing("listProducts") && this.#reloadProducts(),
           this.#categoriesQueries.failing("listCategories") && this.#watchCategories(),
+          retryRouting && this.#watchRouting(),
         ]);
       }
     } finally {
@@ -547,9 +550,13 @@ export class ProductsScreen extends LitElement {
   }
 
   override update(changed: PropertyValues): void {
+    const focus = deepActiveElement()?.getRootNode();
     const leavingRetry =
-      this.shadowRoot?.activeElement?.matches("[data-first-read-retry]") &&
-      this.#tableReadError() === null;
+      focus instanceof ShadowRoot &&
+      composedContains(this, focus.host) &&
+      focus.host.hasAttribute("data-first-read-retry") &&
+      this.#tableReadError() === null &&
+      this.routingError === null;
     super.update(changed);
     if (leavingRetry) this.renderRoot.querySelector("h1")?.focus();
   }
@@ -557,6 +564,12 @@ export class ProductsScreen extends LitElement {
   override render() {
     const readError = this.#tableReadError();
     const tableHidden = !this.productsLoaded;
+    const retryTogether =
+      readError !== null &&
+      this.routingError !== null &&
+      isUnreachableReadError(readError.error) &&
+      isUnreachableReadError(this.routingError.error);
+    const retry = () => this.#retryTable(retryTogether);
     const locales = this.contentLanguages?.languages ?? [];
     const readyToAdd = this.productsLoaded && this.menuSettings !== null;
     const hasUnits = this.units.length > 0;
@@ -569,13 +582,14 @@ export class ProductsScreen extends LitElement {
         ${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading)}
       </div>
       ${
-        readError !== null
-          ? productsListLoadFeedback(readError.error, this.retrying, () => void this.#retryTable())
+        tableHidden && readError !== null
+          ? productsListLoadFeedback(readError.error, this.retrying, retry)
           : nothing
       }
       <dashboard-product-browser
         .tableHidden=${tableHidden}
         .tableLoading=${tableHidden && readError === null}
+        .tableReadError=${tableHidden || readError === null ? undefined : { ...dashboardReadError(readError.error), retry }}
         .api=${this.api}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {
@@ -590,8 +604,8 @@ export class ProductsScreen extends LitElement {
         }}
         .courses=${this.courses}
         .routing=${this.routing}
-        .routingError=${this.routingError}
-        @routing-retry=${() => void this.#watchRouting()}
+        .routingError=${retryTogether ? null : this.routingError}
+        .retryRouting=${() => this.#watchRouting()}
         .categories=${this.categories}
         .extraLists=${this.extraLists}
         .optionLists=${this.optionLists}

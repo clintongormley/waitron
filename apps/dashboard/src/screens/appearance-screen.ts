@@ -250,11 +250,7 @@ export class AppearanceScreen extends LitElement {
   }
   override render() {
     return html`<h1>${t("appearance.title")}</h1>
-      ${
-        this.readError
-          ? dashboardReadNotice(this.readError.error, () => void this.#load())
-          : nothing
-      }
+      ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${
         this.list
           ? html`<div class="cards">

@@ -340,7 +340,7 @@ describe("Translate all on the Translations page", () => {
     await drawn(el);
     expect(bar(el).service).toBeNull();
     expect(button(el).disabled).toBe(true);
-    expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     liveData.invalidate([{ type: "content_suggestions" }]);
     await vi.waitFor(() => expect(bar(el).service).toBe("on"));
@@ -472,7 +472,7 @@ describe("Translate all on the Translations page", () => {
       );
     await vi.waitFor(() => expect(review()).not.toBeNull());
     expect(review()!.disabled).toBe(true);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     const dialog = () => el.shadowRoot!.querySelector("dashboard-content-translations-dialog");
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
     expect(dialog()!.open).toBe(false);

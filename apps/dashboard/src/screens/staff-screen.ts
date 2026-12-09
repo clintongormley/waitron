@@ -14,9 +14,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, readFailureText, tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/staff-list.js";
@@ -32,6 +32,7 @@ import type {
 } from "../api/staff-api.js";
 
 import { titleRowStyles } from "../widgets/title-row.js";
+import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import { dashboardPath } from "../navigation.js";
 import { StaffAddress } from "./staff-address.js";
 
@@ -41,7 +42,7 @@ export class StaffScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
-    firstReadNoticeStyles,
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     css`
       :host {
@@ -320,15 +321,22 @@ export class StaffScreen extends LitElement {
 
   /** Resolves whether the list now shown was read. The query controller settles a watch a newer
    * one replaced without reading, so a replaced load answers with the newest load's result. */
-  #load(refresh = true): Promise<boolean> {
-    const load: Promise<boolean> = this.#readList(refresh).then((read) =>
+  #load(refresh = true, retryPage = false): Promise<boolean> {
+    const load: Promise<boolean> = this.#readList(refresh, retryPage).then((read) =>
       this.#newestLoad === load ? read : this.#newestLoad!,
     );
     this.#newestLoad = load;
     return load;
   }
 
-  async #readList(refresh: boolean): Promise<boolean> {
+  async #readList(refresh: boolean, retryPage: boolean): Promise<boolean> {
+    if (
+      refresh &&
+      !retryPage &&
+      this.#pages.query === this.#shownQuery &&
+      this.#queries.failing("listStaffPage")
+    )
+      this.#pages.page = this.paging.page;
     if (this.#readErrorShown) this.#showError(null);
     try {
       await this.#queries.watch("listAccessRoles", [], (value) => {
@@ -613,7 +621,7 @@ export class StaffScreen extends LitElement {
     const listFailed = this.#queries.failing("listStaffPage");
     const rolesFailed = this.#queries.failing("listAccessRoles");
     const readError = this.#readErrorShown ? this.errorKey : null;
-    const firstPageError = this.#shownQuery === undefined && listFailed ? readError : null;
+    const firstLoad = this.#shownQuery === undefined;
     // Adding a missing email needs `person.email`, which the built-in Manager role lacks.
     const emailNeedsAdmin =
       this.rowAction !== null && this.errorKey === "person.email_missing" && !this.canChangeEmail;
@@ -622,21 +630,16 @@ export class StaffScreen extends LitElement {
     const sameReadFailure =
       readError === addressFailure?.code &&
       this.readUnreachable === (addressFailure.unreachable ?? false);
-    const retryList = () => void (rolesFailed ? this.#load(listFailed) : this.#pages.reload());
+    const retryList = () => (rolesFailed ? this.#load(listFailed, true) : this.#pages.reload());
     const retryAddress =
       retryAddressId === undefined
         ? undefined
-        : () => {
-            if (sameReadFailure) retryList();
-            void this.#readAddress(retryAddressId);
-          };
+        : () => Promise.all([sameReadFailure && retryList(), this.#readAddress(retryAddressId)]);
     const readCopy = readStateCopy(currentLocale());
     const showPageError = !this.editOpen && !this.formOpen && this.rowAction === null;
+    const tableReadError = listFailed && (this.#shownQuery === undefined || showPageError);
     const inlineReadError =
-      readError !== null &&
-      firstPageError === null &&
-      !(sameReadFailure && retryAddress) &&
-      showPageError;
+      readError !== null && !tableReadError && !(sameReadFailure && retryAddress) && showPageError;
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("staff.title")}</h1>
@@ -645,10 +648,12 @@ export class StaffScreen extends LitElement {
       <dashboard-staff-list
         .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
         .readError=${
-          firstPageError === null
+          !tableReadError || readError === null
             ? undefined
             : {
-                message: t("staff.load_error"),
+                message: firstLoad
+                  ? readFailureText(readError, t("staff.load_error"), "")
+                  : readFailureText(readError, undefined, codeMessage(readError)),
                 unreachable: this.readUnreachable,
                 retry: (sameReadFailure && retryAddress) || retryList,
               }
@@ -677,9 +682,9 @@ export class StaffScreen extends LitElement {
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
           this.#listRefusals.clear();
-          if (this.#pages.query !== this.#shownQuery || event.detail.page === this.#pages.page)
-            void this.#pages.reload();
-          else this.#pages.move(event.detail.page);
+          if (this.#pages.query === this.#shownQuery && event.detail.page !== this.#pages.page)
+            this.#pages.move(event.detail.page);
+          else if (listFailed) void this.#pages.reload();
         }}
         .searchTerm=${this.search}
         .emptyMessage=${!this.anyPeople ? t("staff.empty") : tableNoMatches()}
@@ -708,7 +713,7 @@ export class StaffScreen extends LitElement {
           }}
         ></wt-input>
         ${
-          addressFailure && retryAddress && (!sameReadFailure || firstPageError === null)
+          addressFailure && retryAddress && (!sameReadFailure || !tableReadError)
             ? html`<div slot="toolbar-bottom">
                 ${firstReadNotice(
                   addressFailure.unreachable ? "unreachable" : { failed: codeMessage(addressFailure.code) },
@@ -732,7 +737,9 @@ export class StaffScreen extends LitElement {
           inlineReadError
             ? html`<div slot="toolbar-bottom">
                 ${firstReadNotice(
-                  this.readUnreachable ? "unreachable" : { failed: codeMessage(readError) },
+                  this.readUnreachable
+                    ? "unreachable"
+                    : { failed: readFailureText(readError, undefined, codeMessage(readError)) },
                   readCopy,
                   retryList,
                   true,

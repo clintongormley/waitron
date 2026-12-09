@@ -752,7 +752,7 @@ export class DepartmentReceiptEditor extends LitElement {
         )
       : [];
     return html` ${
-      this.readError ? dashboardReadNotice(this.readError.error, () => void this.#load()) : nothing
+      this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing
     }
     ${
       this.model && this.department

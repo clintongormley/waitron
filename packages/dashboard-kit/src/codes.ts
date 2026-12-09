@@ -23,6 +23,17 @@ export function codeMessage(code: string, l: string = currentLocale()): string {
   return pickLocale(hasCodeMessage(code) ? messages[code] : GENERIC_ERROR, l);
 }
 
+export function readFailureText(
+  code: string,
+  subject?: string,
+  reason = codeMessage(code),
+): string {
+  if (subject === undefined) return reason;
+  return reason && code !== "server.internal" && hasCodeMessage(code)
+    ? `${subject} ${reason}`
+    : subject;
+}
+
 /**
  * Extract the wire error CODE from a rejected value. The dashboard's API client rejects a refused
  * or unreachable request with an object carrying a string `code`; this pulls that code out, falling

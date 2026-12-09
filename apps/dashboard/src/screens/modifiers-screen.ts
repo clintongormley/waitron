@@ -802,7 +802,7 @@ export class ModifiersScreen extends LitElement {
       ${
         this.loadError
           ? html`<div data-test="load-error">
-              ${dashboardReadNotice(this.loadError.error, () => void this.#load(), t(`${kind}.load_error`))}
+              ${dashboardReadNotice(this.loadError.error, () => this.#load(), t(`${kind}.load_error`))}
             </div>`
           : nothing
       }

@@ -54,7 +54,7 @@ export class TableReadState implements ReactiveController {
       () => {
         this.#retryFocused =
           this.host.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry") ?? false;
-        retry();
+        return retry();
       },
       inline,
     );

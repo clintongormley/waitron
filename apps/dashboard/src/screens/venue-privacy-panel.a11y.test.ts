@@ -94,7 +94,7 @@ it.each(cases)(
           theme,
         );
         const root = el.shadowRoot!;
-        const marker = state === "read-error" ? "[data-test=read-error]" : "[data-test=edit]";
+        const marker = state === "read-error" ? "[data-first-read-failed]" : "[data-test=edit]";
         await expect.poll(() => root.querySelector(marker)).toBeTruthy();
         if (state === "long-view")
           expect(root.querySelector("[data-test=saved-privacyNoticeUrl]")!.textContent).toBe(

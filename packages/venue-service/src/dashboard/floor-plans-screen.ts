@@ -6,7 +6,12 @@ import { styleMap } from "lit/directives/style-map.js";
 import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import { currentLocale, isUnreachableReadError } from "@waitron/dashboard-kit";
+import {
+  codeOf,
+  currentLocale,
+  isUnreachableReadError,
+  readFailureText,
+} from "@waitron/dashboard-kit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
@@ -860,7 +865,13 @@ export class FloorPlansScreen extends LitElement {
               ${firstReadNotice(
                 isUnreachableReadError(this.readError.error)
                   ? "unreachable"
-                  : { failed: t("floor_plans.load_error") },
+                  : {
+                      failed: readFailureText(
+                        codeOf(this.readError.error),
+                        t("floor_plans.load_error"),
+                        "",
+                      ),
+                    },
                 copy,
                 () => this.api.rereadFloorPlanSets(),
                 true,

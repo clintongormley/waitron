@@ -614,8 +614,10 @@ it("retries the list from its failed-load panel in place of the loading shapes",
   await expect.element(page.getByText("Can't reach the box.", { exact: true })).toBeVisible();
   expect(loading(el)).toBeNull();
   await expect.element(page.getByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+  await expect.element(save()).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect.element(nameField(row("Bar terminal"))).toHaveValue("Bar terminal");
+  await expect.element(save()).toBeVisible();
   expect(r.api.getOtherCardMachines).toHaveBeenCalledTimes(2);
 });
 

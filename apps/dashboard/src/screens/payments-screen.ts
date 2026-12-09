@@ -36,7 +36,6 @@ import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import { subscribeLocalDay, formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import {
   registerCatalogue,
-  isUnreachableReadError,
   QueryController,
   tableNoMatches,
   type CardProviderPanel,
@@ -44,7 +43,6 @@ import {
   type DashboardPermissionContinuation,
   type DashboardRequest,
   t as tRaw,
-  wordsLocale,
 } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -82,6 +80,7 @@ import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
   readerListNote,
+  readerListReadError,
   readerListPresentation,
   readerListStyles,
 } from "../widgets/reader-list-columns.js";
@@ -118,13 +117,6 @@ type BillTarget =
 type BillDraft = { outcome: string; note: string; pin: string };
 
 type HeldField = "outcome" | "note" | "pin";
-
-function readersLoadMessage(code: string): string {
-  // Every part takes the first sentence's language, so a locale this screen has no words for never
-  // mixes them.
-  const locale = wordsLocale("payments.readers_load_failed");
-  return `${t("payments.readers_load_failed", locale)} ${codeMessage(code, locale)}`;
-}
 
 function billAmount(target: BillTarget): string {
   const [applied, tip] =
@@ -779,7 +771,7 @@ export class PaymentsScreen extends LitElement {
     return key ? tRaw(key) : providerId;
   }
 
-  readonly #retryReaders = () => void this.#retryReadersRead();
+  readonly #retryReaders = () => this.#retryReadersRead();
 
   /** A read that finds no readers, while no provider is connected, puts the box in the table's
    * place, taking a focused Try again with it. */
@@ -2697,8 +2689,7 @@ export class PaymentsScreen extends LitElement {
           this.readersLoadError === null
             ? undefined
             : {
-                message: readersLoadMessage(codeOf(this.readersLoadError.error)),
-                unreachable: isUnreachableReadError(this.readersLoadError.error),
+                ...readerListReadError(this.readersLoadError.error),
                 retry: this.#retryReaders,
               }
         }

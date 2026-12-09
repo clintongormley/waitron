@@ -133,10 +133,6 @@ export class MyScheduleScreen extends LitElement {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-danger);
       }
-
-      .retry {
-        margin-bottom: var(--wt-space-5);
-      }
     `,
   ];
 

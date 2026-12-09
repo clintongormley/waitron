@@ -557,7 +557,7 @@ export class ModulesScreen extends LitElement {
       </div>
       ${this.providerLinkUnavailable ? html`<wt-notice duration="0">${text("modules.provider_link_unavailable")}</wt-notice>` : nothing}
       ${this.disconnectError ? html`<p class="error" role="alert">${codeMessage(this.disconnectError)}</p>` : nothing}
-      ${readError ? dashboardReadNotice(readError.error, () => void this.#load()) : nothing}
+      ${readError ? dashboardReadNotice(readError.error, () => this.#load()) : nothing}
       ${
         rows || !this.menuError
           ? html`<wt-data-table

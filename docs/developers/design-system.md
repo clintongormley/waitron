@@ -487,14 +487,13 @@ first read's slot. With retained content, give the notice a positioned parent so
 that content with a shadow. For a connection failure, `connectionDetail` appears below the bold
 title. On Schedule, use the in-page panel for a reload so the retained shift actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
-the screen's own read. Where the notice stays on screen while that read is out, pass `retrying` so
-the button stays where it is, keeps focus and ignores presses. Use `readStateCopy` from
+the screen's own read. If the read returns a promise, the button keeps focus, shows progress and
+ignores presses until the promise settles. Pass `retrying` when the screen tracks that state itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
-`isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for a network failure
-or deadline without a response status. Keeping the status lets a refusal from the box use the warning icon.
+`isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
 `scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
 lists the forms it misses.
 

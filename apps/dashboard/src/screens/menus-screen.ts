@@ -22,6 +22,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   isUnreachableReadError,
+  readFailureText,
   tableNoMatches,
   type DashboardPermissionContinuation,
   type MenuPeriodUsage,
@@ -2148,15 +2149,17 @@ export class MenusScreen extends LitElement {
       loaded && this.statusFiltered && this.statuses === null && !this.statusesError;
     const readError = this.loadError
       ? {
-          message: t("menus.load_error"),
+          message: readFailureText(codeOf(this.loadError.error), t("menus.load_error"), ""),
           unreachable: isUnreachableReadError(this.loadError.error),
           retry: () => this.#retryLoad(),
         }
       : this.statusesError
         ? {
-            message: this.statusesErrorCode
-              ? `${t("menus.statuses_error")} ${codeMessage(this.statusesErrorCode)}`
-              : t("menus.statuses_error"),
+            message: readFailureText(
+              this.statusesErrorCode,
+              t("menus.statuses_error"),
+              codeMessage(this.statusesErrorCode),
+            ),
             retry: () => this.#followStatus(true),
             unreachable: this.statusesUnreachable,
           }
@@ -2240,6 +2243,7 @@ export class MenusScreen extends LitElement {
                 this.deletingMenu = null;
               }}
               @menu-deleted=${async () => {
+                this.menus = this.menus.filter(({ id }) => id !== this.deletingMenu?.id);
                 this.deletingMenu = null;
                 await this.#watchMenus().catch((error) => {
                   this.loadError = { error };
@@ -2251,15 +2255,15 @@ export class MenusScreen extends LitElement {
       }`;
   }
 
-  #retryLoad(): void {
+  #retryLoad(): Promise<void> {
     this.#followStatus(true);
-    void this.#load();
+    return this.#load();
   }
 
   #renderLoadState() {
     return this.loadError
       ? html`<div data-test="load-error">
-          ${dashboardReadNotice(this.loadError.error, this.#retryLoad, t("menus.load_error"))}
+          ${dashboardReadNotice(this.loadError.error, () => this.#retryLoad(), t("menus.load_error"))}
         </div>`
       : nothing;
   }
@@ -2280,7 +2284,7 @@ export class MenusScreen extends LitElement {
     const busy = this.busy || this.#structureSave.saving;
     const error = this.structureError
       ? html`<div data-test="structure-error">
-          ${dashboardReadNotice(this.structureError.error, () => void this.#watchStructure(), t("menus.structure_error"))}
+          ${dashboardReadNotice(this.structureError.error, () => this.#watchStructure(), t("menus.structure_error"))}
         </div>`
       : nothing;
     if (structure === null)
@@ -2797,7 +2801,7 @@ export class MenusScreen extends LitElement {
   #renderHome() {
     const loadError = this.homeLoadError
       ? html`<div data-test="home-load-error">
-          ${dashboardReadNotice(this.homeLoadError.error, () => void this.#watchHome(this.menuId!), t("home.error"))}
+          ${dashboardReadNotice(this.homeLoadError.error, () => this.#watchHome(this.menuId!), t("home.error"))}
         </div>`
       : nothing;
     const home = this.#homeSave.home;
@@ -2848,7 +2852,7 @@ export class MenusScreen extends LitElement {
       ></dashboard-device-home-preview>`;
     if (!this.previewError) return this.#homePreviewRead.render("home-preview-loading");
     return html`<div data-test="home-preview-error">
-      ${dashboardReadNotice(this.previewError.error, () => void this.#watchPreview(this.menuId!), this.previewResetRequired ? undefined : t("home.preview_error"))}
+      ${dashboardReadNotice(this.previewError.error, () => this.#watchPreview(this.menuId!), this.previewResetRequired ? undefined : t("home.preview_error"))}
     </div>`;
   }
 

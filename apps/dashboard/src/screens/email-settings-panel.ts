@@ -231,11 +231,7 @@ export class EmailSettingsPanel extends LitElement {
             </div>`
           : nothing
       }
-      ${
-        this.readError
-          ? dashboardReadNotice(this.readError.error, () => void this.#load())
-          : nothing
-      }
+      ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${
         this.editor
           ? keyed(

@@ -137,6 +137,8 @@ export class ProductBrowser extends LitElement {
   @property({ type: Boolean }) canAddProduct = false;
   @property({ type: Boolean }) tableHidden = false;
   @property({ type: Boolean }) tableLoading = false;
+  @property({ attribute: false }) tableReadError?: ProductList["readError"];
+  @property({ attribute: false }) retryRouting?: () => Promise<void>;
   @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) vatRates: string[] = [];
@@ -1071,6 +1073,7 @@ export class ProductBrowser extends LitElement {
         @change-availability=${this.#changeAvailability}
         .hidden=${this.tableHidden && !this.tableLoading}
         .loading=${this.tableLoading}
+        .readError=${this.tableReadError}
         @drop-items=${(event: CustomEvent<{ keys: string[]; folderId: string | null }>) => {
           event.stopPropagation();
           this.#drop(event.detail.keys, event.detail.folderId);
@@ -1197,9 +1200,7 @@ export class ProductBrowser extends LitElement {
         })}
         ${
           this.routingError && this.categories.length
-            ? productRoutingFeedback(this.routingError.error, () =>
-                this.dispatchEvent(new Event("routing-retry")),
-              )
+            ? productRoutingFeedback(this.routingError.error, this.retryRouting)
             : nothing
         }
         ${

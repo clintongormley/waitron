@@ -1,17 +1,37 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { pickLocale, wordsLocale } from "@waitron/dashboard-kit";
+import {
+  codeOf,
+  isUnreachableReadError,
+  pickLocale,
+  readFailureText,
+  wordsLocale,
+} from "@waitron/dashboard-kit";
 import { formatPercent } from "@waitron/shared";
 import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { ReaderRow, ReaderStatusView } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { equipmentLabelItems, type EquipmentLabelWindow } from "./equipment-label-menu.js";
 import { inheritedMark, inheritedNote } from "./inherited-mark.js";
 import { relativeTime } from "./relative-time.js";
 import { type ReaderStatusKey, readerStatusLabel, readerStatusTone } from "./reader-status.js";
 import "./status-dot.js";
+
+export function readerListReadError(error: unknown) {
+  const code = codeOf(error);
+  const locale = wordsLocale("payments.readers_load_failed");
+  return {
+    message: readFailureText(
+      code,
+      t("payments.readers_load_failed", locale),
+      codeMessage(code, locale),
+    ),
+    unreachable: isUnreachableReadError(error),
+  };
+}
 
 const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
   "online",
