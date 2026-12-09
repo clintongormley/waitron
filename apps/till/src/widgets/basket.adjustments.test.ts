@@ -423,7 +423,7 @@ describe("till-basket: a stored counter order", () => {
     const heard = adjustments(el);
     const bacon = t("table.extra_of").replace("{extra}", "Bacon").replace("{dish}", "Hamburguesa");
 
-    expect(all(el, "[data-comp-extra]")).toBe(0);
+    expect(all(el, '[data-comp-dish~="l-4"]')).toBe(0);
     expect(all(el, '[data-comp-dish~="l-3"]')).toBe(1);
     expect(all(el, "[data-discount-extra]")).toBe(0);
     expect(all(el, "[data-cancel-extra]")).toBe(0);
@@ -678,10 +678,7 @@ describe("till-basket: a stored counter order", () => {
 
 describe("till-basket: no adjustments until the basket matches the stored order", () => {
   const none = (el: TillBasket) =>
-    all(el, "[data-cancel-line]") +
-    all(el, "[data-comp-line]") +
-    all(el, "[data-discount-bill]") +
-    all(el, "[data-comp-extra]");
+    all(el, "[data-cancel-line]") + all(el, "[data-comp-line]") + all(el, "[data-discount-bill]");
 
   it("offers none on a walk-up basket", async () => {
     const store = new WorkingOrderStore();
@@ -862,7 +859,7 @@ describe("A1208 a retrieved row of identical portions", () => {
     const el = await mount(rowOfThree(), portions);
     const heard = adjustments(el);
 
-    expect(all(el, "[data-comp-extra]")).toBe(0);
+    expect(all(el, '[data-comp-dish~="c-1"]')).toBe(0);
     within(el, 0, "data-comp-line")!.click();
 
     expect(
@@ -923,7 +920,7 @@ describe("A1208 a retrieved row of identical portions", () => {
     const el = await mount(store, lacking);
 
     expect(all(el, "[data-comp-line], [data-cancel-line], [data-move-station]")).toBe(0);
-    expect(all(el, "[data-comp-extra], [data-cancel-extra]")).toBe(0);
+    expect(all(el, "[data-cancel-extra]")).toBe(0);
     expect(all(el, "[data-discount-bill]")).toBe(1);
     const { el: details } = await mountWidget<TillBasket>("till-basket", {
       store,

@@ -1494,7 +1494,6 @@ describe("till-app: comping a stored counter order", () => {
       });
 
       if (kind === "comp") {
-        expect(inBasket(el, "[data-comp-extra]")).toBeNull();
         const discounts = basket(el).shadowRoot!.querySelectorAll(
           '[data-comp-dish~="l-1"], [data-comp-dish~="l-extra"]',
         );

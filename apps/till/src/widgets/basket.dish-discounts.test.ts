@@ -327,7 +327,7 @@ it("offers no Counter row's extra its own discounts make free on every portion i
     root.querySelector<HTMLElement>("[data-comp-line]")!.click();
     return [
       root.querySelectorAll("[data-comp-line]").length,
-      root.querySelectorAll("[data-comp-extra]").length,
+      root.querySelectorAll('[data-comp-dish~="bacon-1"]').length,
       heard.map(({ target }) => target.extras!.map((extra) => extra.lineIds)),
     ];
   };

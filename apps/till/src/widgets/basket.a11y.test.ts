@@ -151,7 +151,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
       { store, storedLines },
       theme,
     );
-    expect(el.shadowRoot!.querySelectorAll("[data-comp-extra]")).toHaveLength(0);
+    expect(el.shadowRoot!.querySelectorAll('[data-comp-dish~="l-3"]')).toHaveLength(0);
     expect(el.shadowRoot!.querySelectorAll("[data-cancel-extra]")).toHaveLength(1);
     await expectNoA11yViolations(host);
   });
