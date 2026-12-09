@@ -276,15 +276,14 @@ import "./screens/till-table-order-screen.js";
 import { TillAdjustments } from "./screens/till-adjustments.js";
 import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import {
   errorNotice,
-  makeNowNotice,
   menuChangedNotice,
   pendingZonesNotice,
   updateBanner,
 } from "./widgets/page-notices.js";
+import { pageToasts } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
 import type { HoldReloadDetail } from "./screens/till-station-screen.js";
@@ -14417,65 +14416,23 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()}
-        <wt-toast
-          class="submitted-toast"
-          data-capture-warning
-          tone="error"
-          .duration=${0}
-          .open=${this.captureWarning !== null}
-          .message=${
-            this.captureWarning === null
-              ? ""
-              : t("card.capture_warning")
-                  .replace("{requested}", () =>
-                    formatMoney(this.captureWarning!.requestedAmount, currentLocale()),
-                  )
-                  .replace("{actual}", () =>
-                    formatMoney(this.captureWarning!.reportedAmount, currentLocale()),
-                  )
-          }
-          close-label=${t("equipment.close")}
-          @wt-close=${() => (this.captureWarning = null)}
-        ></wt-toast>
-        <wt-toast
-          class="submitted-toast"
-          data-submitted-toast
-          tone="info"
-          .open=${this.submittedNotice !== null && served === null}
-          .message=${this.submittedNotice ?? ""}
-          close-label=${t("table.submitted_close")}
-          @wt-close=${() => (this.submittedNotice = null)}
-        ></wt-toast>
-        ${makeNowNotice(this.#makeNow.items, this.#makeNow.dismiss)}
-        <wt-toast
-          class="equipment-toast"
-          data-drawer-key-toast
-          tone="info"
-          close-label=${t("equipment.close")}
-        ></wt-toast>
-        <wt-toast
-          class="equipment-toast"
-          data-equipment-toast
-          tone="info"
-          .duration=${0}
-          .open=${this.equipmentTaken !== null && this.nfcNotice === null}
-          .message=${this.equipmentTaken ?? ""}
-          close-label=${t("equipment.close")}
-          @wt-activate=${() => void this.#equipmentFlow.open()}
-          @wt-close=${() => (this.equipmentTaken = null)}
-        ></wt-toast>
-        <wt-toast
-          class="equipment-toast"
-          data-nfc-notice
-          .tone=${this.nfcNotice?.tone ?? "info"}
-          .open=${this.nfcNotice !== null && !this.#paySheetOpen()}
-          .message=${this.nfcNotice?.message ?? ""}
-          close-label=${t("equipment.close")}
-          @wt-activate=${() => {
+        ${pageToasts({
+          captureWarning: this.captureWarning,
+          closeCaptureWarning: () => (this.captureWarning = null),
+          submittedNotice: this.submittedNotice,
+          served,
+          closeSubmittedNotice: () => (this.submittedNotice = null),
+          makeNow: this.#makeNow,
+          equipmentTaken: this.equipmentTaken,
+          openEquipment: () => void this.#equipmentFlow.open(),
+          closeEquipmentTaken: () => (this.equipmentTaken = null),
+          nfcNotice: this.nfcNotice,
+          paySheetOpen: () => this.#paySheetOpen(),
+          activateNfcNotice: () => {
             if (this.nfcNotice?.toList === true) void this.#equipmentFlow.open();
-          }}
-          @wt-close=${() => (this.nfcNotice = null)}
-        ></wt-toast>
+          },
+          closeNfcNotice: () => (this.nfcNotice = null),
+        })}
         ${
           this.equipmentOpen
             ? html`<till-equipment-dialog
