@@ -260,6 +260,48 @@ it("a part-paid bill issued unpaid lists its payment and owes the rest", async (
   expect(receipt).toMatchObject({ owed: "20.00", payments: ticket.payments });
 });
 
+it("a printed bill paid whole by card with a tip stores the tip apart, and its receipt lists the tip under the same invoice number", async () => {
+  const { billId } = await printedBill();
+  const saleId = await saleOf(billId);
+  const invoiceNumbers = () =>
+    inTx(venue, (tx) => tx.select({ number: sales.invoiceNumber }).from(sales));
+  const before = await invoiceNumbers();
+
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "card",
+      entry: "manual",
+      externalRef: "OP-78",
+      addedTip: "6.00",
+      applied: "60.00",
+      tip: "6.00",
+    },
+  );
+  expect(answer.status, JSON.stringify(answer)).toBe(200);
+
+  const stored = await inTx(venue, (tx) =>
+    tx
+      .select({ applied: billPayments.applied, tip: billPayments.tip })
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, billId)),
+  );
+  expect(stored).toEqual([{ applied: 6000, tip: 600 }]);
+  expect(await invoiceNumbers()).toEqual(before);
+  const receipt = await inTx(venue, (tx) =>
+    readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
+  );
+  expect(receipt.payments).toEqual([
+    expect.objectContaining({ method: "card", amount: "66.00", tip: "6.00" }),
+  ]);
+});
+
 it("a refunded part payment counts net", async () => {
   const { billId } = await printedBill();
   await receivedPayment(billId, { applied: 3000, tip: 100 }, [{ applied: 1000, tip: 100 }]);

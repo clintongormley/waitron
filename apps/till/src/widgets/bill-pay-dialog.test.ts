@@ -196,7 +196,7 @@ it.each([false, true])("shows the sent card on wide Pay (Counter: %s)", async (c
   expect(root(el).querySelector("wt-button, [data-quiet-pay], till-pay-equipment")).toBeNull();
 });
 
-it("keeps Edit tip plain under the pointer and outlined on keyboard focus", async () => {
+it("keeps Remove tip plain under the pointer and outlined on keyboard focus", async () => {
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(414, 896));
   const el = await mount({
@@ -210,18 +210,20 @@ it("keeps Edit tip plain under the pointer and outlined on keyboard focus", asyn
   await type(el, "cardTip", "12");
   await click(el, "[data-quiet-pay-tip]");
 
-  const edit = root(el).querySelector("[data-quiet-pay-tip]")!.shadowRoot!.querySelector("button")!;
-  await userEvent.hover(edit);
-  expect.soft(getComputedStyle(edit).borderColor).toBe("rgba(0, 0, 0, 0)");
-  expect(getComputedStyle(edit).outlineStyle).toBe("none");
+  const remove = root(el)
+    .querySelector("[data-quiet-pay-tip]")!
+    .shadowRoot!.querySelector("button")!;
+  await userEvent.hover(remove);
+  expect.soft(getComputedStyle(remove).borderColor).toBe("rgba(0, 0, 0, 0)");
+  expect(getComputedStyle(remove).outlineStyle).toBe("none");
 
   root(el)
     .querySelector('[data-quiet-pay-way="whole"]')!
     .shadowRoot!.querySelector("button")!
     .focus();
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-  expect(edit.matches(":focus-visible")).toBe(true);
-  expect(getComputedStyle(edit).outlineStyle).toBe("solid");
+  expect(remove.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(remove).outlineStyle).toBe("solid");
 });
 
 it("chooses an amount, then opens the existing cash entry before taking the cash", async () => {
@@ -638,9 +640,14 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   const charge = button(el, "[data-quiet-pay-card]");
   expect(text(charge)).toBe(`Charge ${money("132.00")}`);
   expect(charge.disabled).toBe(false);
-  await click(el, "[data-quiet-pay-tip]");
-  expect(text(root(el).querySelector("[data-clear-card-tip]"))).toBe("Remove tip");
-  await click(el, "[data-clear-card-tip]");
+  const lineButton = root(el).querySelector<HTMLElement>("[data-quiet-pay-tip]")!;
+  expect(text(lineButton)).toBe("Remove tip");
+  expect(lineButton.shadowRoot!.querySelector("button")!.hasAttribute("aria-expanded")).toBe(false);
+  expect(root(el).querySelectorAll("[data-clear-card-tip]")).toHaveLength(0);
+  await userEvent.click(lineButton);
+  await el.updateComplete;
+  expect(root(el).activeElement).toBe(lineButton);
+  expect(root(el).querySelector('wt-price-input[name="cardTip"]')).toBeNull();
   expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("120.00"));
   expect(text(breakdown)).toBe("Enter tip");
   expect(text(charge)).toBe(`Charge ${money("120.00")}`);

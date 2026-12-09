@@ -1,9 +1,10 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { formatDecimalInput, type WtPriceInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { currentLocale } from "../i18n/t.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { compactPadWidth } from "./numeric-pad.js";
 
 interface AmountEntryOptions {
@@ -21,6 +22,8 @@ interface AmountEntryOptions {
   /** Keeps a compact entry's field as wide as the screen's form instead of its keypad's width. */
   wideField?: boolean;
   centered?: boolean;
+  /** The locale the amount and the decimal key are written in, the staff's when unset or empty. */
+  locale?: string;
   className?: string;
   /** Draws the field focused while the keypad types into it. */
   active?: boolean;
@@ -97,10 +100,79 @@ export const typedAmountEntryStyles = css`
   }
 `;
 
+/** For a screen whose keypad types into an {@link amountEntry} drawn `active`, both inside
+ * `container`: the focus ring marks the field the keys type into, not the keypad, and the full-size
+ * keys keep the compact keypad's gap. */
+export function keypadAmountEntryStyles(container: string) {
+  const scope = unsafeCSS(container);
+  return css`
+    ${scope} wt-price-input[active]::part(field) {
+      outline: var(--wt-focus-ring);
+      outline-offset: 0;
+    }
+
+    ${scope} till-numeric-pad::part(pad):focus-visible {
+      outline: none;
+    }
+
+    ${scope} till-numeric-pad {
+      --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+    }
+  `;
+}
+
+/** On a phone held sideways, for a screen whose `layout` holds its words and figures and then
+ * `entry`, which holds an {@link amountEntry}'s field and keypad: the field sits in a 170 px column
+ * left of the keypad, both at the top. Their side keeps room for the field and three 56 px keys and
+ * the figures take the rest. Add it after the screen's own rules for the field and keypad. */
+export function sidewaysAmountEntryStyles(layout: string, entry: string) {
+  const outer = unsafeCSS(layout);
+  const inner = unsafeCSS(entry);
+  return css`
+    @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+      ${outer} {
+        --wt-amount-entry-field-column: 170px;
+        --wt-amount-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        display: grid;
+        grid-template-columns:
+          minmax(0, 1fr)
+          minmax(
+            calc(
+              var(--wt-amount-entry-field-column) + var(--wt-amount-entry-gap) + 3 *
+                (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
+                (var(--wt-space-2) - var(--wt-space-1) / 2) + 2 * var(--wt-space-3)
+            ),
+            1fr
+          );
+        align-items: start;
+      }
+
+      ${inner} {
+        display: grid;
+        grid-template-columns: var(--wt-amount-entry-field-column) minmax(0, 1fr);
+        column-gap: var(--wt-amount-entry-gap);
+        align-items: start;
+        padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+      }
+
+      ${inner} wt-price-input {
+        margin-inline: 0;
+      }
+
+      ${outer} ${inner} till-numeric-pad {
+        inline-size: 100%;
+        max-inline-size: none;
+        margin-inline: 0;
+        padding-block: 0;
+      }
+    }
+  `;
+}
+
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {
   const field = createRef<WtPriceInput>();
-  const locale = currentLocale();
+  const locale = options.locale || currentLocale();
   const setEditing = (editing: boolean) => {
     if (field.value) field.value.keepEditing = editing;
   };
@@ -148,6 +220,7 @@ export function amountEntry(options: AmountEntryOptions) {
     ></wt-price-input>`,
     pad: html`<till-numeric-pad
       ?compact=${options.compact}
+      .locale=${options.locale}
       ?inert=${options.disabled}
       .disabled=${options.disabled ?? false}
       .value=${formatDecimalInput(options.padValue ?? options.value, "en")}

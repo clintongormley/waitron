@@ -84,7 +84,7 @@ export class WtChoiceTile extends LitElement {
       }
 
       :host([size="large"]) [part="label"] {
-        font-size: var(--wt-font-size-xl);
+        font-size: calc(var(--wt-font-size-xl) - var(--wt-space-1) / 2);
       }
 
       :host([size="large"]) [part="hint"] {
@@ -240,7 +240,7 @@ export class WtChoiceTile extends LitElement {
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
   /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
    * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
-   * it has no room there, under the label. `large` is a 64px tile with an `xl` label and an `lg`
+   * it has no room there, under the label. `large` is a 64px tile with a 20px label and an `lg`
    * hint at its end. */
   @property({ reflect: true }) size: "default" | "row" | "large" = "default";
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping

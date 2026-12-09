@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   GUEST_TIP_PERCENTS,
   chosenGuestTip,
+  customGuestShort,
+  customGuestTip,
   guestTipAmount,
   guestTipLeavable,
   guestTipShown,
@@ -81,5 +83,50 @@ describe("the guest's tip choices", () => {
       "8.00",
       "12.00",
     ]);
+  });
+});
+
+describe("the guest's custom amount", () => {
+  it("makes the tip what a typed total is above the bill: €80.00 on €73.20 is €6.80", () => {
+    expect(customGuestTip("73.20", "80.00")).toEqual({ tip: "6.80" });
+    expect(customGuestTip("73.20", "80")).toEqual({ tip: "6.80" });
+    expect(customGuestTip("73.20", "73.21")).toEqual({ tip: "0.01" });
+  });
+
+  it("allows Done at the bill with no tip, and refuses it below the bill", () => {
+    expect(customGuestTip("73.20", "73.20")).toEqual({ tip: null });
+    expect(customGuestTip("73.20", "73.2")).toEqual({ tip: null });
+    expect(customGuestTip("73.20", "73.19")).toBeNull();
+    expect(customGuestTip("73.20", "0")).toBeNull();
+  });
+
+  it("refuses Done while nothing is typed, the entry is not an amount, or the total is unknown", () => {
+    expect(customGuestTip("73.20", "")).toBeNull();
+    expect(customGuestTip("73.20", "8.0.0")).toBeNull();
+    expect(customGuestTip(null, "80.00")).toBeNull();
+  });
+
+  it("takes any total the till's amount field holds, nine whole digits, and none longer", () => {
+    expect(customGuestTip("73.20", "1000000.00")).toEqual({ tip: "999926.80" });
+    expect(customGuestTip("73.20", "999999999.99")).toEqual({ tip: "999999926.79" });
+    expect(customGuestTip("73.20", "1000000000.00")).toBeNull();
+  });
+
+  it("calls a typed amount short only when it is an amount below a known bill", () => {
+    expect(customGuestShort("73.20", "73.19")).toBe(true);
+    expect(customGuestShort("73.20", "0")).toBe(true);
+    expect(customGuestShort("73.20", "73.2")).toBe(false);
+    expect(customGuestShort("73.20", "80")).toBe(false);
+    expect(customGuestShort("73.20", "")).toBe(false);
+    expect(customGuestShort("73.20", "8.0.0")).toBe(false);
+    expect(customGuestShort("73.20", "7.")).toBe(false);
+    expect(customGuestShort(null, "1")).toBe(false);
+  });
+
+  it("keeps the typed total when the bill changes, turning Done off once the bill is above it", () => {
+    const typed = "80.00";
+    expect(customGuestTip("73.20", typed)).toEqual({ tip: "6.80" });
+    expect(customGuestTip("80.00", typed)).toEqual({ tip: null });
+    expect(customGuestTip("82.50", typed)).toBeNull();
   });
 });

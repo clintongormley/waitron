@@ -134,6 +134,8 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
   @property() mode: "decimal" | "pin" = "decimal";
   @property({ type: Boolean, reflect: true }) compact = false;
   @property({ type: Boolean }) disabled = false;
+  /** The decimal mark's locale, the staff's when unset or empty; the keys' names stay the staff's. */
+  @property() locale?: string;
 
   #unregister?: () => void;
 
@@ -172,7 +174,7 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
       ...Array.from("123456789", (key) => ({ key, glyph: key })),
       this.mode === "pin"
         ? { key: "clear", glyph: t("pad.clear") }
-        : { key: ".", glyph: decimalMark(currentLocale()), label: t("pad.decimal") },
+        : { key: ".", glyph: decimalMark(this.locale || currentLocale()), label: t("pad.decimal") },
       { key: "0", glyph: "0" },
       { key: "backspace", glyph: BACKSPACE_GLYPH, label: t("pad.backspace") },
     ];
@@ -186,7 +188,8 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
 
   #renderKey({ key, glyph, label }: PadKey) {
     const content = label
-      ? html`<span aria-hidden="true">${glyph}</span><span class="sr-only">${label}</span>`
+      ? html`<span aria-hidden="true">${glyph}</span
+          ><span class="sr-only" lang=${currentLocale()}>${label}</span>`
       : glyph;
     return html`
       <wt-button

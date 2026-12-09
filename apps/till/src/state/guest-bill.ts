@@ -31,7 +31,6 @@ export function showsGuestBill(
     !tipsEnabled ||
     open.surface !== "table" ||
     open.way !== "whole" ||
-    open.printed === true ||
     open.taken !== null ||
     open.refusal !== null ||
     open.guestHandedBack === true

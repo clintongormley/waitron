@@ -1487,17 +1487,18 @@ For another round at the same seat, choose **+ New bill**. Use **Finish table** 
 
 To collect a bill, open **Pay** at the Counter or on the table's bill. In ordinary table service,
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
-At a venue that takes tips, **Pay** on a table's bill first shows the guest their bill. Turn the
+At a venue that takes tips, **Pay** on a table's bill, printed or not, first shows the guest their bill. Turn the
 screen to the guest; **Skip** or the guest's **Hand back to your waiter** (**No tip · hand back to
 your waiter** where a tip is offered) goes on to Pay.
 On a device that can take a card, the guest's bill also offers **Leave a tip?**, with 5, 10 or 15%
-of the bill. **Done · hand back to your waiter** goes on to Pay, which shows the bill and the tip.
+of the bill, or **Custom amount**, where the guest types the total they want to pay and the tip is
+what is above the bill. **Done · hand back to your waiter** goes on to Pay, which shows the bill and the tip.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
 **Split equally**, **Items** or **An amount** drops the tip.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
 order or the table’s bill. From a guest’s share, Back takes you to **Split equally** first, and from
-the guest’s **Leave a tip**, back to their bill. If you have
+the guest’s **Leave a tip**, back to their bill (from **Custom amount**, back to **Leave a tip**). If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
@@ -1628,8 +1629,8 @@ confirmation, open **Reader and printer** and use **Change** or **QR**. Check th
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
-**Other card machine**. To take it off before starting the payment, choose **Edit tip**,
-then **Remove tip**.
+**Other card machine**. To take a tip off before starting the payment, whether you or the guest
+chose it, choose **Remove tip** beside it.
 For ordinary Counter payments or **Find a bill**, enter the tip with the other
 payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before

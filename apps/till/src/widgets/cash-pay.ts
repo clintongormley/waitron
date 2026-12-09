@@ -26,9 +26,17 @@ import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { compactPadWidth } from "./numeric-pad.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
-import { CashFit, compactKeys } from "./compact-keys.js";
+import {
+  amountEntry,
+  keypadAmountEntryStyles,
+  sidewaysAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "./till-amount-entry.js";
+import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
+
+/** The panel and content `PanelKeysFit` fits for Cash, wherever Cash is shown. */
+export const CASH_PANEL = { panel: "[data-cash-pay]", content: ".cash-pay" };
 
 export function cashDraft(
   leave: LeaveCoordinator | undefined,
@@ -198,63 +206,20 @@ export const cashPayStyles = css`
     --wt-foot-action-font-size: var(--wt-text-control-font-size);
   }
 
-  /* Frame D marks the field the keys type into, not the keypad. */
-  .cash-entry wt-price-input[active]::part(field) {
-    outline: var(--wt-focus-ring);
-    outline-offset: 0;
-  }
+  ${keypadAmountEntryStyles(".cash-entry")}
 
-  .cash-pay till-numeric-pad::part(pad):focus-visible {
-    outline: none;
-  }
-
-  /* Full-size keys keep frame ah 3's 118 px width: the compact pad's gap. */
   .cash-pay till-numeric-pad {
-    --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
     inline-size: calc(100% - 2 * var(--wt-space-3));
     margin-inline: auto;
     padding-block: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
   }
 
-  /* Cash handed over in a 170 px column left of the keypad, both at the top. Below
-     844 px the keypad's half keeps room for three 56 px keys and the figures take the rest. */
+  ${sidewaysAmountEntryStyles(".cash-pay", ".cash-entry")}
+
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .cash-pay {
-      --wt-cash-field-column: 170px;
-      --wt-cash-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
       --wt-cash-sideways-amount: calc(var(--wt-font-size-payment-amount) - var(--wt-space-2));
       max-inline-size: none;
-      display: grid;
-      grid-template-columns:
-        minmax(0, 1fr)
-        minmax(
-          calc(
-            var(--wt-cash-field-column) + var(--wt-cash-entry-gap) + 3 *
-              (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
-              (var(--wt-space-2) - var(--wt-space-1) / 2) + 2 * var(--wt-space-3)
-          ),
-          1fr
-        );
-      align-items: start;
-    }
-
-    .cash-entry {
-      display: grid;
-      grid-template-columns: var(--wt-cash-field-column) minmax(0, 1fr);
-      column-gap: var(--wt-cash-entry-gap);
-      align-items: start;
-      padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
-    }
-
-    .cash-entry wt-price-input {
-      margin-inline: 0;
-    }
-
-    .cash-pay .cash-entry till-numeric-pad {
-      inline-size: 100%;
-      max-inline-size: none;
-      margin-inline: 0;
-      padding-block: 0;
     }
 
     .cash-tiles {
@@ -358,8 +323,8 @@ export const cashPayStyles = css`
     }
   }
 
-  /* Crowded (CashFit): something still ends under the foot with compact keys, so the tiles take
-     frame D's 44 px and the change panel 4 px above and below its words. */
+  /* Crowded (PanelKeysFit): something still ends under the foot with compact keys, so the tiles
+     take frame D's 44 px and the change panel 4 px above and below its words. */
   .cash-pay[data-crowded] .cash-tiles wt-choice-tile::part(button) {
     min-block-size: var(--wt-tap-min);
   }
@@ -405,7 +370,7 @@ export interface CashScreen {
   error: string;
   /** A refusal from the box that names no field Cash shows; it stays above the foot. */
   refusal: string;
-  /** The keypad's compact keys, and the tighter figures: `compact-keys.ts`'s `CashFit`. */
+  /** The keypad's compact keys, and the tighter figures: `compact-keys.ts`'s `PanelKeysFit`. */
   compactKeys: boolean;
   crowded: boolean;
   recovery: TemplateResult | typeof nothing;
@@ -543,12 +508,12 @@ export class CashPayHost {
   /** A selector, in the host, for the control that opened Cash. */
   #opener?: string;
   readonly #host: LitElement;
-  readonly #fit: CashFit;
+  readonly #fit: PanelKeysFit;
   #draft?: DraftScope<string>;
 
   constructor(host: LitElement) {
     this.#host = host;
-    this.#fit = new CashFit(host, compactKeys(host));
+    this.#fit = new PanelKeysFit(host, compactKeys(host), CASH_PANEL);
   }
 
   get shown(): boolean {

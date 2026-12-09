@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { adjustmentLabel, guestBillLabelsFor, receiptLabelsFor } from "@waitron/country-packs";
+import {
+  COUNTRY_PACKS,
+  adjustmentLabel,
+  guestBillLabelsFor,
+  receiptLabelsFor,
+} from "@waitron/country-packs";
 import {
   SUPPORTED_LOCALES,
   formatAbsoluteDate,
@@ -12,7 +17,16 @@ import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
-import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  measured,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "./test-helpers.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
 
@@ -100,6 +114,15 @@ async function mount(guestBill: GuestBillView = view(), tipOffered = false) {
   return el;
 }
 
+/** The messages of errors thrown on the page until the test ends, ResizeObserver loops included. */
+function windowErrors(): string[] {
+  const errors: string[] = [];
+  const record = (event: ErrorEvent) => errors.push(event.message);
+  window.addEventListener("error", record);
+  onTestFinished(() => window.removeEventListener("error", record));
+  return errors;
+}
+
 const root = (el: TillGuestBill) => el.shadowRoot!;
 const text = (el: TillGuestBill, selector: string) =>
   root(el).querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim();
@@ -117,6 +140,18 @@ const choices = (el: TillGuestBill) =>
   }));
 const menuOpen = (el: TillGuestBill) =>
   chip(el)!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+
+type FootButton = HTMLElement & { variant: string; disabled: boolean };
+const foot = (el: TillGuestBill) =>
+  [...root(el).querySelectorAll<FootButton>("wt-foot-button-bar wt-button")].map((button) => ({
+    text: button.textContent!.trim(),
+    variant: button.variant,
+    disabled: button.disabled,
+  }));
+async function press(el: TillGuestBill, selector: string) {
+  root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+  await el.updateComplete;
+}
 
 async function pick(el: TillGuestBill, code: string) {
   await chip(el)!.updateComplete;
@@ -419,26 +454,12 @@ describe("till-guest-bill", () => {
 });
 
 describe("till-guest-bill's tip", () => {
-  const foot = (el: TillGuestBill) =>
-    [
-      ...root(el).querySelectorAll<HTMLElement & { variant: string; disabled: boolean }>(
-        "wt-foot-button-bar wt-button",
-      ),
-    ].map((button) => ({
-      text: button.textContent!.trim(),
-      variant: button.variant,
-      disabled: button.disabled,
-    }));
   const tiles = (el: TillGuestBill) =>
     [...root(el).querySelectorAll<HTMLElement>("[data-guest-tip]")].map((tile) => ({
       label: tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim(),
       hint: tile.shadowRoot!.querySelector('[part="hint"]')?.textContent?.trim() ?? "",
       pressed: tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
     }));
-  async function press(el: TillGuestBill, selector: string) {
-    root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-    await el.updateComplete;
-  }
   const focusTile = (el: TillGuestBill, percent: number) => {
     const tile = root(el).querySelector<HTMLElement>(`[data-guest-tip="${percent}"]`)!;
     tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
@@ -751,6 +772,48 @@ describe("till-guest-bill's tip", () => {
     }
   });
 
+  async function mountCustom() {
+    const el = await mount(view(), true);
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    await press(el, "[data-guest-leave-tip]");
+    return el;
+  }
+
+  it("moves focus to the new step's heading after Custom amount and after Back to the percentages", async () => {
+    const el = await mountCustom();
+    const focused = () => root(el).activeElement;
+    // From nowhere, as after a tap that focuses nothing, not from the heading focus already follows.
+    const blur = () => (focused() as HTMLElement | null)?.blur();
+    blur();
+    await press(el, "[data-guest-custom]");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.customHeading);
+    expect(focused()?.localName).toBe("h2");
+    blur();
+    await press(el, "[data-guest-custom-back]");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.tipHeading);
+    expect(focused()?.localName).toBe("h2");
+  });
+
+  it("moves keyboard focus from Custom amount and Back to the percentages to the new step's heading", async () => {
+    const el = await mountCustom();
+    const focused = () => root(el).activeElement;
+    for (const [part, title] of [
+      ["data-guest-custom", english.customHeading],
+      ["data-guest-custom-back", english.tipHeading],
+    ] as const) {
+      root(el)
+        .querySelector(`[${part}]`)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .focus();
+      expect(focused()?.hasAttribute(part)).toBe(true);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => focused()?.textContent?.trim()).toBe(title);
+      expect(focused()?.localName).toBe("h2");
+    }
+  });
+
   it("returns focus to the bill's heading when the tip is withdrawn while a tile has focus", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
@@ -826,6 +889,10 @@ describe("till-guest-bill's tip", () => {
 });
 
 describe("till-guest-bill on a sideways phone", () => {
+  const guestLanguages = [
+    ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
+  ];
+
   const fiveDishes = view({
     lines: [1, 2, 3, 4, 5].map((n) => ({
       ...burger,
@@ -836,8 +903,13 @@ describe("till-guest-bill on a sideways phone", () => {
       customerName: `Dish ${n}`,
     })),
   });
-  async function mountAt(width: number, height: number, bill: GuestBillView = fiveDishes) {
-    await pageAt(width, height);
+  async function mountAt(
+    width: number,
+    height: number,
+    bill: GuestBillView = fiveDishes,
+    textScale = 100,
+  ) {
+    await pageAt(width, height, textScale);
     onTestFinished(resetPage);
     const el = await mount(bill, true);
     Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
@@ -881,13 +953,172 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(Math.abs(noTip!.width - leaveTip!.width)).toBeLessThan(1);
   });
 
-  it("draws the foot's two buttons the same height when one label wraps", async () => {
-    const el = await mountAt(568, 320, { ...fiveDishes, language: "es-ES" });
-    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map(
-      (button) => button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+  const lineCount = (node: Node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+  };
+
+  it("keeps the foot's two buttons side by side and the same height under 620 px wide, the longer label wrapping in its half", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
+    const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
+      button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
     );
-    expect(noTip).toBeGreaterThan(52);
-    expect(leaveTip).toBe(noTip);
+    expect(leaveTipBox!.top).toBe(noTipBox!.top);
+    expect(leaveTipBox!.height).toBe(noTipBox!.height);
+    expect(noTipBox!.height).toBeGreaterThan(52);
+    expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
+    expect([lineCount(noTip!), lineCount(leaveTip!)]).toEqual([2, 1]);
+  });
+
+  it("keeps the foot's two buttons side by side and every key of the custom amount above the foot at 600×400 in English", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt(600, 400, view({ language: "en-GB", total: "73.20" }));
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    const sideBySide = () => {
+      const [first, second] = footButtons(el);
+      expect(second!.top).toBe(first!.top);
+    };
+    sideBySide();
+    await toCustomStep(el);
+    sideBySide();
+    const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+    const fits = () => {
+      expect(body(el).scrollTop).toBe(0);
+      for (const key of pad.querySelectorAll("[data-key]"))
+        expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          footBar(el).getBoundingClientRect().top,
+        );
+    };
+    fits();
+    pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+    await el.updateComplete;
+    await measured();
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(
+      guestBillLabelsFor("en-GB").customShort,
+    );
+    fits();
+  });
+
+  it("keeps the foot's two buttons side by side in equal halves, a label wrapping in its half, where the two cannot share the row on one line each at 620 px wide or more", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
+    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
+    const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
+      button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
+    );
+    expect(leaveTipBox!.top).toBe(noTipBox!.top);
+    expect(leaveTipBox!.left).toBeGreaterThanOrEqual(noTipBox!.right);
+    expect(leaveTipBox!.height).toBe(noTipBox!.height);
+    expect(noTipBox!.height).toBeGreaterThan(52);
+    expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
+    expect(Math.max(lineCount(noTip!), lineCount(leaveTip!))).toBeGreaterThan(1);
+  });
+
+  /** The foot as each frame lays it out while `act` runs and two frames after: whether it is a row,
+   * whether the screen is a sideways phone's, and the buttons' tops. Sampled by a ResizeObserver
+   * made after the guest's bill's own, so each sample follows what they did in that frame. */
+  async function footFrames(el: TillGuestBill, act: () => Promise<unknown>) {
+    const frames: { row: boolean; sideways: boolean; tops: number[] }[] = [];
+    const sample = new ResizeObserver(() =>
+      frames.push({
+        row: footBar(el).getAttribute("layout") === "row",
+        sideways: matchMedia(LANDSCAPE_PHONE).matches,
+        tops: footButtons(el).map((button) => button.top),
+      }),
+    );
+    onTestFinished(() => sample.disconnect());
+    sample.observe(el);
+    for (const button of footBar(el).querySelectorAll("wt-button")) sample.observe(button);
+    await measured();
+    const before = frames.length;
+    await act();
+    await measured();
+    sample.disconnect();
+    return frames.slice(before);
+  }
+  const sharesRow = ({ tops }: { tops: number[] }) => tops.every((top) => top === tops[0]);
+
+  it("keeps the foot's two buttons side by side in every frame as the screen narrows past where they share the row on one line each", async () => {
+    const errors = windowErrors();
+    const el = await mountAt(844, 390, { ...fiveDishes, language: "ca-ES" }, 130);
+    await usePhoneFont(el);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(false);
+    const frames = await footFrames(el, () => page.viewport(640, 360));
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.filter((frame) => !frame.row || !sharesRow(frame))).toEqual([]);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  for (const [turned, from, to] of [
+    ["upright to sideways", [360, 640], [640, 360]],
+    ["sideways to upright", [640, 360], [360, 640]],
+  ] as const) {
+    it(`draws the foot's two buttons side by side in every sideways frame with a row foot as the phone turns ${turned} with text at 130% in Catalan`, async () => {
+      const errors = windowErrors();
+      const el = await mountAt(from[0], from[1], { ...fiveDishes, language: "ca-ES" }, 130);
+      await usePhoneFont(el);
+      const frames = await footFrames(el, async () => {
+        await page.viewport(to[0], to[1]);
+        await expect.poll(() => footBar(el).getAttribute("layout") === "row").toBe(to[0] > to[1]);
+      });
+      expect(frames.length).toBeGreaterThan(0);
+      // The first frame at the new size still draws the bar's layout from before the turn, as
+      // `SidewaysFoot` hears of it a frame later; a row on a sideways screen shares one top.
+      expect(frames.filter((frame) => frame.row && frame.sideways && !sharesRow(frame))).toEqual(
+        [],
+      );
+      expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(to[0] > to[1]);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  it("gives each foot button its label on one line again, in every frame, when the guest picks a language whose labels share the row", async () => {
+    const errors = windowErrors();
+    const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
+    await usePhoneFont(el);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
+    const frames = await footFrames(el, () => pick(el, "en-GB"));
+    expect(frames.filter((frame) => !sharesRow(frame))).toEqual([]);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(false);
+    const buttons = [...footBar(el).querySelectorAll("wt-button")];
+    expect(
+      buttons.map((button) => button.shadowRoot!.querySelector("button")!.offsetHeight),
+    ).toEqual([52, 52]);
+    expect(buttons.map((button) => lineCount(button))).toEqual([1, 1]);
+    expect(errors).toEqual([]);
+  });
+
+  it("leaves the foot alone while the guest types, and while nothing changes, where its buttons take halves", async () => {
+    const el = await mountAt(640, 360, view({ language: "ca-ES", total: "73.20" }), 130);
+    await usePhoneFont(el);
+    await toCustomStep(el);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
+    const changes: MutationRecord[] = [];
+    const watch = new MutationObserver((records) => changes.push(...records));
+    onTestFinished(() => watch.disconnect());
+    watch.observe(footBar(el), { attributeFilter: ["data-guest-foot-halves"] });
+    const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+    for (const key of "80") {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+      await measured();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(changes).toHaveLength(0);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
   });
 
   it("shows every tip tile whole, three across, without scrolling", async () => {
@@ -941,6 +1172,497 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(ten!.top).toBeGreaterThanOrEqual(five!.bottom);
   });
 
+  for (const [width, height, size] of [
+    [390, 844, "26px"],
+    [1024, 820, "26px"],
+    [1024, 768, "22px"],
+    [360, 640, "22px"],
+    [640, 360, "22px"],
+  ] as const) {
+    it(`draws the tip steps' headings at ${size}, the bill's at 22 px, each balanced, the line under them pretty, the tiles' labels at 20 px and Bill and Tip at 16 px at ${width}×${height}`, async () => {
+      const el = await mountAt(width, height);
+      const style = (selector: string) => getComputedStyle(root(el).querySelector(selector)!);
+      const heading = () => [style("h2").fontSize, style("h2").textWrap, style(".when").textWrap];
+      expect(heading()).toEqual(["22px", "balance", "pretty"]);
+      await toCustomStep(el);
+      expect(heading()).toEqual([size, "balance", "pretty"]);
+      expect(style("[data-guest-custom-row]").fontSize).toBe("16px");
+      root(el)
+        .querySelector("[data-guest-custom-back]")!
+        .shadowRoot!.querySelector("button")!
+        .click();
+      await el.updateComplete;
+      expect(heading()).toEqual([size, "balance", "pretty"]);
+      const label = (tile: Element) =>
+        getComputedStyle(tile.shadowRoot!.querySelector('[part="label"]')!).fontSize;
+      expect(
+        [...root(el).querySelectorAll("[data-guest-tip], [data-guest-custom]")].map(label),
+      ).toEqual(["20px", "20px", "20px", "20px"]);
+    });
+  }
+
+  async function toCustomStep(el: TillGuestBill) {
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    await toTipStep(el);
+    root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    await measured();
+  }
+
+  // Sideways, each foot label takes the width it needs, so the foot's height depends on the font:
+  // measure with a phone's, not the test machine's.
+  async function usePhoneFont(el: HTMLElement) {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+  }
+
+  for (const [width, height] of [
+    [844, 390],
+    [740, 360],
+    [640, 360],
+    [667, 375],
+    [390, 844],
+    [390, 667],
+    [360, 640],
+    [1024, 768],
+  ] as const) {
+    it(`shows the custom amount's field and every key above the foot without scrolling at ${width}×${height}${width > height ? ", with a phone's font" : ""}`, async () => {
+      const el = await mountAt(width, height);
+      if (width > height) await usePhoneFont(el);
+      await toCustomStep(el);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const zero = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!;
+      const fits = () => {
+        expect(body(el).scrollTop).toBe(0);
+        expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
+        expect(inView(el, root(el).querySelector("wt-price-input")!)).toEqual([true, true]);
+        expect(inView(el, root(el).querySelector("[data-guest-custom-row]")!)).toEqual([
+          true,
+          true,
+        ]);
+        expect(inView(el, zero)).toEqual([true, true]);
+        expect(zero.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          footBar(el).getBoundingClientRect().top,
+        );
+        // The field's focus ring is drawn outside it, where the scrolling body would cut it off.
+        const input = root(el).querySelector("wt-price-input")!;
+        expect(input.hasAttribute("active")).toBe(true);
+        const field = input.shadowRoot!.querySelector('[part~="field"]')!;
+        const ring = getComputedStyle(field);
+        expect(ring.outlineStyle).toBe("solid");
+        expect(
+          field.getBoundingClientRect().top -
+            parseFloat(ring.outlineWidth) -
+            parseFloat(ring.outlineOffset),
+        ).toBeGreaterThanOrEqual(body(el).getBoundingClientRect().top);
+      };
+      fits();
+      // With the line under the field that says the amount is short of the bill.
+      pad.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.click();
+      await el.updateComplete;
+      await measured();
+      expect(root(el).querySelector("wt-price-input")!.error).not.toBe("");
+      fits();
+    });
+  }
+
+  for (const [width, height, textScale] of [
+    [568, 320, 100],
+    [640, 360, 130],
+  ] as const) {
+    it(`scrolls every key of the custom amount into view above a foot that stays put at ${width}×${height} with text at ${textScale}%${textScale !== 100 ? " and a phone's font" : ""}`, async () => {
+      const el = await mountAt(width, height, fiveDishes, textScale);
+      if (textScale !== 100) await usePhoneFont(el);
+      await toCustomStep(el);
+      const keys = [
+        ...root(el).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+      ];
+      const footAt = footBar(el).getBoundingClientRect();
+      expect(footAt.bottom).toBeLessThanOrEqual(window.innerHeight);
+      for (const key of keys) {
+        key.scrollIntoView({ block: "nearest" });
+        // A scroll position is a whole pixel, so a key can end a fraction of one past the foot's top.
+        await expect
+          .poll(() => key.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(footAt.top + 0.5);
+        expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          body(el).getBoundingClientRect().top - 0.5,
+        );
+        expect(footBar(el).getBoundingClientRect().top).toBe(footAt.top);
+      }
+    });
+  }
+
+  /** Opens `step`, with Done on where the step has one. */
+  async function toStep(el: TillGuestBill, step: "the bill" | "the tip" | "the custom amount") {
+    if (step === "the tip") {
+      await toTipStep(el);
+      root(el)
+        .querySelector('[data-guest-tip="10"]')!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await el.updateComplete;
+    }
+    if (step === "the custom amount") {
+      await toCustomStep(el);
+      const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+      for (const key of "45") {
+        pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await el.updateComplete;
+      }
+    }
+  }
+
+  it("draws the custom amount's heading, field and keypad across, Bill and Tip under the field, and its foot side by side, Back first, on a sideways phone", async () => {
+    const el = await mountAt(844, 390);
+    await toCustomStep(el);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    expect(box("wt-price-input").left).toBeGreaterThanOrEqual(box(".heading").right);
+    expect(box("till-numeric-pad").left).toBeGreaterThanOrEqual(box("wt-price-input").right);
+    expect(box("[data-guest-custom-row]").top).toBeGreaterThanOrEqual(box("wt-price-input").bottom);
+    // Straight under the field, not pushed down beside the keypad's lower rows.
+    expect(box("[data-guest-custom-row]").top - box("wt-price-input").bottom).toBeLessThan(24);
+    expect(box("[data-guest-custom-row]").left).toBeGreaterThanOrEqual(box("wt-price-input").left);
+    expect(box("[data-guest-custom-row]").right).toBeLessThanOrEqual(box("wt-price-input").right);
+    expect(footBar(el).getAttribute("layout")).toBe("row");
+    expect(footOrder(el)).toEqual(["data-guest-custom-back", "data-guest-tip-done"]);
+    const [back, done] = footButtons(el);
+    expect([done!.top, done!.left >= back!.right]).toEqual([back!.top, true]);
+  });
+
+  it("keeps the custom amount's heading in the header, the field above the keypad and its foot stacked, Done first, on an upright phone", async () => {
+    const el = await mountAt(390, 844);
+    await toCustomStep(el);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    expect(box("[data-guest-custom-row]").top).toBeGreaterThanOrEqual(box("wt-price-input").bottom);
+    expect(box("till-numeric-pad").top).toBeGreaterThanOrEqual(
+      box("[data-guest-custom-row]").bottom,
+    );
+    expect(footBar(el).hasAttribute("layout")).toBe(false);
+    expect(footOrder(el)).toEqual(["data-guest-tip-done", "data-guest-custom-back"]);
+    const [done, back] = footButtons(el);
+    expect(back!.top).toBeGreaterThanOrEqual(done!.bottom);
+  });
+
+  const fieldAndKeys = async (width: number, height: number) => {
+    const el = await mountAt(width, height);
+    await toCustomStep(el);
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
+    const first = pad.shadowRoot!.querySelector('[data-key="1"]')!.getBoundingClientRect();
+    const last = pad.shadowRoot!.querySelector('[data-key="3"]')!.getBoundingClientRect();
+    cleanupWidgets();
+    return {
+      compact: pad.compact,
+      field: [field.left, field.right],
+      keys: [first.left, last.right],
+    };
+  };
+
+  for (const width of [360, 375, 390, 414]) {
+    it(`sets the custom amount's field 4 px inside its keypad's outer keys, compact or not, at ${width} px wide`, async () => {
+      const tall = await fieldAndKeys(width, 844);
+      const short = await fieldAndKeys(width, 667);
+      expect([tall.compact, short.compact]).toEqual([false, true]);
+      for (const { field, keys } of [tall, short]) {
+        expect(field[0]! - keys[0]!).toBeCloseTo(4, 1);
+        expect(keys[1]! - field[1]!).toBeCloseTo(4, 1);
+      }
+      expect(short.keys).toEqual(tall.keys);
+    });
+  }
+
+  it("leaves nothing running when taken off the page as the custom amount opens", async () => {
+    const errors = windowErrors();
+    const el = await mountAt(390, 667);
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    await toTipStep(el);
+    root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    el.remove();
+    await measured();
+    expect(errors).toEqual([]);
+  });
+
+  it("fits the custom amount's keys again when put back in the page at another size", async () => {
+    const keyHeight = (el: TillGuestBill) =>
+      root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector('[data-key="0"]')!
+        .getBoundingClientRect().height;
+    const fresh = await mountAt(390, 740, view({ total: "73.20" }), 130);
+    await usePhoneFont(fresh);
+    await toCustomStep(fresh);
+    const freshHeight = keyHeight(fresh);
+    cleanupWidgets();
+    await resetPage();
+
+    const el = await mountAt(390, 667, view({ total: "73.20" }), 130);
+    await usePhoneFont(el);
+    await toCustomStep(el);
+    expect(root(el).querySelector("[data-crowded]")).not.toBeNull();
+    const parent = el.parentElement!;
+    el.remove();
+    await page.viewport(390, 740);
+    await measured();
+    parent.append(el);
+    await measured();
+    await measured();
+    expect(root(el).querySelector("[data-crowded]")).toBeNull();
+    expect(keyHeight(el)).toBe(freshHeight);
+  });
+
+  it("keeps the custom amount's field centred over its compact keypad, and no wider, on a wide short screen", async () => {
+    const { compact, field, keys } = await fieldAndKeys(1024, 720);
+    expect(compact).toBe(true);
+    expect(field[0]).toBeGreaterThanOrEqual(keys[0]!);
+    expect(field[1]).toBeLessThanOrEqual(keys[1]!);
+    expect(field[0]! - keys[0]!).toBeCloseTo(keys[1]! - field[1]!, 1);
+  });
+
+  // At 640×360 with text at 130% the last row of keys may end up to 5 px under the foot's top.
+  for (const [width, height, textScale, clearOfFoot] of [
+    [390, 844, 100, true],
+    [390, 667, 100, true],
+    [360, 640, 100, true],
+    [390, 667, 130, true],
+    [360, 640, 130, true],
+    [844, 390, 100, true],
+    [844, 390, 130, true],
+    [667, 375, 130, true],
+    [640, 360, 100, true],
+    [640, 360, 130, false],
+  ] as const) {
+    for (const language of ["en-GB", "es-ES", "ca-ES"]) {
+      it(`keeps every key ${clearOfFoot ? "above the foot" : "within 6 px of the foot's top"} and still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height || textScale !== 100 ? " and a phone's font" : ""} in ${language}`, async () => {
+        const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
+        if (width > height || textScale !== 100) await usePhoneFont(el);
+        await toCustomStep(el);
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const type = async (keys: Iterable<string>) => {
+          for (const key of keys) {
+            pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+            await el.updateComplete;
+          }
+          await measured();
+        };
+        const keys = () => {
+          const zero = pad.querySelector('[data-key="0"]')!.getBoundingClientRect();
+          expect(body(el).scrollTop).toBe(0);
+          expect(zero.bottom).toBeLessThanOrEqual(
+            footBar(el).getBoundingClientRect().top + (clearOfFoot ? 0 : 6),
+          );
+          if (width > height) {
+            const [back, done] = footButtons(el);
+            expect(done!.top).toBe(back!.top);
+          }
+          return [pad.querySelector('[data-key="1"]')!.getBoundingClientRect().top, zero.bottom];
+        };
+        const rowTop = () =>
+          root(el).querySelector("[data-guest-custom-row]")!.getBoundingClientRect().top;
+        const field = root(el).querySelector("wt-price-input")!;
+        await type("80");
+        expect(field.error).toBe("");
+        const [validKeys, validRow] = [keys(), rowTop()];
+        await type(["backspace", "backspace", "9"]);
+        expect(field.error).toBe(guestBillLabelsFor(language).customShort);
+        expect(keys()).toEqual(validKeys);
+        const message = field.shadowRoot!.querySelector('[part="error"]')!;
+        const linesPastOne =
+          message.getBoundingClientRect().height - parseFloat(getComputedStyle(message).lineHeight);
+        expect(rowTop() - validRow).toBeCloseTo(linesPastOne, 0);
+        await type("0");
+        expect(field.error).toBe("");
+        expect([keys(), rowTop()]).toEqual([validKeys, validRow]);
+      });
+    }
+  }
+
+  // At 390×724 with text at 130% the compact keys end above the foot, and only the keypad's
+  // padding under them does not fit.
+  for (const [width, height, textScale, crowded] of [
+    [390, 667, 100, false],
+    [360, 640, 100, false],
+    [390, 724, 130, false],
+    [360, 640, 130, true],
+  ] as const) {
+    it(`${crowded ? "drops" : "keeps"} the line under the custom amount's heading, every key above the foot, at ${width}×${height} with text at ${textScale}%`, async () => {
+      const el = await mountAt(width, height, view({ total: "73.20" }), textScale);
+      if (textScale !== 100) await usePhoneFont(el);
+      await toCustomStep(el);
+      const line = root(el).querySelector("[data-guest-custom-bill]")!;
+      expect([line.checkVisibility(), root(el).querySelector("[data-crowded]") !== null]).toEqual([
+        !crowded,
+        crowded,
+      ]);
+      const footTop = footBar(el).getBoundingClientRect().top;
+      for (const key of root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelectorAll("[data-key]"))
+        expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop);
+    });
+  }
+
+  for (const [width, height] of [
+    [844, 390],
+    [740, 360],
+    [640, 360],
+    [667, 375],
+  ] as const) {
+    for (const language of guestLanguages) {
+      it(`keeps each foot button one line and 52 px tall on every step, and every key of the custom amount above the foot, with a phone's font at ${width}×${height} in ${language}`, async () => {
+        const face = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(face));
+        const el = await mountAt(width, height, view({ language, total: "73.20" }));
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await measured();
+        const oneRowOfOneLine = () => {
+          const [first, second] = [...footBar(el).querySelectorAll("wt-button")].map((button) =>
+            button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
+          );
+          expect([first!.height, second!.height, second!.top]).toEqual([52, 52, first!.top]);
+        };
+        oneRowOfOneLine();
+        await toCustomStep(el);
+        oneRowOfOneLine();
+        root(el)
+          .querySelector("[data-guest-custom-back]")!
+          .shadowRoot!.querySelector("button")!
+          .click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("[data-guest-tip]")).not.toBeNull();
+        oneRowOfOneLine();
+        root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+        await el.updateComplete;
+        await measured();
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const fits = () => {
+          expect(body(el).scrollTop).toBe(0);
+          expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
+          expect(
+            pad.querySelector('[data-key="0"]')!.getBoundingClientRect().bottom,
+          ).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+        };
+        fits();
+        pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("wt-price-input")!.error).toBe(
+          guestBillLabelsFor(language).customShort,
+        );
+        fits();
+      });
+    }
+  }
+
+  for (const [width, height] of [
+    [844, 390],
+    [640, 360],
+  ] as const) {
+    for (const language of guestLanguages) {
+      it(`draws Bill over Tip beside the keypad, each whole on a line of its own, at ${width}×${height} in ${language}`, async () => {
+        const el = await mountAt(width, height, view({ language, total: "73.20" }));
+        await toCustomStep(el);
+        const row = root(el).querySelector<HTMLElement>("[data-guest-custom-row]")!;
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const lines = () => {
+          const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
+          const [bill, tip] = [...row.children].map((half) => {
+            const box = half.getBoundingClientRect();
+            const [label, figure] = [...half.children].map((part) => part.getBoundingClientRect());
+            expect(figure!.top, half.textContent!).toBe(label!.top);
+            expect(label!.left).toBeCloseTo(box.left, 0);
+            expect(figure!.right).toBeCloseTo(box.right, 0);
+            expect(box.left).toBeCloseTo(field.left, 0);
+            expect(box.right).toBeCloseTo(field.right, 0);
+            expect(half.scrollWidth).toBeLessThanOrEqual(half.clientWidth);
+            return box;
+          });
+          expect(tip!.top).toBeGreaterThanOrEqual(bill!.bottom);
+          expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+        };
+        lines();
+        for (const key of "99") {
+          pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+          await el.updateComplete;
+        }
+        await measured();
+        expect(row.querySelector("b")!.textContent).toBe(formatMoney("25.80", language));
+        lines();
+      });
+    }
+  }
+
+  for (const [width, height, size] of [
+    [360, 760, "22px"],
+    [390, 760, "22px"],
+    [390, 819, "22px"],
+    [360, 820, "26px"],
+    [390, 844, "26px"],
+  ] as const) {
+    for (const language of guestLanguages) {
+      it(`draws the tip steps' headings at ${size} and keeps every tile and key above the foot, with a phone's font, at ${width}×${height} in ${language}`, async () => {
+        const face = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(face));
+        const el = await mountAt(width, height, view({ language, total: "73.20" }));
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await measured();
+        const footTop = () => footBar(el).getBoundingClientRect().top;
+        await toTipStep(el);
+        expect(getComputedStyle(heading(el)).fontSize).toBe(size);
+        for (const tile of root(el).querySelectorAll("[data-guest-tip], [data-guest-custom]"))
+          expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop());
+        el.addEventListener("guest-bill-custom-step", (event) => {
+          el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+        });
+        root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+        await el.updateComplete;
+        await measured();
+        expect(getComputedStyle(heading(el)).fontSize).toBe(size);
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const fits = () => {
+          expect(body(el).scrollTop).toBe(0);
+          for (const key of pad.querySelectorAll("[data-key]"))
+            expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop());
+        };
+        fits();
+        pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("wt-price-input")!.error).toBe(
+          guestBillLabelsFor(language).customShort,
+        );
+        fits();
+      });
+    }
+  }
+
+  it("wraps a tip too long for its line beside the keypad, its figure at the line's end, rather than cutting it off", async () => {
+    const el = await mountAt(844, 390, view({ language: "eu-ES", total: "73.20" }));
+    await toCustomStep(el);
+    const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+    for (const key of "999999999") {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+    await measured();
+    const tip = root(el).querySelector<HTMLElement>("[data-guest-custom-row] > :last-child")!;
+    const [label, figure] = [...tip.children].map((part) => part.getBoundingClientRect());
+    expect(tip.querySelector("b")!.textContent).toBe(formatMoney("999999925.80", "eu-ES"));
+    expect(figure!.top).toBeGreaterThanOrEqual(label!.bottom);
+    expect(figure!.right).toBeCloseTo(tip.getBoundingClientRect().right, 0);
+    expect(tip.scrollWidth).toBeLessThanOrEqual(tip.clientWidth);
+  });
+
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
   const heading = (el: TillGuestBill) =>
@@ -957,13 +1679,10 @@ describe("till-guest-bill on a sideways phone", () => {
     ["upright to sideways", upright, sideways],
     ["sideways to upright", sideways, upright],
   ] as const) {
-    for (const [step, tipStep] of [
-      ["the bill", false],
-      ["the tip", true],
-    ] as const) {
+    for (const step of ["the bill", "the tip", "the custom amount"] as const) {
       it(`keeps focus on ${step}'s heading when the phone turns ${turned} and back`, async () => {
         const el = await mountAt(from[0], from[1]);
-        if (tipStep) await toTipStep(el);
+        await toStep(el, step);
         heading(el).focus();
         expect(root(el).activeElement).toBe(heading(el));
 
@@ -974,21 +1693,15 @@ describe("till-guest-bill on a sideways phone", () => {
       });
     }
 
-    for (const [step, tipStep, buttons] of [
-      ["the bill", false, ["data-guest-leave-tip", "data-guest-done"]],
-      ["the tip", true, ["data-guest-tip-done", "data-guest-tip-back"]],
+    for (const [step, buttons] of [
+      ["the bill", ["data-guest-leave-tip", "data-guest-done"]],
+      ["the tip", ["data-guest-tip-done", "data-guest-tip-back"]],
+      ["the custom amount", ["data-guest-tip-done", "data-guest-custom-back"]],
     ] as const) {
       for (const button of buttons) {
         it(`keeps focus on ${step}'s ${button} button when the phone turns ${turned} and back`, async () => {
           const el = await mountAt(from[0], from[1]);
-          if (tipStep) {
-            await toTipStep(el);
-            root(el)
-              .querySelector('[data-guest-tip="10"]')!
-              .shadowRoot!.querySelector<HTMLElement>("button")!
-              .click();
-            await el.updateComplete;
-          }
+          await toStep(el, step);
           const focused = () => root(el).activeElement?.hasAttribute(button) ?? false;
           footBar(el)
             .querySelector(`[${button}]`)!
@@ -1024,4 +1737,272 @@ describe("till-guest-bill on a sideways phone", () => {
       expect(root(el).activeElement).toBe(tile);
     });
   }
+});
+
+describe("till-guest-bill's custom amount", () => {
+  async function type(el: TillGuestBill, keys: string) {
+    for (const key of keys) {
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const name = key === "\b" ? "backspace" : key;
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${name}"]`)!.click();
+      await el.updateComplete;
+    }
+  }
+  const erase = async (el: TillGuestBill, times: number) => {
+    for (let press = 0; press < times; press++) await type(el, "\b");
+  };
+  const field = (el: TillGuestBill) =>
+    root(el).querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
+  const english = guestBillLabelsFor("en-GB");
+
+  /** The host also holds step 3, as Pay does. */
+  async function custom(guestBill = view()) {
+    const el = await mount(guestBill, true);
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    const tips: unknown[] = [];
+    const handBacks: unknown[] = [];
+    el.addEventListener("guest-bill-tip-done", (event) =>
+      tips.push((event as CustomEvent<unknown>).detail),
+    );
+    el.addEventListener("guest-bill-done", () => handBacks.push(true));
+    await press(el, "[data-guest-leave-tip]");
+    return { el, tips, handBacks };
+  }
+
+  it("offers Custom amount after the percentages, with nothing at its right", async () => {
+    const { el } = await custom();
+    const tile = root(el).querySelector<HTMLElement & { hint: string; checkPosition: string }>(
+      "[data-guest-custom]",
+    )!;
+    const fifteen = root(el).querySelector('[data-guest-tip="15"]')!;
+    expect(fifteen.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).toBe(
+      "Custom amount",
+    );
+    expect(tile.shadowRoot!.querySelector('[part="hint"]')).toBeNull();
+    expect(tile.getAttribute("check-position")).toBe("none");
+  });
+
+  it("opens step 3 with the bill, the field, Bill and Tip, the keypad and Done off", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    expect(text(el, "h2")).toBe("How much would you like to pay?");
+    expect(text(el, "[data-guest-custom-bill]")).toBe(
+      "Your bill is €39.15. Anything above it is a tip.",
+    );
+    expect(root(el).querySelector("wt-price-input")!.label).toBe("You pay");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    expect(root(el).querySelector("till-numeric-pad")).not.toBeNull();
+    expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
+    expect(foot(el)).toEqual([
+      { text: "Done · hand back to your waiter", variant: "secondary", disabled: true },
+      { text: "Back to the percentages", variant: "secondary", disabled: false },
+    ]);
+  });
+
+  it("makes the tip what the typed total is above the bill, and Done hands it back once", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "45");
+    expect(field(el).value).toBe("45");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €5.85");
+    expect(root(el).querySelector("[data-guest-custom-row] b")!.textContent!.trim()).toBe("€5.85");
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([{ amount: "5.85" }]);
+    expect(handBacks).toEqual([]);
+  });
+
+  it("keeps one Done, off, below the bill, and hands back with no tip at the bill", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "39.1");
+    expect(foot(el).filter(({ text }) => text === english.tipDone)).toEqual([
+      { text: english.tipDone, variant: "secondary", disabled: true },
+    ]);
+    await type(el, "5");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([]);
+    expect(handBacks).toEqual([true]);
+  });
+
+  it("says beside the field that an amount below the bill is less than it, and nothing at the bill, above it or empty", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    const error = () => root(el).querySelector("wt-price-input")!.error;
+    expect(error()).toBe("");
+    await type(el, "39.14");
+    expect(error()).toBe(english.customShort);
+    expect(foot(el)[0]).toMatchObject({ variant: "secondary", disabled: true });
+    await erase(el, 1);
+    await type(el, "5");
+    expect(error()).toBe("");
+    await type(el, "9");
+    expect(field(el).value).toBe("39.15");
+    await erase(el, 5);
+    await type(el, "45");
+    expect(error()).toBe("");
+    await erase(el, 2);
+    expect(field(el).value).toBe("");
+    expect(error()).toBe("");
+  });
+
+  it("says an amount below the bill is less than it, in the guest's language", async () => {
+    const { el } = await custom();
+    await pick(el, "es-ES");
+    await press(el, "[data-guest-custom]");
+    await type(el, "5");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(
+      guestBillLabelsFor("es-ES").customShort,
+    );
+  });
+
+  it("holds keypad presses to what an amount can hold", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "45.123");
+    expect(field(el).value).toBe("45.12");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
+  });
+
+  it("takes an edit typed into the field, so Done is off and hands back nothing for an entry that is not an amount", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "45.12");
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    const input = field(el);
+    input.focus();
+    input.setSelectionRange(5, 5);
+    await userEvent.keyboard("3");
+    await el.updateComplete;
+    expect(input.value).toBe("45.123");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(english.customInvalid);
+    expect(foot(el)[0]).toMatchObject({ variant: "secondary", disabled: true });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([]);
+    expect(handBacks).toEqual([]);
+  });
+
+  it("reads the guest's decimal comma typed into the field, an unfinished one marked as nothing wrong", async () => {
+    const { el, tips } = await custom();
+    await pick(el, "ca-ES");
+    await press(el, "[data-guest-custom]");
+    await type(el, "45");
+    const input = field(el);
+    input.focus();
+    input.setSelectionRange(2, 2);
+    await userEvent.keyboard(",");
+    await el.updateComplete;
+    expect(input.value).toBe("45,");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    expect(foot(el)[0]).toMatchObject({ disabled: true });
+    await userEvent.keyboard("5");
+    await el.updateComplete;
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([{ amount: "6.35" }]);
+  });
+
+  it("does on Enter at a keypad key what Done does, and nothing while Done is off", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "39");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    pad.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(field(el).value).toBe("39");
+    expect([tips, handBacks]).toEqual([[], []]);
+    await type(el, "5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(tips).toEqual([{ amount: "355.85" }]);
+    expect(handBacks).toEqual([]);
+  });
+
+  it("does on Enter in the field what Done does, and nothing while Done is off", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "39");
+    const input = field(el);
+    input.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect([tips, handBacks]).toEqual([[], []]);
+    await type(el, ".15");
+    input.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(tips).toEqual([]);
+    expect(handBacks).toEqual([true]);
+  });
+
+  it("goes Back to the percentages and keeps what was typed", async () => {
+    const steps: unknown[] = [];
+    const { el } = await custom();
+    el.addEventListener("guest-bill-custom-step", (event) =>
+      steps.push((event as CustomEvent<unknown>).detail),
+    );
+    await press(el, "[data-guest-custom]");
+    await type(el, "50");
+    await press(el, "[data-guest-custom-back]");
+    expect(text(el, "h2")).toBe(english.tipHeading);
+    expect(root(el).querySelectorAll("[data-guest-tip]")).toHaveLength(3);
+    await press(el, "[data-guest-custom]");
+    expect(field(el).value).toBe("50.00");
+    expect(steps).toEqual([{ custom: true }, { custom: false }, { custom: true }]);
+  });
+
+  it("keeps the typed total when the bill grows above it, turning Done off", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "40");
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    el.view = view({ total: "41.00" });
+    await el.updateComplete;
+    expect(field(el).value).toBe("40");
+    expect(foot(el)[0]).toMatchObject({ disabled: true });
+  });
+
+  it("words step 3 and its money in the guest's language, typing with its decimal mark", async () => {
+    const { el } = await custom();
+    await pick(el, "ca-ES");
+    const labels = guestBillLabelsFor("ca-ES");
+    expect(
+      root(el)
+        .querySelector("[data-guest-custom]")!
+        .shadowRoot!.querySelector('[part="label"]')!
+        .textContent!.trim(),
+    ).toBe(labels.customAmount);
+    await press(el, "[data-guest-custom]");
+    const money = (amount: string) => formatMoney(amount, "ca-ES");
+    const squeeze = (words: string) => words.replace(/\s+/g, " ");
+    expect(text(el, "h2")).toBe(labels.customHeading);
+    expect(text(el, "[data-guest-custom-bill]")).toBe(
+      squeeze(labels.customOnBill.replace("{amount}", money("39.15"))),
+    );
+    expect(root(el).querySelector("wt-price-input")!.label).toBe(labels.customPays);
+    await type(el, "45.5");
+    expect(field(el).value).toBe("45,5");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(pad.shadowRoot!.querySelector('[data-key="."] [aria-hidden="true"]')!.textContent).toBe(
+      ",",
+    );
+    expect(text(el, "[data-guest-custom-row]")).toBe(
+      squeeze(
+        `${labels.customBill.replace("{amount}", money("39.15"))} ${labels.customTip.replace("{amount}", money("6.35"))}`,
+      ),
+    );
+    expect(foot(el).map(({ text }) => text)).toEqual([labels.tipDone, labels.customBack]);
+    expect(
+      root(el).querySelector("[data-guest-custom-row]")!.closest("[lang]")!.getAttribute("lang"),
+    ).toBe("ca-ES");
+  });
 });

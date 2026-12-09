@@ -376,3 +376,28 @@ it("hides a key's spoken name from sight while keeping it in the accessibility t
     .element(page.elementLocator(el).getByRole("button", { name: "Backspace", exact: true }))
     .toBeInTheDocument();
 });
+
+it("shows a given locale's decimal mark, its keys' names staying in the staff language", async () => {
+  const before = currentLocale();
+  onTestFinished(() => setLocale(before));
+  setLocale("en");
+  const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { value: "", locale: "ca" });
+  const decimal = el.shadowRoot!.querySelector<HTMLElement>('[data-key="."]')!;
+  expect(decimal.querySelector('[aria-hidden="true"]')!.textContent).toBe(",");
+  const name = decimal.querySelector(".sr-only")!;
+  expect([name.textContent, name.getAttribute("lang")]).toEqual(["Decimal point", "en"]);
+  const backspace = el.shadowRoot!.querySelector('[data-key="backspace"] .sr-only')!;
+  expect(backspace.getAttribute("lang")).toBe("en");
+  el.locale = "en-GB";
+  await el.updateComplete;
+  expect(decimal.querySelector('[aria-hidden="true"]')!.textContent).toBe(".");
+});
+
+it("shows the staff language's decimal mark for an empty locale", async () => {
+  const before = currentLocale();
+  onTestFinished(() => setLocale(before));
+  setLocale("es-ES");
+  const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { value: "", locale: "" });
+  const decimal = el.shadowRoot!.querySelector('[data-key="."] [aria-hidden="true"]');
+  expect(decimal?.textContent).toBe(",");
+});

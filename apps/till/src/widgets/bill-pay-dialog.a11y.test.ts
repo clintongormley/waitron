@@ -212,13 +212,12 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           const breakdown = root.querySelector("[data-quiet-pay-breakdown]")!;
           const summary = breakdown.querySelector("span")!.getBoundingClientRect();
           const actions = [...breakdown.querySelectorAll("wt-button")];
-          expect(actions.map((action) => action.textContent?.trim())).toEqual([
-            locale === "en" ? "Edit tip" : "Editar propina",
-          ]);
-          const editTip = actions[0]!;
-          const editBox = editTip.getBoundingClientRect();
-          expect(editBox.top).toBeLessThan(summary.bottom);
-          expect(editBox.right).toBeLessThanOrEqual(breakdown.getBoundingClientRect().right);
+          const label = locale === "en" ? "Remove tip" : "Quitar propina";
+          expect(actions.map((action) => action.textContent?.trim())).toEqual([label]);
+          const removeTip = actions[0]!;
+          const removeBox = removeTip.getBoundingClientRect();
+          expect(removeBox.top).toBeLessThan(summary.bottom);
+          expect(removeBox.right).toBeLessThanOrEqual(breakdown.getBoundingClientRect().right);
           const icons = [
             root
               .querySelector("till-device-sheet")!
@@ -234,7 +233,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             tipText.selectNodeContents(breakdown.querySelector("span")!);
             const tileTop = choices[0]!.getBoundingClientRect().top;
             expect.soft(tileTop - tipText.getBoundingClientRect().bottom).toBeLessThanOrEqual(15);
-            const target = editTip.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+            const target = removeTip.shadowRoot!.querySelector("button")!.getBoundingClientRect();
             expect.soft(target.height).toBeGreaterThanOrEqual(24);
             expect.soft(target.bottom).toBeLessThan(tileTop);
 
@@ -253,20 +252,19 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             path: `__screenshots__/quiet-pay-q1-${locale}-${theme}-${width}x${height}.png`,
           });
           if (width === 390) {
-            const edit = editTip.shadowRoot!.querySelector("button")!;
-            expect(edit.getAttribute("aria-expanded")).toBe("false");
-            await pressed(el, "[data-quiet-pay-tip]");
-            expect(edit.getAttribute("aria-expanded")).toBe("true");
-            const label = locale === "en" ? "Remove tip" : "Quitar propina";
+            const lineButton = removeTip.shadowRoot!.querySelector("button")!;
+            expect(lineButton.hasAttribute("aria-expanded")).toBe(false);
             const remove = page.getByRole("button", { name: label, exact: true });
+            await remove.click({ timeout: 2000 });
+            await el.updateComplete;
+            expect(root.activeElement).toBe(removeTip);
+            expect(lineButton.getAttribute("aria-expanded")).toBe("false");
+            await pressed(el, "[data-quiet-pay-tip]");
+            expect(lineButton.getAttribute("aria-expanded")).toBe("true");
             expect(
               root.querySelector("[data-clear-card-tip]")!.getBoundingClientRect().height,
             ).toBeGreaterThanOrEqual(24);
             await expectNoA11yViolations(host);
-            await remove.click({ timeout: 2000 });
-            await el.updateComplete;
-            expect(root.activeElement).toBe(editTip);
-            expect(edit.getAttribute("aria-expanded")).toBe("false");
           }
           if (height === 390) {
             const body = root

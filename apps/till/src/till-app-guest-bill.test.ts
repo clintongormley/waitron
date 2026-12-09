@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { guestBillLabelsFor } from "@waitron/country-packs";
+import { COUNTRY_PACKS, guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
 import {
   answerOwnReceipt,
@@ -51,8 +51,10 @@ import * as party from "../test/party-app-fixture.js";
 import {
   cancelReason,
   cleanupWidgets,
+  loadPhoneFont,
   mountWidget,
   pageAt,
+  PHONE_FONT,
   resetPage,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -574,6 +576,66 @@ describe("the guest's tip, charged once with the card", () => {
     expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "12.00" });
   });
 
+  it("on a printed bill, shows the guest's bill and charges the guest's 10% once on the reader", async () => {
+    const { el, api } = await mountApp({
+      ...withReader,
+      getPartyBills: vi.fn(async () => [
+        billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/7" }),
+      ]),
+      getBillBalance: vi.fn(async () => balanceOf({ status: "placed", saleId: "printed-sale" })),
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("card", "12.00"),
+    });
+    await openPay(el);
+    await guestLeaves(el, 10);
+
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "12.00" });
+    const charge = await readyBillCharge(el);
+    expect(text(charge)).toContain(money("132.00"));
+    await userEvent.click(charge);
+    await flush(el);
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "12.00" });
+  });
+
+  it.each<[string, (el: TillApp) => Promise<void>]>([
+    ["the guest's 10%", (el) => guestLeaves(el, 10)],
+    [
+      "a tip the waiter typed",
+      async (el) => {
+        await handBack(el, "skip");
+        await type(el, "cardTip", "12");
+        await press(el, "[data-quiet-pay-tip]");
+      },
+    ],
+  ])("Remove tip on Pay's tip line drops %s and charges the bill only", async (_, tipped) => {
+    const { el, api } = await mountApp({
+      ...withReader,
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("card", "0.00"),
+    });
+    await openPay(el);
+    await tipped(el);
+    await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
+    const removeTip = inDialog(el, "[data-quiet-pay-tip]")!;
+    expect(text(removeTip)).toBe("Remove tip");
+
+    await press(el, "[data-quiet-pay-tip]");
+    await expect.poll(() => asked(api).at(-1)).not.toHaveProperty("addedTip");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
+    const charge = await readyBillCharge(el);
+    expect(text(charge)).toContain(money("120.00"));
+    await userEvent.click(charge);
+    await flush(el);
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader" });
+    expect(sent(api)[0]).not.toHaveProperty("addedTip");
+  });
+
   it("charges the guest's 10% once on Other card machine", async () => {
     const { el, api } = await mountApp({
       ...handKeyed,
@@ -815,6 +877,141 @@ describe("the guest's tip, charged once with the card", () => {
     await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "5" });
   });
 
+  it("charges the bill and the tip above it once on the reader after the guest types €126.80", async () => {
+    const { el, api } = await mountApp({
+      ...withReader,
+      previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+        const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
+        const charged = (12000 + Math.round(Number(tip) * 100)) / 100;
+        return {
+          kind: "allocated",
+          applied: "120.00",
+          tip,
+          change: null,
+          charged: charged.toFixed(2),
+        };
+      }),
+      takeBillPayment: paid("card", "6.80"),
+    });
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const guest = guestBill(el)!;
+    const tap = async (selector: string) => {
+      await guest.updateComplete;
+      guest
+        .shadowRoot!.querySelector(selector)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await flush(el);
+    };
+    await tap("[data-guest-leave-tip]");
+    await tap("[data-guest-custom]");
+    for (const key of "126.8") {
+      const pad = guest.shadowRoot!.querySelector("till-numeric-pad")!;
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await flush(el);
+    }
+    await tap("[data-guest-tip-done]");
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "6.80" });
+    const charge = await readyBillCharge(el);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("126.80"));
+    expect(text(charge)).toContain(money("126.80"));
+    await userEvent.click(charge);
+    await flush(el);
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "6.80" });
+  });
+
+  it.each([
+    [768, "22px"],
+    [820, "26px"],
+  ])(
+    "on a 1024×%i till, draws the tip steps' headings at %s in Pay's docked pane, with every tile and key above the foot in every guest language",
+    async (height, size) => {
+      await pageAt(1024, height);
+      onTestFinished(resetPage);
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const languages = [
+        ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
+      ];
+      const { el } = await mountApp({
+        ...withReader,
+        getTill: vi.fn().mockResolvedValue({
+          ...(await withReader.getTill()),
+          receiptLanguages: languages,
+        }),
+        previewBillPayment: previewBillPayment(),
+      });
+      el.parentElement!.style.blockSize = "100%";
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await openPay(el);
+      await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+      const guest = guestBill(el)!;
+      const shadow = guest.shadowRoot!;
+      const settle = async () => {
+        await flush(el);
+        await guest.updateComplete;
+        await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
+      };
+      const tap = async (selector: string) => {
+        await guest.updateComplete;
+        shadow.querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+        await settle();
+      };
+      const pickLanguage = async (code: string) => {
+        const chip = shadow.querySelector<HTMLElement>(
+          'wt-row-actions[data-sheet="guest-language"]',
+        )!;
+        await userEvent.click(chip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+        await vi.waitFor(() =>
+          expect(chip.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+        );
+        await userEvent.click(chip.querySelector<HTMLElement>(`[data-choice="${code}"]`)!);
+        await settle();
+        expect(shadow.querySelector("[data-guest-part]")!.getAttribute("lang")).toBe(code);
+      };
+      const footTop = () => shadow.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
+      const headingSize = () => getComputedStyle(shadow.querySelector("h2")!).fontSize;
+      await settle();
+      expect(guest.getBoundingClientRect()).toMatchObject({ height });
+      expect(guest.getBoundingClientRect().width).toBeLessThan(430);
+
+      await tap("[data-guest-leave-tip]");
+      for (const language of languages) {
+        await pickLanguage(language);
+        expect(headingSize()).toBe(size);
+        for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
+          expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+      }
+      await tap("[data-guest-custom]");
+      const keys = () => [
+        ...shadow.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+      ];
+      for (const typed of ["", "5"]) {
+        if (typed) {
+          keys()
+            .find((key) => key.getAttribute("data-key") === typed)!
+            .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+          await settle();
+        }
+        for (const language of languages) {
+          await pickLanguage(language);
+          expect(headingSize()).toBe(size);
+          expect(shadow.querySelector("wt-price-input")!.error).toBe(
+            typed ? guestBillLabelsFor(language).customShort : "",
+          );
+          for (const key of keys())
+            expect(key.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+        }
+      }
+    },
+  );
+
   describe("the browser's Back from the guest's tip", () => {
     async function phonePay(phone = true) {
       if (phone) {
@@ -881,6 +1078,67 @@ describe("the guest's tip, charged once with the card", () => {
 
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => heading(el)).toBe(bill);
+      history.back();
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(tablePath);
+    });
+
+    async function typeTotal(el: TillApp, keys: string) {
+      for (const key of keys) {
+        const pad = guestBill(el)!.shadowRoot!.querySelector("till-numeric-pad")!;
+        pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await flush(el);
+      }
+    }
+    const typed = (el: TillApp) =>
+      guestBill(el)!
+        .shadowRoot!.querySelector("wt-price-input")!
+        .shadowRoot!.querySelector("input")!.value;
+    /** The fixture venue words the guest's bill in Spanish first. */
+    const words = guestBillLabelsFor("es-ES");
+
+    it("on a 390 px phone, Back on the custom amount goes to the percentages, keeping the total typed", async () => {
+      const { el, payPath, bill } = await phonePay();
+      await tap(el, "[data-guest-leave-tip]");
+      const tipPath = location.pathname;
+      await tap(el, "[data-guest-custom]");
+      await typeTotal(el, "130");
+      expect(heading(el)).toBe(words.customHeading);
+      expect(location.pathname).not.toBe(tipPath);
+
+      history.back();
+      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      expect(location.pathname).toBe(tipPath);
+      await tap(el, "[data-guest-custom]");
+      expect(typed(el)).toBe("130,00");
+
+      history.back();
+      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      history.back();
+      await expect.poll(() => heading(el)).toBe(bill);
+      expect(location.pathname).toBe(payPath);
+      expect(dialog(el)).not.toBeNull();
+    });
+
+    it("on a till, Escape and Back to the percentages each go back one step, leaving none behind", async () => {
+      const { el, tablePath, payPath, bill } = await phonePay(false);
+      await tap(el, "[data-guest-leave-tip]");
+      const tipPath = location.pathname;
+      await tap(el, "[data-guest-custom]");
+      await typeTotal(el, "125");
+
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      await expect.poll(() => location.pathname).toBe(tipPath);
+      await tap(el, "[data-guest-custom]");
+      expect(typed(el)).toBe("125,00");
+      await tap(el, "[data-guest-custom-back]");
+      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      await expect.poll(() => location.pathname).toBe(tipPath);
+
+      history.back();
+      await expect.poll(() => heading(el)).toBe(bill);
+      expect(location.pathname).toBe(payPath);
       history.back();
       await expect.poll(() => dialog(el)).toBeNull();
       expect(location.pathname).toBe(tablePath);

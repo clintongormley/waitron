@@ -595,9 +595,11 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`CashFit`,
+The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
-`wideField` to keep it as wide as its form.
+`wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
+that language (default: the staff's); the keys' spoken names stay in the staff's language and are
+marked with it.
 
 Do not write your own group of `aria-pressed` buttons: use `wt-segmented-control` for one choice and
 round pills (`togglePill`) for several at once. `scripts/choice-controls.test.ts` holds each product
@@ -1530,7 +1532,18 @@ On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the k
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
-`apps/till/src/widgets/compact-keys.ts`).
+`apps/till/src/widgets/compact-keys.ts`). A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
+amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
+only the keys must end above the foot, the keys: compact keys first, then `crowded`, which each
+screen draws with its own `[data-crowded]` styles. Neither step goes back while the panel stays
+shown at the same screen size. Pass `locale` to write the amount and the keypad's decimal
+key in another language, such as the guest's; it defaults to the staff's. Cash and the guest's custom
+amount, which mark the field the keys type into rather than the keypad, add
+`keypadAmountEntryStyles` with the selector of the element holding both. For a phone held
+sideways, both also add `sidewaysAmountEntryStyles(layout, entry)`: the field in a 170 px column
+left of the keypad, both at the top, and the screen's other words and figures in the room beside
+them. Add it after the screen's own rules for the field and keypad, whose field rule it overrides
+only by coming later. Cash moves its field under its figures below 370 px tall.
 
 A form says nothing about errors until the operator first presses its primary action (owner rule,
 2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves

@@ -464,10 +464,11 @@ describe("receipt labels", () => {
     );
   });
 
-  it("uses the Valencian heading and retry on the guest's bill and the other Catalan words", () => {
+  it("uses the Valencian heading, custom amount message and retry on the guest's bill and the other Catalan words", () => {
     expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.guestBillLabels?.["ca-ES"],
       heading: "Ací té el seu compte",
+      customInvalid: "Introduïsca un import, com ara 50 o 50,00",
       failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
     });
   });
@@ -481,6 +482,16 @@ describe("receipt labels", () => {
     expect(failed("eu-ES")).toBe("Ezin izan da osatu. Saiatu berriro.");
   });
 
+  it("says a custom amount below the bill is less than the guest's bill, as Cash says it of a payment", () => {
+    const short = (locale: string) => SPAIN.guestBillLabels?.[locale]?.customShort;
+    expect(short("en-GB")).toBe("That is less than your bill.");
+    expect(short("es-ES")).toBe("Es menos que su cuenta.");
+    expect(short("ca-ES")).toBe("És menys que el seu compte.");
+    expect(short("ca-ES-valencia")).toBe("És menys que el seu compte.");
+    expect(short("gl-ES")).toBe("É menos que a súa conta.");
+    expect(short("eu-ES")).toBe("Kontua baino gutxiago da.");
+  });
+
   it.each([...SPAIN.invoiceLocales, "en-GB"])(
     "gives %s every guest's bill word as non-empty text, the table line naming its table",
     (locale) => {
@@ -492,6 +503,15 @@ describe("receipt labels", () => {
       }
       expect(labels?.table).toContain("{table}");
       expect(labels?.tipOnBill).toContain("{amount}");
+    },
+  );
+
+  it.each([...SPAIN.invoiceLocales, "en-GB"])(
+    "gives %s the guest's custom amount words, each figure in its place",
+    (locale) => {
+      const labels = SPAIN.guestBillLabels?.[locale];
+      for (const key of ["customOnBill", "customBill", "customTip"] as const)
+        expect(labels?.[key], key).toContain("{amount}");
     },
   );
 
