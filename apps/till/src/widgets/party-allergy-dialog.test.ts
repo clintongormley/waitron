@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WtButton, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
@@ -512,6 +512,36 @@ describe("A669 allergy dialog", () => {
     await click(el, "[data-primary]");
     expect(results[0]!.expectedPartyRevision).toBe(7);
   });
+  it("shows a newer read in place when nothing was edited, and sends under its revision", async () => {
+    const el = await mount("allergies", "edit");
+    const next = view("allergies");
+    next.snapshot.revision = 8;
+    next.snapshot.guests[1]!.who = "Red scarf";
+    el.view = next;
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).toContain("Red scarf");
+    expect(el.shadowRoot!.textContent).not.toContain("Blue shirt");
+    await click(el, '[data-edit="0"]');
+    await fill(el, "guest-0-who", "Seat 4");
+    const results = confirmations(el);
+    await click(el, "[data-primary]");
+    expect(results[0]!.expectedPartyRevision).toBe(8);
+  });
+
+  it("Escape dismisses only the No allergies question and keeps every guest", async () => {
+    const el = await mount("allergies", "edit");
+    const results = confirmations(el);
+    await click(el, "[data-none]");
+    expect(el.shadowRoot!.querySelector("[data-confirm-delete]")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-confirm-delete]")).toBeNull(),
+    );
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+    expect(el.shadowRoot!.textContent).toContain("Blue shirt");
+    expect(results).toEqual([]);
+  });
+
   it("returns no revision for a preview of a free table", async () => {
     const el = await mount();
     const results = confirmations(el);

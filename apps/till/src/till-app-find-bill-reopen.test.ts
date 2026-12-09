@@ -733,3 +733,126 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
     expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
   });
 });
+
+describe("Reopen bill from Find a bill, the move's answers", () => {
+  const closed = {
+    code: "service_zone.closed",
+    status: 409,
+    zoneId: "z2",
+    closedZoneName: "Terrace",
+    closesAt: "22:00",
+  };
+  const lateSend = (el: TillApp) => root(el).querySelector("till-late-send-dialog");
+  const confirm = (el: TillApp) =>
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+  it("sends the seated party's bill edits in bill order", async () => {
+    const seated = heldTable({ id: "v7", revision: 6 });
+    const later = { billId: "wo-8", editorVersion: 1, draftId: null, draftRevision: null };
+    const earlier = { billId: "wo-3", editorVersion: 4, draftId: null, draftRevision: null };
+    const { el, api } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([seated]),
+      listDrafts: vi.fn().mockResolvedValue({ drafts: [], billEdits: [later, earlier] }),
+    });
+    await pressTile(el);
+    await tapTable(el, "t4");
+    confirm(el);
+
+    await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
+    expect(vi.mocked(api.splitAfterPrint).mock.calls[0]![1]!.revisions!.expectedEdits).toEqual([
+      earlier,
+      later,
+    ]);
+  });
+
+  it("asks before reopening into a closed area, and on agreement sends again naming that area", async () => {
+    const splitAfterPrint = vi
+      .fn()
+      .mockRejectedValueOnce(closed)
+      .mockResolvedValueOnce({ billId: "wo-10", correctiveNumber: "R/5" });
+    const { el } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint,
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+
+    await vi.waitFor(() =>
+      expect(lateSend(el)?.shadowRoot?.querySelector("wt-dialog")?.heading).toBe(
+        "Terrace closed at 22:00",
+      ),
+    );
+    expect(splitAfterPrint).toHaveBeenCalledOnce();
+    lateSend(el)!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!.click();
+
+    await vi.waitFor(() => expect(splitAfterPrint).toHaveBeenCalledTimes(2));
+    expect(splitAfterPrint.mock.calls[0]![1].revisions).not.toHaveProperty("closedZoneId");
+    expect(splitAfterPrint.mock.calls[1]![1].revisions).toEqual({
+      ...splitAfterPrint.mock.calls[0]![1].revisions,
+      closedZoneId: "z2",
+    });
+    await vi.waitFor(() =>
+      expect((el as unknown as { activeTableId?: string }).activeTableId).toBe("t2"),
+    );
+  });
+
+  it("declining the closed area leaves the question open to send again, and sends nothing more", async () => {
+    const splitAfterPrint = vi.fn().mockRejectedValue(closed);
+    const { el } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint,
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+
+    await vi.waitFor(() =>
+      expect(lateSend(el)?.shadowRoot?.querySelector("wt-dialog")).toBeTruthy(),
+    );
+    lateSend(el)!.shadowRoot!.querySelector<HTMLElement>("wt-button[variant=secondary]")!.click();
+
+    await vi.waitFor(() => expect(question(el)!.busy).toBe(false));
+    expect(question(el)!.refusal).toBeNull();
+    expect(splitAfterPrint).toHaveBeenCalledOnce();
+    expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
+  });
+
+  it("keeps a refusal the question words in the question, leaving the window open", async () => {
+    const { el } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint: vi.fn().mockRejectedValue({ code: "bill.payments_received", status: 409 }),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+
+    await vi.waitFor(() => expect(question(el)!.refusal?.code).toBe("bill.payments_received"));
+    expect(question(el)!.busy).toBe(false);
+    expect(
+      collection(el)!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
+    ).toBeFalsy();
+  });
+
+  it("a refusal answered after the window was closed through Back shows nothing", async () => {
+    let refuse!: (error: unknown) => void;
+    const { el, api } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint: vi.fn(() => new Promise((_, failed) => (refuse = failed))),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+    await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
+
+    history.back();
+    await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-dialog")).toBeNull());
+    refuse({ code: "bill.payments_received", status: 409 });
+    await flush(el);
+    await new Promise((done) => setTimeout(done, 50));
+    await flush(el);
+
+    expect(question(el)).toBeNull();
+    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  });
+});

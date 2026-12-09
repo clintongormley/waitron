@@ -131,6 +131,21 @@ describe("Change customer's refusals", () => {
     expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
   });
 
+  it("clears a refused detail's error and the bottom line once that field is edited", async () => {
+    const { screen, api } = await mount();
+    api.changeCustomer.mockRejectedValue(
+      refused("invoice.recipient_invalid", { field: "legalName" }),
+    );
+    await fill(screen, "legalName", "Acme Catering SL");
+    await press(screen, api);
+    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+
+    await fill(screen, "legalName", "Acme Events SL");
+
+    expect(field(screen, "legalName").error).toBe("");
+    expect(invoiceMessage(screen)).toBe("");
+  });
+
   it("shows a refused way under the corrective invoice's line", async () => {
     const { screen, api } = await mount(
       changeView({
@@ -238,6 +253,19 @@ describe("Change customer's PIN step", () => {
     expect(pinDialog(screen)!.error!.personId).toBe("boss");
     pinDialog(screen)!.dispatchEvent(new CustomEvent("override-cancel"));
     await screen.updateComplete;
+    expect(pinDialog(screen)).toBeNull();
+    expect(screen.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+  });
+
+  it("shows the generic sentence, and no PIN step, when the list of who may approve cannot be read", async () => {
+    const { screen, api } = await mount();
+    api.changeCustomer.mockRejectedValue(refused("authorization.not_permitted", { status: 403 }));
+    api.listApprovers.mockRejectedValue(refused("server.internal", { status: 500 }));
+    await fill(screen, "legalName", "Acme Catering SL");
+    await press(screen, api);
+    await vi.waitFor(() =>
+      expect(invoiceMessage(screen)).toBe("Request unsuccessful, please try again."),
+    );
     expect(pinDialog(screen)).toBeNull();
     expect(screen.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   });
