@@ -30,16 +30,27 @@ it.each([
   [
     "en-GB",
     "Give cash refunds",
-    "Cash back for a card payment, cash refunds on a bill closed on an earlier day, and refunds keyed on the separate card terminal.",
+    "Cash back for a card payment, cash refunds of a payment taken on an earlier day, and refunds keyed on the separate card terminal.",
   ],
   [
     "es-ES",
     "Dar devoluciones en efectivo",
-    "Efectivo por un pago con tarjeta, devoluciones en efectivo de una cuenta cerrada otro día y devoluciones hechas en un datáfono aparte.",
+    "Efectivo por un pago con tarjeta, devoluciones en efectivo de un pago cobrado otro día y devoluciones hechas en un datáfono aparte.",
+  ],
+  [
+    "ca-ES",
+    "Fes devolucions en efectiu",
+    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent.",
   ],
 ])("names in %s the cash refund permission for what it guards", (locale, label, help) => {
   expect(catalogues[locale]!["permission.sale.refund"]).toBe(label);
   expect(catalogues[locale]!["permission.sale.refund.help"]).toContain(help);
+});
+
+it("describes in Valencian the cash refund permission for what it guards", () => {
+  expect(catalogues["ca-ES-valencia"]!["permission.sale.refund.help"]).toContain(
+    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent.",
+  );
 });
 
 // The server asks Take payments for the till's Reopen bill.

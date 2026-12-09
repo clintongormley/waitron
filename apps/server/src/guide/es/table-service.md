@@ -553,8 +553,8 @@ sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido.
 a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
 empezado?**. Después toca **Cancelar, se cobra**, que mantiene el cobro en la cuenta, o **Cancelar y
 devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
-motivo**. Si no puedes hacer devoluciones, alguien que pueda
-introduce su PIN.
+motivo**. Si no tienes **Dar devoluciones en efectivo**,
+alguien que lo tenga introduce su PIN.
 
 Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta
 **Cancelar y devolver** de ese plato lo muestra entonces en **Vuelve con él, por invitación** y el
@@ -580,8 +580,8 @@ ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero vu
 pagados de la cuenta cuando los marcas todos.
 
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
-marcado. **Atrás** deja la mesa abierta. Si marcas **Devolución** y no puedes hacer devoluciones,
-alguien que pueda introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
+marcado. **Atrás** deja la mesa abierta. Si marcas **Devolución** y no tienes **Dar devoluciones en
+efectivo**, alguien que lo tenga introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
 Cuando la mesa se cierra, una ventana **Devolución** muestra cada ticket con platos marcados. Elige
@@ -689,7 +689,8 @@ antes de devolver el dinero en el datáfono: Waitron no puede registrar la devol
 Para un pago con tarjeta registrado desde un datáfono aparte, devuélvelo en ese datáfono solo
 cuando la ventana te lo pida, y completa allí la devolución antes de confirmarlo en la ventana.
 Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba después su
-registro en Waitron con su PIN.
+registro en Waitron con su PIN. En una ventana **Devolución en curso**, un responsable o encargado
+aprueba su registro con su PIN cada vez.
 
 Si una devolución no recibe respuesta, revisa los pagos de la cuenta antes de intentarla otra vez.
 La primera petición puede haberse completado.

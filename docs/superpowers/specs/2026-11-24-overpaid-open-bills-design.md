@@ -6,6 +6,9 @@
 > The owner’s 4 December decision in that design removes the note below the overpaid total.
 > Its 8 December note puts Keep as tip on card payments only, so a Keep as tip may leave the bill
 > overpaid rather than close it.
+> The [one refund window design](2026-12-08-one-refund-window-design.md) of 8 December asks the PIN
+> for cash back for a card only when the person lacks **Give cash refunds**, the renamed **Refund
+> payments**.
 
 Status: design approved by the owner, 24 November 2026 at 23:2x in the watcher's window: "yes build it,
 and make the cash back an assignable permission". The owner was shown the watcher's summaries of both drafts and five of the seven pictures, not this

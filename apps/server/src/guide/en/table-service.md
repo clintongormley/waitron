@@ -524,7 +524,7 @@ own answers. **How many** goes up to the number not yet served. If the dish has 
 but nobody has marked it started, answer **Has the kitchen started it?** first. Then tap **Cancel,
 still charge**, which keeps the charge on the bill, or **Cancel and refund** with the amount. Both
 ask **Why? (optional)**: tap a reason, or **No reason**. If you
-cannot give refunds yourself, someone who can enters their PIN.
+do not have **Give cash refunds**, someone who has it enters their PIN.
 
 A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and
 refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.
@@ -550,8 +550,8 @@ free** has no tick of its own: its money is refunded with the bill's paid dishes
 all.
 
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. If you tick **Refund** and cannot give refunds yourself, someone who
-can enters their PIN. When a payment was taken in a way this device does not take, the window says
+**Back** leaves the table open. If you tick **Refund** and do not have **Give cash refunds**, someone
+who has it enters their PIN. When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
 Once the table is finished, a **Refund** window lists each receipt with ticked dishes. Choose one to
@@ -648,7 +648,8 @@ on the terminal: Waitron cannot record the refund while the stop holds.
 For a card payment keyed from a separate terminal, refund on that terminal only when the window
 asks you to, and complete that refund before confirming it in the window. If you do not have
 **Give cash refunds**, a supervisor or manager then approves recording it in Waitron with their
-PIN.
+PIN. In a **Refund under way** window, a supervisor or manager approves recording it with their PIN
+every time.
 
 If a refund gets no answer, check the bill's payments before trying again. The first request may
 already have succeeded.

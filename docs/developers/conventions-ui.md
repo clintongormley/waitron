@@ -1131,7 +1131,7 @@ Google sign-in) and `authorization.not_permitted` (403 from handover preparation
 box's carry-on (`apps/server/src/carry-on.ts`) and `GET /management-api/membership` when the password and code are right but the person lacks the
 permission, from the box-join Check and approve routes
 (`apps/server/src/box-join-api.ts`) when a signed-in person lacks `node.manage`, and from the drawer, refund, unpaid-departure, cancel and late-send overrides (`authorize`,
-`packages/identity/src/authorize.ts`) and the manual-refund confirmer when the PIN is right but the
+`packages/identity/src/authorize.ts`) when the PIN is right but the
 person lacks the permission). The adjustment approver answers `adjustment.approval_required` for a
 right PIN that the approval does not admit (`apps/server/src/adjustments-apply.ts`). Guards: the one-answer cases in `packages/identity/src/manager-login.test.ts` and
 `packages/identity/src/login.test.ts`, and route cases in `apps/server/src/management-api.test.ts`
