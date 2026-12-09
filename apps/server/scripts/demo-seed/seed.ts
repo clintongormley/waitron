@@ -71,6 +71,7 @@ async function giveKitchenDisplaysThePass(tx: Transaction): Promise<void> {
   }
 }
 
+/** The Waiter starter profile does not close bills as deferred payments; the demo's does. */
 async function letWaitersDeferPayment(tx: Transaction): Promise<void> {
   const profiles = await tx
     .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })

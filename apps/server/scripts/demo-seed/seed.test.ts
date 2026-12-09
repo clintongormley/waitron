@@ -276,20 +276,24 @@ describe("seedDemoRestaurant", () => {
       departmentTradingNames: DEPARTMENT_TRADING_NAMES,
       dataSet: CASA_DELGADO_ES,
     });
-    const [waiter] = await suite.db
+    const profiles = await suite.db
       .select({ capabilities: deviceProfiles.capabilities })
       .from(deviceProfiles)
       .where(eq(deviceProfiles.starter, "waiter"));
-    expect(waiter?.capabilities).toEqual([
-      "take-orders",
-      "take-cash",
-      "integrated-card-payment",
-      "hand-keyed-card-payment",
-      "print-receipt",
-      "prepare-orders",
-      "hand-over-orders",
-      "clock-in",
-      "close-deferred",
+    expect(profiles).toEqual([
+      {
+        capabilities: [
+          "take-orders",
+          "take-cash",
+          "integrated-card-payment",
+          "hand-keyed-card-payment",
+          "print-receipt",
+          "prepare-orders",
+          "hand-over-orders",
+          "clock-in",
+          "close-deferred",
+        ],
+      },
     ]);
   });
 

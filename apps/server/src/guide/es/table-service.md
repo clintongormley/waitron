@@ -1839,9 +1839,10 @@ Para una cuenta cuyos clientes se fueron sin pagar, ábrela en **Buscar cuenta**
 pago** allí.
 
 En la cuenta de una mesa, todos los platos tienen que estar servidos o cancelados antes; en el
-mostrador, la cuenta tiene que llevar factura simplificada. El perfil **Mostrador** con el que empieza un local nuevo lo
-permite. Para un dispositivo con otro perfil, un responsable activa **Cierra cuentas como pago aplazado** en el perfil del
-dispositivo, en **Perfiles de dispositivo** del panel.
+mostrador, la cuenta tiene que llevar factura simplificada. El perfil **Mostrador** con el que
+empieza un local nuevo permite aplazar el pago, y también un perfil que añadas como **Caja de
+mostrador**. Si el perfil de un dispositivo no lo permite, un responsable activa **Permite dejar una
+cuenta pendiente de pago** en ese perfil, en **Perfiles de dispositivo** del panel.
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
 factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
