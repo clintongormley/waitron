@@ -5,6 +5,7 @@ import { deepActive } from "../../test/cash-pay.js";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
+  drawnRange,
   focusThroughTurns,
   linesOf,
   loadPhoneFont,
@@ -602,8 +603,8 @@ describe("till-paid-screen", () => {
   });
 
   it.each([
-    ["en", (): string => "The card reader prints the slip"],
-    ["es", (): string => t("payment_slip.reader_prints")],
+    ["en", "The card reader prints the slip"],
+    ["es", "El lector imprime el justificante"],
   ] as const)(
     "in %s, says the reader prints the slip, on one line of a 390 px phone, when the box answers that the reader is set to print its own",
     async (locale, words) => {
@@ -618,13 +619,11 @@ describe("till-paid-screen", () => {
       await el.updateComplete;
       await measured();
       const line = root(el).querySelector<HTMLElement>("[data-payment-slip-reader]")!;
-      const drawn = document.createRange();
-      drawn.selectNodeContents(line);
-      expect(linesOf(drawn)).toBe(1);
+      expect(linesOf(drawnRange(line, words))).toBe(1);
       expect(slipButton(el)).toBeNull();
       expect(root(el).querySelector("[data-payment-slip-queued]")).toBeNull();
       expect([text(line), line.getAttribute("role"), getComputedStyle(line).color]).toEqual([
-        words(),
+        words,
         "status",
         tokenColour(root(el), "--wt-color-text-muted"),
       ]);

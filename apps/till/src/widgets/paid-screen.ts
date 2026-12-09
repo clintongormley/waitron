@@ -172,9 +172,22 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
+        /* Items Paid draws what is still owed under the result, which a sticky result would cover
+           as the list scrolls past it. */
+        :host([data-items-paid]) .result {
+          position: relative;
+        }
+
+        /* The foot's bottom padding matches its top, as on sideways Pay, leaving the result's
+           column room for the first owed dish. */
+        :host([data-counter-paid]:not([data-counter-docked])) wt-foot-button-bar {
+          --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        }
+
         /* Counter Paid puts the change and the paid dishes in the second column, the card spanning
-           the rows beside the result so the result's height never pushes Handed over down towards
-           the foot; what is still owed goes under the result, as Items Paid at a table draws it. */
+           the rows beside the result and the owed list so the result's height never pushes Handed
+           over down towards the foot; what is still owed goes under the result, as Items Paid at a
+           table draws it. */
         :host([data-counter-paid]) .paid {
           grid-template-rows: auto auto auto 1fr;
         }
@@ -211,8 +224,8 @@ export class TillPaidScreen extends LitElement {
         }
 
         /* The tap hangs below the slip without lengthening the result's column. On Items Paid it
-           lies over the top of what follows there; the sticky result paints above it, so a press
-           there reaches the slip. */
+           lies over the top of what follows there; the positioned result paints above it, so a
+           press there reaches the slip. */
         :host([data-items-paid]) :is(.slip, .result > .payment-slip-answer) {
           margin-block-end: calc(-1 * var(--slip-tap-below));
         }
@@ -221,7 +234,7 @@ export class TillPaidScreen extends LitElement {
           margin-block-start: 0;
         }
 
-        :host([data-items-paid]:not([data-counter-paid])) .large-success-mark {
+        :host([data-items-paid]:not([data-counter-docked])) .large-success-mark {
           margin-block-start: var(--wt-space-1);
         }
 

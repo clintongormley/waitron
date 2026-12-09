@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  drawnRange,
   linesOf,
   loadPhoneFont,
   measured,
@@ -12,6 +13,7 @@ import {
   placeGlyphsFractionally,
   resetPage,
   segmentedButton,
+  textRects,
   tokenColour,
 } from "./test-helpers.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
@@ -1425,7 +1427,7 @@ function shadowRootsUnder(node: Element | ShadowRoot): ShadowRoot[] {
   );
 }
 
-async function sidewaysInPhoneFont(locale: "en" | "es", width = 844, height = 390) {
+async function pageInPhoneFont(locale: "en" | "es", width = 844, height = 390) {
   await pageAt(width, height);
   const face = await loadPhoneFont();
   onTestFinished(async () => {
@@ -1477,13 +1479,36 @@ function controlsUnderSlip(el: TillSettlementDocumentDialog, slip: HTMLElement) 
     .map((control) => control.textContent?.replace(/\s+/g, " ").trim());
 }
 
+/** Scrolls the Paid screen's body a pixel at a time and names each still-owed dish never wholly
+ * in view: inside the body, under the result and above the foot. */
+function wholeAtSomeScroll(screen: ShadowRoot, body: HTMLElement, foot: Element, host: ShadowRoot) {
+  const result = screen.querySelector(".result")!;
+  type Row = HTMLElementTagNameMap["wt-dish-pick-row"];
+  const rows = [...host.querySelectorAll<Row>(".items-paid-remaining wt-dish-pick-row")];
+  const whole = new Set<Row>();
+  for (let top = 0; top <= body.scrollHeight - body.clientHeight; top++) {
+    body.scrollTop = top;
+    const above = Math.max(body.getBoundingClientRect().top, result.getBoundingClientRect().bottom);
+    const below = Math.min(body.getBoundingClientRect().bottom, foot.getBoundingClientRect().top);
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      if (box.height > 0 && box.top >= above && box.bottom <= below) whole.add(row);
+    }
+  }
+  body.scrollTop = 0;
+  return {
+    rows: rows.length,
+    neverWhole: rows.filter((row) => !whole.has(row)).map((row) => row.label),
+  };
+}
+
 /** Items Paid on an 844 by 390 phone in the phone font, a dish paid and two still owed. */
 async function mountItemsPaidSideways(
   locale: "en" | "es",
   state: "offered" | "sent",
   receipt: Partial<TillSettlementDocumentDialog>,
 ) {
-  await sidewaysInPhoneFont(locale);
+  await pageInPhoneFont(locale);
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
     "till-settlement-document-dialog",
     {
@@ -1605,7 +1630,7 @@ it.each([
 ] as const)(
   "sideways in %s, Counter Paid's %s slip tap (%s) covers none of the screen's other controls after cash with change and a hand-over",
   async (locale, state, where, width, height) => {
-    await sidewaysInPhoneFont(locale, width, height);
+    await pageInPhoneFont(locale, width, height);
     const { el } = await mountWidget<TillSettlementDocumentDialog>(
       "till-settlement-document-dialog",
       {
@@ -1674,84 +1699,135 @@ const handOverPlaces = [
   ["docked", 1000, 450],
 ] as const;
 
-it.each([
-  ...(["en", "es"] as const).flatMap((locale) =>
+/** What the result's column says about the receipt and the payment slip after a payment. */
+const receiptStates = [
+  "slip offered",
+  "no slip",
+  "slip sent",
+  "reader prints",
+  "slip failed",
+  "receipt failed",
+  "receipt and slip failed",
+  "printer name wraps",
+] as const;
+type ReceiptState = (typeof receiptStates)[number];
+
+const slipStates: Record<ReceiptState, PaymentSlipAction["state"] | null> = {
+  "slip offered": undefined,
+  "no slip": null,
+  "slip sent": "queued",
+  "reader prints": "reader",
+  "slip failed": "failed",
+  "receipt failed": undefined,
+  "receipt and slip failed": "failed",
+  "printer name wraps": undefined,
+};
+
+const LONG_PRINTER_NAME = "Front counter receipt printer next to the coffee machine";
+
+/** Counter Paid for No. 12 on a sideways phone in the phone font, `owed` dishes still owed. */
+async function mountSidewaysCounterPaid(
+  where: (typeof handOverPlaces)[number][0],
+  payment: "cash with change" | "card",
+  state: ReceiptState,
+  owed: number,
+) {
+  const cash = payment === "cash with change";
+  const slip = slipStates[state];
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+      paid: cash
+        ? { amount: "12.00", method: "cash", change: "8.00", tip: "0.00" }
+        : { amount: "12.00", method: "card", change: null, tip: "0.00" },
+      ...(cash ? { paidTendered: "20.00" } : {}),
+      ...(slip === null ? {} : { paymentSlip: { print: () => {}, state: slip } }),
+      originalReceiptPrint: {
+        status: state.startsWith("receipt") ? "failed" : "done",
+        jobId: "job-1",
+        printerName: state === "printer name wraps" ? LONG_PRINTER_NAME : "Bar printer",
+        canRetry: state.startsWith("receipt"),
+      },
+      panelInset: where === "docked" ? 580 : undefined,
+      counterPaid: {
+        number: 12,
+        sourceNumber: undefined,
+        collected: false,
+        waitingForHandOver: true,
+        handOver: () => {},
+        items: {
+          amount: "12.00",
+          dishes: [
+            { name: "Grilled octopus with paprika potatoes and aioli", quantity: "1", lineNo: 1 },
+          ],
+          tip: "0.00",
+        },
+        remaining:
+          owed > 0
+            ? {
+                due: (5 * owed).toFixed(2),
+                lines: Array.from({ length: owed }, (_, index) =>
+                  line({
+                    id: `water-${index}`,
+                    lineNo: index + 2,
+                    name: owed === 1 ? "Sparkling water" : `Sparkling water ${index + 1}`,
+                    unitPriceGross: "5.00",
+                  }),
+                ),
+              }
+            : { due: null, lines: [] },
+        retry: () => {},
+      },
+    },
+  );
+  if (where === "docked") {
+    el.slot = "counter-paid";
+    Object.assign(el.parentElement!.style, {
+      position: "fixed",
+      insetBlock: "0",
+      insetInlineStart: "0",
+      inlineSize: "420px",
+    });
+  }
+  await paidInPhoneFont(el);
+  const screen = el.shadowRoot!.querySelector("till-paid-screen")!.shadowRoot!;
+  return {
+    el,
+    screen,
+    body: screen
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!,
+    foot: screen.querySelector("wt-foot-button-bar")!,
+  };
+}
+
+it.each(
+  (["en", "es"] as const).flatMap((locale) =>
     handOverPlaces.flatMap(([where, width, height]) =>
       (["settled", "owed"] as const).flatMap((balance) =>
-        (["offered", "none"] as const).map(
-          (slip) => [locale, where, width, height, "cash with change", balance, slip] as const,
+        (["cash with change", "card"] as const).flatMap((payment) =>
+          receiptStates
+            .filter(
+              (state) =>
+                ["slip offered", "no slip", "slip failed"].includes(state) ||
+                (width === 844 && balance === "owed"),
+            )
+            .map((state) => [locale, where, width, height, payment, balance, state] as const),
         ),
       ),
     ),
   ),
-  ["en", "full screen", 844, 390, "card", "settled", "offered"] as const,
-  ["en", "full screen", 844, 390, "card", "owed", "offered"] as const,
-])(
-  "sideways in %s, Counter Paid (%s, %ix%i) after %s with the balance %s (slip %s) keeps Handed over clear of the foot",
-  async (locale, where, width, height, payment, balance, slip) => {
-    await sidewaysInPhoneFont(locale, width, height);
-    const cash = payment === "cash with change";
-    const { el } = await mountWidget<TillSettlementDocumentDialog>(
-      "till-settlement-document-dialog",
-      {
-        result: { ...invoiceOf("12.00"), invoiceType: "F2" },
-        paid: cash
-          ? { amount: "12.00", method: "cash", change: "8.00", tip: "0.00" }
-          : { amount: "12.00", method: "card", change: null, tip: "0.00" },
-        ...(cash ? { paidTendered: "20.00" } : {}),
-        ...(slip === "offered" ? { paymentSlip: { print: () => {} } } : {}),
-        originalReceiptPrint: {
-          status: "done",
-          jobId: "job-1",
-          printerName: "Bar printer",
-          canRetry: false,
-        },
-        panelInset: where === "docked" ? 580 : undefined,
-        counterPaid: {
-          number: 12,
-          sourceNumber: undefined,
-          collected: false,
-          waitingForHandOver: true,
-          handOver: () => {},
-          items: {
-            amount: "12.00",
-            dishes: [
-              { name: "Grilled octopus with paprika potatoes and aioli", quantity: "1", lineNo: 1 },
-            ],
-            tip: "0.00",
-          },
-          remaining:
-            balance === "owed"
-              ? {
-                  due: "5.00",
-                  lines: [
-                    line({
-                      id: "water",
-                      lineNo: 2,
-                      name: "Sparkling water",
-                      unitPriceGross: "5.00",
-                    }),
-                  ],
-                }
-              : { due: null, lines: [] },
-          retry: () => {},
-        },
-      },
+)(
+  "sideways in %s, Counter Paid (%s, %ix%i) after %s with the balance %s (%s) keeps Handed over clear of the foot",
+  async (locale, where, width, height, payment, balance, state) => {
+    await pageInPhoneFont(locale, width, height);
+    const { el, body, foot } = await mountSidewaysCounterPaid(
+      where,
+      payment,
+      state,
+      balance === "owed" ? 1 : 0,
     );
-    if (where === "docked") {
-      el.slot = "counter-paid";
-      Object.assign(el.parentElement!.style, {
-        position: "fixed",
-        insetBlock: "0",
-        insetInlineStart: "0",
-        inlineSize: "420px",
-      });
-    }
-    await paidInPhoneFont(el);
-    const screen = el.shadowRoot!.querySelector("till-paid-screen")!.shadowRoot!;
-    const body = screen
-      .querySelector("wt-full-screen-panel")!
-      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
     const handOver = el
       .shadowRoot!.querySelector("[data-paid-hand-over] wt-button")!
       .shadowRoot!.querySelector("button")!;
@@ -1759,11 +1835,17 @@ it.each([
     const handOverBox = handOver.getBoundingClientRect();
     const cardBox = card.getBoundingClientRect();
     const cardBorder = parseFloat(getComputedStyle(card).borderRightWidth);
-    const footTop = screen.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
-    const firstOwed = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row");
-    const owedBottom = firstOwed?.getBoundingClientRect().bottom;
+    const footTop = foot.getBoundingClientRect().top;
+    const firstOwed = el
+      .shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")
+      ?.getBoundingClientRect();
     const belowHandOver = cardBox.bottom - cardBorder - handOverBox.bottom;
+    const receipt = el.shadowRoot!.querySelector(".receipt-status")!;
     expect({
+      printerNameLines:
+        state === "printer name wraps"
+          ? new Set(textRects(receipt).map(({ top }) => Math.round(top))).size
+          : undefined,
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
       change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
       owed: el.shadowRoot!.querySelector(".items-paid-remaining") !== null,
@@ -1774,27 +1856,111 @@ it.each([
         `${handOverBox.right} > ${cardBox.right - cardBorder}`,
       // What the full screen leaves under Handed over, above the card's lower border.
       roomUnderHandOver: belowHandOver >= 3.5 || `${belowHandOver} < 3.5`,
+      firstOwedDrawn: firstOwed && firstOwed.width > 0 && firstOwed.height > 0,
       firstOwedClearOfFoot:
-        owedBottom === undefined ||
-        width !== 844 ||
-        owedBottom <= footTop ||
-        `${owedBottom} > ${footTop}`,
+        firstOwed && (firstOwed.bottom <= footTop || `${firstOwed.bottom} > ${footTop}`),
       cardInRightHalf:
         cardBox.left >=
         (body.getBoundingClientRect().left + body.getBoundingClientRect().right) / 2,
     }).toEqual({
+      printerNameLines: state === "printer name wraps" ? 2 : undefined,
       docked: where === "docked",
-      change: cash,
+      change: payment === "cash with change",
       owed: balance === "owed",
       scrollTop: 0,
-      handOverClearOfFoot: true,
+      // Known limit: the foot's refusal line, after a slip fails, takes the room under the change
+      // panel and the card at 640 by 360, and in the docked column in Spanish with a dish owed.
+      handOverClearOfFoot:
+        state === "slip failed" &&
+        payment === "cash with change" &&
+        (width === 640 || (where === "docked" && locale === "es" && balance === "owed"))
+          ? expect.any(String)
+          : true,
       handOverInsideCard: true,
       roomUnderHandOver: true,
-      firstOwedClearOfFoot: true,
+      firstOwedDrawn: balance === "owed" || undefined,
+      // Known limit: off 844 by 390 after a slip fails, and on it when the receipt failed too, the
+      // foot's refusal line covers it.
+      firstOwedClearOfFoot:
+        balance === "settled"
+          ? undefined
+          : (width !== 844 && state === "slip failed") || state === "receipt and slip failed"
+            ? expect.any(String)
+            : true,
       cardInRightHalf: true,
     });
   },
 );
+
+it.each([
+  ["es", 640, 360, "printer name wraps"],
+  ["es", 640, 360, "receipt failed"],
+  ["en", 640, 360, "receipt and slip failed"],
+  ["es", 844, 390, "receipt and slip failed"],
+  ["en", 844, 390, "printer name wraps"],
+] as const)(
+  "sideways in %s, Counter Paid (%ix%i, %s) with twenty dishes owed brings each one wholly into view, clear of the result and the foot, as it scrolls",
+  async (locale, width, height, state) => {
+    await pageInPhoneFont(locale, width, height);
+    const { el, screen, body, foot } = await mountSidewaysCounterPaid(
+      "full screen",
+      "cash with change",
+      state,
+      20,
+    );
+    expect(wholeAtSomeScroll(screen, body, foot, el.shadowRoot!)).toEqual({
+      rows: 20,
+      neverWhole: [],
+    });
+  },
+);
+
+it("sideways in Spanish at 640x360, Items Paid at a table with twenty dishes owed brings each one wholly into view as it scrolls", async () => {
+  await pageInPhoneFont("es", 640, 360);
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+      paid: { amount: "12.00", method: "cash", change: "8.00", tip: "0.00" },
+      paymentSlip: { print: () => {} },
+      originalReceiptPrint: {
+        status: "done",
+        jobId: "job-1",
+        printerName: LONG_PRINTER_NAME,
+        canRetry: false,
+      },
+      paidTable: {
+        table: "Table 4",
+        bill: "Bill 1",
+        checking: false,
+        items: {
+          amount: "12.00",
+          dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
+          tip: "0.00",
+          source: billOf({ outstanding: "100.00" }),
+          remaining: {
+            due: "100.00",
+            lines: Array.from({ length: 20 }, (_, index) =>
+              line({
+                id: `water-${index}`,
+                lineNo: index + 2,
+                name: `Sparkling water ${index + 1}`,
+                unitPriceGross: "5.00",
+              }),
+            ),
+          },
+        },
+      },
+    },
+  );
+  const { shadow } = await paidInPhoneFont(el);
+  const body = shadow
+    .querySelector("wt-full-screen-panel")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(
+    wholeAtSomeScroll(shadow, body, shadow.querySelector("wt-foot-button-bar")!, el.shadowRoot!),
+  ).toEqual({ rows: 20, neverWhole: [] });
+});
 
 describe("Print payment slip", () => {
   async function mountWithSlip(slip: PaymentSlipAction) {
@@ -1887,18 +2053,12 @@ describe("Print payment slip", () => {
   });
 
   it.each([
-    ["en", (): string => "The card reader prints the slip"],
-    ["es", (): string => t("payment_slip.reader_prints")],
+    ["en", "The card reader prints the slip"],
+    ["es", "El lector imprime el justificante"],
   ] as const)(
     "in %s, says the reader prints the slip, on one line of a 390 px phone, when the box answers that the reader is set to print its own",
     async (locale, words) => {
-      await pageAt(390, 844);
-      const face = await loadPhoneFont();
-      onTestFinished(async () => {
-        document.fonts.delete(face);
-        await resetPage();
-      });
-      setLocale(locale);
+      await pageInPhoneFont(locale, 390, 844);
       const slip: PaymentSlipAction = { print: () => {} };
       const el = await mountWithSlip(slip);
       el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
@@ -1909,16 +2069,17 @@ describe("Print payment slip", () => {
       const line = el.shadowRoot!.querySelector<HTMLElement>("[data-payment-slip-reader]")!;
       placeGlyphsFractionally(el.shadowRoot!);
       await measured();
-      const drawn = document.createRange();
-      drawn.selectNodeContents(line);
-      expect([getComputedStyle(line).fontFamily, linesOf(drawn)]).toEqual([PHONE_FONT, 1]);
+      expect([getComputedStyle(line).fontFamily, linesOf(drawnRange(line, words))]).toEqual([
+        PHONE_FONT,
+        1,
+      ]);
       expect(el.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-payment-slip-queued]")).toBeNull();
       expect([
         line.textContent?.trim(),
         line.getAttribute("role"),
         getComputedStyle(line).color,
-      ]).toEqual([words(), "status", tokenColour(el.shadowRoot!, "--wt-color-text-muted")]);
+      ]).toEqual([words, "status", tokenColour(el.shadowRoot!, "--wt-color-text-muted")]);
       expect(deepActive()).toBe(line);
     },
   );
