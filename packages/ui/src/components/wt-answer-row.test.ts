@@ -331,6 +331,18 @@ describe("busy and disabled", () => {
     expect(clicks).toHaveLength(1);
   });
 
+  it("takes no click from a Space press begun while busy and released after; a fresh press clicks", async () => {
+    const { el, clicks } = await row('label="Kitchen" amount="€7.80" busy');
+    button(el).focus();
+    await userEvent.keyboard("{ >}");
+    el.busy = false;
+    await el.updateComplete;
+    await userEvent.keyboard("{/ }");
+    expect(clicks).toEqual([]);
+    await userEvent.keyboard(" ");
+    expect(clicks).toHaveLength(1);
+  });
+
   it("disabled, is a disabled button that takes no tap", async () => {
     const { el, clicks } = await row('label="Kitchen" disabled');
     expect(button(el).disabled).toBe(true);

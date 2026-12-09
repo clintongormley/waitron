@@ -496,7 +496,7 @@ export class TillDiscountSheet extends LitElement {
     const current = this.#current();
     const locale = currentLocale();
     const facts = current === null ? [] : factLines(this.#asked!, current, this.received);
-    // Each row's chosen tile stays enabled while a preview is read, so the focus on it is kept; it
+    // Each row's chosen tile stays enabled while the sheet is busy, so the focus on it is kept; it
     // is marked busy and ignores presses.
     return html`${
         extras.length === 0

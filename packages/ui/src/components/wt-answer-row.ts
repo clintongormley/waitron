@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
+import { holdPressesWhileBusy } from "../busy-press.js";
 import { sheetPillForcedEdgeStyles, sheetPillStyles } from "./menu-sheet-styles.js";
 import "./wt-icon.js";
 import "./wt-spinner.js";
@@ -181,17 +182,7 @@ export class WtAnswerRow extends LitElement {
 
   constructor() {
     super();
-    // While capturing at the host, so neither a tap, a key nor the host's own click() reaches the
-    // page while busy.
-    this.addEventListener(
-      "click",
-      (event) => {
-        if (!this.busy && !this.disabled) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      },
-      { capture: true },
-    );
+    holdPressesWhileBusy(this, () => this.busy || this.disabled);
   }
 
   override connectedCallback(): void {

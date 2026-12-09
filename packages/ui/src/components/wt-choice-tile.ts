@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
+import { holdPressesWhileBusy } from "../busy-press.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-icon.js";
 
@@ -40,8 +41,8 @@ export class WtChoiceTile extends LitElement {
         cursor: pointer;
       }
 
-      /* At the default size, this space keeps a label taller than the minimum height off the
-         border, and a two-line label still fits the minimum. */
+      /* At the default size, words that grow the tile past its minimum height keep this space
+         between them and its border. */
       :host(:not([variant="pill"], [size="row"])) button {
         padding-block: calc(
           var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
@@ -56,6 +57,10 @@ export class WtChoiceTile extends LitElement {
 
       button:disabled {
         ${disabledStyles}
+      }
+
+      button[aria-busy="true"] {
+        cursor: progress;
       }
 
       :host([check-position="start"]) button {
@@ -253,22 +258,7 @@ export class WtChoiceTile extends LitElement {
 
   constructor() {
     super();
-    // At the host, while capturing, so neither a tap, a key nor the host's own click() reaches
-    // the page while busy.
-    this.addEventListener(
-      "click",
-      (event) => {
-        if (!this.busy) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      },
-      { capture: true },
-    );
-    // A button activates on Space's release, so a press begun while busy is cancelled here or it
-    // would click once busy has cleared.
-    this.addEventListener("keydown", (event) => {
-      if (this.busy && (event.key === " " || event.key === "Enter")) event.preventDefault();
-    });
+    holdPressesWhileBusy(this, () => this.busy);
   }
 
   override connectedCallback(): void {

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount, textLines } from "../test-helpers.js";
+import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import { cleanup, host, loadPhoneFont, mount, PHONE_FONT, textLines } from "../test-helpers.js";
 import "../index.js";
 
 afterEach(cleanup);
@@ -88,6 +88,20 @@ test("supports native activation and disables it when asked", async () => {
   expect(pressed).toHaveBeenCalledTimes(2);
 });
 
+/** A real left-button press or release at the middle of `target`, through the browser's input. */
+async function mouse(type: "mousePressed" | "mouseReleased", target: Element): Promise<void> {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const box = target.getBoundingClientRect();
+  await cdp().send("Input.dispatchMouseEvent", {
+    type,
+    x: frame.left + (box.left + box.width / 2) * scale,
+    y: frame.top + (box.top + box.height / 2) * scale,
+    button: "left",
+    clickCount: 1,
+  });
+}
+
 describe("a busy tile", () => {
   async function busyTile() {
     const tile = (await mount(
@@ -152,15 +166,70 @@ describe("a busy tile", () => {
     ]);
   });
 
-  test("a Space press begun while busy and ended after does nothing; a fresh one presses", async () => {
-    const { pressed, setBusy } = await busyTile();
+  const nextTask = () => new Promise((done) => setTimeout(done));
+
+  test("a Space press begun while busy and ended after does nothing; a later click or press does", async () => {
+    const { tile, pressed, setBusy } = await busyTile();
     await setBusy(true);
     await userEvent.keyboard("{ >}");
     await setBusy(false);
     await userEvent.keyboard("{/ }");
     expect(pressed).not.toHaveBeenCalled();
-    await userEvent.keyboard(" ");
+    await nextTask();
+    tile.click();
     expect(pressed).toHaveBeenCalledOnce();
+    await userEvent.keyboard(" ");
+    expect(pressed).toHaveBeenCalledTimes(2);
+  });
+
+  test("a Space press begun while busy and held, repeating, past it does nothing", async () => {
+    const { tile, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    // One keyboard call holds the key through its repeats, so busy clears on the first keydown.
+    const repeats: boolean[] = [];
+    const clearOnFirst = (event: KeyboardEvent) => {
+      repeats.push(event.repeat);
+      tile.busy = false;
+    };
+    window.addEventListener("keydown", clearOnFirst);
+    onTestFinished(() => window.removeEventListener("keydown", clearOnFirst));
+    await userEvent.keyboard("{ >3/}");
+    expect(repeats).toEqual([false, true, true]);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
+  test("a tap begun while busy and lifted after does nothing; a later click or tap does", async () => {
+    const { tile, button, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    await mouse("mousePressed", button);
+    await setBusy(false);
+    await mouse("mouseReleased", button);
+    expect(pressed).not.toHaveBeenCalled();
+    await nextTask();
+    tile.click();
+    expect(pressed).toHaveBeenCalledOnce();
+    await mouse("mousePressed", button);
+    await mouse("mouseReleased", button);
+    expect(pressed).toHaveBeenCalledTimes(2);
+  });
+
+  test("a press begun while busy and cancelled holds back no later click", async () => {
+    const { tile, button, pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    const pointer = { bubbles: true, composed: true, isPrimary: true };
+    button.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    await setBusy(false);
+    button.dispatchEvent(new PointerEvent("pointercancel", pointer));
+    await nextTask();
+    tile.click();
+    expect(pressed).toHaveBeenCalledOnce();
+  });
+
+  test("shows a waiting pointer while busy", async () => {
+    const { button, setBusy } = await busyTile();
+    expect(getComputedStyle(button).cursor).toBe("pointer");
+    await setBusy(true);
+    expect(getComputedStyle(button).cursor).toBe("progress");
   });
 });
 
@@ -734,51 +803,63 @@ test("a medium-weight row-sized action measures its label again when its text ch
   await vi.waitFor(() => expectIconLevelWithFirstLine(tile));
 });
 
-test("keeps a label taller than the minimum height off the border, and a two-line one at it", async () => {
-  const gaps = async (label: string) => {
-    const tile = await mount(
-      `<wt-choice-tile style="width: 171px" label="${label}" hint="€1.50" check-position="hidden"></wt-choice-tile>`,
-    );
+describe("in the phone font, a tile's words and its border", () => {
+  let phoneFont: FontFace;
+  beforeAll(async () => {
+    phoneFont = await loadPhoneFont();
+  });
+  afterAll(() => {
+    document.fonts.delete(phoneFont);
+  });
+  async function phoneMount(markup: string) {
+    const tile = await mount(markup);
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.fontFamily = "var(--wt-font-family)";
     await document.fonts.ready;
-    const button = tile.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    const words = tile.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
-    return {
-      height: button.height,
-      lines: textLines(tile.shadowRoot!.querySelector('[part="label"]')!).length,
-      top: words.top - button.top,
-      bottom: button.bottom - words.bottom,
-    };
-  };
-  const tall = await gaps("Coca-Cola Zero (with Cola)");
-  expect(tall.height).toBeGreaterThan(56);
-  expect(tall.top).toBeGreaterThanOrEqual(6);
-  expect(tall.bottom).toBeGreaterThanOrEqual(6);
-  cleanup();
-  const twoLines = await gaps("Coca-Cola Zero");
-  expect(twoLines.lines).toBe(2);
-  expect(twoLines.height).toBe(56);
-});
+    const inner = tile.shadowRoot!;
+    const label = inner.querySelector<HTMLElement>('[part="label"]')!;
+    expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
+    return { tile, label, button: () => inner.querySelector("button")!.getBoundingClientRect() };
+  }
 
-test("a pill whose label wraps to two lines stays at its 44px minimum", async () => {
-  const pill = await mount(
-    '<wt-choice-tile variant="pill" style="inline-size: 160px" label="Split between guests"></wt-choice-tile>',
-  );
-  await document.fonts.ready;
-  const pillLabel = pill.shadowRoot!.querySelector('[part="label"]')!;
-  expect(textLines(pillLabel)).toHaveLength(2);
-  expect(pill.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBe(44);
-});
+  test("at the default size, words taller than 44px grow the tile and stay 6px inside its edge", async () => {
+    for (const name of ["Coca-Cola Zero (with Cola)", "Coca-Cola Zero", "Cola"]) {
+      const { tile, label, button } = await phoneMount(
+        `<wt-choice-tile style="width: 171px" label="${name}" hint="€1.50" check-position="hidden"></wt-choice-tile>`,
+      );
+      const words = tile.shadowRoot!.querySelector(".text")!.getBoundingClientRect().height;
+      expect(button().height, name).toBeCloseTo(Math.max(56, words + 12), 0);
+      if (name === "Coca-Cola Zero (with Cola)") {
+        expect(words).toBeGreaterThan(44);
+        const box = label.getBoundingClientRect();
+        expect(box.top - button().top).toBeGreaterThanOrEqual(6);
+        expect(button().bottom - box.bottom).toBeGreaterThanOrEqual(6);
+      }
+      cleanup();
+    }
+  });
 
-test("a row-sized action with a two-line label and its hint under it stays 56px tall", async () => {
-  const row = await mount(
-    '<wt-choice-tile size="row" check-position="none" style="inline-size: 200px" label="Close as deferred payment" hint="pay later"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
-  );
-  await document.fonts.ready;
-  await vi.waitFor(() => {
-    const { button, labelLines, hintLines } = rowParts(row);
-    expect(labelLines).toHaveLength(2);
-    expect(hintLines).toHaveLength(1);
-    expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines[1]!.bottom - 0.5);
-    expect(button.getBoundingClientRect().height).toBe(56);
+  test("a pill whose label wraps grows only by its words, 2px each side", async () => {
+    const { tile, label, button } = await phoneMount(
+      '<wt-choice-tile variant="pill" style="inline-size: 160px" label="Split between guests"></wt-choice-tile>',
+    );
+    expect(textLines(label).length).toBeGreaterThanOrEqual(2);
+    const words = tile.shadowRoot!.querySelector(".text")!.getBoundingClientRect().height;
+    expect(words + 12).toBeGreaterThan(44);
+    expect(button().height).toBeCloseTo(Math.max(44, words + 4), 0);
+  });
+
+  test("a row-sized action with a wrapped label and its hint under it grows only by its words, 2px each side", async () => {
+    const { tile, button } = await phoneMount(
+      '<wt-choice-tile size="row" check-position="none" style="inline-size: 200px" label="Close as deferred payment" hint="pay later"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
+    );
+    await vi.waitFor(() => {
+      const { labelLines, hintLines } = rowParts(tile);
+      expect(labelLines.length).toBeGreaterThanOrEqual(2);
+      expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines.at(-1)!.bottom - 0.5);
+    });
+    const words = tile.shadowRoot!.querySelector(".words")!.getBoundingClientRect().height;
+    expect(words + 12).toBeGreaterThan(52);
+    expect(button().height).toBeCloseTo(Math.max(52, words + 4), 0);
   });
 });

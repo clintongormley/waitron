@@ -7,7 +7,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
 
@@ -655,8 +655,24 @@ it("names each What tile whose label another shares by its price, and no other t
 });
 
 describe("the What row on a 390 px phone", () => {
-  beforeEach(() => page.viewport(390, 844));
-  afterEach(() => page.viewport(1280, 900));
+  let phoneFont: FontFace;
+  beforeEach(async () => {
+    phoneFont = await loadPhoneFont();
+    await page.viewport(390, 844);
+  });
+  afterEach(async () => {
+    document.fonts.delete(phoneFont);
+    await page.viewport(1280, 900);
+  });
+  async function inPhoneFont(el: TillDiscountSheet) {
+    const host = el.parentElement!;
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.fontFamily = "var(--wt-font-family)";
+    await document.fonts.ready;
+    await settle(el);
+    const label = find(el, "[data-discount-target]")!.shadowRoot!.querySelector('[part="label"]')!;
+    expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
+  }
   const boxes = (el: TillDiscountSheet) =>
     [...root(el).querySelectorAll("[data-discount-target]")].map((option) => {
       const inner = option.shadowRoot!;
@@ -679,6 +695,7 @@ describe("the What row on a 390 px phone", () => {
       },
     });
     await tap(el, '[data-reason="Staff meal"]');
+    await inPhoneFont(el);
     const [whole, first, second] = boxes(el);
     expect(first!.button.top).toBeCloseTo(whole!.button.top, 0);
     expect(whole!.button.height).toBeCloseTo(first!.button.height, 0);
@@ -691,34 +708,40 @@ describe("the What row on a 390 px phone", () => {
   it("keeps one-line tiles at their usual height", async () => {
     const { el } = await mount({ target: withExtras });
     await tap(el, '[data-reason="Staff meal"]');
+    await inPhoneFont(el);
     for (const { button } of boxes(el)) expect(button.height).toBeCloseTo(56, 0);
   });
 });
 
 describe("a tile chosen by keyboard keeps focus while its preview is read and after it arrives", () => {
   const bacon: AdjustTarget = { ...cheese, lineId: "bacon", name: "Bacon", total: "1.50" };
+  const named = (host: Element | null | undefined) =>
+    host?.getAttribute("data-discount-target") ??
+    host?.getAttribute("data-kind") ??
+    host?.getAttribute("data-quick") ??
+    (host?.hasAttribute("data-quick-more") ? "…" : undefined);
   const focused = (el: TillDiscountSheet) => {
     const host = root(el).activeElement;
-    return [
-      host?.getAttribute("data-discount-target") ??
-        host?.getAttribute("data-kind") ??
-        host?.getAttribute("data-quick") ??
-        (host?.hasAttribute("data-quick-more") ? "…" : undefined),
-      host?.shadowRoot?.activeElement?.localName,
-    ];
+    return [named(host), host?.shadowRoot?.activeElement?.localName];
   };
+  const busyTiles = (el: TillDiscountSheet) =>
+    [...root(el).querySelectorAll<HTMLElement & { busy: boolean }>("wt-choice-tile")]
+      .filter((each) => each.busy)
+      .map(named);
   async function choose(el: TillDiscountSheet, selector: string, key: string) {
     find(el, selector)!.focus();
     await userEvent.keyboard(key);
     await settle(el);
     el.busy = true;
     await settle(el);
+    const busy = busyTiles(el);
     await new Promise((done) => setTimeout(done, 150));
     el.busy = false;
     el.preview = preview();
     await settle(el);
     await new Promise((done) => setTimeout(done, 150));
     await settle(el);
+    return busy;
   }
 
   it.each([
@@ -739,7 +762,7 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
     await answer(el, preview());
     await choose(el, '[data-kind="percent"]', "{Enter}");
     expect(focused(el)).toEqual(["percent", "button"]);
-    await choose(el, '[data-quick="20"]', "{Enter}");
+    expect(await choose(el, '[data-quick="20"]', "{Enter}")).toEqual(["percent", "20"]);
     expect(focused(el)).toEqual(["20", "button"]);
     await choose(el, '[data-kind="free"]', " ");
     expect(focused(el)).toEqual(["free", "button"]);
@@ -773,6 +796,7 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
     await new Promise((done) => setTimeout(done, 150));
     await settle(el);
     expect(focused(el)).toEqual(["…", "button"]);
+    expect(busyTiles(el)).toEqual(["percent", "…"]);
     expect([tile(el, "[data-quick-more]").selected, field().value]).toEqual([true, "15"]);
     expect(previews).toHaveLength(2);
     el.busy = false;
