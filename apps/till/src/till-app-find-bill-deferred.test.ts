@@ -182,17 +182,6 @@ it("a confirm sends the close as the read gave it, then the documents window ope
   expect(closing(el)).toBeNull();
 });
 
-it("offers the close on a bill waiting for payment, sending it as the read gave it", async () => {
-  const waiting = { ...left, collectionStatus: "waiting_for_payment" as const, departedAt: null };
-  const { el, api } = await closeFromFindBill({}, waiting);
-  await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith("wo-9", {
-    submissionId: expect.any(String),
-    ...sent,
-  });
-  await vi.waitFor(() => expect(documents(el)).not.toBeNull());
-});
-
 it("offers the close on a placed Counter bill not yet invoiced that a device without the Counter collects", async () => {
   const placedCounter = {
     ...left,

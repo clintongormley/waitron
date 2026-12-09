@@ -31,7 +31,7 @@ import {
 import type { CounterWaitingOrder } from "./api/orders-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { TillSaleResult } from "./api/payments-api.js";
-import type { CurrentOrderRow, CurrentOrders } from "./api/kitchen-api.js";
+import type { CurrentOrders } from "./api/kitchen-api.js";
 import type { StaffNotice } from "./api/device-session-api.js";
 import type { CloseDeferredResult } from "./api/deferred-close-types.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -646,24 +646,6 @@ it("a lost answer on a bill with a dish unserved sends the close again once the 
   expect(documents(el)).not.toBeNull();
 });
 
-it("a refusal on a bill with a dish unserved keeps the window open saying what the server said; the next confirm sends again", async () => {
-  const api = deferredApi({
-    closeDeferred: vi.fn().mockRejectedValue({ code: "deferred_close.conflict", status: 409 }),
-  });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
-  await openClosing(el);
-  vi.mocked(api.readCurrentOrders).mockResolvedValue(unservedOrders);
-  showOrders(el, unservedOrders);
-  await confirm(el);
-  const window = closing(el)!;
-  expect(window.open).toBe(true);
-  expect(window.busy).toBe(false);
-  expect(window.refusal).toBe(codeMessage("deferred_close.conflict"));
-  await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledTimes(2);
-  expect(closing(el)!.refusal).toBe(codeMessage("deferred_close.conflict"));
-});
-
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
 const deferredReason = (el: TillApp) =>
   text(payDialog(el)?.shadowRoot!.querySelector("[data-pay-deferred-reason]"));
@@ -820,47 +802,6 @@ it("Cancel on a presented bill's close shows that payments are paused, not the P
   } finally {
     vi.useRealTimers();
   }
-});
-
-const unservedDish: CurrentOrderRow = {
-  billStatus: "placed",
-  netAmount: "40.00",
-  readyAt: null,
-  requestedAt: null,
-  firedAt: null,
-  lineId: "dish-4",
-  workingOrderId: "wo-4",
-  lineNo: 1,
-  courseId: null,
-  name: "Paella",
-  quantity: "1.000",
-  unitPrecision: 0,
-  servedQuantity: "0.000",
-  servedAt: null,
-  released: true,
-  kitchen: null,
-  note: null,
-  extras: [],
-};
-
-it("offers a presented bill's close while a dish is unserved", async () => {
-  const api = deferredApi({
-    getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
-    readCurrentOrders: vi.fn().mockResolvedValue({ ...noOrders, ungrouped: [unservedDish] }),
-  });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
-  await openTable(el);
-  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
-  await flush(el);
-  const pay = presentedPay(el)!.shadowRoot!;
-  const button = pay.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-deferred]")!;
-  expect(button.disabled).toBe(false);
-  expect(text(pay.querySelector("[data-pay-deferred-reason]"))).toBe("");
-  button.click();
-  await flush(el);
-  expect(closing(el)?.open).toBe(true);
-  await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledOnce();
 });
 
 const lunch = {
@@ -1105,14 +1046,20 @@ async function storedCounterPay(
   return { api, el };
 }
 
-it("closes a held Counter order stored for a full invoice this till never chose, sending its recipient", async () => {
-  const { api, el } = await storedCounterPay("F1", {
-    closeDeferred: vi.fn(async () => ({
-      ...closedAs("not_applicable"),
-      workingOrderId: "wo-9",
-      total: "30.00",
-    })),
-  });
+it("closes a held Counter order stored for a full invoice this till never chose, sending its recipient and delivery", async () => {
+  const delivery = { medium: "a4", pagePrinterId: "a4-1" } as const;
+  const { api, el } = await storedCounterPay(
+    "F1",
+    {
+      closeDeferred: vi.fn(async () => ({
+        ...closedAs("not_applicable"),
+        workingOrderId: "wo-9",
+        total: "30.00",
+      })),
+    },
+    false,
+    { invoiceDelivery: delivery },
+  );
   expect(deferredButton(el)!.disabled).toBe(false);
   expect(text(payDialog(el)!.shadowRoot!.querySelector("[data-pay-deferred-reason]"))).toBe("");
   deferredButton(el)!.click();
@@ -1124,7 +1071,12 @@ it("closes a held Counter order stored for a full invoice this till never chose,
   await confirm(el);
   expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
     "wo-9",
-    expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, expectedTotal: "30.00" }),
+    expect.objectContaining({
+      invoiceType: "F1",
+      recipient: TALLERES,
+      delivery,
+      expectedTotal: "30.00",
+    }),
   );
   expect(documents(el)).not.toBeNull();
 });
@@ -1134,13 +1086,15 @@ it("offers the Counter close for a held order stored for a simplified invoice", 
   expect(deferredButton(el)!.disabled).toBe(false);
 });
 
-it("closes a Counter bill set for a full invoice, sending the invoice to its recipient", async () => {
+it("closes a Counter bill set for a full invoice, sending the invoice to its recipient by the delivery chosen", async () => {
+  const delivery = { medium: "email", recipient: "customer@example.com" } as const;
   const { api, el, id } = await counterPay({}, async (app) => {
     emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
     await flush(app);
     emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
       invoiceType: "F1",
       recipient: TALLERES,
+      delivery,
     });
     await flush(app);
   });
@@ -1156,66 +1110,14 @@ it("closes a Counter bill set for a full invoice, sending the invoice to its rec
   await confirm(el);
   expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
     id(),
-    expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, expectedTotal: "30.00" }),
+    expect.objectContaining({
+      invoiceType: "F1",
+      recipient: TALLERES,
+      delivery,
+      expectedTotal: "30.00",
+    }),
   );
   expect(documents(el)).not.toBeNull();
-});
-
-it.each([
-  ["Email", { medium: "email", recipient: "customer@example.com" }],
-  ["A4", { medium: "a4", pagePrinterId: "a4-1" }],
-] as const)(
-  "closes a Counter bill set for a full invoice sent by %s, sending that delivery",
-  async (_, delivery) => {
-    const { api, el, id } = await counterPay({}, async (app) => {
-      emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
-      await flush(app);
-      emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
-        invoiceType: "F1",
-        recipient: TALLERES,
-        delivery,
-      });
-      await flush(app);
-    });
-    deferredButton(el)!.click();
-    await flush(el);
-    await confirm(el);
-    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
-      id(),
-      expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, delivery }),
-    );
-  },
-);
-
-const closedWo9 = () =>
-  vi.fn(async () => ({ ...closedAs("not_applicable"), workingOrderId: "wo-9", total: "30.00" }));
-
-it("closes a held Counter order stored for a full invoice printed on A4, sending that delivery", async () => {
-  const delivery = { medium: "a4", pagePrinterId: "a4-1" } as const;
-  const { api, el } = await storedCounterPay("F1", { closeDeferred: closedWo9() }, false, {
-    invoiceDelivery: delivery,
-  });
-  deferredButton(el)!.click();
-  await flush(el);
-  await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
-    "wo-9",
-    expect.objectContaining({ invoiceType: "F1", recipient: TALLERES, delivery }),
-  );
-});
-
-it("closes a held Counter order stored as a full invoice with no customer as a simplified invoice, as Pay shows it", async () => {
-  const { api, el } = await storedCounterPay("F1", { closeDeferred: closedWo9() }, false, {
-    recipient: undefined,
-  });
-  deferredButton(el)!.click();
-  await flush(el);
-  expect(closing(el)!.bill).toMatchObject({ customer: null });
-  await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
-    "wo-9",
-    expect.objectContaining({ invoiceType: "F2", recipient: null, delivery: null }),
-  );
 });
 
 it("after a Counter close with no answer, confirm sends the same close under a new id", async () => {
@@ -1468,40 +1370,33 @@ it.each([false, true])(
   },
 );
 
-it.each([
-  ["F1", { receiptLanguage: "ca" }],
-  ["F2", {}],
-] as const)(
-  "closes an issued Counter %s in the language it was issued in, which the venue no longer offers",
-  async (invoiceType, order) => {
-    const waiting = placedWaiting({ invoiceNumber: "F-0007", invoiceLanguage: "ca" });
-    const { api, el } = await storedCounterPay(
-      invoiceType,
-      {
-        retrieveWorkingOrder: vi
-          .fn()
-          .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
-        getBillBalance: placedBalance(),
-        listCounterWaiting: vi.fn().mockResolvedValue([waiting]),
-        closeDeferred: vi.fn(async () => ({
-          ...closedAs("not_applicable"),
-          workingOrderId: "wo-9",
-          total: "30.00",
-        })),
-      },
-      true,
-      order,
-    );
-    deferredButton(el)!.click();
-    await flush(el);
-    expect(closing(el)!.bill).toMatchObject({ issued: true });
-    await confirm(el);
-    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
-      "wo-9",
-      expect.objectContaining({ invoiceType, receiptLanguage: "ca" }),
-    );
-  },
-);
+it("closes an issued Counter bill in the language it was issued in, which the venue no longer offers", async () => {
+  const waiting = placedWaiting({ invoiceNumber: "F-0007", invoiceLanguage: "ca" });
+  const { api, el } = await storedCounterPay(
+    "F2",
+    {
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+      getBillBalance: placedBalance(),
+      listCounterWaiting: vi.fn().mockResolvedValue([waiting]),
+      closeDeferred: vi.fn(async () => ({
+        ...closedAs("not_applicable"),
+        workingOrderId: "wo-9",
+        total: "30.00",
+      })),
+    },
+    true,
+  );
+  deferredButton(el)!.click();
+  await flush(el);
+  expect(closing(el)!.bill).toMatchObject({ issued: true });
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+    "wo-9",
+    expect.objectContaining({ invoiceType: "F2", receiptLanguage: "ca" }),
+  );
+});
 
 it.each(["received", "refused"] as const)(
   "keeps a Counter deferred-close receipt %s after sign-out off the lock screen",

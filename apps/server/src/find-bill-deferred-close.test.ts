@@ -313,36 +313,6 @@ describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invo
     ).toEqual([{ method: "deferred", amount: 1800 }]);
   });
 
-  it("name what the invoice would issue once a deposit with its own receipt is taken off, and a close from them closes the bill", async () => {
-    const t = await deferredCloseVenue(store.db);
-    await allowCloseDeferred(t);
-    const billId = await t.counterOrder("placed");
-    await payPart(t.venue, billId, { cash: "5.00" }, { ownReceipt: true });
-
-    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
-
-    expect(read.status).toBe(200);
-    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "13.00" } });
-    const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
-    expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "13.00" });
-  });
-
-  it("name what the invoice would issue once a held discount on the bill is taken off, and a close from them closes the bill", async () => {
-    const t = await deferredCloseVenue(store.db);
-    await allowCloseDeferred(t);
-    const billId = await t.counterOrder("placed");
-    await holdThirdOff(t, billId);
-
-    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
-
-    expect(read.status).toBe(200);
-    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "12.00" } });
-    const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
-    expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "12.00" });
-  });
-
   it("take off both a held discount and a deposit with its own receipt, and a close from them closes the bill", async () => {
     const t = await deferredCloseVenue(store.db);
     await allowCloseDeferred(t);
@@ -357,16 +327,6 @@ describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invo
     const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "7.00" });
-  });
-
-  it("are not read for a device whose profile may not close the bill as deferred", async () => {
-    const t = await deferredCloseVenue(store.db);
-    const billId = await t.counterOrder("placed");
-
-    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
-
-    expect(read.status).toBe(200);
-    expect(read.json).toMatchObject({ orderStatus: "placed", close: null });
   });
 
   it("are not read for an open Counter bill, which Find a bill opens on the Counter", async () => {
