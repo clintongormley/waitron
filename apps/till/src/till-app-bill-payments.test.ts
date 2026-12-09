@@ -1568,7 +1568,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
   it("prints the confirmed part payer's slip before the next payment", async () => {
     const payment = paymentOf({ id: "cash-part", applied: "40.00", change: "10.00" });
     const printer = equipmentItem("slips", "Slips");
-    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const { el } = await mountApp({
       takeBillPayment: vi.fn().mockResolvedValue(
         takenOf(payment, {
@@ -7125,7 +7125,7 @@ describe("till-app: a bill payment on the card reader", () => {
       };
     };
     const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentAt(readers[1]!));
-    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const { el, finish } = await knownChargeCompleted(getFiledTicket, {
       getDeviceEquipment,
       printPaymentSlip,

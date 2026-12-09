@@ -7299,8 +7299,8 @@ export class TillApp extends LitElement {
     const request = { paymentId, state: "sending" as const };
     this.slipRequest = request;
     try {
-      await this.api.printPaymentSlip(orderId, paymentId);
-      if (this.slipRequest === request) this.slipRequest = { paymentId, state: "queued" };
+      const { slip } = await this.api.printPaymentSlip(orderId, paymentId);
+      if (this.slipRequest === request) this.slipRequest = { paymentId, state: slip };
     } catch {
       if (this.slipRequest === request) this.slipRequest = { paymentId, state: "failed" };
     }

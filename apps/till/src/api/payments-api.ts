@@ -537,8 +537,9 @@ export class PaymentsApi extends KitchenApi {
     super(request);
     this.#request = request;
   }
-  async printPaymentSlip(orderId: string, paymentId: string): Promise<void> {
-    await this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
+  /** `reader`: nothing was queued, as the payment's card reader prints its own slip. */
+  printPaymentSlip(orderId: string, paymentId: string): Promise<{ slip: "queued" | "reader" }> {
+    return this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
   }
   /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of the refund
    * permission, by id and name. */

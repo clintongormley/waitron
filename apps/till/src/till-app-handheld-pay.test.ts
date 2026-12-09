@@ -1851,7 +1851,7 @@ describe("a presented bill on a handheld", () => {
       const printer = roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]);
       const reader = roleOf("card_terminal", SECOND_READER, [SECOND_READER]);
       reader.resolved = { ...reader.resolved!, printsOwnSlipAutomatically };
-      const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+      const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
       const { el } = await openPresented({
         getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [printer, reader] }),
         pay: vi.fn().mockResolvedValue({
@@ -1877,7 +1877,7 @@ describe("a presented bill on a handheld", () => {
     "offers the confirmed reader payer a slip when a printer is available: %s",
     async (printer) => {
       const balance = balanceOf({ status: "placed", received: "110.00", outstanding: "10.00" });
-      const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+      const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
       const { el } = await openPresented({
         getDeviceEquipment: vi.fn().mockResolvedValue({
           roles: [
@@ -1897,6 +1897,56 @@ describe("a presented bill on a handheld", () => {
       expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "part");
     },
   );
+
+  it("says no slip was sent on the receipt choice when the box answers that the reader prints its own", async () => {
+    const reader = roleOf("card_terminal", SECOND_READER, [SECOND_READER]);
+    reader.resolved = { ...reader.resolved!, printsOwnSlipAutomatically: false };
+    const { el } = await openPresented({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]), reader],
+      }),
+      pay: vi.fn().mockResolvedValue({
+        outcome: "captured",
+        ticket: { ...saleOf("120.00"), slipPaymentId: "reader-payment" },
+      }),
+      printPaymentSlip: vi.fn().mockResolvedValue({ slip: "reader" }),
+    });
+    await payFromSheet(el, { method: "card", readerId: "r2" });
+    documentChoice(el)!
+      .shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!
+      .click();
+    await flush(el);
+    const choice = documentChoice(el)!.shadowRoot!;
+    expect(text(choice.querySelector("[data-payment-slip-reader]"))).toBe(
+      t("payment_slip.reader_prints"),
+    );
+    expect(choice.querySelector("[data-payment-slip-queued]")).toBeNull();
+    expect(choice.querySelector("[data-print-payment-slip]")).toBeNull();
+  });
+
+  it("says no slip was sent on Paid when the box answers that the reader prints its own", async () => {
+    const balance = balanceOf({ status: "placed", received: "110.00", outstanding: "10.00" });
+    const { el } = await openPresented({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [
+          roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+          roleOf("card_terminal", SECOND_READER, [SECOND_READER]),
+        ],
+      }),
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+      pay: vi.fn().mockResolvedValue({ outcome: "partial", balance, slipPaymentId: "part" }),
+      printPaymentSlip: vi.fn().mockResolvedValue({ slip: "reader" }),
+    });
+    await payFromSheet(el, { method: "card", readerId: "r2" });
+    await press(el, "[data-print-payment-slip]");
+    await vi.waitFor(() =>
+      expect(text(inDialog(el, "[data-payment-slip-reader]"))).toBe(
+        t("payment_slip.reader_prints"),
+      ),
+    );
+    expect(inDialog(el, "[data-payment-slip-queued]")).toBeNull();
+    expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
+  });
 
   it("keeps a failed balance read in the Pay window after a short presented capture", async () => {
     const balance = balanceOf({ status: "placed", received: "110.00", outstanding: "10.00" });
@@ -4838,7 +4888,7 @@ describe("till-app: the next guest on a handheld", () => {
           { total: "120.00", received: (120 - Number(outstanding)).toFixed(2), outstanding },
           invoice,
         );
-      const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+      const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
       const stubs = {
         getDeviceEquipment: vi.fn().mockResolvedValue({
           roles: [

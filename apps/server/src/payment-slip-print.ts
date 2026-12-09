@@ -43,7 +43,7 @@ export async function printReceivedPaymentSlip(
   cfg: OriginConfig,
   orderId: string,
   paymentId: string,
-): Promise<void> {
+): Promise<{ slip: "queued" | "reader" }> {
   const [payment] = await tx
     .select()
     .from(billPayments)
@@ -61,7 +61,7 @@ export async function printReceivedPaymentSlip(
     .select({ id: printJobs.id })
     .from(printJobs)
     .where(eq(printJobs.id, payment.id));
-  if (existing !== undefined) return;
+  if (existing !== undefined) return { slip: "queued" };
 
   const [provided] = await tx.select().from(payments).where(eq(payments.billPaymentId, paymentId));
   if (provided?.readerId != null) {
@@ -69,7 +69,7 @@ export async function printReceivedPaymentSlip(
       .select({ ownSlip: cardReaders.printsOwnSlipAutomatically })
       .from(cardReaders)
       .where(eq(cardReaders.id, provided.readerId));
-    if (reader?.ownSlip === true) return;
+    if (reader?.ownSlip === true) return { slip: "reader" };
   }
   const printer = await resolvePaymentSlipPrinter(tx, cfg.origin);
   if (printer === undefined) throw new AppError("receipt.no_printer", {});
@@ -96,6 +96,7 @@ export async function printReceivedPaymentSlip(
     await orderSlipLocale(tx, orderId),
     payment.id,
   );
+  return { slip: "queued" };
 }
 
 async function enqueueSlips(

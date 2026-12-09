@@ -1738,7 +1738,7 @@ it.each(counterItemsPaidScenarios)(
           roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
         ],
       }),
-      printPaymentSlip: vi.fn().mockResolvedValue(undefined),
+      printPaymentSlip: vi.fn().mockResolvedValue({ slip: "queued" }),
       getDeviceZones: vi.fn().mockResolvedValue(zones),
       listZoneOffers: vi.fn(async (zoneId: string) => ({
         ...offers,

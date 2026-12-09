@@ -17,13 +17,14 @@ import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/succes
 import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
-import { paymentSlipSent, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
+import { paymentSlipAnswer, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 
 /** While it sends, `loading` ignores presses yet keeps the link focusable, where native disabled
  * would drop focus to the page. */
 function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
-  if (action.state === "queued") return paymentSlipSent();
+  if (action.state === "queued" || action.state === "reader")
+    return paymentSlipAnswer(action.state);
   return html`<div class="slip">
     <wt-button
       data-print-payment-slip

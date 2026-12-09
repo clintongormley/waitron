@@ -14128,7 +14128,7 @@ describe("till-app", () => {
       notices: [],
     };
     it("Find a bill offers to print the slip after collection", async () => {
-      const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+      const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
       const { el } = await mountApp({
         getFindBill: vi.fn().mockResolvedValue(debtSelection()),
         getDeviceEquipment: vi.fn().mockResolvedValue(slipPrinter),

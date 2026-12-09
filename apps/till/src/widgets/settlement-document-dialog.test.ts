@@ -1752,4 +1752,29 @@ describe("Print payment slip", () => {
     await measured();
     expect(deepActive()).toBe(before);
   });
+
+  it.each([
+    ["en", "No slip sent: the card reader prints its own"],
+    ["es", "Justificante no enviado: el lector imprime el suyo"],
+  ] as const)(
+    "in %s, says no slip was sent when the box answers that the reader prints its own",
+    async (locale, words) => {
+      setLocale(locale);
+      const slip: PaymentSlipAction = { print: () => {} };
+      const el = await mountWithSlip(slip);
+      el.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.focus();
+      el.paymentSlip = { ...slip, state: "reader" };
+      await el.updateComplete;
+      await measured();
+      const line = el.shadowRoot!.querySelector<HTMLElement>("[data-payment-slip-reader]")!;
+      expect(el.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-payment-slip-queued]")).toBeNull();
+      expect([
+        line.textContent?.trim(),
+        line.getAttribute("role"),
+        getComputedStyle(line).color,
+      ]).toEqual([words, "status", tokenColour(el.shadowRoot!, "--wt-color-text-muted")]);
+      expect(deepActive()).toBe(line);
+    },
+  );
 });

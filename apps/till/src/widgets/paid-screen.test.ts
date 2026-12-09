@@ -107,7 +107,9 @@ const footer = (el: TillPaidScreen) =>
 
 /** Where the slip sits: in the result under its receipt line, outside its status, never the foot. */
 function slipPlacement(el: TillPaidScreen) {
-  const slip = root(el).querySelector<HTMLElement>(".slip, [data-payment-slip-queued]")!;
+  const slip = root(el).querySelector<HTMLElement>(
+    ".slip, [data-payment-slip-queued], [data-payment-slip-reader]",
+  )!;
   const shown = (slip.querySelector("wt-button") ?? slip).getBoundingClientRect();
   const result = root(el).querySelector<HTMLElement>(".result")!;
   const receipt = root(el).querySelector<HTMLSlotElement>('slot[name="receipt"]')!;
@@ -597,6 +599,32 @@ describe("till-paid-screen", () => {
     await measured();
     expect(topBar(el).shadowRoot!.activeElement).toBe(back);
   });
+
+  it.each([
+    ["en", "No slip sent: the card reader prints its own"],
+    ["es", "Justificante no enviado: el lector imprime el suyo"],
+  ] as const)(
+    "in %s, says no slip was sent when the box answers that the reader prints its own",
+    async (locale, words) => {
+      setLocale(locale);
+      const slip: PaymentSlipAction = { print: () => {} };
+      const el = await mount({ slip });
+      slipButton(el)!.focus();
+      el.slip = { ...slip, state: "reader" };
+      await el.updateComplete;
+      await measured();
+      const line = root(el).querySelector<HTMLElement>("[data-payment-slip-reader]")!;
+      expect(slipButton(el)).toBeNull();
+      expect(root(el).querySelector("[data-payment-slip-queued]")).toBeNull();
+      expect([text(line), line.getAttribute("role"), getComputedStyle(line).color]).toEqual([
+        words,
+        "status",
+        tokenColour(root(el), "--wt-color-text-muted"),
+      ]);
+      expect(slipPlacement(el)).toEqual(PLACED);
+      expect(deepActive()).toBe(line);
+    },
+  );
 
   it.each([
     ["en", (): string => "Print payment slip", (): string => "The payment slip could not print."],

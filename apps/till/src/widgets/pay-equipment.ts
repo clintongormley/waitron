@@ -582,7 +582,8 @@ declare global {
 }
 
 export interface PaymentSlipAction {
-  state?: "sending" | "queued" | "failed";
+  /** `reader`: the box queued nothing because the payment's card reader prints its own slip. */
+  state?: "sending" | "queued" | "reader" | "failed";
   print: () => void;
 }
 
@@ -602,16 +603,17 @@ function focusAfterSlip(): DirectiveResult {
   });
 }
 
-/** What takes the slip button's place once the slip is queued: plain text, so it cannot print twice. */
-export function paymentSlipSent() {
+/** What takes the slip button's place once the box answers: plain text, so it cannot print twice. */
+export function paymentSlipAnswer(state: "queued" | "reader") {
   return html`<p
     class="payment-slip-sent"
     role="status"
     tabindex="-1"
-    data-payment-slip-queued
+    ?data-payment-slip-queued=${state === "queued"}
+    ?data-payment-slip-reader=${state === "reader"}
     ${focusAfterSlip()}
   >
-    ${t("payment_slip.queued")}
+    ${t(state === "queued" ? "payment_slip.queued" : "payment_slip.reader_prints")}
   </p>`;
 }
 
@@ -619,7 +621,8 @@ export function paymentSlipSent() {
  * would drop focus to the page. */
 export function paymentSlipButton(action: PaymentSlipAction | undefined) {
   if (action === undefined) return nothing;
-  if (action.state === "queued") return paymentSlipSent();
+  if (action.state === "queued" || action.state === "reader")
+    return paymentSlipAnswer(action.state);
   return html`<wt-button
       data-print-payment-slip
       variant="secondary"

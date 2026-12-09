@@ -116,11 +116,11 @@ export function mountTillSaleReceiptRoutes(
       const orderId = requireUuidId(c.req.param("id"), "working_order.not_found");
       const body = await readJsonBody<{ paymentId?: unknown }>(c);
       const paymentId = requireBodyUuid(body.paymentId, "paymentId").toLowerCase();
-      await withTransaction(deps.db, async (tx) => {
+      const printed = await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ orderId }]);
-        await printReceivedPaymentSlip(tx, requestCfg(deps.cfg, session), orderId, paymentId);
+        return printReceivedPaymentSlip(tx, requestCfg(deps.cfg, session), orderId, paymentId);
       });
-      return c.json({});
+      return c.json(printed);
     }),
   );
 
