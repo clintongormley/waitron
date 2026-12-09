@@ -62,8 +62,12 @@ export const guestTipStyles = css`
     padding-inline: 0;
   }
   ${sidewaysAmountEntryStyles(".custom", ".custom-entry")}
-  /* Bill and Tip under the field, in its column. */
+  /* Bill and Tip under the field, in its column: wide enough, with their gap at its smallest, for
+     both halves on one line in Spanish and Catalan at a two-figure bill. Longer ones still wrap. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .custom {
+      --wt-amount-entry-field-column: 208px;
+    }
     .custom-entry {
       grid-template-rows: auto 1fr;
     }
@@ -73,6 +77,7 @@ export const guestTipStyles = css`
     .custom-row {
       grid-column: 1;
       flex-wrap: wrap;
+      column-gap: var(--wt-space-1);
       padding-inline: 0;
     }
     .custom .custom-entry till-numeric-pad {
