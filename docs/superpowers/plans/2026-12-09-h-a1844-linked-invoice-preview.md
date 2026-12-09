@@ -2,7 +2,7 @@
 
 Open a saved invoice address with the existing preview over the dated, pageable Invoices list.
 Close or Back shows that list. A link to an unavailable invoice leaves the list and shows the
-dismissible red notice. This is the follow-up to #5678, under [A1844 D1, D2 and §4.3](../specs/2026-12-04-items-open-as-links-design.md)
+dismissible red notice. This follows #5678, under [A1844 D1, D2 and §4.3](../specs/2026-12-04-items-open-as-links-design.md)
 and the watcher's 9 Dec 22:03 direction in Lane H's questions.
 
 **Current design.** Use the Reports frames `option-report-A.png`, `option-filters-A.png` and
@@ -15,28 +15,33 @@ The 8 Dec 11:35 linked-tab drawings preceded the approved preview.
 **Pieces used.** Keep `wt-data-table`, its row links, filter toolbar and `wt-date-range-filter`.
 Reuse `invoice-preview-dialog.ts` with its existing modal, images, read feedback and footer actions.
 Reuse `DialogEntryHistory` with `UrlStateController` for Back and Close, and `ListRefusalActions`
-with the table's `row-refusal` slot for the red notice. Use the existing localized
-`invoice_delivery.not_found` text when the address has no matching invoice.
+with the table's `row-refusal` slot for the red notice. Reuse the localized Invoice heading and
+`invoice_delivery.not_found` message.
 
-1. In `tax-office-screen.test.ts`, extend the saved-address and delayed-reply cases. A linked
-   invoice off the first page opens from its exact read, the ordinary list and its next page remain
-   available, and no PDF is downloaded. Close strips the invoice from a directly opened address.
-   In the row keyboard case, pin the item address and focus on return. A missing or malformed ID
-   clears the invoice address and shows the shared banner over the list. Leaving during lookup
-   cannot open the old preview. Run the new assertions before writing the change.
-2. In `tax-office-screen.ts`, keep the normal page read and look up a linked invoice through
-   the existing `saleId` query when the normal page does not contain it. Use the same issue dates.
-   Keep the linked reply tied to the current address. A row click already has the invoice and its
-   focus target. Push the invoice with its issue dates from the displayed list and leave its other
-   filters in place. Close an owned entry through history and clear a pasted address in place.
-   An absent invoice or invalid ID clears the item; a transport failure uses the existing error
-   wording without claiming the invoice is missing. Reuse the preview GET and its existing
-   permission checks. The list API, print and download behaviour stay outside this change, as do
-   invoice mentions in Orders, Filing cases and month files.
-3. Run the focused screen and accessibility suites, scoped types, and unchanged menu and fiscal
-   gates. Update the two Invoices guides and backlog. Use the isolated demo to open a row in a new
-   tab and an absent ID, check Close returns to the list, and capture both states in English and
-   Spanish, light and dark, at 390 and 1440. Put the screenshots in the PR and keep them out of Git.
+1. In `tax-office-screen.test.ts`, extend the saved-link, late-reply, row keyboard and retry cases.
+   Prove an off-page invoice opens over the regular paginated list with no PDF download, and
+   Close clears a pasted link, including uppercase IDs. Cover Back and Forward, retained pages
+   and focus, and a pending search when opening from a row. Check malformed IDs and missing replies
+   clear the item and expose the dismissible notice. Keep the retry case for a failed read.
+2. In `tax-office-screen.ts`, key list reads by filters. Row clicks commit a pending search and
+   preserve an incomplete date, following Orders. Push the invoice with the displayed issue dates
+   through `DialogEntryHistory.writeStep`; keep the current filters on a plain click. Row links
+   for new tabs keep the issued date range. Use the original address word for Close. Let history
+   restore the list on Back and reopen on Forward. Ignore a close report after the address changed.
+3. In `invoice-preview-dialog.ts`, open the existing preview GET directly with the addressed ID.
+   Start with the existing localized Invoice title if the number is unknown. Use the returned number
+   for the heading and filename, with Download disabled until a number is known. Reuse the
+   window's cancellation guard. On a malformed ID or `invoice_delivery.not_found`, clear the item
+   and show the red notice. Clear the notice on a new open, dismissal or list filter action.
+   Keep the existing retry or authorization feedback for other failures and the app's sign-in handling.
+4. Remove the interim list's `saleId` filter from `reporting-api.ts`, `tax-office-api.ts` and
+   `tax-office-list.ts` and its dedicated client and server test cases. The preview GET now owns
+   the invoice lookup. Keep the remaining list and permission assertions. Order invoice mentions,
+   filing cases and month files stay outside this slice.
+5. Run test-first, then the focused Dashboard, client and Server suites, scoped types, and unchanged
+   menu and fiscal gates. Update the two Invoices guides and backlog. In the isolated demo open a
+   row in a new tab and open an absent ID, then capture both states in English and Spanish, light
+   and dark, at 390 and 1440. Put the screenshots in the PR and keep them out of Git.
 
-Estimate up to 75 product lines added and 25 removed, 60–95 test lines added and 15–35 removed,
+Estimate up to 100 product lines added and 40 removed, up to 125 test lines added and 60 removed,
 and about 10 guide and backlog lines. Keep the screen below 1,000 lines.
