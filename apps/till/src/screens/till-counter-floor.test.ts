@@ -35,6 +35,83 @@ const ready: CounterWaitingOrder = {
   counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 1 },
 };
 
+it("sorts Ready orders from both reads together and keeps unsent orders in Parked", async () => {
+  const moved = {
+    ...ready,
+    id: "moved",
+    orderNumber: 438,
+    openedAt: "2026-12-05T10:02:00.000Z",
+    sentAt: "2026-12-05T10:03:00.000Z",
+    readyAt: "2026-12-05T10:06:00.000Z",
+    partyId: null,
+    billNumber: null,
+    billName: null,
+    signals: [],
+    outstanding: "3.90",
+    hasPayments: true,
+  };
+  const parked = {
+    ...moved,
+    id: "parked",
+    orderNumber: 439,
+    sentAt: null,
+    readyAt: null,
+    counts: { ordered: 1, unsent: 1, held: 0, waiting: 0, ready: 0 },
+  };
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [open, ready],
+    parked: [parked, moved],
+  });
+  const sections = [...el.shadowRoot!.querySelectorAll("section")];
+  expect(sections.map((section) => section.querySelector("h2")?.textContent?.trim())).toEqual([
+    "Ready to hand over 2",
+    "Preparing 1",
+    "Parked 1",
+  ]);
+  const ids = (section: HTMLElement) =>
+    [
+      ...section.querySelectorAll<
+        HTMLElementTagNameMap["till-held-orders"] | HTMLElementTagNameMap["till-counter-waiting"]
+      >("till-held-orders, till-counter-waiting"),
+    ].flatMap((list) => list.orders.map(({ id }) => id));
+  expect(sections.map(ids)).toEqual([[moved.id, ready.id], [open.id], [parked.id]]);
+
+  const movedList = sections[0]!.querySelector("till-held-orders")!;
+  await movedList.updateComplete;
+  const retrieved: string[] = [];
+  el.addEventListener("retrieve-order", (event) =>
+    retrieved.push((event as CustomEvent).detail.id),
+  );
+  const pay = movedList.shadowRoot!.querySelector<HTMLElement>("[data-waiting-pay]")!;
+  expect(pay.textContent).toContain("3.90");
+  await userEvent.click(pay);
+  expect(retrieved).toEqual([moved.id]);
+  expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);
+});
+
+it("opens a Preparing unpaid order without expanding a preview or showing Pay in the row", async () => {
+  const unpaid = { ...open, status: "placed" as const, serviceMode: "ticket_then_pay" as const };
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [unpaid],
+  });
+  const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
+  await list.updateComplete;
+  const pay = list.shadowRoot!.querySelector("[data-waiting-pay]");
+  const summary = list.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
+  expect(summary.textContent).toContain("not paid");
+  expect(summary.textContent).toContain("Croquetas");
+  expect(pay).toBeNull();
+  const opened: string[] = [];
+  el.addEventListener("pay-waiting-order", (event) =>
+    opened.push((event as CustomEvent).detail.id),
+  );
+  await userEvent.click(summary);
+  expect(opened).toEqual([unpaid.id]);
+  expect(summary.hasAttribute("aria-expanded")).toBe(false);
+});
+
 it("A1891 opening an order in one Counter list closes the order open in the other", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
@@ -62,11 +139,9 @@ it("A1891 opening an order in one Counter list closes the order open in the othe
 });
 
 const shapes = (el: TillCounterFloor) =>
-  el.shadowRoot!.querySelectorAll(
-    ".new-order ~ .first-content-read .read-list-shapes wt-placeholder",
-  );
+  el.shadowRoot!.querySelectorAll(".first-content-read .read-list-shapes wt-placeholder");
 
-it("draws grey list shapes under New order while the lists have not loaded because no box answers", async () => {
+it("draws grey list shapes while the lists have not loaded because no box answers", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
     ordersUnreachable: true,
@@ -78,13 +153,9 @@ it("draws grey list shapes under New order while the lists have not loaded becau
   );
 });
 
-it.each([
-  ["the lists are still loading from a box that answers", { ordersUnreachable: false }],
-  ["the lists loaded empty", { ordersAnswered: true, ordersUnreachable: false }],
-])("draws no list shapes while %s", async (_case, props) => {
+it("draws no list shapes while the lists load from a box that answers", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
-    ...props,
   });
 
   expect(shapes(el)).toHaveLength(0);

@@ -66,14 +66,6 @@ export class CounterListRefresh {
     return this.#counterListsAnswered.size === 2;
   }
 
-  get ordersAnswered(): boolean {
-    return (
-      this.#counterListsAnswered.size === 2 &&
-      this.#refreshRetries.held === undefined &&
-      this.#refreshRetries.waiting === undefined
-    );
-  }
-
   refreshHeldOrders(): Promise<void> {
     return this.refreshList("held");
   }

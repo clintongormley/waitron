@@ -478,9 +478,9 @@ describe("Counter under the till's header", () => {
   // Measured on the Counter with its edge mark taken out: centred in the shell's body, at most 700
   // wide; upright, the bar has already taken the body to the window's sides.
   it.each([
-    [1280, 290, 990],
+    [1280, 24, 1256],
     [740, 20, 720],
-  ])("leaves the queue where it was at a %i px window", async (width, left, right) => {
+  ])("lays out the Counter list at a %i px window", async (width, left, right) => {
     const { el, shell } = await inCounterShellWithLogo(width, 800, {
       counterFloor: true,
       store: new WorkingOrderStore(),

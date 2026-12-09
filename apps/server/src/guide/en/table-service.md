@@ -892,7 +892,7 @@ marked with the set menu’s name, move with it.
 At the **Counter**, set menus are available for **Eat here** and **Take away**. Add dishes from any
 folder. The basket shows each new dish’s à la carte price and any paid extras. Open **Pay** to check
 the total after the bill groups the dishes into set menus. To add dishes later, tap the parked order
-under **Open orders**. Once you save an order with a priced set menu, its dining choice is fixed.
+under **Parked**. Once you save an order with a priced set menu, its dining choice is fixed.
 
 ## Give a table a short name {#short-names}
 
@@ -1465,10 +1465,11 @@ zone you want, choose the one that **Opens first**, and tap **Save**. Your choic
 over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
-Choose a counter by name in the zone chooser on Tables. You can also
-save a counter as the zone that **Opens first**. On **Counter**, tap **Handed over** beside a ready
-order or **New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it
-or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or
+Choose a counter by name in the zone chooser on Tables. You can also save a counter as the zone that
+**Opens first**. Under **Ready to hand over**, tap **Handed over** for a paid order or **Pay** to
+open an unpaid order for payment. Tap an order under **Preparing** to see its details, or tap a
+**Parked** order to resume it. **New order** at the bottom starts a basket. Tap **Back to Counter**
+from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
 

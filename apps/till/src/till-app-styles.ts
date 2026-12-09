@@ -1,7 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
-import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
+import { PHONE_WIDTH, POS_WIDE } from "./widgets/chooser-styles.js";
 import {
   floatingPanelShadow,
   serverConnectionNoticeStyles,
@@ -103,8 +103,6 @@ export const tillAppStyles = css`
     }
   }
 
-  /* On the Counter's list view the box-level panel takes New order's place, as wide as the button
-     it replaces, its shadow over the lists. */
   ${unsafeCSS(COUNTER_PANEL)} {
     position: relative;
     z-index: 1;
@@ -117,6 +115,12 @@ export const tillAppStyles = css`
       inline-size: 100%;
       max-inline-size: calc(${COUNTER_LIST_WIDTH} - 2 * var(--wt-space-3));
       margin-inline: auto;
+    }
+  }
+
+  @media ${unsafeCSS(POS_WIDE)} {
+    ${unsafeCSS(COUNTER_PANEL)} {
+      max-inline-size: calc(100% - 2 * var(--wt-space-3));
     }
   }
 

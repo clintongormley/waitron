@@ -389,7 +389,7 @@ describe("A738 order item previews", () => {
       [...row.querySelectorAll(".preview-quantity")].map((cell) => cell.textContent!.trim()),
     ).toEqual(["1 ×", `${fraction} ×`, "2 ×"]);
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
-      "1 Staff soup (Large) · 2 Staff water",
+      "Staff soup (Large), 2 Staff water",
     );
   });
 
@@ -405,27 +405,34 @@ describe("A738 order item previews", () => {
     const itemsLine = row.querySelector<HTMLElement>(".state")!;
     expect(itemsLine.scrollWidth).toBeLessThanOrEqual(itemsLine.clientWidth);
     expect(row.querySelector(".number")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "No. 11 · Ana 2 min ago",
+      "No. 11 · Ana",
     );
+    expect(row.querySelector(".elapsed")?.textContent?.trim()).toBe("· 2 min");
     expect(row.querySelector(".summary")?.textContent).toContain("2 Staff water");
     expect(buttons(row)).toEqual(["Handed over"]);
   });
 
-  it("shows one line of open order details and reveals Pay from the keyboard", async () => {
+  it("shows unpaid Preparing details and opens the order from the keyboard", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       floor: true,
       orders: [{ ...sent, items }],
     });
     const row = rowOf(el, sent.id);
-    expect(row.querySelector(".state")?.textContent?.trim()).toBe("3 items · Sent, not paid");
+    expect(row.querySelector(".state")?.textContent?.trim()).toBe(
+      "0.375 Staff soup (Large), 2 Staff water · not paid",
+    );
     expect(row.querySelector("[data-count]")).toBeNull();
     expect(buttons(row)).toEqual([]);
     const summary = row.querySelector<HTMLButtonElement>("button.summary")!;
+    const opened: string[] = [];
+    el.addEventListener("pay-waiting-order", (event) =>
+      opened.push((event as CustomEvent).detail.id),
+    );
     summary.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(summary.getAttribute("aria-expanded")).toBe("true");
-    expect(buttons(row)).toContain("Pay");
+    expect(summary.hasAttribute("aria-expanded")).toBe(false);
+    expect(opened).toEqual([sent.id]);
   });
 
   it.each([false, true])(
@@ -434,7 +441,7 @@ describe("A738 order item previews", () => {
       const second = { ...paid, id: "wo-second", orderNumber: 14, items };
       const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
         floor,
-        orders: [{ ...sent, items }, second],
+        orders: [{ ...(floor ? paid : sent), items }, second],
       });
       const expandedStates = () =>
         [...el.shadowRoot!.querySelectorAll("button.summary")].map((button) =>

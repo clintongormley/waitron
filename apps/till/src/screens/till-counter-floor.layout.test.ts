@@ -15,6 +15,7 @@ import {
   servedMenus,
 } from "../widgets/test-helpers.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
+import type { TillCounterFloor } from "./till-counter-floor.js";
 import "./till-counter-screen.js";
 
 const originalLocale = currentLocale();
@@ -49,6 +50,77 @@ const paidNotHandedOver: CounterWaitingOrder = {
   serviceMode: null,
   movableDishes: [{ lineId: "line-1", stationId: "kitchen" }],
 };
+
+it.each([390, 1024])("keeps New order at the Counter's foot at %s px", async (width) => {
+  await pageAt(width, 768);
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [paidNotHandedOver],
+  });
+  el.style.blockSize = "600px";
+  const sections = [...el.shadowRoot!.querySelectorAll("section")];
+  const visible = sections.filter((section) => section.checkVisibility());
+  expect(visible.map((section) => section.getAttribute("aria-labelledby"))).toEqual(
+    width === 390 ? ["preparing"] : ["ready", "preparing", "parked"],
+  );
+  const rects = visible.map((section) => section.getBoundingClientRect());
+  if (width === 1024) {
+    expect(rects.map(({ top }) => top)).toEqual(rects.map(() => rects[0]!.top));
+    for (const rect of rects) expect(rect.width).toBeCloseTo(rects[0]!.width, 0);
+  }
+  const sectionBounds = el.shadowRoot!.querySelector(".sections")!.getBoundingClientRect();
+  const foot = el.shadowRoot!.querySelector(".new-order")!.getBoundingClientRect();
+  const button = el.shadowRoot!.querySelector(".new-order wt-button")!.getBoundingClientRect();
+  expect(foot.top).toBeGreaterThanOrEqual(sectionBounds.bottom - 0.5);
+  expect(foot.bottom).toBeCloseTo(el.getBoundingClientRect().bottom, 0);
+  if (width === 390) {
+    expect(button.width).toBeGreaterThan(foot.width - 40);
+  } else {
+    expect(button.left).toBeGreaterThan(foot.left + foot.width / 2);
+  }
+});
+
+it("keeps the amount and elapsed time inside the phone list when the dishes and name are long", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [
+      {
+        ...paidNotHandedOver,
+        label: "Alex Morgan Smith Jones, covered garden terrace",
+        items: [
+          {
+            lineId: "one",
+            name: "Seasonal roasted vegetables and garden herbs with pumpkin soup",
+            quantity: "4",
+            note: null,
+            extras: [],
+          },
+        ],
+        total: "125.95",
+        sentAt: new Date(Date.now() - 150_000).toISOString(),
+      },
+    ],
+  });
+  const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
+  await list.updateComplete;
+  const row = list.shadowRoot!.querySelector(".order")!;
+  const summary = row.querySelector<HTMLButtonElement>(".summary")!;
+  await userEvent.click(summary);
+  await list.updateComplete;
+  const dish = summary.querySelector(".dishes")!;
+  expect(dish.scrollWidth).toBeGreaterThan(dish.clientWidth);
+  const elapsed = summary.querySelector(".elapsed")!;
+  expect(elapsed.textContent).toContain("2 min");
+  expect(elapsed.getBoundingClientRect().right).toBeLessThan(
+    summary.getBoundingClientRect().right + 0.5,
+  );
+  const amount = row.querySelector(".meta")!;
+  expect(amount.textContent).toContain("€125.95");
+  expect(amount.getBoundingClientRect().right).toBeLessThanOrEqual(
+    el.getBoundingClientRect().right,
+  );
+});
 
 it.each(["en-GB", "es-ES"])(
   "on a 390 px phone in %s, an opened Counter order's three buttons sit in one row",

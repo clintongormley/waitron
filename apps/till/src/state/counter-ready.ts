@@ -1,18 +1,19 @@
 import type { TillLiveConnection } from "../api/live-connection.js";
-import type { CounterWaitingOrder } from "../api/orders-api.js";
+import type { CounterWaitingOrder, OrderStateCounts } from "../api/orders-api.js";
 import { countText } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
 
 export const COUNTER_REFRESH_INTERVAL_MS = 15_000;
 
-export function readyToHandOver({ status, canHandOver, counts }: CounterWaitingOrder): boolean {
+export function preparationFinished({ ordered, waiting, held, unsent }: OrderStateCounts): boolean {
+  return ordered > 0 && waiting === 0 && held === 0 && unsent === 0;
+}
+
+export function readyToHandOver(order: CounterWaitingOrder): boolean {
   return (
-    status === "settled" &&
-    canHandOver &&
-    counts.ordered > 0 &&
-    counts.waiting === 0 &&
-    counts.held === 0 &&
-    counts.unsent === 0
+    order.collectedAt === null &&
+    (order.status === "placed" || order.canHandOver) &&
+    preparationFinished(order.counts)
   );
 }
 

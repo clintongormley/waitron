@@ -207,16 +207,11 @@ it("insets the no-box notice on a 390 px phone Counter like the New order button
   const floor = el
     .shadowRoot!.querySelector("till-counter-screen")!
     .shadowRoot!.querySelector("till-counter-floor")!;
-  // New order's own padding.
-  const inset = parseFloat(
-    getComputedStyle(floor.shadowRoot!.querySelector(".new-order")!).paddingLeft,
-  );
   const place = floor.getBoundingClientRect();
 
   expect(newOrderButton(el).width).toBe(0);
-  expect(inset).toBe(12);
-  expect(notice.left).toBeCloseTo(place.left + inset, 0);
-  expect(notice.right).toBeCloseTo(place.right - inset, 0);
+  expect(notice.left).toBeCloseTo(place.left + 12, 0);
+  expect(notice.right).toBeCloseTo(place.right - 12, 0);
 });
 
 it("draws the no-box notice's Try again 44 px tall on a 390 px phone Counter", async () => {
@@ -357,7 +352,7 @@ it.each([
   ["no box answers", false, 4],
   ["a box answers but both lists fail", true, 0],
 ])(
-  "draws grey list shapes under New order on a phone Counter only while the lists are unread because no box answers: %s",
+  "draws grey list shapes on a phone Counter only while the lists are unread because no box answers: %s",
   async (_case, boxAnswers, count) => {
     const el = await phoneCounter(boxAnswers);
     await vi.waitFor(() =>
@@ -416,13 +411,10 @@ const listedOrders: CounterWaitingOrder[] = [1, 2].map((n) => ({
   movableDishes: [],
 }));
 
-/** The top of the first thing the Counter's list view shows under New order. */
 function counterListTop(el: TillApp): DOMRect {
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
   const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
-  return floor
-    .shadowRoot!.querySelector("h2, .first-content-read, .empty-read-message")!
-    .getBoundingClientRect();
+  return floor.shadowRoot!.querySelector(".list")!.getBoundingClientRect();
 }
 
 async function floatingPanel(el: TillApp, selector: string): Promise<DOMRect> {
@@ -518,9 +510,7 @@ it.each([
     const panel = await floatingPanel(el, selector);
     const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
     const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
-    const list = floor
-      .shadowRoot!.querySelector("till-counter-waiting, .first-content-read")!
-      .getBoundingClientRect();
+    const list = floor.shadowRoot!.querySelector(".list")!.getBoundingClientRect();
     const place = floor.getBoundingClientRect();
 
     expect(panel.left).toBeGreaterThanOrEqual(list.left - 0.5);

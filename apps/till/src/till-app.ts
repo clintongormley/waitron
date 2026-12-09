@@ -12028,7 +12028,6 @@ export class TillApp extends LitElement {
         .selectedFilters=${this.selectedFilters}
         .heldOrders=${this.heldOrders}
         .counterWaiting=${this.counterWaiting}
-        .ordersAnswered=${this.#counterListRefresh.ordersAnswered}
         .ordersUnreachable=${this.#noBoxSpeaks() && !this.#counterListRefresh.ordersRead}
         .counterFloor=${this.showCounterFloor}
         .incomingTransfers=${transfers ?? []}
@@ -12882,7 +12881,8 @@ export class TillApp extends LitElement {
         @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {
-          if (!this.#paymentSent(event.detail.id) && this.#paymentsPaused()) return;
+          const { id, openOnly } = event.detail;
+          if (!openOnly && !this.#paymentSent(id) && this.#paymentsPaused()) return;
           this.#replaceBasket(() => this.#onPayWaitingOrder(event));
         }}
         @move-waiting-order=${(event: Event) => void this.#stationChoices.openMoveWaitingOrder(event)}

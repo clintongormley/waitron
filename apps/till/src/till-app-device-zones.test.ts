@@ -902,21 +902,24 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     });
     await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
     stream.event("ready");
-    await openZoneChooser(el);
-    await page.getByRole("menuitem", { name: "Bar", exact: true }).click();
+    const chooser = await openZoneChooser(el);
+    await userEvent.click(chooser.querySelector<HTMLElement>('[data-floor-counter-zone="bar"]')!);
     await vi.waitFor(() =>
       expect(page.getByRole("button", { name: "New order" }).query()).not.toBeNull(),
     );
     await vi.waitFor(() =>
       expect(
-        page.getByRole("button", { name: /Sent soup.*Sent, not paid · 2 ready/ }).query(),
+        page.getByRole("button", { name: "Pay €4.00 #42 Sent soup", exact: true }).query(),
       ).not.toBeNull(),
     );
-    await expect.element(page.getByRole("button", { name: /Pickup cake/ })).toBeVisible();
-    await page.getByRole("button", { name: /Pickup cake/ }).click();
+    await expect
+      .element(page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }))
+      .toBeVisible();
+    await page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).click();
     await expect.element(page.getByText("1 × Cake", { exact: true })).toBeVisible();
     expect(page.getByText("Other counter pie").query()).toBeNull();
-    expect(page.getByRole("heading", { name: "Ready to hand over" }).query()).toBeNull();
+    expect(shell(el).shadowRoot!.querySelector("[data-floor-other-zone]")).toBeNull();
+    await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
     listCounterWaiting.mockResolvedValue([
       sent,
@@ -931,7 +934,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await vi.waitFor(() =>
       expect(listCounterWaiting.mock.calls.length).toBeGreaterThan(readsBeforeChange),
     );
-    await expect.element(page.getByRole("heading", { name: "Ready to hand over" })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Ready to hand over 2" })).toBeVisible();
     const writeRead = deferred<(typeof sent)[]>();
     const liveRead = deferred<(typeof sent)[]>();
     listCounterWaiting
@@ -959,12 +962,9 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       expect(counter(el)?.counterWaiting.map(({ id }) => id)).toEqual(["sent"]),
     );
     await page.getByRole("button", { name: "Back to Counter" }).click();
-    await expect
-      .element(page.getByRole("heading", { name: "Ready to hand over" }))
-      .not.toBeInTheDocument();
+    await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Sent soup/ }).click();
-    await page.getByRole("button", { name: /Pay #42/ }).click();
+    await page.getByRole("button", { name: "Pay €4.00 #42 Sent soup", exact: true }).click();
     await vi.waitFor(() => expect(counter(el)?.stage).toBe("collect"));
     expect(counter(el)?.store.id).toBe("sent");
     await page.getByRole("button", { name: "Back to Counter" }).click();
@@ -1180,10 +1180,11 @@ it("shows the selected counter's sent and parked orders with no seated bills", a
   await expect
     .element(page.getByRole("button", { name: /^No\. 51 · Parked coffee/ }))
     .toBeVisible();
-  await expect.element(page.getByRole("button", { name: /Sent here/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^No\. 53 · Sent here/ })).toBeVisible();
   expect(
-    page.getByRole("heading", { name: "Open orders · 2", exact: true }).query(),
+    page.getByRole("heading", { name: "Ready to hand over 1", exact: true }).query(),
   ).not.toBeNull();
+  expect(page.getByRole("heading", { name: "Parked 1", exact: true }).query()).not.toBeNull();
   expect(
     page.getByRole("button", { name: /Counter seat|Parked elsewhere|Unassigned pie/ }).query(),
   ).toBeNull();
@@ -2147,19 +2148,20 @@ describe("a handheld's zones", () => {
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
           .toBeVisible();
-        const cue = shell(el).shadowRoot!.querySelector<HTMLElement>("[data-floor-other-zone]")!;
-        expect(cue.textContent).toContain("Garden");
-        expect(cue.textContent).toContain("Collect from Downstairs kitchen");
-        expect(cue.getBoundingClientRect().height).toBeLessThan(48);
+        expect(shell(el).shadowRoot!.querySelector("[data-floor-other-zone]")).toBeNull();
+        const counterChooser = await openZoneChooser(el);
         if (previous === "all") {
-          const counterChooser = await openZoneChooser(el);
           expect(
             counterChooser
               .querySelector('[data-floor-counter-zone="bar"]')
               ?.getAttribute("aria-checked"),
           ).toBe("true");
           await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-        } else await userEvent.click(cue);
+        } else {
+          await userEvent.click(
+            counterChooser.querySelector<HTMLElement>('[data-floor-zone="garden"]')!,
+          );
+        }
         expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
         if (previous === "all") {
           expect(

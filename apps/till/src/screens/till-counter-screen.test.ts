@@ -131,7 +131,7 @@ it.each([
   [null, undefined, "Tab 12"],
   ["Alex", "Patio today", "Patio today · Alex"],
 ])(
-  "shows the incoming bill (%s) between ready handovers and New order",
+  "shows the incoming bill (%s) above the list and the New order foot",
   async (tabLabel, tableLabel, bill) => {
     const { el, host } = await mount({
       counterFloor: true,
@@ -164,7 +164,7 @@ it.each([
       .soft(Math.abs(chevron.top + chevron.height / 2 - (firstLine.top + firstLine.height / 2)))
       .toBeLessThan(1.5);
     expect(job.element().querySelector("strong")?.textContent).toBe(bill);
-    expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
+    expect(job.element().compareDocumentPosition(waitingList(el))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(job.element().compareDocumentPosition(floor(el).querySelector(".new-order")!)).toBe(

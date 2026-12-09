@@ -15,7 +15,6 @@ export function counterFloorView(
     .zones=${screen.zones}
     .waiting=${screen.counterWaiting}
     .incomingTransfers=${screen.incomingTransfers}
-    .ordersAnswered=${screen.ordersAnswered}
     .ordersUnreachable=${screen.ordersUnreachable}
     .canEditKitchenNote=${screen.canEditKitchenNote}
     .canMoveStation=${screen.canMoveStation}

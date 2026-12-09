@@ -179,7 +179,6 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
-  @property({ type: Boolean }) ordersAnswered = false;
   @property({ type: Boolean }) ordersUnreachable = false;
   /** The floor, which a held order's Move to table lists. */
   @property({ attribute: false }) tables: TableState[] = [];

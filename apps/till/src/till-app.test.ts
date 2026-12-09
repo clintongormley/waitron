@@ -2707,22 +2707,20 @@ describe("till-app", () => {
         el.shadowRoot!.querySelector<HTMLElement>(`[data-refresh-notice="${list}"]`)!;
       const stationsOf = (el: TillApp) => (el as unknown as { stations: unknown[] }).stations;
 
-      it("says there are no open orders only after both Counter lists answer", async () => {
+      it("keeps the Counter quiet before and after the last list answers empty", async () => {
         const held = deferred<HeldOrderSummary[]>();
         const el = await logIn("till", { listWorkingOrders: vi.fn(() => held.promise) });
         try {
           await openCounterFloor(el);
           expect(counterFloor(el)).not.toBeUndefined();
-          expect(counterFloor(el)!.textContent).not.toContain(t("counter.floor_empty"));
+          expect(counterFloor(el)!.querySelector('[role="status"]')).toBeNull();
         } finally {
           held.resolve([]);
         }
-        await expect
-          .poll(() => counterFloor(el)?.querySelector('[role="status"]')?.textContent)
-          .toBe(t("counter.floor_empty"));
-        expect(
-          getComputedStyle(counterFloor(el)!.querySelector('[role="status"]')!).textAlign,
-        ).toBe("center");
+        await flush(el);
+        const list = counterFloor(el)!;
+        expect(list.querySelector('[role="status"]')).toBeNull();
+        expect(list.querySelectorAll("section[data-empty]")).toHaveLength(3);
       });
 
       it("a held-orders read that never answers still installs the kitchen stations, waiting list and staff at sign-in", async () => {
