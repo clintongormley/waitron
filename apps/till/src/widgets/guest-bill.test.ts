@@ -1124,6 +1124,32 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(short.keys).toEqual(tall.keys);
   });
 
+  for (const [width, height] of [
+    [390, 844],
+    [390, 667],
+    [844, 390],
+  ] as const) {
+    for (const language of ["en-GB", "es-ES", "ca-ES"]) {
+      it(`keeps the keypad and the Bill and Tip row still when the amount falls below the bill, at ${width}×${height} in ${language}`, async () => {
+        const el = await mountAt(width, height, view({ language }));
+        await toCustomStep(el);
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const tops = () => [
+          pad.querySelector('[data-key="1"]')!.getBoundingClientRect().top,
+          root(el).querySelector("[data-guest-custom-row]")!.getBoundingClientRect().top,
+        ];
+        const before = tops();
+        pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("wt-price-input")!.error).toBe(
+          guestBillLabelsFor(language).customShort,
+        );
+        expect(tops()).toEqual(before);
+      });
+    }
+  }
+
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
   const heading = (el: TillGuestBill) =>

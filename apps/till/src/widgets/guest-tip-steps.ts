@@ -32,6 +32,15 @@ export const guestTipStyles = css`
   ${keypadAmountEntryStyles(".custom")}
   .custom wt-price-input {
     margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-4) 0;
+    --wt-guest-message-line: calc(1.5 * var(--wt-font-size-sm));
+    /* A line is kept for the below-bill message, so the row and the keys being pressed stay put
+       when it appears. A message too long for one line still pushes them. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(calc(var(--wt-space-1) + var(--wt-guest-message-line)), auto);
+  }
+  .custom wt-price-input::part(error) {
+    line-height: var(--wt-guest-message-line);
   }
   .custom-row {
     display: flex;
