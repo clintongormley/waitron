@@ -113,6 +113,15 @@ async function mount(guestBill: GuestBillView = view(), tipOffered = false) {
   return el;
 }
 
+/** The messages of errors thrown on the page until the test ends, ResizeObserver loops included. */
+function windowErrors(): string[] {
+  const errors: string[] = [];
+  const record = (event: ErrorEvent) => errors.push(event.message);
+  window.addEventListener("error", record);
+  onTestFinished(() => window.removeEventListener("error", record));
+  return errors;
+}
+
 const root = (el: TillGuestBill) => el.shadowRoot!;
 const text = (el: TillGuestBill, selector: string) =>
   root(el).querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim();
@@ -1267,6 +1276,48 @@ describe("till-guest-bill on a sideways phone", () => {
     });
   }
 
+  it("leaves nothing running when taken off the page as the custom amount opens", async () => {
+    const errors = windowErrors();
+    const el = await mountAt(390, 667);
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    await toTipStep(el);
+    root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    el.remove();
+    await measured();
+    expect(errors).toEqual([]);
+  });
+
+  it("fits the custom amount's keys again when put back in the page at another size", async () => {
+    const keyHeight = (el: TillGuestBill) =>
+      root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector('[data-key="0"]')!
+        .getBoundingClientRect().height;
+    const fresh = await mountAt(390, 740, view({ total: "73.20" }), 130);
+    await usePhoneFont(fresh);
+    await toCustomStep(fresh);
+    const freshHeight = keyHeight(fresh);
+    cleanupWidgets();
+    await resetPage();
+
+    const el = await mountAt(390, 667, view({ total: "73.20" }), 130);
+    await usePhoneFont(el);
+    await toCustomStep(el);
+    expect(root(el).querySelector("[data-crowded]")).not.toBeNull();
+    const parent = el.parentElement!;
+    el.remove();
+    await page.viewport(390, 740);
+    await measured();
+    parent.append(el);
+    await measured();
+    await measured();
+    expect(root(el).querySelector("[data-crowded]")).toBeNull();
+    expect(keyHeight(el)).toBe(freshHeight);
+  });
+
   it("keeps the custom amount's field centred over its compact keypad, and no wider, on a wide short screen", async () => {
     const { compact, field, keys } = await fieldAndKeys(1024, 720);
     expect(compact).toBe(true);
@@ -1327,12 +1378,15 @@ describe("till-guest-bill on a sideways phone", () => {
     }
   }
 
+  // At 390×724 with text at 130% the compact keys end above the foot, and only the keypad's
+  // padding under them does not fit.
   for (const [width, height, textScale, crowded] of [
     [390, 667, 100, false],
     [360, 640, 100, false],
+    [390, 724, 130, false],
     [360, 640, 130, true],
   ] as const) {
-    it(`${crowded ? "drops" : "keeps"} the line under the custom amount's heading at ${width}×${height} with text at ${textScale}%`, async () => {
+    it(`${crowded ? "drops" : "keeps"} the line under the custom amount's heading, every key above the foot, at ${width}×${height} with text at ${textScale}%`, async () => {
       const el = await mountAt(width, height, view({ total: "73.20" }), textScale);
       if (textScale !== 100) await usePhoneFont(el);
       await toCustomStep(el);
@@ -1341,6 +1395,11 @@ describe("till-guest-bill on a sideways phone", () => {
         !crowded,
         crowded,
       ]);
+      const footTop = footBar(el).getBoundingClientRect().top;
+      for (const key of root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelectorAll("[data-key]"))
+        expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop);
     });
   }
 

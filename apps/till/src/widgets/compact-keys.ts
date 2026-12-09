@@ -198,12 +198,14 @@ function errorRoom(field: WtPriceInput, text: string): number {
 }
 
 /**
- * A full-screen panel's keypad and figures, fitted above the foot one step a frame: while anything
- * in the panel's body ends under the foot, full-size keys turn compact, and then compact keys take
- * the tighter figures (`crowded`). It measures only when the panel, its body or its content changes
- * size. Neither step goes back while the screen keeps its size, so a notice clearing never resizes
- * the keys under a finger; a new screen size, such as the phone turning, takes the steps again from
- * the start, as does the panel leaving `panel`'s selector.
+ * A full-screen panel's keypad and figures, fitted above the foot one step a frame: while what must
+ * fit ends under the foot, full-size keys turn compact, and then compact keys take the tighter
+ * figures (`crowded`). What must fit is everything in the panel's body, its padding included, or,
+ * where `keys` names an element, that element's content box, so its own padding may end under the
+ * foot. It measures only when the panel, its body or its content changes size. Neither step goes
+ * back while the screen keeps its size, so a notice clearing never resizes the keys under a finger;
+ * a new screen size, such as the phone turning, takes the steps again from the start, as does the
+ * panel leaving `panel`'s selector or the host being put back in the page.
  */
 export class PanelKeysFit implements ReactiveController {
   readonly #host: LitElement;
@@ -215,17 +217,20 @@ export class PanelKeysFit implements ReactiveController {
   readonly #observer = new ResizeObserver((entries) => this.#resized(entries));
   readonly #panelSelector: string;
   readonly #contentSelector: string;
+  readonly #keysSelector: string | undefined;
 
-  /** `panel` selects the `wt-full-screen-panel` to fit while it is shown, `content` what it holds. */
+  /** `panel` selects the `wt-full-screen-panel` to fit while it is shown, `content` what it holds,
+   * and `keys`, if given, the element in it that must end above the foot. */
   constructor(
     host: LitElement,
     screen: MediaQueryController,
-    { panel, content }: { panel: string; content: string },
+    { panel, content, keys }: { panel: string; content: string; keys?: string },
   ) {
     this.#host = host;
     this.#screen = screen;
     this.#panelSelector = panel;
     this.#contentSelector = content;
+    this.#keysSelector = keys;
     host.addController(this);
   }
 
@@ -235,6 +240,10 @@ export class PanelKeysFit implements ReactiveController {
 
   get crowded(): boolean {
     return this.#crowded;
+  }
+
+  hostConnected(): void {
+    this.hostUpdated();
   }
 
   hostDisconnected(): void {
@@ -254,6 +263,7 @@ export class PanelKeysFit implements ReactiveController {
     this.#crowded = false;
     if (panel === null) return;
     void (panel as LitElement).updateComplete.then(() => {
+      if (panel !== this.#panel) return;
       this.#observer.observe(panel);
       this.#observer.observe(panel.shadowRoot!.querySelector("[part=body]")!);
       this.#observer.observe(panel.querySelector(this.#contentSelector)!);
@@ -273,11 +283,26 @@ export class PanelKeysFit implements ReactiveController {
   }
 
   #fit(): void {
-    const body = this.#panel!.shadowRoot!.querySelector("[part=body]")!;
-    if (body.scrollHeight <= body.clientHeight) return;
+    if (this.#panel === null) return;
+    const body = this.#panel.shadowRoot!.querySelector("[part=body]")!;
+    if (!this.#overflows(body)) return;
     if (!this.compactKeys) this.#compact = true;
     else if (!this.#crowded) this.#crowded = true;
     else return;
     this.#host.requestUpdate();
+  }
+
+  /** Whether what must fit ends under the body's visible bottom when the body is scrolled to its top. */
+  #overflows(body: Element): boolean {
+    if (this.#keysSelector === undefined) return body.scrollHeight > body.clientHeight;
+    const keys = this.#panel!.querySelector(this.#keysSelector);
+    if (keys === null) return false;
+    const { paddingBlockEnd, borderBlockEndWidth } = getComputedStyle(keys);
+    const contentEnd =
+      keys.getBoundingClientRect().bottom -
+      parseFloat(paddingBlockEnd) -
+      parseFloat(borderBlockEndWidth);
+    const bodyTop = body.getBoundingClientRect().top + body.clientTop - body.scrollTop;
+    return contentEnd - bodyTop > body.clientHeight;
   }
 }

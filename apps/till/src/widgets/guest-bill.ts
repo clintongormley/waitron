@@ -184,6 +184,7 @@ export class TillGuestBill extends LitElement {
   readonly #fit = new PanelKeysFit(this, compactKeys(this), {
     panel: "[data-guest-custom-step]",
     content: ".custom",
+    keys: "till-numeric-pad",
   });
 
   constructor() {

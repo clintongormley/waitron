@@ -80,21 +80,21 @@ export const guestTipStyles = css`
   .custom[data-compact] till-numeric-pad {
     padding-block-start: 0;
   }
-  /* Crowded (PanelKeysFit): with compact keys, the keys still end under the foot. The line under
-     the heading goes, the Bill row still showing the bill. */
-  [data-crowded] .heading {
+  /* Crowded (PanelKeysFit): with compact keys, the last keys still end under the foot. The line
+     under the heading goes, the Bill row still showing the bill. */
+  [data-guest-custom-step][data-crowded] .heading {
     padding-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
   }
-  [data-crowded] h2.tip-heading {
+  [data-guest-custom-step][data-crowded] h2.tip-heading {
     line-height: 1.2;
   }
-  [data-crowded] .when[data-guest-custom-bill] {
+  [data-guest-custom-step][data-crowded] .when[data-guest-custom-bill] {
     display: none;
   }
-  [data-crowded] .custom-row {
+  [data-guest-custom-step][data-crowded] .custom-row {
     padding-block: calc(var(--wt-space-1) / 2);
   }
-  [data-crowded] .custom till-numeric-pad {
+  [data-guest-custom-step][data-crowded] .custom till-numeric-pad {
     --wt-till-keypad-row-height: var(--wt-tap-min);
     --wt-till-keypad-gap: var(--wt-space-1);
   }
