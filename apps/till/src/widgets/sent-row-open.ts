@@ -260,8 +260,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
   </div>`;
 }
 
-/** What a step raised from the open row holding `element` keeps clear of: the row's height, out to
- * the order column's inner edge, so a panel beside it ends before the column's dividing line. */
+/** What a step raised from the open row holding `element` keeps clear of. */
 export function openRowClear(element: Element): Element | null {
   const row = element.closest("li");
   return row?.querySelector(":scope > [data-row-clear]") ?? row;
@@ -327,8 +326,6 @@ export const sentOpenStyles = css`
       );
     color: var(--wt-color-text);
     container-type: inline-size;
-  }
-  .sent-row[data-open] {
     position: relative;
   }
   .sent-row[data-open] > [data-row-clear] {
@@ -377,9 +374,6 @@ export const sentOpenStyles = css`
      pixels, below --wt-tap-min by the watcher's decision (design-system.md → The order's sent rows
      (till)); the arrow keeps the rest of its box, and the row's button everywhere else from its
      start to the box's end. */
-  .sent-row[data-open]:has(> .sent-open[data-state-only]) {
-    position: relative;
-  }
   .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open {
     min-height: 0;
     padding-block-end: 0;

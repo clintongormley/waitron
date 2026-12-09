@@ -70,6 +70,18 @@ const cancelSheet = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
 const stepSheet = (el: TillApp) =>
   cancelSheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+const orderColumn = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-table-order-screen")!
+    .shadowRoot!.querySelector("[data-draft-pane]")!;
+const expectLeftOfLine = async (el: TillApp, step: string, panel: Element) => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const box = panel.getBoundingClientRect();
+  const line = orderColumn(el).getBoundingClientRect().left;
+  expect(box.width, step).toBeGreaterThan(0);
+  expect(box.right, `${step}: ${JSON.stringify({ box, line })}`).toBeLessThanOrEqual(line);
+};
 const dishSheetOpen = (el: TillApp) =>
   panelOf(el)
     .shadowRoot!.querySelector("li[data-open] [data-sent-more]")
@@ -159,7 +171,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await openCancelSheet(el);
     const inset = () =>
       cancelSheet(el)!.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
-    expect(inset()).not.toBe("0px 0px");
+    const orderLeft = Math.round(orderColumn(el).getBoundingClientRect().left);
+    expect(orderLeft).toBeGreaterThan(0);
+    expect(inset()).toMatch(new RegExp(`^${orderLeft}(\\.\\d+)?px 0px$`));
 
     await page.viewport(390, 844);
     await expect.poll(inset).toBe("0px 0px");
@@ -302,19 +316,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const el = await tableWithSentWine({
       listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
     });
-    const column = el
-      .shadowRoot!.querySelector("till-table-order-screen")!
-      .shadowRoot!.querySelector("[data-draft-pane]")!;
-    const expectLeftOfLine = async (step: string, panel: Element) => {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const box = panel.getBoundingClientRect();
-      const line = column.getBoundingClientRect().left;
-      expect(box.width, step).toBeGreaterThan(0);
-      expect(box.right, `${step}: ${JSON.stringify({ box, line })}`).toBeLessThanOrEqual(line);
-    };
     const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
     await expectLeftOfLine(
+      el,
       "menu",
       more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
     );
@@ -324,12 +328,12 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
     const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
-    await expectLeftOfLine("answers", panel);
+    await expectLeftOfLine(el, "answers", panel);
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await expect
       .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
       .toBe(5);
-    await expectLeftOfLine("why", panel);
+    await expectLeftOfLine(el, "why", panel);
   });
 
   // line-3 is a middle row, line-9 a low row whose every step would also fit above it.
@@ -1405,6 +1409,35 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
     expect(banner(el)).toBeNull();
+  });
+
+  it("draws the stop left of the order column's dividing line at 1280 × 800, and whole on screen after the window narrows to 390 × 844", async () => {
+    await page.viewport(1280, 800);
+    const cancelItem = vi.fn().mockRejectedValue(wouldClose);
+    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
+    const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+    await expectLeftOfLine(el, "stop", panel);
+
+    await page.viewport(390, 844);
+    await expect
+      .poll(() => {
+        const { left, right, top, bottom, width } = panel.getBoundingClientRect();
+        return { left, right, top, bottom, width };
+      })
+      .toSatisfy(
+        ({
+          left,
+          right,
+          top,
+          bottom,
+          width,
+        }: Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width">) =>
+          left >= 0 && right <= 390 && top >= 0 && bottom <= 844 && width > 0,
+      );
+    expect(stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
   });
 
   it("a held Enter sends the cancel once and never presses the stop's red button; a fresh Enter does", async () => {

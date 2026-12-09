@@ -16,8 +16,7 @@ export interface SentDishStep {
   anchor: Element | null;
   /** The order's Pay and Send, which a tall step stays above. */
   floor: Element | null;
-  /** The dish's row out to the order column's inner edge ({@link openRowClear}), passed to the step as
-   * `wt-step-sheet`'s `clear`. */
+  /** As `wt-step-sheet`'s. */
   clear: Element | null;
   /** None where the step has no Back. */
   back?: () => void;
