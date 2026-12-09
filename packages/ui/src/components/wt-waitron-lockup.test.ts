@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mountThemed } from "../a11y-helpers.js";
 import { cleanup, host, lockupWordBaseline, mount, textBaseline } from "../test-helpers.js";
-import type { WtWaitronLockup } from "./wt-waitron-lockup.js";
-import "./wt-waitron-lockup.js";
+import { bottomOfWordI, type WtWaitronLockup } from "./wt-waitron-lockup.js";
 import lockupSource from "../../brand/waitron-lockup.svg?raw";
 import * as ui from "../index.js";
 
@@ -127,5 +126,36 @@ describe("wt-waitron-lockup", () => {
     expect(svg(el).getAttribute("aria-hidden")).toBe("true");
     expect(svg(el).hasAttribute("role")).toBe(false);
     expect(svg(el).hasAttribute("aria-label")).toBe(false);
+  });
+});
+
+describe("bottomOfWordI", () => {
+  it.each([
+    ["y before height", '<rect x="1" y="10" width="2" height="5"/>'],
+    ["height before y", '<rect x="1" height="5" width="2" y="10"/>'],
+  ])("reads the ink group's first rect with %s", (_, rect) => {
+    expect(
+      bottomOfWordI(`<svg><g class="ink" fill="#000">${rect}<rect y="1" height="1"/></g></svg>`),
+    ).toBe(15);
+  });
+
+  it("passes over a rect outside the ink group", () => {
+    expect(
+      bottomOfWordI(
+        '<svg><rect y="1" height="1"/><g class="ink"><rect y="10" height="5"/></g></svg>',
+      ),
+    ).toBe(15);
+  });
+
+  it.each([
+    ["no ink group", '<svg><rect y="10" height="5"/></svg>'],
+    [
+      "no rect in the ink group",
+      '<svg><g class="ink"><path d="M0"/></g><rect y="10" height="5"/></svg>',
+    ],
+    ["no y", '<svg><g class="ink"><rect height="5"/></g></svg>'],
+    ["no height", '<svg><g class="ink"><rect y="10"/></g></svg>'],
+  ])("names the lockup file when it finds %s", (_, source) => {
+    expect(() => bottomOfWordI(source)).toThrow(/packages\/ui\/brand\/waitron-lockup\.svg/);
   });
 });

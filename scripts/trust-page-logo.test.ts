@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
  * Pins the drawing inside `apps/server/src/trust-page-logo.ts` against the one brand lockup,
  * `packages/ui/brand/waitron-lockup.svg`.
  *
- * The certificate-help page is one self-contained HTML string, and `apps/server` does not depend on
- * `@waitron/ui`, so the svg is copied into the server's own source.
+ * Every page `renderBoxPage` (`apps/server/src/guide-pages.ts`) draws is one self-contained HTML
+ * string, and `apps/server` does not depend on `@waitron/ui`, so the svg is copied into the server's
+ * own source.
  *
  * It reads TEXT and never imports, renders or executes either file. WHAT THAT CANNOT SEE:
  *
@@ -24,6 +25,8 @@ import { describe, expect, it } from "vitest";
  *     display size and the brand file has none. Its `viewBox` IS compared.
  *   - Only markup between the first `<svg` and the last `</svg>` is read, so a second svg pasted
  *     elsewhere in the TypeScript file, or the constant being renamed, is not noticed here.
+ *   - Only opening tags are read, so moving an element into or out of a `<g>` (which changes what
+ *     that group's `transform` or ink applies to) is not noticed.
  */
 const REPO_ROOT = join(import.meta.dirname, "..");
 const BRAND_PATH = join(REPO_ROOT, "packages", "ui", "brand", "waitron-lockup.svg");
@@ -55,6 +58,7 @@ const GEOMETRY = new Set([
 const NOT_GEOMETRY = new Set(["fill", "class", "style", "role", "aria-label", "xmlns"]);
 
 const ATTRIBUTE = /([a-zA-Z][\w:-]*)\s*=\s*"([^"]*)"/g;
+const OPENING_TAG = /<([a-zA-Z][\w:-]*)([^>]*)>/g;
 const STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
 const ROOT_TAG = /^<svg\b[^>]*>/;
 
@@ -80,11 +84,14 @@ function parts(svg: string): { root: string; drawing: string } {
   return { root, drawing: svg.slice(root.length).replace(STYLE_BLOCK, "") };
 }
 
-/** Every geometry attribute value in the markup, in source order. */
+/** Each opening tag's element name, then its geometry attribute values, in source order. */
 function geometry(markup: string): string[] {
-  return [...markup.matchAll(ATTRIBUTE)]
-    .filter(([, name]) => GEOMETRY.has(name))
-    .map(([, , value]) => value);
+  return [...markup.matchAll(OPENING_TAG)].flatMap(([, element, attributes]) => [
+    `<${element}>`,
+    ...[...attributes.matchAll(ATTRIBUTE)]
+      .filter(([, name]) => GEOMETRY.has(name))
+      .map(([, , value]) => value),
+  ]);
 }
 
 /** Every attribute name in the markup that this guard has no opinion about. */
@@ -105,7 +112,8 @@ function describeDrift(page: string[], brand: string[]): string {
   for (let i = 0; i < longest; i++) {
     if (page[i] !== brand[i]) {
       return (
-        `${RE_COPY}\nFirst difference at geometry value ${i + 1} of ${longest}: ` +
+        `${RE_COPY}\nFirst difference at item ${i + 1} of ${longest} (element names and geometry ` +
+        `values, in source order): ` +
         `the page has ${show(page[i])}, the lockup has ${show(brand[i])}.`
       );
     }
@@ -113,17 +121,19 @@ function describeDrift(page: string[], brand: string[]): string {
   return "";
 }
 
-describe("the certificate page's logo still draws the brand lockup", () => {
+describe("the box pages' logo still draws the brand lockup", () => {
   const brand = parts(inlineSvg(readFileSync(BRAND_PATH, "utf8"), BRAND_PATH));
   const page = parts(inlineSvg(readFileSync(PAGE_PATH, "utf8"), PAGE_PATH));
 
-  it("draws the same geometry, attribute for attribute, in the same order", () => {
+  it("draws the same elements and geometry, in the same order", () => {
     expect(describeDrift(geometry(page.drawing), geometry(brand.drawing))).toBe("");
   });
 
   it("finds geometry to compare at all", () => {
     // Without this, an extractor that matched nothing would compare two empty lists and pass.
-    expect(geometry(brand.drawing).length).toBeGreaterThan(10);
+    expect(geometry(brand.drawing).filter((item) => !item.startsWith("<")).length).toBeGreaterThan(
+      10,
+    );
   });
 
   it("shares the lockup's viewBox", () => {
@@ -152,11 +162,12 @@ describe("the detector itself", () => {
   it("collects geometry in source order and ignores paint and labelling", () => {
     expect(
       geometry('<g class="m" fill="#fff" transform="scale(2)"><rect x="1" width="3" /></g>'),
-    ).toEqual(["scale(2)", "1", "3"]);
+    ).toEqual(["<g>", "scale(2)", "<rect>", "1", "3"]);
   });
 
   it("does not mistake fill-rule for fill", () => {
     expect(geometry('<path fill="#000" fill-rule="evenodd" d="M0,0" />')).toEqual([
+      "<path>",
       "evenodd",
       "M0,0",
     ]);
@@ -181,6 +192,12 @@ describe("the detector itself", () => {
   it("reports a shorter drawing rather than passing on a prefix", () => {
     expect(describeDrift(["a"], ["a", "b"])).toContain(
       "the page has nothing — the sequence ends here",
+    );
+  });
+
+  it("reports an element swapped for another that keeps its geometry", () => {
+    expect(describeDrift(geometry('<g d="M0,0" />'), geometry('<path d="M0,0" />'))).toContain(
+      'the page has "<g>", the lockup has "<path>"',
     );
   });
 

@@ -85,7 +85,8 @@ describe("wt-powered-by", () => {
       const el = await poweredBy(theme);
       await lockup(el).updateComplete;
       expect(drawing(el).getBoundingClientRect().height).toBe(11);
-      expect(drawing(el).getBoundingClientRect().width).toBeCloseTo((11 * 416.8) / 52.1, 1);
+      const [, , w, h] = drawing(el).getAttribute("viewBox")!.split(/\s+/).map(Number);
+      expect(drawing(el).getBoundingClientRect().width).toBeCloseTo((11 * w!) / h!, 1);
       expect(inks(el)).toEqual(themeInks(el));
     },
   );

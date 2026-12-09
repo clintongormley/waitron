@@ -6,13 +6,15 @@ is near-black (`#231f20`). Everything is drawn as outlines, so nothing loads a f
 
 ## Sources and derived files
 
-The two source drawings are kept by hand, cut from the designer's `Waitron Line.svg` and
-`Waitron IconCol.svg` to a tight `viewBox` around the drawing (the origin is not `0 0`). Each holds,
-in this order: `<g class="ink" fill="#231f20">` with every near-black piece, one element
-`class="sky" fill="#71cfeb"` and one element `class="teal" fill="#007392"`. No other fills, no
-`<style>`, no `id`s. `build-icons.mjs` requires the `ink` group in exactly this markup; `wt-waitron-lockup`
-(`packages/ui/src/components/wt-waitron-lockup.ts`) paints it by its class; and the browser and
-brand tests find all three pieces by class.
+The two source drawings are kept by hand, cut to a tight `viewBox` around the drawing (the origin
+is not `0 0`): the lockup from the horizontal colour Waitron on the designer's `Waitron2-2.svg`
+sheet, the mark from `Waitron IconCol.svg`. Each holds, in this order:
+`<g class="ink" fill="#231f20">` with every near-black piece, one element `class="sky"
+fill="#71cfeb"` and one element `class="teal" fill="#007392"`. No other fills, no `<style>`, no
+`id`s. `build-icons.mjs` requires the `ink` group in exactly this markup; `wt-waitron-lockup`
+(`packages/ui/src/components/wt-waitron-lockup.ts`) paints it by its class, and takes the word's
+baseline from the bottom of the first `<rect>` in the lockup's `ink` group, which must be the I; and
+the browser and brand tests find all three pieces by class.
 
 `build-icons.mjs` writes the derived files from the two sources and one dark colour token. The
 derived files are committed, so run it whenever you change a source drawing or that token.
@@ -57,13 +59,17 @@ The sources' ink, `#231f20`, is the light `--wt-color-text`; keep the two in ste
 blues against the fixed values, weaker than that sounds: it reads the files as text, takes the
 light value from the file's first declaration and the dark value from the
 `@media (prefers-color-scheme: dark)` block, so a `[data-theme]` block that disagrees with either is
-not seen, and it checks neither the favicon's paint nor the server pages' copy.
+not seen, and it checks neither the favicon's paint nor that of the three page copies below.
 
-`apps/server/src/trust-page-logo.ts` holds a copy of the whole logo for the certificate page and
-the connection page, which must stay one self-contained string with nothing to fetch; its own
-`<style>` turns the ink light in dark mode, and the blues stay literal.
-`scripts/trust-page-logo.test.ts` compares the two DRAWINGS and deliberately ignores paint, so it
-will not catch a colour that drifts.
+Three sources hold a copy of the whole logo, because each page must stay one self-contained string
+with nothing to fetch: `apps/server/src/trust-page-logo.ts` (the header of every page
+`renderBoxPage` in `apps/server/src/guide-pages.ts` draws; its own `<style>` turns the ink light in
+dark mode), `apps/till/src/offline-worker.ts` (the till's offline page) and
+`apps/print-agent/src/setup-page.ts` (the print agent's setup page); the last two paint the ink
+with `currentColor`. The blues stay literal in all three. `scripts/trust-page-logo.test.ts` compares
+the server's copy's DRAWING with the lockup and deliberately ignores paint, so it will not catch a
+colour that drifts there; `scripts/guide-page-tokens.test.ts` holds the other two copies equal to
+the server's, apart from its `<style>`, its labelling and the ink's `currentColor`.
 
 ## Why an .ico and a PNG as well as the SVG
 
