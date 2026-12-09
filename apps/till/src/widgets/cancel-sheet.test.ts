@@ -523,6 +523,10 @@ it.each([
     const { el, events } = await mount();
     await tap(el, answer("table.sent_not_started"));
     await stopWith(el, bill);
+    expect(sheet(el).heading).toBe("");
+    expect(sheet(el).ariaLabel).toBe(
+      locale === "en" ? "Cancel Croquetas" : fill(es["cancel.heading"], { dish: "Croquetas" }),
+    );
     const facts = [...root(el).querySelectorAll("[data-cancel-fact]")];
     expect(facts.map((line) => line.textContent!.trim())).toEqual([fact]);
     const button = root(el).querySelector<HTMLElement & { variant: string }>(

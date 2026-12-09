@@ -400,7 +400,7 @@ export class TillCancelSheet extends LitElement {
           ? reasonStepHeading(need)
           : step.kind === "few-words"
             ? t("cancel.few_words")
-            : fill(t("cancel.heading"), { dish: this.name });
+            : "";
     const backLabel =
       step.kind === "answers"
         ? this.backLabel
@@ -416,6 +416,7 @@ export class TillCancelSheet extends LitElement {
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${heading}
+      aria-label=${step.kind === "stop" ? fill(t("cancel.heading"), { dish: this.name }) : nothing}
       back-label=${backLabel}
       ?busy=${busy}
       message=${step.kind === "few-words" && this.shownRefusalField === "note" ? "" : this.shownRefusal}

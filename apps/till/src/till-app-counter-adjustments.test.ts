@@ -3821,6 +3821,85 @@ describe("till-app: comping a stored counter order", () => {
     expect(counter(el).heldOrders).toEqual([]);
   });
 
+  it("stops on the bill's before and after when the box says a Counter cancel would close it, and its red button sends it again saying so", async () => {
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "bill.cancel_would_close",
+        status: 409,
+        workingOrderId: "wo-9",
+        billTotal: { before: "8.50", after: "2.50" },
+      })
+      .mockResolvedValue({ revision: 5, invoice: partPaidReceipt });
+    const getReceiptPrintStatus = vi
+      .fn()
+      .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false });
+    const el = await retrieved(
+      {
+        listWorkingOrders: vi
+          .fn()
+          .mockResolvedValue([{ ...parkedCounterRow, outstanding: "6.00", hasPayments: true }]),
+        getBillBalance: vi.fn().mockResolvedValue({
+          workingOrderId: "wo-9",
+          status: "open",
+          total: "8.50",
+          received: "2.50",
+          reserved: "0.00",
+          outstanding: "6.00",
+          tips: "0.00",
+          payments: [],
+        }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+        getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+        cancelItem,
+        getReceiptPrintStatus,
+        printReceipt: vi.fn().mockResolvedValue(undefined),
+      },
+      { automaticZone: true },
+    );
+    await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+    vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
+    const cancelSheet = (app: TillApp) =>
+      app.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+    const sheetRoot = () => cancelSheet(el)!.shadowRoot!;
+    await cancelSheet(el)!.updateComplete;
+    await press(
+      el,
+      sheetRoot().querySelector<HTMLElement>('[data-answer="table.sent_not_started"]')!,
+    );
+    await flush(el, 8);
+
+    await expect
+      .poll(() =>
+        [...sheetRoot().querySelectorAll("[data-cancel-fact]")].map((line) =>
+          line.textContent!.trim(),
+        ),
+      )
+      .toEqual(["The bill goes from €8.50 to €2.50"]);
+    expect(cancelSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
+    expect(banner(el)).toBeNull();
+    expect(cancelItem).toHaveBeenCalledTimes(1);
+    expect(documents(el)).toHaveLength(0);
+
+    await press(el, sheetRoot().querySelector<HTMLElement>("[data-cancel-confirm]")!);
+    await flush(el, 8);
+    expect(cancelItem).toHaveBeenCalledTimes(2);
+    expect(cancelItem.mock.calls[1]![2]).toEqual({
+      ...cancelItem.mock.calls[0]![2],
+      closeConfirmed: true,
+    });
+    expect(cancelItem.mock.calls[0]![2]).not.toHaveProperty("closeConfirmed");
+    expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
+    expect(documents(el)).toHaveLength(1);
+    expect(documents(el)[0]!.result).toEqual(partPaidReceipt);
+    expect(getReceiptPrintStatus).toHaveBeenCalledExactlyOnceWith("wo-9");
+    expect(banner(el)).toBeNull();
+    expect(counter(el).heldOrders).toEqual([]);
+  });
+
   describe("a cancel the box confirms after the person went Back to the Floor", () => {
     /** On a till with tables as well as counters, sends a cancel of Croquetas on Counter order wo-9,
      * goes Back to the Floor before the box gives `answer`, then returns to the Counter.
