@@ -52,9 +52,8 @@ import {
   type DeferredCloseKit,
 } from "./testing/deferred-close-fixture.js";
 import { correctCustomer } from "./testing/customer-fix.js";
-import { adminTillCookie } from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
-import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
+import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
 import "./errors.js";
 
 // Every refusal of a deferred close leaves the ledger as it was; beside each, where
@@ -93,28 +92,6 @@ async function saleById(id: string) {
   return sale!;
 }
 
-/** A €12.00 full invoice to `RECIPIENT`, issued for a seated party, and its sale. */
-async function issuedFullInvoice() {
-  const party = await seatedWith(t.venue, "House salad");
-  await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
-    revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
-    invoiceType: "F1",
-    recipient: RECIPIENT,
-  });
-  await issueOrderInvoice(
-    {
-      db: t.venue.db,
-      backend: t.venue.backend,
-      clock: t.venue.clock,
-      admission: testTradingAdmission(),
-    },
-    t.venue.cfg,
-    party.tabId,
-    t.venue.operatorId,
-  );
-  return { party, saleId: (await issuedSaleOf(party.tabId)).id };
-}
-
 /** Corrects the customer's name on the full invoice `saleId`; the correction's sale id. */
 function correctDetails(saleId: string): Promise<string> {
   return correctCustomer(
@@ -123,23 +100,6 @@ function correctDetails(saleId: string): Promise<string> {
     { taxId: RECIPIENT.taxId, legalName: "Cliente Nuevo SL", countryCode: "ES" },
     RECIPIENT.address,
   );
-}
-
-/** Change customer moves the full invoice `saleId` to `LIGHTHOUSE`; the new invoice's sale id. */
-async function movedToLighthouse(saleId: string): Promise<string> {
-  const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
-  const moved = await send(
-    t.venue.app,
-    cookie,
-    "POST",
-    `/api/transactions/${saleId}/customer-change`,
-    {
-      submissionId: randomUUID(),
-      recipient: LIGHTHOUSE,
-    },
-  );
-  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
-  return (moved.json as { invoice: { saleId: string } }).invoice.saleId;
 }
 
 async function tendersOn(saleIds: string[]) {
@@ -691,7 +651,7 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
   });
 
   it("one a restatement changing its amounts has corrected, serving one whose customer's details alone were corrected, on its own invoice and filing nothing", async () => {
-    const restated = await issuedFullInvoice();
+    const restated = await t.issuedFullInvoice();
     const corrective = await fileCorrectiveOf(
       t.venue,
       brandSaleId(restated.saleId),
@@ -705,7 +665,7 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
     );
 
     expect(error).toMatchObject(ineligible(restated.party.tabId, "correction"));
-    const fixed = await issuedFullInvoice();
+    const fixed = await t.issuedFullInvoice();
     const correction = await correctDetails(fixed.saleId);
     const filed = fiscalWrites(t.venue.db);
     await t.close(await t.requestFor(fixed.party.tabId, "12.00", fixed.party.partyId));
@@ -716,8 +676,8 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
   });
 
   it("one moved to another customer whose new invoice a restatement changing its amounts has corrected, serving one whose new invoice's details alone were corrected, the paper after it being that correction", async () => {
-    const restated = await issuedFullInvoice();
-    const restatedInvoice = await movedToLighthouse(restated.saleId);
+    const restated = await t.issuedFullInvoice();
+    const restatedInvoice = await moveTo(t, restated.saleId);
     await fileCorrectiveOf(
       t.venue,
       brandSaleId(restatedInvoice),
@@ -730,8 +690,8 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
     );
 
     expect(error).toMatchObject(ineligible(restated.party.tabId, "correction"));
-    const fixed = await issuedFullInvoice();
-    const fixedInvoice = await movedToLighthouse(fixed.saleId);
+    const fixed = await t.issuedFullInvoice();
+    const fixedInvoice = await moveTo(t, fixed.saleId);
     const correction = await correctCustomer(
       t.venue,
       fixedInvoice,
@@ -805,23 +765,7 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
   });
 
   it("a request naming another recipient than an issued full invoice froze, serving the same one", async () => {
-    const party = await seatedWith(t.venue, "House salad");
-    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
-      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
-      invoiceType: "F1",
-      recipient: RECIPIENT,
-    });
-    await issueOrderInvoice(
-      {
-        db: t.venue.db,
-        backend: t.venue.backend,
-        clock: t.venue.clock,
-        admission: testTradingAdmission(),
-      },
-      t.venue.cfg,
-      party.tabId,
-      t.venue.operatorId,
-    );
+    const { party } = await t.issuedFullInvoice();
     const request = await t.requestFor(party.tabId, "12.00", party.partyId);
 
     const error = await refusedWithNothingWritten(() =>
