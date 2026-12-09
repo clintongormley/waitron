@@ -289,7 +289,7 @@ describe("whose sales an adjustment rate is measured against (plan D21, spec §7
 describe("a kitchen cancellation is not a voided invoice (spec §7)", () => {
   it("reports the cancellation as a cancellation, writes no void, and reads nothing from an invoice's later void", async () => {
     const lucy = await member("Lucy");
-    // A sent dish's cancel needs the refund permission, which a supervisor holds.
+    // A sent dish's cancel needs Approve discounts, which a supervisor holds.
     const paul = await member("Paul", "supervisor");
     const rose = await member("Rose");
     const { partyId, billId } = await seat(lucy);

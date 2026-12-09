@@ -61,7 +61,7 @@ let grillStationId: string;
 let counterOffer: string;
 let counterSeafoodRiceOffer: string;
 let cancelReasonId: string;
-/** A supervisor signed in on the first till: a sent drink's cancel needs the refund permission. */
+/** A supervisor signed in on the first till: a sent drink's cancel needs Approve discounts. */
 let supervisorCookie: string;
 let garnishListId: string;
 let garnishProductId: string;

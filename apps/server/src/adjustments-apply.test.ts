@@ -2855,7 +2855,7 @@ describe("the bill's comp limit", () => {
     // With the €30.00 bottle given away, €10.01 more is past the limit.
     expect(await preview(billId, billOff("10.01"))).toMatchObject(askedOfBill());
 
-    // A supervisor holds the refund permission a sent dish's cancel needs.
+    // A supervisor holds Approve discounts, which a sent dish's cancel needs.
     await adjust(billId, {
       ...(await todayLine(venue, billId, 2)),
       action: "cancel",
@@ -2872,7 +2872,7 @@ describe("the bill's comp limit", () => {
 
   it("a cancel never asks for the bill's approvers", async () => {
     await setLimit("40.00");
-    // Held, so a staff member's cancel needs nobody's refund permission.
+    // Held, so a staff member's cancel needs nobody's approval.
     const { billId } = await bill([{ name: "Salad", quantity: "10" }, { name: "Bread" }], {
       release: "hold",
     });

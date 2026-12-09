@@ -44,7 +44,7 @@ import { seedSessionDevice, sessionCookieForTest } from "./testing/session-devic
 // The schema is the whole manifest: the tables here span modules that FK into core.
 let cfg: TradingContext;
 let anna: { id: string };
-/** A supervisor, who holds the refund permission a sent dish's cancel needs. */
+/** A supervisor, who holds Approve discounts, which a sent dish's cancel needs. */
 let sara: { id: string };
 // The one product seeded into the venue's menu, so a tab can open with a real line
 // (`openTab`/`addTabRound` price it and the `check_locales` trigger demands its `es-ES` description
