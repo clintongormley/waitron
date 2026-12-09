@@ -556,7 +556,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     const checkbox = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr-terrace")!;
     const label = checkbox.closest("tr")!.querySelector('th[scope="row"]')!;
     const text = document.createRange();
-    text.selectNodeContents(label.querySelector("span")!);
+    text.selectNodeContents(label.querySelector('[part~="printer-assignment-name"]')!);
     const edgeCue = () => getComputedStyle(scroll).maskImage;
     const nameDivider = () => getComputedStyle(label, "::before").borderInlineEndWidth;
     await vi.waitFor(() => expect(edgeCue()).toContain("linear-gradient"));

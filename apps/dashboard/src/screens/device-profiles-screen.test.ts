@@ -3740,30 +3740,44 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       },
     );
 
-    it("keeps a printer's grey paper at least a space-4 gap after its name, or below it on a phone", async () => {
+    it("ends every printer's grey paper at the Printer cell's end, a space-4 gap or more after its name, or puts it below the name at 768 and narrower", async () => {
       const [width, height] = [innerWidth, innerHeight];
       onTestFinished(() => page.viewport(width, height));
       await page.viewport(1280, 900);
       const { el } = await editListed(withOffices, invoiceProfile);
       await selectProfileTab(el, "equipment");
-      const parts = () => {
-        const cell = profilePrinterTable(el)!.shadowRoot!.querySelector('th[scope="row"]')!;
-        const note = cell.querySelector('[part~="printer-note"]')!;
-        return {
-          name: cell.querySelector('[part~="printer-assignment-name"]')!.getBoundingClientRect(),
-          note: note.getBoundingClientRect(),
-          space4: parseFloat(getComputedStyle(note).getPropertyValue("--wt-space-4")),
-        };
-      };
-      const wide = parts();
-      expect(wide.space4).toBeGreaterThan(0);
-      expect(wide.note.left - wide.name.right).toBeGreaterThanOrEqual(wide.space4);
-      expect(wide.note.top).toBeLessThan(wide.name.bottom);
-      await page.viewport(390, 900);
-      await new Promise(requestAnimationFrame);
-      const phone = parts();
-      expect(phone.note.top).toBeGreaterThanOrEqual(phone.name.bottom);
-      expect(phone.note.left).toBe(phone.name.left);
+      const rows = () =>
+        [
+          ...profilePrinterTable(el)!.shadowRoot!.querySelectorAll<HTMLElement>('th[scope="row"]'),
+        ].map((cell) => {
+          const note = cell.querySelector('[part~="printer-note"]')!;
+          return {
+            cellEnd:
+              cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight),
+            name: cell.querySelector('[part~="printer-assignment-name"]')!.getBoundingClientRect(),
+            note: note.getBoundingClientRect(),
+            space4: parseFloat(getComputedStyle(note).getPropertyValue("--wt-space-4")),
+          };
+        });
+      const wide = rows();
+      expect(wide.length).toBeGreaterThan(1);
+      const names = wide.map(({ name }) => name.width);
+      expect(Math.max(...names) - Math.min(...names)).toBeGreaterThan(1);
+      for (const row of wide) {
+        expect(row.space4).toBeGreaterThan(0);
+        expect(Math.abs(row.note.right - row.cellEnd)).toBeLessThanOrEqual(1);
+        expect(Math.abs(row.note.right - wide[0]!.note.right)).toBeLessThanOrEqual(1);
+        expect(row.note.left - row.name.right).toBeGreaterThanOrEqual(row.space4);
+        expect(row.note.top).toBeLessThan(row.name.bottom);
+      }
+      for (const narrow of [768, 390]) {
+        await page.viewport(narrow, 900);
+        await new Promise(requestAnimationFrame);
+        for (const row of rows()) {
+          expect(row.note.top).toBeGreaterThanOrEqual(row.name.bottom);
+          expect(row.note.left).toBe(row.name.left);
+        }
+      }
     });
 
     it("assigns printers by ticking a job in each printer's row", async () => {

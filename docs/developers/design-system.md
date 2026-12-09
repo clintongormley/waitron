@@ -1854,9 +1854,13 @@ again take their rows from `groupedPrinterOptions`
 printers, under the headings "A4 printers" and "Receipt printers". Each group leads with the
 device's own printer, captioned, or in the corrective list with the printer it goes to; the
 corrective list adds Email after the groups.
+A prep station's **Ticket printers** field leaves out a switched-off printer the station does not
+print on, and lists a ticked one, with "switched off" in its grey text, so it can be unticked; once
+unticked it leaves the list.
 In the device profile's printer table, the name and `printerDetail`'s text sit in one cell, the
-text muted and small, at least `--wt-space-4` after the name on a wide screen and on a line of its
-own at 768 px and narrower.
+text muted and small. On a screen wider than 768 px the text ends at the cell's end on every row,
+at least `--wt-space-4` after the name; at 768 px and narrower it sits on a line of its own under
+the name.
 
 #### Hints
 

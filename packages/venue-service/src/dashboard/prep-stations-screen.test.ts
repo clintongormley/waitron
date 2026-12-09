@@ -3031,16 +3031,14 @@ it("the station editor offers printers as a multi-select, explains unavailable c
   expect(combo.multiple).toBe(true);
   expect(combo.values).toEqual(["old"]);
   const watcherPrinter = combo.options.find((o) => o.value === "watcher")!;
-  expect(watcherPrinter.disabled).toBe(false);
+  expect(watcherPrinter.disabled).toBeUndefined();
   expect(watcherPrinter.description).toBeUndefined();
   expect(watcherPrinter.trailing).toBe("80 mm");
-  const disabledPrinter = combo.options.find((o) => o.value === "disabled")!;
-  expect(disabledPrinter).toMatchObject({
-    label: "Disabled printer",
-    disabled: true,
-    trailing: "80 mm · switched off",
-  });
-  expect(disabledPrinter.description).toBeUndefined();
+  expect(combo.options.map((o) => [o.value, !!o.disabled])).toEqual([
+    ["old", false],
+    ["next", false],
+    ["watcher", false],
+  ]);
   await pickPrinters(el, ["old", "next"]);
   expect(a.updateStation).not.toHaveBeenCalled();
   editorSave(el).click();
@@ -3099,7 +3097,11 @@ it("the station editor lets a retained disabled printer be removed, then refuses
   };
   const { el, a } = await mountStations({ load: vi.fn().mockResolvedValue(retained) });
   const combo = await openPrinters(el);
-  expect(combo.options.find((o) => o.value === "disabled")!.disabled).toBe(false);
+  expect(combo.options.find((o) => o.value === "disabled")).toEqual({
+    value: "disabled",
+    label: "Disabled printer",
+    trailing: "80 mm · switched off",
+  });
   combo.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.click();
   await combo.updateComplete;
   const choice = [...combo.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
@@ -3108,7 +3110,7 @@ it("the station editor lets a retained disabled printer be removed, then refuses
   choice.click();
   await settleEditor(el);
   expect(combo.values).toEqual([]);
-  expect(combo.options.find((o) => o.value === "disabled")!.disabled).toBe(true);
+  expect(combo.options.find((o) => o.value === "disabled")).toBeUndefined();
   editorSave(el).click();
   await vi.waitFor(() =>
     expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("bar", { printerIds: [] }),
@@ -5237,8 +5239,8 @@ describe("The station editor", () => {
     await settle(el);
     const printers = q(el, "wt-combobox[name=printerIds]") as WtCombobox;
     expect(printers.label).toBe("Ticket printers");
-    expect(printers.options.find((option) => option.value === "watcher")!.disabled).toBe(false);
-    expect(printers.options.find((option) => option.value === "disabled")!.disabled).toBe(true);
+    expect(printers.options.find((option) => option.value === "watcher")!.disabled).toBeUndefined();
+    expect(printers.options.find((option) => option.value === "disabled")).toBeUndefined();
     await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
     await editSaveField(el, printers, ["next"]);
     q(el, '[data-test="save-station-edit"]')!.click();

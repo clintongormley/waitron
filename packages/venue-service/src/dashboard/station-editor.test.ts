@@ -48,7 +48,7 @@ const STATIONS = [
 
 async function mount(
   station: StationEditorStation = GRILL,
-  { canManagePrinters = true, locale = "en" as "en" | "es" } = {},
+  { canManagePrinters = true, locale = "en" as string } = {},
 ) {
   setLocale(locale);
   const el = (await mountHtml("<prep-station-editor></prep-station-editor>")) as StationEditor;
@@ -202,6 +202,52 @@ it("offers every active printer, and keeps a chosen disabled one", async () => {
       ["Pass printer", "80 mm", undefined],
     ],
   );
+});
+
+it("words the station editor in Catalan", async () => {
+  const el = await mount(GRILL, { locale: "ca-ES" });
+  const words = () => ({
+    heading: $<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.heading,
+    name: nameField(el).label,
+    colour: $<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!.label,
+    printers: printersField(el)!.label,
+    search: printersField(el)!.searchPlaceholder,
+    cancel: $(el, "[data-test=cancel-station-edit]")!.textContent!.trim(),
+    save: $(el, "[data-test=save-station-edit]")!.textContent!.trim(),
+  });
+  const ca: Partial<Record<string, string>> = VENUE_SERVICE_STRINGS["ca-ES"];
+  expect(words()).toEqual({
+    heading: ca["prep.edit_station"],
+    name: ca["prep.name"],
+    colour: ca["prep.colour"],
+    printers: ca["prep.printers"],
+    search: ca["prep.printers"],
+    cancel: ca["prep.cancel"],
+    save: ca["prep.save"],
+  });
+  el.adding = true;
+  await el.updateComplete;
+  expect(words().heading).toBe(ca["prep.new_station"]);
+  expect(ca["prep.new_station"]).toBeTypeOf("string");
+});
+
+it("leaves out a switched-off printer the station does not print on", async () => {
+  const el = await mount();
+  expect(printersField(el)!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
+    ["epson", false],
+    ["star", false],
+    ["pass", false],
+  ]);
+});
+
+it("leaves out a switched-off printer once it is unticked", async () => {
+  const el = await mount({ ...GRILL, printerIds: ["epson", "old"] });
+  await pickPrinters(el, ["epson"]);
+  expect(printersField(el)!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
+    ["epson", false],
+    ["star", false],
+    ["pass", false],
+  ]);
 });
 
 it.each([

@@ -2257,6 +2257,13 @@ const ca = {
   "venue.estimated_margin": "Marge estimat",
   "venue.estimated_margin_hint":
     "El que queda del preu sense IVA després de descomptar els ingredients i la preparació, inclòs el temps del personal. Serveix per valorar el que dones de franc.",
+  "prep.new_station": "Afegeix una estació",
+  "prep.edit_station": "Edita l’estació",
+  "prep.name": "Nom",
+  "prep.colour": "Color",
+  "prep.printers": "Impressores de comandes",
+  "prep.cancel": "Cancel·la",
+  "prep.save": "Desa",
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 export const VENUE_SERVICE_STRINGS = { en, es, "ca-ES": ca };

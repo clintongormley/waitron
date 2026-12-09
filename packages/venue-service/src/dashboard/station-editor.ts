@@ -186,23 +186,21 @@ function timingErrors(
   return errors;
 }
 
-/** The printers a station may print on: active ones, plus any it already has. */
+/** The printers a station may print on: active ones, plus any it has ticked. */
 function stationPrinterOptions(
   printers: readonly StationEditorPrinter[],
   chosen: readonly string[],
 ) {
-  return printers.map((printer) => {
-    const disabled = printer.active === false;
-    return {
+  return printers
+    .filter((printer) => printer.active !== false || chosen.includes(printer.id))
+    .map((printer) => ({
       value: printer.id,
       label: printer.name,
-      disabled: disabled && !chosen.includes(printer.id),
       trailing: printerDetail(currentLocale(), {
         paper: printer.paperWidth,
-        state: disabled ? "switched_off" : undefined,
+        state: printer.active === false ? "switched_off" : undefined,
       }),
-    };
-  });
+    }));
 }
 
 /** The chosen printers still in the printer list. */
