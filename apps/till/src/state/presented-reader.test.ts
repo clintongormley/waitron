@@ -130,11 +130,6 @@ describe("answerReader", () => {
     ["with no code", { status: 500 }, "sale.unconfirmed"],
     ["server.internal", { code: "server.internal", status: 500 }, "sale.unconfirmed"],
     [
-      "handover.stepping_down",
-      { code: "handover.stepping_down", status: 503 },
-      { code: "handover.stepping_down" },
-    ],
-    [
       "sale.charged_not_recorded",
       { code: "sale.charged_not_recorded", status: 507 },
       { code: "sale.charged_not_recorded" },
@@ -149,6 +144,21 @@ describe("answerReader", () => {
       expect(ended).toBeNull();
       expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", true);
       expect(host.refuse).toHaveBeenCalledExactlyOnceWith(said);
+    },
+  );
+
+  it.each([
+    ["handover.stepping_down", { code: "handover.stepping_down", status: 503 }],
+    ["server.waiting_sales", { code: "server.waiting_sales", status: 503 }],
+  ])(
+    "a %s refusal, given before any payment route ran, leaves the outcome known and keeps its words",
+    async (code, refusal) => {
+      const host = hostOf();
+
+      await answerReader(host, "wo-1", false, sending(refusal, true));
+
+      expect(host.cardOutcome).not.toHaveBeenCalled();
+      expect(host.refuse).toHaveBeenCalledExactlyOnceWith({ code });
     },
   );
 
@@ -249,14 +259,14 @@ describe("noteCardOutcome", () => {
     expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
   });
 
-  it("an answer to a new submission ends the whole mark, the window's part included", () => {
+  it("an answer to a new submission ends Pay's part of the mark and keeps the window's", () => {
     const marks = new Map<string, CardOutcomeMark>([
       ["wo-1", { submissionId: "sub-1", fromWindow: true }],
     ]);
 
     noteCardOutcome(marks, "wo-1", "sub-2", false);
 
-    expect(marks.has("wo-1")).toBe(false);
+    expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
   });
 
   it("Pay's card left unknown on a bill whose window card is unknown keeps the window's part", () => {
