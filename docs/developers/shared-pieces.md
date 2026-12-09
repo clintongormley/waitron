@@ -87,7 +87,7 @@ see [Primitives](design-system.md#primitives).
   renderer. The booking move shows a destination’s next booking in the tile’s hint.
   [Source](../../apps/till/src/widgets/floor-move-steps.ts)
 - `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
-- `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**. Set `tableActionsDisabled` to keep a map readable and navigable while its table actions are unavailable. Set `swipeZones` for a swipe and an arrow button on each side that pages to the room there.
+- `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**. Set `tableActionsDisabled` to keep a map readable and navigable while its table actions are unavailable. Set `swipeZones` for a swipe and an arrow button on each side that pages to the room there; the arrows stay hidden unless the page shows `::part(page-hint)`.
 - `wt-table-token` draws one table and its service indicators. [Source](../../packages/ui/src/components/wt-table-token.ts)
 
 ## Status, identity and order details

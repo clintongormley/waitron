@@ -315,8 +315,7 @@ it, oldest first, whatever day they were made: tap it and choose one to carry on
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to
 your search.
 
-On a handheld, tap a table shortcut beside **More** to open that table. Use the back arrow on the
-table order to return to **Find a bill**.
+On a handheld, tap a table shortcut beside **More** to open that table.
 
 ## Choose a document and printer {#invoice-printer}
 
@@ -921,7 +920,7 @@ With a keyboard, press Enter to open the switcher, use Up and Down to reach a bi
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
 If the menu is open on a handheld, tap **Order** first. Tap **Tables** at the top of the order to go
-back. If you opened it from Counter, tap **Counter**.
+to the tables. If you opened it from Counter, tap **Counter**.
 On Tables, use **Not sent** or a table shortcut to pick up another draft. The order shows the
 table name, guest count and party name at the top.
 

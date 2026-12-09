@@ -337,8 +337,7 @@ una franja propia encima de ella, de la más antigua a la más reciente, sean de
 Desde un recibo o justificante de devolución, pulsa **Buscar cuenta** o el botón Atrás del
 navegador para volver a tu búsqueda.
 
-En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa. Usa
-la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
+En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 
@@ -984,7 +983,7 @@ a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la
 Escape cierra la lista.
 
 Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Mesas** en la
-parte superior del pedido para volver. Si lo abriste desde el mostrador, toca **Mostrador**.
+parte superior del pedido para ir a las mesas. Si lo abriste desde el mostrador, toca **Mostrador**.
 En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
 pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
 nombre del grupo.

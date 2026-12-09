@@ -69,6 +69,9 @@ What the till does today (read from the code on 2026-12-01, not run):
 10. **The app's own Back, Close and Floor buttons go back through history** over a step the till
     added in this session, so the browser's Back and the app's Back always agree. Over a step the till
     did not add (after a reload or a link), they replace the entry instead.
+    (9 December 2026, owner, A1977: a bill's **Tables** always lands on the tables; from a screen
+    with its own step, such as Find a bill, it replaces the bill's entry instead of going back to
+    that screen.)
 11. **Forward or Back to a step that is no longer valid** (the table's bill was paid or moved, the
     dialog's subject is gone, a destination is no longer allowed) lands on the nearest valid screen
     and replaces the entry. Forward never reopens Pay for a paid bill.

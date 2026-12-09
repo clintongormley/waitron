@@ -718,6 +718,10 @@ marked as the critique's.
   filled teal buttons break the one-teal rule.
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two
   answers full width.
+- **The zone arrows stop at a zone shown as List** (found in review of A1977, 9 December). The
+  phone's arrows belong to the map (`packages/ui/src/components/floor-map-paging.ts`), so paging
+  Dining room → Patio, with Patio shown as List, leaves no Next to reach Bar; the zone chooser still
+  does. Draw how the arrows, or another way to page, appear on a List zone.
 - **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about
   60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
 

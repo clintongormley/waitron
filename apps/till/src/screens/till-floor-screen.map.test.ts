@@ -155,7 +155,7 @@ function swipePointer(target: EventTarget, type: string, x: number, y: number, i
   );
 }
 
-it("slides a fitted background with travel, pages in chooser order and stops at the last room", async () => {
+it("slides a fitted background with travel, pages in chooser order and goes round from the last room to the first", async () => {
   const el = await mount({
     selectedZoneId: "z1",
     zones: [
@@ -193,7 +193,8 @@ it("slides a fitted background with travel, pages in chooser order and stops at 
   swipePointer(background, "pointerdown", 160, 20);
   swipePointer(window, "pointermove", 80, 20);
   swipePointer(window, "pointerup", 80, 20);
-  expect(map.fitKey).toBe("z2");
+  await el.updateComplete;
+  expect(map.fitKey).toBe("z1");
 });
 
 it("gives the phone map top space and fills both paging dots", async () => {

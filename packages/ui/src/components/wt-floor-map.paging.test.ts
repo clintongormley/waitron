@@ -56,6 +56,9 @@ it("names each arrow after the room it goes to, by the copy or by default", asyn
   await el.updateComplete;
   expect(arrow(el, "previous").getAttribute("aria-label")).toBe("Anterior: Patio");
   expect(arrow(el, "next").getAttribute("aria-label")).toBe("Siguiente: Bar");
+  el.swipeZones = { previous: patio, next: { name: "Sala $&", tables: [] } };
+  await el.updateComplete;
+  expect(arrow(el, "next").getAttribute("aria-label")).toBe("Siguiente: Sala $&");
 });
 
 it("a tapped arrow pages as a swipe does, the room sliding in from its side", async () => {

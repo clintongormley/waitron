@@ -24,7 +24,7 @@ export function renderPageArrows(
       part="page-hint"
       ?data-page-previous=${direction < 0}
       ?data-page-next=${direction > 0}
-      aria-label=${name.replace("{zone}", room.name)}
+      aria-label=${name.replace("{zone}", () => room.name)}
       @click=${() => page(direction)}
     >
       <wt-icon
