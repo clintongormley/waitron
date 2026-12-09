@@ -1602,7 +1602,7 @@ it.each([
   ["es", "offered", "docked", 1000, 450],
   ["es", "sent", "docked", 1000, 450],
 ] as const)(
-  "on a phone on its side in %s, Counter Paid's %s slip tap (%s) covers none of the screen's other controls after cash with change and a hand-over",
+  "sideways in %s, Counter Paid's %s slip tap (%s) covers none of the screen's other controls after cash with change and a hand-over",
   async (locale, state, where, width, height) => {
     await sidewaysInPhoneFont(locale, width, height);
     const { el } = await mountWidget<TillSettlementDocumentDialog>(
@@ -1650,14 +1650,14 @@ it.each([
       change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
       handOver: el.shadowRoot!.querySelector("[data-paid-hand-over] wt-button") !== null,
       overlapping: controlsUnderSlip(el, slip),
-      fullTap: slip.getBoundingClientRect().height >= 44,
+      tap: Math.round(slip.getBoundingClientRect().height),
       tapReachesSlip: pressAtTapBottom() === slip,
     }).toEqual({
       docked: where === "docked",
       change: true,
       handOver: true,
       overlapping: [],
-      fullTap: true,
+      tap: locale === "es" && state === "sent" && where === "docked" ? 58 : 44,
       tapReachesSlip: true,
     });
   },

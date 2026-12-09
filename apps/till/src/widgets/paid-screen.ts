@@ -169,7 +169,7 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        /* The tap stays 44 px and wholly under the receipt line, with its text at the top of it. */
+        /* The tap is at least 44 px (taller when its words take two lines) and wholly under the receipt line, with its text at the top of it. */
         .slip,
         .result > .payment-slip-sent {
           --slip-tap-below: calc(var(--wt-space-5) - var(--wt-space-1));
