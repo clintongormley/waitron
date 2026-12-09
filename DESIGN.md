@@ -785,6 +785,13 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
+### The floor map's Key (till)
+
+- **Use:** `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) on every till floor map: a small **Key** button in a room map's top right corner, at every width, and once on All zones, in its own row above the cards. A list has none. On a map fitted to the screen it never covers a table or a badge: only a room with a table in that corner is drawn lower or smaller. While a notice sits over a room's map ("Can't reach the box", a refused booking move) the Key is not shown, an open one closes, and no table moves.
+- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours and every border under Borders. Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows.
+- **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words. A1974 (one alert per table) is to change the map's words for lateness, so it changes the Key too.
+- **Owner decision:** 1 Dec 2026, "looks good" and "should we call them borders instead of marks?" (`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026, "we're missing a key as to what the colours etc mean on each floor map screen". The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built in #5688, none recorded from the owner.
+
 ### Top bar and title row
 
 - **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
@@ -831,7 +838,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`,
   `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3;
   `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec (spec status lines).
-  Later words win for the zone sheet: the Counter entry, board `c4`.
+  Later words win for the zone sheet: the Counter entry, board `c4`; and for `key.html`, at every
+  width: Patterns, "The floor map's Key", and the 9 Dec note in that spec's §9.
 - **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
   `#overview`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
   §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`);
