@@ -2774,7 +2774,6 @@ export class TillApp extends LitElement {
   /** Ends the basket's edit lock taken by the latest {@link #reloadCounterOrder} or
    * {@link #onPayWaitingOrder}; a no-op once it has ended, and for a lock taken later. */
   #endReloadLock: () => void = () => {};
-  #adjustOpening = false;
   #directReaderStop?: BillReaderStop &
     ReaderStopControl & { billId: string; dialogId?: number; visible: () => boolean };
 
@@ -3259,6 +3258,7 @@ export class TillApp extends LitElement {
       !this.#itemCancellation.cancellationCurrent(this.#cancelItemRead)
     )
       this.#itemCancellation.closeCancelItem();
+    this.#tillAdjustments.forgetMovedOn();
     if (changed.has("api")) {
       this.#menuOffers.forgetZoneOffers();
       if (changed.get("api") !== undefined && this.#draftSync !== undefined)
@@ -10642,6 +10642,9 @@ export class TillApp extends LitElement {
       get counterRevision() {
         return app.#store.revision;
       },
+      get counterLoad() {
+        return app.#store.loadGeneration;
+      },
       get tabRevision() {
         return app.tabRevision;
       },
@@ -10684,12 +10687,6 @@ export class TillApp extends LitElement {
       set adjustApproverError(value) {
         app.adjustApproverError = value;
       },
-      get adjustOpening() {
-        return app.#adjustOpening;
-      },
-      set adjustOpening(value) {
-        app.#adjustOpening = value;
-      },
       set errorKey(value: CounterError | undefined) {
         app.errorKey = value;
       },
@@ -10699,6 +10696,7 @@ export class TillApp extends LitElement {
       basketStoredLines: () => app.#basketStoredLines(),
       openCounterCancellation: (target) => app.#itemCancellation.openCounter(target),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
+      counterOrderCurrent: (open) => app.#itemCancellation.counterOrderCurrent(open),
       billComposition: (billIds) => app.#billComposition(billIds),
       billCompositionCurrent: (bill) => app.#billCompositionCurrent(bill),
       billCompositionUnchanged: (bill) => app.#billCompositionUnchanged(bill),
@@ -10764,7 +10762,7 @@ export class TillApp extends LitElement {
         return app.adjusting;
       },
       get adjustOpening() {
-        return app.#adjustOpening;
+        return app.#tillAdjustments.opening();
       },
       get groupCommandBusy() {
         return app.groupCommandBusy;

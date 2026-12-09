@@ -5988,6 +5988,238 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.line_not_found"));
   });
 
+  describe("when the box's kitchen state answers after the person moved on", () => {
+    const cheeseOrder = () => {
+      const held = heldOrder(4);
+      held.expectedEdit = expectedEdit;
+      const listed = listing(4);
+      withCheese(held, listed);
+      return { held, listed };
+    };
+
+    /** Retrieves wo-9 with its Cheese and presses the Cheese's Cancel, the box's read held. */
+    async function pressedWhileRead(options: { automaticZone?: boolean; fromFloor?: boolean }) {
+      const read = deferred<ReturnType<typeof dishRead>>();
+      const getCancellation = vi.fn().mockReturnValue(read.promise);
+      const el = await retrieved(
+        {
+          retrieveWorkingOrder: vi.fn(async () => cheeseOrder().held),
+          getTabLines: vi.fn(async () => cheeseOrder().listed),
+          listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+          listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake]),
+          getCancellation,
+        },
+        options,
+      );
+      await press(el, inBasket(el, "[data-cancel-extra]")!);
+      expect(getCancellation).toHaveBeenCalledOnce();
+      return { el, read, getCancellation };
+    }
+
+    const movedOn: [
+      string,
+      { automaticZone?: boolean; fromFloor?: boolean },
+      (el: TillApp) => Promise<void>,
+    ][] = [
+      [
+        "went to the Floor",
+        { fromFloor: true },
+        async (el) => {
+          emit(shell(el), "screen-select", { screen: "floor" });
+          await flush(el);
+          expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+        },
+      ],
+      [
+        "opened Find bill",
+        { automaticZone: true },
+        async (el) => {
+          emit(shell(el), "find-bill");
+          await flush(el);
+          expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();
+        },
+      ],
+      [
+        "loaded the same order again at the same revision",
+        { automaticZone: true },
+        async (el) => {
+          emit(counter(el), "retrieve-order", { id: "wo-9" });
+          await flush(el);
+          expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+          expect(counter(el).store.revision).toBe(4);
+        },
+      ],
+    ];
+
+    it.each(movedOn)(
+      "opens no sheet when it answers after the person %s",
+      async (_, options, move) => {
+        const { el, read } = await pressedWhileRead(options);
+        await move(el);
+        read.resolve(dishRead("queued"));
+        await flush(el);
+        expect(extraSheet(el)).toBeNull();
+        expect(banner(el)).toBeNull();
+      },
+    );
+
+    it.each(movedOn)(
+      "says nothing of a refusal that comes after the person %s",
+      async (_, options, move) => {
+        const { el, read } = await pressedWhileRead(options);
+        await move(el);
+        read.reject({ code: "tab.line_not_found" });
+        await flush(el);
+        expect(extraSheet(el)).toBeNull();
+        expect(banner(el)).toBeNull();
+      },
+    );
+
+    it("says nothing of a failed reasons read that comes after the person opened Find bill", async () => {
+      const reasons = deferred<AdjustmentReason[]>();
+      const { held, listed } = cheeseOrder();
+      const el = await retrieved(
+        {
+          retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+          getTabLines: vi.fn().mockResolvedValue(listed),
+          listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+          listAdjustmentReasons: vi.fn(() => reasons.promise),
+          getCancellation: vi.fn(async () => dishRead(listed.lines[0]!.state)),
+        },
+        { automaticZone: true },
+      );
+      await press(el, inBasket(el, "[data-cancel-extra]")!);
+      emit(shell(el), "find-bill");
+      await flush(el);
+      reasons.reject(new Error("offline"));
+      await flush(el);
+      expect(banner(el)).toBeNull();
+    });
+
+    /** Goes to the Floor and back to the Counter, the basket holding wo-9 as it was loaded. */
+    async function toFloorAndBack(el: TillApp): Promise<void> {
+      const load = counter(el).store.loadGeneration;
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+      emit(shell(el), "screen-select", { screen: "counter" });
+      await flush(el);
+      expect(counter(el).store.loadGeneration).toBe(load);
+      expect(inBasket(el, "[data-cancel-extra]")).not.toBeNull();
+    }
+
+    it("opens no sheet when it answers after the person went to the Floor and came back to the Counter", async () => {
+      const { el, read } = await pressedWhileRead({ fromFloor: true });
+      await toFloorAndBack(el);
+      read.resolve(dishRead("queued"));
+      await flush(el);
+      expect(extraSheet(el)).toBeNull();
+      expect(banner(el)).toBeNull();
+    });
+
+    it("says nothing of a failed reasons read that comes after the person went to the Floor and came back to the Counter", async () => {
+      const reasons = deferred<AdjustmentReason[]>();
+      const { held, listed } = cheeseOrder();
+      const el = await retrieved(
+        {
+          retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+          getTabLines: vi.fn().mockResolvedValue(listed),
+          listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+          listAdjustmentReasons: vi.fn(() => reasons.promise),
+          getCancellation: vi.fn(async () => dishRead(listed.lines[0]!.state)),
+        },
+        { fromFloor: true },
+      );
+      await press(el, inBasket(el, "[data-cancel-extra]")!);
+      await toFloorAndBack(el);
+      reasons.reject(new Error("offline"));
+      await flush(el);
+      expect(banner(el)).toBeNull();
+    });
+
+    it("takes one tap on the same basket while the read is out, then opens a Discount on the order loaded again, and the earlier answer opens nothing", async () => {
+      const { el, read } = await pressedWhileRead({ automaticZone: true });
+      await press(el, inBasket(el, "[data-cancel-extra]")!);
+      expect(api.getCancellation).toHaveBeenCalledOnce();
+      emit(counter(el), "retrieve-order", { id: "wo-9" });
+      await flush(el);
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+      await press(el, inBasket(el, '[data-comp-line="1"]')!);
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      read.resolve(dishRead("queued"));
+      await flush(el);
+      expect(extraSheet(el)).toBeNull();
+      expect(sheet(el)).not.toBeNull();
+    });
+
+    it("keeps taking one tap on the order loaded again when the earlier read answers while the later one is out", async () => {
+      const { el, read, getCancellation } = await pressedWhileRead({ automaticZone: true });
+      emit(counter(el), "retrieve-order", { id: "wo-9" });
+      await flush(el);
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+      const later = deferred<ReturnType<typeof dishRead>>();
+      getCancellation.mockReturnValue(later.promise);
+      await press(el, inBasket(el, "[data-cancel-extra]")!);
+      expect(api.getCancellation).toHaveBeenCalledTimes(2);
+      read.resolve(dishRead("queued"));
+      await flush(el);
+      await press(el, inBasket(el, "[data-cancel-extra]")!);
+      expect(api.getCancellation).toHaveBeenCalledTimes(2);
+      later.resolve(dishRead("queued"));
+      await expect.poll(() => extraSheet(el)).not.toBeNull();
+    });
+  });
+
+  it("opens no sheet, saying the line is no longer on the bill, when the box's read no longer lists the extra", async () => {
+    const held = heldOrder(4);
+    held.expectedEdit = expectedEdit;
+    const listed = listing(4);
+    withCheese(held, listed);
+    const gone = dishRead(listed.lines[0]!.state);
+    gone.context.components = gone.context.components.filter((row) => row.lineId !== "l-extra");
+    const el = await retrieved(
+      {
+        retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+        getTabLines: vi.fn().mockResolvedValue(listed),
+        listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+        listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake]),
+        getCancellation: vi.fn().mockResolvedValue(gone),
+      },
+      { automaticZone: true },
+    );
+    await press(el, inBasket(el, "[data-cancel-extra]")!);
+    await flush(el);
+    expect(api.getCancellation).toHaveBeenCalledOnce();
+    expect(extraSheet(el)).toBeNull();
+    expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.line_not_found"));
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
+  });
+
+  it("opens no sheet and says nothing when the box's read is of another bill", async () => {
+    const held = heldOrder(4);
+    held.expectedEdit = expectedEdit;
+    const listed = listing(4);
+    withCheese(held, listed);
+    const el = await retrieved(
+      {
+        retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+        getTabLines: vi.fn().mockResolvedValue(listed),
+        listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+        listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake]),
+        getCancellation: vi.fn(async () => ({
+          ...dishRead(listed.lines[0]!.state),
+          billId: "wo-other",
+        })),
+      },
+      { automaticZone: true },
+    );
+    await press(el, inBasket(el, "[data-cancel-extra]")!);
+    await flush(el);
+    expect(api.getCancellation).toHaveBeenCalledOnce();
+    expect(extraSheet(el)).toBeNull();
+    expect(banner(el)).toBeNull();
+  });
+
   it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus on its dish's Cancel", async () => {
     const { el } = await opened();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);

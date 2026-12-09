@@ -51,6 +51,9 @@ type CancellationScope = Pick<
 
 export type CancellationOpening = CancellationScope & { controller: AbortController };
 
+/** A Counter basket's stored order as loaded once: `load` is the store's `loadGeneration`. */
+export type CounterLoad = Pick<CancellationScope, "billId" | "session" | "api"> & { load: number };
+
 /** The refusals of a table dish's cancellation read when the dish is gone, on another table's bill
  * or on an abandoned bill (`apps/server/src/line-cancel-context.ts`). */
 const DISH_GONE: ReadonlySet<unknown> = new Set([
@@ -127,7 +130,7 @@ export class ItemCancellation {
 
   cancellationCurrent(open: CancellationScope): boolean {
     return open.counter !== undefined
-      ? this.host.counterShown && this.#counterOrderHeld(open)
+      ? this.counterOrderCurrent({ ...open, load: open.counter.load })
       : this.#sameSession(open) &&
           open.bill !== null &&
           this.host.billCompositionCurrent(open.bill) &&
@@ -135,7 +138,7 @@ export class ItemCancellation {
           !this.host.hasLeftOrder(open.billId, open.visit);
   }
 
-  #sameSession(open: CancellationScope): boolean {
+  #sameSession(open: Pick<CancellationScope, "api" | "session">): boolean {
     return (
       this.host.isConnected &&
       open.api === this.host.api &&
@@ -144,11 +147,20 @@ export class ItemCancellation {
   }
 
   #counterOrderHeld(open: CancellationScope): boolean {
+    return open.counter !== undefined && this.#holdsLoad({ ...open, load: open.counter.load });
+  }
+
+  /** The Counter is shown, for the same api and session, its basket still holding the stored order
+   * `billId` as loaded at `load`. */
+  counterOrderCurrent(open: CounterLoad): boolean {
+    return this.host.counterShown && this.#holdsLoad(open);
+  }
+
+  #holdsLoad(open: CounterLoad): boolean {
     return (
-      open.counter !== undefined &&
       this.#sameSession(open) &&
       this.host.store.id === open.billId &&
-      this.host.store.loadGeneration === open.counter.load
+      this.host.store.loadGeneration === open.load
     );
   }
 

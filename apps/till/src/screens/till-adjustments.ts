@@ -47,6 +47,7 @@ import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
+import type { CounterLoad } from "./item-cancellation.js";
 
 type KitchenRead = { read: CancellationRead } | { refused: unknown };
 
@@ -62,6 +63,8 @@ interface TillAdjustmentsHost {
   readonly activeTabId: string | undefined;
   readonly counterOrderId: string | undefined;
   readonly counterRevision: number;
+  /** The Counter store's `loadGeneration`. */
+  readonly counterLoad: number;
   readonly tabRevision: number;
   readonly orderParty: TableParty | null;
   readonly tables: readonly TableState[];
@@ -86,12 +89,12 @@ interface TillAdjustmentsHost {
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
-  adjustOpening: boolean;
   set errorKey(value: CounterError | undefined);
   set result(value: TillSaleResult);
   basketStoredLines(): StoredLines | null;
   openCounterCancellation(target: AdjustTarget & { lineId: string }): Promise<void>;
   counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
+  counterOrderCurrent(open: CounterLoad): boolean;
   billComposition(billIds: string[]): BillComposition | null;
   billCompositionCurrent(bill: BillComposition): boolean;
   billCompositionUnchanged(bill: BillComposition): boolean;
@@ -116,6 +119,7 @@ interface TillAdjustmentsHost {
 export class TillAdjustments {
   /** Each opening gets its own ID so an answer to a closed sheet cannot change the next one. */
   #adjustments = 0;
+  #opening: { current: () => boolean } | undefined;
   /** Gives focus back to what opened the sheet, once a dismissal closes it. */
   #refocus = () => {};
 
@@ -164,6 +168,18 @@ export class TillAdjustments {
     if (open.taken === undefined) return listed && toScale(listed, MONEY_SCALE);
     if (listed === undefined || compareDecimal(listed, decimal(open.taken)) <= 0) return open.taken;
     return toScale(listed, MONEY_SCALE);
+  }
+
+  /** Whether an opening is waiting on its reads. A Counter opening counts only while the Counter
+   * still shows the order it was opened on; a table opening counts until it answers. */
+  opening(): boolean {
+    return this.#opening?.current() ?? false;
+  }
+
+  /** Forgets a Counter opening once the Counter no longer shows its order, so its answer opens and
+   * says nothing even after the person comes back. */
+  forgetMovedOn(): void {
+    if (this.#opening !== undefined && !this.#opening.current()) this.#opening = undefined;
   }
 
   /** Whether an adjustment is open: every one is drawn as a sheet. */
@@ -221,7 +237,7 @@ export class TillAdjustments {
     if (
       orderId === undefined ||
       this.host.adjusting !== null ||
-      this.host.adjustOpening ||
+      this.opening() ||
       this.host.cancellingItem ||
       this.host.readingCancellation
     )
@@ -252,7 +268,16 @@ export class TillAdjustments {
     const active = deepActiveElement();
     const opener = active instanceof HTMLElement ? active : null;
     this.host.errorKey = undefined;
-    this.host.adjustOpening = true;
+    const counterLoad: CounterLoad = {
+      api: this.host.api,
+      session,
+      billId: orderId,
+      load: this.host.counterLoad,
+    };
+    const shown = () => surface !== "counter" || this.host.counterOrderCurrent(counterLoad);
+    const mine = { current: shown };
+    this.#opening = mine;
+    let ours: boolean;
     const extraOf =
       surface === "counter" && kind === "cancel" && target.lineId !== null
         ? target.dishLineId
@@ -266,15 +291,20 @@ export class TillAdjustments {
       ]);
     } catch {
       if (
+        this.#opening === mine &&
         session === this.host.operatorSession &&
+        shown() &&
         (bill === null || this.host.billCompositionCurrent(bill))
       )
         this.host.errorKey = "adjust.reasons_error";
       return;
     } finally {
-      this.host.adjustOpening = false;
+      ours = this.#opening === mine;
+      if (ours) this.#opening = undefined;
     }
     if (
+      !ours ||
+      !shown() ||
       session !== this.host.operatorSession ||
       (bill !== null && !this.host.billCompositionUnchanged(bill)) ||
       this.hasLeftAdjusted(opened) ||
@@ -288,6 +318,13 @@ export class TillAdjustments {
       return;
     }
     if (kitchen !== undefined && kitchen.read.billId !== orderId) return;
+    if (
+      kitchen !== undefined &&
+      !kitchen.read.context.components.some((row) => row.lineId === target.lineId)
+    ) {
+      this.host.errorKey = { code: "tab.line_not_found" };
+      return;
+    }
     const marks =
       kitchen === undefined
         ? {}
