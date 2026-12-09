@@ -7,6 +7,7 @@ import {
   isNetworkFailure,
   type KitchenNotice,
   type SessionPerson,
+  wholeBillSendUnanswered,
 } from "./client.js";
 import type { MyAbsence, MyShift, MySwap } from "./attendance-api.js";
 import type { FloorZone, TableState, EndMealRequest, EndedMeal } from "./floor-api.js";
@@ -1900,6 +1901,39 @@ describe("TillApi", () => {
       balance,
       captureWarning: balance.captureWarning,
     });
+  });
+
+  it.each([
+    ["owes another amount", { status: "placed", outstanding: "4.00" }],
+    ["is no longer placed", { status: "open", outstanding: "10.00" }],
+  ])("sends no new reader payment carrying what Pay showed when the bill %s", async (_, read) => {
+    const balance = { total: "10.00", payments: [], ...read };
+    const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse(balance));
+    const api = new TillApi("", fetchStub);
+    const req: Parameters<TillApi["pay"]>[0] = {
+      id: "wo1",
+      lines: [],
+      expectedEdit: null,
+      readerId: "r2",
+      shownInvoice: null,
+    };
+
+    await expect(api.pay(req, { owed: "10.00" })).rejects.toEqual({
+      code: "bill.allocation_changed",
+      workingOrderId: "wo1",
+    });
+    expect(fetchStub.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["GET"]);
+  });
+
+  it.each([
+    [new TypeError("Failed to fetch"), true],
+    [{ code: "server.internal", status: 500 }, true],
+    [{ status: 502 }, true],
+    [{ code: "menu.reset_required", status: 500 }, false],
+    [{ code: "bill.allocation_changed", status: 409 }, false],
+    [null, false],
+  ])("wholeBillSendUnanswered(%j) is %s", (error, unanswered) => {
+    expect(wholeBillSendUnanswered(error)).toBe(unanswered);
   });
 
   it("resends an unanswered reader payment for the same person and reader under its first submission, unread, though the bill now owes another amount", async () => {

@@ -1806,9 +1806,7 @@ mensaje indica que se puede cobrar.
 
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
-Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla
-de cobro solo ofrece **Cobrar** para esa cuenta. Pulsa **Cobrar** otra vez. **Efectivo** y **Otro
-datáfono** vuelven cuando un cobro con tarjeta de esa cuenta tiene respuesta.
+Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla de cobro de esta caja solo ofrece **Cobrar** para esa cuenta. Pulsa **Cobrar** otra vez. **Efectivo** y **Otro datáfono** vuelven cuando un cobro posterior con **Cobrar** de esa cuenta se paga o se rechaza.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se

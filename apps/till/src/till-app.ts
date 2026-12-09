@@ -221,6 +221,7 @@ import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import { FoundBillPay, foundPayView, type FoundBillError } from "./state/found-bill-pay.js";
 import {
   answerReader,
+  type CardOutcomeMark,
   noteCardOutcome,
   type PresentedReaderHost,
   type ReaderAnswer,
@@ -2220,10 +2221,7 @@ export class TillApp extends LitElement {
     shownInvoice: ShownInvoice;
   };
   readonly #unansweredWholePayments = new Map<string, WholePayment>();
-  /** Bills where a card send ended with its outcome unknown: from Pay, under the submission id
-   * sent, until one of Pay's sends is answered (`noteCardOutcome`); from the bill-payment window,
-   * with no id. Only a mark with an id leaves Pay just the reader. */
-  readonly #unknownCardOutcome = new Map<string, string | undefined>();
+  readonly #unknownCardOutcome = new Map<string, CardOutcomeMark>();
   /** Orders with a counter sale send (pay, collect, the reader on the counter or the presented
    * sheet) that got no answer, and since then neither an answer to a send for the order nor a
    * refusal {@link paymentNotRecorded} names. Those are raised only after the server found no sale
@@ -6869,7 +6867,7 @@ export class TillApp extends LitElement {
     const reason = this.#equipmentFlow.payReaderReason();
     const canPayInParts = view.canPayInParts;
     // A card that may have been charged leaves only the reader.
-    const readerOnly = this.#unknownCardOutcome.get(open.billId) !== undefined;
+    const readerOnly = this.#unknownCardOutcome.get(open.billId)?.submissionId !== undefined;
     const capabilities = readerOnly
       ? this.capabilities.filter((flag) => flag !== "hand-keyed-card-payment")
       : this.capabilities;
@@ -11016,8 +11014,8 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
-    // A mark Pay left keeps its submission id, and with it Pay's offer of only Charge.
-    const markUnknown = () => this.#unknownCardOutcome.set(key, this.#unknownCardOutcome.get(key));
+    const markUnknown = () =>
+      this.#unknownCardOutcome.set(key, { ...this.#unknownCardOutcome.get(key), fromWindow: true });
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
       asked.card?.entry === "reader" && this.#canStopReaderPayment()
@@ -11203,11 +11201,8 @@ export class TillApp extends LitElement {
   async #moveToReopened(open: BillPaying, reopened: BillBalance): Promise<void> {
     const now = this.#billPayingNow(open.id);
     if (now !== null) this.billPaying = movedToBill(now, reopened);
-    if (this.#unknownCardOutcome.has(open.billId))
-      this.#unknownCardOutcome.set(
-        reopened.workingOrderId,
-        this.#unknownCardOutcome.get(open.billId),
-      );
+    const mark = this.#unknownCardOutcome.get(open.billId);
+    if (mark !== undefined) this.#unknownCardOutcome.set(reopened.workingOrderId, mark);
     if (this.#hasLeftOrder(open.billId, open.visit)) return;
     if (!(await this.#switchToBill(reopened.workingOrderId))) return;
     this.billBalance = reopened;

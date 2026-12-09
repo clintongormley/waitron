@@ -1,4 +1,4 @@
-import { isNetworkFailure } from "../api/client.js";
+import { wholeBillSendUnanswered } from "../api/client.js";
 import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
@@ -37,18 +37,30 @@ export interface PresentedReaderHost {
   setCaptureWarning(warning: NonNullable<PayOutcome["captureWarning"]> | null): void;
 }
 
-/** Marks `billId`'s card outcome unknown under `submissionId`. Pay sends a new submission only after
- * the box shows no payment pending on the bill and still owing what Pay showed (`TillApi.pay`'s
- * `owed`), so an answer to any of Pay's sends clears a mark that carries a submission id; a mark
- * without one, from the bill-payment window, is left as it is. */
+/** A bill whose card outcome is unknown: Pay's card under `submissionId`, the bill-payment
+ * window's card (`fromWindow`), or both. */
+export interface CardOutcomeMark {
+  submissionId?: string;
+  fromWindow?: true;
+}
+
+/** Pay sends a new submission only after the box shows no payment pending on the bill and still
+ * owing what Pay showed (`TillApi.pay`'s `owed`), so an answer to it clears a mark carrying a
+ * submission id, the window's part included; an answer to the mark's own submission, a resend,
+ * clears only Pay's part. A mark with no submission id is left. */
 export function noteCardOutcome(
-  marks: Map<string, string | undefined>,
+  marks: Map<string, CardOutcomeMark>,
   billId: string,
   submissionId: string | undefined,
   unknown: boolean,
 ): void {
-  if (unknown) marks.set(billId, submissionId);
-  else if (marks.get(billId) !== undefined) marks.delete(billId);
+  const mark = marks.get(billId);
+  if (unknown)
+    marks.set(billId, { submissionId, ...(mark?.fromWindow ? { fromWindow: true } : {}) });
+  else if (mark?.submissionId === undefined) return;
+  else if (mark.fromWindow && submissionId === mark.submissionId)
+    marks.set(billId, { fromWindow: true });
+  else marks.delete(billId);
 }
 
 /** Pay's reader card for `billId`, sent by `send` and answered on Pay, for the table's bill and a
@@ -61,6 +73,7 @@ export async function answerReader(
 ): Promise<ReaderEnd> {
   let submissionId: string | undefined;
   let unknown = false;
+  let marked = false;
   try {
     const out = await send((id) => (submissionId = id)).then(
       (answer) => {
@@ -70,8 +83,8 @@ export async function answerReader(
       },
       (error: unknown) => {
         unknown = host.sendEnded(billId, error);
-        if (isNetworkFailure(error) && submissionId !== undefined)
-          host.cardOutcome(billId, submissionId, true);
+        marked = wholeBillSendUnanswered(error) && submissionId !== undefined;
+        if (marked) host.cardOutcome(billId, submissionId, true);
         throw error;
       },
     );
@@ -105,14 +118,15 @@ export async function answerReader(
     const code = (error as { code?: unknown } | null)?.code;
     if (code === "reader.not_held") return { end: "reader_lost" };
     const changed = code === "bill.allocation_changed";
+    const said = wholeTabErrorOf(error, { manualCard: false });
     host.refuse(
       isReaderRefusal(error)
         ? "card_reader.not_set_up"
-        : unknown
+        : unknown || (marked && said === "sale.error")
           ? "sale.unconfirmed"
           : changed
             ? { code }
-            : wholeTabErrorOf(error, { manualCard: false }),
+            : said,
     );
     return changed || isInvoiceChanged(error) || isPaymentsReceived(error)
       ? { end: "reread" }

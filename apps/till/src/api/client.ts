@@ -113,6 +113,19 @@ export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
 }
 
+/** A whole-bill payment POST that failed this way may still have been recorded under its
+ * submission id, so the client keeps it to resend. The payment route raises `menu.reset_required`
+ * only after its submission lookup found no payment, inside a transaction it undoes. */
+export function wholeBillSendUnanswered(error: unknown): boolean {
+  const refusal = error as { code?: unknown; status?: unknown } | null;
+  return (
+    isNetworkFailure(error) ||
+    (typeof refusal?.status === "number" &&
+      refusal.status >= 500 &&
+      refusal.code !== "menu.reset_required")
+  );
+}
+
 /** An aborted read only says we stopped waiting. The router's refusal means it sent nothing. */
 export function isBoxUnreachable(error: unknown): boolean {
   return error instanceof TypeError || (isRecord(error) && error.code === NO_BOX_ANSWERING);
@@ -404,7 +417,12 @@ export class TillApi extends FindBillApi {
       customItemApproval?: CustomItemApproval;
       edit?: CounterPaymentEdit;
     },
-    options: { onSubmission?: (id: string) => void; owed?: string } = {},
+    options: {
+      onSubmission?: (id: string) => void;
+      /** The amount Pay showed. With no `lines`, a new submission is sent only while the bill is
+       * placed and owes exactly this; otherwise nothing is sent. */
+      owed?: string;
+    } = {},
   ): Promise<PayOutcome> {
     const {
       id,
@@ -705,13 +723,7 @@ export class TillApi extends FindBillApi {
         throw new TypeError("The payment response could not be read", { cause: error });
       }
       const refusal = error as { code?: string; status?: number; field?: string };
-      // The payment route raises `menu.reset_required` only after its submission lookup found no
-      // payment, inside a transaction it undoes, so this 500 recorded nothing.
-      if (
-        isNetworkFailure(error) ||
-        ((refusal.status ?? 0) >= 500 && refusal.code !== "menu.reset_required")
-      )
-        this.#unansweredWholeBills.set(id, sent);
+      if (wholeBillSendUnanswered(error)) this.#unansweredWholeBills.set(id, sent);
       else if (basket !== undefined && refusal.code === "service_zone.closed")
         this.#unansweredWholeBills.set(id, { ...sent, needsZoneAnswer: true });
       else if (
