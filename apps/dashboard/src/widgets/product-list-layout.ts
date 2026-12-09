@@ -1,6 +1,10 @@
 import { css } from "lit";
 
 export const productListLayoutStyles = css`
+  :host {
+    display: block;
+    container: products-tree / inline-size;
+  }
   wt-data-table[data-compact-products] {
     --wt-table-cell-padding-inline: var(--wt-space-1);
   }
@@ -328,6 +332,25 @@ export const fullRowProductsMediaStyles = css`
     align-items: start;
     gap: var(--wt-space-2);
     max-inline-size: none;
+  }
+  @container products-tree (inline-size < 22.5rem) {
+    wt-data-table[phone-rows]:not([data-list])::part(phone-row-top) {
+      position: relative;
+      flex-wrap: wrap;
+      padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
+    }
+    wt-data-table[phone-rows]:not([data-list])::part(phone-tree-media) {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+    }
+    wt-data-table[phone-rows]:not([data-list])::part(phone-row-title) {
+      flex: 1 1 10ch;
+    }
+    wt-data-table[phone-rows]:not([data-list])::part(phone-row-end) {
+      margin-inline-start: auto;
+      max-inline-size: 100%;
+    }
   }
   wt-data-table[phone-rows]:not([data-list])::part(phone-row-toggle) {
     margin-block-start: calc(-1 * var(--wt-space-2));

@@ -4369,12 +4369,13 @@ describe("a product's variants in the list", () => {
     },
   );
 
-  it("keeps the price and menu in view in the filtered Spanish phone Tree", async () => {
-    await page.viewport(390, 844);
+  it("keeps the price and menu in view in the filtered Spanish Tree at 320 px", async () => {
+    await page.viewport(320, 844);
     setLocale("es-ES");
     const dish = cecina();
     dish.name = "Mushroom croquettes with roasted garlic and aged sheep cheese";
     dish.available = false;
+    dish.variants[1]!.unitPrice = "12345.75";
     const { table, root } = await mountDeli({ products: [dish] });
     await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
     expect(table.hasAttribute("narrow")).toBe(true);
@@ -4385,7 +4386,7 @@ describe("a product's variants in the list", () => {
     const row = root.querySelector('tr[data-row-key="cecina"]')!;
     const price = row.querySelector('[data-test="price"]')!.getBoundingClientRect();
     const actions = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect();
-    expect(row.querySelector("wt-switch")).toBeNull();
+    expect(price.top >= row.querySelector("strong")!.getBoundingClientRect().bottom).toBe(true);
     expect(price.right).toBeLessThanOrEqual(actions.left);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
   });
