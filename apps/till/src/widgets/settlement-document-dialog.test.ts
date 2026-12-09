@@ -1931,12 +1931,17 @@ it.each(
 );
 
 /** "clear" when `target` ends above the foot as the body opens; otherwise how far its bottom reaches
- * below the foot's top, and whether scrolling it into view brings it wholly above the foot. Leaves
- * the body at the top. */
+ * below the foot's top, whether the body scrolls at all, and whether scrolling it into view brings
+ * it wholly above the foot. Leaves the body at the top. */
 function clearOrScrolledTo(target: Element, body: HTMLElement, foot: Element) {
   const footTop = () => foot.getBoundingClientRect().top;
   const below = target.getBoundingClientRect().bottom - footTop();
   if (below <= 0) return "clear";
+  body.scrollTop = body.scrollHeight;
+  const scrolls =
+    ["auto", "scroll"].includes(getComputedStyle(body).overflowY) && body.scrollTop > 0;
+  body.scrollTop = 0;
+  if (!scrolls) return `${below.toFixed(2)} px below the foot, and the body does not scroll`;
   target.scrollIntoView({ block: "nearest" });
   const box = target.getBoundingClientRect();
   const after = box.bottom - footTop();
@@ -2012,7 +2017,7 @@ it.each(
     // Known limit (watcher, 2026-12-09 07:16): on windows under 752 px tall, a scroll is accepted
     // when a dish is owed or change shows.
     const short = height < 752 && (payment === "cash with change" || balance === "owed");
-    // Named limit (watcher, 2026-12-09 08:21): a failed print or a printer's name on two lines may
+    // Known limit (watcher, 2026-12-09 08:21): a failed print or a printer's name on two lines may
     // need a scroll in the docked pane. At 1000x481 after a card with nothing owed, Handed over's
     // bottom is 10 px below the foot's top with the printer's name on two lines, 16 px after a
     // failed receipt, 24 px after a failed slip and 49 px after both. After cash with a dish owed,
@@ -2082,11 +2087,7 @@ it.each(
   },
 );
 
-it.each(
-  COUNTER_PAID_PANES.filter(({ window }) => window.height >= 768).map(
-    ({ window, pane }) => [window.width, window.height, pane] as const,
-  ),
-)(
+it.each(COUNTER_PAID_PANES.map(({ window, pane }) => [window.width, window.height, pane] as const))(
   "at %ix%i, Counter Paid docked in the Counter's pane with a dish owed starts the owed heading's words as far under the paid card as upright",
   async (width, height, pane) => {
     const headingGap = async (layout: typeof pane | "full screen") => {
@@ -2383,5 +2384,44 @@ it.each([
       start: card.left - cardColumn.left,
       end: cardColumn.right - card.right,
     });
+  },
+);
+
+it.each(["en", "es"] as const)(
+  "upright in %s at 390x844, Counter Paid after cash with change with a dish owed and the slip offered keeps the change and the paid card where they sit with nothing owed, the owed list straight under the card",
+  async (locale) => {
+    await pageInPhoneFont(locale, 390, 844);
+    const placed = async (owed: number) => {
+      const { el, screen } = await mountCounterPaid(
+        "full screen",
+        "cash with change",
+        "slip offered",
+        owed,
+      );
+      const box = (selector: string) =>
+        el.shadowRoot!.querySelector(selector)?.getBoundingClientRect();
+      const owedList = el.shadowRoot!.querySelector(".items-paid-remaining");
+      const at = {
+        result: screen.querySelector(".result")!.getBoundingClientRect().bottom,
+        change: box("[data-paid-cash-change]")?.top,
+        card: box(".items-paid-card")?.top,
+        owedUnderCard:
+          owedList === null
+            ? undefined
+            : owedList.getBoundingClientRect().top - box(".items-paid-card")!.bottom,
+      };
+      el.remove();
+      return at;
+    };
+    const settled = await placed(0);
+    const owed = await placed(1);
+    expect(settled).toEqual({
+      result: expect.any(Number),
+      change: expect.any(Number),
+      card: expect.any(Number),
+      owedUnderCard: undefined,
+    });
+    // The owed list's own top margin, half of --wt-space-1.
+    expect(owed).toEqual({ ...settled, owedUnderCard: 2 });
   },
 );
