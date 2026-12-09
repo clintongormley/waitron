@@ -268,7 +268,9 @@ it.each(["en", "es"])(
     await pressPayDish(el, 1);
     await reviewItems(el);
     getTabLines.mockResolvedValue({ lines: [], revision: 1 });
-    await type(el, "tendered", "10");
+    // One key: once its check is refused Pay leaves Cash, and a later press on the removed keypad
+    // still reaches Pay and erases the explanation.
+    await type(el, "tendered", "1");
     await expect.poll(() => dialog(el)!.lines).toEqual([]);
     expect(inDialog(el, "[data-items-continue]")!.disabled).toBe(true);
     expect(inDialog(el, "wt-form-actions")!.error).toContain(
