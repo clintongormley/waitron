@@ -40,7 +40,12 @@ import {
 } from "./pay-for-items.js";
 import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
-import { refundBillPayment, refundProvidersOf, refundTender } from "./bill-refunds.js";
+import {
+  readRefundPayment,
+  refundBillPayment,
+  refundProvidersOf,
+  refundTender,
+} from "./bill-refunds.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
@@ -785,8 +790,8 @@ export function mountBillPaymentsApi(
       await gateZones(deps, session, [{ orderId: id }]);
       const paymentId = c.req.param("paymentId");
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const tender = await refundTender(deps.db, id, paymentId);
-      assertTakesTender(session.device, body.cashInstead === true ? "cash" : tender);
+      const paid = await readRefundPayment(deps.db, id, paymentId);
+      assertTakesTender(session.device, body.cashInstead === true ? "cash" : refundTender(paid));
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
       const saleCfg = sendingCfg(cfg, c, session.device);
@@ -806,6 +811,7 @@ export function mountBillPaymentsApi(
           paymentId,
           refund,
           { personId, sessionId, attempts: overridePinAttempts(pinThrottle, session.deviceId) },
+          paid,
         ),
       );
     }),

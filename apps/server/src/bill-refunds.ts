@@ -3,7 +3,7 @@ import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
 import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
-import type { Database, Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import { authorize, type PinAttempts } from "@waitron/identity";
 import type { Override } from "@waitron/identity";
 import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@waitron/payments";
@@ -138,42 +138,13 @@ async function resultOf(
   };
 }
 
-/**
- * How the payment was taken, for the profile check a refund makes before its transaction: cash, a
- * card keyed on a separate terminal (a `manual` provider row), or a card on a connected reader.
- * `undefined` when the bill has no such payment, or for a booking payment, which moves no money: the
- * refund itself then refuses both. No update in the tree sets a payment's `method` or its provider
- * row's `provider`.
- */
-export async function refundTender(
-  db: Database,
-  workingOrderId: string,
-  paymentId: string,
-): Promise<TenderKind | undefined> {
-  const [payment] = await db
-    .select({ method: billPayments.method })
-    .from(billPayments)
-    .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
-  if (payment === undefined) return undefined;
-  if (payment.method === "cash") return "cash";
-  if (!movesMoney(payment.method)) return undefined;
-  return (await findPaymentByBillPayment(db, paymentId))?.provider === MANUAL_PROVIDER
-    ? "hand-keyed-card"
-    : "reader-card";
-}
-
-/** The bill payment a refund names, its card's provider record, the request's fingerprint, any
- * earlier request with its id, and the permission the one refund rule names for it: at `now`, or for
- * a resend of the same refund at its first request's time, so whoever could make it can repeat it
- * after the trading day changes. */
-async function readRefundSubject(
+/** The bill payment a refund names, with the advance it paid if any, and its card's provider
+ * record. */
+export async function readRefundPayment(
   tx: Transaction,
   workingOrderId: string,
   paymentId: string,
-  req: BillRefundRequest,
-  now: Date,
-) {
-  const cashInstead = req.cashInstead === true;
+): Promise<RefundPayment> {
   const [found] = await tx
     .select({ payment: billPayments, advanceSaleId: billAdvances.advanceSaleId })
     .from(billPayments)
@@ -181,6 +152,43 @@ async function readRefundSubject(
     .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
   const provided =
     found?.payment.method === "card" ? await findPaymentByBillPayment(tx, paymentId) : undefined;
+  return { found, provided };
+}
+
+export interface RefundPayment {
+  found: { payment: typeof billPayments.$inferSelect; advanceSaleId: string | null } | undefined;
+  provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
+}
+
+/**
+ * How the payment was taken, for the profile check a refund makes before its transaction: cash, a
+ * card keyed on a separate terminal (a `manual` provider row), or a card on a connected reader.
+ * `undefined` when the bill has no such payment, or for a booking payment, which moves no money: the
+ * refund itself then refuses both. No update in the tree sets a payment's `method` or its provider
+ * row's `provider`.
+ */
+export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
+  if (found === undefined) return undefined;
+  const { method } = found.payment;
+  if (method === "cash") return "cash";
+  if (!movesMoney(method)) return undefined;
+  return provided?.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card";
+}
+
+/** The bill payment a refund names (`paid`, when read already), its card's provider record, the
+ * request's fingerprint, any earlier request with its id, and the permission the one refund rule
+ * names for it: at `now`, or for a resend of the same refund at its first request's time, so whoever
+ * could make it can repeat it after the trading day changes. */
+async function readRefundSubject(
+  tx: Transaction,
+  workingOrderId: string,
+  paymentId: string,
+  req: BillRefundRequest,
+  now: Date,
+  paid?: RefundPayment,
+) {
+  const cashInstead = req.cashInstead === true;
+  const { found, provided } = paid ?? (await readRefundPayment(tx, workingOrderId, paymentId));
   const print = refundFingerprint(
     paymentId,
     req.appliedAmount,
@@ -224,6 +232,8 @@ export async function refundBillPayment(
   paymentId: string,
   req: BillRefundRequest,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
+  /** The payment as read before the transaction, for checking an approver's PIN ahead of it. */
+  paid?: RefundPayment,
 ): Promise<BillRefundResult> {
   const applied = decimalToCents(decimal(req.appliedAmount));
   const tip = decimalToCents(decimal(req.tipAmount));
@@ -231,8 +241,16 @@ export async function refundBillPayment(
   let release: (() => void) | undefined;
   try {
     const needed = async () =>
-      (await readRefundSubject(deps.db, workingOrderId, paymentId, req, deps.clock.now().instant))
-        .permission;
+      (
+        await readRefundSubject(
+          deps.db,
+          workingOrderId,
+          paymentId,
+          req,
+          deps.clock.now().instant,
+          paid,
+        )
+      ).permission;
     const begun = await withRefundPinCheck(deps.db, operator, req.override, needed, (checked) => {
       const override = withCheck(req.override, checked);
       return withIssuanceTransaction(deps.db, async (tx) => {
