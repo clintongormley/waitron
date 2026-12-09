@@ -128,7 +128,7 @@ divider under the last row, and nothing in its header the rows already say. The 
 
 Header: "Bill 1 · €72.60". First row: **"Table 3 · seated 15:17 ›"**, which opens the table's menu.
 Then the bill's actions with icons: Print the bill, Full invoice, New bill, Move dishes, Merge bills
-(only with two or more bills), Name this bill, Comp the bill, Record unpaid departure.
+(only with two or more bills), Name this bill, Discount the bill, Record unpaid departure.
 
 ### 3.2 The table's menu
 
@@ -274,8 +274,8 @@ right is the phone's screen, piece for piece: the same one-line top (§1), the s
 the same ⋮ bill menu with the table's menu one row in (§3), the same dish sheet (§4) and Send check
 (§5). Sheets open inside the order column, leaving the menu as it is. The only difference is the
 footer: no Menu button, because the menu is always on screen (Pay | Send). The Counter uses the same
-column. Build each piece once, shared by both widths; a difference between them needs the owner's
-agreement.
+column; its own parts are in `2026-12-09-counter-on-the-new-order-column-design.md` (A1988). Build
+each piece once, shared by both widths; a difference between them needs the owner's agreement.
 
 ## 11. Not drawn
 

@@ -499,6 +499,15 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   each table colour and border means. Approved on 1 December in A1771's spec, section 9, and never
   built. [Detail](backlog/till.md#a1985-a-colour-key-on-every-floor-map).
 
+- **A1988. The Counter on the new order column (owner, 2026-12-09).** The Counter opens on its list
+  (Ready to hand over, Preparing, Parked; New order at the foot); Park asks nothing; one check at Pay
+  or Send (only for orders with something for a preparation station) asks the name where no number
+  prints, and allergies; Pay at Ready also hands over; counters get their own
+  group in the zone list and a card on All zones; with numbered tickets the number and the receipt
+  print as two joined tickets. Drawings approved; spec
+  `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. The order screen part
+  waits for A1984's shared column. [Detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
+
 - **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
   A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,
   but the till's Pay window on a printed bill still offers it only the whole bill

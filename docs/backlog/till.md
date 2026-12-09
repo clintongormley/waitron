@@ -833,6 +833,20 @@ think: less is more". Approved drawings and every decision are in the spec
   the menu page; the table sheet runs off the screen; counts and totals that disagree. Causes are in
   the spec, §8.
 
+## A1988. The Counter on the new order column
+
+The owner, 9 December 2026, after using the Counter on a till: "it needs to be update completely to
+match the handheld design". Six boards approved the same evening; every decision and the owner's words
+are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
+
+- **Two parts** (owner's choice, spec §2). Now: the list (§3), the one check (§5), pay-and-hand-over
+  in one (§6), the zone list and All zones (§7), the joined receipt (§8). After A1984's shared column
+  exists: the Counter's order screen (§4), which is that column with the Counter's footer and ⋮ rows.
+  Today's Counter order column is not restyled in between.
+- **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
+  the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
+  does not change. Removed behaviour: added rounds on a paid order, handing over an unpaid order.
+
 ## A1985. A colour key on every floor map
 
 The owner, 9 December 2026: "we're missing a key as to what the colours etc mean on each floor map
