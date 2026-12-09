@@ -210,6 +210,23 @@ describe("till-device-sheet", () => {
     ]);
   });
 
+  it("draws a switched-off receipt printer as chosen, with its paper and state, above its warning", async () => {
+    const backBar = equipmentItem("p7", "Back bar", { kind: "receipt", available: false });
+    const { el } = await mountSheet({ equipment: equipment(R2, backBar) });
+    await open(el);
+    const receipt = box(el, "receiptPrinterId");
+    expect(receipt.value).toBe("p7");
+    expect(receipt.options[0]).toEqual({
+      value: "p7",
+      fixed: true,
+      label: "Back bar",
+      trailing: "receipt paper · switched off",
+    });
+    expect(el.shadowRoot!.querySelector("[data-pay-printer-warning]")!.textContent!.trim()).toBe(
+      t("pay_equipment.printer_switched_off").replace("{item}", "Back bar"),
+    );
+  });
+
   it("draws a saved switched-off printer that is no longer listed with its paper and state", async () => {
     const backBar = equipmentItem("p7", "Back bar", { kind: "receipt", available: false });
     const base = equipment();
