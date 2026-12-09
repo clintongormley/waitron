@@ -681,7 +681,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### "Can't reach the box"
 
-- **Use:** the one failed-load panel (see Couldn't load) with the no-WiFi icon and "Can't reach the box." in bold. Open PR #5386 builds it as `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); `main` has five drawings.
+- **Use:** the one failed-load panel (see Couldn't load) with the no-WiFi icon and "Can't reach the box." in bold: `wt-banner variant="panel"`, drawn by `packages/ui/src/danger-panel.ts`.
 - **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, "That can't reach the box message design looks wrong" (`~/waitron-campaign-shared/desk/open/20261207-0042-a-5386-phone-test.md`). The frame's WiFi sentence goes, by the 5 Dec refusal rule.
 
 ### Refusal line
@@ -696,8 +696,9 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Couldn't load
 
-- **Use:** one shared failed-load panel in every app, for every failure to load: pale red, an icon, the words, and Try again. The no-WiFi icon when the box cannot be reached, the warning icon for any other failure ("[thing] could not be loaded."). Try again sits at the end of the line, and under the words when it does not fit. Over a screen already showing content the panel floats; otherwise it sits in the page where the content would be, and the page keeps its heading. Open PR #5386 makes its panel this shared piece; until the copies move onto it (lane K's A1915), `firstReadNotice` with a retry (`packages/ui/src/first-read-notice.ts`) and `wt-data-table`'s `readError` draw the in-page case.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`).
+- **Use:** one shared failed-load panel in every app, for every failure to load: pale red, an icon, the words, and Try again. The no-WiFi icon when the box cannot be reached, the warning icon for any other failure ("[thing] could not be loaded."). Try again sits at the end of the line, and under the words when it does not fit. Over a screen already showing content the panel floats, with a shadow, and the content kept under it is greyed; in a table it floats below the sortable headings. Otherwise it sits in the page where the content would be, with a thin rose outline, and the page keeps its heading. `firstReadNotice` (`packages/ui/src/first-read-notice.ts`) and `wt-data-table`'s `readError` draw it with the danger panel of `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); the Dashboard's remaining reads are still to move onto it (backlog A1799).
+- **Exception:** where a floating panel would cover an action on the content kept on screen (Schedule's shifts at 390 px), the panel sits in the page above that content.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`); the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41").
 
 ### Nothing here
 
