@@ -43,6 +43,7 @@ export class WtFootButtonBar extends LitElement {
       ::slotted(wt-button) {
         --wt-tap-min: var(--wt-foot-action-height);
         --wt-action-font-size: var(--wt-foot-action-font-size);
+        text-wrap: balance;
       }
 
       ::slotted([slot="link"]) {

@@ -553,7 +553,8 @@ button. `wt-amount-block` takes the formatted amount in its default slot, a `lab
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
 sets them side by side, makes every visible button on a line as tall as the line, and wraps one
-that does not fit unless `--wt-foot-actions-wrap` is `nowrap`.
+that does not fit unless `--wt-foot-actions-wrap` is `nowrap`. Each button's words are balanced
+across the lines they take (`text-wrap: balance`).
 A ghost button in the `link` slot goes below the main actions. A line in the `message` slot, such
 as `formMessage(message, "message")`, goes above them as its own row of the `footer` part's grid,
 outside the actions' row. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its

@@ -1950,6 +1950,41 @@ it.each(
   },
 );
 
+/** Each foot button's label as its drawn lines of words. */
+function footLabelLines(foot: Element): string[][][] {
+  return [...foot.querySelectorAll("wt-button:not([hidden])")].map((button) => {
+    const lines = new Map<number, string[]>();
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      for (const word of node.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const top = Math.round(range.getBoundingClientRect().top);
+        lines.set(top, [...(lines.get(top) ?? []), word[0]]);
+      }
+    }
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, words]) => words);
+  });
+}
+
+it.each([
+  ["es", 844, 390],
+  ["en", 640, 360],
+] as const)(
+  "sideways in %s at %ix%i, Counter Paid with a dish owed leaves no foot button's word alone on a line",
+  async (locale, width, height) => {
+    await pageInPhoneFont(locale, width, height);
+    const { foot } = await mountCounterPaid("full screen", "cash with change", "slip offered", 1);
+    const labels = footLabelLines(foot);
+    expect({
+      buttons: labels.length,
+      wordAlone: labels.filter((lines) => lines.length > 1 && lines.some((l) => l.length === 1)),
+    }).toEqual({ buttons: 3, wordAlone: [] });
+  },
+);
+
 it.each([
   ["es", 640, 360, "printer name wraps"],
   ["es", 640, 360, "receipt failed"],

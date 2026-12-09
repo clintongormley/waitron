@@ -107,3 +107,31 @@ test("the message slot draws its line above the actions, in its own row of the f
   element.setAttribute("layout", "row");
   expect(message.getBoundingClientRect().bottom).toBeLessThan(action!.getBoundingClientRect().top);
 });
+
+test("an action whose words take two lines leaves no word alone on either", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar
+      style="--wt-foot-padding-inline: 0; --wt-button-padding-inline: 0; width: max-content"
+    >
+      <wt-button>Next guest: choose dishes</wt-button>
+    </wt-foot-button-bar>`);
+  const text = element.querySelector("wt-button")!.firstChild as Text;
+  const wordBox = (word: string) => {
+    const range = document.createRange();
+    const start = text.data.indexOf(word);
+    range.setStart(text, start);
+    range.setEnd(text, start + word.length);
+    return range.getBoundingClientRect();
+  };
+  const oneLine = element.getBoundingClientRect().width;
+  element.style.width = `${oneLine - wordBox("dishes").width / 2}px`;
+  const lines = new Set(
+    ["Next", "guest:", "choose", "dishes"].map((word) => Math.round(wordBox(word).top)),
+  );
+  expect({
+    lines: lines.size,
+    lastLine: ["Next", "guest:", "choose"].filter(
+      (word) => Math.round(wordBox(word).top) === Math.round(wordBox("dishes").top),
+    ),
+  }).toEqual({ lines: 2, lastLine: ["choose"] });
+});
