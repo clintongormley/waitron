@@ -22,7 +22,10 @@ import {
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import type {
+  PhoneRowSummary,
+  TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -72,11 +75,7 @@ import {
   unavailableCount,
   unavailableLabel,
 } from "./product-list-row-parts.js";
-import {
-  PRODUCTS_PHONE_WIDTH,
-  productCategoryColumn,
-  productListCategoryStyles,
-} from "./product-list-category.js";
+import { productCategoryColumn, productListCategoryStyles } from "./product-list-category.js";
 
 import { fullRowProductsMediaStyles, productListLayoutStyles } from "./product-list-layout.js";
 
@@ -88,7 +87,6 @@ const DRAFT_KEY = "draft:new";
 /** The Course filter's value for a row with no course. Never `""`: a multiple choice's `""` row is
  * its "any" row, and choosing it clears the choice. Course ids are UUIDs, so this is never one. */
 const NO_COURSE = "no-course";
-const PHONE_SELECTION_HIDDEN_COLUMNS = ["price", "available"] as const;
 const PRODUCTS_COMPACT_WIDTH = 800;
 
 export type CategoryNameDraft =
@@ -179,7 +177,6 @@ export class ProductList extends LitElement {
 
   @property({ attribute: false }) view: ProductsView = "tree";
   @property({ attribute: false }) addressCategoryId: string | null = null;
-  @state() private phone = false;
   @property({ type: Boolean }) selecting = false;
   @property({ type: Boolean }) loading = false;
   /** Whether rows carry grips and can be dragged. On by default, so a mount that wants a tree
@@ -487,7 +484,7 @@ export class ProductList extends LitElement {
       this.#rowByKey = new Map(this.#rowList.map((row) => [row.key, row]));
     }
     // The Course filter offers the courses, and has none while there are none.
-    if (["view", "phone", "categories", "defaultColor", "courses"].some((key) => changed.has(key)))
+    if (["view", "categories", "defaultColor", "courses"].some((key) => changed.has(key)))
       this.#columnLocale = "";
     if (changed.has("courses")) {
       this.#courseOrder = new Map(this.courses.map((course, index) => [course.id, index]));
@@ -561,7 +558,7 @@ export class ProductList extends LitElement {
       this.nameColor === null && isCalendarColour(color) ? inherited.inheritedFrom : undefined;
     return html`<span part="folder-frame naming-frame"
       ><button
-        part="swatch-button"
+        part="swatch-button naming-swatch-button"
         type="button"
         tabindex="-1"
         data-test="name-box-color"
@@ -619,8 +616,6 @@ export class ProductList extends LitElement {
     const table = this.#table()!;
     this.#tableResize.observe(table);
     this.#tableNarrow.observe(table, { attributes: true, attributeFilter: ["narrow"] });
-    // Once the table has drawn its scrolling box, still before the next frame, and outside this
-    // list's own update, which setting `phone` inside would schedule again.
     void table.updateComplete.then(() => {
       if (this.isConnected) this.#fitWidth();
     });
@@ -647,7 +642,6 @@ export class ProductList extends LitElement {
     const table = this.#table()!;
     const width = table.clientWidth;
     if (width === 0) return;
-    this.phone = width <= PRODUCTS_PHONE_WIDTH;
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll");
     if (scroll)
       table.toggleAttribute("data-compact-products", scroll.clientWidth < PRODUCTS_COMPACT_WIDTH);
@@ -776,23 +770,36 @@ export class ProductList extends LitElement {
     );
   };
 
-  #contents(categoryId: string | null, filterMatches?: readonly ListRow[]) {
+  #categoryDisclosure(
+    categoryId: string | null,
+    filterMatches?: readonly ListRow[],
+  ): NonNullable<TablePhoneRow["disclosure"]> {
     if (filterMatches !== undefined) {
       const key = categoryId === null ? ROOT_KEY : `folder:${categoryId}`;
       const total = this.#productsByBranch(this.#rowList).get(key) ?? 0;
       const matching = this.#productsByBranch(filterMatches).get(key) ?? 0;
-      return fill(total === 1 ? "folders.matching_products_one" : "folders.matching_products", {
-        matching: String(matching),
-        total: String(total),
-      });
+      return {
+        label: fill(total === 1 ? "folders.matching_products_one" : "folders.matching_products", {
+          matching: String(matching),
+          total: String(total),
+        }),
+      };
     }
     const { categories = 0, products = 0, unavailable = 0 } = this.#counts.get(categoryId) ?? {};
     const parts = categories > 0 ? [countOf("folders.count", categories)] : [];
     if (products > 0 || categories === 0) parts.push(countOf("folders.product_count", products));
-    const totals = parts.join(", ");
-    return categoryId !== null && unavailable && !this.#table()?.isExpanded(`folder:${categoryId}`)
-      ? html`${totals}${unavailableCount(unavailable)}`
-      : totals;
+    return {
+      label: parts.join(", "),
+      detail:
+        categoryId !== null && !this.#table()?.isExpanded(`folder:${categoryId}`)
+          ? unavailableCount(unavailable)
+          : nothing,
+    };
+  }
+
+  #contents(categoryId: string | null, filterMatches?: readonly ListRow[]) {
+    const { label, detail } = this.#categoryDisclosure(categoryId, filterMatches);
+    return html`${label}${detail ?? nothing}`;
   }
 
   #modifierNames(product: Product): string {
@@ -849,30 +856,115 @@ export class ProductList extends LitElement {
     </span>`;
   }
 
-  readonly #phoneRow = (row: ListRow): TablePhoneRow => {
-    if (row.kind !== "product") return { title: nothing };
+  #media({ product, variant }: ProductRow) {
+    const item = variant ?? product;
+    const { color, inheritedFrom } =
+      product.color === null
+        ? this.#inheritedColor(product.primaryCategoryId)
+        : { color: product.color, inheritedFrom: undefined };
+    return productMedia({
+      key: item.id,
+      name: item.name,
+      image: item.image ?? product.image,
+      color,
+      inheritedFrom,
+      busy: false,
+      lazy: true,
+      open: () => this.#send("edit-product", { productId: item.id, field: "image" }),
+    });
+  }
+
+  readonly #phoneRow: PhoneRowSummary<ListRow> = (row, context) => {
+    if (row.kind !== "product") return this.#phoneCategory(row, context);
     const { product, variant } = row;
     const item = variant ?? product;
+    const tree = this.view === "tree";
     const variants = variant ? undefined : productVariantCounts(product);
     const availability = unavailableLabel(item.available, "danger");
     const details = [
-      variant ? "" : this.#categoryPath(row),
+      variant
+        ? nothing
+        : tree
+          ? context.searchRoot
+            ? this.#searchPath(row)
+            : nothing
+          : this.#categoryPath(row),
       ...(variant ? [] : productRowLabelItems(product)),
       variant && availability !== nothing
         ? html`<span part="phone-variant-status">${availability}</span>`
         : availability,
     ].filter((detail) => detail && detail !== nothing);
     return {
-      title: variant ? html`<span part="phone-variant-name">${variant.name}</span>` : item.name,
-      end: this.#priceCell(row),
+      title: variant
+        ? html`<span part="phone-variant-name">${variant.name}</span>`
+        : tree
+          ? html`<strong part=${context.ancestorOnly ? "context" : nothing}>${item.name}</strong>`
+          : item.name,
+      end: tree
+        ? html`${this.#priceCell(row)}<span part="phone-tree-media">${this.#media(row)}</span>`
+        : this.#priceCell(row),
       disclosure: variants?.label
-        ? { label: variants.label, detail: unavailableCount(variants.unavailable) }
+        ? {
+            label: variants.label,
+            detail: unavailableCount(variants.unavailable),
+            description: item.name,
+          }
         : undefined,
       detail: details.length
         ? html`${details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`)}`
         : nothing,
     };
   };
+
+  #phoneCategory(
+    row: Exclude<ListRow, ProductRow>,
+    { filterMatches, searchRoot }: Parameters<PhoneRowSummary<ListRow>>[1],
+  ): TablePhoneRow {
+    if (row.kind === "draft") {
+      const parentId = row.parentKey === ROOT_KEY ? null : row.parentKey.slice(7);
+      return { title: this.#phoneNameBox(parentId) };
+    }
+    const folder = row.kind === "folder" ? row.folder : undefined;
+    const name = folder?.name ?? t("folders.all_products");
+    const disclosure = {
+      ...this.#categoryDisclosure(folder?.id ?? null, filterMatches),
+      description: name,
+    };
+    const routing = folder ? this.#unroutedMark(folder.id) : nothing;
+    if (folder && this.#renaming(folder.id)) {
+      const after = html`<span part="name-after"
+        ><span part="count">${disclosure.label}${disclosure.detail ?? nothing}</span
+        >${routing}</span
+      >`;
+      return { title: this.#phoneNameBox(folder.parentId, after) };
+    }
+    return {
+      title: html`<strong>${name}</strong>${routing}`,
+      end: html`<span part="phone-tree-media"
+        >${
+          folder
+            ? this.#swatchButton(folder.id, name, this.#folderColor(folder), "folder-color", {
+                folderId: folder.id,
+              })
+            : this.#swatchButton(
+                ROOT_KEY,
+                name,
+                { color: this.defaultColor, inheritedFrom: undefined },
+                "root-color",
+                {},
+              )
+        }</span
+      >`,
+      detail: searchRoot ? this.#searchPath(row) : nothing,
+      disclosure,
+    };
+  }
+
+  #phoneNameBox(parentId: string | null, after?: ReturnType<typeof html>) {
+    return html`<span part="folder-cell naming"
+      >${this.#nameFrame(parentId)}${this.#nameBox()}${after ?? nothing}</span
+    >`;
+  }
 
   #categoryPath(row: ListRow): string {
     const id =
@@ -920,55 +1012,21 @@ export class ProductList extends LitElement {
             this.view === "list" ? "danger" : "neutral",
           );
           const name = html`<span part="name-and-status"
-            ><strong part="product-name">${product.name}</strong>${
-              this.phone ? nothing : label
-            }</span
+            ><strong part="product-name">${product.name}</strong>${label}</span
           >`;
-          const { color, inheritedFrom } =
-            product.color === null
-              ? this.#inheritedColor(product.primaryCategoryId)
-              : { color: product.color, inheritedFrom: undefined };
+          const media = html`<span part="products-media-slot">${this.#media(row)}</span>`;
           return variant
             ? html`<span part="variant-cell"
-                ><span part="products-media-slot"
-                  >${productMedia({
-                    key: variant.id,
-                    name: variant.name,
-                    image: variant.image ?? product.image,
-                    color,
-                    inheritedFrom,
-                    busy: false,
-                    lazy: true,
-                    open: () =>
-                      this.#send("edit-product", { productId: variant.id, field: "image" }),
-                  })}</span
-                ><span part="variant-name"
-                  ><span part="name-and-status">${variant.name}${this.phone ? nothing : label}</span
-                  >${this.phone ? label : nothing}</span
+                >${media}<span part="variant-name"
+                  ><span part="name-and-status">${variant.name}${label}</span></span
                 ></span
               >`
             : html`<span part=${ancestorOnly ? "product-cell context" : "product-cell"}>
-                <span part="products-media-slot"
-                  >${productMedia({
-                    key: product.id,
-                    name: product.name,
-                    image: product.image,
-                    color,
-                    inheritedFrom,
-                    busy: false,
-                    lazy: true,
-                    open: () =>
-                      this.#send("edit-product", { productId: product.id, field: "image" }),
-                  })}</span
-                ><span part="name-stack"
+                ${media}<span part="name-stack"
                   >${
                     searchRoot && this.view === "tree"
                       ? html`<span part="search-name-line">${name}${this.#searchPath(row)}</span>`
                       : name
-                  }${
-                    this.phone && label !== nothing
-                      ? html`<span part="phone-row-labels">${label}</span>`
-                      : nothing
                   }${productRowLabels(product)}</span
                 >
               </span>`;
@@ -1061,7 +1119,6 @@ export class ProductList extends LitElement {
         choosable: "shown",
         activatesRow: false,
         label: t("editor.available"),
-        hideHeadingLabel: this.phone,
         help: {
           text: t("help.products.availability"),
           label: fill("help.badge_label", { part: t("editor.available") }),
@@ -1139,7 +1196,7 @@ export class ProductList extends LitElement {
         pinned: "end",
         cell: (row) => {
           const { id, name } = row.variant ?? row.product;
-          const phone = this.view === "list" && this.#table()?.hasAttribute("phone-rows");
+          const phone = this.#table()?.hasAttribute("phone-rows");
           return html`<wt-row-actions
             align="end"
             exportparts="trigger: product-menu-trigger"
@@ -1216,6 +1273,19 @@ export class ProductList extends LitElement {
 
   #columnLocale = "";
   #courseOrder = new Map<string, number>();
+
+  #unroutedMark(id: string) {
+    return this.unroutedFolderIds.includes(id)
+      ? html`<span
+          part="unrouted-folder"
+          data-test="unrouted-folder"
+          role="img"
+          aria-label=${t("folders.no_active_station")}
+          title=${t("folders.no_active_station")}
+          >*</span
+        >`
+      : nothing;
+  }
 
   #courseName(courseId: string): string {
     const index = this.#courseOrder.get(courseId);
@@ -1294,18 +1364,7 @@ export class ProductList extends LitElement {
         if (column.key === "name") {
           const after = html`<span part="count" data-test=${`count-${folder.id}`}
               >${this.#contents(folder.id, filterMatches)}</span
-            >${
-              this.unroutedFolderIds.includes(folder.id)
-                ? html`<span
-                    part="unrouted-folder"
-                    data-test="unrouted-folder"
-                    role="img"
-                    aria-label=${t("folders.no_active_station")}
-                    title=${t("folders.no_active_station")}
-                    >*</span
-                  >`
-                : nothing
-            }`;
+            >${this.#unroutedMark(folder.id)}`;
           return html`<span part=${this.#renaming(folder.id) ? "folder-cell naming" : "folder-cell"}
             >${
               this.#renaming(folder.id)
@@ -1477,8 +1536,9 @@ export class ProductList extends LitElement {
     if (!name || !header || !scroll) return;
     const { top, bottom } = name.getBoundingClientRect();
     // Keep the first line readable even when the wrapped title is taller than the space left.
-    const above = top - header.getBoundingClientRect().bottom;
-    const below = bottom - scroll.getBoundingClientRect().bottom;
+    const port = scroll.getBoundingClientRect();
+    const above = top - Math.max(port.top, header.getBoundingClientRect().bottom);
+    const below = bottom - port.bottom;
     scroll.scrollTop += Math.min(above, Math.max(0, below));
   }
 
@@ -1555,7 +1615,6 @@ export class ProductList extends LitElement {
         wrap-to-fit
         ?data-availability-saving=${this.availabilityPending.size > 0}
         ?data-list=${this.view === "list"}
-        ?data-phone=${this.phone && this.view === "tree"}
         .filterCandidates=${this.#filterCandidates}
         .filterOpensBranch=${(row: ListRow) => row.kind === "root" || row.kind === "folder"}
         customiseColumnsLabel=${t("table.customise_columns")}
@@ -1597,7 +1656,9 @@ export class ProductList extends LitElement {
         .rowJoinsParent=${(row: ListRow) => row.kind === "product" && row.variant !== null}
         .rowKeepsChildOrder=${(row: ListRow) => row.kind === "product" && row.variant === null}
         .rowActivation=${(row: ListRow) =>
-          row.kind === "folder" && !this.#renaming(row.folder.id)
+          row.kind === "folder" &&
+          !this.#renaming(row.folder.id) &&
+          !this.#table()?.hasAttribute("phone-rows")
             ? "toggle"
             : row.kind === "product"
               ? "click"
@@ -1622,20 +1683,8 @@ export class ProductList extends LitElement {
           row.kind === "product" ? `${t("action.edit")}: ${(row.variant ?? row.product).name}` : ""}
         .rows=${this.#rowList}
         .rowCellParts=${() => "products-cell"}
-        .rowSpansUnpinnedColumns=${
-          this.phone && this.view === "tree"
-            ? (row: ListRow, columns: readonly DataTableColumn<ListRow>[]) =>
-                row.kind !== "product" &&
-                columns.every(({ key }) => key === "name" || key === "price" || key === "available")
-            : undefined
-        }
         .columns=${this.#columns()}
-        .phoneRow=${this.view === "list" ? this.#phoneRow : undefined}
-        .layoutHiddenColumns=${
-          this.phone && this.view === "tree" && this.selecting
-            ? PHONE_SELECTION_HIDDEN_COLUMNS
-            : undefined
-        }
+        .phoneRow=${this.#phoneRow}
         .rowKey=${(row: ListRow) => row.key}
         .rowParent=${(row: ListRow) => row.parentKey}
         @pointerdown=${this.#pointerDown}

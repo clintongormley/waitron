@@ -41,7 +41,7 @@ export const productRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  wt-data-table:not([data-phone])::part(name-and-status) {
+  wt-data-table::part(name-and-status) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -49,7 +49,7 @@ export const productRowStyles = css`
     /* Adds back the badge's negative block margin, so a wrapped badge sits a full gap below. */
     row-gap: calc(var(--wt-space-2) + var(--wt-space-1));
   }
-  wt-data-table:not([data-phone])::part(unavailable-label) {
+  wt-data-table::part(unavailable-label) {
     /* Cancels the badge's block padding so it does not make the name's line taller. */
     margin-block: calc(-1 * var(--wt-space-1));
   }
@@ -59,36 +59,6 @@ export const productRowStyles = css`
   }
   wt-data-table::part(unavailable-count) {
     color: var(--wt-color-danger);
-  }
-  wt-data-table[data-phone]::part(unavailable-total) {
-    display: inline-block;
-    max-inline-size: 100%;
-  }
-  wt-data-table[data-phone]::part(availability-switch) {
-    --wt-switch-track-offset: calc(var(--wt-tap-min) - var(--wt-space-6));
-  }
-  wt-data-table[data-phone]::part(column-actions)::before,
-  wt-data-table[data-phone]::part(products-cell)::before {
-    inset-inline-start: calc(var(--wt-space-2) - var(--wt-table-cell-padding-inline));
-  }
-  wt-data-table[data-phone]::part(column-actions),
-  wt-data-table[data-phone]::part(product-menu-trigger) {
-    /* Shift the centred icon by half the divider inset without shrinking the tap target. */
-    text-indent: calc(var(--wt-space-2) - var(--wt-table-cell-padding-inline));
-  }
-  wt-data-table[data-phone]::part(unavailable-label) {
-    --wt-lozenge-plain: true;
-    max-inline-size: 100%;
-  }
-  wt-data-table::part(phone-row-labels) {
-    /* This line can use the gap between Name and Price. */
-    margin-inline-end: calc(-2 * var(--wt-table-cell-padding-inline));
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--wt-space-2);
-    overflow: hidden;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
   }
   wt-data-table[phone-rows]::part(unavailable-label) {
     --wt-lozenge-plain: true;
@@ -111,6 +81,13 @@ export const productRowStyles = css`
     padding-block-start: 0;
     white-space: normal;
     font-variant-numeric: tabular-nums;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(price-amount) {
+    white-space: nowrap;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(phone-variant-name),
+  wt-data-table[phone-rows]:not([data-list])::part(phone-variant-status) {
+    padding-inline-start: var(--wt-space-3);
   }
   wt-data-table[phone-rows]::part(price-unit) {
     white-space: nowrap;
@@ -147,9 +124,6 @@ export const productRowStyles = css`
   }
   wt-data-table[narrow]::part(column-price) {
     inline-size: calc(var(--wt-tap-min) * 2 + var(--wt-space-1));
-  }
-  wt-data-table[narrow][data-phone]:not([data-list])::part(column-price) {
-    inline-size: calc(var(--wt-tap-min) * 2 - var(--wt-space-1));
   }
   wt-data-table[narrow][data-list]::part(column-price) {
     inline-size: calc(var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-1) / 2);

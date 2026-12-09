@@ -24,9 +24,6 @@ export const productListLayoutStyles = css`
     );
     padding-inline-start: var(--products-tree-inset);
   }
-  wt-data-table[data-phone]::part(toolbar-search) {
-    flex-basis: calc(var(--wt-tap-min) * 5);
-  }
   /* Cell templates are rendered in wt-data-table's shadow root, so ::part is the one boundary
      crossing used for their presentation. */
   wt-data-table::part(folder-frame) {
@@ -224,24 +221,24 @@ export const fullRowProductsMediaStyles = css`
   wt-data-table::part(row-checkbox) {
     margin-block: calc((var(--wt-tap-min) - var(--wt-space-4)) / 2);
   }
-  wt-data-table[narrow]::part(naming) {
+  wt-data-table:is([narrow], [phone-rows])::part(naming) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     inline-size: var(--name-room);
     align-items: start;
   }
-  wt-data-table[narrow]::part(name-after) {
+  wt-data-table:is([narrow], [phone-rows])::part(name-after) {
     display: block;
     grid-column: 2;
     grid-row: 1;
     overflow-wrap: anywhere;
   }
-  wt-data-table[narrow]::part(naming-frame) {
+  wt-data-table:is([narrow], [phone-rows])::part(naming-frame) {
     grid-column: 1;
     grid-row: 1 / span 2;
     align-self: center;
   }
-  wt-data-table[narrow]::part(name-box) {
+  wt-data-table:is([narrow], [phone-rows])::part(name-box) {
     grid-column: 2;
     grid-row: 2;
     position: relative;
@@ -298,6 +295,61 @@ export const fullRowProductsMediaStyles = css`
   wt-data-table[narrow]::part(count) {
     display: table;
     margin-inline-start: 0;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(tree-cell) {
+    padding-inline-start: calc(min(var(--tree-depth, 0), 4) * var(--wt-space-3));
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(tree-indent) {
+    display: none;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(phone-row-top) {
+    align-items: start;
+    gap: var(--wt-space-2);
+    padding-inline-end: 0;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(column-actions) {
+    padding-block-start: calc(var(--wt-space-1) / 2);
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(row-checkbox) {
+    margin-block-start: 0;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(phone-tree-media) {
+    display: flex;
+    margin-block: calc(-1 * var(--wt-space-3));
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(phone-row-end) {
+    display: flex;
+    flex: none;
+    align-items: start;
+    gap: var(--wt-space-2);
+    max-inline-size: none;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(phone-row-toggle) {
+    margin-block-start: calc(-1 * var(--wt-space-2));
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(price-layout) {
+    padding-block-start: 0;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(product-media),
+  wt-data-table[phone-rows]:not([data-list])::part(swatch-button) {
+    display: inline-flex;
+    position: static;
+    align-items: center;
+    block-size: var(--wt-tap-min);
+    padding-block-start: 0;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(naming-swatch-button) {
+    position: absolute;
+    block-size: auto;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(tree-heading) {
+    margin-inline-start: var(--wt-space-4);
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(folder-frame) {
+    margin-inline-end: 0;
+  }
+  wt-data-table[phone-rows]:not([data-list])::part(phone-row-detail) {
+    margin-block-start: calc(var(--wt-space-1) / 2);
   }
   wt-data-table[data-compact-products]::part(vat-note) {
     white-space: normal;

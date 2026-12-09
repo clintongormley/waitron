@@ -23,9 +23,8 @@ In **List**, search by product or variant name. To find dishes in a category and
 choose a **Category** in **Filters**. Under **Available**, choose **No** to find dishes or variants that are off sale. To remove a filter, choose **✕** on its tag below the toolbar.
 A dish with an unavailable variant can appear under **Yes** and **No**. In **List** on a phone,
 look under the product name for its category. Tap the variant count to open or close its variants.
-Open its **⋮** menu and choose **Mark available**
-or **Mark unavailable**. When the table has an **Available** column, use its switch. In **Tree**
-on a phone, choose **Cancel** in the selection bar to see prices and the switch.
+In either view on a phone, open the row’s **⋮** menu and choose **Mark available** or
+**Mark unavailable**. When the table has an **Available** column, use its switch.
 
 To change several products together, turn on **Select**, tick the products and choose
 **Mark available** or **Mark unavailable**. Where your region taxes takeaway food differently,
@@ -37,7 +36,8 @@ shows how many products the action applied to. In Tree, the heading checkbox tic
 To include a category shown because one of its products matches, tick the category itself.
 
 Switch to **Tree** to browse or organise categories. Categories stay in alphabetical order when
-you sort products, and matching categories open while you filter. To add directly in a category,
+you sort products, and matching categories open while you filter. On a phone, tap the count
+below a category or product to show or hide what’s inside. To add directly in a category,
 choose **Add product** in that category's ⋮ menu. The button beside the page heading starts a product
 without a category.
 
@@ -750,7 +750,7 @@ stay with the work.
 
 ## Mark a dish sold out during service {#sold-out}
 
-In the dashboard, open **Products** and turn off **Available** on the dish or size. In **List** on a phone,
+In the dashboard, open **Products** and turn off **Available** on the dish or size. On a phone,
 open its **⋮** menu and choose **Mark unavailable**. Its row shows **Unavailable** and the
 change takes effect on every menu that sells it. Turn the switch on or choose **Mark available**
 when it is ready again.

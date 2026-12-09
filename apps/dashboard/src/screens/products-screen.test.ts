@@ -343,7 +343,10 @@ async function editKitchenName(el: ProductsScreen): Promise<void> {
   await editor(el).updateComplete;
 }
 
-beforeEach(() => localStorage.setItem("waitron.products.view", "tree"));
+beforeEach(async () => {
+  if (innerWidth !== 1280 || innerHeight !== 844) await page.viewport(1280, 844);
+  localStorage.setItem("waitron.products.view", "tree");
+});
 afterEach(cleanupWidgets);
 afterEach(() => localStorage.clear());
 
@@ -558,7 +561,7 @@ describe("menu-screen", () => {
 
   it.each([
     { width: 390, tableHeight: 330, fits: true },
-    { width: 390, tableHeight: 210, fits: false },
+    { width: 390, tableHeight: 160, fits: false },
     { width: 1180, tableHeight: 280, fits: true },
   ])(
     "reveals a deep-linked category at $width px with a $tableHeight px table",
@@ -603,8 +606,11 @@ describe("menu-screen", () => {
         const name = root.querySelector('tr[data-row-key="folder:child"] strong');
         expect(name?.checkVisibility()).toBe(true);
         const bounds = name!.getBoundingClientRect();
-        const top = root.querySelector("thead th")!.getBoundingClientRect().bottom;
-        const bottom = root.querySelector(".scroll")!.getBoundingClientRect().bottom;
+        const { top: scrollTop, bottom } = root.querySelector(".scroll")!.getBoundingClientRect();
+        const top = Math.max(
+          scrollTop,
+          root.querySelector("thead th")!.getBoundingClientRect().bottom,
+        );
         expect(bounds.height <= bottom - top).toBe(fits);
         expect(bounds.top).toBeGreaterThanOrEqual(top - 1);
         if (fits) expect(bounds.bottom).toBeLessThanOrEqual(bottom + 1);
@@ -1622,11 +1628,7 @@ describe("menu-screen", () => {
       );
       if (resize) {
         await page.viewport(390, 844);
-        await vi.waitFor(() =>
-          expect(
-            table.shadowRoot!.querySelector('tr[data-row-key="folder:c1"] td[colspan]'),
-          ).not.toBeNull(),
-        );
+        await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
         expect(table.shadowRoot!.activeElement).toBe(
           table.shadowRoot!.querySelector('tr[data-row-key="folder:c1"] wt-row-actions'),
         );

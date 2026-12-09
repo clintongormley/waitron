@@ -25,9 +25,9 @@ sus subcategorías, elige una **Categoría** en **Filtros**. En **Disponible**, 
 variantes que no están a la venta. Para quitar un filtro, pulsa la **✕** de su etiqueta, debajo de la barra de herramientas. Un plato con una variante no disponible puede aparecer bajo
 **Sí** y **No**. En **Lista** en un teléfono, la categoría está debajo del nombre del producto.
 Pulsa el número de variantes para mostrarlas u ocultarlas.
-Abre su menú **⋮** y elige **Marcar como disponible** o **Marcar como no disponible**. Si la tabla
-tiene una columna **Disponible**, usa su interruptor. En **Árbol** en un teléfono, pulsa
-**Cancelar** en la barra de selección para ver los precios y el interruptor.
+En cualquiera de las dos vistas en un teléfono, abre el menú **⋮** de la fila y elige
+**Marcar como disponible** o **Marcar como no disponible**. Si la tabla tiene una columna
+**Disponible**, usa su interruptor.
 
 Para cambiar varios productos a la vez, activa **Seleccionar**, marca los productos y elige
 **Marcar como disponible** o **Marcar como no disponible**. Si tu región grava de otra forma la
@@ -41,7 +41,8 @@ cuántos productos se aplicó la acción. En Árbol, la casilla de la cabecera m
 coinciden. Si una categoría aparece porque coincide uno de sus productos, marca la categoría para incluirla.
 
 Cambia a **Árbol** para recorrer u organizar las categorías. Las categorías siguen en orden
-alfabético cuando ordenas los productos y se abren si tienen coincidencias al filtrar. Para añadir
+alfabético cuando ordenas los productos y se abren si tienen coincidencias al filtrar. En un teléfono,
+pulsa el recuento debajo de una categoría o producto para mostrar u ocultar su contenido. Para añadir
 un producto directamente en una categoría, elige **Añadir producto** en su menú ⋮. El botón junto al
 título de la página añade un producto sin categoría.
 
@@ -812,8 +813,8 @@ aviso aparte que debe confirmarse. Consulta cómo las
 
 ## Marca un plato como agotado durante el servicio {#sold-out}
 
-En el panel, abre **Productos** y desactiva **Disponible** en la fila del plato o del tamaño. En **Lista** en
-un teléfono, abre su menú **⋮** y elige **Marcar como no disponible**. Su fila muestra **No
+En el panel, abre **Productos** y desactiva **Disponible** en la fila del plato o del tamaño. En un teléfono,
+abre su menú **⋮** y elige **Marcar como no disponible**. Su fila muestra **No
 disponible** y el cambio afecta a todas las cartas que lo venden. Activa el interruptor o elige
 **Marcar como disponible** cuando vuelva a estar listo.
 

@@ -192,7 +192,8 @@ const products: Product[] = [
 afterEach(cleanupWidgets);
 // The table remembers its sort and filter choices in sessionStorage under waitron.products.table, so
 // a choice one test makes would otherwise be restored into the next one.
-beforeEach(() => {
+beforeEach(async () => {
+  if (innerWidth !== 1280 || innerHeight !== 844) await page.viewport(1280, 844);
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -674,7 +675,11 @@ describe.each(["light", "dark"] as const)("delete row actions a11y (%s)", (theme
             )!;
             expect(
               [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
-            ).toEqual([t("action.edit"), t("action.delete")]);
+            ).toEqual(
+              width === 390
+                ? [t("action.edit_dialog"), t("product.mark_available"), t("action.delete_dialog")]
+                : [t("action.edit"), t("action.delete")],
+            );
             const icon = menu.shadowRoot!.querySelector("wt-icon")!;
             await icon.updateComplete;
             expect(icon.shadowRoot!.querySelector("svg")).not.toBeNull();

@@ -23,7 +23,8 @@ import "./product-browser.js";
 import { ROOT_KEY } from "./product-list.js";
 registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
-beforeEach(() => {
+beforeEach(async () => {
+  if (innerWidth !== 1280 || innerHeight !== 844) await page.viewport(1280, 844);
   sessionStorage.clear();
   localStorage.clear();
   localStorage.setItem("waitron.products.view", "tree");
@@ -121,11 +122,12 @@ export async function rowKeys(el: ProductBrowser) {
     .map((row) => row.dataset.rowKey)
     .filter((key) => key !== ROOT_KEY);
 }
-/** Opens or closes a category the way a click on its row does. */
 export async function toggleCategory(el: ProductBrowser, id: string) {
   const table = await tableOf(el);
   table
-    .shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="folder:${id}"] .row-activate`)!
+    .shadowRoot!.querySelector<HTMLElement>(
+      `tr[data-row-key="folder:${id}"] :is(.row-activate, [part="phone-row-toggle"])`,
+    )!
     .click();
   await table.updateComplete;
 }
@@ -541,6 +543,7 @@ it("a dragged product stays in place until the drop opens Move", async () => {
   expect(bar.part.contains("drop-target")).toBe(false);
 });
 it("a real pointer drop previews a product's station change before moving it", async () => {
+  await page.viewport(390, 844);
   const el = await mountBrowser();
   let resolvePreview!: (
     preview: Awaited<ReturnType<DashboardApi["previewProductItemsRouting"]>>,
@@ -550,10 +553,10 @@ it("a real pointer drop previews a product's station change before moving it", a
   );
   await press(el, "select");
   const table = await tableOf(el);
-  await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
+  await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
   await userEvent.dragAndDrop(
     table.shadowRoot!.querySelector('tr[data-row-key="bread"] .drag-grip')!,
-    await nameCell(el, "folder:f"),
+    table.shadowRoot!.querySelector('tr[data-row-key="folder:f"] [part="phone-row-title"]')!,
   );
   await el.updateComplete;
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
@@ -1292,10 +1295,7 @@ it.each([
       const probe = new ResizeObserver(([entry]) => {
         if (entry!.contentRect.width === 0) return;
         probe.disconnect();
-        resolve([
-          table.hasAttribute("narrow"),
-          table.hasAttribute(view === "list" ? "phone-rows" : "data-phone"),
-        ]);
+        resolve([table.hasAttribute("narrow"), table.hasAttribute("phone-rows")]);
       });
       probe.observe(table.shadowRoot!.querySelector(".scroll")!);
     });
@@ -2256,20 +2256,16 @@ it.each(["en-GB", "es-ES"])(
       el.requestUpdate();
       await el.updateComplete;
       const table = await tableOf(el);
-      await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+      await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
       await vi.waitFor(() => {
         const search = el
           .shadowRoot!.querySelector('[name="menu-search"]')!
           .getBoundingClientRect();
-        const chooser = table
-          .shadowRoot!.querySelector(".columns-trigger")!
-          .getBoundingClientRect();
         const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
         expect(search.left).toBeGreaterThanOrEqual(selectButton(el).getBoundingClientRect().right);
         expect(search.width).toBeGreaterThanOrEqual(120);
-        expect(search.right).toBeLessThan(chooser.left);
-        expect(chooser.right).toBeCloseTo(toolbar.right, 0);
-        expect(search.width + chooser.width + 12).toBeCloseTo(toolbar.right - search.left, 0);
+        expect(table.shadowRoot!.querySelector(".columns-trigger")).toBeNull();
+        expect(search.right).toBeCloseTo(toolbar.right, 0);
       });
     } finally {
       await page.viewport(1280, 720);
@@ -5194,7 +5190,7 @@ it.each([
   [600, "es-ES"],
   [640, "es-ES"],
 ])(
-  "in a wide window, a list %ipx wide puts Filters and Select before the search and Customise line (%s)",
+  "in a wide window, a list %ipx wide fits Filters and Select before Search (%s)",
   async (listWidth, locale) => {
     const { page } = await import("vitest/browser");
     const width = window.innerWidth,
@@ -5205,7 +5201,7 @@ it.each([
       const el = await mountBrowser();
       el.style.width = `${listWidth}px`;
       const table = await tableOf(el);
-      await vi.waitFor(() => expect(table.hasAttribute("stacked-search")).toBe(true));
+      await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
       const line = [
         table.shadowRoot!.querySelector(".filters-trigger")!,
         el.shadowRoot!.querySelector('[data-test="select"]')!,
@@ -5215,14 +5211,13 @@ it.each([
         expect(line[index]!.top, `item ${index}`).toBeLessThan(line[0]!.bottom);
       }
       const search = el.shadowRoot!.querySelector('[name="menu-search"]')!.getBoundingClientRect();
-      expect(search.top).toBeGreaterThanOrEqual(Math.max(...line.map((box) => box.bottom)));
+      const select = line[1]!;
+      expect(search.left >= select.right || search.top >= select.bottom).toBe(true);
       const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
-      const chooser = table.shadowRoot!.querySelector(".columns-trigger")!.getBoundingClientRect();
-      expect(search.right).toBeLessThan(chooser.left);
-      expect(chooser.top).toBeLessThan(search.bottom);
-      expect(chooser.right).toBeCloseTo(toolbar.right, 0);
-      expect(toolbar.bottom).toBeCloseTo(Math.max(search.bottom, chooser.bottom), 0);
-      expect(search.left).toBeCloseTo(toolbar.left, 0);
+      expect(table.shadowRoot!.querySelector(".columns-trigger")).toBeNull();
+      expect(search.width).toBeGreaterThanOrEqual(120);
+      expect(search.left).toBeGreaterThanOrEqual(toolbar.left);
+      expect(search.right).toBeLessThanOrEqual(toolbar.right);
     } finally {
       await page.viewport(width, height);
       setLocale("en-GB");
@@ -5256,7 +5251,7 @@ it("A462 Customise follows Filters, Select and search on one line in a Spanish l
   }
 });
 
-it("at phone width fits Select controls beneath the final search and Customise line", async () => {
+it("at phone width fits Select controls between Search and the rows", async () => {
   const { page } = await import("vitest/browser");
   const width = window.innerWidth,
     height = window.innerHeight;
@@ -5279,19 +5274,19 @@ it("at phone width fits Select controls beneath the final search and Customise l
     expect(done.right).toBeLessThan(bar.getBoundingClientRect().right);
     expect(move.top).toBeGreaterThanOrEqual(done.bottom);
     const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
-    const header = table.shadowRoot!.querySelector("thead")!.getBoundingClientRect();
+    const firstRow = table
+      .shadowRoot!.querySelector("tbody tr[data-row-key]")!
+      .getBoundingClientRect();
     for (const control of controls) {
       const box = control.getBoundingClientRect();
       expect(box.top).toBeGreaterThanOrEqual(toolbar.bottom);
-      expect(box.bottom).toBeLessThanOrEqual(header.top);
+      expect(box.bottom).toBeLessThanOrEqual(firstRow.top);
       expect(box.left).toBeGreaterThanOrEqual(table.getBoundingClientRect().left);
       expect(box.right).toBeLessThanOrEqual(table.getBoundingClientRect().right);
     }
-    const chooser = table.shadowRoot!.querySelector(".columns-trigger")!.getBoundingClientRect();
+    expect(table.shadowRoot!.querySelector(".columns-trigger")).toBeNull();
     const search = el.shadowRoot!.querySelector('[name="menu-search"]')!.getBoundingClientRect();
-    expect(search.right).toBeLessThan(chooser.left);
-    expect(chooser.top).toBeLessThan(search.bottom);
-    expect(chooser.right).toBeCloseTo(toolbar.right, 0);
+    expect(search.right).toBeCloseTo(toolbar.right, 0);
   } finally {
     await page.viewport(width, height);
   }
@@ -5615,13 +5610,14 @@ it.each(
   const customise = table.shadowRoot!.querySelector<HTMLElement>(".columns-trigger")!;
   const controls =
     width <= 440
-      ? [selectedView, filters, selectButton(el), searchInput, customise]
+      ? [selectedView, filters, selectButton(el), searchInput]
       : [filters, selectButton(el), searchInput, selectedView, customise];
   if (width <= 440) {
     const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
     const viewBox = switcher.getBoundingClientRect();
     expect(viewBox.bottom).toBeLessThan(toolbar.top);
-    const tools = [filters, selectButton(el), search, customise].map((control) =>
+    expect(customise).toBeNull();
+    const tools = [filters, selectButton(el), search].map((control) =>
       control.getBoundingClientRect(),
     );
     for (let index = 1; index < tools.length; index++) {
