@@ -37,6 +37,7 @@ import { runBodyIds, type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { requestCfg } from "./request-config.js";
 import { discardDraft } from "./order-drafts.js";
+import { resolveLoginLocale } from "./login-locale.js";
 import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -125,6 +126,15 @@ function requireApproverPermission(
   return value;
 }
 
+/** The request's `Accept-Language` matched to an installed language, else the venue's: what names a
+ * reason for an operator with no saved language, so the list and the record agree. */
+export function requestLocale(
+  c: { req: { header(name: string): string | undefined } },
+  deps: { venueLocale: string },
+): string {
+  return resolveLoginLocale(c.req.header("Accept-Language"), deps.venueLocale);
+}
+
 /**
  * The approver whose PIN the transaction will check: the plan, read now, needs an approver, or
  * judged a dish's floor without the write the transaction makes to judge it. A plan that cannot be
@@ -134,14 +144,14 @@ export async function approverToCheck(
   db: Database,
   ask: AdjustmentAsk,
   approver: { personId: string; pin: string } | undefined,
-  venueLocale: string,
+  fallbackLocale: string,
 ): Promise<{ personId: string; pin: string } | undefined> {
   if (approver === undefined) return undefined;
   let plan;
   try {
     // Outside a transaction it may write nothing, even to undo it. A different answer here only
     // moves where the PIN's key is derived: the transaction plans again and decides.
-    plan = await planAdjustment(db, null, ask, venueLocale);
+    plan = await planAdjustment(db, null, ask, fallbackLocale);
   } catch {
     return undefined;
   }
@@ -226,7 +236,7 @@ export function mountAdjustmentsApi(
         body.approver as { personId?: unknown; pin?: unknown } | undefined,
       );
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      const toCheck = await approverToCheck(deps.db, ask, parsedApprover, deps.venueLocale);
+      const toCheck = await approverToCheck(deps.db, ask, parsedApprover, requestLocale(c, deps));
       const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) => {
         const approver = withCheckUnder(parsedApprover, checked, attempts);
         const saleCfg = sendingCfg(cfg, c, session.device);
@@ -256,7 +266,7 @@ export function mountAdjustmentsApi(
                 submissionId,
                 ...(approver === undefined ? {} : { approver }),
               },
-              deps.venueLocale,
+              requestLocale(c, deps),
               deps.attendance === undefined
                 ? undefined
                 : { recorder: deps.attendance, clock: deps.clock },
@@ -286,13 +296,13 @@ export function mountAdjustmentsApi(
       const ask = parseAsk(id, personId, asObject(await readRawJsonBody<unknown>(c)));
       const preview = await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ orderId: id }]);
-        return previewAdjustment(tx, deps.cfg, ask, deps.venueLocale);
+        return previewAdjustment(tx, deps.cfg, ask, requestLocale(c, deps));
       });
       return c.json(preview);
     }),
   );
 
-  // Every reason, named in the operator's language.
+  // Every reason, named in the operator's language, else the browser's, else the venue's.
   app.get("/api/adjustment-reasons", (c) =>
     run(c, log, async () => {
       const { personId } = await requireSession(deps, c);
@@ -310,7 +320,7 @@ export function mountAdjustmentsApi(
         );
         return listed.map((reason) => ({
           id: reason.id,
-          name: reasonNameIn(reason, person?.locale ?? null, deps.venueLocale),
+          name: reasonNameIn(reason, person?.locale ?? null, requestLocale(c, deps)),
           kind: reason.kind,
           actions: reason.actions,
           noteRequired: reason.noteRequired,

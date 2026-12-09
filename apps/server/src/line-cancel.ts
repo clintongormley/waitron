@@ -127,9 +127,10 @@ export async function cancelItem(
   operatorId: string,
   attendance?: OrderAttendance,
   policy: {
-    venueLocale: string;
+    /** Names the reason for an operator with no language of their own. */
+    fallbackLocale: string;
     completeAdjustment?: (billId: string) => Promise<TillSaleResult | null | void>;
-  } = { venueLocale: cfg.locale },
+  } = { fallbackLocale: cfg.locale },
 ): Promise<CancelItemAnswer> {
   await requireEconomicWrite(tx, cfg, ask.admission);
   if (ask.outcome !== "remove_charge" && ask.outcome !== "keep_charge") throw invalid("outcome");
@@ -402,7 +403,7 @@ export async function cancelItem(
             preparationStarted: ask.preparationStarted,
             recordedPreparationStarted: true,
           },
-          policy.venueLocale,
+          policy.fallbackLocale,
           attendance,
         );
         invoice = await policy.completeAdjustment?.(bill!.id);
@@ -509,7 +510,7 @@ export async function cancelItem(
                 ? null
                 : {
                     id: reason.id,
-                    name: reasonNameIn(reason, actor.locale, policy.venueLocale),
+                    name: reasonNameIn(reason, actor.locale, policy.fallbackLocale),
                     policy: policySnapshotOf(reason, { maxBillComp: null }),
                   },
             action: "cancel",

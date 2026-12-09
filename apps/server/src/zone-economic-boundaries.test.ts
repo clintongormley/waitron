@@ -669,7 +669,7 @@ it.each([
         venue.adminId,
         undefined,
         {
-          venueLocale: venue.cfg.locale,
+          fallbackLocale: venue.cfg.locale,
           completeAdjustment: (billId) =>
             issueIfFullyPaid(tx, deps, venue.cfg, billId, venue.adminId),
         },

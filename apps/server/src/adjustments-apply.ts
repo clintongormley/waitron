@@ -243,15 +243,15 @@ function voidTargetOf(line: Row): VoidTarget {
 }
 
 /**
- * The reason's name in the operator's language, else in the venue's display language (what the
- * till screen shows an operator with no language of their own), else the reason's own name.
+ * The reason's name in the operator's language, else in `fallbackLocale` (the request's language,
+ * else the venue's), else the reason's own name.
  */
 export function reasonNameIn(
   reason: AdjustmentReason,
   operatorLocale: string | null,
-  venueLocale: string,
+  fallbackLocale: string,
 ): string {
-  const language = (operatorLocale ?? venueLocale).split("-")[0]!.toLowerCase();
+  const language = (operatorLocale ?? fallbackLocale).split("-")[0]!.toLowerCase();
   const name = reason.names[language];
   return name === undefined ? reason.name : name;
 }
@@ -341,7 +341,7 @@ export async function planAdjustment(
   tx: Transaction,
   cfg: TradingContext | null,
   ask: AdjustmentAsk,
-  venueLocale: string,
+  fallbackLocale: string,
   giving?: Giving,
 ): Promise<Plan> {
   const { orderId } = ask;
@@ -546,7 +546,7 @@ export async function planAdjustment(
     .from(persons)
     .where(eq(persons.id, ask.operatorId));
   if (actor === undefined) throw new AppError("person.not_found", { personId: ask.operatorId });
-  const reasonName = reasonNameIn(reason, actor.locale, venueLocale);
+  const reasonName = reasonNameIn(reason, actor.locale, fallbackLocale);
   const maxBillComp =
     ask.action === "cancel" ? null : (await readAdjustmentSettings(tx)).maxBillComp;
   const written = writes ?? changes;
@@ -653,9 +653,9 @@ export async function previewAdjustment(
   tx: Transaction,
   cfg: TradingContext,
   ask: AdjustmentAsk,
-  venueLocale: string,
+  fallbackLocale: string,
 ): Promise<AdjustmentPreview> {
-  const plan = await planAdjustment(tx, cfg, ask, venueLocale);
+  const plan = await planAdjustment(tx, cfg, ask, fallbackLocale);
   const regrouped =
     ask.action === "cancel"
       ? await regroupDropOfRemoval(
@@ -786,14 +786,14 @@ export async function approvedBy(
  * telling the kitchen about a dish it had, or about the dish a cancelled extra came off; a comp or
  * discount is held on the bill ({@link giveHeldDiscount}) and does not tell the kitchen. It moves
  * the bill's revision on, and its party's when it has one; a cancel records one adjustment. The PIN
- * never enters the recorded command. `venueLocale` is the venue's display language, which names the
- * reason for an operator with no language of their own.
+ * never enters the recorded command. `fallbackLocale` names the reason for an operator with no
+ * language of their own: the request's language, else the venue's.
  */
 export async function applyAdjustment(
   tx: Transaction,
   cfg: TradingContext,
   args: AdjustmentArgs & { admission: TradingAdmission },
-  venueLocale: string,
+  fallbackLocale: string,
   attendance?: OrderAttendance,
   complete?: () => Promise<TillSaleResult | null>,
 ): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
@@ -810,7 +810,7 @@ export async function applyAdjustment(
     async () => {
       const before = args.action === "cancel" ? null : await totalBeforeEdit(tx, cfg, args.orderId);
       const at = attendance?.clock.now().instant;
-      const plan = await planAdjustment(tx, cfg, args, venueLocale, { before, at });
+      const plan = await planAdjustment(tx, cfg, args, fallbackLocale, { before, at });
       const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       // A comp or discount is always held: the plan refuses one naming no line of the bill.
       if (args.action !== "cancel") {
