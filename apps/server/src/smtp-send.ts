@@ -21,8 +21,8 @@ type SmtpSendOptions = { timeoutMs?: number; ca?: string } & (
 );
 
 // Enhanced status codes from RFC 3463 and RFC 7505 that name the recipient's address: X.1.1, X.1.2,
-// X.1.3, X.1.6 and X.1.10. Without one, only a 550 or 553 whose text names an unknown recipient is
-// read as an address refusal; a relay, rcpthosts or sender mention never is.
+// X.1.3, X.1.6 and X.1.10. Without one, only a 550 or 553 whose text says the recipient is unknown
+// or invalid is read as an address refusal; a relay, rcpthosts or sender mention never is.
 const RECIPIENT_ADDRESS_CODES = new Set(["1.1", "1.2", "1.3", "1.6", "1.10"]);
 const RECIPIENT_WORDING =
   /no such (user|mailbox|recipient)|(user|recipient|mailbox) (unknown|not found|does not exist)|unknown (user|recipient|mailbox)|bad recipient|invalid recipient/i;

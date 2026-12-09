@@ -188,7 +188,8 @@ When **Send by email** is offered, you can send a receipt or full invoice as a P
 email address and press **Send** at the bottom of the window. Printing and email are separate actions. If the till says
 **It may already have been delivered**, ask the customer or look at the printer before sending
 it again. If sending fails, or the customer does not have it, use **Send the email
-again** to retry the same address, or choose another address.
+again** to retry the same address, or choose another address. It is not offered once the mail server
+has refused the address or the venue has used its Waitron Cloud email allowance.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
@@ -353,7 +354,8 @@ For an older full invoice with no bill, or a corrective invoice, open it in **Fi
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
 A corrective invoice, or a full invoice made from a receipt, can also go by email from there: choose
-**Send by email**, or **Send the email again** after a failed one. A corrective invoice that has not
+**Send by email**, or **Send the email again** after a failed one, unless the mail server refused the
+address or the venue has used its Waitron Cloud email allowance. A corrective invoice that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
