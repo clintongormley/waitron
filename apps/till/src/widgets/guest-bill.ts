@@ -147,8 +147,8 @@ export class TillGuestBill extends LitElement {
       }
       /* From 620 px wide, a label too long for its half keeps one line and takes its width, the
          other button the rest; where the two cannot share the row, the main button, last, goes on
-         top. Narrower, each label wraps in its half: there the English labels stacked, and the
-         taller foot covered keys. */
+         top. Narrower, each label wraps in its half so the two never stack: a stacked foot is
+         taller and covers keys. */
       @media ${unsafeCSS(LANDSCAPE_PHONE)} and (min-width: 620px) {
         wt-foot-button-bar {
           --wt-foot-actions-wrap: wrap-reverse;

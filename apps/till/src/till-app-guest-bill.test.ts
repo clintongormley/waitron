@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { guestBillLabelsFor } from "@waitron/country-packs";
+import { COUNTRY_PACKS, guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
 import {
   answerOwnReceipt,
@@ -926,85 +926,91 @@ describe("the guest's tip, charged once with the card", () => {
     expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "6.80" });
   });
 
-  it("on a 1024×768 till, draws the tip steps' headings at 22 px in Pay's docked pane, with every tile and key above the foot in every guest language", async () => {
-    await pageAt(1024, 768);
-    onTestFinished(resetPage);
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
-    const languages = ["es-ES", "ca-ES", "en-GB", "gl-ES", "eu-ES"];
-    const api = stubApi({
-      ...withReader,
-      getTill: vi.fn().mockResolvedValue({
-        ...(await withReader.getTill()),
-        receiptLanguages: languages,
-      }),
-      previewBillPayment: previewBillPayment(),
-      putLocale: vi.fn().mockResolvedValue(undefined),
-    });
-    const { el, host } = await mountWidget<TillApp>("till-app", { api });
-    host.style.blockSize = "100%";
-    host.style.setProperty("--wt-font-family", PHONE_FONT);
-    await openPay(el);
-    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
-    const guest = guestBill(el)!;
-    const shadow = guest.shadowRoot!;
-    const settle = async () => {
-      await flush(el);
-      await guest.updateComplete;
-      await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
-    };
-    const tap = async (selector: string) => {
-      await guest.updateComplete;
-      shadow.querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-      await settle();
-    };
-    const pickLanguage = async (code: string) => {
-      const chip = shadow.querySelector<HTMLElement>(
-        'wt-row-actions[data-sheet="guest-language"]',
-      )!;
-      await userEvent.click(chip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-      await vi.waitFor(() =>
-        expect(chip.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-      );
-      await userEvent.click(chip.querySelector<HTMLElement>(`[data-choice="${code}"]`)!);
-      await settle();
-      expect(shadow.querySelector("[data-guest-part]")!.getAttribute("lang")).toBe(code);
-    };
-    const footTop = () => shadow.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
-    const headingSize = () => getComputedStyle(shadow.querySelector("h2")!).fontSize;
-    await settle();
-    expect(guest.getBoundingClientRect()).toMatchObject({ height: 768 });
-    expect(guest.getBoundingClientRect().width).toBeLessThan(430);
-
-    await tap("[data-guest-leave-tip]");
-    for (const language of languages) {
-      await pickLanguage(language);
-      expect(headingSize()).toBe("22px");
-      for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
-        expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
-    }
-    await tap("[data-guest-custom]");
-    const keys = () => [
-      ...shadow.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
-    ];
-    for (const typed of ["", "5"]) {
-      if (typed) {
-        keys()
-          .find((key) => key.getAttribute("data-key") === typed)!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  it.each([
+    [768, "22px"],
+    [820, "26px"],
+  ])(
+    "on a 1024×%i till, draws the tip steps' headings at %s in Pay's docked pane, with every tile and key above the foot in every guest language",
+    async (height, size) => {
+      await pageAt(1024, height);
+      onTestFinished(resetPage);
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const languages = [
+        ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
+      ];
+      const { el } = await mountApp({
+        ...withReader,
+        getTill: vi.fn().mockResolvedValue({
+          ...(await withReader.getTill()),
+          receiptLanguages: languages,
+        }),
+        previewBillPayment: previewBillPayment(),
+      });
+      el.parentElement!.style.blockSize = "100%";
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await openPay(el);
+      await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+      const guest = guestBill(el)!;
+      const shadow = guest.shadowRoot!;
+      const settle = async () => {
+        await flush(el);
+        await guest.updateComplete;
+        await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
+      };
+      const tap = async (selector: string) => {
+        await guest.updateComplete;
+        shadow.querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
         await settle();
-      }
+      };
+      const pickLanguage = async (code: string) => {
+        const chip = shadow.querySelector<HTMLElement>(
+          'wt-row-actions[data-sheet="guest-language"]',
+        )!;
+        await userEvent.click(chip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+        await vi.waitFor(() =>
+          expect(chip.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+        );
+        await userEvent.click(chip.querySelector<HTMLElement>(`[data-choice="${code}"]`)!);
+        await settle();
+        expect(shadow.querySelector("[data-guest-part]")!.getAttribute("lang")).toBe(code);
+      };
+      const footTop = () => shadow.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
+      const headingSize = () => getComputedStyle(shadow.querySelector("h2")!).fontSize;
+      await settle();
+      expect(guest.getBoundingClientRect()).toMatchObject({ height });
+      expect(guest.getBoundingClientRect().width).toBeLessThan(430);
+
+      await tap("[data-guest-leave-tip]");
       for (const language of languages) {
         await pickLanguage(language);
-        expect(headingSize()).toBe("22px");
-        expect(shadow.querySelector("wt-price-input")!.error).toBe(
-          typed ? guestBillLabelsFor(language).customShort : "",
-        );
-        for (const key of keys())
-          expect(key.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+        expect(headingSize()).toBe(size);
+        for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
+          expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
       }
-    }
-  });
+      await tap("[data-guest-custom]");
+      const keys = () => [
+        ...shadow.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+      ];
+      for (const typed of ["", "5"]) {
+        if (typed) {
+          keys()
+            .find((key) => key.getAttribute("data-key") === typed)!
+            .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+          await settle();
+        }
+        for (const language of languages) {
+          await pickLanguage(language);
+          expect(headingSize()).toBe(size);
+          expect(shadow.querySelector("wt-price-input")!.error).toBe(
+            typed ? guestBillLabelsFor(language).customShort : "",
+          );
+          for (const key of keys())
+            expect(key.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+        }
+      }
+    },
+  );
 
   describe("the browser's Back from the guest's tip", () => {
     async function phonePay(phone = true) {

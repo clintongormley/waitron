@@ -23,9 +23,8 @@ import {
 } from "./till-amount-entry.js";
 
 export const guestTipStyles = css`
-  /* Only on a screen 820 px tall or more. With the phone test font at 360 px wide, the 26 px
-     heading put Basque's last keys 2 px under the foot at 800 px tall and 3 px clear at 808, and
-     English's 3 px under Pay's 419 px docked pane at 1024×768. */
+  /* Only where the screen is tall enough for the bigger heading to leave every key above the
+     foot in every guest language. */
   @media (min-height: 820px) {
     h2.tip-heading {
       font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
