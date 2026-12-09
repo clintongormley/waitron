@@ -1964,7 +1964,8 @@ describe("provider-confirmed partial-refund release", () => {
       attestedBy: v.managerId,
     });
     expect(
-      (await withTransaction(suite.db, (tx) => readBillBalance(tx, orderId))).outstanding,
+      (await withTransaction(suite.db, (tx) => readBillBalance(tx, orderId, { now: new Date() })))
+        .outstanding,
     ).toBe("0.40");
     expect(await orderOf(orderId)).toEqual({ status: "open" });
     expect(await post(v, retainPath(payment.id), allocation).then((r) => r.status)).toBe(200);

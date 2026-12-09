@@ -315,7 +315,7 @@ describe.each(DESTINATIONS)("a Counter order whose dishes make a set menu, seate
     await cancelExtraSeaBass(id);
 
     await expectSeatingToPreserveBill(id, await tableFor(to), "14.00");
-    expect(await getBillBalance(specDeps(spec), id)).toMatchObject({
+    expect(await getBillBalance(specDeps(spec), id, { now: new Date() })).toMatchObject({
       total: "14.00",
       received: "20.00",
       overpaid: "6.00",
@@ -374,7 +374,9 @@ describe.each(DESTINATIONS)("a Counter order whose dishes make a set menu, seate
 
     expect(await advanceRows()).toEqual(advances);
     expect(filedTotalsOf(venue.db, id)).toEqual(["10.00"]);
-    expect(await getBillBalance(specDeps(spec), id)).toMatchObject({ outstanding: "4.00" });
+    expect(await getBillBalance(specDeps(spec), id, { now: new Date() })).toMatchObject({
+      outstanding: "4.00",
+    });
   });
 
   it.each(["card payment", "card refund"])(
@@ -619,7 +621,9 @@ describe("POST /api/bills/:id/move seating a Counter order", () => {
 
     const first = await move(id, body);
     expect(first).toEqual({ status: 200, json: { partyId: expect.any(String), billId: id } });
-    expect(await getBillBalance(specDeps(spec), id)).toMatchObject({ overpaid: "6.00" });
+    expect(await getBillBalance(specDeps(spec), id, { now: new Date() })).toMatchObject({
+      overpaid: "6.00",
+    });
     await keepAsTip(id, "6.00");
     const again = await move(id, body);
 
@@ -659,7 +663,9 @@ describe("POST /api/bills/:id/move seating a Counter order", () => {
 
     expect(moved).toEqual({ status: 200, json: { partyId: expect.any(String), billId: id } });
     expect(await totalOf(id)).toBe("14.00");
-    expect(await getBillBalance(specDeps(spec), id)).toMatchObject({ overpaid: "3.00" });
+    expect(await getBillBalance(specDeps(spec), id, { now: new Date() })).toMatchObject({
+      overpaid: "3.00",
+    });
     expect(await paymentsOf(venue, id)).toEqual(paid);
     expect(await invoicedOf(id)).toEqual(receipts);
   });

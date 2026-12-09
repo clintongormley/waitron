@@ -305,7 +305,9 @@ describe("money and cards around an advance", () => {
         },
       },
     });
-    expect(await inTx(venue, (tx) => readBillBalance(tx, bill.billId))).toMatchObject({
+    expect(
+      await inTx(venue, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })),
+    ).toMatchObject({
       status: "open",
       total: "21.00",
       received: "20.00",
@@ -475,7 +477,7 @@ describe("money and cards around an advance", () => {
       inTx(venue, async (tx) => ({
         bill: await tx.select().from(refunds),
         tender: await tx.select().from(refunds).where(eq(refunds.saleId, advanceId)),
-        balance: await readBillBalance(tx, bill.billId),
+        balance: await readBillBalance(tx, bill.billId, { now: new Date() }),
       }));
     const before = await refundsOf();
     const billRefund = (paymentId: string, amount: string) =>

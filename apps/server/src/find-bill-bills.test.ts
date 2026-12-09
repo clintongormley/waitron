@@ -415,7 +415,9 @@ describe("Find Bills SQL paging", () => {
         null,
       ),
     );
-    const balance = await inTx(venue, (tx) => readBillBalance(tx, party.tabId));
+    const balance = await inTx(venue, (tx) =>
+      readBillBalance(tx, party.tabId, { now: new Date() }),
+    );
     expect(balance).toMatchObject({
       status: "placed",
       total: "120.00",
@@ -445,7 +447,7 @@ describe("Find Bills SQL paging", () => {
     );
     await contribute(id, "20.00", "0.00", { ownReceipt: true });
     await contribute(id, "40.00");
-    const balance = await inTx(venue, (tx) => readBillBalance(tx, id));
+    const balance = await inTx(venue, (tx) => readBillBalance(tx, id, { now: new Date() }));
     expect(balance).toMatchObject({ status: "settled", total: "60.00", received: "60.00" });
 
     expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
@@ -506,7 +508,7 @@ describe("Find Bills SQL paging", () => {
     ).toEqual([{ state: "filed" }]);
 
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
-    const balance = await inTx(venue, (tx) => readBillBalance(tx, id));
+    const balance = await inTx(venue, (tx) => readBillBalance(tx, id, { now: new Date() }));
     expect([row.paid, balance.received]).toEqual(["5.00", "5.00"]);
     expect(row).toMatchObject({
       total: "10.00",
@@ -659,7 +661,7 @@ describe("Find Bills SQL paging", () => {
     const row = (await list()).rows[0]!;
     expect(row).toMatchObject({ paid: "6.00", stillOwed: "12.00", state: "part-paid" });
     await inTx(venue, async (tx) => {
-      const balance = await readBillBalance(tx, id);
+      const balance = await readBillBalance(tx, id, { now: new Date() });
       const payments = await readPaymentsByBill(tx, [id]);
       expect(row.paid).toBe(balance.received);
       expect(row.stillOwed).toBe(outstandingOf(balance.total, payments.received.get(id)));
@@ -1006,7 +1008,7 @@ describe("Find Bills SQL paging", () => {
     });
     await inTx(venue, async (tx) => {
       expect((await readPaymentsByBill(tx, [id])).received.get(id)).toBe(row.paid);
-      expect((await readBillBalance(tx, id)).reserved).toBe("3.00");
+      expect((await readBillBalance(tx, id, { now: new Date() })).reserved).toBe("3.00");
     });
   });
   it("counts settled linked tenders once and leaves finished table bills out", async () => {
@@ -1243,7 +1245,7 @@ describe("Find a bill counts an advance given back as the Pay window does", () =
     expect(given.status, JSON.stringify(given.json)).toBe(200);
   }
   async function expectAsPayWindow(billId: string, paid: string) {
-    const balance = await inTx(venue, (tx) => readBillBalance(tx, billId));
+    const balance = await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }));
     expect(balance.received).toBe(paid);
     expect(await inTx(venue, (tx) => readFindBill(tx, billId))).toMatchObject({
       paid,

@@ -424,7 +424,7 @@ describe("A1515 pay for items: what the new bill keeps", () => {
       externalMachine: "Bar terminal",
     };
     expect(paid.payment.payment).toMatchObject(details);
-    expect((await getBillBalance(deps(), paid.billId)).payments).toEqual([
+    expect((await getBillBalance(deps(), paid.billId, { now: new Date() })).payments).toEqual([
       expect.objectContaining({ method: "card", entry: "manual", ...details }),
     ]);
   });

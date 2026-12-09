@@ -240,7 +240,7 @@ async function counterOrder(...names: string[]): Promise<string> {
 async function wholeBillAtReader(billId: string) {
   const calls = venue.card.collectCalls.length;
   const release = venue.card.holdNextCollect();
-  const { outstanding } = await getBillBalance(venue, billId);
+  const { outstanding } = await getBillBalance(venue, billId, { now: new Date() });
   const paying = cardContribution(billId, outstanding);
   await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
   expect(await paymentRows(venue, billId)).toMatchObject([{ state: "pending" }]);

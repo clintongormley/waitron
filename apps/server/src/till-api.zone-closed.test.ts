@@ -1009,7 +1009,9 @@ describe("existing service in a closed zone", () => {
       expect(await closedZoneActivity()).toEqual([]);
       const confirmed = await request(v, "POST", route, { ...withPeriod, closedZoneId: v.zoneId });
       expect(confirmed, JSON.stringify(confirmed.json)).toMatchObject({ status: 200 });
-      expect((await getBillBalance(v, seated.tabId)).total).toBe(preview.json.total);
+      expect((await getBillBalance(v, seated.tabId, { now: new Date() })).total).toBe(
+        preview.json.total,
+      );
       expect(await request(v, "POST", route, body)).toEqual(confirmed);
       expect(await closedZoneActivity()).toEqual([
         { subjectId: v.zoneId, personId: v.operatorId, data: { closesAt: "23:30" } },

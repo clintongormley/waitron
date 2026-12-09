@@ -206,7 +206,7 @@ it("quotes a new set menu and its paid extra at the price Send places on the bil
 
   const submitted = await request("POST", saved.path, saved.body);
   expect(submitted.status, JSON.stringify(submitted.json)).toBe(200);
-  expect((await getBillBalance(venue, saved.tabId)).total).toBe("16.00");
+  expect((await getBillBalance(venue, saved.tabId, { now: new Date() })).total).toBe("16.00");
   expect((await snapshot()).copies).toMatchObject([
     { setMenuId: copy.menuId, menuVersionId: copy.versionId },
   ]);
@@ -264,7 +264,7 @@ it("applies a held whole-bill discount to the two separately drafted portions", 
   });
   const sent = await request("POST", saved.path, saved.body);
   expect(sent.status, JSON.stringify(sent.json)).toBe(200);
-  expect((await getBillBalance(venue, saved.tabId)).total).toBe("5.40");
+  expect((await getBillBalance(venue, saved.tabId, { now: new Date() })).total).toBe("5.40");
 });
 
 it("refuses to quote a bill of a different party", async () => {

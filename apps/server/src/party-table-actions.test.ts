@@ -2590,7 +2590,7 @@ describe("A803 split", () => {
     await cashContribution(v, b3, "1.00");
     const balanceOf = async (bill: string) => {
       const balance: Partial<Awaited<ReturnType<typeof readBillBalance>>> = await act((tx) =>
-        readBillBalance(tx, bill),
+        readBillBalance(tx, bill, { now: new Date() }),
       );
       delete balance.revision;
       return balance;
@@ -3088,7 +3088,9 @@ describe("A803 split", () => {
         });
 
         expect(await namesOn(result.billIds[0]!)).toEqual(["Steak"]);
-        expect(await act((tx) => readBillBalance(tx, anna.tabId))).toMatchObject({
+        expect(
+          await act((tx) => readBillBalance(tx, anna.tabId, { now: new Date() })),
+        ).toMatchObject({
           status: "open",
           total: "39.99",
           overpaid: "0.01",

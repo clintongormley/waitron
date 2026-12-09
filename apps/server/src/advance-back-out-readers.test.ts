@@ -235,7 +235,7 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
     const billId = await made();
 
     const row = await inTx(venue(), (tx) => readFindBill(tx, billId));
-    const balance = await inTx(venue(), (tx) => readBillBalance(tx, billId));
+    const balance = await inTx(venue(), (tx) => readBillBalance(tx, billId, { now: new Date() }));
     expect([row.total, row.paid, row.stillOwed]).toEqual(figures);
     expect(balance.received).toBe(figures[1]);
   });

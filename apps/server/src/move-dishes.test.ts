@@ -950,7 +950,7 @@ describe("A803 move dishes race: the second of two writes is refused, changing n
     await sendMove(p.bill1, p.bill2, [wineLine!], ask);
 
     expect(await dishIds(p.bill2, "Red wine bottle")).toEqual([wineLine]);
-    expect(await inTx(v, (tx) => readBillBalance(tx, p.bill1))).toMatchObject({
+    expect(await inTx(v, (tx) => readBillBalance(tx, p.bill1, { now: new Date() }))).toMatchObject({
       status: "open",
       total: "14.00",
       received: "40.00",

@@ -419,9 +419,11 @@ export function mountBillPaymentsApi(
       const session = await requireSession(deps, c);
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
+      const now = deps.clock.now().instant;
       return c.json(
         await getBillBalance(deps, id, {
-          waiting: { seats: deps.bookingPayments ?? [], now: deps.clock.now().instant },
+          waiting: { seats: deps.bookingPayments ?? [], now },
+          now,
         }),
       );
     }),

@@ -352,14 +352,14 @@ function collectByCardRequest(id: string, outstanding: string) {
 }
 
 async function collectByCard(id: string): Promise<void> {
-  const { outstanding } = await getBillBalance(deps(), id);
+  const { outstanding } = await getBillBalance(deps(), id, { now: new Date() });
   const out = await collectByCardRequest(id, outstanding);
   expect(out.status, JSON.stringify(out.json)).toBe(200);
   expect(out.json.outcome).toBe("received");
 }
 
 async function collectByCardAfterLostReply(id: string): Promise<void> {
-  const { outstanding } = await getBillBalance(deps(), id);
+  const { outstanding } = await getBillBalance(deps(), id, { now: new Date() });
   const before = venue.card.collectCalls.length;
   venue.card.crashNextCollect("captured");
   expect((await collectByCardRequest(id, outstanding)).status).toBe(500);

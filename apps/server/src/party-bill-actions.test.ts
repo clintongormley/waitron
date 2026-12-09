@@ -317,7 +317,7 @@ describe("split a bill", () => {
     expect((await linesOf(v, made)).map((line) => line.name)).toEqual(["Red wine bottle"]);
     expect(await paymentsOf(made)).toEqual([]);
     expect((await paymentsOf(tabId)).map((p) => p.applied)).toEqual([2000]);
-    expect(await inTx(v, (tx) => readBillBalance(tx, tabId))).toMatchObject({
+    expect(await inTx(v, (tx) => readBillBalance(tx, tabId, { now: new Date() }))).toMatchObject({
       status: "open",
       total: "12.00",
       overpaid: "8.00",

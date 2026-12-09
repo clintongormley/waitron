@@ -561,14 +561,16 @@ describe("the writers with no route of their own", () => {
       code: "bill.received_exceeds_total",
       params: { workingOrderId: billId, excess: "20.00" },
     });
-    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({ total: "25.00" });
+    expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
+      total: "25.00",
+    });
   });
 
   it("the balance counts a pending card’s reservation against what is owed", async () => {
     const billId = await tabWith("Steak", "Cake");
     await insertPayment(billId, { applied: 5000 });
 
-    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+    expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       total: "43.00",
       received: "0.00",
       reserved: "50.00",
@@ -593,7 +595,7 @@ describe("the writers with no route of their own", () => {
 
     await inTx((tx) => cancelLine(tx, venue.cfg, billId, 1, "2"));
     expect(await quantities()).toEqual([{ quantity: 1000 }]);
-    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+    expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       status: "open",
       total: "3.00",
       overpaid: "3.00",
@@ -642,7 +644,7 @@ describe("the writers with no route of their own", () => {
         code: "bill.below_advances",
         params: { workingOrderId: billId, advances: "25.00", excess: "4.00" },
       });
-      expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+      expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
         status: "open",
         total: "46.00",
         outstanding: "21.00",
@@ -650,7 +652,7 @@ describe("the writers with no route of their own", () => {
       return;
     }
     expect(await save()).toBe(order!.revision + 1);
-    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+    expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       status: "open",
       total: "21.00",
       overpaid: "4.00",
@@ -679,7 +681,7 @@ describe("a bill holding money", () => {
       }),
     );
 
-    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+    expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       received: "0.00",
       outstanding: "25.00",
     });
@@ -1493,7 +1495,9 @@ describe("the invoice at full payment", () => {
         state: "received",
       });
       expect(done.invoice).toBeNull();
-      expect((await inTx((tx) => readBillBalance(tx, billId))).outstanding).toBe("1.00");
+      expect(
+        (await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).outstanding,
+      ).toBe("1.00");
       await take(billId, cash("1.00"));
       const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, billId));
       expect(
@@ -3569,7 +3573,7 @@ describe("the bill's payments, taken within one millisecond", () => {
       });
     }
 
-    const balance = await inTx((tx) => readBillBalance(tx, billId));
+    const balance = await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }));
 
     expect(balance.payments.map((payment) => payment.applied)).toEqual(decimals);
   });
@@ -3582,7 +3586,8 @@ describe("the bill's payments, taken within one millisecond", () => {
       state: "received",
       receivedAt: at,
     });
-    const [payment] = (await inTx((tx) => readBillBalance(tx, billId))).payments;
+    const [payment] = (await inTx((tx) => readBillBalance(tx, billId, { now: new Date() })))
+      .payments;
     const refundId = descendingIds();
     for (const appliedAmount of AMOUNTS) {
       await inTx((tx) =>
@@ -3605,7 +3610,7 @@ describe("the bill's payments, taken within one millisecond", () => {
       );
     }
 
-    const balance = await inTx((tx) => readBillBalance(tx, billId));
+    const balance = await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }));
 
     expect(balance.payments[0]!.refunds.map((refund) => refund.appliedAmount)).toEqual(decimals);
   });

@@ -191,7 +191,7 @@ it.each([
     }
     expect(await statusOf(venue, id)).toBe(mode === "open" ? "open" : "placed");
     expect(fiscalRecordCount(venue, id)).toBe(records);
-    expect(await getBillBalance(venue, id)).toMatchObject({
+    expect(await getBillBalance(venue, id, { now: new Date() })).toMatchObject({
       received: actualMoney,
       outstanding: "1.00",
       captureWarning: { requestedAmount: asked, reportedAmount: actualMoney },

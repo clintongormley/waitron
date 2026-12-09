@@ -797,13 +797,17 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
     status: 200,
   });
-  expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).not.toHaveProperty("dayClosed");
+  expect(
+    await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
+  ).not.toHaveProperty("dayClosed");
   const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
-  expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).toMatchObject({
-    dayClosed: true,
-    status: "placed",
-    overpaid: "5.00",
-  });
+  expect(await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject(
+    {
+      dayClosed: true,
+      status: "placed",
+      overpaid: "5.00",
+    },
+  );
   expect(outcome).toMatchObject({ kind: "issued" });
   const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const before = await drawers();

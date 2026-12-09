@@ -560,7 +560,7 @@ describe("Pay for items on a sent Counter order", () => {
     const collectedAt = (await billOf(orderId)).collectedAt;
     expect(collectedAt).toBeTruthy();
     expect((await billOf(paid.billId)).collectedAt).toBe(collectedAt);
-    expect(await getBillBalance(deps(), paid.billId)).toMatchObject({
+    expect(await getBillBalance(deps(), paid.billId, { now: new Date() })).toMatchObject({
       workingOrderId: paid.billId,
       collectedAt,
     });
@@ -730,14 +730,16 @@ describe("Pay for items on a sent Counter order", () => {
 
     const paying = payByReader(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00");
     await reader.atReader;
-    const during = await getBillBalance(deps(), orderId);
+    const during = await getBillBalance(deps(), orderId, { now: new Date() });
     const [newBill] = await billsNaming(orderId);
     reader.answer(false);
     await paying;
 
     expect(during.status).toBe("placed");
     expect(during.beingPaidOn).toEqual({ billId: newBill!.id, billNumber: null });
-    expect(await getBillBalance(deps(), orderId)).not.toHaveProperty("beingPaidOn");
+    expect(await getBillBalance(deps(), orderId, { now: new Date() })).not.toHaveProperty(
+      "beingPaidOn",
+    );
   });
 
   it("a sent order given its receipt while the card is at the reader names no bill being paid", async () => {
@@ -747,7 +749,7 @@ describe("Pay for items on a sent Counter order", () => {
     const paying = payByReader(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00");
     await reader.atReader;
     await issueOrderInvoice(deps(), v.cfg, orderId, OPERATOR);
-    const during = await getBillBalance(deps(), orderId);
+    const during = await getBillBalance(deps(), orderId, { now: new Date() });
     expect(await billsNaming(orderId)).toHaveLength(1);
     reader.answer(false);
     await paying;

@@ -455,7 +455,7 @@ export async function cashPayment(
   billId: string,
   tendered: string,
 ): Promise<Answer> {
-  const { outstanding } = await getBillBalance(venue, billId);
+  const { outstanding } = await getBillBalance(venue, billId, { now: new Date() });
   const path = `/api/working-orders/${billId}/payments`;
   const body = await observedPaymentBody(venue.db, path, {
     submissionId: randomUUID(),
