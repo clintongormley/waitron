@@ -125,6 +125,7 @@ export class TillExtraCancelSheet extends LitElement {
   }
 
   #heading(): string {
+    if (this.step === "stop") return "";
     return this.step === "few-words" ? t("cancel.few_words") : this.#cancelWords();
   }
   #cancelWords(): string {
@@ -161,6 +162,7 @@ export class TillExtraCancelSheet extends LitElement {
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${this.#heading()}
+      aria-label=${step === "stop" ? this.#cancelWords() : nothing}
       back-label=${
         step === "reasons"
           ? ""

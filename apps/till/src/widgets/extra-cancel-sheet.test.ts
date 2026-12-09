@@ -209,6 +209,16 @@ it("stops with the bill's before and after and a danger button when the host say
   expect(confirms).toHaveLength(1);
 });
 
+it("draws the stop with no heading, as the Discount sheet's stop, named for its button", async () => {
+  const { el } = await mount({ received: "8.00" });
+  await tap(el, '[data-reason="Mistake"]');
+  await answer(el, { preview: preview(), stop: true });
+  expect(find(el, "[data-cancel-confirm]")).not.toBeNull();
+  expect(sheet(el).heading).toBe("");
+  expect(sheet(el).shadowRoot!.querySelector("h2")).toBeNull();
+  expect(sheet(el).ariaLabel).toBe("Cancel Cheese (with Croquetas)");
+});
+
 it("stops with the bill's before and after when what the bill has taken is unknown", async () => {
   const { el } = await mount({ received: undefined });
   await tap(el, '[data-reason="Mistake"]');
