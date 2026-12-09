@@ -7,26 +7,8 @@ import {
   type CaptionMetrics,
 } from "./floor-map-caption.js";
 import type { FloorMapCue, FloorMapJob } from "./floor-map-fills.js";
+import { fakeCaptionMetrics as fakeMetrics } from "./test-helpers.js";
 import { applyTokens } from "./tokens/index.js";
-
-/** Name text is 10px a character and job text 8px, so each case can put a width on a boundary. */
-function fakeMetrics(overrides: Partial<CaptionMetrics> = {}): CaptionMetrics {
-  return {
-    widthOf: (text) => text.length * 10,
-    jobWidthOf: (text) => text.length * 8,
-    fitsJob: () => true,
-    nameSize: 10,
-    compactHeight: 30,
-    threeLineHeight: 60,
-    badgeSpace: 12,
-    inset: 4,
-    jobInset: 6,
-    cueInset: 0,
-    minCueSpace: 44,
-    cueIconSpace: 14,
-    ...overrides,
-  };
-}
 
 const drawn: HTMLElement[] = [];
 afterEach(() => {

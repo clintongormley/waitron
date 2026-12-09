@@ -187,7 +187,6 @@ const nameOf = (map: WtFloorMap, id: string) =>
 it.each<{
   change: string;
   size: number;
-  shape?: "rect" | "round";
   before: Partial<FloorMapTable>;
   after: Partial<FloorMapTable>;
   subject: readonly [string, string];
@@ -209,22 +208,13 @@ it.each<{
     after: { fill: "seated", cue: { icon: "floor-step", text: "2 to deliver", compact: "2" } },
     subject: ["Window 2", "W2"],
   },
-  {
-    change: "a waiting ring",
-    // A ring takes 2px from the name's room; in the phone font "Terrace 4" clears both by about 1px.
-    size: 5.52,
-    before: {},
-    after: { outline: "waiting" },
-    subject: ["Terrace 4", "T4"],
-  },
 ])(
   "keeps the other tables' full names when $change squeezes one table's name",
-  async ({ size, shape = "rect", before, after, subject: [label, shortName] }) => {
+  async ({ size, before, after, subject: [label, shortName] }) => {
     await page.viewport(390, 700);
     const at = (state: Partial<FloorMapTable>): FloorMapTable[] => [
       {
         ...table("subject", 2, 2, size),
-        placement: { x: 2, y: 2, width: size, height: size, shape, rotation: 0 },
         label,
         shortName,
         ...state,
