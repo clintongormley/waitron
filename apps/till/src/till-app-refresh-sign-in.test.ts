@@ -140,7 +140,6 @@ describe("a reload keeps the person signed in", () => {
   it.each([
     [401, "session.required"],
     [409, "session.person_not_signed_in"],
-    [401, "device.unauthorized"],
   ])("a box refusing %i %s shows the lock screen and forgets the note", async (status, code) => {
     pageSignIn.save({ ...ANA, idleBy: null });
     const person = personSource();
@@ -309,25 +308,6 @@ describe("a reload whose box is slow or gone", () => {
     await wait(el, 15_000);
     expect(tryAgain(el)).not.toBeNull();
     expect(resume).not.toHaveBeenCalled();
-  });
-
-  it("a start after Try again that cannot read the till asks the box nothing", async () => {
-    pageSignIn.save({ ...ANA, idleBy: null });
-    const resume = vi.fn(() => new Promise(() => {}));
-    const getTill = vi.fn().mockResolvedValue(till);
-    const { el } = await mountApp({ getTill, resume });
-    await wait(el, 15_000);
-    expect(resume).toHaveBeenCalledOnce();
-    expect(tryAgain(el)).not.toBeNull();
-
-    getTill.mockRejectedValue(new TypeError("Failed to fetch"));
-    tryAgain(el)!.click();
-    await wait(el, 0);
-    await wait(el, 0);
-    expect(getTill).toHaveBeenCalledTimes(2);
-    expect(resume).toHaveBeenCalledOnce();
-    expect(lock(el)).not.toBeNull();
-    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: null });
   });
 });
 

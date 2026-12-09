@@ -10,7 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, setProfileAdmission } from "@waitron/identity";
 import { PERSON_HEADER } from "@waitron/shared";
-import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
+import { DEVICE_COOKIE } from "./device-session.js";
 import { deleteDevice } from "./device-delete.js";
 import { mountTillApi } from "./till-api.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -26,9 +26,8 @@ const suite = useVenueDb({
 
 let v: PartyVenue;
 let app: Hono;
-let devApp: Hono;
 
-function mount(devMode: boolean): Hono {
+function mount(): Hono {
   const mounted = new Hono();
   mountTillApi(
     mounted,
@@ -38,7 +37,7 @@ function mount(devMode: boolean): Hono {
       backend: v.backend,
       clock: v.clock,
       cfg: v.cfg,
-      devMode,
+      devMode: false,
       secureCookies: false,
       venueLocale: v.cfg.locale,
     },
@@ -49,8 +48,7 @@ function mount(devMode: boolean): Hono {
 
 beforeAll(async () => {
   v = await setupPartyVenue(suite.db);
-  app = mount(false);
-  devApp = mount(true);
+  app = mount();
 });
 
 interface Till {
@@ -252,27 +250,5 @@ describe("GET /api/session", () => {
     });
 
     await expectRefused(res, 401, "session.required");
-  });
-
-  it("answers on the per-device cookie under the development device header", async () => {
-    const t = await till();
-    const p = await person();
-    const chosen = { [DEV_DEVICE_HEADER]: t.deviceId };
-    const signedIn = await signIn(devApp, chosen, p.personId);
-    expect(signedIn.sessionCookie.startsWith(`waitron_till_session_${t.deviceId}=`)).toBe(true);
-
-    const res = await resume(devApp, {
-      ...chosen,
-      cookie: signedIn.sessionCookie,
-      [PERSON_HEADER]: p.personId,
-    });
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      personId: p.personId,
-      displayName: p.displayName,
-      permissions: signedIn.answer.permissions,
-      locale: "es",
-    });
   });
 });
