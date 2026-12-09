@@ -108,6 +108,7 @@ const resolvedText = (el: TillEquipmentDialog, role: string) =>
 const contextText = (el: TillEquipmentDialog, role: string) =>
   row(el, role)?.querySelector("[data-equipment-context]")?.textContent?.trim();
 const optionLabels = (box: WtCombobox) => box.options.map((option) => option.label);
+const optionDetails = (box: WtCombobox) => box.options.map((option) => option.trailing);
 const confirmation = (el: TillEquipmentDialog) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-confirm]");
 const bottom = (el: TillEquipmentDialog) =>
@@ -170,9 +171,10 @@ describe("till-equipment-dialog", () => {
     );
     expect(optionLabels(combobox(el, "invoicePrinterId")!)).toEqual([
       "Inherit: Office HP",
-      "Office HP · A4",
+      "Office HP",
       "Counter printer",
     ]);
+    expect(optionDetails(combobox(el, "invoicePrinterId")!)).toEqual(["A4", "A4", "receipt paper"]);
     setLocale("es-ES");
     el.requestUpdate();
     await el.updateComplete;
@@ -180,8 +182,13 @@ describe("till-equipment-dialog", () => {
       "Impresora de facturas",
     );
     expect(optionLabels(combobox(el, "invoicePrinterId")!).slice(1)).toEqual([
-      "Office HP · A4",
+      "Office HP",
       "Counter printer",
+    ]);
+    expect(optionDetails(combobox(el, "invoicePrinterId")!)).toEqual([
+      "A4",
+      "A4",
+      "papel de ticket",
     ]);
   });
 
@@ -282,10 +289,13 @@ describe("till-equipment-dialog", () => {
 
     expect(optionLabels(combobox(el, "paymentSlipPrinterId")!)).toEqual([
       "Inherit: None",
-      t("equipment.option_held")
-        .replace("{item}", "Portable printer")
-        .replace("{device}", "Bar till"),
+      "Portable printer",
       "Bar printer",
+    ]);
+    expect(optionDetails(combobox(el, "paymentSlipPrinterId")!)).toEqual([
+      undefined,
+      "busy",
+      undefined,
     ]);
     expect(resolvedText(el, "payment_slip")).toBeUndefined();
     expect(contextText(el, "payment_slip")).toBe(
@@ -509,7 +519,7 @@ describe("till-equipment-dialog", () => {
   });
 
   it("a switched-off chosen printer stays shown as chosen, marked switched off", async () => {
-    const off = { ...P2, available: false };
+    const off = { ...P2, kind: "receipt" as const, available: false };
     const el = await mountDialog({
       equipment: equipment({ receipt: onItem("receipt", off, [P1], P1) }),
     });
@@ -520,12 +530,84 @@ describe("till-equipment-dialog", () => {
     expect(picker.options.at(-1)).toEqual({
       value: "P2",
       fixed: true,
-      label: t("equipment.switched_off").replace("{item}", "Bar printer"),
+      label: "Bar printer",
+      trailing: "receipt paper · switched off",
     });
     expect(resolvedText(el, "receipt")).toBeUndefined();
     expect(contextText(el, "receipt")).toBe(
       t("equipment.switched_off").replace("{item}", "Bar printer"),
     );
+  });
+
+  it("Inherit on a role with its own choice reads the profile default's paper after its name", async () => {
+    const counter = { ...P1, kind: "receipt" as const };
+    const el = await mountDialog({
+      equipment: equipment({ receipt: onItem("receipt", P2, [counter, P2], counter) }),
+    });
+
+    expect(combobox(el, "receiptPrinterId")!.options[0]).toEqual({
+      value: "",
+      inherited: true,
+      label: "Inherit: Counter printer",
+      valueLabel: "Counter printer",
+      trailing: "receipt paper",
+    });
+  });
+
+  it("Inherit on a role with its own choice says the profile default is switched off after its paper", async () => {
+    const counter = { ...P1, kind: "receipt" as const, available: false };
+    const el = await mountDialog({
+      equipment: equipment({ receipt: onItem("receipt", P2, [counter, P2], counter) }),
+    });
+
+    expect(combobox(el, "receiptPrinterId")!.options[0]).toEqual({
+      value: "",
+      inherited: true,
+      label: "Inherit: Counter printer",
+      valueLabel: "Counter printer",
+      trailing: "receipt paper · switched off",
+    });
+  });
+
+  it("in Spanish, a chosen printer both switched off and held elsewhere reads switched off, not busy", async () => {
+    setLocale("es-ES");
+    const offAndHeld = { ...PP, kind: "receipt" as const, available: false, heldBy: BAR };
+    const el = await mountDialog({
+      equipment: equipment({ receipt: onItem("receipt", offAndHeld, [P1], P1) }),
+    });
+
+    expect(combobox(el, "receiptPrinterId")!.options.at(-1)).toEqual({
+      value: "PP",
+      fixed: true,
+      label: "Portable printer",
+      trailing: "papel de ticket · desactivada",
+    });
+  });
+
+  it("in Spanish, the sentence above a switched-off printer is feminine and above a switched-off reader masculine", async () => {
+    setLocale("es-ES");
+    const el = await mountDialog({
+      equipment: equipment({
+        receipt: onItem("receipt", { ...P2, kind: "receipt" as const, available: false }, [P1], P1),
+        card_terminal: onItem("card_terminal", { ...R2, available: false }, [R1], R1),
+      }),
+    });
+
+    expect(contextText(el, "receipt")).toBe("Bar printer está desactivada");
+    expect(contextText(el, "card_terminal")).toBe("Reader two está desactivado");
+  });
+
+  it("a switched-off chosen reader stays shown as chosen, its row still a sentence with no paper", async () => {
+    const off = { ...R2, available: false };
+    const el = await mountDialog({
+      equipment: equipment({ card_terminal: onItem("card_terminal", off, [R1], R1) }),
+    });
+
+    expect(combobox(el, "cardReaderId")!.options.at(-1)).toEqual({
+      value: "R2",
+      fixed: true,
+      label: t("equipment.switched_off").replace("{item}", "Reader two"),
+    });
   });
 
   it("an explicit choice another device now holds shows as held, resolving None", async () => {

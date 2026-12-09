@@ -315,3 +315,25 @@ export function scrollingBox(element: HTMLElement): HTMLElement | null {
   }
   return null;
 }
+
+/** The box of the innermost element laid out before `start` inside `box` that a line at viewport `y`
+ * passes through, even with only a sliver below it. Only preceding siblings are candidates, level by
+ * level up to `box`, so `start`'s own containers never count as cut. */
+export function cutAbove(start: Element, box: HTMLElement, y: number): DOMRect | null {
+  let node = start;
+  while (node !== box) {
+    for (
+      let sibling = node.previousElementSibling;
+      sibling;
+      sibling = sibling.previousElementSibling
+    ) {
+      if (sibling.assignedSlot !== node.assignedSlot) continue;
+      const rect = sibling.getBoundingClientRect();
+      if (rect.top < y && rect.bottom > y) return rect;
+    }
+    // `box` came from the same walk (`scrollingBox`), so the walk reaches it before running out.
+    const parent = (node.assignedSlot ?? node.parentNode)!;
+    node = parent instanceof ShadowRoot ? parent.host : (parent as Element);
+  }
+  return null;
+}

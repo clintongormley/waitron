@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "./equipment-scanner.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
-import { optionLabel } from "./equipment-labels.js";
+import { equipmentOption, savedChoiceOption } from "./equipment-labels.js";
 import { carriedText, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentItem, EquipmentRole } from "../api/device-session-api.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
@@ -412,12 +412,16 @@ export class TillPayEquipment extends LitElement {
     const current = ready?.id ?? "";
     const value = saving?.id ?? current;
     const options: ComboboxOption[] = choices.map((choice) => ({
-      value: choice.id,
-      label: optionLabel(choice),
+      ...equipmentOption(role, choice),
       ...(choice.busy ? { disabled: true } : {}),
     }));
     if (ready !== null && !choices.some((choice) => choice.id === ready.id))
-      options.unshift({ value: ready.id, fixed: true, label: ready.name });
+      options.unshift(
+        savedChoiceOption(
+          this.equipment?.roles.find((each) => each.role === role),
+          ready,
+        ),
+      );
     const hint = saving === null ? "" : t("pay_equipment.saving");
     const error = this.fieldErrors[role] ?? "";
     // wt-combobox draws its hint for screen readers only; the note under the field is what is seen.

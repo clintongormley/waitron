@@ -17,6 +17,7 @@ import "./wt-input.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { focusFirstInvalid } from "../interactive.js";
 import { submitOnEnter } from "../submit-on-enter.js";
+import { leastName } from "./wt-combobox-value-line.js";
 
 test("the dropdown chevron paints wide enough to read", async () => {
   registerIcons({ "test-dropdown-chevron": DROPDOWN_ICONS["chevron-down"]! });
@@ -4933,25 +4934,39 @@ test("stable-width with trailing text still cuts a name too long for the field's
 
 const LONG_STATUS = "80 mm · desactivada · en la barra del sótano";
 
-/** The lines an element's text is laid out on, read from where each character falls; a line's
- * `right` is where its last visible character ends. */
-function textLines(el: HTMLElement): { text: string; right: number }[] {
-  const lines: { top: number; text: string; right: number }[] = [];
+/** The characters of an element's text, in order, each with where it is drawn; a collapsed
+ * character, drawn nowhere, is left out. */
+function drawnCharacters(el: HTMLElement): { char: string; rect: DOMRect }[] {
+  const characters: { char: string; rect: DOMRect }[] = [];
   const range = document.createRange();
-  for (const node of el.childNodes) {
-    if (!(node instanceof Text)) continue;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     for (let i = 0; i < node.length; i++) {
       range.setStart(node, i);
       range.setEnd(node, i + 1);
       const rect = range.getBoundingClientRect();
-      const char = node.data[i]!;
-      const right = char.trim() ? rect.right : -Infinity;
-      const line = lines.find((entry) => Math.abs(entry.top - rect.top) < 1);
-      if (line) {
-        line.text += char;
-        line.right = Math.max(line.right, right);
-      } else lines.push({ top: rect.top, text: char, right });
+      if (rect.height > 0) characters.push({ char: node.data[i]!, rect });
     }
+  }
+  return characters;
+}
+
+/** Whether a character drawn at `rect` falls outside `box` across the line, so is clipped. */
+const clippedOut = (rect: DOMRect, box: DOMRect) =>
+  rect.right <= box.left + 0.5 || rect.left >= box.right - 0.5;
+
+/** The lines an element's text is laid out on, read from where each character falls, clipped or
+ * not; a line's `right` is where its last visible character ends. */
+function textLines(el: HTMLElement): { text: string; right: number }[] {
+  const box = el.getBoundingClientRect();
+  const lines: { top: number; text: string; right: number }[] = [];
+  for (const { char, rect } of drawnCharacters(el)) {
+    const right = char.trim() && !clippedOut(rect, box) ? rect.right : -Infinity;
+    const line = lines.find((entry) => Math.abs(entry.top - rect.top) < 1);
+    if (line) {
+      line.text += char;
+      line.right = Math.max(line.right, right);
+    } else lines.push({ top: rect.top, text: char, right });
   }
   return lines.map(({ text, right }) => ({ text: text.trim(), right }));
 }
@@ -4962,17 +4977,306 @@ function drawnWhole(el: HTMLElement): boolean {
   return lines.length === 1 && lines[0]!.right <= el.getBoundingClientRect().right + 0.01;
 }
 
-test("a narrow closed field cuts long trailing text before the chosen name", async () => {
+/** The closed field's parts, with its trailing text. */
+function closedParts(el: WtCombobox) {
+  const parts = fieldParts(el);
+  return {
+    ...parts,
+    line: parts.trigger.querySelector<HTMLElement>(".value-line")!,
+    trailing: parts.trigger.querySelector<HTMLElement>(".value-line .option-trailing")!,
+  };
+}
+
+/** Sets the width the closed field's name, gap and trailing text share to `width` px. */
+async function setLineWidth(el: WtCombobox, width: number) {
+  const { line } = closedParts(el);
+  el.style.width = `${el.getBoundingClientRect().width + width - line.getBoundingClientRect().width}px`;
+  await new Promise(requestAnimationFrame);
+  expect(line.getBoundingClientRect().width).toBeCloseTo(width, 1);
+}
+
+/** How wide `text` is drawn in the closed name's font. */
+function nameWidth(el: WtCombobox, text: string): number {
+  return widthInFont(fieldParts(el).value, text);
+}
+
+/** How wide `text` is drawn on one line in `el`'s font. */
+function widthInFont(el: HTMLElement, text: string): number {
+  const probe = document.createElement("span");
+  probe.style.font = getComputedStyle(el).font;
+  probe.style.whiteSpace = "pre";
+  probe.textContent = text;
+  document.body.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
+
+/** The trailing text's drawn width with the space after it, while it is drawn whole. */
+function trailingWidth(trailing: HTMLElement): number {
+  return (
+    trailing.getBoundingClientRect().width + parseFloat(getComputedStyle(trailing).marginInlineEnd)
+  );
+}
+
+const cutShort = (el: HTMLElement) => el.scrollWidth > el.clientWidth;
+const besideName = (trailing: HTMLElement, value: HTMLElement) => {
+  const a = trailing.getBoundingClientRect();
+  const b = value.getBoundingClientRect();
+  return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 1;
+};
+const underName = (trailing: HTMLElement, value: HTMLElement) =>
+  trailing.getBoundingClientRect().top >= value.getBoundingClientRect().bottom - 0.5 &&
+  Math.abs(trailing.getBoundingClientRect().left - value.getBoundingClientRect().left) < 1;
+
+test("a closed name's least is its first word and an ellipsis, six characters where that word is longer, or a short single word whole", () => {
+  expect(
+    [
+      "Bar",
+      " Bar ",
+      "Kitchen",
+      "Downstairs",
+      "Back bar",
+      " Back bar",
+      "Back\tbar",
+      "Office printer",
+      "Downstairs terrace",
+    ].map(leastName),
+  ).toEqual([
+    "Bar",
+    " Bar ",
+    "Kitchen",
+    "Downst…",
+    "Back…",
+    "Back…",
+    "Back…",
+    "Office…",
+    "Downst…",
+  ]);
+});
+
+test("a closed field whose name and trailing text both fit draws both whole on one line", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Back bar", trailing: "receipt paper · switched off" },
+  ]);
+  const whole = nameWidth(el, "Back bar") + 16 + trailingWidth(closedParts(el).trailing);
+  await setLineWidth(el, Math.ceil(whole) + 40);
+  const { value, trailing, chevron, line } = closedParts(el);
+  expect(cutShort(value)).toBe(false);
+  expect(drawnWhole(trailing)).toBe(true);
+  expect(besideName(trailing, value)).toBe(true);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    chevron.getBoundingClientRect().left - 7,
+  );
+  expect(line.getBoundingClientRect().right - trailing.getBoundingClientRect().right).toBeCloseTo(
+    parseFloat(getComputedStyle(trailing).marginInlineEnd),
+    0,
+  );
+});
+
+test("a closed field too narrow for both cuts the name first and keeps its trailing text whole beside it", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" value="long"></wt-combobox>', [
+    { value: "long", label: "Downstairs terrace receipt printer", trailing: "receipt paper" },
+  ]);
+  const least = nameWidth(el, "Downst…") + 16 + trailingWidth(closedParts(el).trailing);
+  expect(least + 40).toBeLessThan(nameWidth(el, "Downstairs terrace receipt printer"));
+  await setLineWidth(el, Math.ceil(least) + 40);
+  const { value, trailing } = closedParts(el);
+  expect(cutShort(value)).toBe(true);
+  expect(getComputedStyle(value).textOverflow).toBe("ellipsis");
+  expect(drawnWhole(trailing)).toBe(true);
+  expect(besideName(trailing, value)).toBe(true);
+  expect(trailing.getBoundingClientRect().left - value.getBoundingClientRect().right).toBeCloseTo(
+    16,
+    0,
+  );
+});
+
+test("a closed field cuts the name before its trailing text as soon as the two no longer fit side by side", async () => {
+  const status = "80 mm · switched off · in the upstairs bar";
+  for (const [short, nameWhole] of [
+    [0, true],
+    [2, false],
+  ] as const) {
+    const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
+      { value: "bar", label: "Back bar", trailing: status },
+    ]);
+    const { value, trailing } = closedParts(el);
+    const whole = nameWidth(el, "Back bar") + 16 + trailingWidth(trailing);
+    await setLineWidth(el, Math.ceil(whole) - short);
+    expect(cutShort(value), `${short} px short`).toBe(!nameWhole);
+    expect(drawnWhole(trailing), `${short} px short`).toBe(true);
+    expect(besideName(trailing, value), `${short} px short`).toBe(true);
+    cleanup();
+  }
+});
+
+test("a closed field keeps the name's first word and an ellipsis beside its trailing text, and below that puts the trailing text under the name", async () => {
+  const status = "receipt paper · switched off";
+  for (const [label, kept] of [
+    ["Back bar", "Back…"],
+    ["Downstairs terrace receipt printer", "Downst…"],
+  ] as const) {
+    for (const [spare, beside] of [
+      [1, true],
+      [-2, false],
+    ] as const) {
+      const el = await mountWith('<wt-combobox label="Printer" value="p"></wt-combobox>', [
+        { value: "p", label, trailing: status },
+      ]);
+      const { value, trailing } = closedParts(el);
+      const least = nameWidth(el, kept) + 16 + trailingWidth(trailing);
+      await setLineWidth(el, Math.ceil(least) + spare);
+      const where = `${label}, ${spare} px spare`;
+      expect(besideName(trailing, value), where).toBe(beside);
+      expect(underName(trailing, value), where).toBe(!beside);
+      expect(drawnWhole(trailing), where).toBe(true);
+      if (beside)
+        expect(value.getBoundingClientRect().width, where).toBeGreaterThanOrEqual(
+          nameWidth(el, kept) - 0.5,
+        );
+      cleanup();
+    }
+  }
+});
+
+test("at the Hardware dialog's phone width, Spanish trailing text goes under a whole short name", async () => {
+  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Back bar", trailing: "papel de ticket · desactivada" },
+  ]);
+  const { value, trailing, trigger, chevron } = closedParts(el);
+  const oneLine = trigger.getBoundingClientRect().height;
+  const alone = trailingWidth(trailing);
+  expect(alone + 2).toBeLessThan(nameWidth(el, "Back…") + 16 + alone);
+  await setLineWidth(el, Math.ceil(alone) + 2);
+  expect(cutShort(value)).toBe(false);
+  expect(underName(trailing, value)).toBe(true);
+  expect(drawnWhole(trailing)).toBe(true);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    chevron.getBoundingClientRect().left,
+  );
+  expect(trigger.getBoundingClientRect().height).toBeGreaterThan(oneLine);
+});
+
+test("at the Hardware dialog's phone width, a long name is cut on its own line with its trailing text whole under it", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" value="long"></wt-combobox>', [
+    {
+      value: "long",
+      label: "Downstairs terrace receipt printer",
+      trailing: "receipt paper · switched off",
+    },
+  ]);
+  const alone = trailingWidth(closedParts(el).trailing);
+  expect(alone + 2).toBeLessThan(nameWidth(el, "Downstairs terrace receipt printer"));
+  await setLineWidth(el, Math.ceil(alone) + 2);
+  const { value, trailing, line } = closedParts(el);
+  expect(cutShort(value)).toBe(true);
+  expect(value.getBoundingClientRect().right).toBeCloseTo(line.getBoundingClientRect().right, 0);
+  expect(underName(trailing, value)).toBe(true);
+  expect(drawnWhole(trailing)).toBe(true);
+});
+
+/** Whether trailing text is drawn whole, its lines breaking only between its words. */
+function wrappedWhole(trailing: HTMLElement, text: string): boolean {
+  const lines = textLines(trailing);
+  const box = trailing.getBoundingClientRect().right + 0.01;
+  return (
+    lines.map((line) => line.text).join(" ") === text &&
+    lines.every((line) => line.right <= box) &&
+    !cutShort(trailing)
+  );
+}
+
+test("at the Hardware dialog's phone width, Spanish trailing text too wide for its own line wraps between words, every word shown", async () => {
+  const status = "papel de ticket · desactivada";
+  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Back bar", trailing: status },
+  ]);
+  await setLineWidth(el, Math.ceil(trailingWidth(closedParts(el).trailing)) - 2);
+  const { value, trailing, chevron } = closedParts(el);
+  expect(cutShort(value)).toBe(false);
+  expect(underName(trailing, value)).toBe(true);
+  expect(textLines(trailing)).toHaveLength(2);
+  expect(wrappedWhole(trailing, status)).toBe(true);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    chevron.getBoundingClientRect().left,
+  );
+});
+
+/** The lines of an element's text that show inside its box, each with where its first and last
+ * visible characters fall; a character drawn outside the box is clipped, so is left out. */
+function visibleLines(el: HTMLElement): { text: string; left: number; right: number }[] {
+  const box = el.getBoundingClientRect();
+  const lines: { top: number; text: string; left: number; right: number }[] = [];
+  for (const { char, rect } of drawnCharacters(el)) {
+    if (clippedOut(rect, box)) continue;
+    const [left, right] = char.trim() ? [rect.left, rect.right] : [Infinity, -Infinity];
+    const line = lines.find((entry) => Math.abs(entry.top - rect.top) < 1);
+    if (line) {
+      line.text += char;
+      line.left = Math.min(line.left, left);
+      line.right = Math.max(line.right, right);
+    } else lines.push({ top: rect.top, text: char, left, right });
+  }
+  return lines.map(({ text, left, right }) => ({ text: text.trim(), left, right }));
+}
+
+test("trailing text wrapped under the name starts its next part on a new line at its left edge, with no separator at either line's end or start", async () => {
+  const status = "papel de ticket · desactivada";
+  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Back bar", trailing: status },
+  ]);
+  const { trailing } = closedParts(el);
+  expect(visibleLines(trailing).map((line) => line.text)).toEqual([status]);
+  const space = parseFloat(getComputedStyle(trailing).marginInlineEnd);
+  const part = Math.max(
+    widthInFont(trailing, "papel de ticket"),
+    widthInFont(trailing, "desactivada"),
+  );
+  const width = Math.ceil(part + space) + 4;
+  expect(width).toBeLessThan(trailingWidth(trailing) - 4);
+  await setLineWidth(el, width);
+  const { value, chevron } = closedParts(el);
+  expect(underName(trailing, value)).toBe(true);
+  const lines = visibleLines(trailing);
+  expect(lines.map((line) => line.text)).toEqual(["papel de ticket", "desactivada"]);
+  const left = trailing.getBoundingClientRect().left;
+  for (const line of lines) {
+    expect(line.left).toBeCloseTo(left, 0);
+    expect(line.right).toBeLessThanOrEqual(chevron.getBoundingClientRect().left);
+  }
+  expect(trailing.textContent).toBe(status);
+});
+
+test("a closed field breaks a trailing word only where that word alone is wider than its line", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Bar", trailing: "desactivada" },
+  ]);
+  await setLineWidth(el, Math.floor(widthInFont(closedParts(el).trailing, "desactivada") / 2));
+  const { trailing, line } = closedParts(el);
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+  expect(
+    textLines(trailing)
+      .map((each) => each.text)
+      .join(""),
+  ).toBe("desactivada");
+  expect(cutShort(trailing)).toBe(false);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    line.getBoundingClientRect().right,
+  );
+});
+
+test("a narrow closed field moves long trailing text under the chosen name, keeping the name whole", async () => {
   const el = await mountWith(
     '<wt-combobox label="Printer" value="bar" stable-width style="width: 300px"></wt-combobox>',
     [{ value: "bar", label: "Back bar", trailing: LONG_STATUS }, ...PAPER_PRINTERS.slice(1)],
   );
-  const { trigger, value, chevron } = fieldParts(el);
-  const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
+  const { value, trailing, chevron } = closedParts(el);
   expect(value.clientWidth).toBeGreaterThan(0);
-  expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
-  expect(trailing.scrollWidth).toBeGreaterThan(trailing.clientWidth);
-  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
+  expect(cutShort(value)).toBe(false);
+  expect(underName(trailing, value)).toBe(true);
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+  expect(wrappedWhole(trailing, LONG_STATUS)).toBe(true);
   expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
     chevron.getBoundingClientRect().left,
   );
@@ -4993,32 +5297,6 @@ test("a narrow closed field still shows short trailing text whole beside the cho
   );
 });
 
-test("a closed field draws trailing text less than a pixel too long for its share whole, and cuts it a pixel more", async () => {
-  const status = "80 mm · switched off · in the upstairs bar";
-  for (const [short, whole] of [
-    [0.5, true],
-    [2, false],
-  ] as const) {
-    const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
-      { value: "bar", label: "Back bar", trailing: status },
-    ]);
-    const { trigger, value } = fieldParts(el);
-    const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
-    expect(drawnWhole(trailing)).toBe(true);
-    const name = document.createRange();
-    name.selectNodeContents(value);
-    const spare = value.getBoundingClientRect().width - name.getBoundingClientRect().width;
-    el.style.width = `${el.getBoundingClientRect().width - spare - short}px`;
-    await new Promise(requestAnimationFrame);
-    expect(value.scrollWidth, `${short} px short`).toBeLessThanOrEqual(value.clientWidth);
-    expect(drawnWhole(trailing), `${short} px short`).toBe(whole);
-    expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
-      fieldParts(el).chevron.getBoundingClientRect().left - 7,
-    );
-    cleanup();
-  }
-});
-
 test("a narrow closed field keeps short trailing text whole beside a name too long to fit", async () => {
   const long = "Downstairs terrace receipt printer by the back door";
   const el = await mountWith(
@@ -5032,22 +5310,19 @@ test("a narrow closed field keeps short trailing text whole beside a name too lo
   expect(trailing.scrollWidth).toBeLessThanOrEqual(trailing.clientWidth);
 });
 
-test("a narrow closed field with a long name and long trailing text cuts each to half the line", async () => {
+test("a narrow closed field with a long name and long trailing text gives the name its own line and wraps the trailing text under it between words", async () => {
   const el = await mountWith(
     '<wt-combobox label="Printer" value="long" style="width: 300px"></wt-combobox>',
     [{ value: "long", label: "Downstairs terrace receipt printer", trailing: LONG_STATUS }],
   );
-  const { trigger, value } = fieldParts(el);
-  const line = trigger.querySelector<HTMLElement>(".value-line")!.getBoundingClientRect().width;
-  const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
-  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
-  expect(trailing.scrollWidth).toBeGreaterThan(trailing.clientWidth);
-  expect(getComputedStyle(value).textOverflow).toBe("ellipsis");
-  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
-  const half = (line - 16) / 2;
-  expect(Math.abs(value.getBoundingClientRect().width - half)).toBeLessThanOrEqual(2);
-  const margin = parseFloat(getComputedStyle(trailing).marginInlineEnd);
-  expect(Math.abs(trailing.getBoundingClientRect().width + margin - half)).toBeLessThanOrEqual(2);
+  const { value, trailing, chevron } = closedParts(el);
+  expect(cutShort(value)).toBe(false);
+  expect(underName(trailing, value)).toBe(true);
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+  expect(wrappedWhole(trailing, LONG_STATUS)).toBe(true);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    chevron.getBoundingClientRect().left - 7,
+  );
 });
 
 test("an open row with a description and trailing text gives the description the width the trailing text leaves", async () => {
@@ -5114,11 +5389,150 @@ test("an open row breaks a trailing word too long for its share rather than draw
     ],
   );
   await userEvent.click(fieldParts(el).trigger);
-  const trailing = optionRows(el)[1]!.querySelector<HTMLElement>(".option-trailing")!;
+  const bar = optionRows(el)[1]!;
+  const trailing = bar.querySelector<HTMLElement>(".option-trailing")!;
   const lines = textLines(trailing);
   expect(lines.map((line) => line.text).join("")).toBe(word);
   const right = trailing.getBoundingClientRect().right;
   for (const line of lines) expect(line.right).toBeLessThanOrEqual(right + 0.01);
+  expect(right).toBeLessThanOrEqual(bar.querySelector(".tick-space")!.getBoundingClientRect().left);
+});
+
+test("an open row with a long name and long trailing text gives each half the line", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  await page.viewport(316, 700);
+  onTestFinished(() => page.viewport(width, height));
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order></wt-combobox>',
+    [
+      { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+      {
+        value: "long",
+        label: "Downstairs terrace receipt printer",
+        trailing: "80 mm · switched off · in the upstairs bar",
+      },
+    ],
+  );
+  host.style.margin = "0 8px";
+  await userEvent.click(fieldParts(el).trigger);
+  expect(fieldParts(el).popup.getBoundingClientRect().width).toBeCloseTo(300, 0);
+  const row = optionRows(el)[1]!;
+  const half = (row.querySelector(".option-line")!.getBoundingClientRect().width - 16) / 2;
+  const label = row.querySelector<HTMLElement>(".option-label")!.getBoundingClientRect().width;
+  const trailing = row.querySelector<HTMLElement>(".option-trailing")!;
+  expect(label).toBeCloseTo(half, 0);
+  expect(trailing.getBoundingClientRect().width).toBeCloseTo(half, 0);
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+});
+
+/** An element's width when drawn at `size` (`min-content`: its longest word; `max-content`: its
+ * whole text on one line). */
+function widthAt(el: HTMLElement, size: "min-content" | "max-content"): number {
+  el.style.width = size;
+  const width = el.getBoundingClientRect().width;
+  el.style.width = "";
+  return width;
+}
+
+/** Opens a pick-one list of `options` and returns its rows' parts, with how much of the list a
+ * row's line does not get. Where `width` is given, the window is sized so that its 8 px gutters
+ * hold the field and the list to `width` rounded to a whole pixel; the caller restores the window. */
+async function openTrailingRows(options: ComboboxOption[], value: string, width: number | null) {
+  if (width !== null) await page.viewport(Math.round(width) + 16, 700);
+  const el = await mountWith(
+    `<wt-combobox label="Printer" value="${value}" preserve-order></wt-combobox>`,
+    options,
+  );
+  if (width !== null) host.style.margin = "0 8px";
+  await userEvent.click(fieldParts(el).trigger);
+  const rows = optionRows(el).map((row) => ({
+    line: row.querySelector<HTMLElement>(".option-line")!,
+    label: row.querySelector<HTMLElement>(".option-label")!,
+    trailing: row.querySelector<HTMLElement>(".option-trailing")!,
+  }));
+  const chrome =
+    fieldParts(el).popup.getBoundingClientRect().width -
+    rows[0]!.line.getBoundingClientRect().width;
+  return { el, rows, chrome };
+}
+
+test("a short name keeps trailing text that fits beside it on one line, and wraps it between words a pixel narrower", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  const options = [
+    { value: "kitchen", label: "Kitchen", trailing: "receipt paper" },
+    { value: "bar", label: "Back bar", trailing: "receipt paper · switched off" },
+  ];
+  const measured = await openTrailingRows(options, "bar", null);
+  const bar = measured.rows[1]!;
+  const needs = widthAt(bar.label, "max-content") + 16 + widthAt(bar.trailing, "max-content");
+  cleanup();
+  for (const [spare, lines] of [
+    [1, 1],
+    [-1, 2],
+  ] as const) {
+    const { rows } = await openTrailingRows(options, "bar", needs + spare + measured.chrome);
+    const drawn = textLines(rows[1]!.trailing);
+    expect(drawn.length, `${spare} px spare`).toBe(lines);
+    expect(drawn.map((line) => line.text).join(" "), `${spare} px spare`).toBe(
+      options[1]!.trailing,
+    );
+    expect(textLines(rows[1]!.label).length, `${spare} px spare`).toBe(1);
+    cleanup();
+  }
+});
+
+test("an open row's trailing text wrapped onto two lines shows no separator at either line's end or start", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  const options = [
+    { value: "kitchen", label: "Kitchen", trailing: "receipt paper" },
+    { value: "bar", label: "Back bar", trailing: "receipt paper · switched off" },
+  ];
+  const measured = await openTrailingRows(options, "bar", null);
+  const bar = measured.rows[1]!;
+  expect(visibleLines(bar.trailing).map((line) => line.text)).toEqual([options[1]!.trailing]);
+  const needs = widthAt(bar.label, "max-content") + 16 + widthAt(bar.trailing, "max-content");
+  cleanup();
+  const { rows } = await openTrailingRows(options, "bar", needs - 1 + measured.chrome);
+  const trailing = rows[1]!.trailing;
+  const lines = visibleLines(trailing);
+  expect(lines.map((line) => line.text)).toEqual(["receipt paper", "switched off"]);
+  for (const line of lines)
+    expect(line.right).toBeCloseTo(trailing.getBoundingClientRect().right, 0);
+  expect(trailing.textContent).toBe(options[1]!.trailing);
+});
+
+test("a narrow open row wraps its name rather than break a Spanish trailing word, while both longest words fit", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  const options = [
+    { value: "kitchen", label: "Kitchen", trailing: "papel de ticket" },
+    { value: "terrace", label: "Terrace", trailing: "papel de ticket · ocupada" },
+    { value: "bar", label: "Back bar", trailing: "papel de ticket · desactivada" },
+  ];
+  const measured = await openTrailingRows(options, "bar", null);
+  const bar = measured.rows[2]!;
+  // Room for "Back" and "desactivada" side by side, but not for "Back bar" beside "desactivada".
+  const words = widthAt(bar.label, "min-content") + 16 + widthAt(bar.trailing, "min-content");
+  expect(widthAt(bar.label, "max-content") - widthAt(bar.label, "min-content")).toBeGreaterThan(4);
+  cleanup();
+  const { el, rows } = await openTrailingRows(options, "bar", words + 3 + measured.chrome);
+  rows.forEach(({ trailing }, index) => {
+    const drawn = textLines(trailing).map((line) => line.text);
+    expect(drawn.join(" "), drawn.join(" / ")).toBe(options[index]!.trailing);
+  });
+  const name = rows[2]!.label;
+  expect(textLines(name).map((line) => line.text)).toEqual(["Back", "bar"]);
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  const edge = rows[0]!.trailing.getBoundingClientRect().right;
+  for (const { label, trailing } of rows) {
+    expect(trailing.getBoundingClientRect().right).toBeCloseTo(edge, 0);
+    const gap = trailing.getBoundingClientRect().left - label.getBoundingClientRect().right;
+    expect(gap).toBeGreaterThanOrEqual(15.5);
+  }
+  const { trigger, popup } = fieldParts(el);
+  expect(popup.getBoundingClientRect().width).toBeCloseTo(trigger.getBoundingClientRect().width, 0);
 });
 
 test("beside a row whose trailing text wraps, a short row keeps its trailing text on one line at the row's end", async () => {
@@ -5176,7 +5590,36 @@ test("stable-width with trailing text opens a list exactly as wide as the closed
   }
 });
 
-test("on a phone, a field its container keeps narrower than a long trailing row opens a list exactly as wide as the field", async () => {
+test("a narrow field in a wide window opens a list wider than the field, its long row's name and trailing text each on one line", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  await page.viewport(1024, 700);
+  onTestFinished(() => page.viewport(width, height));
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order style="width: 172px"></wt-combobox>',
+    [
+      { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+      {
+        value: "long",
+        label: "Downstairs terrace receipt printer by the doors",
+        trailing: "receipt paper · switched off",
+      },
+    ],
+  );
+  host.style.margin = "0 17px";
+  await userEvent.click(fieldParts(el).trigger);
+  const { trigger, popup } = fieldParts(el);
+  const field = trigger.getBoundingClientRect();
+  const list = popup.getBoundingClientRect();
+  expect(list.width).toBeGreaterThan(field.width + 100);
+  expect(list.left).toBeGreaterThanOrEqual(8);
+  expect(list.right).toBeLessThanOrEqual(innerWidth - 8);
+  const row = optionRows(el)[1]!;
+  expect(textLines(row.querySelector<HTMLElement>(".option-label")!).length).toBe(1);
+  const trailing = textLines(row.querySelector<HTMLElement>(".option-trailing")!);
+  expect(trailing.map((line) => line.text)).toEqual(["receipt paper · switched off"]);
+});
+
+test("on a phone, a long trailing row widens the list past its field only as far as the 8 px gutters, and shares its line there", async () => {
   const [width, height] = [window.innerWidth, window.innerHeight];
   await page.viewport(390, 700);
   onTestFinished(() => page.viewport(width, height));
@@ -5198,8 +5641,13 @@ test("on a phone, a field its container keeps narrower than a long trailing row 
     const { trigger, popup } = fieldParts(el);
     const field = trigger.getBoundingClientRect();
     const list = popup.getBoundingClientRect();
-    expect(Math.abs(list.left - field.left), `${stable} ${status}: left`).toBeLessThanOrEqual(1);
-    expect(Math.abs(list.right - field.right), `${stable} ${status}: right`).toBeLessThanOrEqual(1);
+    expect(list.width, `${stable} ${status}: width`).toBeGreaterThan(field.width);
+    expect(list.left, `${stable} ${status}: left`).toBeGreaterThanOrEqual(8);
+    expect(list.right, `${stable} ${status}: right`).toBeLessThanOrEqual(innerWidth - 8);
+    if (status === LONG_STATUS) {
+      expect(list.left, `${stable}: left`).toBeCloseTo(8, 0);
+      expect(list.right, `${stable}: right`).toBeCloseTo(innerWidth - 8, 0);
+    }
     const [kitchen, bar] = optionRows(el);
     const label = bar!.querySelector<HTMLElement>(".option-label")!;
     const trailing = bar!.querySelector<HTMLElement>(".option-trailing")!;
@@ -5210,6 +5658,7 @@ test("on a phone, a field its container keeps narrower than a long trailing row 
     );
     const lines = textLines(trailing);
     expect(lines.map((line) => line.text).join(" "), status).toBe(status);
+    if (status === LONG_STATUS) expect(lines.length, stable).toBeGreaterThan(1);
     const right = trailing.getBoundingClientRect().right;
     for (const line of lines) expect(line.right, status).toBeLessThanOrEqual(right + 0.01);
     cleanup();

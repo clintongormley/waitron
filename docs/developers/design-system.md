@@ -1822,13 +1822,21 @@ so the `trailing` text ends at the same edge on every row; a list without it dra
 A pick-several field shows it closed while exactly one option is picked, or while none is and
 `show-empty-option` shows the empty option. A search matches the `trailing` text as well as the
 option's text, listing, within its group, an option whose text alone matches before one that
-needs its `trailing`. Where a row or the closed field is too narrow for both, the option's text and
-its `trailing` text each get at least half the width beside the gap, or all they need if less. On
-the closed field each stays on one line and is cut with an ellipsis, though `trailing` text less than
-a pixel too long for its share takes that pixel from the space before the arrow and is drawn whole.
-In an open row both wrap, the `trailing` text's lines ending at the row's shared edge. An open list
-where any option has `trailing` text is exactly as wide as its field, so a row too long for the field
-shares its line that way.
+needs its `trailing`. Where the closed field is too narrow for both on one line, the name is cut
+with an ellipsis first, down to its first word (or first six characters, where that word is longer)
+and an ellipsis; narrower still, the `trailing` text moves to a line of its own under the name, the
+name's line cut with an ellipsis if it still does not fit and the `trailing` text wrapping between
+its words onto further lines, breaking inside a word only where that word alone is wider than the
+line. Where an open row is too narrow
+for both, the option's text and its `trailing` text each get at least half the width beside the
+gap, or all they need if less. In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
+would break one of its words, each part gets at least its longest word instead, so the name wraps
+between its words first, unless the two longest words do not fit side by side. Wherever the
+`trailing` text wraps, closed or open, it breaks between its parts (the pieces between ` · `
+separators) before inside one, and a separator shows only between two parts on the same line,
+never at a line's start or end; its text stays the `trailing` string. An open list
+grows past its field to fit its longest row, up to the window's width less 8 px a side, so only a row
+too long for the window shares its line that way.
 
 A printer row puts the printer's name in `label` and `printerDetail(locale, { paper, state })`
 from `@waitron/ui` in `trailing`. `paper` is `58mm`, `80mm`, `a4`, `letter`, or `receipt` where
@@ -1836,6 +1844,8 @@ the screen knows only that it is a receipt printer; `state` is `busy` or `switch
 returns the paper, then ` · `, then the state, either alone, or "" when neither is given. Its
 words are English, Spanish and Catalan (Valencian uses the Catalan words): "58 mm", "80 mm" and
 "A4" in every language; "Letter", "receipt paper", "busy" and "switched off" in English.
+An Inherit row for a printer puts the followed printer's `printerDetail` in `trailing` the same
+way, and the closed field shows it after the `valueLabel`.
 
 #### Hints
 

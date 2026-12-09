@@ -12,8 +12,16 @@ import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import { searchOptions } from "./wt-combobox-search.js";
-import { tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
 import {
+  keepWordsWhole,
+  tick,
+  trailingParts,
+  trailingStyles,
+  widthOption,
+} from "./wt-combobox-trailing.js";
+import { valueLine, valueLineStyles } from "./wt-combobox-value-line.js";
+import {
+  cutAbove,
   cutThroughRow,
   dismissPickerPopup,
   popupIndex,
@@ -100,28 +108,6 @@ function isNavigationKey(key: string): key is NavigationKey {
 
 function isPrintable(event: KeyboardEvent): boolean {
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
-}
-
-/** The box of the innermost element laid out before `start` inside `box` that a line at viewport `y`
- * passes through, even with only a sliver below it. Only preceding siblings are candidates, level by
- * level up to `box`, so `start`'s own containers never count as cut. */
-function cutAbove(start: Element, box: HTMLElement, y: number): DOMRect | null {
-  let node = start;
-  while (node !== box) {
-    for (
-      let sibling = node.previousElementSibling;
-      sibling;
-      sibling = sibling.previousElementSibling
-    ) {
-      if (sibling.assignedSlot !== node.assignedSlot) continue;
-      const rect = sibling.getBoundingClientRect();
-      if (rect.top < y && rect.bottom > y) return rect;
-    }
-    // `box` came from the same walk (`scrollingBox`), so the walk reaches it before running out.
-    const parent = (node.assignedSlot ?? node.parentNode)!;
-    node = parent instanceof ShadowRoot ? parent.host : (parent as Element);
-  }
-  return null;
 }
 
 @customElement("wt-combobox")
@@ -457,6 +443,7 @@ export class WtCombobox extends LitElement {
       }
     `,
     trailingStyles,
+    valueLineStyles,
     boxedFieldStyles,
   ];
 
@@ -947,8 +934,8 @@ export class WtCombobox extends LitElement {
     // Measure at the final width so wrapped rows contribute their drawn height.
     this.popup.style.width = "max-content";
     this.popup.style.minWidth = `${anchor.width}px`;
-    // Rows with trailing text share their line rather than widen the list past its field.
-    this.popup.style.maxWidth = `${this.hasTrailing ? anchor.width : innerWidth - 16}px`;
+    this.popup.style.maxWidth = `${innerWidth - 16}px`;
+    keepWordsWhole(this.listbox);
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();
     const bounds = this.stayInBox ? this.boxBounds() : { top: 0, bottom: innerHeight };
@@ -1205,7 +1192,7 @@ export class WtCombobox extends LitElement {
             : nothing
         }
         ${this.renderIcon(option, false)}
-        ${option.trailing ? html`<span class="option-line">${this.renderOptionText(option)}<span class="option-trailing">${option.trailing}</span></span>` : this.renderOptionText(option)}
+        ${option.trailing ? html`<span class="option-line">${this.renderOptionText(option)}<span class="option-trailing">${trailingParts(option.trailing, true)}</span></span>` : this.renderOptionText(option)}
         ${this.renderIcon(option, true)}
         ${this.multiple ? nothing : tick(selected, this.hasTrailing)}
       </li>
@@ -1321,7 +1308,7 @@ export class WtCombobox extends LitElement {
               : nothing
           }
           ${this.renderIcon(this.chosenOption, false, `${this.valueId}-icon`)}
-          ${trailing ? html`<span class="value-line">${value}<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span></span>` : value}
+          ${trailing ? valueLine(value, shownText, trailing, `${this.valueId}-trailing`) : value}
           ${picked?.widths ?? nothing}
           ${guard([this.reservedTexts], () =>
             this.reservedTexts.map(({ text, trailing: detail }) => widthOption(text, detail)),
