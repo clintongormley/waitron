@@ -23,7 +23,11 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
-import { filedInvoiceOf, filedInvoicesOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedInvoicesOf,
+  filedRecordsOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
