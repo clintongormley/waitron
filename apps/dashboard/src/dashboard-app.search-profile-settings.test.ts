@@ -92,15 +92,19 @@ it("keeps a linked phone section and its first setting above the Save row", asyn
 it("keeps a tapped phone heading in place as the section opens", async () => {
   await page.viewport(390, 844);
   const { app } = await mountProfileApp({ path: "/device-profiles/profile/dp1" });
-  const section = profileScreen(app).shadowRoot!.querySelector<
-    HTMLElementTagNameMap["wt-disclosure"]
-  >('wt-disclosure[data-profile-section="where"]');
-  await section!.updateComplete;
-  const heading = section!.shadowRoot!.querySelector("button")!;
+  const root = profileScreen(app).shadowRoot!;
+  const findSection = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+      'wt-disclosure[data-profile-section="where"]',
+    );
+  await expect.poll(findSection).not.toBeNull();
+  const section = findSection()!;
+  await section.updateComplete;
+  const heading = section.shadowRoot!.querySelector("button")!;
   const top = heading.getBoundingClientRect().top;
   await userEvent.click(heading);
-  await section!.whenSettled();
-  expect(section!.open).toBe(true);
+  await section.whenSettled();
+  expect(section.open).toBe(true);
   expect(heading.getBoundingClientRect().top).toBeCloseTo(top, 0);
 });
 
