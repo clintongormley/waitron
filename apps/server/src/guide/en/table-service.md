@@ -9,8 +9,8 @@ blocked so you can practise recovery. In the dashboard's **Payments**, a manager
 
 To discount a dish already sent, open its row among the sent dishes, press **More** (⋮) and choose
 **Discount…**. To discount the whole table bill, choose **Discount the bill** from **⋮** beside the
-bill switcher; for a set menu, open its row in **Bill** and choose **Discount…**. On a Counter order already sent or parked, choose **Discount…** beside a
-dish or extra in the basket, or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
+bill switcher; for a set menu, open its row in **Bill** and choose **Discount…**. At the Counter, once you open a parked order or a
+table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. Then choose how much, and the button says what comes off. On a
 dish with no extras, a reason that allows only Free, and asks for no words, applies as soon as you

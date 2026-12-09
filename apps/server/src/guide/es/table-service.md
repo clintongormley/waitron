@@ -11,8 +11,8 @@ registrar un cobro.
 Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos enviados, pulsa
 **Más** (⋮) y elige **Descuento…**. Para toda la cuenta de una mesa, elige **Descuento en la
 cuenta** en **⋮** junto al selector de cuentas; para un menú, abre su línea en **Cuenta** y elige
-**Descuento…**. En un pedido del mostrador ya enviado o aparcado, elige **Descuento…** junto a un plato o extra de la cesta, o
-**Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
+**Descuento…**. En el mostrador, cuando abres en la cesta un pedido aparcado o la cuenta de una mesa, elige
+**Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
 el motivo pide unas palabras, escríbelas. Después indica cuánto, y el botón dice lo que se
 descuenta. En un plato sin extras, un motivo que solo permite Gratis, y que no pide
