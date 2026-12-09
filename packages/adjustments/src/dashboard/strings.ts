@@ -50,7 +50,8 @@ const en = {
   "adjustments.field.max_amount_hint": "Counts the discounts with this reason on the bill.",
   "adjustments.field.note_required": "Note required",
   "adjustments.field.note_required_void_hint": "The till asks for the note with “Say why”.",
-  "adjustments.void_rule": "Removing the charge of a dish already sent needs Approve discounts.",
+  "adjustments.void_rule":
+    "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
   "adjustments.save": "Save",
   "adjustments.cancel": "Cancel",
   "adjustments.delete": "Delete",
@@ -244,7 +245,8 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.field.max_amount_hint": "Cuenta los descuentos con este motivo en la cuenta.",
   "adjustments.field.note_required": "Pide una nota",
   "adjustments.field.note_required_void_hint": "La caja pide la nota con «Indica el motivo».",
-  "adjustments.void_rule": "Quitar el cargo de un plato ya enviado requiere Aprobar descuentos.",
+  "adjustments.void_rule":
+    "Quitar el cargo de un plato que la cocina ya ha empezado o servido requiere Aprobar descuentos.",
   "adjustments.save": "Guardar",
   "adjustments.cancel": "Cancelar",
   "adjustments.delete": "Eliminar",
