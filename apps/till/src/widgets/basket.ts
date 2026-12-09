@@ -169,9 +169,13 @@ export class TillBasket extends LitElement {
     return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
   }
 
-  /** Where focus goes once Discount… is gone from the row holding any of `lineIds`. */
-  discountedControl(lineIds: readonly string[]): Promise<HTMLElement | null> {
-    return discountedRowControl(this.renderRoot, this.store, lineIds);
+  /** Where focus goes once a discount given on any of `given` leaves no Discount… on the row
+   * holding any of `row`. */
+  discountedControl(
+    given: readonly string[],
+    row: readonly string[] = given,
+  ): Promise<HTMLElement | null> {
+    return discountedRowControl(this.renderRoot, this.store, given, row);
   }
 
   #cancelling(line: OrderLine): boolean {

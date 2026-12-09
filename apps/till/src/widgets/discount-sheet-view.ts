@@ -45,6 +45,13 @@ export function counterDiscounted(open: Adjusting): readonly string[] {
   return lineIds ?? [lineId];
 }
 
+/** The lines a saved Counter discount `open` was given on: those of the extra picked in its What
+ * row, else of what it discounts. */
+export function counterGiven(open: Adjusting): readonly string[] {
+  const { lineId, lineIds } = open.choice ?? {};
+  return lineIds ?? (lineId === undefined ? counterDiscounted(open) : [lineId]);
+}
+
 /** The Discount sheet, with the PIN window over it. A table's: for a sent dish, where the dish's ⋮
  * sheet was, whose Back reopens that sheet; for anything else, under the order column with no Back.
  * The Counter's, with no Back: beside the basket row of what it discounts, else from the bottom. */

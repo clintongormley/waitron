@@ -360,3 +360,53 @@ it("finds, for a Counter row whose Discount… is gone, the Remove of the last d
     el.shadowRoot!.querySelector('[data-draft-row="0"]'),
   );
 });
+
+it("finds, for a Counter discount given on an extra, its Remove, else the dish's row's own button", async () => {
+  const props = { counterTicket: true, compactRows: true };
+  const { el } = await basketWith([onLine("d-bacon", "bacon-2")], undefined, {
+    props,
+    lines: unsent,
+  });
+  const dish = ["burger-1", "burger-2"];
+
+  expect(
+    (await el.discountedControl(["bacon-2"], dish))?.getAttribute("data-discount-remove"),
+  ).toBe("d-bacon");
+  el.discounts = { ...el.discounts!, readOnly: true };
+  await el.updateComplete;
+  expect(await el.discountedControl(["bacon-2"], dish)).toBe(
+    el.shadowRoot!.querySelector('[data-draft-row="0"]'),
+  );
+});
+
+it("finds, for a full sent Counter row with no Remove, the row's details button", async () => {
+  const { el, rows } = await basketWith([onLine("d-sent", "burger-1")], undefined, {
+    props: { counterTicket: true, lineDetails: true, compactRows: true },
+  });
+  el.discounts = { ...el.discounts!, readOnly: true };
+  await el.updateComplete;
+  await rows[0]!.updateComplete;
+  expect(rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")).toBeNull();
+
+  expect(await el.discountedControl(["burger-1"])).toBe(
+    el.shadowRoot!.querySelector('[data-line-detail="0"]'),
+  );
+});
+
+it("passes over a Remove disabled while a discount is being removed for the row's own button", async () => {
+  const { el, rows } = await basketWith([onLine("d-existing", "burger-1")], undefined, {
+    props: { counterTicket: true, compactRows: true },
+    lines: unsent,
+  });
+  el.discounts = { ...el.discounts!, removing: "d-other" };
+  await el.updateComplete;
+  await rows[0]!.updateComplete;
+  const remove = rows[0]!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+    "[data-discount-remove]",
+  )!;
+  expect(remove.disabled).toBe(true);
+
+  expect(await el.discountedControl(["burger-1"])).toBe(
+    el.shadowRoot!.querySelector('[data-draft-row="0"]'),
+  );
+});

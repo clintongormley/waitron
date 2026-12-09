@@ -36,7 +36,11 @@ import {
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
 import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
-import { counterDiscounted, discountSheetView } from "../widgets/discount-sheet-view.js";
+import {
+  counterDiscounted,
+  counterGiven,
+  discountSheetView,
+} from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -195,8 +199,8 @@ export class TillAdjustments {
   }
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
-   * `open` discounted while it is drawn; otherwise to the Remove of the discount drawn under it, or
-   * its row; otherwise to the first control outward from the page. Focus the person has meanwhile
+   * `open` discounted while it is drawn; otherwise to the enabled Remove of the discount it saved,
+   * or a control of its row; otherwise to the first control outward from the page. Focus the person has meanwhile
    * put on a control stays there. */
   async #returnCounterFocus(open: Adjusting): Promise<void> {
     await this.host.updateComplete;
@@ -208,7 +212,7 @@ export class TillAdjustments {
     const ids = counterDiscounted(open);
     let control = basket?.compControl(ids) ?? null;
     if (control === null && ids.length > 0) {
-      control = (await basket?.discountedControl(ids)) ?? null;
+      control = (await basket?.discountedControl(counterGiven(open), ids)) ?? null;
       if (this.host.adjusting !== null || !nothingFocused()) return;
     }
     if (control === null || !takesFocus(control)) focusOutward(this.host.root);

@@ -197,6 +197,67 @@ function listing(
   };
 }
 
+/** Sends wo-9's Croquetas (l-1) to the kitchen with a €1.00 Cheese extra, line l-extra. */
+function withCheese(held: HeldOrder, listed: TabLines): void {
+  held.lines[0]!.product!.offeredModifiers = [
+    {
+      kind: "extras",
+      id: "extras",
+      name: "Extras",
+      customerName: { en: "Customer extras" },
+      kitchenName: "Kitchen extras",
+      minPicks: 0,
+      maxPicks: null,
+      items: [
+        {
+          productId: "cheese",
+          name: "Cheese",
+          customerName: { en: "Customer cheese" },
+          kitchenName: "Kitchen cheese",
+          presentation: {
+            name: "Cheese",
+            customerName: { en: "Customer cheese" },
+            kitchenName: "Kitchen cheese",
+            variantName: null,
+            variantCustomerName: null,
+            variantKitchenName: null,
+          },
+          portion: "1",
+          unit,
+          price: "1.00",
+          maxQuantity: null,
+          preselected: false,
+          addAllergens: null,
+          suitableFor: [],
+        },
+      ],
+    },
+  ];
+  held.lines[0]!.extras = [
+    {
+      productId: "cheese",
+      name: "Cheese",
+      descriptions: { en: "Customer cheese" },
+      kitchenName: "Kitchen cheese",
+      price: "1.00",
+      quantity: 1,
+      listId: "extras",
+    },
+  ];
+  listed.lines[0]!.sentAt = "2026-11-07T12:00:00.000Z";
+  listed.lines[0]!.state = "queued";
+  listed.lines.push(
+    tabLine({
+      id: "l-extra",
+      lineNo: 3,
+      parentLineNo: 1,
+      listId: "extras",
+      name: "Cheese",
+      productId: "cheese",
+    }),
+  );
+}
+
 const complaint: AdjustmentReason = {
   id: "r-complaint",
   name: "Complaint",
@@ -1301,6 +1362,60 @@ describe("till-app: comping a stored counter order", () => {
     expect(counter(el).store.revision).toBe(5);
   });
 
+  it("puts focus on the Remove under a free dish's extra the dish's Discount… made free, the Discount… gone", async () => {
+    const held = heldOrder(4);
+    const listed = listing(4);
+    withCheese(held, listed);
+    held.lines[0]!.product!.unitPrice = "0.00";
+    held.total = "3.50";
+    listed.lines[0]!.unitPriceGross = "0.00";
+    const free: PendingDiscountView = {
+      id: "d-extra-free",
+      lines: [{ lineId: "l-extra", takes: "1.00" }],
+      target: { kind: "line", lineId: "l-extra" },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "1.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Complaint",
+    };
+    let saved = false;
+    const el = await retrieved({
+      retrieveWorkingOrder: vi.fn(async () =>
+        saved ? { ...held, revision: 5, total: "2.50", discounts: [free] } : held,
+      ),
+      getTabLines: vi.fn(async () => (saved ? { ...listed, revision: 5 } : listed)),
+      previewAdjustment: vi.fn(async () =>
+        preview({
+          reduction: "1.00",
+          nominalValue: "1.00",
+          billTotal: { before: "3.50", after: "2.50" },
+        }),
+      ),
+      applyAdjustment: vi.fn(async () => {
+        saved = true;
+        return { adjustmentIds: [], revision: 5, party: null };
+      }),
+    });
+    await userEvent.click(page.elementLocator(inBasket(el, '[data-comp-line="0"]')!));
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await chooseReason(el, "Complaint");
+    await tapSheet(el, '[data-discount-target="l-extra"]');
+    await press(el, await confirmSheet(el));
+    await flush(el, 8);
+    expect(saved).toBe(true);
+    expect(sheet(el)).toBeNull();
+    expect(inBasket(el, '[data-comp-dish~="l-1"]')).toBeNull();
+    const remove = () =>
+      [...basket(el).shadowRoot!.querySelectorAll("till-bill-discount-row")]
+        .map((row) => row.shadowRoot!.querySelector('[data-discount-remove="d-extra-free"]'))
+        .find((control) => control !== null) ?? null;
+    await expect.poll(remove).not.toBeNull();
+    await expect.poll(() => holds(remove()!, focused())).toBe(true);
+  });
+
   it.each(["cancel", "comp"] as const)(
     "carries a retrieved table bill's editor expectation when %s adjusts an extra",
     async (kind) => {
@@ -1312,64 +1427,8 @@ describe("till-app: comping a stored counter order", () => {
       };
       const held = heldOrder(4);
       held.expectedEdit = expectedEdit;
-      held.lines[0]!.product!.offeredModifiers = [
-        {
-          kind: "extras",
-          id: "extras",
-          name: "Extras",
-          customerName: { en: "Customer extras" },
-          kitchenName: "Kitchen extras",
-          minPicks: 0,
-          maxPicks: null,
-          items: [
-            {
-              productId: "cheese",
-              name: "Cheese",
-              customerName: { en: "Customer cheese" },
-              kitchenName: "Kitchen cheese",
-              presentation: {
-                name: "Cheese",
-                customerName: { en: "Customer cheese" },
-                kitchenName: "Kitchen cheese",
-                variantName: null,
-                variantCustomerName: null,
-                variantKitchenName: null,
-              },
-              portion: "1",
-              unit,
-              price: "1.00",
-              maxQuantity: null,
-              preselected: false,
-              addAllergens: null,
-              suitableFor: [],
-            },
-          ],
-        },
-      ];
-      held.lines[0]!.extras = [
-        {
-          productId: "cheese",
-          name: "Cheese",
-          descriptions: { en: "Customer cheese" },
-          kitchenName: "Kitchen cheese",
-          price: "1.00",
-          quantity: 1,
-          listId: "extras",
-        },
-      ];
       const listed = listing(4);
-      listed.lines[0]!.sentAt = "2026-11-07T12:00:00.000Z";
-      listed.lines[0]!.state = "queued";
-      listed.lines.push(
-        tabLine({
-          id: "l-extra",
-          lineNo: 3,
-          parentLineNo: 1,
-          listId: "extras",
-          name: "Cheese",
-          productId: "cheese",
-        }),
-      );
+      withCheese(held, listed);
       const el = await retrieved({
         retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
         getTabLines: vi.fn().mockResolvedValue(listed),
