@@ -4092,15 +4092,12 @@ export class TillTableOrderScreen extends LitElement {
     const keepOwn = this.actionVerb === "move" && own.size > 1;
     const partyZoneId = this.#partyZoneId();
     const zoneId = this.actionVerb === "join" ? partyZoneId : null;
-    const rank = (table: TableState) => {
-      if (table.zoneId === partyZoneId && partyZoneId !== null) return -1;
-      const at = this.zones.findIndex((zone) => zone.id === table.zoneId);
-      return at === -1 ? this.zones.length : at;
-    };
+    const ownRoomFirst = (table: TableState) =>
+      partyZoneId !== null && table.zoneId === partyZoneId ? 0 : 1;
     const tables = pickableTables(
       this.tables.filter((table) => zoneId === null || table.zoneId === zoneId),
       this.zones,
-    ).sort((a, b) => rank(a) - rank(b));
+    ).sort((a, b) => ownRoomFirst(a) - ownRoomFirst(b));
     const owned = keepOwn ? tables.filter((table) => own.has(table.id)) : [];
     return [...owned, ...tables.filter((table) => !own.has(table.id))];
   }

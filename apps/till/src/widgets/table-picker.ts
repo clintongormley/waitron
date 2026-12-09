@@ -62,14 +62,19 @@ export function tablePicker(
 }
 
 /** The tables a bill may be taken to: every seated table, and a free one only in a zone that seats
- * guests, sorted by shown name. */
+ * guests; the rooms in `zones`' order, which is the floor's, each room's tables in number order,
+ * and a table in no known room last. */
 export function pickableTables(
   tables: readonly TableState[],
   zones: readonly FloorZone[],
 ): TableState[] {
+  const room = (table: TableState) => {
+    const at = zones.findIndex((zone) => zone.id === table.zoneId);
+    return at === -1 ? zones.length : at;
+  };
   return tables
     .filter(
       (table) => table.party !== null || seatsGuests(zones.find((z) => z.id === table.zoneId)),
     )
-    .sort((a, b) => inNumberOrder(shownName(a), shownName(b)));
+    .sort((a, b) => room(a) - room(b) || inNumberOrder(shownName(a), shownName(b)));
 }

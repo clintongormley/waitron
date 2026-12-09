@@ -670,7 +670,7 @@ describe("till-held-orders: moving a counter order to a table", () => {
         [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")].map(
           (row) => row.dataset.target,
         ),
-      ).toEqual(["closed-free", "closed-seated", "open-free"]);
+      ).toEqual(["open-free", "closed-free", "closed-seated"]);
     },
   );
 
