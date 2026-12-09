@@ -482,10 +482,12 @@ it("requires manual-terminal confirmation and an approving PIN without asking a 
     .where(eq(deviceProfiles.id, profileId));
   const t = await target("card", true),
     req = ask(t.tenderId, { manualConfirmed: true });
+  const unrefused = await effects();
   expect(await create(t.saleId, req, venue.cookie)).toMatchObject({
     status: 403,
     json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
   });
+  expect(await effects()).toEqual(unrefused);
   const result = await create(t.saleId, {
     ...req,
     override: { personId: venue.adminId, pin: "1234" },
