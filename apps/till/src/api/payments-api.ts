@@ -217,8 +217,10 @@ export interface TillSaleResult extends ReceiptPresentation {
   slipPaymentId?: string;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment?: boolean;
-  /** The full invoice the receipt was made into; absent while it was not. */
-  reissuedAs?: { saleId: string; number: string };
+  /** The newest version (`latestVersionIdSql`) of the invoice the sale now stands for, when that is
+   * not the sale itself: of the full invoice it was made into or moved to, else of its own full
+   * invoice once restated or replaced. Absent while there is none. */
+  newestVersion?: { saleId: string; number: string };
   invoiceEvidence?: InvoiceEvidence;
   issuedOffsetMinutes?: number;
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";

@@ -79,8 +79,10 @@ export interface TillSaleResult extends ReceiptPresentation, ReceiptIssuerFacts 
   payments?: BillTenderLine[];
   /** What an issued, unsettled sale still owes, tips aside; absent when nothing is. */
   owed?: string;
-  /** The full invoice the receipt was made into; absent while it was not. */
-  reissuedAs?: { saleId: string; number: string };
+  /** The newest version (`latestVersionIdSql`) of the invoice the sale now stands for, when that is
+   * not the sale itself: of the full invoice it was made into or moved to, else of its own full
+   * invoice once restated or replaced. Absent while there is none. */
+  newestVersion?: { saleId: string; number: string };
   /** Discounts on the whole bill, printed after the goods; absent when there are none. */
   billAdjustments?: ReceiptAdjustment[];
   /** A restatement's corrected bill: by rate, what its versions filed less their rows naming a line,

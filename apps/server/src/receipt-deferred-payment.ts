@@ -13,9 +13,10 @@ import { readBankAccount } from "@waitron/provisioning";
  * Defined when `saleId`, or a sale it was made from, was closed as a deferred payment; carries the
  * venue's bank account as it is now. It follows a sale back through replacements and restatements,
  * and from a full invoice to the receipt it was made from or the full invoice it was moved from;
- * never through corrections by differences, nor from the credit that cancelled either. A full
- * invoice moved to another customer, and every version of it, answers nothing: the new invoice
- * carries the debt, and the old customer must not be asked to pay it too.
+ * never through corrections by differences, nor from the credit that cancelled either. A version
+ * a later restatement restates answers nothing. A full invoice moved to another customer, and every
+ * version of it, answers nothing: the new invoice carries the debt, and the old customer must not be
+ * asked to pay it too.
  */
 export async function readDeferredPayment(
   tx: Transaction,
@@ -49,6 +50,7 @@ export function deferredTenderQuery(saleId: string): SQL {
     )
     select 1 from replaced r cross join ${tenders} t on t.sale_id = r.id
     where t.method = 'deferred'
+      and not exists (select 1 from ${sales} later where later.restates_sale_id = ${saleId})
       and not exists (
         select 1 from versions v cross join ${saleReissues} m on m.original_sale_id = v.id
         where not ${originalIsReceipt(sql`m.original_sale_id`)}

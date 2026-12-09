@@ -96,12 +96,25 @@ describe("readDeferredPayment", () => {
     const first = await inTx(t.venue, (tx) =>
       insertCorrective(tx, sale.id, { total: "-2.00", restates: sale.id, restatedTotal: "16.00" }),
     );
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, first))).toBeDefined();
     const second = await inTx(t.venue, (tx) =>
       insertCorrective(tx, sale.id, { total: "-2.00", restates: first, restatedTotal: "14.00" }),
     );
-    for (const id of [first, second]) {
-      expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeDefined();
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, second))).toBeDefined();
+  });
+
+  it("answers only the newest version of a restated sale, never a version a later restatement restates", async () => {
+    const sale = await deferredSale();
+    const first = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, sale.id, { total: "0.00", restates: sale.id, restatedTotal: "18.00" }),
+    );
+    const second = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, sale.id, { total: "0.00", restates: first, restatedTotal: "18.00" }),
+    );
+    for (const id of [sale.id, first]) {
+      expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeUndefined();
     }
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, second))).toBeDefined();
   });
 
   it("does not follow a correction by differences, nor answer a cash or unpaid sale", async () => {
@@ -196,6 +209,10 @@ describe("readDeferredPayment", () => {
       expect.stringMatching(/^SEARCH m USING (COVERING )?INDEX sale_reissues_original_key/u),
     );
     expect(steps.filter((step) => /^SCAN m\b/u.test(step))).toEqual([]);
+    expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH later USING (COVERING )?INDEX sales_one_restatement_uq/u),
+    );
+    expect(steps.filter((step) => /^SCAN later\b/u.test(step))).toEqual([]);
   });
 
   it("answers no account once the setting is cleared", async () => {

@@ -336,7 +336,8 @@ async function chargedForASale(
 
 const corrections = alias(sales, "corrections");
 
-/** An issued invoice is reused only while nothing has corrected, paid or voided it. */
+/** An issued invoice is reused only while nothing has paid or voided it, or corrected more than
+ * its customer's details. */
 async function refuseTouchedSale(
   tx: Transaction,
   saleId: string,
@@ -361,7 +362,15 @@ function touchedSaleQuery(tx: Transaction, saleId: string) {
         tx
           .select({ id: corrections.id })
           .from(corrections)
-          .where(correctivesOf(sql`${corrections}`, sql`${saleId}`)),
+          .where(
+            and(
+              correctivesOf(sql`${corrections}`, sql`${saleId}`),
+              // Correcting the customer's details alone restates the invoice with no change of figures.
+              sql`not (${corrections.restatesSaleId} is not null and ${corrections.total} = 0
+                and json_array_length(${corrections.vatBreakdown}) = 0
+                and ${corrections.correctionReason} = 'other')`,
+            ),
+          ),
       ),
       tendered: any(tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId))),
       settled: any(

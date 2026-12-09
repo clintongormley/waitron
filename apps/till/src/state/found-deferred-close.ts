@@ -8,7 +8,7 @@ export interface FoundDeferredPorts {
     open: Pick<DeferredClosing, "from" | "bill" | "visit" | "label" | "expectedEdit" | "selection">,
   ): void;
   session(): number;
-  /** The closed bill's documents window. */
+  /** The closed bill's documents window, or its invoice's newest version. */
   show(ticket: TillSaleResult, open: DeferredClosing): Promise<void>;
   /** Reads the bill again into Find a bill's collection window. */
   reopen(billId: string): Promise<void>;

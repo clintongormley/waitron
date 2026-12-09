@@ -15,6 +15,21 @@ export const LIGHTHOUSE = {
   countryCode: "ES",
 };
 
+/** Change customer, signed in as the administrator, moves the full invoice `saleId` to
+ * `LIGHTHOUSE`; the new invoice's sale id. Throws when the move is refused. */
+export async function moveTo(t: DeferredCloseKit, saleId: string): Promise<string> {
+  const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
+  const moved = await send(
+    t.venue.app,
+    cookie,
+    "POST",
+    `/api/transactions/${saleId}/customer-change`,
+    { submissionId: randomUUID(), recipient: LIGHTHOUSE },
+  );
+  if (moved.status !== 200) throw new Error(`move refused: ${JSON.stringify(moved.json)}`);
+  return (moved.json as { invoice: { saleId: string } }).invoice.saleId;
+}
+
 /** A €12.00 full invoice to `RECIPIENT`, closed as a deferred payment, then moved by Change
  * customer to `LIGHTHOUSE`: a credit naming `RECIPIENT` and a new invoice naming `LIGHTHOUSE`.
  * With `correctedFirst`, the customer's details are corrected before the move; `correctionId` is
@@ -38,15 +53,7 @@ export async function movedDeferredInvoice(t: DeferredCloseKit, correctedFirst =
         RECIPIENT.address,
       )
     : null;
-  const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
-  const moved = await send(
-    t.venue.app,
-    cookie,
-    "POST",
-    `/api/transactions/${sale!.id}/customer-change`,
-    { submissionId: randomUUID(), recipient: LIGHTHOUSE },
-  );
-  if (moved.status !== 200) throw new Error(`move refused: ${JSON.stringify(moved.json)}`);
+  await moveTo(t, sale!.id);
   const [link] = t.venue.db.all<{ creditSaleId: string; invoiceSaleId: string }>(
     sql`select credit_sale_id as creditSaleId, invoice_sale_id as invoiceSaleId
       from ${saleReissues} where original_sale_id = ${sale!.id}`,

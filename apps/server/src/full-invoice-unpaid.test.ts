@@ -55,7 +55,7 @@ describe("a receipt made a full invoice before it is paid", () => {
     );
     expect(settled.map((row) => row.saleId)).toEqual([receipt.id]);
     const ticket = await send(venue.app, venue.cookie, "GET", `/api/sales/${party.tabId}`);
-    expect(ticket.json.reissuedAs).toEqual({
+    expect(ticket.json.newestVersion).toEqual({
       saleId: swap.invoiceSaleId,
       number: expect.stringMatching(/^F\//u),
     });
@@ -64,7 +64,7 @@ describe("a receipt made a full invoice before it is paid", () => {
       insertCorrective(tx, swap.invoiceSaleId, { replaces: true }),
     );
     const replaced = await send(venue.app, venue.cookie, "GET", `/api/sales/${party.tabId}`);
-    expect(replaced.json.reissuedAs).toEqual({
+    expect(replaced.json.newestVersion).toEqual({
       saleId: replacement,
       number: expect.stringMatching(/^FR\//u),
     });

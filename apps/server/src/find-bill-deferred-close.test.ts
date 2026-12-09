@@ -22,6 +22,7 @@ import { ALL_MODULES } from "./modules.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { payPart } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
@@ -376,6 +377,35 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
 });
 
 describe("GET /api/bills/:id, then close-deferred from what it read", () => {
+  it("offers the close on a left-unpaid full invoice whose customer's details were corrected, and the paper after it is the correction", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const billId = await leftUnpaidFullInvoice(t);
+    const [invoice] = t.venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${billId}`,
+    );
+    const correction = await correctCustomer(
+      t.venue,
+      invoice!.id,
+      { taxId: RECIPIENT.taxId, legalName: "Harbour Foods SL", countryCode: "ES" },
+      RECIPIENT.address,
+    );
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({
+      close: { total: "12.00", latestCustomer: "Harbour Foods SL", recipient: RECIPIENT },
+    });
+    const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const ticket = await send(t.venue.app, t.venue.cookie, "GET", `/api/sales/${billId}`);
+    expect(ticket.json).toMatchObject({
+      invoiceNumber: expect.stringMatching(/^F\//u),
+      newestVersion: { saleId: correction, number: expect.stringMatching(/^FR\//u) },
+    });
+  });
+
   it("closes a left-unpaid full invoice from the read's values after the venue's language changed", async () => {
     const t = await deferredCloseVenue(store.db);
     await allowCloseDeferred(t);
