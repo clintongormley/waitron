@@ -147,6 +147,70 @@ afterEach(() => {
 });
 
 describe("dashboard Orders", () => {
+  it("uses the shared panel and tags to filter an empty Orders table", async () => {
+    history.replaceState(null, "", "/orders/dates/any/q/Lunch");
+    const empty = { ...PAGE, rows: [], total: 0 };
+    const staffId = "aef3c6b5-ade2-4507-8cb7-a7fe17757686";
+    const api = stubApi({
+      listOrdersPage: vi.fn().mockResolvedValue(empty),
+      listOrderStaff: vi.fn().mockResolvedValue({ staff: [{ id: staffId, name: "Ana" }] }),
+    });
+    const read = vi.mocked(api.background.listOrdersPage).mockResolvedValue(empty);
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
+    await expect.element(page.getByText(tableNoMatches("en-GB"), { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Filters", exact: true }).click({ timeout: 1000 });
+    const choose = async (field: string, value: string) => {
+      const combo = el.shadowRoot!.querySelector(`wt-combobox[name=${field}]`)!;
+      await page.elementLocator(combo.shadowRoot!.querySelector(".trigger")!).click();
+      await page.getByRole("option", { name: value, exact: true }).click();
+    };
+    await choose("status", "Open");
+    await page.getByRole("switch", { name: "Only credited" }).click();
+    await choose("staff", "Ana");
+    await page.getByRole("textbox", { name: "Table", exact: true }).fill("Table 5");
+    await expect
+      .poll(() => read.mock.lastCall?.[0])
+      .toMatchObject({
+        anyDate: true,
+        credited: true,
+        staff: staffId,
+        status: "open",
+        table: "Table 5",
+        q: "Lunch",
+        page: 0,
+      });
+    await page.getByRole("button", { name: "Close filters" }).click();
+    await expect.element(page.getByRole("button", { name: "Filters 4" })).toBeVisible();
+    for (const tag of ["Status: Open", "Status: Only credited", "Staff: Ana", "Table: Table 5"])
+      await expect.element(page.getByText(tag, { exact: true })).toBeVisible();
+
+    const staffTag = page.getByRole("button", { name: /Staff: Ana/ });
+    await staffTag.click();
+    await expect.element(staffTag).not.toBeInTheDocument();
+    await expect
+      .poll(() => read.mock.lastCall?.[0])
+      .toMatchObject({ status: "open", staff: undefined });
+
+    await openCustomDates(el);
+    dateFilterField(el, "from").dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "2026-09-01" } }),
+    );
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect
+      .poll(() => read.mock.lastCall?.[0])
+      .toMatchObject({
+        anyDate: true,
+        q: "Lunch",
+        status: "all",
+        credited: false,
+        staff: undefined,
+        table: undefined,
+      });
+    await expect.element(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+    expect(dateFilterField(el, "from").value).toBe("2026-09-01");
+    expect(dateFilterField(el, "to").value).toBe("");
+  });
+
   it("draws Loading orders until the first page answers", async () => {
     let finish!: (value: OrdersPageDto) => void;
     const first = new Promise<OrdersPageDto>((resolve) => {
@@ -225,13 +289,9 @@ describe("dashboard Orders", () => {
     await openCustomDates(el);
     const after = trigger.element().getBoundingClientRect();
     const from = dateFilterField(el, "from").getBoundingClientRect();
-    const status = el
-      .shadowRoot!.querySelector('wt-combobox[name="status"]')!
-      .getBoundingClientRect();
     expect(after.top).toBeCloseTo(before.top);
-    expect(after.left).toBeCloseTo(status.left);
+    expect(after.left).toBeCloseTo(before.left);
     expect(from.top).toBeGreaterThan(after.bottom);
-    expect(from.bottom).toBeLessThan(status.top);
   });
 
   it("keeps Any date and Only credited when the staff filter returns to Anyone", async () => {
@@ -247,6 +307,7 @@ describe("dashboard Orders", () => {
     await page.getByRole("menuitemradio", { name: "Any date" }).click();
     await expect.poll(() => read.mock.lastCall?.[0].anyDate).toBe(true);
     expect(dateFilter(el).shadowRoot!.querySelector("wt-input")).toBeNull();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
     await page.getByRole("switch", { name: "Only credited" }).click();
     const staff = el.shadowRoot!.querySelector("wt-combobox[name=staff]")!;
     await page.elementLocator(staff.shadowRoot!.querySelector(".trigger")!).click();
@@ -318,8 +379,9 @@ describe("dashboard Orders", () => {
     await expect.element(cells.nth(2)).toHaveTextContent(/^\s*$/);
   });
 
-  it("keeps the status and staff choices readable in the filter bar", async () => {
+  it("keeps the status and staff choices readable in the Filters panel", async () => {
     const { el } = await loaded();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
     for (const name of ["status", "staff"]) {
       const choice = el.shadowRoot!.querySelector<HTMLElement>(`wt-combobox[name=${name}]`)!;
       expect(choice.getBoundingClientRect().width).toBeGreaterThan(140);
@@ -958,7 +1020,7 @@ describe("dashboard Orders", () => {
     },
   );
 
-  it("places a table-filter refusal under Table alone", async () => {
+  it("keeps a table-filter refusal visible with Filters closed and beside the field when open", async () => {
     const api = stubApi({
       listOrdersPage: vi
         .fn()
@@ -967,13 +1029,16 @@ describe("dashboard Orders", () => {
     const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
       api,
     });
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=table]")
-          ?.error,
-      ).toContain("100"),
-    );
-    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe("");
+    const root = el.shadowRoot!;
+    const table = root.querySelector("wt-data-table")!;
+    const field = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=table]")!;
+    await vi.waitFor(() => expect(field.error).toContain("100"));
+    const refusal = page.elementLocator(table.shadowRoot!.querySelector(".message[role=alert]")!);
+    await expect.element(refusal, { timeout: 2000 }).toHaveTextContent(t("orders.refused.table"));
+    await page.getByRole("button", { name: "Filters", exact: true }).click({ timeout: 2000 });
+    await expect.element(page.elementLocator(field), { timeout: 2000 }).toBeVisible();
+    await page.getByRole("button", { name: "Close filters" }).click({ timeout: 2000 });
+    await expect.element(refusal, { timeout: 2000 }).toBeVisible();
   });
 
   it.each([

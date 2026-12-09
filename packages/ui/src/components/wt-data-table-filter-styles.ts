@@ -11,6 +11,15 @@ export const tableFilterSectionStyles = css`
     border-bottom: 1px solid var(--wt-color-border);
     padding-block: var(--wt-space-2);
   }
+
+  .table-filters[slot="filters-start"] .filter-section > :is(wt-combobox, wt-input) {
+    inline-size: 100%;
+  }
+
+  .table-filters[slot="filters-start"] .filter-section > h3 {
+    margin: 0 0 var(--wt-space-2);
+    font-size: var(--wt-font-size-md);
+  }
 `;
 
 export const tableFilterStyles = css`

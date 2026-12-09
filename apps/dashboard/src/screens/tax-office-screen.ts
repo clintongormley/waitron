@@ -134,13 +134,6 @@ export class TaxOfficeScreen extends LitElement {
       .guide-line {
         margin: 0 0 var(--wt-space-4);
       }
-      .table-filters wt-combobox {
-        inline-size: 100%;
-      }
-      .table-filters h3 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
       .notice {
         display: flex;
         flex-wrap: wrap;

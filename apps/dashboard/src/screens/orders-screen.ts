@@ -20,6 +20,8 @@ import {
   formatRecentDate,
   formatRecentMinute,
 } from "@waitron/shared";
+import { tableFilterSectionStyles } from "@waitron/ui/src/components/wt-data-table-filter-styles.js";
+import type { TableFilterTag } from "@waitron/ui/src/components/wt-data-table-filter-tags.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -56,6 +58,7 @@ import "../widgets/order-reprint-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
+const PANEL_FIELDS = ["status", "credited", "staff", "table"] as const;
 const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   status: { control: "status", message: "orders.refused.status" },
   from: { control: "from", message: "orders.refused.date" },
@@ -87,28 +90,13 @@ export class OrdersScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    tableFilterSectionStyles,
     css`
       :host {
         display: block;
       }
-      wt-date-range-filter {
-        margin-block-end: var(--wt-space-3);
-      }
       .muted {
         color: var(--wt-color-text-muted);
-      }
-      .filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        align-items: end;
-        margin-bottom: var(--wt-space-4);
-      }
-      .filters wt-combobox {
-        width: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
-      }
-      .filters wt-input[name="q"] {
-        min-inline-size: min(100%, calc(var(--wt-tap-min) * 8 + var(--wt-space-3)));
       }
       wt-data-table::part(owed) {
         font-weight: var(--wt-font-weight-bold);
@@ -286,6 +274,23 @@ export class OrdersScreen extends LitElement {
     this.#apply({ ...this.filter, from: undefined, to: undefined, anyDate: key === "any" });
   }
 
+  #applyKeepingDateDraft(draft: OrdersFilter) {
+    if (draft.from && draft.to) return this.#apply(draft);
+    const { from, to, anyDate } = readOrdersFilter((key) => this.#url.read(key));
+    const move = this.#apply({ ...draft, from, to, anyDate });
+    const restoreDraft = () => {
+      this.filter = { ...this.filter, from: draft.from, to: draft.to };
+    };
+    if (!move) {
+      restoreDraft();
+      return;
+    }
+    return move.then((result) => {
+      if (result === "proceeded") restoreDraft();
+      return result;
+    });
+  }
+
   #dateValue(field: "from" | "to"): string {
     return this.filter[field] ?? (this.filter.anyDate ? "" : (this.page?.[field] ?? ""));
   }
@@ -341,12 +346,8 @@ export class OrdersScreen extends LitElement {
 
   async #openDetails(id: string, opener: HTMLElement): Promise<void> {
     if (this.#textTimer !== undefined) {
-      const draft = this.filter;
-      const complete = draft.from && draft.to;
-      const { from, to, anyDate } = readOrdersFilter((key) => this.#url.read(key));
-      const move = this.#apply(complete ? draft : { ...draft, from, to, anyDate });
+      const move = this.#applyKeepingDateDraft(this.filter);
       if (move && (await move) !== "proceeded") return;
-      if (!complete) this.filter = { ...this.filter, from: draft.from, to: draft.to };
     }
     this.#openedFrom = opener;
     void this.#detailHistory.push(id);
@@ -500,6 +501,7 @@ export class OrdersScreen extends LitElement {
         ? this.page?.from
         : undefined;
     return html`<wt-date-range-filter
+      slot="toolbar-date"
       heading=${t("orders.opened")}
       locale=${currentLocale()}
       chosen=${custom ? "custom" : anyDate ? "any" : "business-day"}
@@ -523,10 +525,127 @@ export class OrdersScreen extends LitElement {
     >`;
   }
 
+  #clearPanelFilters(): void {
+    void this.#applyKeepingDateDraft({
+      ...this.filter,
+      status: "all",
+      credited: false,
+      staff: undefined,
+      table: undefined,
+    });
+  }
+
+  #panelTags(): TableFilterTag[] {
+    const { status, credited, staff, table } = this.#pages.query ?? DEFAULT_ORDERS_FILTER;
+    const tags: TableFilterTag[] = [];
+    const add = <Key extends (typeof PANEL_FIELDS)[number]>(
+      key: Key,
+      label: StringKey,
+      choice: string,
+      clear: OrdersFilter[Key],
+    ) =>
+      tags.push({
+        key,
+        columnKey: key === "credited" ? "status" : key,
+        label: t(label),
+        choice,
+        remove: () => void this.#applyKeepingDateDraft({ ...this.filter, [key]: clear }),
+      });
+    if (status !== "all") add("status", "orders.status", t(`orders.status.${status}`), "all");
+    if (credited) add("credited", "orders.status", t("orders.credited_only"), false);
+    if (staff)
+      add(
+        "staff",
+        "orders.staff",
+        this.staff.find((person) => person.id === staff)?.name ?? t("orders.staff_unknown"),
+        undefined,
+      );
+    if (table) add("table", "orders.table", table, undefined);
+    return tags;
+  }
+
+  #panelFields() {
+    const errorFor = (field: string) => (this.refusal?.field === field ? this.refusal.message : "");
+    return html`<div class="table-filters" slot="filters-start">
+      <div class="filter-section">
+        <h3>${t("orders.status")}</h3>
+        <wt-combobox
+          ?preserve-order=${true /* Preserve order lifecycle. */}
+          name="status"
+          label=${t("orders.status")}
+          hide-label
+          .error=${errorFor("status")}
+          .options=${ORDER_STATUS_FILTERS.map((status) => ({ value: status, label: t(`orders.status.${status}`) }))}
+          .value=${this.filter.status}
+          @wt-change=${(event: CustomEvent<{ value: OrderStatusFilter }>) => this.#apply(withStatus(this.filter, event.detail.value))}
+        ></wt-combobox>
+      </div>
+      <div class="filter-section">
+        <wt-switch
+          name="credited"
+          label=${t("orders.credited_only")}
+          .checked=${this.filter.credited}
+          @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#apply({ ...this.filter, credited: event.detail.checked })}
+        ></wt-switch>
+      </div>
+      <div class="filter-section">
+        <h3>${t("orders.staff")}</h3>
+        <wt-combobox
+          name="staff"
+          label=${t("orders.staff")}
+          hide-label
+          search="auto"
+          show-empty-option
+          .error=${errorFor("staff")}
+          .options=${[{ value: "", label: t("orders.staff_anyone") }, ...this.staff.map((person) => ({ value: person.id, label: person.name ?? t("orders.staff_unknown") }))]}
+          .value=${this.filter.staff ?? ""}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#apply({ ...this.filter, staff: event.detail.value || undefined })}
+        ></wt-combobox>
+      </div>
+      <div class="filter-section">
+        <h3>${t("orders.table")}</h3>
+        <wt-input
+          name="table"
+          label=${t("orders.table")}
+          hide-label
+          .error=${errorFor("table")}
+          .value=${this.filter.table ?? ""}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text("table", event.detail.value)}
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === "Enter" && !belongsToComposition(event))
+              this.#text("table", (event.currentTarget as HTMLInputElement).value, true);
+          }}
+        ></wt-input>
+      </div>
+    </div>`;
+  }
+
+  #searchField() {
+    return html`<wt-input
+      slot="toolbar-search"
+      name="q"
+      type="search"
+      variant="outlined"
+      clear-label=${t("search.clear")}
+      placeholder=${t("orders.search_hint")}
+      .error=${this.refusal?.field === "q" ? this.refusal.message : ""}
+      .value=${this.filter.q ?? ""}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text("q", event.detail.value)}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key === "Enter" && !belongsToComposition(event))
+          this.#text("q", (event.currentTarget as HTMLInputElement).value, true);
+      }}
+    ></wt-input>`;
+  }
+
   override render() {
     const rows = this.page?.rows ?? [];
     const detailOrderId = this.linkedOrder;
-    const errorFor = (field: string) => (this.refusal?.field === field ? this.refusal.message : "");
+    const refusal = this.refusal;
+    const listError =
+      refusal && (refusal.field === null || PANEL_FIELDS.some((field) => field === refusal.field))
+        ? refusal.message
+        : "";
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
         ${
@@ -542,64 +661,17 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${this.#renderDateFilter()}
-      <div class="filters">
-        <wt-combobox
-          ?preserve-order=${true /* Preserve order lifecycle. */}
-          name="status"
-          label=${t("orders.status")}
-          .error=${errorFor("status")}
-          .options=${ORDER_STATUS_FILTERS.map((status) => ({ value: status, label: t(`orders.status.${status}`) }))}
-          .value=${this.filter.status}
-          @wt-change=${(event: CustomEvent<{ value: OrderStatusFilter }>) => this.#apply(withStatus(this.filter, event.detail.value))}
-        ></wt-combobox>
-        <wt-switch
-          name="credited"
-          label=${t("orders.credited_only")}
-          .checked=${this.filter.credited}
-          @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#apply({ ...this.filter, credited: event.detail.checked })}
-        ></wt-switch>
-        <wt-combobox
-          name="staff"
-          label=${t("orders.staff")}
-          search="auto"
-          show-empty-option
-          .error=${errorFor("staff")}
-          .options=${[{ value: "", label: t("orders.staff_anyone") }, ...this.staff.map((person) => ({ value: person.id, label: person.name ?? t("orders.staff_unknown") }))]}
-          .value=${this.filter.staff ?? ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#apply({ ...this.filter, staff: event.detail.value || undefined })}
-        ></wt-combobox>
-        <wt-input
-          name="table"
-          label=${t("orders.table")}
-          .error=${errorFor("table")}
-          .value=${this.filter.table ?? ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text("table", event.detail.value)}
-          @keydown=${(event: KeyboardEvent) => {
-            if (event.key === "Enter" && !belongsToComposition(event))
-              this.#text("table", (event.currentTarget as HTMLInputElement).value, true);
-          }}
-        ></wt-input>
-        <wt-input
-          name="q"
-          type="search"
-          variant="outlined"
-          clear-label=${t("search.clear")}
-          placeholder=${t("orders.search_hint")}
-          .error=${errorFor("q")}
-          .value=${this.filter.q ?? ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text("q", event.detail.value)}
-          @keydown=${(event: KeyboardEvent) => {
-            if (event.key === "Enter" && !belongsToComposition(event))
-              this.#text("q", (event.currentTarget as HTMLInputElement).value, true);
-          }}
-        ></wt-input>
-      </div>
       ${this.detailUnavailable ? html`<wt-notice duration="0">${t("orders.detail_unavailable")}</wt-notice>` : nothing}
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("orders.title")}
         viewKey="waitron.orders.table"
+        filtersLabel=${t("table.filters")}
+        filtersClearAllLabel=${t("table.filters_clear_all")}
+        filtersCloseLabel=${t("table.filters_close")}
+        filteredColumnLabel=${t("table.filtered_column")}
+        .externalFilterTags=${this.#panelTags()}
+        @wt-filters-clear=${this.#clearPanelFilters}
         customiseColumnsLabel=${t("table.customise_columns")}
         customiseLabel=${t("table.customise")}
         restoreColumnsLabel=${t("table.restore_columns")}
@@ -636,8 +708,9 @@ export class OrdersScreen extends LitElement {
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
         .emptyMessage=${tableNoMatches()}
-        .errorMessage=${this.refusal?.field === null ? this.refusal.message : ""}
-      ></wt-data-table>
+        .errorMessage=${listError}
+        >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}</wt-data-table
+      >
       <dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${detailOrderId}
