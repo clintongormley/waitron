@@ -794,7 +794,7 @@ it("uses Back and Forward for the row preview while keeping the loaded pages and
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=more]")!);
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(2));
   const link = await previewOpener(el, 1);
-  await userEvent.click(link);
+  link.click();
   const dialog = await visiblePreview(el);
   expect(location.pathname).toBe(`${invoiceAddress}/kind/F1`);
 

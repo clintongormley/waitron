@@ -260,6 +260,7 @@ export class TaxOfficeScreen extends LitElement {
     if (!previewChanged) return;
     this.previewAddress = invoice;
     if (invoice === null) return;
+    if (this.#openedFrom?.invoice.id !== invoice.toLowerCase()) this.#openedFrom = undefined;
     this.invoiceUnavailable = false;
     if (!isUuid(invoice)) this.#unavailable(invoice);
   }
@@ -879,6 +880,7 @@ export class TaxOfficeScreen extends LitElement {
   override render() {
     const invoiceId = this.previewAddress?.toLowerCase() ?? null;
     const openedFrom = this.#openedFrom?.invoice.id === invoiceId ? this.#openedFrom : undefined;
+    const opener = (invoiceId === null ? this.#openedFrom : openedFrom)?.opener;
     const number =
       openedFrom?.invoice.number ?? this.invoices.find(({ id }) => id === invoiceId)?.number;
     const refusal = this.refusal;
@@ -963,8 +965,7 @@ export class TaxOfficeScreen extends LitElement {
         .api=${this.api}
         .invoiceId=${invoiceId}
         .invoiceNumber=${number}
-        .opener=${() =>
-          openedFrom?.opener.isConnected ? openedFrom.opener : this.renderRoot.querySelector("h1")}
+        .opener=${() => (opener?.isConnected ? opener : this.renderRoot.querySelector("h1"))}
         @invoice-preview-close=${(event: CustomEvent<string>) => this.#closePreview(event.detail)}
         @invoice-preview-unavailable=${(event: CustomEvent<string>) => {
           const address = this.previewAddress;
