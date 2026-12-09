@@ -179,6 +179,24 @@ it("a confirm sends the close as the read gave it, then the documents window ope
   expect(closing(el)).toBeNull();
 });
 
+it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {
+  const { el, api } = await closeFromFindBill({
+    getFiledTicket: vi.fn().mockResolvedValue({
+      ...invoiceOf("120.00"),
+      newestVersion: { saleId: "s-fr", number: "FR/3" },
+    }),
+    getTransactionReceipt: vi
+      .fn()
+      .mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "R4", invoiceNumber: "FR/3" }),
+  });
+  await confirm(el);
+  const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+  await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-fr"));
+  expect(api.getTransactionReceipt).toHaveBeenCalledWith("s-fr", expect.anything());
+  expect(documents(el)).toBeNull();
+  expect(closing(el)).toBeNull();
+});
+
 it("a refusal closes the window and the screen says why", async () => {
   const refusal = { code: "deferred_close.ineligible", reason: "prior_payment" };
   const { el, api } = await closeFromFindBill({
