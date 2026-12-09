@@ -1,6 +1,6 @@
 # A1948: say when R/2 was not emailed because the address was refused or the Cloud allowance is used up
 
-Status: plan cleared by the watcher 2026-12-09 11:21, building. Follow-up to #5477 (landed `4cc6197fd4`). Fiscal lane: the owner lands it.
+Status: built; in review, with the review's fixes (2026-12-09) beyond §5: no automatic retry and no Send the email again after either cause, and the end line follows a queued email to its result. Follow-up to #5477 (landed `4cc6197fd4`). Fiscal lane: the owner lands it.
 It changes the database's starting setup, so every venue is reset when it lands.
 
 ## 1. Outcome
@@ -150,7 +150,7 @@ One PR, one implementer. Test first in each step: write the case, watch it fail,
 `packages/fiscal-verifactu/src/inmutabilidad.test.ts`. `scripts/alert-codes.test.ts` does not apply (no
 incident code) and nor does `scripts/errors-reachable.test.ts` (no error registry changes).
 
-**Size:** small. About 6 product files, roughly 80 lines, and 5 test files, roughly 150 lines; the
+**Size:** the
 regenerated starting-setup files (baseline SQL, snapshot, epoch) count as generated. The PR's first line says every venue is reset. Risk trigger: a
 migration, so the full review applies. **Lands:** the owner.
 
