@@ -78,6 +78,23 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           margin-block-end: 0;
           padding-block: var(--wt-space-2);
         }
+
+        /* The docked column is too narrow for the words and Handed over side by side, so the
+           button takes its own line rather than running past the card's edge; the space above the
+           card shrinks to keep it clear of the foot. */
+        till-paid-screen[data-counter-docked] > :is([data-paid-cash-change], .items-paid-card) {
+          margin-block-start: var(--wt-space-1);
+        }
+
+        till-paid-screen[data-counter-docked] [data-paid-hand-over] {
+          flex-wrap: wrap;
+          row-gap: 0;
+          padding-block: var(--wt-space-1);
+        }
+
+        till-paid-screen[data-counter-docked] [data-paid-hand-over] wt-button {
+          margin-inline-start: auto;
+        }
       }
 
       .paid-receipt[data-delivery-failed] .receipt-status {

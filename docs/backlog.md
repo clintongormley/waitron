@@ -479,9 +479,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
   Bring the venue's Other card machines picker to presented orders without a receipt, ordinary Counter
   payments and Find a bill.
-  Counter Paid in the docked Counter pane on a sideways phone, in Spanish with a dish still owed,
-  shows **Handed over** partly under the foot until scrolled: the foot's three buttons wrap to four
-  lines (#5508).
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.

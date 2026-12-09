@@ -102,6 +102,8 @@ export class TillPaidScreen extends LitElement {
         :host([data-counter-docked]) wt-foot-button-bar {
           --wt-foot-padding-bottom: var(--wt-space-2);
           --wt-foot-action-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+          --wt-foot-action-font-size: var(--wt-font-size-md);
+          --wt-button-padding-inline: var(--wt-space-2);
         }
       }
 

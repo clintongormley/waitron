@@ -1757,15 +1757,22 @@ it.each([
     const card = el.shadowRoot!.querySelector<HTMLElement>(".items-paid-card")!;
     const handOverBox = handOver.getBoundingClientRect();
     const cardBox = card.getBoundingClientRect();
+    const cardBorder = parseFloat(getComputedStyle(card).borderRightWidth);
     const footTop = screen.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
     const firstOwed = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row");
     const owedBottom = firstOwed?.getBoundingClientRect().bottom;
+    const belowHandOver = cardBox.bottom - cardBorder - handOverBox.bottom;
     expect({
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
       change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
       owed: el.shadowRoot!.querySelector(".items-paid-remaining") !== null,
       scrollTop: body.scrollTop,
       handOverClearOfFoot: handOverBox.bottom <= footTop || `${handOverBox.bottom} > ${footTop}`,
+      handOverInsideCard:
+        handOverBox.right <= cardBox.right - cardBorder ||
+        `${handOverBox.right} > ${cardBox.right - cardBorder}`,
+      // What the full screen leaves under Handed over, above the card's lower border.
+      roomUnderHandOver: belowHandOver >= 3.5 || `${belowHandOver} < 3.5`,
       firstOwedClearOfFoot:
         owedBottom === undefined ||
         width !== 844 ||
@@ -1779,10 +1786,9 @@ it.each([
       change: cash,
       owed: balance === "owed",
       scrollTop: 0,
-      // Known limit, in docs/backlog.md under TILL-REDESIGN-1: docked in Spanish with a dish
-      // owed, the foot's buttons wrap to four lines and Handed over ends under it.
-      handOverClearOfFoot:
-        locale === "es" && where === "docked" && balance === "owed" ? expect.any(String) : true,
+      handOverClearOfFoot: true,
+      handOverInsideCard: true,
+      roomUnderHandOver: true,
       firstOwedClearOfFoot: true,
       cardInRightHalf: true,
     });
