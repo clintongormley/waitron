@@ -2,8 +2,37 @@ import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { TillOtherCardMachine } from "../api/device-session-api.js";
+import type { OutsideCardDetails } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
+import { lastOtherCardMachine } from "../state/local-storage.js";
+import { outsideCardValues } from "./outside-card.js";
 import { quietPay } from "./quiet-pay.js";
+
+/** The machine Other card machine opens on: the venue's only one, or the one this device last
+ * recorded a card on. */
+export function preselectedOtherCardMachine(
+  machines: readonly TillOtherCardMachine[],
+  venue: string | undefined,
+): string | undefined {
+  return machines.length === 1 ? machines[0]!.id : lastOtherCardMachine(venue);
+}
+
+/** What Other card machine records, or undefined while a listed machine is not chosen. With none
+ * listed, it records where the card's money went instead. */
+export function otherCardEntry(
+  machines: readonly TillOtherCardMachine[],
+  machineId: string | undefined,
+  reference: string,
+  sumUpConnected: boolean,
+): ({ externalRef?: string; otherCardMachineId?: string } & OutsideCardDetails) | undefined {
+  const configured = machines.length > 0;
+  if (configured && !machines.some((machine) => machine.id === machineId)) return;
+  const ref = reference.trim();
+  return {
+    ...(ref === "" ? {} : { externalRef: ref }),
+    ...(configured ? { otherCardMachineId: machineId } : outsideCardValues({}, sumUpConnected)),
+  };
+}
 
 export const otherCardPayStyles = css`
   .other-card-steps,

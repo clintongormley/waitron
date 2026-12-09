@@ -1,8 +1,12 @@
-import { listedCardSummary, listedMachineName, outsideCardValues } from "./outside-card.js";
+import { listedCardSummary, listedMachineName } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import type { TillOtherCardMachine } from "../api/device-session-api.js";
-import { otherCardPay, otherCardPayStyles } from "./other-card-pay.js";
-import { lastOtherCardMachine } from "../state/local-storage.js";
+import {
+  otherCardEntry,
+  otherCardPay,
+  otherCardPayStyles,
+  preselectedOtherCardMachine,
+} from "./other-card-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import {
@@ -280,24 +284,23 @@ export class TillPresentedPayDialog extends LitElement {
 
   #openManual(): void {
     if (!this.open || this.busy || !this.takesManualCard) return;
-    const machines = this.otherCardMachines;
-    this.otherCardMachineId =
-      machines.length === 1 ? machines[0]!.id : lastOtherCardMachine(this.otherCardMachineVenue);
+    this.otherCardMachineId = preselectedOtherCardMachine(
+      this.otherCardMachines,
+      this.otherCardMachineVenue,
+    );
     this.#entry?.commit({ externalRef: "", otherCardMachineId: this.otherCardMachineId });
     this.manualOpen = true;
   }
 
   /** What Other card machine records, or undefined while a listed machine is not chosen. */
   #manualCard(): Extract<PresentedPayDetail, { method: "manual" }> | undefined {
-    const id = this.otherCardMachineId;
-    const configured = this.otherCardMachines.length > 0;
-    if (configured && !this.otherCardMachines.some((machine) => machine.id === id)) return;
-    const ref = this.externalRef.trim();
-    return {
-      method: "manual",
-      ...(ref === "" ? {} : { externalRef: ref }),
-      ...(configured ? { otherCardMachineId: id } : outsideCardValues({}, this.sumUpConnected)),
-    };
+    const entry = otherCardEntry(
+      this.otherCardMachines,
+      this.otherCardMachineId,
+      this.externalRef,
+      this.sumUpConnected,
+    );
+    return entry && { method: "manual", ...entry };
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
