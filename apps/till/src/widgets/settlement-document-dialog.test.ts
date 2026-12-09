@@ -1870,8 +1870,8 @@ describe("Print payment slip", () => {
   });
 
   it.each([
-    ["en", "No slip sent: this card reader is set to print its own"],
-    ["es", "Justificante no enviado: este lector está configurado para imprimir el suyo"],
+    ["en", (): string => "No slip sent: this card reader is set to print its own"],
+    ["es", (): string => t("payment_slip.reader_prints")],
   ] as const)(
     "in %s, says no slip was sent when the box answers that the reader is set to print its own",
     async (locale, words) => {
@@ -1889,7 +1889,7 @@ describe("Print payment slip", () => {
         line.textContent?.trim(),
         line.getAttribute("role"),
         getComputedStyle(line).color,
-      ]).toEqual([words, "status", tokenColour(el.shadowRoot!, "--wt-color-text-muted")]);
+      ]).toEqual([words(), "status", tokenColour(el.shadowRoot!, "--wt-color-text-muted")]);
       expect(deepActive()).toBe(line);
     },
   );

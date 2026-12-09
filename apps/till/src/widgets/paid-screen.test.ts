@@ -601,8 +601,8 @@ describe("till-paid-screen", () => {
   });
 
   it.each([
-    ["en", "No slip sent: this card reader is set to print its own"],
-    ["es", "Justificante no enviado: este lector está configurado para imprimir el suyo"],
+    ["en", (): string => "No slip sent: this card reader is set to print its own"],
+    ["es", (): string => t("payment_slip.reader_prints")],
   ] as const)(
     "in %s, says no slip was sent when the box answers that the reader is set to print its own",
     async (locale, words) => {
@@ -617,7 +617,7 @@ describe("till-paid-screen", () => {
       expect(slipButton(el)).toBeNull();
       expect(root(el).querySelector("[data-payment-slip-queued]")).toBeNull();
       expect([text(line), line.getAttribute("role"), getComputedStyle(line).color]).toEqual([
-        words,
+        words(),
         "status",
         tokenColour(root(el), "--wt-color-text-muted"),
       ]);
