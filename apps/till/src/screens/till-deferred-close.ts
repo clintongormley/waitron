@@ -3,7 +3,6 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
-import type { InvoiceDeliveryChoice } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
@@ -30,6 +29,7 @@ import {
   type DeferredOffer,
 } from "../state/deferred-close.js";
 import { FoundDeferredClose } from "../state/found-deferred-close.js";
+import type { HeldInvoice } from "../state/held-invoice.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type {
   DeferredSend,
@@ -43,11 +43,6 @@ import type { ReadBills } from "../till-app-helpers.js";
 import type { PayLine, PayRefusal, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
-
-export interface CounterInvoice {
-  recipient: NonNullable<PartyBill["recipient"]>;
-  delivery?: InvoiceDeliveryChoice | undefined;
-}
 
 interface DeferredCloseOptions {
   api(): TillApi;
@@ -63,8 +58,8 @@ interface DeferredCloseOptions {
   counterRevision(): number;
   receiptLanguages(): readonly string[];
 
-  /** The full invoice the Counter bill is set for; null for a simplified one. */
-  counterInvoice(billId: string): CounterInvoice | null;
+  /** The full invoice the Counter bill is set for (`heldInvoiceOf`); null for a simplified one. */
+  counterInvoice(billId: string): HeldInvoice<NonNullable<PartyBill["recipient"]>> | null;
   counterBillName(): string | undefined;
   chosenReceiptLanguage(billId: string): string | undefined;
   paymentBillLabel(billId: string): string | undefined;
