@@ -162,9 +162,9 @@ export async function refundTender(
 }
 
 /** The bill payment a refund names, its card's provider record, the request's fingerprint, any
- * earlier request with its id, and the permission the refund needs: the one refund rule's, or only
- * `payment.take` for a resend of the same refund, which its first request was authorised for while
- * the trading day may have changed since. */
+ * earlier request with its id, and the permission the one refund rule names for it: at `now`, or for
+ * a resend of the same refund at its first request's time, so whoever could make it can repeat it
+ * after the trading day changes. */
 async function readRefundSubject(
   tx: Transaction,
   workingOrderId: string,
@@ -191,19 +191,17 @@ async function readRefundSubject(
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const payment = found?.payment;
+  const at = earlier.refund?.fingerprint === print ? new Date(earlier.refund.createdAt) : now;
   const permission: RefundPermission | undefined =
     payment === undefined
       ? undefined
-      : earlier.refund?.fingerprint === print
-        ? "payment.take"
-        : refundPermission({
-            payout: cashInstead || payment.method === "cash" ? "cash" : "card",
-            paidBy: payment.method === "cash" ? "cash" : "card",
-            manual: provided?.provider === MANUAL_PROVIDER,
-            receivedOnEarlierDay:
-              payment.receivedAt !== null &&
-              (await receivedOnEarlierDay(tx, payment.receivedAt, now)),
-          });
+      : refundPermission({
+          payout: cashInstead || payment.method === "cash" ? "cash" : "card",
+          paidBy: payment.method === "cash" ? "cash" : "card",
+          manual: provided?.provider === MANUAL_PROVIDER,
+          receivedOnEarlierDay:
+            payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
+        });
   return { found, provided, print, earlier, permission };
 }
 

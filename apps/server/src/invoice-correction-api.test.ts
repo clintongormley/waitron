@@ -749,6 +749,33 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
     expect(counts()).toEqual(before);
   });
 
+  it("answers a repeat of a same-day cash payout after the trading day changes, as of the first request, and refuses it to a person holding neither right", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const id = await opened(await sold(["10.00"]));
+    const ask = cashBody({ override: undefined });
+    const first = await giveCash(id, ask, await cookieFor({ personId: corrector, pin: "3579" }));
+    expect(first).toMatchObject({ status: 200, json: { replayed: false } });
+    const after = counts();
+
+    const twoDaysLater = venue.appWith({ clock: clockAt(Date.now() + 2 * 86_400_000) });
+    const again = (cookie: string) =>
+      send(twoDaysLater, cookie, "POST", `/api/invoice-corrections/${id}/cash`, ask);
+    expect(await again(await cookieFor({ personId: corrector, pin: "3579" }))).toEqual({
+      status: 200,
+      json: { ...first.json, replayed: true },
+    });
+    const neither = await personHolding(venue.db, ["sale.rectify"], {
+      pinHash: fixturePinHash("9753"),
+    });
+    expect(await again(await cookieFor({ personId: neither, pin: "9753" }))).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(counts()).toEqual(after);
+  });
+
   it("refuses cash for a card payment to a person who only takes payments, naming sale.refund, writing nothing", async () => {
     const { id, card } = await cardCorrection();
     const before = counts();

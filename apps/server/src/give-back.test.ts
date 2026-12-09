@@ -2813,6 +2813,26 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     const today = await give(saleId, body, venue.cookie);
     expect(today.status, JSON.stringify(today.json)).toBe(200);
   });
+
+  it("answers a repeat of a same-day cash give-back after the trading day changes, as of the first press, and refuses it to a person holding neither right", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "34.00" }]);
+    await cancel(b, "Paella", "1", true);
+    const paella = [lineOf(await read(saleId), "Paella").id];
+    const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella }));
+    const first = await give(saleId, body, venue.cookie);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const after = effects();
+
+    const later = venue.appWith({ clock: clockAt(Date.now() + 3 * 86_400_000) });
+    expect(await give(saleId, body, venue.cookie, later)).toEqual(first);
+    const neither = await signedInHolding([], "9753");
+    expect(await give(saleId, body, neither.cookie, later)).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(effects()).toEqual(after);
+  });
 });
 
 describe("POST …/give-back: a cancel's approval covers its money only from the filled window (D9)", () => {

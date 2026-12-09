@@ -406,12 +406,18 @@ export async function giveBack(
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     const manual = rows.some((row) => row.manual);
     if (manual && !ask.manualConfirmed) throw invalid("manualConfirmed");
+    // As of the first press, so whoever could make it can repeat it after the trading day changes.
+    const pressedAt = Math.min(
+      ...[...rows, ...(earlier.correction === undefined ? [] : [earlier.correction])].map((row) =>
+        Date.parse(row.createdAt),
+      ),
+    );
     const of = await giveBackRefundOf(
       tx,
       ask.request,
       manual,
       rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
-      reading.instant,
+      new Date(pressedAt),
     );
     await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);

@@ -138,9 +138,12 @@ export async function giveCorrectionCash(
     sources === undefined
       ? earlier.flatMap((refund) => (refund.tenderId === null ? [] : [refund.tenderId]))
       : takenFrom(amount, sources.payments).map(({ payment }) => payment.tenderId);
+  // A repeat is judged as of its first request, so whoever could make it can repeat it after the
+  // trading day changes.
+  const at = earlier.length > 0 ? new Date(earlier[0]!.createdAt) : reading.instant;
   const authorization =
     "authorize" in actor
-      ? await actor.authorize(await cashRefundOf(tx, ask, drawnFrom, reading.instant))
+      ? await actor.authorize(await cashRefundOf(tx, ask, drawnFrom, at))
       : actor.authorization;
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
