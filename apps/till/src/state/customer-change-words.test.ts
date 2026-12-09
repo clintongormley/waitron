@@ -86,12 +86,10 @@ describe("customerChangeRefusal", () => {
     expect(
       customerChangeRefusal(refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }))
         .message,
-    ).toBe(
-      "Esta factura descontó un pago a cuenta facturado a un cliente, así que no puede pasar a otro cliente.",
-    );
+    ).toBe(es["customer_change.advance_taken_off"]);
     expect(
       customerChangeRefusal(refused("sale.reissue_not_admitted", { reason: "is_advance" })).message,
-    ).toBe("Esta factura es un pago a cuenta, así que no puede pasar a otro cliente.");
+    ).toBe(es["customer_change.is_advance"]);
   });
 
   it("puts a refused detail under its field", () => {
