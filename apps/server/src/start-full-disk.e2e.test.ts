@@ -1981,6 +1981,7 @@ describe("a start on a real full disk", () => {
       }
       const paths = [
         "/api/staff",
+        "/api/session",
         "/api/till",
         "/api/locales",
         "/api/menu-state",

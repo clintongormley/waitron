@@ -151,13 +151,14 @@ export function mountTillSessionRoutes(
   );
 
   // A reloaded till page asks who is still signed in on its cookie. Admission is asked again: a
-  // change to a profile's sign-in roles (`setProfileAdmission`) ends no open session.
+  // change to who a profile admits (`canUseDeviceProfile`) can leave a session open.
   app.get("/api/session", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { passive: true });
       await assertRequestDevice(deps, c, session);
       const { personId } = session;
-      return withTransaction(deps.db, async (tx) => {
+      return deps.db.withWriteLock(async () => {
+        const tx = deps.db;
         if (!(await canUseDeviceProfile(tx, session.device.deviceProfileId, personId)))
           throw new AppError("session.required", {}, { reason: "not_admitted" });
         const [person] = await tx

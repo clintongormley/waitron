@@ -4,7 +4,8 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
-import { staffRoles, withTransaction } from "@waitron/db";
+import { devices, staffRoles, withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, setProfileAdmission } from "@waitron/identity";
@@ -139,6 +140,26 @@ describe("GET /api/session", () => {
       locale: "es",
     });
     expect(signedIn.answer.permissions.length).toBeGreaterThan(0);
+  });
+
+  it("records no device sighting, even when one is due", async () => {
+    const t = await till();
+    const p = await person();
+    const signedIn = await signIn(app, { cookie: t.deviceCookie }, p.personId);
+    const longAgo = "2020-01-01T00:00:00.000Z";
+    await suite.db.update(devices).set({ lastSeenAt: longAgo }).where(eq(devices.id, t.deviceId));
+
+    const res = await resume(app, {
+      cookie: `${t.deviceCookie}; ${signedIn.sessionCookie}`,
+      [PERSON_HEADER]: p.personId,
+    });
+
+    expect(res.status).toBe(200);
+    const [row] = await suite.db
+      .select({ lastSeenAt: devices.lastSeenAt })
+      .from(devices)
+      .where(eq(devices.id, t.deviceId));
+    expect(row!.lastSeenAt).toBe(longAgo);
   });
 
   it("refuses a request with no session cookie", async () => {
