@@ -128,6 +128,9 @@ export class TillGiveBackUnderWay extends LitElement {
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
+  /** The signed-in person's; the box still decides whether recording a terminal's refund asks a
+   * PIN, so this only words the steps. */
+  @property({ attribute: false }) permissions: readonly string[] = [];
   @property({ attribute: false }) close!: () => void;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
   /** The correction as last read or changed here. The window sets `correction` again each time it
@@ -597,7 +600,13 @@ export class TillGiveBackUnderWay extends LitElement {
         : t("give_back.uw_card_any").replace("{amount}", () => amount),
       row.waiting
         ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
-        : t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
+        : t(
+            !row.manual
+              ? "give_back.uw_card_hint"
+              : this.#terminalNeeds().length > 0
+                ? "give_back.uw_terminal_hint"
+                : "give_back.uw_terminal_hint_no_pin",
+          ),
       () => void this.#card(row),
       "secondary",
       this.#barred() || Boolean(row.waiting),
@@ -750,12 +759,15 @@ export class TillGiveBackUnderWay extends LitElement {
         ></wt-form-actions
       >`;
   }
+  #terminalNeeds(): GiveBackRight[] {
+    return this.permissions.includes("sale.refund") ? [] : ["sale.refund"];
+  }
   #body() {
     const step = this.terminal;
     if (step !== null)
       return terminalStep(
         { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
-        { ...step, sending: this.busy, needs: ["sale.refund"] },
+        { ...step, sending: this.busy, needs: this.#terminalNeeds() },
         {
           confirm: (confirmed) => {
             this.terminal = { ...step, confirmed };

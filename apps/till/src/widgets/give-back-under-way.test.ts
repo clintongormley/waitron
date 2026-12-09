@@ -120,7 +120,11 @@ async function mount(
   api: Api = fakeApi(),
   capabilities = EVERY_METHOD,
   refunds = new TenderRefundSession(SCOPE, api),
-  { saleId = "sale-1", fullInvoice = false }: { saleId?: string; fullInvoice?: boolean } = {},
+  {
+    saleId = "sale-1",
+    fullInvoice = false,
+    permissions = [] as string[],
+  }: { saleId?: string; fullInvoice?: boolean; permissions?: string[] } = {},
 ) {
   const close = vi.fn();
   const { el } = await mountWidget<TillGiveBackUnderWay>("till-give-back-under-way", {
@@ -131,6 +135,7 @@ async function mount(
     corrections: new InvoiceCorrectionSession(SCOPE, api),
     refunds,
     capabilities,
+    permissions,
     close,
   });
   await vi.waitFor(() => expect(api.getRefundableTenders).toHaveBeenCalled());
@@ -955,6 +960,34 @@ describe("a card", () => {
       override: MANAGER,
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).toBeNull());
+  });
+
+  it("tells a holder of Give cash refunds of no PIN to record a hand-keyed card", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([CASH_ROW, { ...CARD_ROW, manual: true }]);
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      permissions: ["payment.take", "sale.refund"],
+    });
+    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint_no_pin"));
+
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(
+      t("give_back.terminal_pin"),
+    );
+  });
+
+  it("tells someone without Give cash refunds that an approver's PIN records a hand-keyed card", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([CASH_ROW, { ...CARD_ROW, manual: true }]);
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      permissions: ["payment.take"],
+    });
+    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint"));
+
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-terminal]"))).toContain(t("give_back.terminal_pin"));
   });
 
   it("goes back from the terminal step sending nothing", async () => {

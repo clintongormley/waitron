@@ -25993,6 +25993,7 @@ describe("A737 post-invoice refund integration", () => {
     overrides: Record<string, unknown> = {},
     invoiceType: "F1" | "F2" = "F2",
     activity?: ReturnType<typeof fakeSessionActivity>,
+    permissions: string[] = [],
   ) {
     const getRefundableTenders = vi.fn().mockResolvedValue([cash]);
     const mounted = await mountApp({
@@ -26003,7 +26004,7 @@ describe("A737 post-invoice refund integration", () => {
     });
     const el = mounted.el;
     if (activity) el.sessionActivity = activity as never;
-    const basket = await toCounter(el);
+    const basket = await toCounter(el, true, permissions);
     emit(shell(el)!, "find-bill");
     await flush(el);
     const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
@@ -26094,10 +26095,15 @@ describe("A737 post-invoice refund integration", () => {
     });
 
     it("opens on what is left to do when a give-back on the receipt is still under way", async () => {
-      const { el } = await open({
-        readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
-        getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
-      });
+      const { el } = await open(
+        {
+          readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
+          getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
+        },
+        "F2",
+        undefined,
+        ["payment.take", "sale.refund"],
+      );
       const window = await openGiveBack(el);
       await vi.waitFor(() =>
         expect(window.shadowRoot!.querySelector("till-give-back-under-way")).not.toBeNull(),
@@ -26107,6 +26113,8 @@ describe("A737 post-invoice refund integration", () => {
       expect(view.refunds).toBe(window.refunds);
       expect(view.corrections).toBe(window.corrections);
       expect(view.capabilities).toEqual(appCapabilities(el));
+      expect(window.permissions).toEqual(["payment.take", "sale.refund"]);
+      expect(view.permissions).toEqual(["payment.take", "sale.refund"]);
     });
 
     it("opens on the part still to follow the card company's answer, even with no money left to start", async () => {

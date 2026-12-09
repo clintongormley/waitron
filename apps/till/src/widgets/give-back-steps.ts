@@ -136,7 +136,7 @@ export type Step =
     }
   | { kind: "done"; outcome: GiveBackOutcome; way: string; notice: string | null };
 
-const money = (value: string) => formatMoney(value, currentLocale());
+export const money = (value: string) => formatMoney(value, currentLocale());
 const sumOf = (amounts: readonly string[]) => sumDecimals(amounts.map((amount) => decimal(amount)));
 const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 

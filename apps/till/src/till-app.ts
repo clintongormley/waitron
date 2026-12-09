@@ -5802,6 +5802,7 @@ export class TillApp extends LitElement {
       .refunds=${open.refunds}
       .fill=${open.fill}
       .capabilities=${this.capabilities}
+      .permissions=${this.permissions}
       @give-back-close=${(event: CustomEvent<GiveBackCloseDetail>) => {
         event.stopPropagation();
         if (this.givingBack !== open) return;
