@@ -170,8 +170,6 @@ function readFilter(
     stringToCents,
   );
   const rawKind = query("kind");
-  const saleId = query("saleId");
-  if (saleId !== undefined && !isUuid(saleId)) throw invalid("saleId");
   const after = requireCursor(query("afterAt"), query("afterId"));
   return {
     issued: { from, to, timeZone },
@@ -180,7 +178,6 @@ function readFilter(
     ...(amount === undefined ? {} : { amount }),
     ...(rawFrom === undefined && rawTo === undefined ? {} : { operation }),
     ...(rawKind === undefined ? {} : { kind: requireEnum(rawKind, "kind", TAX_OFFICE_KINDS) }),
-    ...(saleId === undefined ? {} : { saleId: saleId.toLowerCase() }),
     ...(after === undefined ? {} : { after }),
     limit: TAX_OFFICE_PAGE_SIZE,
   };

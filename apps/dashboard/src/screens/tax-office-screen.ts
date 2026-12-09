@@ -3,11 +3,14 @@ import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ChangeObserver,
+  DialogEntryHistory,
   FormFeedback,
+  ListRefusalActions,
   UrlStateController,
   baseStyles,
   belongsToComposition,
   encodePathSegment,
+  navigationGuardFor,
   pageTitleStyles,
   type DataTableColumn,
   type TableFilterTag,
@@ -57,7 +60,7 @@ import { goToLabel } from "../widgets/alert-format.js";
 import "../widgets/invoice-preview-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
-type Filter = Omit<TaxOfficeQuery, "after" | "saleId">;
+type Filter = Omit<TaxOfficeQuery, "after">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 type NumericFilter = Exclude<TextField, "q">;
@@ -92,8 +95,7 @@ const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   kind: { control: "kind", message: "tax_office.refused.kind" },
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const keyOf = (filter: Filter, saleId?: string) =>
-  JSON.stringify([...FILTER_KEYS.map((name) => filter[name] ?? null), saleId ?? null]);
+const keyOf = (filter: Filter) => JSON.stringify(FILTER_KEYS.map((name) => filter[name] ?? null));
 
 /** The current month on the browser's own calendar. */
 function monthRange(offset = 0): { from: string; to: string } {
@@ -120,6 +122,7 @@ export class TaxOfficeScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     tableFilterSectionStyles,
+    ListRefusalActions.styles,
     css`
       :host {
         display: block;
@@ -216,8 +219,10 @@ export class TaxOfficeScreen extends LitElement {
   @state() private moreError = "";
   /** A press that failed; kept apart from a read's message so neither clears the other. */
   @state() private actionRefusal: { code: string; message: string } | null = null;
-  @state() private previewInvoice: TaxOfficeInvoiceDto | null = null;
-  #previewOpener: HTMLElement | null = null;
+  @state() private previewAddress: string | null = null;
+  @state() private invoiceUnavailable = false;
+  #openedFrom?: { invoice: TaxOfficeInvoiceDto; opener: HTMLElement };
+  #addressFilters?: string;
   /** The `YYYY-MM` being asked for: the month pressed, which a later Issued from change does not move. */
   @state() private requestingMonth: string | null = null;
   #read = 0;
@@ -227,31 +232,41 @@ export class TaxOfficeScreen extends LitElement {
   /** The filter the listed rows answer; a half-typed range must not change what the next page reads. */
   #shown?: Filter;
 
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.#url.read("dashboard") !== "invoices") return;
-      clearTimeout(this.#textTimer);
-      const address = this.#readAddress();
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #previewHistory = new DialogEntryHistory(this.#url, "invoice");
+  readonly #listRefusals = new ListRefusalActions(this, "wt-data-table", () => {
+    this.invoiceUnavailable = false;
+  });
+
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "invoices") return;
+    const address = this.#readAddress();
+    const filters = keyOf(address);
+    const invoice = this.#url.read("invoice");
+    const previewChanged = invoice !== this.previewAddress;
+    this.#cancelText();
+    if (!previewChanged || filters !== this.#addressFilters) {
       const fields = this.#query(this.filter);
-      // The address this screen just wrote leaves the fields' own spelling, such as a space still being typed, alone.
-      if (fields === null || keyOf(fields) !== keyOf(address)) {
+      if (fields === null || keyOf(fields) !== filters) {
         this.#feedback.reset();
         this.filter = address;
         this.customRanges = {};
       }
-      const invoice = this.#url.read("invoice");
-      const saleId = invoice !== null && isUuid(invoice) ? invoice.toLowerCase() : undefined;
-      void this.#load(address, { saleId });
-    },
-    dashboardPath,
-  );
+      void this.#load(address);
+    }
+    this.#addressFilters = filters;
+    if (!previewChanged) return;
+    this.previewAddress = invoice;
+    if (invoice === null) return;
+    this.invoiceUnavailable = false;
+    if (!isUuid(invoice)) this.#unavailable(invoice);
+  }
 
   override disconnectedCallback(): void {
-    clearTimeout(this.#textTimer);
+    this.#cancelText();
     this.#read++;
-    this.previewInvoice = null;
-    this.#previewOpener = null;
+    this.previewAddress = null;
+    this.#openedFrom = undefined;
     this.#requested = undefined;
     super.disconnectedCallback();
   }
@@ -298,13 +313,20 @@ export class TaxOfficeScreen extends LitElement {
     this.filter = next;
   }
 
-  #send(force = false): void {
+  #cancelText(): void {
     clearTimeout(this.#textTimer);
-    const query = this.#query(this.filter);
+    this.#textTimer = undefined;
+  }
+
+  #send(force = false, fields = this.filter) {
+    this.#cancelText();
+    this.invoiceUnavailable = false;
+    const query = this.#query(fields);
     if (query === null) return;
+    this.#addressFilters = keyOf(query);
     // Read first: the address change that follows then finds this read already sent.
     void this.#load(query, { force });
-    this.#url.write({
+    return this.#url.write({
       ...Object.fromEntries(FILTER_KEYS.map((key) => [key, query[key] ?? null])),
       invoice: null,
     });
@@ -313,7 +335,7 @@ export class TaxOfficeScreen extends LitElement {
   #text(key: TextField, value: string, immediate = false): void {
     if (key !== "q" && !immediate) this.#feedback.editNumber(key);
     this.#edit(key, value);
-    clearTimeout(this.#textTimer);
+    this.#cancelText();
     if (immediate) this.#send(true);
     else this.#textTimer = setTimeout(() => this.#send(), 400);
   }
@@ -329,11 +351,8 @@ export class TaxOfficeScreen extends LitElement {
       : { field: field.control, message: t(field.message) };
   }
 
-  async #load(
-    filter: Filter,
-    { force = false, saleId }: { force?: boolean; saleId?: string } = {},
-  ): Promise<void> {
-    const key = keyOf(filter, saleId);
+  async #load(filter: Filter, { force = false } = {}): Promise<void> {
+    const key = keyOf(filter);
     if (!force && key === this.#requested) return;
     this.#requested = key;
     const read = ++this.#read;
@@ -341,8 +360,7 @@ export class TaxOfficeScreen extends LitElement {
     this.loadingMore = false;
     this.moreError = "";
     try {
-      const query = saleId === undefined ? filter : { ...filter, saleId };
-      const page = await this.api.listTaxOfficeInvoices(query);
+      const page = await this.api.listTaxOfficeInvoices(filter);
       if (read !== this.#read) return;
       this.invoices = page.rows;
       this.next = page.next;
@@ -382,9 +400,33 @@ export class TaxOfficeScreen extends LitElement {
     return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(id)}`;
   }
 
-  #open(invoice: TaxOfficeInvoiceDto, opener: HTMLElement): void {
-    this.#previewOpener = opener;
-    this.previewInvoice = invoice;
+  async #open(invoice: TaxOfficeInvoiceDto, opener: HTMLElement): Promise<void> {
+    if (this.#shown === undefined) return;
+    const { from, to } = this.#shown;
+    if (this.#textTimer !== undefined) {
+      const draft = this.filter;
+      const complete = this.#query(draft) !== null;
+      const move = this.#send(false, complete ? draft : { ...draft, from, to });
+      if (move && (await move) !== "proceeded") return;
+      if (!complete) this.filter = draft;
+    }
+    this.#openedFrom = { invoice, opener };
+    void this.#previewHistory.writeStep(invoice.id, { from, to }, { start: true });
+    if (!navigationGuardFor(window)) this.#restoreAddress();
+  }
+
+  #closePreview(id: string): void {
+    const address = this.#url.read("invoice");
+    if (address?.toLowerCase() !== id) return;
+    void this.#previewHistory.close(address);
+    if (!navigationGuardFor(window) && this.#url.read("invoice") === null) this.#restoreAddress();
+  }
+
+  #unavailable(address: string): void {
+    if (this.#url.read("invoice") !== address) return;
+    this.invoiceUnavailable = true;
+    void this.#url.write({ invoice: null }, true);
+    if (!navigationGuardFor(window)) this.#restoreAddress();
   }
 
   /** The `YYYY-MM` of the issue range's start, or null while that date is not a calendar day. */
@@ -833,6 +875,10 @@ export class TaxOfficeScreen extends LitElement {
   }
 
   override render() {
+    const invoiceId = this.previewAddress?.toLowerCase() ?? null;
+    const openedFrom = this.#openedFrom?.invoice.id === invoiceId ? this.#openedFrom : undefined;
+    const number =
+      openedFrom?.invoice.number ?? this.invoices.find(({ id }) => id === invoiceId)?.number;
     const refusal = this.refusal;
     const listError =
       refusal && (refusal.field === null || PANEL_FIELDS.some((field) => field === refusal.field))
@@ -879,7 +925,7 @@ export class TaxOfficeScreen extends LitElement {
         .columns=${this.#columns()}
         .rowKey=${(invoice: TaxOfficeInvoiceDto) => invoice.id}
         .rowHref=${(invoice: TaxOfficeInvoiceDto) => this.#invoicePath(invoice.id)}
-        .rowClick=${(invoice: TaxOfficeInvoiceDto, opener: HTMLElement) => this.#open(invoice, opener)}
+        .rowClick=${(invoice: TaxOfficeInvoiceDto, opener: HTMLElement) => void this.#open(invoice, opener)}
         .rowClickLabel=${(invoice: TaxOfficeInvoiceDto) =>
           fill("tax_office.open_label", { number: invoice.number })}
         .loading=${this.loading}
@@ -887,7 +933,12 @@ export class TaxOfficeScreen extends LitElement {
         .emptyMessage=${tableNoMatches()}
         noMatchesMessage=${tableNoMatches()}
         .errorMessage=${listError}
-        >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}</wt-data-table
+        >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}
+        ${this.#listRefusals.render(
+          this.invoiceUnavailable ? codeMessage("invoice_delivery.not_found") : null,
+          t("action.close"),
+          "row-refusal",
+        )}</wt-data-table
       >
       ${
         this.next === null && this.moreError === ""
@@ -908,11 +959,13 @@ export class TaxOfficeScreen extends LitElement {
       }
       <dashboard-invoice-preview-dialog
         .api=${this.api}
-        .invoice=${this.previewInvoice}
-        .opener=${this.#previewOpener}
-        @invoice-preview-close=${() => {
-          this.previewInvoice = null;
-          this.#previewOpener = null;
+        .invoiceId=${invoiceId}
+        .invoiceNumber=${number}
+        .opener=${openedFrom?.opener ?? null}
+        @invoice-preview-close=${(event: CustomEvent<string>) => this.#closePreview(event.detail)}
+        @invoice-preview-unavailable=${(event: CustomEvent<string>) => {
+          const address = this.previewAddress;
+          if (address?.toLowerCase() === event.detail) this.#unavailable(address);
         }}
       ></dashboard-invoice-preview-dialog>`;
   }

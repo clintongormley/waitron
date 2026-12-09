@@ -799,10 +799,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
   Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
   Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
-  item mentions are still open. Invoices opens its preview in place, and each row links to an
-  address showing just that invoice within its dates. Opening the preview from the address and
-  handling unavailable invoices remain. The dashboard's To approve and Hours pages open a
-  worker's day, and a finished day, in the editor with no address (left by A1817-2 cut 6). Lane H.
+  item mentions are still open. A saved invoice address opens its preview over the dated Invoices
+  list. If the invoice cannot be found, the list stays open with a dismissible notice. The
+  dashboard's To approve and Hours pages open a worker's day, and a finished day, in the editor
+  with no address (left by A1817-2 cut 6). Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**
