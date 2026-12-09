@@ -111,14 +111,16 @@ export function mountInvoiceCorrectionApi(
         operator,
         async (tx, checked) => {
           const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
+          const admit = () => requireEconomicWrite(tx, cfg, deps.admission);
           return giveCorrectionCash(tx, correctionDeps, cfg, correctionId, ask, {
             personId: session.personId,
             authz,
             authorize: async (of) => {
               const authorization = await authorizeRefund(tx, operator, authz.override, of);
-              await requireEconomicWrite(tx, cfg, deps.admission);
+              await admit();
               return authorization;
             },
+            admit,
           });
         },
         // The last cash files the corrective, which asks sale.rectify.

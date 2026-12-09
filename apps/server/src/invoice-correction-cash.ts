@@ -165,7 +165,12 @@ export async function giveCorrectionCash(
   correctionId: string,
   ask: CorrectionCashRequest,
   actor: { personId: string; authz: AuthzInput } & (
-    { authorization: Authorization } | { authorize: (of: RefundOf) => Promise<Authorization> }
+    | { authorization: Authorization }
+    | {
+        authorize: (of: RefundOf) => Promise<Authorization>;
+        /** What `authorize` checks besides the person's right. */
+        admit: () => Promise<void>;
+      }
   ),
 ): Promise<{ correction: InvoiceCorrectionView; refunds: TenderRefundView[]; replayed: boolean }> {
   const reading = deps.clock.now();
@@ -176,8 +181,15 @@ export async function giveCorrectionCash(
     ask,
     reading.instant,
   );
-  const authorization =
-    "authorize" in actor ? await actor.authorize(await refundOf()) : actor.authorization;
+  // Whoever gave the cash may repeat it to recover a lost answer; anyone else needs the permission
+  // it needed at its first request.
+  const ownRepeat =
+    earlier.length > 0 && earlier.every((refund) => refund.requestedBy === actor.personId);
+  const authorization = !("authorize" in actor)
+    ? actor.authorization
+    : ownRepeat
+      ? await actor.admit()
+      : await actor.authorize(await refundOf());
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);
@@ -257,7 +269,7 @@ export async function giveCorrectionCash(
       },
       {
         requestedBy: actor.personId,
-        authorizedBy: authorization.authorizedBy,
+        authorizedBy: authorization!.authorizedBy,
       },
       createdAt,
       { backend: deps.backend, reading },
@@ -278,7 +290,7 @@ export async function giveCorrectionCash(
                 cfg,
                 done.id,
                 actor.personId,
-                authorization,
+                authorization!,
                 printers,
                 cashInstead,
               ),

@@ -775,12 +775,13 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
     status: 200,
     json: { refund: { method: "cash", state: "completed" }, balance: { status: "settled" } },
   });
-  const resend = { applied: "5.00", submissionId, cashInstead: true, app };
-  expect((await refund(billId, card.id, { ...resend, withoutPin: true })).answer).toEqual({
-    status: 403,
-    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  const replay = await refund(billId, card.id, {
+    applied: "5.00",
+    submissionId,
+    cashInstead: true,
+    withoutPin: true,
+    app,
   });
-  const replay = await refund(billId, card.id, resend);
   expect(replay.answer.json.refund).toEqual(answer.json.refund);
   expect(
     (await refund(billId, card.id, { applied: "5.00", submissionId, app })).answer.json,

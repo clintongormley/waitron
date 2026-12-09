@@ -332,6 +332,18 @@ function coveredRefundActor(who: GiveBackActor, permission: RefundPermission) {
   };
 }
 
+/** The refund part of `ask` a cancel's approval could cover, when it names `fromCancel`. */
+function coverableRefund(ask: GiveBackWrite, manual: boolean) {
+  const refund = ask.expected.find((part) => part.kind === "refund");
+  return refund !== undefined &&
+    refund.cancellationIds !== null &&
+    cents(ask.request.extra) === 0 &&
+    !manual &&
+    !ask.request.cashInstead
+    ? { cancellationIds: refund.cancellationIds }
+    : undefined;
+}
+
 /** The rights a resend of `ask` needs, worked out from the same body and the rows its first send
  * wrote. Judged from the stored rows, as Refund a payment judges a resend, it can refuse what the
  * first send allowed: a covered refund stored under a person holding the permission the refund
@@ -344,15 +356,11 @@ async function resendRights(
   manual: boolean,
   of: RefundOf,
 ): Promise<NeededRight[]> {
-  const refund = ask.expected.find((part) => part.kind === "refund");
+  const coverable = coverableRefund(ask, manual);
   let refundCovered =
-    refund !== undefined &&
+    coverable !== undefined &&
     ask.request.fromCancel !== undefined &&
-    refund.cancellationIds !== null &&
-    sameIds(ask.request.fromCancel, refund.cancellationIds) &&
-    cents(ask.request.extra) === 0 &&
-    !manual &&
-    !ask.request.cashInstead;
+    sameIds(ask.request.fromCancel, coverable.cancellationIds);
   for (const row of refundCovered ? stored.refund : [])
     await authorizeStoredTenderRefund(tx, row, async (cancelledBy) => {
       if (cancelledBy === undefined) refundCovered = false;
@@ -363,7 +371,7 @@ async function resendRights(
       };
     });
   return rightsFor({
-    refund: refund !== undefined,
+    refund: ask.expected.some((part) => part.kind === "refund"),
     refundCovered,
     extra: ask.expected.some((part) => part.kind === "extra"),
     correction: stored.correction !== undefined,
@@ -406,20 +414,24 @@ export async function giveBack(
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     const manual = rows.some((row) => row.manual);
     if (manual && !ask.manualConfirmed) throw invalid("manualConfirmed");
-    // As of the first press, so whoever could make it can repeat it after the trading day changes.
-    const pressedAt = Math.min(
-      ...[...rows, ...(earlier.correction === undefined ? [] : [earlier.correction])].map((row) =>
-        Date.parse(row.createdAt),
-      ),
-    );
-    const of = await giveBackRefundOf(
-      tx,
-      ask.request,
-      manual,
-      rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
-      new Date(pressedAt),
-    );
-    await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
+    const written = [...rows, ...(earlier.correction === undefined ? [] : [earlier.correction])];
+    // Whoever made a press may repeat it to recover a lost answer, unless the repeat drops a cancel's
+    // approval the first press may have used, which the rows do not record. Anyone else needs the
+    // rights it needed at the first press, so whoever could make it can repeat it after the trading
+    // day changes.
+    const ownRepeat =
+      written.every((row) => row.requestedBy === who.personId) &&
+      (ask.request.fromCancel !== undefined || coverableRefund(ask, manual) === undefined);
+    if (!ownRepeat) {
+      const of = await giveBackRefundOf(
+        tx,
+        ask.request,
+        manual,
+        rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
+        new Date(Math.min(...written.map((row) => Date.parse(row.createdAt)))),
+      );
+      await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
+    }
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
     const fileAfter = manual && earlier.correction?.state === "open" ? earlier.correction.id : null;
     return {

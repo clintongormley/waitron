@@ -257,11 +257,17 @@ export async function refundBillPayment(
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
-        const approver = await authorize(
-          tx,
-          { sessionId: operator.sessionId, permission, override },
-          operator.attempts,
-        );
+        // Whoever made a refund may repeat it to recover a lost answer; anyone else needs the
+        // permission it needed at its first request.
+        const ownRepeat =
+          earlier.refund?.fingerprint === print && earlier.refund.requestedBy === operator.personId;
+        const approver = ownRepeat
+          ? undefined
+          : await authorize(
+              tx,
+              { sessionId: operator.sessionId, permission, override },
+              operator.attempts,
+            );
         if (!movesMoney(payment.method))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         if (advanceSaleId !== null)
@@ -357,7 +363,7 @@ export async function refundBillPayment(
           reason: req.overpaid
             ? OVERPAID_REFUND_REASON[cfg.locale.startsWith("es") ? "es" : "en"]
             : req.reason,
-          authorizedBy: approver.authorizedBy,
+          authorizedBy: approver!.authorizedBy,
           requestedBy: operator.personId,
           createdAt: reading.instant.toISOString(),
           manual,
@@ -373,8 +379,8 @@ export async function refundBillPayment(
               done.id,
               operator.personId,
               {
-                authorizedBy: approver.authorizedBy,
-                viaOverride: approver.viaOverride,
+                authorizedBy: approver!.authorizedBy,
+                viaOverride: approver!.viaOverride,
               },
               printers,
               cashInstead,

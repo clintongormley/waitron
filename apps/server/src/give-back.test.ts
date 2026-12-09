@@ -2777,6 +2777,21 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     ]);
   });
 
+  it("answers the person's own repeat of cash back given on a holder's PIN without the PIN, and refuses it to another person lacking sale.refund", async () => {
+    const { saleId, body } = await cancelledPaellaOnReader(true);
+    const first = await give(saleId, { ...body, override: supervisor() }, venue.cookie);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const after = effects();
+
+    expect(await give(saleId, body, venue.cookie)).toEqual(first);
+    const other = await signedInHolding(["payment.take"], "9753");
+    expect(await give(saleId, body, other.cookie)).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(effects()).toEqual(after);
+  });
+
   it("gives cash back for a card payment to a holder of sale.refund with no PIN, recording them", async () => {
     const holder = await signedInHolding(["payment.take", "sale.refund"], "8531");
     const { saleId, request, body } = await cancelledPaellaOnReader(true);
