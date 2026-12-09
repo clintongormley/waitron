@@ -118,6 +118,7 @@ export function mountTillDraftRoutes(
         const bills = [];
         // Every row is this party's, so the payments read's waiting list is the same for each.
         let bookingPaymentsWaiting: WaitingBookingPaymentView[] | undefined;
+        const now = deps.clock.now().instant;
         for (const bill of family) {
           if (bill.partyId !== partyId) continue;
           if (bill.status !== "open" && bill.status !== "placed") continue;
@@ -125,13 +126,13 @@ export function mountTillDraftRoutes(
             tx,
             deps.bookingPayments ?? [],
             partyId,
-            deps.clock.now().instant,
+            now,
           );
           bills.push({
             billId: bill.workingOrderId,
             lines: await readBillLines(tx, bill.workingOrderId, namesLocale),
             balance: {
-              ...(await readBillBalance(tx, bill.workingOrderId)),
+              ...(await readBillBalance(tx, bill.workingOrderId, { now })),
               bookingPaymentsWaiting,
             },
           });

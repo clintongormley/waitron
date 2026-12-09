@@ -622,7 +622,11 @@ export async function payForItems(
       );
       const paid =
         begun.kind === "replay" ? begun.result : await collectBegunReaderPayment(deps, cfg, begun);
-      return { billId, payment: paid, sourceBalance: await getBillBalance(deps, sourceId) };
+      return {
+        billId,
+        payment: paid,
+        sourceBalance: await getBillBalance(deps, sourceId, { now: deps.clock.now().instant }),
+      };
     } catch (error) {
       if (!hold.capturedReplay) throw error;
       return afterCardCharged(deps, billId, () => Promise.reject(error));
@@ -638,7 +642,11 @@ export async function payForItems(
         preRead,
         print,
       });
-      return { billId, payment: paid, sourceBalance: await readBillBalance(tx, sourceId) };
+      return {
+        billId,
+        payment: paid,
+        sourceBalance: await readBillBalance(tx, sourceId, { now: deps.clock.now().instant }),
+      };
     },
     deps.log,
   );

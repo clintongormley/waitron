@@ -129,11 +129,12 @@ async function resultOf(
   tx: Transaction,
   refund: RefundRow,
   workingOrderId: string,
+  now: Date,
   originalMethod?: "cash" | "card",
 ) {
   return {
     refund: toRefundView(refund, originalMethod),
-    balance: await readBillBalance(tx, workingOrderId),
+    balance: await readBillBalance(tx, workingOrderId, { now }),
   };
 }
 
@@ -274,7 +275,13 @@ export async function refundBillPayment(
           }
           return {
             kind: "done" as const,
-            result: await resultOf(tx, earlier.refund, workingOrderId, payment.method),
+            result: await resultOf(
+              tx,
+              earlier.refund,
+              workingOrderId,
+              reading.instant,
+              payment.method,
+            ),
           };
         }
         if (earlier.payment !== undefined) {
@@ -380,7 +387,7 @@ export async function refundBillPayment(
           });
           return {
             kind: "done" as const,
-            result: await resultOf(tx, refund, workingOrderId, payment.method),
+            result: await resultOf(tx, refund, workingOrderId, reading.instant, payment.method),
           };
         }
 
@@ -409,7 +416,7 @@ export async function refundBillPayment(
     const refundId = begun.refundId;
     return await withTransaction(deps.db, async (tx) => {
       const [refund] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
-      const result = await resultOf(tx, refund!, workingOrderId);
+      const result = await resultOf(tx, refund!, workingOrderId, deps.clock.now().instant);
       if (result.refund.state === "failed" && refusalReason !== undefined) {
         result.refund.refusalReason = refusalReason;
       }

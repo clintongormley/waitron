@@ -266,8 +266,8 @@ async function givenBackAfterSettling(tx: Transaction, workingOrderId: string): 
  * The bill's balance and its payments; `working_order.not_found` for an unknown bill. `total` is
  * the bill's total when the caller has priced its current lines in this transaction already. Each
  * payment's `refundNeeds` takes the trading day running at `now`, else `waiting.now`, else the
- * computer's clock; `refundBillPayment` decides a refund's permission again on the box's trusted
- * clock.
+ * computer's clock: a balance a till is answered with passes the box's trusted reading, which the
+ * refund routes decide on.
  */
 export async function readBillBalance(
   tx: Transaction,
@@ -396,7 +396,7 @@ async function itemsBeingPaidOn(
 export async function getBillBalance(
   deps: Pick<TillSaleDeps, "db">,
   workingOrderId: string,
-  waiting?: WaitingSeats,
+  at: { waiting?: WaitingSeats; now?: Date } = {},
 ): Promise<BillBalance> {
-  return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId, { waiting }));
+  return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId, at));
 }

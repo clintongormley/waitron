@@ -416,8 +416,7 @@ export function mountBillPaymentsApi(
       await gateZones(deps, session, [{ orderId: id }]);
       return c.json(
         await getBillBalance(deps, id, {
-          seats: deps.bookingPayments ?? [],
-          now: deps.clock.now().instant,
+          waiting: { seats: deps.bookingPayments ?? [], now: deps.clock.now().instant },
         }),
       );
     }),

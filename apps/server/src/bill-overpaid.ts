@@ -168,5 +168,5 @@ export async function keepOverpaidAsTip(
   await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
     moneyMoved: issuedExtra !== undefined,
   });
-  return readBillBalance(tx, workingOrderId);
+  return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
 }

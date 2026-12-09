@@ -439,8 +439,41 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
     expect(first.answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
 
     const app = venue.appAt(clockAtIso(new Date(Date.parse(nextDay) + 60_000).toISOString()));
-    expect((await first.again(app)).answer).toEqual(first.answer);
+    // The balance beside it is read again, on the clock of the repeat.
+    expect((await first.again(app)).answer).toMatchObject({
+      status: 200,
+      json: { refund: first.answer.json.refund },
+    });
     expect(await refundRowsOf(cash.id)).toHaveLength(1);
+  });
+
+  it("answers a refund with the same refund advice as the balance, both on the box's trusted clock", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const app = venue.appAt(clockPlus(48 * HOUR));
+    const needsIn = (balance: unknown) =>
+      (balance as { payments: { id: string; refundNeeds?: unknown }[] }).payments.find(
+        (payment) => payment.id === cash.id,
+      )!.refundNeeds;
+    const read = await send(app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`);
+    expect(needsIn(read.json)).toEqual({ inCash: "sale.refund" });
+    const paid = await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "2.00",
+      method: "cash",
+      tendered: "2.00",
+      applied: "2.00",
+      tip: "0.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(needsIn(paid.json.balance)).toEqual({ inCash: "sale.refund" });
+
+    const { answer } = await refund(billId, cash.id, { applied: "5.00", app });
+
+    expect(answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+    expect(needsIn(answer.json.balance)).toEqual({ inCash: "sale.refund" });
   });
 
   it("derives no key for an approver's PIN sent with a card refund the person may make themselves", async () => {

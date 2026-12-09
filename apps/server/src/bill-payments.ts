@@ -218,7 +218,10 @@ export async function resultOf(
   invoice: TillSaleResult | null,
   total?: Decimal,
 ): Promise<BillPaymentResult> {
-  const balance = await readBillBalance(tx, payment.workingOrderId, { total });
+  const balance = await readBillBalance(tx, payment.workingOrderId, {
+    total,
+    now: deps.clock.now().instant,
+  });
   const view = balance.payments.find((candidate) => candidate.id === payment.id)!;
   const ticket =
     invoice ??
@@ -302,7 +305,9 @@ export async function closeZeroBill(
         throw new AppError("submission.id_reused", { submissionId: req.submissionId });
       }
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
-      const balance = await readBillBalance(tx, workingOrderId);
+      const balance = await readBillBalance(tx, workingOrderId, {
+        now: deps.clock.now().instant,
+      });
       if (compareDecimal(balance.total, ZERO) !== 0) throw invalid("amount");
       if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
       if (
@@ -366,7 +371,7 @@ async function closeZeroBillIn(
     operator.personId,
     reading.instant,
   );
-  return settledBill(await readBillBalance(tx, workingOrderId), invoice);
+  return settledBill(await readBillBalance(tx, workingOrderId, { now: reading.instant }), invoice);
 }
 
 async function saveCounterBasket(
@@ -574,7 +579,7 @@ export async function beginBillPayment(
         throw new AppError("working_order.not_open", { workingOrderId });
       return {
         settled: settledBill(
-          await readBillBalance(tx, workingOrderId),
+          await readBillBalance(tx, workingOrderId, { now: read().instant }),
           await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
         ),
       };
@@ -620,7 +625,10 @@ export async function beginBillPayment(
       );
       if (invoice !== null) {
         return {
-          settled: settledBill(await readBillBalance(tx, workingOrderId, { total }), invoice),
+          settled: settledBill(
+            await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
+            invoice,
+          ),
         };
       }
     }
@@ -637,7 +645,7 @@ export async function beginBillPayment(
         workingOrderId,
         req,
         operator,
-        await readBillBalance(tx, workingOrderId, { total }),
+        await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
         refusals.diskFull(),
       ),
     };
