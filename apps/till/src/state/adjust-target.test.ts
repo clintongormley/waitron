@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { CancellationContext } from "../api/line-cancel-types.js";
 import { grossLockedLines } from "@waitron/menu/src/pricing.js";
 import {
   cancelPrice,
   counterCancelAmounts,
+  extraKitchenMarks,
   lineAdjustTarget,
   listedGross,
   rowAdjustTarget,
@@ -165,6 +167,61 @@ describe("lineAdjustTarget", () => {
     const dish = line({ ...sent, state: "queued" });
     const chips = { ...olives, ...sent, state: "preparing" as const };
     expect(lineAdjustTarget(dish, [dish, chips], "Pizza").started).toBe(true);
+  });
+});
+
+describe("extraKitchenMarks", () => {
+  type Component = CancellationContext["components"][number];
+  const component = (over: Partial<Component>): Component => ({
+    id: null,
+    lineId: "dish",
+    state: null,
+    firedAt: null,
+    requestedAt: null,
+    stationId: null,
+    quantity: "1.000",
+    kitchenQuantity: null,
+    servedQuantity: "0.000",
+    cancelledQuantity: "0.000",
+    ...over,
+  });
+  const fired = "2026-09-30T09:00:00.000Z";
+  const marks = (dish: Partial<Component>, extra: Partial<Component>) =>
+    extraKitchenMarks(
+      {
+        billStatus: "open",
+        stage: "not_started",
+        components: [component(dish), component({ ...extra, lineId: "extra" })],
+      },
+      "extra",
+      "dish",
+    );
+
+  it("marks an extra made with its dish started and told as its dish is", () => {
+    expect(marks({ id: "t-1", state: "preparing", firedAt: fired }, {})).toEqual({
+      started: true,
+      kitchenTold: true,
+    });
+    expect(marks({ id: "t-1", state: "queued", firedAt: fired }, {})).toEqual({
+      started: false,
+      kitchenTold: true,
+    });
+    expect(marks({ id: "t-1", state: "queued" }, {})).toEqual({
+      started: false,
+      kitchenTold: false,
+    });
+  });
+
+  it("marks a split-off extra started by its own state only", () => {
+    const dish = { id: "t-1", state: "preparing" as const, firedAt: fired };
+    expect(marks(dish, { id: "t-2", state: "queued", firedAt: fired }).started).toBe(false);
+    expect(
+      marks({ ...dish, state: "queued" }, { id: "t-2", state: "ready", firedAt: fired }).started,
+    ).toBe(true);
+  });
+
+  it("marks a fired split-off extra of a dish with no ticket as told", () => {
+    expect(marks({}, { id: "t-2", state: "queued", firedAt: fired }).kitchenTold).toBe(true);
   });
 });
 

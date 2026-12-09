@@ -13,6 +13,7 @@ import {
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { CancellationContext } from "../api/line-cancel-types.js";
 import type { AdjustmentAction } from "../api/payments-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CancelAmounts, CancelPrice } from "./cancel-answers.js";
@@ -92,7 +93,7 @@ export function adjustableListing(
 }
 
 /** The kitchen is making the line, or has made it. */
-export function isStarted(line: TabLine): boolean {
+export function isStarted(line: Pick<TabLine, "state">): boolean {
   return line.state === "preparing" || line.state === "ready";
 }
 
@@ -166,6 +167,22 @@ export function lineAdjustTarget(
       : {}),
     ...(isExtra ? { extra: true } : {}),
     ...(isExtra && (line.firedAt !== null || dish?.firedAt != null) ? { kitchenTold: true } : {}),
+  };
+}
+
+/** An extra's `started` and `kitchenTold` marks, as {@link lineAdjustTarget} gives them, from the
+ * box's cancellation read of its dish `dishLineId`, which lists the extra `extraLineId` too. */
+export function extraKitchenMarks(
+  context: CancellationContext,
+  extraLineId: string,
+  dishLineId: string,
+): Pick<AdjustTarget, "started" | "kitchenTold"> {
+  const own = context.components.filter((row) => row.lineId === extraLineId);
+  const dish = context.components.filter((row) => row.lineId === dishLineId);
+  const ownState = own.some((row) => row.state !== null);
+  return {
+    started: own.some(isStarted) || (!ownState && dish.some(isStarted)),
+    kitchenTold: [...own, ...dish].some((row) => row.firedAt !== null),
   };
 }
 

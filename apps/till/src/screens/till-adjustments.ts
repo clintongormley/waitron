@@ -6,6 +6,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
   AdjustmentAsk,
@@ -28,7 +29,11 @@ import {
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import { REASON_REFUSALS } from "../till-app-helpers.js";
-import type { AdjustmentChoice, AdjustTarget } from "../state/adjust-target.js";
+import {
+  extraKitchenMarks,
+  type AdjustmentChoice,
+  type AdjustTarget,
+} from "../state/adjust-target.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
@@ -42,6 +47,8 @@ import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
+
+type KitchenRead = { read: CancellationRead } | { refused: unknown };
 
 function nothingFocused(): boolean {
   const active = deepActiveElement();
@@ -72,7 +79,10 @@ interface TillAdjustmentsHost {
     "workingOrderId" | "total" | "outstanding" | "billNumber" | "billName"
   >[];
   /** The Counter's open orders, as last listed. */
-  readonly heldOrders: readonly Pick<HeldOrderSummary, "id" | "total" | "outstanding">[];
+  readonly heldOrders: readonly Pick<
+    HeldOrderSummary,
+    "id" | "total" | "outstanding" | "partyId"
+  >[];
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
@@ -243,9 +253,17 @@ export class TillAdjustments {
     const opener = active instanceof HTMLElement ? active : null;
     this.host.errorKey = undefined;
     this.host.adjustOpening = true;
+    const extraOf =
+      surface === "counter" && kind === "cancel" && target.lineId !== null
+        ? target.dishLineId
+        : undefined;
     let reasons: AdjustmentReason[];
+    let kitchen: KitchenRead | undefined;
     try {
-      reasons = await this.host.api.listAdjustmentReasons();
+      [reasons, kitchen] = await Promise.all([
+        this.host.api.listAdjustmentReasons(),
+        extraOf === undefined ? undefined : this.#readKitchen(orderId, extraOf),
+      ]);
     } catch {
       if (
         session === this.host.operatorSession &&
@@ -263,6 +281,17 @@ export class TillAdjustments {
       (surface === "counter" && !this.host.counterStillAdjustable(opened))
     )
       return;
+    if (kitchen !== undefined && "refused" in kitchen) {
+      this.host.errorKey = {
+        code: (kitchen.refused as { code?: string } | undefined)?.code ?? "server.internal",
+      };
+      return;
+    }
+    if (kitchen !== undefined && kitchen.read.billId !== orderId) return;
+    const marks =
+      kitchen === undefined
+        ? {}
+        : extraKitchenMarks(kitchen.read.context, target.lineId!, extraOf!);
     this.#refocus =
       refocus ??
       (() => {
@@ -273,7 +302,9 @@ export class TillAdjustments {
       ...opened,
       kind,
       target:
-        surface === "table" && target.lineId === null ? this.#namedBill(target, orderId) : target,
+        surface === "table" && target.lineId === null
+          ? this.#namedBill(target, orderId)
+          : { ...target, ...marks },
       reasons,
       choice: null,
       preview: null,
@@ -282,6 +313,18 @@ export class TillAdjustments {
       ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
       ...(sentLineId === undefined || surface !== "table" ? {} : { sentLineId }),
     };
+  }
+
+  /** The box's cancellation read of the Counter dish `dishLineId`, or its refusal. */
+  async #readKitchen(orderId: string, dishLineId: string): Promise<KitchenRead> {
+    const partyId = this.host.heldOrders.find((order) => order.id === orderId)?.partyId ?? null;
+    try {
+      return {
+        read: await this.host.api.getCancellation(partyId ?? { billId: orderId }, dishLineId),
+      };
+    } catch (refused) {
+      return { refused };
+    }
   }
 
   /** The table's bill, named as the payment window names it, whichever way the sheet was opened. */

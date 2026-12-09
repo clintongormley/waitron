@@ -5823,9 +5823,35 @@ describe("till-app: an extra's Cancel on the Counter", () => {
   });
   const leaves = (after: string) =>
     preview({ reduction: "1.00", nominalValue: "1.00", billTotal: { before: "9.50", after } });
+  /** The box's cancellation read of the Croquetas (l-1) with its Cheese, the dish's ticket in
+   * `state`. */
+  const dishRead = (state: TabLine["state"]) => {
+    const read = counterCancellationRead();
+    const dish = { ...read.context.components[0]!, quantity: "1.000", kitchenQuantity: "1.000" };
+    return {
+      ...read,
+      context: {
+        ...read.context,
+        stage: state === "preparing" || state === "ready" ? "started" : "not_started",
+        components: [
+          { ...dish, state },
+          {
+            ...dish,
+            id: null,
+            lineId: "l-extra",
+            state: null,
+            firedAt: null,
+            stationId: null,
+            kitchenQuantity: null,
+          },
+        ],
+      },
+    };
+  };
 
   /** Retrieves wo-9 with a sent Croquetas and its €1.00 Cheese (l-extra), nothing paid, and opens
-   * the Cheese's Cancel. */
+   * the Cheese's Cancel. The box's cancellation read gives the dish's kitchen state as the basket
+   * loaded it, unless `overrides` replaces `getCancellation`. */
   async function opened(
     overrides: Record<string, unknown> = {},
     dish: (listed: TabLines) => void = () => {},
@@ -5843,6 +5869,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
         getBillBalance: vi.fn().mockResolvedValue(balance("0.00", "9.50")),
         listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake, other]),
         previewAdjustment: vi.fn().mockResolvedValue(leaves("8.50")),
+        getCancellation: vi.fn(async () => dishRead(listed.lines[0]!.state)),
         ...overrides,
       },
       { automaticZone: true },
@@ -5909,6 +5936,57 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       expect(inExtra(el, "[data-cancel-lead]")!.textContent!.trim()).toBe(lead);
     },
   );
+
+  it.each([
+    [
+      "the station started the dish after the basket loaded",
+      "queued",
+      "preparing",
+      "The station has started this — cancel and bin it?",
+    ],
+    [
+      "the basket loaded the dish started but the box says it is not",
+      "preparing",
+      "queued",
+      "It comes off the bill, and the station is told.",
+    ],
+  ] as const)(
+    "leads the extra's Cancel sheet with the dish's kitchen state the box gives as it opens, when %s",
+    async (_, loaded, now, lead) => {
+      const getCancellation = vi.fn().mockResolvedValue(dishRead(now));
+      const { el } = await opened({ getCancellation }, (listed) => {
+        listed.lines[0]!.state = loaded;
+      });
+      expect(getCancellation).toHaveBeenCalledOnce();
+      expect(getCancellation).toHaveBeenCalledWith({ billId: "wo-9" }, "l-1");
+      expect(inExtra(el, "[data-cancel-lead]")!.textContent!.trim()).toBe(lead);
+    },
+  );
+
+  it("opens no sheet while the box's kitchen state is out, and none when the box refuses it, saying why", async () => {
+    const read = deferred<ReturnType<typeof dishRead>>();
+    const held = heldOrder(4);
+    held.expectedEdit = expectedEdit;
+    const listed = listing(4);
+    withCheese(held, listed);
+    const el = await retrieved(
+      {
+        retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+        getTabLines: vi.fn().mockResolvedValue(listed),
+        listWorkingOrders: vi.fn().mockResolvedValue([listedOrder("0.00", "9.50")]),
+        listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake]),
+        getCancellation: vi.fn().mockReturnValue(read.promise),
+      },
+      { automaticZone: true },
+    );
+    await userEvent.click(page.elementLocator(inBasket(el, "[data-cancel-extra]")!));
+    await flush(el);
+    expect(extraSheet(el)).toBeNull();
+    read.reject({ code: "tab.line_not_found" });
+    await flush(el);
+    expect(extraSheet(el)).toBeNull();
+    expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.line_not_found"));
+  });
 
   it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus on its dish's Cancel", async () => {
     const { el } = await opened();
