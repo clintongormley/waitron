@@ -991,59 +991,74 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
   }
 });
 
-it("All zones follows the selected Counter’s ready orders as the kitchen finishes them", async () => {
-  await pageAt(390, 844);
-  try {
-    const stream = liveReadFixture();
-    const partial: CounterWaitingOrder = {
-      id: "pickup",
-      zoneId: "bar",
-      orderNumber: 41,
-      label: "Pickup cake",
-      status: "settled",
-      items: [],
-      counts: { ordered: 2, waiting: 1, ready: 1, held: 0, unsent: 0 },
-      total: "4.00",
-      openedAt: "2026-11-27T09:00:00.000Z",
-      settledAt: "2026-11-27T09:01:00.000Z",
-      readyAt: "2026-11-27T09:03:00.000Z",
-      collectedAt: null,
-      canHandOver: true,
-      serviceMode: null,
-      movableDishes: [],
-    };
-    const ready = { ...partial, counts: { ...partial.counts, waiting: 0, ready: 2 } };
-    const hidden = { ...ready, id: "elsewhere", zoneId: "shop" };
-    const listCounterWaiting = vi.fn().mockResolvedValue([partial, hidden]);
-    const { el } = await mount(selection(["room", "bar"], "room"), {
-      listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
-      readLiveEvents: stream.read,
-      listCounterWaiting,
-    });
-    await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
-    const chooser = await openZoneChooser(el);
-    expect(listCounterWaiting).toHaveBeenCalledTimes(1);
-    stream.event("ready");
-    const mark = () => chooser.querySelector('[data-floor-counter-zone="bar"] [data-mark="ready"]');
-    expect(mark()).toBeNull();
+it.each([false, true])(
+  "All zones follows ready orders and moved bills (handheld: %s)",
+  async (smallScreen) => {
+    await pageAt(smallScreen ? 390 : 1024, 844);
+    try {
+      const stream = liveReadFixture();
+      const partial: CounterWaitingOrder = {
+        id: "pickup",
+        zoneId: "bar",
+        orderNumber: 41,
+        label: "Pickup cake",
+        status: "settled",
+        items: [],
+        counts: { ordered: 2, waiting: 1, ready: 1, held: 0, unsent: 0 },
+        total: "4.00",
+        openedAt: "2026-11-27T09:00:00.000Z",
+        settledAt: "2026-11-27T09:01:00.000Z",
+        readyAt: "2026-11-27T09:03:00.000Z",
+        collectedAt: null,
+        canHandOver: true,
+        serviceMode: null,
+        movableDishes: [],
+      };
+      const ready = { ...partial, counts: { ...partial.counts, waiting: 0, ready: 2 } };
+      const hidden = { ...ready, id: "elsewhere", zoneId: "shop" };
+      const listCounterWaiting = vi.fn().mockResolvedValue([partial, hidden]);
+      const moved: HeldOrderSummary = {
+        ...parkedOrder,
+        id: "moved",
+        label: "Moved coffee",
+        counts: ready.counts,
+        sentAt: "2026-11-27T09:01:00.000Z",
+        readyAt: ready.readyAt,
+      };
+      const listWorkingOrders = vi.fn().mockResolvedValue([moved, parkedOrder]);
+      const { el } = await mount(
+        selection(["room", "bar"], "room"),
+        { readLiveEvents: stream.read, listCounterWaiting, listWorkingOrders },
+        { smallScreen },
+      );
+      await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
+      const chooser = await openZoneChooser(el);
+      const mark = () =>
+        chooser.querySelector('[data-floor-counter-zone="bar"] [data-mark="ready"]');
+      await vi.waitFor(() => expect(mark()?.textContent).toBe("1 ready to hand over"));
+      expect(listCounterWaiting).toHaveBeenCalledTimes(1);
 
-    listCounterWaiting.mockResolvedValue([ready, hidden]);
-    stream.event("change", JSON.stringify([{ type: "ticket_items" }]));
-    await vi.waitFor(() => expect(mark()?.textContent).toBe("1 ready to hand over"));
-    expect(chooser.querySelector('[data-floor-counter-zone="shop"]')).toBeNull();
-    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-    const bar = page.getByRole("button", { name: /Bar.*1 ready to hand over/ });
-    await expect.element(bar).toBeVisible();
-    expect(page.getByRole("button", { name: /Shop.*ready to hand over/ }).query()).toBeNull();
-    await bar.click();
-    await expect.element(page.getByRole("heading", { name: "Ready to hand over" })).toBeVisible();
-    await expect
-      .element(page.getByRole("button", { name: "Handed over #41 Pickup cake", exact: true }))
-      .toBeVisible();
-  } finally {
-    await resetPage();
-  }
-});
+      listCounterWaiting.mockResolvedValue([ready, hidden]);
+      stream.event("ready");
+      stream.event("change", JSON.stringify([{ type: "ticket_items" }]));
+      await vi.waitFor(() => expect(mark()?.textContent).toBe("2 ready to hand over"));
+      expect(chooser.querySelector('[data-floor-counter-zone="shop"]')).toBeNull();
+      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      const bar = page.getByRole("button", { name: /Bar.*1 ready to hand over/ });
+      listWorkingOrders.mockResolvedValue([parkedOrder]);
+      stream.event("change", JSON.stringify([{ type: "working_orders" }]));
+      await expect.element(bar).toBeVisible();
+      expect(page.getByRole("button", { name: /Shop.*ready to hand over/ }).query()).toBeNull();
+      await bar.click();
+      await expect.element(page.getByRole("heading", { name: "Ready to hand over" })).toBeVisible();
+      await expect
+        .element(page.getByRole("button", { name: "Handed over #41 Pickup cake", exact: true }))
+        .toBeVisible();
+    } finally {
+      await resetPage();
+    }
+  },
+);
 
 it("starts on the Counter floor for a counter-only till and opens the basket from New order", async () => {
   const { el } = await mount(selection(["bar"], "bar"));

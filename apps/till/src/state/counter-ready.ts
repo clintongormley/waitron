@@ -1,20 +1,18 @@
 import type { TillLiveConnection } from "../api/live-connection.js";
-import type { CounterWaitingOrder, OrderStateCounts } from "../api/orders-api.js";
+import type { CounterWaitingOrder, HeldOrderSummary, OrderStateCounts } from "../api/orders-api.js";
 import { countText } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
 
 export const COUNTER_REFRESH_INTERVAL_MS = 15_000;
 
-export function preparationFinished({ ordered, waiting, held, unsent }: OrderStateCounts): boolean {
+function preparationFinished({ ordered, waiting, held, unsent }: OrderStateCounts): boolean {
   return ordered > 0 && waiting === 0 && held === 0 && unsent === 0;
 }
 
-export function readyToHandOver(order: CounterWaitingOrder): boolean {
-  return (
-    order.collectedAt === null &&
-    (order.status === "placed" || order.canHandOver) &&
-    preparationFinished(order.counts)
-  );
+export function readyToHandOver(order: CounterWaitingOrder | HeldOrderSummary): boolean {
+  if (!preparationFinished(order.counts)) return false;
+  if ("partyId" in order) return order.partyId === null && order.sentAt != null;
+  return order.collectedAt === null && (order.status === "placed" || order.canHandOver);
 }
 
 export interface CounterReadyZone {
@@ -26,9 +24,10 @@ export interface CounterReadyZone {
 export function counterReadyZones(
   zones: readonly { id: string; name: string }[],
   orders: readonly CounterWaitingOrder[],
+  held: readonly HeldOrderSummary[],
 ): CounterReadyZone[] {
   const counts = new Map<string, number>();
-  for (const order of orders) {
+  for (const order of [...orders, ...held]) {
     const id = order.zoneId;
     if (id !== null && readyToHandOver(order)) counts.set(id, (counts.get(id) ?? 0) + 1);
   }

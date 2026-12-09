@@ -10,11 +10,7 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import {
-  preparationFinished,
-  readyToHandOver,
-  watchCounterOrders,
-} from "../state/counter-ready.js";
+import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import { orderColumnWidth } from "./order-column-styles.js";
@@ -37,9 +33,8 @@ function isHeld(order: FloorOrder): order is HeldOrderSummary {
 }
 
 function sectionFor(order: FloorOrder): CounterSection {
-  if (!isHeld(order)) return readyToHandOver(order) ? "ready" : "preparing";
-  if (order.sentAt == null) return "parked";
-  return preparationFinished(order.counts) ? "ready" : "preparing";
+  if (isHeld(order) && order.sentAt == null) return "parked";
+  return readyToHandOver(order) ? "ready" : "preparing";
 }
 
 function sectionTime(order: FloorOrder, section: CounterSection): string {
