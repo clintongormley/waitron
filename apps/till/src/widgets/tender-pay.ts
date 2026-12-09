@@ -187,8 +187,8 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) receiptLanguages: string[] = [];
   /** False at a table, whose orders are not parked: no Hold. */
   @property({ type: Boolean }) parks = true;
-  /** Cash, Card, Other card machine, Confirm payment and the Cash screen's take-cash button are
-   * greyed out but stay tappable; a tap dispatches `pay-quiet-tap` and starts nothing, so the
+  /** Cash, Card, Other card machine, Confirm payment, a declined card's Retry and the Cash screen's
+   * take-cash button are greyed out but stay tappable; a tap dispatches `pay-quiet-tap` and starts nothing, so the
    * screen can say why. */
   @property({ type: Boolean }) payQuiet = false;
   /** False while the order is paid more than it comes to: its excess is settled first. */

@@ -2392,6 +2392,44 @@ describe("A803 table pay", () => {
       amount: "5",
     });
   });
+
+  it("turned quiet on a declined card, its Retry is greyed out, says so and starts no card payment", async () => {
+    const el = await mountTable();
+    const quiet = vi.fn();
+    const started = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    click(el, ".pay-card");
+    await el.updateComplete;
+    el.cardOutcome = { outcome: "declined" };
+    await el.updateComplete;
+    for (const name of ["collect-card", "check-before-tender"]) el.addEventListener(name, started);
+    expect(query(el, ".retry")!.getAttribute("variant")).toBe("primary");
+    el.payQuiet = true;
+    await el.updateComplete;
+
+    const retry = query(el, ".retry")!;
+    expect(retry.getAttribute("variant")).toBe("primary");
+    expect(retry.hasAttribute("unavailable")).toBe(true);
+    expect(retry.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(retry);
+    await el.updateComplete;
+
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(started).not.toHaveBeenCalled();
+    expect(query(el, ".retry")).not.toBeNull();
+    expect(query(el, ".collecting")).toBeNull();
+
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(query(el, ".retry")!.hasAttribute("unavailable")).toBe(false);
+    const collected = vi.fn();
+    el.addEventListener("collect-card", collected);
+    await userEvent.click(query(el, ".retry")!);
+    await el.updateComplete;
+    expect(collected).toHaveBeenCalledOnce();
+    expect(query(el, ".collecting")).not.toBeNull();
+    expect(quiet).toHaveBeenCalledOnce();
+  });
 });
 
 it("waits for the Counter routing check before opening its payment window", async () => {

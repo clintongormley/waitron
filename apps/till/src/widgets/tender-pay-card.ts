@@ -446,8 +446,11 @@ export class TenderPayCard {
             : html`<wt-button
                 class="retry"
                 variant="primary"
+                .unavailable=${host.payQuiet}
                 size="lg"
-                @click=${() => this.#retryCard(orderId)}
+                @click=${() => {
+                  if (!this.#options.quietTap()) this.#retryCard(orderId);
+                }}
               >
                 ${t("card.retry")}
               </wt-button>`
