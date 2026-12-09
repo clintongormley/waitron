@@ -3,19 +3,15 @@ import { html, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
-import {
-  billGross,
-  extraAcross,
-  lineAdjustTarget,
-  rowAdjustTarget,
-} from "../state/adjust-target.js";
+import { discountTarget, lineAdjustTarget } from "../state/adjust-target.js";
 import { discountsTakeWhole, heldLinesFree } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines } from "./basket.js";
 
-/** Cancel on a dish the kitchen has, and Discount… on every dish, which covers its extras. */
+/** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
+ * its extras that still costs something and its discounts do not already take whole. */
 export function basketLineActions(
   basket: EventTarget,
   name: string,
@@ -36,7 +32,9 @@ export function basketLineActions(
     String(index),
     name,
     () => dishesTarget(dishes, listing, name),
-    !heldLinesFree(dishes, listing.lines, discounts),
+    heldLinesFree(dishes, listing.lines, discounts)
+      ? null
+      : () => dishDiscountTarget(dishes, listing, name, line, discounts),
     sent,
     dishes.map((dish) => dish.id),
     !lineDetails && sent && dishes.every((dish) => dish.movable)
@@ -51,9 +49,34 @@ export function basketLineActions(
   );
 }
 
-/** The same, on an extra, whole: on a row of several portions, that extra under every one.
- * Cancel only on a line of one while its dish is with the kitchen: the server cancels an extra
- * on its own only from its own line (`standInRow`, `apps/server/src/adjustments-apply.ts`). */
+function dishDiscountTarget(
+  dishes: readonly TabLine[],
+  listing: StoredLines,
+  name: string,
+  line: OrderLine,
+  discounts: readonly PendingDiscountView[],
+): AdjustTarget {
+  const picks = [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])];
+  const ownName = (row: TabLine) =>
+    picks.find((pick) => pick.productId === row.productId && pick.listId === row.listId)?.name ??
+    row.name ??
+    "";
+  const target = discountTarget(
+    dishes,
+    listing.lines,
+    name,
+    (row) => fill(t("table.extra_of"), { extra: ownName(row), dish: name }),
+    ownName,
+  );
+  target.extras = target.extras!.filter(
+    (extra) => !discountsTakeWhole(discounts, extra.lineIds ?? [extra.lineId!], extra.total),
+  );
+  return target;
+}
+
+/** Cancel on an extra, whole, only on a line of one while its dish is with the kitchen: the server
+ * cancels an extra on its own only from its own line (`standInRow`,
+ * `apps/server/src/adjustments-apply.ts`). Its Discount is its dish's sheet's. */
 export function basketExtraActions(
   basket: EventTarget,
   dishName: string,
@@ -64,31 +87,18 @@ export function basketExtraActions(
   listedExtra: TabLine,
   sent: boolean,
   listing: StoredLines,
-  discounts: readonly PendingDiscountView[],
 ) {
-  const name = fill(t("table.extra_of"), { extra: extra.name, dish: dishName });
   const dishes = listedDishes(line, byId);
-  if (dishes === null) return nothing;
-  const target = (): AdjustTarget => {
-    if (dishes.length === 1) return lineAdjustTarget(listedExtra, listing.lines, name);
-    const across = rowAdjustTarget(dishes, listing.lines, name).extras!.find((one) =>
-      one.lineIds!.includes(listedExtra.id),
-    )!;
-    return { ...across, name };
-  };
-  const standing = extraAcross(dishes, listing.lines, listedExtra);
+  if (dishes === null || !sent || dishes.length !== 1) return nothing;
+  const name = fill(t("table.extra_of"), { extra: extra.name, dish: dishName });
   return adjustActions(
     basket,
     "extra",
     place,
     name,
-    target,
-    !discountsTakeWhole(
-      discounts,
-      standing.map(({ id }) => id),
-      billGross(standing),
-    ),
-    sent && dishes.length === 1,
+    () => lineAdjustTarget(listedExtra, listing.lines, name),
+    null,
+    true,
     [listedExtra.id],
   );
 }
@@ -99,7 +109,7 @@ function adjustActions(
   place: string,
   name: string,
   target: () => AdjustTarget,
-  discountable: boolean,
+  discount: (() => AdjustTarget) | null,
   sent: boolean,
   lineIds: readonly string[],
   move: {
@@ -140,16 +150,15 @@ function adjustActions(
         : nothing
     }
     ${
-      discountable
+      discount !== null
         ? html`<wt-button
             class="line-adjust"
             size="sm"
             variant="secondary"
-            data-comp-line=${row === "line" ? place : nothing}
-            data-comp-extra=${row === "extra" ? place : nothing}
+            data-comp-line=${place}
             data-comp-dish=${lineIds.join(" ")}
             aria-label=${`${t("comp.title")} · ${name}`}
-            @click=${() => emitBasketAdjustment(basket, "comp", target())}
+            @click=${() => emitBasketAdjustment(basket, "comp", discount())}
           >
             ${t("comp.title")}
           </wt-button>`

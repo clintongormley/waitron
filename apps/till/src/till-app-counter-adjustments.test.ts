@@ -1382,13 +1382,25 @@ describe("till-app: comping a stored counter order", () => {
         ),
       });
 
-      await press(el, inBasket(el, `[data-${kind}-extra]`)!);
       if (kind === "comp") {
+        expect(inBasket(el, "[data-comp-extra]")).toBeNull();
+        const discounts = basket(el).shadowRoot!.querySelectorAll(
+          '[data-comp-dish~="l-1"], [data-comp-dish~="l-extra"]',
+        );
+        expect(discounts).toHaveLength(1);
+        await press(el, inBasket(el, '[data-comp-dish~="l-1"]')!);
         await expect.poll(() => sheet(el)).not.toBeNull();
         await chooseReason(el, "Complaint");
+        expect(
+          [...sheet(el)!.shadowRoot!.querySelectorAll("[data-discount-target]")].map((tile) =>
+            tile.getAttribute("data-discount-target"),
+          ),
+        ).toEqual(["l-1", "l-extra"]);
+        await tapSheet(el, '[data-discount-target="l-extra"]');
         await tapSheet(el, '[data-kind="percent"]');
         await tapSheet(el, '[data-quick="50"]');
       } else {
+        await press(el, inBasket(el, "[data-cancel-extra]")!);
         await chooseReason(el, "Mistake");
         await press(el, inDialog(el, "[data-adjust-continue]"));
       }

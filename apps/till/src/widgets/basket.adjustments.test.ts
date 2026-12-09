@@ -418,29 +418,42 @@ describe("till-basket: a stored counter order", () => {
     expect(within(el, 2, "data-comp-line")!.textContent!.trim()).toBe(t("comp.title"));
   });
 
-  it("comps an extra on its own and whole, naming it with its dish, and offers no Cancel while its dish is not with the kitchen", async () => {
+  it("offers an extra, whole and named with its dish, in its dish's one Discount…, and offers no Cancel while its dish is not with the kitchen", async () => {
     const el = await mount(storedOrder());
     const heard = adjustments(el);
     const bacon = t("table.extra_of").replace("{extra}", "Bacon").replace("{dish}", "Hamburguesa");
 
-    expect(all(el, "[data-comp-extra]")).toBe(1);
+    expect(all(el, "[data-comp-extra]")).toBe(0);
+    expect(all(el, '[data-comp-dish~="l-3"]')).toBe(1);
     expect(all(el, "[data-discount-extra]")).toBe(0);
     expect(all(el, "[data-cancel-extra]")).toBe(0);
-    expect(within(el, "2-0", "data-comp-extra")!.getAttribute("aria-label")).toBe(
-      `${t("comp.title")} · ${bacon}`,
-    );
-    within(el, "2-0", "data-comp-extra")!.click();
+    within(el, 2, "data-comp-line")!.click();
 
-    const target = {
+    const extra = {
       lineId: "l-4",
       name: bacon,
+      ownName: "Bacon",
       quantity: "1",
       total: "1.50",
       unitTotal: null,
       started: false,
       extra: true,
     };
-    expect(heard).toEqual([{ kind: "comp", counter: true, target }]);
+    expect(heard).toEqual([
+      {
+        kind: "comp",
+        counter: true,
+        target: {
+          lineId: "l-3",
+          name: "Hamburguesa",
+          quantity: "1",
+          total: "11.50",
+          unitTotal: null,
+          started: false,
+          extras: [extra],
+        },
+      },
+    ]);
   });
 
   it("names an extra exactly as typed when its name spells the dish's slot", async () => {
@@ -449,9 +462,11 @@ describe("till-basket: a stored counter order", () => {
     lines[2]!.extras![0]!.name = "Tea {dish} $&";
     store.loadFrom("wo-9", lines, undefined, 4);
     const el = await mount(store);
-    expect(within(el, "2-0", "data-comp-extra")!.getAttribute("aria-label")).toBe(
-      `${t("comp.title")} · Tea {dish} $& (with Hamburguesa)`,
-    );
+    const heard = adjustments(el);
+    within(el, 2, "data-comp-line")!.click();
+    expect(heard[0]!.target.extras!.map(({ name, ownName }) => [name, ownName])).toEqual([
+      ["Tea {dish} $& (with Hamburguesa)", "Tea {dish} $&"],
+    ]);
   });
 
   it("cancels an extra on its own and whole once its dish is with the kitchen", async () => {
@@ -483,7 +498,7 @@ describe("till-basket: a stored counter order", () => {
     ]);
   });
 
-  it("shows each part of a dish split by a give-away with its own extra, and adjusts that extra", async () => {
+  it("shows each part of a dish split by a give-away with its own extra, and offers that extra in its part's Discount… while it still costs something", async () => {
     const store = new WorkingOrderStore();
     const bacon = {
       listId: "list-extras",
@@ -536,11 +551,16 @@ describe("till-basket: a stored counter order", () => {
     expect(extraTotals[1]!.querySelector("s")!.textContent).toBe(
       formatMoney("1.50", currentLocale()),
     );
-    within(el, "0-0", "data-comp-extra")!.click();
-    within(el, "1-0", "data-comp-extra")!.click();
-    expect(heard.map(({ target }) => [target.lineId, target.total])).toEqual([
-      ["l-4", "1.50"],
-      ["l-6", "0.00"],
+    within(el, 0, "data-comp-line")!.click();
+    within(el, 1, "data-comp-line")!.click();
+    expect(
+      heard.map(({ target }) => [
+        target.lineId,
+        target.extras!.map((extra) => [extra.lineId, extra.total]),
+      ]),
+    ).toEqual([
+      ["l-3", [["l-4", "1.50"]]],
+      ["l-5", []],
     ]);
   });
 
@@ -799,6 +819,20 @@ describe("A1208 a retrieved row of identical portions", () => {
           total: "33.00",
           unitTotal: "11.00",
           started: false,
+          extras: [
+            {
+              lineId: "c-1",
+              lineIds: ["c-1", "c-2", "c-3"],
+              name: cheeseOfBurger(),
+              ownName: "Cheese",
+              quantity: "3",
+              total: "3.00",
+              unitTotal: null,
+              started: false,
+              extra: true,
+              kitchenTold: true,
+            },
+          ],
         },
       },
     ]);
@@ -821,15 +855,19 @@ describe("A1208 a retrieved row of identical portions", () => {
         }),
       },
     ]);
+    expect(heard[0]!.target).not.toHaveProperty("extras");
   });
 
-  it("comps the row's cheese as the cheese of every dish in it", async () => {
+  it("offers the row's cheese, in the row's Discount…, as the cheese of every dish in it", async () => {
     const el = await mount(rowOfThree(), portions);
     const heard = adjustments(el);
 
-    within(el, "0-0", "data-comp-extra")!.click();
+    expect(all(el, "[data-comp-extra]")).toBe(0);
+    within(el, 0, "data-comp-line")!.click();
 
-    expect(heard).toEqual([
+    expect(
+      heard.map(({ kind, counter, target }) => ({ kind, counter, target: target.extras![0] })),
+    ).toEqual([
       {
         kind: "comp",
         counter: true,
@@ -837,6 +875,7 @@ describe("A1208 a retrieved row of identical portions", () => {
           lineId: "c-1",
           lineIds: ["c-1", "c-2", "c-3"],
           name: cheeseOfBurger(),
+          ownName: "Cheese",
           quantity: "3",
           total: "3.00",
           unitTotal: null,
@@ -852,7 +891,7 @@ describe("A1208 a retrieved row of identical portions", () => {
     const el = await mount(rowOfThree(), portions);
 
     expect(within(el, "0", "data-cancel-line")).not.toBeNull();
-    expect(within(el, "0-0", "data-comp-extra")).not.toBeNull();
+    expect(within(el, "0", "data-comp-line")).not.toBeNull();
     expect(all(el, "[data-cancel-extra]")).toBe(0);
   });
 

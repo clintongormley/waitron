@@ -47,7 +47,7 @@ import {
   sentChangeSeedOf,
   storedSentFacts,
 } from "../state/sent-change-seed.js";
-import { isStarted, lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
+import { discountTarget, isStarted } from "../state/adjust-target.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type {
@@ -634,29 +634,14 @@ export class TableOrderSentDishes {
     const lines = members.map((member) => this.#sentOrderLine(member));
     const line = lines[0];
     if (line === undefined || lines.some((one) => one === undefined)) return;
-    const zero = decimal("0");
-    const priced = (target: AdjustTarget) => compareDecimal(decimal(target.total), zero) > 0;
-    const target =
-      members.length > 1
-        ? rowAdjustTarget(
-            lines as TabLine[],
-            this.#host.lines,
-            this.options.adjustName(line),
-            (extra) => this.options.adjustName(extra),
-          )
-        : lineAdjustTarget(line, this.#host.lines, this.options.adjustName(line));
-    if (!priced(target)) return;
-    const extras =
-      members.length > 1
-        ? target.extras!.filter(priced)
-        : this.#host.lines
-            .filter((row) => row.parentLineNo === line.lineNo)
-            .map((row) => lineAdjustTarget(row, this.#host.lines, this.options.adjustName(row)))
-            .filter(priced);
-    target.extras = extras.map((extra) => ({
-      ...extra,
-      ownName: this.options.nameForLine(this.#host.lines.find((row) => row.id === extra.lineId)!),
-    }));
+    const target = discountTarget(
+      lines as TabLine[],
+      this.#host.lines,
+      this.options.adjustName(line),
+      (extra) => this.options.adjustName(extra),
+      (extra) => this.options.nameForLine(extra),
+    );
+    if (compareDecimal(decimal(target.total), decimal("0")) <= 0) return;
     if (members[0]!.kind === "cancelled_charged" && members.length > 1) target.unitTotal = null;
     if (discountsTakeTarget(this.options.shownBill()?.discounts ?? [], target)) return;
     return target;

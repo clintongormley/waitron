@@ -9,6 +9,7 @@ import { burgerLine } from "../../test/sent-row-fixtures.js";
 import "./basket.js";
 import type { StoredLines, TillBasket } from "./basket.js";
 import type { RemoveDiscountDetail, TillBillDiscountRow } from "./bill-discount-row.js";
+import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 
 // A retrieved counter order's row of two identical burgers, each with bacon (A1208's folded row).
 
@@ -307,7 +308,7 @@ it("offers no Discount… on a Counter row its own discounts make free, and stil
   expect(await offered(whole.slice(0, 3))).toBe(1);
 });
 
-it("offers no Discount… on a Counter row's extra its own discounts make free on every portion", async () => {
+it("offers no Counter row's extra its own discounts make free on every portion in the row's Discount…", async () => {
   const props = { counterTicket: true, compactRows: true };
   const comp = (id: string, lineId: string) =>
     onLine(id, lineId, {
@@ -319,12 +320,18 @@ it("offers no Discount… on a Counter row's extra its own discounts make free o
   const offered = async (discounts: PendingDiscountView[]) => {
     const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
     const root = el.shadowRoot!;
+    const heard: AdjustDetail[] = [];
+    el.addEventListener("adjust", (event) =>
+      heard.push((event as CustomEvent<AdjustDetail>).detail),
+    );
+    root.querySelector<HTMLElement>("[data-comp-line]")!.click();
     return [
       root.querySelectorAll("[data-comp-line]").length,
       root.querySelectorAll("[data-comp-extra]").length,
+      heard.map(({ target }) => target.extras!.map((extra) => extra.lineIds)),
     ];
   };
 
-  expect(await offered([comp("d-1", "bacon-1"), comp("d-2", "bacon-2")])).toEqual([1, 0]);
-  expect(await offered([comp("d-1", "bacon-1")])).toEqual([1, 1]);
+  expect(await offered([comp("d-1", "bacon-1"), comp("d-2", "bacon-2")])).toEqual([1, 0, [[]]]);
+  expect(await offered([comp("d-1", "bacon-1")])).toEqual([1, 0, [[["bacon-1", "bacon-2"]]]]);
 });

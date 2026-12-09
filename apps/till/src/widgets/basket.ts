@@ -162,7 +162,7 @@ export class TillBasket extends LitElement {
     );
   }
 
-  /** The Discount… drawn for the dish, the row of portions or the extra holding any of `lineIds`. */
+  /** The Discount… drawn for the dish or the row of portions holding any of `lineIds`. */
   compControl(lineIds: readonly string[]): HTMLElement | null {
     const selector = lineIds.map((id) => `[data-comp-dish~="${CSS.escape(id)}"]`).join(",");
     return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
@@ -938,7 +938,6 @@ export class TillBasket extends LitElement {
       listedExtra,
       sent,
       listing,
-      this.discounts?.discounts ?? [],
     );
   }
 
