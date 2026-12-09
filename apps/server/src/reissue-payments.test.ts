@@ -253,7 +253,7 @@ it("prints a completed sale's cash payout on the full invoice made later", async
   const labels = receiptLabelsFor(venue.cfg.locale);
   const cashPayout = "Devuelto en efectivo";
   expect(printed).toContain(`${labels.paid} · ${labels.card} 9,00 €`);
-  expect(printed).toContain(`${cashPayout} -3,00 €`);
+  expect(printed).toContain(`${cashPayout} −3,00 €`);
   expect(await printedText(invoiceSaleId)).toContain(cashPayout);
 });
 

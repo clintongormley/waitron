@@ -16,19 +16,17 @@ function cached(
   return formatter;
 }
 
-/**
- * A money amount for paper, formatted in `locale`. `Intl.NumberFormat("es-ES", …)` separates the amount
- * and the € with a no-break space (U+00A0, or U+202F on some ICU builds); it becomes an ASCII space so
- * the printed line is the same on every ICU build. Basque ("eu-ES") writes a negative amount with the
- * minus sign U+2212, which the printer's glyph table lacks and would print as `?`; it becomes `-`.
- * `Number(value)` is display-only: it renders an amount to the cent up to fifteen significant digits,
- * and not reliably beyond.
- */
-export function formatMoney(value: string, locale: string): string {
-  return cached(moneyFormatters, locale, { style: "currency", currency: "EUR" })
-    .format(Number(value))
-    .replace(/[\u{a0}\u{202f}]/gu, " ")
-    .replace(/\u{2212}/gu, "-");
+export type MoneyPaper = "roll" | "a4";
+
+function paperText(value: string, paper: MoneyPaper): string {
+  // The roll's glyph table cannot draw U+2212. Intl uses it for Basque even before conversion.
+  return value.replace(/[\u{a0}\u{202f}]/gu, " ").replace(/[-−]/gu, paper === "a4" ? "−" : "-");
+}
+
+/** Number(value) renders to the cent up to fifteen significant digits. Use it only for display. */
+export function formatMoney(value: string, locale: string, paper: MoneyPaper = "roll"): string {
+  const formatter = cached(moneyFormatters, locale, { style: "currency", currency: "EUR" });
+  return paperText(formatter.format(Number(value)), paper);
 }
 
 /**
@@ -39,10 +37,10 @@ export function formatVatRate(rate: string, locale: string): string {
   return formatPercent(Number(rate), locale);
 }
 
-/** An amount in `locale` without the currency sign, with formatMoney's space and minus-sign replacements. */
-export function formatAmount(value: string, locale: string): string {
-  return cached(amountFormatters, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    .format(Number(value))
-    .replace(/[\u{a0}\u{202f}]/gu, " ")
-    .replace(/\u{2212}/gu, "-");
+export function formatAmount(value: string, locale: string, paper: MoneyPaper = "roll"): string {
+  const formatter = cached(amountFormatters, locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return paperText(formatter.format(Number(value)), paper);
 }

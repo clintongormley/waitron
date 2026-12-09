@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layoutA4Invoice } from "./invoice-layout.js";
 import { invoiceTextWidth, type InvoicePageElement } from "./invoice-page.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
-import { formatAmount, formatMoney, formatVatRate } from "./receipt-money.js";
+import { formatVatRate } from "./receipt-money.js";
 import { formatReceipt } from "./receipt-ticket.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { correctiveWithPartLine } from "./testing/receipt-cases.js";
@@ -29,24 +29,24 @@ describe("the roll", () => {
     const lines = roll(correctiveWithPartLine("R1", locale), width);
     const croquetas = lineOf(lines, names.croquetas[locale]);
     const paella = lineOf(lines, names.paella);
-    const amount = (value: string) => formatAmount(value, locale);
+    const spanish = locale === "es-ES";
     expect(collapsed(croquetas)).toBe(
-      `-1 ${names.croquetas[locale]} ${amount("5.45")} ${amount("-5.45")}`,
+      `-1 ${names.croquetas[locale]} ${spanish ? "5,45 -5,45" : "5.45 -5.45"}`,
     );
-    expect(collapsed(paella)).toBe(`${names.paella} ${amount("-6.20")}`);
+    expect(collapsed(paella)).toBe(`${names.paella} ${spanish ? "-6,20" : "-6.20"}`);
     // The blank quantity keeps the table's item column.
     expect(paella.indexOf(names.paella)).toBe(croquetas.indexOf(names.croquetas[locale]));
   });
 
   it.each(cases)("a receipt's corrective on %s in %s", (width, locale) => {
     const lines = roll(correctiveWithPartLine("R5", locale), width);
-    const amount = (value: string) => formatAmount(value, locale);
+    const spanish = locale === "es-ES";
     expect(collapsed(lineOf(lines, names.croquetas[locale]))).toBe(
-      `-1 ${names.croquetas[locale]} ${amount("-6.00")}`,
+      `-1 ${names.croquetas[locale]} ${spanish ? "-6,00" : "-6.00"}`,
     );
     const paella = lineOf(lines, names.paella);
     expect(paella.startsWith(names.paella), JSON.stringify(paella)).toBe(true);
-    expect(collapsed(paella)).toBe(`${names.paella} ${amount("-6.82")}`);
+    expect(collapsed(paella)).toBe(`${names.paella} ${spanish ? "-6,82" : "-6.82"}`);
   });
 });
 
@@ -63,22 +63,22 @@ describe("the A4 page", () => {
     const elements = layoutA4Invoice(correctiveWithPartLine("R1", locale)).flatMap(
       (page) => page.elements,
     );
-    const money = (value: string) => formatMoney(value, locale);
+    const spanish = locale === "es-ES";
     const rate = formatVatRate("10.00", locale);
     expect(rowNamed(elements, names.croquetas[locale]).map((text) => text.text)).toEqual([
       names.croquetas[locale],
       "-1",
-      money("5.45"),
-      money("-5.45"),
+      spanish ? "5,45 €" : "€5.45",
+      spanish ? "−5,45 €" : "−€5.45",
       rate,
-      money("-6.00"),
+      spanish ? "−6,00 €" : "−€6.00",
     ]);
     const paella = rowNamed(elements, names.paella);
     expect(paella.map((text) => text.text)).toEqual([
       names.paella,
-      money("-6.20"),
+      spanish ? "−6,20 €" : "−€6.20",
       rate,
-      money("-6.82"),
+      spanish ? "−6,82 €" : "−€6.82",
     ]);
     // The figures left stay in their columns: each right edge is the whole row's.
     const croquetas = rowNamed(elements, names.croquetas[locale]);
@@ -91,15 +91,15 @@ describe("the A4 page", () => {
     const elements = layoutA4Invoice(correctiveWithPartLine("R5", locale)).flatMap(
       (page) => page.elements,
     );
-    const money = (value: string) => formatMoney(value, locale);
+    const spanish = locale === "es-ES";
     expect(rowNamed(elements, names.croquetas[locale]).map((text) => text.text)).toEqual([
       names.croquetas[locale],
       "-1",
-      money("-6.00"),
+      spanish ? "−6,00 €" : "−€6.00",
     ]);
     expect(rowNamed(elements, names.paella).map((text) => text.text)).toEqual([
       names.paella,
-      money("-6.82"),
+      spanish ? "−6,82 €" : "−€6.82",
     ]);
   });
 });

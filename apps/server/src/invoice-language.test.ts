@@ -21,7 +21,7 @@ const names: Record<string, string> = {
 /** What the new A4 page prints for the fixture, in the order it prints it, read from the word tables. */
 function wanted(locale: string, name: string): string[] {
   const labels = receiptLabelsFor(locale);
-  const money = (value: string) => formatMoney(value, locale);
+  const money = (value: string) => formatMoney(value, locale, "a4");
   const rate = (value: string) =>
     locale.startsWith("en") ? `${value}%` : locale === "eu-ES" ? `% ${value}` : `${value} %`;
   return [

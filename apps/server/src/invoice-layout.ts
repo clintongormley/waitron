@@ -287,7 +287,7 @@ export function layoutInvoiceHeader(
     bodyLines(wrapInvoiceText(`${heading} ${dated(corrects)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
     // Invoicing regulation art. 15.5: a correction marked `inFull` states the rectification's amount.
     if (corrects.inFull) {
-      const amount = `${labels.rectificationAmount}: ${formatMoney(corrects.rectificationAmount ?? "0.00", locale)}${corrects.backsOut ? ` ${backsOutText(corrects.backsOut, labels, locale)}` : ""}`;
+      const amount = `${labels.rectificationAmount}: ${formatMoney(corrects.rectificationAmount ?? "0.00", locale, "a4")}${corrects.backsOut ? ` ${backsOutText(corrects.backsOut, labels, locale, "a4")}` : ""}`;
       bodyLines(wrapInvoiceText(amount, TEXT_WIDTH, BODY_SIZE), MARGIN);
     }
     y += GAP;
@@ -402,7 +402,7 @@ function tableColumns({ labels, simplified }: ReceiptFacts, rows: TableRow[]): T
 
 function tableRows(facts: ReceiptFacts): TableRow[] {
   const { locale, simplified } = facts;
-  const money = (value: Decimal): string => formatMoney(value, locale);
+  const money = (value: Decimal): string => formatMoney(value, locale, "a4");
   const lettered = (amount: Decimal, letter: string): string =>
     letter === "" ? money(amount) : `${money(amount)} ${letter}`;
   // A VAT-included row fills the price and the last column, whichever table it sits in.
@@ -473,7 +473,7 @@ function tableRows(facts: ReceiptFacts): TableRow[] {
 function paymentLines(facts: ReceiptFacts): Line[] {
   const { labels, locale, total, band } = facts;
   const { payments = [], tender, owed } = facts.payment;
-  const money = (value: Decimal | string): string => formatMoney(value, locale);
+  const money = (value: Decimal | string): string => formatMoney(value, locale, "a4");
   const deferred =
     facts.payment.deferred ?? (tender.method === "deferred" ? { account: null } : undefined);
   if (deferred !== undefined) {
@@ -575,7 +575,7 @@ function layoutClosing(facts: ReceiptFacts): ClosingPiece[] {
     pieces.push({ elements, top, bottom: top });
   };
   const { text, rule, rightAt } = pen(() => elements);
-  const money = (value: Decimal): string => formatMoney(value, locale);
+  const money = (value: Decimal): string => formatMoney(value, locale, "a4");
 
   const left = MARGIN + TEXT_WIDTH / 2;
   const width = TEXT_WIDTH / 2;

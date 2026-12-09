@@ -220,7 +220,7 @@ it("a discount placed under a covered dish keeps that dish on the full invoice",
   };
   expect(rows({ ...FULL_INVOICE_DOCUMENT_FIXTURE, result })).toEqual([
     ["Soup", "", ""],
-    ["Descuento", "", "-1,00"],
+    ["Descuento", "", "−1,00"],
     ["Soup", "5,00", "5,00"],
   ]);
 });

@@ -34,7 +34,7 @@ import {
   type GroupDiscount,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
-import { formatAmount, formatVatRate } from "./receipt-money.js";
+import { formatAmount, formatVatRate, type MoneyPaper } from "./receipt-money.js";
 import {
   printsAsFullInvoice,
   type BacksOut,
@@ -660,14 +660,17 @@ export function receiptFigures(input: ReceiptDocumentInput): ReceiptFigures {
   };
 }
 
-/** What a restatement's amount line adds in brackets when it backed advances out:
- * "(reduction -55.00; payment on account S/90 no longer taken off +22.00)". */
-export function backsOutText(backsOut: BacksOut, labels: ReceiptLabels, locale: string): string {
+export function backsOutText(
+  backsOut: BacksOut,
+  labels: ReceiptLabels,
+  locale: string,
+  paper: MoneyPaper = "roll",
+): string {
   const parts = [
-    `${labels.reduction.toLocaleLowerCase(locale)} ${formatAmount(backsOut.reduction, locale)}`,
+    `${labels.reduction.toLocaleLowerCase(locale)} ${formatAmount(backsOut.reduction, locale, paper)}`,
     ...backsOut.advances.map(
       ({ invoiceNumber, amount }) =>
-        `${labels.advanceNoLongerTakenOff.replace("{number}", () => invoiceNumber)} +${formatAmount(amount, locale)}`,
+        `${labels.advanceNoLongerTakenOff.replace("{number}", () => invoiceNumber)} +${formatAmount(amount, locale, paper)}`,
     ),
   ];
   return `(${parts.join("; ")})`;

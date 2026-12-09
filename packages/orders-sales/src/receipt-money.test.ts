@@ -14,6 +14,17 @@ describe("formatMoney", () => {
   });
 });
 
+it.each([
+  ["en-GB", "-€2.00", "−€2.00", "-2.00", "−2.00"],
+  ["es-ES", "-2,00 €", "−2,00 €", "-2,00", "−2,00"],
+  ["eu-ES", "-2,00 €", "−2,00 €", "-2,00", "−2,00"],
+])("uses the paper's negative sign in %s", (locale, rollMoney, a4Money, rollAmount, a4Amount) => {
+  expect(formatMoney("-2.00", locale, "roll")).toBe(rollMoney);
+  expect(formatAmount("-2.00", locale, "roll")).toBe(rollAmount);
+  expect(formatMoney("-2.00", locale, "a4")).toBe(a4Money);
+  expect(formatAmount("-2.00", locale, "a4")).toBe(a4Amount);
+});
+
 describe("formatVatRate", () => {
   it.each([
     ["10.00", "es-ES", "10\u00a0%"],

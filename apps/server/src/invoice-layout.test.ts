@@ -258,7 +258,7 @@ describe("layoutInvoiceHeader", () => {
     };
     const receipt = { invoiceNumber: "A/7", issuedAt: "2026-08-16T20:00:00.000Z" };
     expect(corrected({ ...receipt, inFull: true, rectificationAmount: "-3.00" })).toEqual([
-      `${labels.rectificationAmount}: ${formatMoney("-3.00", "es-ES")}`,
+      `${labels.rectificationAmount}: −3,00 €`,
     ]);
     expect(
       corrected({ ...receipt, inFull: true, rectificationAmount: "0.00", replacement: true }),
@@ -279,7 +279,7 @@ describe("layoutInvoiceHeader", () => {
       .map(({ text }) => text)
       .join(" ");
     expect(text).toContain(
-      `${labels.rectificationAmount}: ${formatMoney("-33.00", "es-ES")} (${labels.reduction.toLocaleLowerCase("es-ES")} -55,00; ${labels.advanceNoLongerTakenOff.replace("{number}", "S/90")} +22,00)`,
+      `${labels.rectificationAmount}: −33,00 € (${labels.reduction.toLocaleLowerCase("es-ES")} −55,00; ${labels.advanceNoLongerTakenOff.replace("{number}", "S/90")} +22,00)`,
     );
   });
 
@@ -547,7 +547,7 @@ describe("layoutInvoiceHeader", () => {
   });
 });
 
-const money = (value: string): string => formatMoney(value, "es-ES");
+const money = (value: string): string => formatMoney(value, "es-ES", "a4");
 const allElements = (pages: readonly InvoicePage[]): InvoicePageElement[] =>
   pages.flatMap((page) => page.elements);
 const lastPage = (pages: readonly InvoicePage[]): InvoicePageElement[] => pages.at(-1)!.elements;
@@ -1332,7 +1332,7 @@ describe("layoutA4Invoice", () => {
         .replace(/\s+/g, " ");
       for (const value of [
         money("12.10"),
-        money("-1.21"),
+        "−1,21 €",
         money("8.80"),
         money("19.69"),
         labels.total,
