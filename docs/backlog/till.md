@@ -448,13 +448,8 @@ Two owner suggestions are open; settle them here:
   Free, Reserved and Needs clearing all dashed, told apart by colour and cue. Weighed in A797's
   revision (2026-10-21, pictures `08-unoccupied-dashes`), asked as Q51 (e); a small slice in
   A757's area if approved.
-- "It feels like we need a key of the different states when we click the ?" (owner, 2026-10-18) —
-  with help on, the floor shows a badge, “What the colours mean”, that opens a key of every table
-  state.
-
-Once A893 settles the look, add the “What the colours mean” badge on the floor; A582 slice 4 left
-it, see its plan's decision 8
-([2026-10-20-a582-4-till-help.md](../superpowers/plans/2026-10-20-a582-4-till-help.md)).
+- "It feels like we need a key of the different states when we click the ?" (owner, 2026-10-18).
+  Settled by A1985: a Key button on the map, shown whether help is on or not.
 
 ## A937. Measure the owner's real floor plan once it is drawn
 
@@ -857,6 +852,27 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Faults:** Back from a dish's Options leaves the order and leaves an invisible modal that blocks
   the menu page; the table sheet runs off the screen; counts and totals that disagree. Causes are in
   the spec, §8.
+
+## A1985. A colour key on every floor map
+
+The owner, 9 December 2026: "we're missing a key as to what the colours etc mean on each floor map
+screen". The key was designed and approved on 1 December (owner: "looks good", and "should we call
+them borders instead of marks?") as section 9 of
+`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md`, with drawings in
+`~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/key.html` (`#closed`, `#open`). Neither
+A1771 PR 4's plan nor a later one built it. Build it from that section:
+
+- A small **Key** button in the map's top corner opens a sheet (a panel on a wide screen) headed
+  **Key**, with **Colours** (every fill a table can show, each a small table in its real fill) and
+  **Borders** (Waiting, Overdue, To clear or move).
+- On every screen that draws tables in their state colours: a room's map at every width, and All
+  zones' small maps (one Key for the screen). The same button and sheet on phone and wide (A1984
+  §10's one design at every width).
+- Each swatch reads the map's own tokens, and a test pins the key's list against every fill and
+  border the map can draw, so a state added later cannot be missing from the key. Check the list
+  against today's map, not the 1 December words: A1942 and A1984 have changed some names since.
+- Shown whether help is on or not; it replaces A893's "What the colours mean" help badge.
+- Both themes; English and Spanish words; the guide's floor section names the Key button.
 
 ## Decisions and deliberate limits
 

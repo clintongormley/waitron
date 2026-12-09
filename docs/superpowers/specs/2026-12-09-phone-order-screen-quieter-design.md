@@ -6,7 +6,8 @@ plan reader.
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-09-order-screen-quieter/`.
 `order.html` is the page; `b1.png` to `b5.png` are its five boards at 390-point phones and `b6.png` the
-same screen on a tablet or till (1180 points), light theme;
+same screen on a tablet or till (1180 points), light theme; `b1-dark.png` to `b6-dark.png` are the
+same boards in the dark theme;
 `node render.mjs` (with the workspace's Playwright) retakes them. The critique behind it is in the
 main checkout's `apps/till/.impeccable/critique/2026-12-09T15-09-43Z__src-screens-till-table-order-screen-ts.md`
 (not tracked by git).
@@ -278,5 +279,5 @@ agreement.
 
 ## 11. Not drawn
 
-Dark theme; the till's own bottom bar on the order screen at wide width (zone, person, help, ≡ as
+The till's own bottom bar on the order screen at wide width (zone, person, help, ≡ as
 `till/ai` draws it on the floor) is unchanged; the floor plan's own table sheet beyond §3.2's note.

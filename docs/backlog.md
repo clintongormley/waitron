@@ -500,6 +500,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
+- **A1985. A colour key on every floor map (owner, 2026-12-09).** A Key button on the map opens what
+  each table colour and border means. Approved on 1 December in A1771's spec, section 9, and never
+  built. [Detail](backlog/till.md#a1985-a-colour-key-on-every-floor-map).
+
 - **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
   A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,
   but the till's Pay window on a printed bill still offers it only the whole bill
