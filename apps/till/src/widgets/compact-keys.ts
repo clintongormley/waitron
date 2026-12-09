@@ -203,9 +203,9 @@ function errorRoom(field: WtPriceInput, text: string): number {
  * the tighter figures (`crowded`). It measures only when the panel, its body or its content changes
  * size. Neither step goes back while the screen keeps its size, so a notice clearing never resizes
  * the keys under a finger; a new screen size, such as the phone turning, takes the steps again from
- * the start, as does the panel leaving `panel`'s selector. Cash's by default.
+ * the start, as does the panel leaving `panel`'s selector.
  */
-export class CashFit implements ReactiveController {
+export class PanelKeysFit implements ReactiveController {
   readonly #host: LitElement;
   readonly #screen: MediaQueryController;
   #compact = false;
@@ -220,7 +220,7 @@ export class CashFit implements ReactiveController {
   constructor(
     host: LitElement,
     screen: MediaQueryController,
-    { panel = "[data-cash-pay]", content = ".cash-pay" } = {},
+    { panel, content }: { panel: string; content: string },
   ) {
     this.#host = host;
     this.#screen = screen;

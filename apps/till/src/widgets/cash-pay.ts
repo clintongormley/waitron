@@ -32,7 +32,7 @@ import {
   sidewaysAmountEntryStyles,
   typedAmountEntryStyles,
 } from "./till-amount-entry.js";
-import { CashFit, compactKeys } from "./compact-keys.js";
+import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
 
 export function cashDraft(
@@ -320,8 +320,8 @@ export const cashPayStyles = css`
     }
   }
 
-  /* Crowded (CashFit): something still ends under the foot with compact keys, so the tiles take
-     frame D's 44 px and the change panel 4 px above and below its words. */
+  /* Crowded (PanelKeysFit): something still ends under the foot with compact keys, so the tiles
+     take frame D's 44 px and the change panel 4 px above and below its words. */
   .cash-pay[data-crowded] .cash-tiles wt-choice-tile::part(button) {
     min-block-size: var(--wt-tap-min);
   }
@@ -367,7 +367,7 @@ export interface CashScreen {
   error: string;
   /** A refusal from the box that names no field Cash shows; it stays above the foot. */
   refusal: string;
-  /** The keypad's compact keys, and the tighter figures: `compact-keys.ts`'s `CashFit`. */
+  /** The keypad's compact keys, and the tighter figures: `compact-keys.ts`'s `PanelKeysFit`. */
   compactKeys: boolean;
   crowded: boolean;
   recovery: TemplateResult | typeof nothing;
@@ -505,12 +505,15 @@ export class CashPayHost {
   /** A selector, in the host, for the control that opened Cash. */
   #opener?: string;
   readonly #host: LitElement;
-  readonly #fit: CashFit;
+  readonly #fit: PanelKeysFit;
   #draft?: DraftScope<string>;
 
   constructor(host: LitElement) {
     this.#host = host;
-    this.#fit = new CashFit(host, compactKeys(host));
+    this.#fit = new PanelKeysFit(host, compactKeys(host), {
+      panel: "[data-cash-pay]",
+      content: ".cash-pay",
+    });
   }
 
   get shown(): boolean {

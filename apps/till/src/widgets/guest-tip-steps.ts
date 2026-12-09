@@ -80,8 +80,8 @@ export const guestTipStyles = css`
   .custom[data-compact] till-numeric-pad {
     padding-block-start: 0;
   }
-  /* Crowded (CashFit): with compact keys, the keys still end under the foot. The line under the
-     heading goes, the Bill row still showing the bill. */
+  /* Crowded (PanelKeysFit): with compact keys, the keys still end under the foot. The line under
+     the heading goes, the Bill row still showing the bill. */
   [data-crowded] .heading {
     padding-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
   }

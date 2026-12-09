@@ -32,7 +32,7 @@ import {
   type CustomGuestTip,
   type GuestTipPercent,
 } from "../state/guest-tip.js";
-import { CashFit, compactKeys } from "./compact-keys.js";
+import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
@@ -176,7 +176,7 @@ export class TillGuestBill extends LitElement {
   #headingFocus = false;
   #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
-  readonly #fit = new CashFit(this, compactKeys(this), {
+  readonly #fit = new PanelKeysFit(this, compactKeys(this), {
     panel: "[data-guest-custom-step]",
     content: ".custom",
   });

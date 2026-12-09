@@ -595,7 +595,7 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`CashFit`,
+The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
 `wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
 that language (default: the staff's); the keys' spoken names stay in the staff's language and are

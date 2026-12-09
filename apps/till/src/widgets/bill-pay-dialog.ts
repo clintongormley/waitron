@@ -33,7 +33,7 @@ import {
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { SidewaysFoot } from "./sideways-foot.js";
-import { CashFit, compactKeys } from "./compact-keys.js";
+import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import {
   quietPay,
   quietTenderActions,
@@ -296,7 +296,10 @@ export class TillBillPayDialog extends LitElement {
   @state() private selectedAmount: PayAmountName | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
-  readonly #cashFit = new CashFit(this, this.#compactKeys);
+  readonly #cashFit = new PanelKeysFit(this, this.#compactKeys, {
+    panel: "[data-cash-pay]",
+    content: ".cash-pay",
+  });
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
   get #shownRefusal(): PayRefusal | null {
     if (!this.#feedback.shows("refusal")) return null;
