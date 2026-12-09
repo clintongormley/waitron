@@ -1,6 +1,7 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { capitaliseFirst, type ContentLanguages } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type {
   TranslationCell,
@@ -196,7 +197,7 @@ describe("content languages after the server comes back", () => {
     const el = await mount(client);
     await vi.waitFor(() =>
       expect(q(el, '[data-stage="unreachable"] [role=alert]')?.textContent?.trim()).toBe(
-        "No se puede conectar con el servidor.",
+        readStateCopy("es-ES").unreachable,
       ),
     );
     expect(client.getContentLanguages).not.toHaveBeenCalled();
@@ -219,7 +220,7 @@ describe("content languages after the server comes back", () => {
     host.appendChild(el);
     await vi.waitFor(() =>
       expect(q(el, '[data-stage="unreachable"] [role=alert]')?.textContent?.trim()).toBe(
-        "No se puede conectar con el servidor.",
+        readStateCopy("es-ES").unreachable,
       ),
     );
     client.liveData.refresh();
