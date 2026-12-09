@@ -72,7 +72,20 @@ it.each([390, 1024])("keeps New order at the Counter's foot at %s px", async (wi
   }
   const sectionBounds = el.shadowRoot!.querySelector(".sections")!.getBoundingClientRect();
   const foot = el.shadowRoot!.querySelector(".new-order")!.getBoundingClientRect();
-  const button = el.shadowRoot!.querySelector(".new-order wt-button")!.getBoundingClientRect();
+  const footButton = el.shadowRoot!.querySelector<LitElement>(".new-order wt-button")!;
+  const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
+  await footButton.updateComplete;
+  await list.updateComplete;
+  const control = footButton.shadowRoot!.querySelector("button")!;
+  const button = control.getBoundingClientRect();
+  const row = list.shadowRoot!.querySelector(".order")!;
+  expect.soft(button.height).toBe(52);
+  expect.soft(getComputedStyle(control).fontSize).toBe("16px");
+  expect.soft(row.getBoundingClientRect().height).toBe(64);
+  expect.soft(getComputedStyle(row.querySelector(".number")!).fontSize).toBe("16px");
+  expect
+    .soft(groups.shadowRoot!.querySelector("#preparing")!.getBoundingClientRect().height)
+    .toBe(48);
   expect(foot.top).toBeGreaterThanOrEqual(sectionBounds.bottom - 0.5);
   expect(foot.bottom).toBeCloseTo(el.getBoundingClientRect().bottom, 0);
   if (width === 390) {
@@ -80,30 +93,6 @@ it.each([390, 1024])("keeps New order at the Counter's foot at %s px", async (wi
   } else {
     expect(button.left).toBeGreaterThan(foot.left + foot.width / 2);
   }
-});
-
-it("fits the heading, row and New order button to their Counter sizes", async () => {
-  await pageAt(390, 844);
-  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
-    zoneId: "zone-counter",
-    waiting: [paidNotHandedOver],
-  });
-  const root = el.shadowRoot!;
-  const footButton = root.querySelector<LitElement>(".new-order wt-button")!;
-  const list = root.querySelector("till-counter-waiting")!;
-  await footButton.updateComplete;
-  await list.updateComplete;
-  const row = list.shadowRoot!.querySelector(".order")!;
-  const button = footButton.shadowRoot!.querySelector("button")!;
-  expect.soft(button.getBoundingClientRect().height).toBe(52);
-  expect.soft(getComputedStyle(button).fontSize).toBe("16px");
-  expect.soft(row.getBoundingClientRect().height).toBe(64);
-  expect.soft(getComputedStyle(row.querySelector(".number")!).fontSize).toBe("16px");
-  const groups = root.querySelector("till-counter-sections")!;
-  await groups.updateComplete;
-  expect
-    .soft(groups.shadowRoot!.querySelector("#preparing")!.getBoundingClientRect().height)
-    .toBe(48);
 });
 
 it("opens a paid order from the row space beside its amount", async () => {

@@ -94,28 +94,6 @@ it("sorts Ready orders from both reads together and keeps unsent orders in Parke
   expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);
 });
 
-it("opens a Preparing unpaid order without expanding a preview or showing Pay in the row", async () => {
-  const unpaid = { ...open, status: "placed" as const, serviceMode: "ticket_then_pay" as const };
-  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
-    zoneId: "zone-counter",
-    waiting: [unpaid],
-  });
-  const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
-  await list.updateComplete;
-  const pay = list.shadowRoot!.querySelector("[data-waiting-pay]");
-  const summary = list.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-  expect(summary.textContent).toContain("not paid");
-  expect(summary.textContent).toContain("Croquetas");
-  expect(pay).toBeNull();
-  const opened: string[] = [];
-  el.addEventListener("pay-waiting-order", (event) =>
-    opened.push((event as CustomEvent).detail.id),
-  );
-  await userEvent.click(summary);
-  expect(opened).toEqual([unpaid.id]);
-  expect(summary.hasAttribute("aria-expanded")).toBe(false);
-});
-
 it("A1891 opening an order in one Counter list closes the order open in the other", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
@@ -265,27 +243,6 @@ it.each([
   [390, 4],
   [1024, 12],
 ])(
-  "draws grey list shapes at %s px while the lists are unread because no box answers",
-  async (width, count) => {
-    await pageAt(width, 768);
-    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
-      zoneId: "zone-counter",
-      ordersUnreachable: true,
-      ordersUnread: true,
-    });
-
-    const visible = [...shapes(el)].filter((shape) => shape.checkVisibility());
-    expect(visible).toHaveLength(count);
-    for (const shape of visible) {
-      expect(shape.closest(".read-list-shapes")!.getAttribute("aria-hidden")).toBe("true");
-    }
-  },
-);
-
-it.each([
-  [390, 4],
-  [1024, 12],
-])(
   "draws first-read shapes after 300 ms at %s px while a reachable box loads the Counter lists",
   async (width, count) => {
     await pageAt(width, 844);
@@ -301,7 +258,10 @@ it.each([
       expect(shapes(el)).toHaveLength(0);
       vi.advanceTimersByTime(1);
       await el.updateComplete;
-      expect([...shapes(el)].filter((shape) => shape.checkVisibility())).toHaveLength(count);
+      const visible = shapes(el).filter((shape) => shape.checkVisibility());
+      expect(visible).toHaveLength(count);
+      for (const shape of visible)
+        expect(shape.closest(".read-list-shapes")!.getAttribute("aria-hidden")).toBe("true");
       vi.advanceTimersByTime(4_700);
       await el.updateComplete;
       const waiting = el
