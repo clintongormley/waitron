@@ -5,6 +5,7 @@ import { cancelRowPortions, type CancelItemChoice } from "../state/cancel-answer
 import type { CancellingItem } from "../state/bill-windows.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
+import type { CancelStop } from "./cancel-sheet.js";
 import "./cancel-sheet.js";
 import { countedNameText } from "./dish-format.js";
 import { counterStep, sentDishStep } from "./sent-dish-step.js";
@@ -25,6 +26,10 @@ export interface CancelSheetView {
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
+  /** As the sheet's `stop`. */
+  stop?: CancelStop | null;
+  /** The stop's danger button. */
+  confirm?: (event: Event) => void;
   /** The PIN window's cancel: closes it, leaving the sheet as it was. */
   cancelApproval: (event: Event) => void;
   /** Whether `open` is still the cancellation being shown. */
@@ -86,7 +91,9 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .counter=${counter}
     .preparationStarted=${open.preparationStarted === true}
     .amounts=${open.amounts}
+    .stop=${view.stop ?? null}
     @cancel-item-choice=${choose}
+    @cancel-item-confirm=${(event: Event) => view.confirm?.(event)}
     @cancel-item-reasons=${reasons}
     @cancel-item-close=${step.dismiss}
     @cancel-item-back=${step.back}
