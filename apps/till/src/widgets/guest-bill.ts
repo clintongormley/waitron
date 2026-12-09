@@ -155,8 +155,8 @@ export class TillGuestBill extends LitElement {
       }
       /* From 620 px wide, a label too long for its half keeps one line and takes its width, the
          other button the rest. Where the two cannot share the row that way (FootHalves), and
-         always when narrower, each label wraps in its half so the two never stack: a stacked foot
-         is taller and covers keys. */
+         always when narrower, each label wraps in its half so the two stay side by side: a stacked
+         foot is taller and covers keys. */
       @media ${unsafeCSS(LANDSCAPE_PHONE)} and (min-width: 620px) {
         wt-foot-button-bar:not([data-guest-foot-halves]) wt-button {
           min-inline-size: fit-content;
@@ -459,18 +459,24 @@ export class TillGuestBill extends LitElement {
 
 /**
  * Measures whether a row foot's buttons, each label on one line, share the row; where they would
- * wrap onto a second row, marks the bar `data-guest-foot-halves` so each takes an equal half.
+ * wrap onto a second row, marks the bar `data-guest-foot-halves` so each takes an equal half. It
+ * measures when the host, the bar or a button changes size, and after an update that changes the
+ * bar's layout, its buttons, which of them are hidden or their labels.
  */
 class FootHalves implements ReactiveController {
   readonly #host: LitElement;
+  /** The bar's layout and each button with its hidden state and label, as last measured. */
+  #measured: unknown[] = [];
   readonly #observed = new Set<Element>();
   #frame = 0;
-  readonly #scheduleFit = () => {
-    // In the next frame: a foot redrawn inside this observation is a ResizeObserver loop.
+  // In the same frame, so the frame painted at a new screen size already has its foot. The host's
+  // size is set by what holds it, never by its foot, so the mark cannot change it and loop here.
+  readonly #screen = new ResizeObserver(() => this.#fit());
+  readonly #buttons = new ResizeObserver(() => {
+    // In the next frame: the mark changes the buttons' size, so a fit here would be a loop.
     cancelAnimationFrame(this.#frame);
     this.#frame = requestAnimationFrame(() => this.#fit());
-  };
-  readonly #observer = new ResizeObserver(this.#scheduleFit);
+  });
 
   constructor(host: LitElement) {
     this.#host = host;
@@ -478,48 +484,63 @@ class FootHalves implements ReactiveController {
   }
 
   hostConnected(): void {
-    if (this.#bar() !== null) this.#watch();
+    this.#screen.observe(this.#host);
+    const bar = this.#bar();
+    if (bar !== null) this.#watch(bar);
   }
 
   hostDisconnected(): void {
-    this.#observer.disconnect();
+    this.#screen.disconnect();
+    this.#buttons.disconnect();
     this.#observed.clear();
+    this.#measured = [];
     cancelAnimationFrame(this.#frame);
   }
 
   hostUpdated(): void {
-    const bar = this.#watch();
-    // A new label can need the other layout at the same size.
-    void Promise.all(
-      [...bar.querySelectorAll<LitElement>("wt-button")].map((button) => button.updateComplete),
-    ).then(() => this.#fit());
+    const bar = this.#bar()!;
+    const buttons = this.#watch(bar);
+    void Promise.all(buttons.map((button) => button.updateComplete)).then(() => {
+      const decides = [
+        bar.getAttribute("layout"),
+        ...buttons.flatMap((button) => [button, button.hidden, button.textContent]),
+      ];
+      if (
+        decides.length === this.#measured.length &&
+        decides.every((each, index) => each === this.#measured[index])
+      )
+        return;
+      this.#measured = decides;
+      this.#fit();
+    });
   }
 
   #bar(): HTMLElement | null {
     return this.#host.renderRoot.querySelector("wt-foot-button-bar");
   }
 
-  #watch(): HTMLElement {
-    const bar = this.#bar()!;
-    const parts = new Set<Element>([bar, ...bar.querySelectorAll("wt-button")]);
+  #watch(bar: HTMLElement): LitElement[] {
+    const buttons = [...bar.querySelectorAll<LitElement>("wt-button")];
+    const parts = new Set<Element>([bar, ...buttons]);
     for (const part of this.#observed) {
       if (parts.has(part)) continue;
-      this.#observer.unobserve(part);
+      this.#buttons.unobserve(part);
       this.#observed.delete(part);
     }
     for (const part of parts) {
       if (this.#observed.has(part)) continue;
       this.#observed.add(part);
-      this.#observer.observe(part);
+      this.#buttons.observe(part);
     }
-    return bar;
+    return buttons;
   }
 
-  // The mark comes off and goes back within one task, so the foot measured without it never paints.
+  // A mark taken off to measure goes back within one task, so the foot measured without it never
+  // paints.
   #fit(): void {
     const bar = this.#bar();
     if (bar === null) return;
-    bar.removeAttribute("data-guest-foot-halves");
+    if (bar.hasAttribute("data-guest-foot-halves")) bar.removeAttribute("data-guest-foot-halves");
     if (bar.getAttribute("layout") !== "row") return;
     const tops = [...bar.querySelectorAll("wt-button:not([hidden])")].map(
       (button) => button.getBoundingClientRect().top,

@@ -26,6 +26,7 @@ import {
   PHONE_FONT,
   resetPage,
 } from "./test-helpers.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
 
@@ -1023,6 +1024,101 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(noTipBox!.height).toBeGreaterThan(52);
     expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
     expect(Math.max(lineCount(noTip!), lineCount(leaveTip!))).toBeGreaterThan(1);
+  });
+
+  /** The foot as each frame lays it out while `act` runs and two frames after: whether it is a row,
+   * whether the screen is a sideways phone's, and the buttons' tops. Sampled by a ResizeObserver
+   * made after the guest's bill's own, so each sample follows what they did in that frame. */
+  async function footFrames(el: TillGuestBill, act: () => Promise<unknown>) {
+    const frames: { row: boolean; sideways: boolean; tops: number[] }[] = [];
+    const sample = new ResizeObserver(() =>
+      frames.push({
+        row: footBar(el).getAttribute("layout") === "row",
+        sideways: matchMedia(LANDSCAPE_PHONE).matches,
+        tops: footButtons(el).map((button) => button.top),
+      }),
+    );
+    onTestFinished(() => sample.disconnect());
+    sample.observe(el);
+    for (const button of footBar(el).querySelectorAll("wt-button")) sample.observe(button);
+    await measured();
+    const before = frames.length;
+    await act();
+    await measured();
+    sample.disconnect();
+    return frames.slice(before);
+  }
+  const sharesRow = ({ tops }: { tops: number[] }) => tops.every((top) => top === tops[0]);
+
+  it("keeps the foot's two buttons side by side in every frame as the screen narrows past where they share the row on one line each", async () => {
+    const errors = windowErrors();
+    const el = await mountAt(844, 390, { ...fiveDishes, language: "ca-ES" }, 130);
+    await usePhoneFont(el);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(false);
+    const frames = await footFrames(el, () => page.viewport(640, 360));
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.filter((frame) => !frame.row || !sharesRow(frame))).toEqual([]);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  for (const [turned, from, to] of [
+    ["upright to sideways", [360, 640], [640, 360]],
+    ["sideways to upright", [640, 360], [360, 640]],
+  ] as const) {
+    it(`draws the foot's two buttons side by side in every sideways frame with a row foot as the phone turns ${turned} with text at 130% in Catalan`, async () => {
+      const errors = windowErrors();
+      const el = await mountAt(from[0], from[1], { ...fiveDishes, language: "ca-ES" }, 130);
+      await usePhoneFont(el);
+      const frames = await footFrames(el, async () => {
+        await page.viewport(to[0], to[1]);
+        await expect.poll(() => footBar(el).getAttribute("layout") === "row").toBe(to[0] > to[1]);
+      });
+      expect(frames.length).toBeGreaterThan(0);
+      // The first frame at the new size still draws the bar's layout from before the turn, as
+      // `SidewaysFoot` hears of it a frame later; a row on a sideways screen shares one top.
+      expect(frames.filter((frame) => frame.row && frame.sideways && !sharesRow(frame))).toEqual(
+        [],
+      );
+      expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(to[0] > to[1]);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  it("gives each foot button its label on one line again, in every frame, when the guest picks a language whose labels share the row", async () => {
+    const errors = windowErrors();
+    const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
+    await usePhoneFont(el);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
+    const frames = await footFrames(el, () => pick(el, "en-GB"));
+    expect(frames.filter((frame) => !sharesRow(frame))).toEqual([]);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(false);
+    const buttons = [...footBar(el).querySelectorAll("wt-button")];
+    expect(
+      buttons.map((button) => button.shadowRoot!.querySelector("button")!.offsetHeight),
+    ).toEqual([52, 52]);
+    expect(buttons.map((button) => lineCount(button))).toEqual([1, 1]);
+    expect(errors).toEqual([]);
+  });
+
+  it("leaves the foot alone while the guest types, and while nothing changes, where its buttons take halves", async () => {
+    const el = await mountAt(640, 360, view({ language: "ca-ES", total: "73.20" }), 130);
+    await usePhoneFont(el);
+    await toCustomStep(el);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
+    const changes: MutationRecord[] = [];
+    const watch = new MutationObserver((records) => changes.push(...records));
+    onTestFinished(() => watch.disconnect());
+    watch.observe(footBar(el), { attributeFilter: ["data-guest-foot-halves"] });
+    const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+    for (const key of "80") {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+      await measured();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(changes).toHaveLength(0);
+    expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
   });
 
   it("shows every tip tile whole, three across, without scrolling", async () => {
