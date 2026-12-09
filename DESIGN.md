@@ -449,31 +449,28 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 ### Month title
 
 - **Rule:** the month in full and the year. English: `December 2026`; Spanish: `Diciembre de 2026`,
-  capitalised as a title. No one shared function yet: Hours writes `diciembre de 2026`
-  (`periodLabel`, `apps/dashboard/src/hours-format.ts`) and the Rota and Calendar `Diciembre 2026`
-  until lane H's A1907 moves them onto one.
+  capitalised as a title. Produced by `formatMonthTitle` in `packages/shared/src/date-time.ts`.
 - **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### Month in a pick list
 
 - **Rule:** a Spanish month pick list shows the month's name alone, no number: `enero`, not
-  `Enero (01)`. The VAT return's period list still writes `Enero (01)` until lane K's A1907 moves it.
+  `Enero (01)`. Produced by `formatMonthName` in `packages/shared/src/date-time.ts`.
 - **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
 
 ### Week and date range
 
 - **Rule:** the days, one short month and the year, both years when the range crosses New Year.
-  English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. The Rota week
-  title (`formatWeekTitleParts`, `packages/venue-service/src/dashboard/hours-view.ts`). My hours
-  (`Mon 7 – Sun 13 Dec`) and the date filter chip (`7 Dec – 13 Dec`) still differ until lane H's
-  A1907 moves them.
+  English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. Produced by
+  `formatDateRange` in `packages/shared/src/date-time.ts`. Time off (Approvals, and My schedule
+  on the dashboard and the till) still writes the stored dates, such as `2026-12-07`, and special
+  days leave the year out.
 - **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### Time range
 
 - **Rule:** two 24-hour times joined by an en dash with no spaces, in every language: `10:00–17:00`.
-  No one shared function yet: To approve and My hours write `10:00 – 17:00` until lane K's A1907
-  moves every time range onto one.
+  Produced by `formatTimeRange` in `packages/shared/src/date-time.ts`.
 - **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
 
 ### Single day (date with no time)
@@ -669,9 +666,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Period stepper (‹ title › Today)
 
-- **Use:** `periodStepper` (`packages/ui/src/period-stepper.ts`, arriving with #5453; `main` has none yet): secondary ‹, the title, ›, then Today; the title keeps the width of the longest one so ‹ and › never move. For every week, month or year step; a single day stays one date box.
+- **Use:** `periodStepper` (`packages/ui/src/period-stepper.ts`): secondary ‹, the title, ›, then Today; the title keeps the width of the longest one so ‹ and › never move, and is written as Formats' Month title or Week and date range, or as the year alone. For every week, month or year step; a single day stays one date box.
 - **Owner decision:** 2 Dec 2026, the one-of-each spec, Round 11 (the Rota's "‹ range › Today" for Hours and My hours, a call put to the owner and left unchanged); 7 Dec 2026, "One title format, then land" (`~/waitron-campaign-shared/desk/done/20261207-0956-a-5453-stepper.md`).
-- **UNDECIDED:** Which title format (A1907): `Diciembre de 2026` or `Diciembre 2026`; `7 – 13 Dec 2026` or `Mon 7 – Sun 13 Dec`.
 
 ### Page banner and notices
 
