@@ -2357,6 +2357,41 @@ describe("A803 table pay", () => {
     });
     expect(quiet).toHaveBeenCalledOnce();
   });
+
+  it("turned quiet on the Cash screen, its take-cash button is greyed out, says so and takes nothing", async () => {
+    const el = await mountTable();
+    const quiet = vi.fn();
+    const confirmed = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    el.addEventListener("confirm-payment", confirmed);
+    click(el, ".pay");
+    await el.updateComplete;
+    await pressCashKeys(el, ["5"]);
+    expect(cashFoot(el).getAttribute("variant")).toBe("primary");
+    el.payQuiet = true;
+    await el.updateComplete;
+
+    const foot = cashFoot(el);
+    expect(foot.getAttribute("variant")).toBe("primary");
+    expect(foot.hasAttribute("unavailable")).toBe(true);
+    expect(foot.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(foot);
+    await el.updateComplete;
+
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(cashScreen(el)).not.toBeNull();
+
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(cashFoot(el).hasAttribute("unavailable")).toBe(false);
+    await userEvent.click(cashFoot(el));
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      method: "cash",
+      amount: "5",
+    });
+  });
 });
 
 it("waits for the Counter routing check before opening its payment window", async () => {

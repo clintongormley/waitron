@@ -187,8 +187,9 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) receiptLanguages: string[] = [];
   /** False at a table, whose orders are not parked: no Hold. */
   @property({ type: Boolean }) parks = true;
-  /** Cash, Card, Other card machine and Confirm payment are greyed out but stay tappable; a tap
-   * dispatches `pay-quiet-tap` and starts nothing, so the screen can say why. */
+  /** Cash, Card, Other card machine, Confirm payment and the Cash screen's take-cash button are
+   * greyed out but stay tappable; a tap dispatches `pay-quiet-tap` and starts nothing, so the
+   * screen can say why. */
   @property({ type: Boolean }) payQuiet = false;
   /** False while the order is paid more than it comes to: its excess is settled first. */
   @property({ type: Boolean }) payOffered = true;
@@ -942,6 +943,7 @@ export class TillTenderPay extends LitElement {
         billName: this.store.label || t("floor.unsent_bill_unnumbered"),
         due: this.#due,
         busy: this.busy,
+        unavailable: this.payQuiet,
         insets: this.readOrderSheetInsets,
         back: () => this.#cancel(),
         proceed: () => {

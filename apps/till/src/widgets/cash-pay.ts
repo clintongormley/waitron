@@ -379,6 +379,8 @@ export interface CashScreen {
   notices: (TemplateResult | typeof nothing)[];
   busy: boolean;
   ready: boolean;
+  /** Greys the take-cash button while it still answers a tap, so the host can say why. */
+  unavailable?: boolean;
   /** The top bar's Back; Pay's name unless the host is another screen. */
   backLabel?: string;
   back: () => void;
@@ -480,6 +482,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
           variant=${screen.ready || screen.busy ? "primary" : "secondary"}
           .loading=${screen.busy}
           .disabled=${!screen.ready || screen.busy}
+          .unavailable=${screen.unavailable === true}
           @click=${screen.proceed}
           >${footLabel(screen)}</wt-button
         >
