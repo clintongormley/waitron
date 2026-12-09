@@ -268,6 +268,19 @@ export function reasonWords(reason: AdjustmentReason, target: AdjustTarget): str
   return parts.join(" · ");
 }
 
+/** Each What tile's label, and its price as a hint where another tile shares the label, so the
+ * two are told apart on screen and when read out; otherwise no hint. */
+export function whatTiles(target: AdjustTarget): { label: string; hint: string }[] {
+  const labels = [t("comp.whole_dish"), ...(target.extras ?? []).map(({ name }) => name)];
+  const uses = new Map<string, number>();
+  for (const label of labels) uses.set(label, (uses.get(label) ?? 0) + 1);
+  const totals = [target.total, ...(target.extras ?? []).map(({ total }) => total)];
+  return labels.map((label, at) => ({
+    label,
+    hint: uses.get(label)! > 1 ? money(totals[at]!) : "",
+  }));
+}
+
 /** A reason that finishes on the tap: it allows only Free, needs no note, and the dish has no
  * priced extras to choose between. Never the bill. */
 export function finishesOnTap(reason: AdjustmentReason, target: AdjustTarget): boolean {

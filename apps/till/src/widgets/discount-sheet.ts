@@ -23,6 +23,7 @@ import {
   reasonWords,
   refusalStep,
   valueError,
+  whatTiles,
   type DiscountKind,
   type RefusalStep,
   type DiscountState,
@@ -488,6 +489,7 @@ export class TillDiscountSheet extends LitElement {
     const state = this.#state()!;
     const allowed = reasonKinds(reason, target);
     const extras = this.#isBill() ? [] : (target.extras ?? []);
+    const tiles = whatTiles(target);
     const current = this.#current();
     const locale = currentLocale();
     const facts = current === null ? [] : factLines(this.#asked!, current, this.received);
@@ -496,11 +498,12 @@ export class TillDiscountSheet extends LitElement {
           ? nothing
           : html`<div class="tiles targets" role="group" aria-label=${t("comp.what")}>
               ${[target, ...extras].map(
-                (option) =>
+                (option, at) =>
                   html`<wt-choice-tile
                     data-discount-target=${option.lineId ?? ""}
                     check-position="hidden"
-                    .label=${option === target ? t("comp.whole_dish") : option.name}
+                    .label=${tiles[at]!.label}
+                    .hint=${tiles[at]!.hint}
                     .selected=${(this.extraId ?? target.lineId) === option.lineId}
                     .disabled=${this.busy}
                     @click=${() => this.#pickTarget(option)}

@@ -615,6 +615,24 @@ it("Dish and extras swaps the target for the chosen extra", async () => {
   expect(buttonText(el)).toBe("Make Cheese free");
 });
 
+it("names each What tile whose label another shares by its price, and no other tile", async () => {
+  const pricier: AdjustTarget = { ...cheese, lineId: "cheese-2", total: "3.00" };
+  const bacon: AdjustTarget = { ...cheese, lineId: "bacon", name: "Bacon", total: "1.50" };
+  const { el } = await mount({ target: { ...single, extras: [cheese, pricier, bacon] } });
+  await tap(el, '[data-reason="Complaint"]');
+  const shown = [...el.shadowRoot!.querySelectorAll("[data-discount-target]")].map((option) => [
+    option.getAttribute("data-discount-target"),
+    option.shadowRoot!.querySelector("button")!.textContent!.replace(/\s+/g, " ").trim(),
+  ]);
+
+  expect(shown).toEqual([
+    ["burger", t("comp.whole_dish")],
+    ["cheese", `Cheese${formatMoney("2.00", currentLocale())}`],
+    ["cheese-2", `Cheese${formatMoney("3.00", currentLocale())}`],
+    ["bacon", "Bacon"],
+  ]);
+});
+
 it("shows no Dish and extras tile on a dish without priced extras", async () => {
   const { el } = await mount({ target: single });
   await tap(el, '[data-reason="Complaint"]');

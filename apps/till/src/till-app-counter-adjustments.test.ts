@@ -1416,6 +1416,58 @@ describe("till-app: comping a stored counter order", () => {
     await expect.poll(() => holds(remove()!, focused())).toBe(true);
   });
 
+  it("tells two Cheese extras of a dish apart in its Discount sheet by their prices, and sends each one's line", async () => {
+    const held = heldOrder(4);
+    const listed = listing(4);
+    withCheese(held, listed);
+    const modifiers = held.lines[0]!.product!.offeredModifiers!;
+    const cheeses = modifiers[0]!;
+    if (cheeses.kind !== "extras") throw new Error("Expected extras");
+    modifiers.push({
+      ...cheeses,
+      id: "another-list",
+      name: "Another list",
+      items: cheeses.items.map((item) => ({ ...item, price: "2.00" })),
+    });
+    const extras = held.lines[0]!.extras!;
+    extras.push({ ...extras[0]!, listId: "another-list", price: "2.00" });
+    listed.lines.push(
+      tabLine({
+        ...listed.lines.at(-1)!,
+        id: "l-other-extra",
+        lineNo: 4,
+        listId: "another-list",
+        unitPriceGross: "2.00",
+      }),
+    );
+    const el = await retrieved({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
+      getTabLines: vi.fn().mockResolvedValue(listed),
+      previewAdjustment: vi.fn(async () => preview({ reduction: "0.50", nominalValue: "1.00" })),
+    });
+    await press(el, inBasket(el, '[data-comp-line="0"]')!);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await chooseReason(el, "Complaint");
+    const extraTiles = () =>
+      [...sheet(el)!.shadowRoot!.querySelectorAll("[data-discount-target]")].slice(1);
+
+    expect(
+      extraTiles().map((tile) => [
+        tile.getAttribute("data-discount-target"),
+        tile.shadowRoot!.querySelector('[part="hint"]')?.textContent,
+      ]),
+    ).toEqual([
+      ["l-extra", "€1.00"],
+      ["l-other-extra", "€2.00"],
+    ]);
+    await tapSheet(el, '[data-discount-target="l-extra"]');
+    await tapSheet(el, '[data-kind="percent"]');
+    await tapSheet(el, '[data-quick="50"]');
+    expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)?.[1].lineId).toBe("l-extra");
+    await tapSheet(el, '[data-discount-target="l-other-extra"]');
+    expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)?.[1].lineId).toBe("l-other-extra");
+  });
+
   it.each(["cancel", "comp"] as const)(
     "carries a retrieved table bill's editor expectation when %s adjusts an extra",
     async (kind) => {
