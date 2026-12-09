@@ -383,7 +383,7 @@ with no backward-compatibility implementation.
 
 The till offers **Full invoice**. A saved recipient can be invoiced through table bill
 payments or an unpaid departure, and, since #2725, a Counter bill paid through the shared Pay
-window. Closing a counter bill by transfer still refuses F1 with `sale.full_invoice_unavailable`.
+window, or, since A1972, a Counter bill closed as a deferred payment.
 The shared Full invoice control is visible at the counter; the
 till saves that choice on the order before the Pay window opens. Pay itself also offers **Full invoice instead**, and **Receipt instead** under a saved full invoice's line. Placing a ticket-then-pay order saves it without issuing an invoice. The retired invoice-first
 zone setting creates no separate public issuance route. A payment that carries the Counter basket
@@ -1353,6 +1353,9 @@ closing that window also prints the receipt unless an original was emailed or se
 
 _2026-12-01, A1697: a €0.00 Counter bill closed without its basket issues a saved F1; see
 [Full invoices at the till](#a231-full-invoices-at-the-till)._
+
+_2026-12-09, A1972: a Counter bill closed as a deferred payment issues its saved F1 (owner: "there
+should be no distinction between a counter and a table bill")._
 
 21 November 2026. [#3917](https://github.com/clintongormley/waitron/pull/3917) retired the
 separate counter Collect payment route. See [Full invoices at the till](#a231-full-invoices-at-the-till)

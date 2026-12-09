@@ -179,7 +179,7 @@ it("a confirm sends the close as the read gave it, then the documents window ope
   expect(closing(el)).toBeNull();
 });
 
-it("offers the close on a bill waiting for payment whose guests are still seated, sending it as the read gave it", async () => {
+it("offers the close on a bill waiting for payment, sending it as the read gave it", async () => {
   const waiting = { ...left, collectionStatus: "waiting_for_payment" as const, departedAt: null };
   const { el, api } = await closeFromFindBill({}, waiting);
   await confirm(el);

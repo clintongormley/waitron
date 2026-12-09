@@ -1835,7 +1835,7 @@ la cuenta y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elí
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
-Una cuenta pendiente de cobro, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
+Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta** y elegir **Aplazar el pago** allí.
 
 El perfil **Mostrador** con el que empieza un local nuevo permite aplazar el pago, y también un

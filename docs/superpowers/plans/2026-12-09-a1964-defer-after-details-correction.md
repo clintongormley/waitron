@@ -137,6 +137,8 @@ Find a bill shows its existing Defer payment row on these bills, the table press
 Pay turns Defer payment off for any full invoice, `apps/till/src/state/deferred-close.ts:75-78`), and option A opens a different existing document afterwards. No new look; design rule
 change: none.
 
+_2026-12-09, A1972: the Counter now defers a full invoice too; the lines cited above are gone._
+
 **Current design:** Find a bill's collection window, A1914's R1, R1-es and R6 with R2, R1b and
 `R2-counter-390-light`, approved 7 December 2026 at 19:15 (Counter 21:48, tile words 21:47). The 8
 December collection-reader frames, still waiting for the owner's look, are set aside; they do not
