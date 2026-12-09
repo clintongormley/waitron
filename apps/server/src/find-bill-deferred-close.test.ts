@@ -10,6 +10,7 @@ import {
   withTransaction,
   workingOrders,
 } from "@waitron/db";
+import { createAdjustmentReason } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin, startManagementSession } from "@waitron/identity";
@@ -21,6 +22,8 @@ import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/share
 import { ALL_MODULES } from "./modules.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
 import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
@@ -67,7 +70,18 @@ async function departed(t: Kit, party: Party): Promise<void> {
   expect(left.status, JSON.stringify(left.json)).toBe(200);
 }
 
-/** close-deferred as Find a bill sends it from the bill's close facts and edit state. */
+/** Holds 33.33% off the whole of `billId`, which takes 6.00 off an 18.00 bill. */
+async function holdThirdOff(t: Kit, billId: string): Promise<void> {
+  await inTx(t.venue, async (tx) => {
+    const complaint = (await createAdjustmentReason(tx, REASONS.complaint)).id;
+    await holdDiscount(
+      tx,
+      { reasonId: { complaint }, staffId: t.venue.operatorId },
+      { workingOrderId: billId, percentBp: 3333 },
+    );
+  });
+}
+
 /** Posts the request staff would send for the bill as it stands now, as the till sends it. */
 async function closeDeferredAsRequested(t: Kit, billId: string, total: string, edit: unknown) {
   const body: Record<string, unknown> = {
@@ -316,6 +330,37 @@ describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invo
     const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "13.00" });
+  });
+
+  it("name what the invoice would issue once a held discount on the bill is taken off, and a close from them closes the bill", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const billId = await t.counterOrder("placed");
+    await holdThirdOff(t, billId);
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "12.00" } });
+    const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "12.00" });
+  });
+
+  it("take off both a held discount and a deposit with its own receipt, and a close from them closes the bill", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const billId = await t.counterOrder("placed");
+    await holdThirdOff(t, billId);
+    await payPart(t.venue, billId, { cash: "5.00" }, { ownReceipt: true });
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "7.00" } });
+    const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "7.00" });
   });
 
   it("are not read for a device whose profile may not close the bill as deferred", async () => {
