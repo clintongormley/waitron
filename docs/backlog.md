@@ -462,10 +462,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   band. Design first: mock-ups to the owner.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A1976. Refusals the person notices, and a Send that always answers (owner, 2026-12-09).** A
-  noticeable refusal on every till screen, Pay greyed while dishes are unsent, and a Send that once
-  did nothing. Mock-ups to the owner for the refusal's look.
-  [Detail](backlog/till.md#a1976-refusals-the-person-notices-and-a-send-that-always-answers).
+- **A1976. Refusals the person notices (owner, 2026-12-09).** A noticeable refusal on every till
+  screen. Mock-ups to the owner for the refusal's look.
+  [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
 - **A1978. The installed phone app opens on the device's PIN screen (owner, 2026-12-09).** On
   Android, reopening it shows the dashboard login, under Chrome's own address bar.
