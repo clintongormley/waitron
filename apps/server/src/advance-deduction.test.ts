@@ -106,11 +106,11 @@ describe("deductAdvances — the worked examples", () => {
     expect(lessWine.priced.total).toBe("0.00");
   });
 
-  it("example 6 falls back to the gross: 0.04 and 0.01, deduction base −27.28", () => {
+  it("example 6 files what is left with no VAT: 0.05 and 0.00, deduction base −27.27", () => {
     const { priced, deductionLines } = deduct(meal([["30.05", "10.00"]]), [advance("12", "30.00")]);
-    expect(breakdownOf(priced)).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
+    expect(breakdownOf(priced)).toEqual([{ rate: "10.00", base: "0.05", tax: "0.00" }]);
     expect(priced.total).toBe("0.05");
-    expect(deductionLines.map((l) => [l.lineGross, l.lineTotal])).toEqual([["-30.00", "-27.28"]]);
+    expect(deductionLines.map((l) => [l.lineGross, l.lineTotal])).toEqual([["-30.00", "-27.27"]]);
   });
 
   it("example 8 subtracts the advance's own base and VAT: 3.92 and 0.43, not 3.95 and 0.40", () => {
@@ -136,7 +136,7 @@ describe("deductAdvances — the rules", () => {
       tax: subtractDecimal(sevens.vatBreakdown[0]!.tax, splitGross(decimal("7.35"), TEN).tax),
     };
     expect(raw).toEqual({ base: "-0.03", tax: "0.03" });
-    expect(vatSignRefused(raw.base, raw.tax, TEN)).toBe(true);
+    expect(vatSignRefused(raw.base, raw.tax)).toBe(true);
     const whole = deduct(sevens, [advance("12", "7.35")]);
     expect(breakdownOf(whole.priced)).toEqual([{ rate: "10.00", base: "0.00", tax: "0.00" }]);
     expect(whole.priced.total).toBe("0.00");
@@ -169,16 +169,16 @@ describe("deductAdvances — the rules", () => {
       [3, "13", "-9.09"],
     ]);
 
-    // 27.32 − 18.18 − 9.09 leaves base 0.05 and VAT 0.00, which AEAT refuses.
-    const fallback = deduct(meal([["30.05", "10.00"]]), [
-      advance("12", "20.00"),
-      advance("13", "10.00"),
+    // 6.65 − 3.64 − 3.04 leaves base −0.03 and VAT 0.04, which AEAT refuses.
+    const fallback = deduct(meal(times(7, "1.05", "10.00")), [
+      advance("12", "4.00"),
+      advance("13", "3.34"),
     ]);
-    expect(breakdownOf(fallback.priced)).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
+    expect(breakdownOf(fallback.priced)).toEqual([{ rate: "10.00", base: "0.01", tax: "0.00" }]);
     expect(fallback.deductionLines.map((l) => [l.deductsSaleId, l.lineGross, l.lineTotal])).toEqual(
       [
-        ["12", "-20.00", "-18.18"],
-        ["13", "-10.00", "-9.10"],
+        ["12", "-4.00", "-3.64"],
+        ["13", "-3.34", "-3.00"],
       ],
     );
   });
@@ -405,7 +405,7 @@ function runSweep(): SweepResult {
       },
     ];
     const rawSign = errorsOf(raw).includes(VAT_SIGN_REFUSAL);
-    const predicted = raw.some((row) => vatSignRefused(row.base, row.tax, row.rate));
+    const predicted = raw.some((row) => vatSignRefused(row.base, row.tax));
     if (rawSign) result.rawRefused += 1;
     if (rawSign !== predicted) result.predicateDisagrees.push(label);
 

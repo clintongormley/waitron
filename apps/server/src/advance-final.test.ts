@@ -724,7 +724,7 @@ describe("the rest's invoice takes the advances off", () => {
     expect(await restOf(bill.billId)).toBeUndefined();
   });
 
-  it("example 6: what is left rounds to nothing, so the rest files 0.04 and 0.01 and its deduction line's base is −27.28", async () => {
+  it("example 6: what is left has no VAT, so the rest files 0.05 and 0.00 and its deduction line's base is −27.27", async () => {
     const bill = await seated("Seafood platter");
     const advanceId = await advance(bill.billId, "30.00");
 
@@ -734,12 +734,12 @@ describe("the rest's invoice takes the advances off", () => {
     const rest = await restOf(bill.billId);
     expect(rest).toMatchObject({
       total: 5,
-      vatBreakdown: [{ rate: "10.00", base: "0.04", tax: "0.01" }],
+      vatBreakdown: [{ rate: "10.00", base: "0.05", tax: "0.00" }],
     });
     expect(await deductionLinesOf(rest!.id)).toEqual([
-      { deductsSaleId: advanceId, lineTotal: -2728, lineGross: -3000, vatRate: 1000 },
+      { deductsSaleId: advanceId, lineTotal: -2727, lineGross: -3000, vatRate: 1000 },
     ]);
-    expect(filedRecord(rest!.id)).toMatchObject({ total: "0.05", vatTotal: "0.01" });
+    expect(filedRecord(rest!.id)).toMatchObject({ total: "0.05", vatTotal: "0.00" });
   });
 
   it("deferred close takes off a till advance: its record carries 81.82 and 8.18 and €90 is owed", async () => {

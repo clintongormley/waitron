@@ -15,7 +15,7 @@ request has landed. Use `main` for new releases and a protected maintenance bran
 Version 0.1.0's declaration uses the earlier draft of item d), which lists what the system is made
 of (question 9 of the [19 November adviser sheet](../compliance/2026-11-19-adviser-meeting.md), Q53
 before it), without its cloud-server phrase and without saying that `@waitron/verifactu` has its
-own declaration: this version cannot run in Waitron Cloud, and the library's 0.2.1 has none (owner,
+own declaration: this version cannot run in Waitron Cloud, and the library's 0.3.0 has none (owner,
 22 November: "Just put in whatever we have for now, we can update it later"). The asesor's (tax
 adviser's) answer goes into the template for a later version, since a released version's
 declaration never changes. The spare-server sentence stays: this version can add a spare box and

@@ -49,7 +49,7 @@
     "@waitron/menu": "workspace:*",
     "@waitron/fiscal-verifactu": "workspace:*",
     "@waitron/venue-service": "workspace:*",
-    "@waitron/verifactu": "^0.2.1",
+    "@waitron/verifactu": "^0.3.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.0",
     "vitest": "^4.1.12"

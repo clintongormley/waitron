@@ -224,8 +224,7 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
     expect(pressed!.filed.corrects).toEqual(naming(saleId));
   });
 
-  // The 9.00 receipt's 10% is 8.19 and 0.81. Left at 0.04, the restated 0.04 carries VAT that
-  // rounds to nothing; left at 0.05, it would carry a cent the record check wants stated.
+  // The 9.00 receipt's 10% is 8.19 and 0.81.
   it("restates the receipt left at 0.04, its VAT rounding to nothing", async () => {
     const saleId = await nineEuroReceipt();
 
@@ -239,22 +238,22 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
     });
   });
 
-  it("files by differences a give-back that would restate the receipt as 0.05 with no VAT", async () => {
+  it("restates the receipt left at 0.05 with no VAT, though 10% of 0.05 rounds to a cent", async () => {
     const saleId = await nineEuroReceipt();
 
     await gave(saleId, ask("goodwill", "8.95"));
 
     const [corrective] = await correctivesOf(saleId);
-    expect(corrective!.restates).toBeNull();
+    expect(corrective!.restates).toBe(saleId);
     expect(corrective!.filed).toMatchObject({
-      correctionKind: "I",
-      total: "-8.95",
-      breakdown: [expect.objectContaining({ rate: "10.00", base: "-8.14", vat: "-0.81" })],
+      correctionKind: "S",
+      total: "0.05",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.05", vat: "0.00" })],
     });
     expect(corrective!.filed.corrects).toEqual(naming(saleId));
   });
 
-  it("files by differences a give-back that would restate the receipt as VAT on no base", async () => {
+  it("restates the receipt left as a cent of VAT on no base", async () => {
     const billId = await tabWith(venue, "Tarta", "Tarta");
     await fixture.payPart(venue, billId, { cash: "36.00" });
     const saleId = await fixture.saleOf(venue, billId);
@@ -266,11 +265,11 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
     await gave(saleId, ask("goodwill", "35.99"));
 
     const [corrective] = await correctivesOf(saleId);
-    expect(corrective!.restates).toBeNull();
+    expect(corrective!.restates).toBe(saleId);
     expect(corrective!.filed).toMatchObject({
-      correctionKind: "I",
-      total: "-35.99",
-      breakdown: [expect.objectContaining({ rate: "10.00", base: "-32.72", vat: "-3.27" })],
+      correctionKind: "S",
+      total: "0.01",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.00", vat: "0.01" })],
     });
     expect(corrective!.filed.corrects).toEqual(naming(saleId));
   });

@@ -103,7 +103,7 @@
     "@vitest/coverage-v8": "^4.1.12",
     "@waitron/print-agent-app": "workspace:*",
     "@waitron/setup": "workspace:*",
-    "@waitron/verifactu": "^0.2.1",
+    "@waitron/verifactu": "^0.3.0",
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
     "otplib": "^13.6.0",

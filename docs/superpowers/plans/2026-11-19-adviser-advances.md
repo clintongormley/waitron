@@ -200,6 +200,10 @@ What each answer means for the build:
   invoices included: AEAT's check behind it treats tickets and full invoices alike, exempting only
   correctives by differences and R2/R3 correctives (`dist/validate.js:950-960`, READ). So it
   applies to every invoice, not only tickets.
+  _Removed 2026-12-09 (A1970): AEAT's test service accepted base 0.05 with VAT 0.00 at 10%. Owner:
+  "that sounds like a bad rule - remove that constraint", and on moving the cent, "drop the rule".
+  No cent moves, so example 6 files 0.05 + 0.00 with its deduction line at −27.27; only a base and
+  VAT of opposite signs are still worked out from the gross (`deductAdvances`)._
 
 ### What the till does today when a bill is split (RUN)
 
@@ -318,6 +322,7 @@ Records that are new or change, against `main` today:
    from −€200 to €200), the amounts it changes are the four AEAT's checks refused, which the chain
    turns into `fiscal.record_invalid` today; the plan therefore expects no record that can be filed
    today to change, and Task 1.2's "every other amount rates as before" is the check.
+   _Removed 2026-12-09 (A1970): see D11._
 4. **A corrective of the rest's invoice (piece 1, Task 1.6a).** R5 by differences, as today, but
    its amounts come only from the dishes, never from the line that takes the advance off, and at
    each rate never more than the rest's record carries at that rate.

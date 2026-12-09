@@ -71,7 +71,7 @@ function takesOf(advances: readonly AdvanceCredit[]): Take[] {
 /**
  * The rest's invoice of a bill on which advances were taken: what is left at each rate, and one
  * line per advance and rate taking it off. At each rate the rest files the meal's base and VAT less
- * each advance's own filed figures (ruling L1), unless AEAT's sign rule would refuse that pair;
+ * each advance's own filed figures (ruling L1), unless that leaves a base and VAT of opposite signs;
  * there what is left is worked out from its gross and the last deduction line at that rate takes
  * the difference. Each rate's line bases then sum to its filed
  * base, and its line grosses to its base plus VAT.
@@ -108,7 +108,7 @@ export function deductAdvances(
     };
     let row = left;
     for (const take of at) take.lineTotal = negateDecimal(take.base);
-    if (vatSignRefused(left.base, left.tax, rate)) {
+    if (vatSignRefused(left.base, left.tax)) {
       const mealGross = addDecimal(meal.base, meal.tax);
       row = splitGross(subtractDecimal(mealGross, sumDecimals(at.map((t) => t.gross))), rate);
       const mealLineBases = sumDecimals(
