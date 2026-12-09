@@ -878,12 +878,15 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   P5-declined, P6-pay-cash, P7-pay-other-card (drawn to the Payment entry's `till/bd`); at the reader
   C3-at-reader and Paid C4-paid (each `-en`/`-es`, `-390-light`/`-dark`; side by side in its
   `compare/09`–`12`). Plan: `docs/superpowers/plans/2026-12-08-a1945-collection-window-reader.md`
-  Task 0. Drawn to the owner's 8 Dec answers on where the Pay button goes and what it opens; the
-  pictures themselves wait for the owner's look. The owner's words: "open pay's screen, the back
-  label can just be "Back""
+  Task 0. Drawn to the owner's 8 Dec answers on where the Pay button goes and what it opens.
+  Approved 9 Dec: "Build it (Recommended)" (13:39, desk `done/20261208-2210-b-a1957-one-pay-look.md`).
+  The owner's words: "open pay's screen, the back label can just be "Back""
   (21:12, desk `done/20261208-2108-b-a1957-1-reader-where.md`) and "don't we just have a single Pay
   button which links to the standard pay window with the three choices? so we don't have all the
-  choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`). Set
+  choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`). A
+  Counter order gets the same choices as a table bill, set by the bill's state: "there should be no
+  distinction between a counter and a table bill, only if (eg) the bill is already open" (owner,
+  9 Dec 13:38, same desk file as the approval). Set
   aside: the window's Cash / Card on the terminal row and its terminal fields in A1914's R1, R1-es
   and R6; options A and C's other frames.
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
