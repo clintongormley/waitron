@@ -365,9 +365,10 @@ function touchedSaleQuery(tx: Transaction, saleId: string) {
           .where(
             and(
               correctivesOf(sql`${corrections}`, sql`${saleId}`),
-              // A restatement storing no change of total or VAT split corrects details alone.
+              // Correcting the customer's details alone restates the invoice with no change of figures.
               sql`not (${corrections.restatesSaleId} is not null and ${corrections.total} = 0
-                and json_array_length(${corrections.vatBreakdown}) = 0)`,
+                and json_array_length(${corrections.vatBreakdown}) = 0
+                and ${corrections.correctionReason} = 'other')`,
             ),
           ),
       ),

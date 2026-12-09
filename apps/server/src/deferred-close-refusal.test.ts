@@ -52,7 +52,11 @@ import {
   type DeferredCloseKit,
 } from "./testing/deferred-close-fixture.js";
 import { correctCustomer } from "./testing/customer-fix.js";
-import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
+import {
+  adminSessionOf,
+  fileCorrectiveOf,
+  seedFullInvoiceCorrection,
+} from "./testing/invoice-correction.js";
 import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
 import "./errors.js";
 
@@ -673,6 +677,70 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
     expect(await tendersOn([fixed.saleId, correction])).toEqual([
       { saleId: fixed.saleId, method: "deferred", amount: 1200 },
     ]);
+  });
+
+  it("one a restatement changing no figures has corrected for a reason other than its customer's details", async () => {
+    const { party, saleId } = await t.issuedFullInvoice();
+    const corrective = await inTx(t.venue, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: t.venue.deviceId,
+        personId: t.venue.adminId,
+        pin: "1234",
+      });
+      const [series] = await tx
+        .select({ id: invoiceSeries.id })
+        .from(invoiceSeries)
+        .where(
+          and(
+            eq(invoiceSeries.nodeId, t.venue.cfg.nodeId),
+            eq(invoiceSeries.purpose, "full_corrective"),
+          ),
+        );
+      const filed = await recordCorrection(tx, t.venue.backend, {
+        operationDescription: "Restaurante",
+        origin: t.venue.cfg.origin,
+        nodeId: t.venue.cfg.nodeId,
+        seriesId: brandSeriesId(series!.id),
+        correctsSaleId: brandSaleId(saleId),
+        fullInvoice: true,
+        reason: "article_80",
+        total: "0.00",
+        lines: [],
+        clock: t.venue.clock,
+        authz: { sessionId: session.id },
+      });
+      return filed.saleId;
+    });
+    expect(await saleById(corrective)).toMatchObject({
+      restatesSaleId: saleId,
+      total: 0,
+      vatBreakdown: [],
+      correctionReason: "article_80",
+      counterpartyLegalName: RECIPIENT.legalName,
+    });
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await t.requestFor(party.tabId, "12.00", party.partyId)),
+    );
+
+    expect(error).toMatchObject(ineligible(party.tabId, "correction"));
+  });
+
+  it("one a correction by differences has corrected", async () => {
+    const { party, saleId } = await t.issuedFullInvoice();
+    const corrective = await seedFullInvoiceCorrection(t.venue, brandSaleId(saleId), "2.00", {
+      sessionId: await adminSessionOf(t.venue),
+    });
+    expect(await saleById(corrective)).toMatchObject({
+      correctsSaleId: saleId,
+      restatesSaleId: null,
+    });
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await t.requestFor(party.tabId, "12.00", party.partyId)),
+    );
+
+    expect(error).toMatchObject(ineligible(party.tabId, "correction"));
   });
 
   it("one moved to another customer whose new invoice a restatement changing its amounts has corrected, serving one whose new invoice's details alone were corrected, the paper after it being that correction", async () => {
