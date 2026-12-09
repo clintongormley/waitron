@@ -5909,7 +5909,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     },
   );
 
-  it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus outward", async () => {
+  it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus on its dish's Cancel", async () => {
     const { el } = await opened();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
     await tapExtra(el, '[data-reason="r-mistake"]');
@@ -5924,7 +5924,43 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(extraSheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(inBasket(el, "[data-cancel-extra]")).toBeNull();
-    const first = [...tabbables(el.shadowRoot!)][0]!;
+    const dishCancel = inBasket(el, '[data-cancel-dish~="l-1"]')!;
+    expect(dishCancel).not.toBeNull();
+    await expect.poll(() => holds(dishCancel, focused())).toBe(true);
+  });
+
+  it("puts focus on the first control in the basket once the extra and its dish are both gone", async () => {
+    const gone = listing(5);
+    gone.lines = gone.lines.filter((line) => line.id !== "l-1");
+    const order = heldOrder(5);
+    const { el } = await opened({
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockImplementationOnce(() => {
+          const held = heldOrder(4);
+          held.expectedEdit = expectedEdit;
+          withCheese(held, listing(4));
+          return Promise.resolve(held);
+        })
+        .mockResolvedValue({
+          ...order,
+          lines: order.lines.filter((line) => line.workingOrderLineId !== "l-1"),
+        }),
+      getTabLines: vi
+        .fn()
+        .mockImplementationOnce(() => {
+          const listed = listing(4);
+          withCheese(heldOrder(4), listed);
+          return Promise.resolve(listed);
+        })
+        .mockResolvedValue(gone),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 6);
+    expect(extraSheet(el)).toBeNull();
+    expect(inBasket(el, '[data-cancel-dish~="l-1"]')).toBeNull();
+    const first = [...tabbables(basket(el).shadowRoot!)][0]!;
     expect(first).toBeDefined();
     await expect.poll(() => holds(first, focused())).toBe(true);
   });

@@ -94,7 +94,7 @@ export function basketExtraActions(
     "extra",
     place,
     name,
-    () => lineAdjustTarget(listedExtra, listing.lines, name),
+    () => ({ ...lineAdjustTarget(listedExtra, listing.lines, name), dishLineId: dishes[0]!.id }),
     null,
     true,
     [listedExtra.id],

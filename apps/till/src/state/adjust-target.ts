@@ -46,6 +46,8 @@ export interface AdjustTarget {
   weighed?: boolean;
   /** An extra of a dish, adjusted on its own. */
   extra?: boolean;
+  /** An extra's dish's line, where the basket drew the extra's Cancel. */
+  dishLineId?: string;
   /** A set menu, which its words name without a count. */
   setMenu?: boolean;
   /** An extra of a dish the kitchen has been sent, so cancelling it tells the kitchen. */

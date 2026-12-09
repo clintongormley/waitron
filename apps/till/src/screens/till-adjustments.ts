@@ -170,8 +170,10 @@ export class TillAdjustments {
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
    * `open` discounted, or the ⋮ holding it, while it is drawn; otherwise to the enabled Remove of the discount it saved,
-   * or a control of its row; otherwise to the first control outward from the page. Focus the person has meanwhile
-   * put on a control stays there. */
+   * or a control of its row; otherwise to the first control outward from the page. After an
+   * extra's cancel it goes to the extra's Cancel, else its dish's Cancel or Discount…, else the
+   * first control outward from the basket. Focus the person has meanwhile put on a control stays
+   * there. */
   async #returnCounterFocus(open: Adjusting): Promise<void> {
     await this.host.updateComplete;
     const screen = this.host.root.querySelector("till-counter-screen");
@@ -180,9 +182,14 @@ export class TillAdjustments {
     await basket?.updateComplete;
     if (this.host.adjusting !== null || !nothingFocused()) return;
     if (open.kind === "cancel") {
-      const lineId = open.target.lineId;
-      const control = lineId === null ? null : (basket?.cancelControl(lineId) ?? null);
-      if (control === null || !takesFocus(control)) focusOutward(this.host.root);
+      const { lineId, dishLineId } = open.target;
+      const control =
+        (lineId === null ? null : basket?.cancelControl(lineId)) ??
+        (dishLineId === undefined
+          ? null
+          : (basket?.cancelControl(dishLineId) ?? basket?.compControl([dishLineId]))) ??
+        null;
+      if (control === null || !takesFocus(control)) focusOutward(basket ?? this.host.root);
       return;
     }
     const ids = counterDiscounted(open);
