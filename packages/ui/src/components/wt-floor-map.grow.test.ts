@@ -554,8 +554,10 @@ async function namedRoom() {
   const names = () =>
     ["t2", "t3"].map((id) => button(el, id).querySelector('[part="name"]')?.textContent);
   expect(names()).toEqual(["Riverside 12", "Bar"]);
+  const before = widthOf(el, "t2");
   const { to } = await holdAndMove(el, "t1", 0, 4);
-  expect(names()).toEqual(["R12", "Bar"]);
+  expect(widthOf(el, "t2")).toBeLessThan(before);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
   return { el, names, to, riverside, bar };
 }
 
@@ -575,7 +577,7 @@ it("keeps the room's form from a drag that shrank the plan until the map refits 
   const { el, names, to } = await namedRoom();
   up(el, to.x, to.y);
   await el.updateComplete;
-  expect(names()).toEqual(["R12", "Bar"]);
+  expect(names()).toEqual(["Riverside 12", "Bar"]);
   await settled(el);
   expect(names()).toEqual(["Riverside 12", "Bar"]);
 });
@@ -588,7 +590,7 @@ it("decides the room's form again when the view is zoomed before the map refits 
   expect(names()).toEqual(["R12", "B"]);
 });
 
-it("measures each name once on a frame that only pans the view", async () => {
+it("measures no name on a frame that only pans the view", async () => {
   const el = await map([t1, { ...t("t2", "Riverside 12", { x: 10, y: 1 }), shortName: "R12" }]);
   zoom(el, 300, 150, -50);
   const before = await leftOf(el, "t1");
@@ -596,9 +598,8 @@ it("measures each name once on a frame that only pans the view", async () => {
   onTestFinished(() => measure.mockRestore());
   el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20 }));
   expect(await leftOf(el, "t1")).toBe(before - 20);
-  // Only "Riverside 12" has a short name to weigh it against; deciding the room's form again would
-  // measure it a second time.
-  expect(measure).toHaveBeenCalledOnce();
+  // Deciding the room's form again would measure "Riverside 12" and "R12".
+  expect(measure).not.toHaveBeenCalled();
 });
 
 it("decides the room's form again after a tap that follows a drag before the map refits", async () => {

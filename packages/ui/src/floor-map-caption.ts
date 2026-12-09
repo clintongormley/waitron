@@ -210,33 +210,19 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   return metrics;
 }
 
-export function renderCaption({
-  label,
-  shortLabel,
-  preferShortLabel = false,
-  cue,
-  job,
-  metrics,
-  width,
-  height,
-  round = false,
-  allergy,
-  outlined,
-  fill,
-}: {
-  label: string;
-  shortLabel?: string | undefined;
-  preferShortLabel?: boolean;
-  cue: FloorMapCue | null;
-  job: FloorMapJob | null;
-  metrics?: CaptionMetrics | undefined;
+interface CaptionBox {
   width: number;
   height: number;
   round?: boolean;
-  allergy: boolean;
-  outlined: boolean;
   fill?: FloorMapFill | undefined;
-}) {
+  metrics?: CaptionMetrics | undefined;
+  outlined: boolean;
+  allergy: boolean;
+}
+
+/** The spaces a caption lays its name, job and cue out in; `renderCaption` and `nameSpace` both
+ * read them, so the room's name form is chosen from the spaces the tables are drawn with. */
+function spacesOf({ width, height, round = false, fill, metrics, outlined, allergy }: CaptionBox) {
   const inset = metrics?.inset ?? 0;
   const outlineInset = outlined ? inset + 1 : 0;
   const fillInset = fill === undefined ? 0 : inset;
@@ -249,11 +235,104 @@ export function renderCaption({
   const space = longWidth - 2 * (outlineInset + fillInset);
   const captionHeight =
     (round ? height * Math.SQRT1_2 : height) - (allergy ? (metrics?.badgeSpace ?? 0) : 0);
-  const compactSpace = shortWidth - 2 * (outlineInset + fillInset + (outlined ? 0 : inset));
+  return {
+    inset,
+    outlineInset,
+    fillInset,
+    longWidth,
+    captionHeight,
+    tallForJob: captionHeight >= (metrics?.nameSize ?? 0) * 4,
+    tallForCompactJob: captionHeight >= compactHeight,
+    compactSpace: shortWidth - 2 * (outlineInset + fillInset + (outlined ? 0 : inset)),
+    jobSpace: (singleWord: boolean) =>
+      singleWord
+        ? space - (outlined ? 0 : 2 * inset)
+        : longWidth - 2 * ((metrics?.jobInset ?? 0) + fillInset),
+    cueInset: (compactCue: boolean) =>
+      compactCue && metrics !== undefined
+        ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
+        : outlineInset,
+  };
+}
+
+/** What a caption draws beside the name. */
+export type NameBeside = "nothing" | "cue" | "compact cue" | "job" | "one-word job" | "compact job";
+
+const BESIDES: readonly NameBeside[] = [
+  "nothing",
+  "cue",
+  "compact cue",
+  "job",
+  "one-word job",
+  "compact job",
+];
+
+/** The width the name has beside `beside`, with an inset clear each side; null where the box can
+ * never draw it: a cue or job needs `cueShown`, and a job its height. */
+export function nameSpace(box: CaptionBox & { cueShown: boolean }, beside: NameBeside) {
+  const s = spacesOf(box);
+  const besideCue = (compactCue: boolean) =>
+    box.width - 2 * Math.max(s.inset, s.cueInset(compactCue) + s.fillInset);
+  if (beside === "nothing")
+    return s.longWidth - 2 * Math.max(s.inset, s.outlineInset + s.fillInset);
+  if (!box.cueShown) return null;
+  switch (beside) {
+    case "cue":
+      return besideCue(false);
+    case "compact cue":
+      return besideCue(true);
+    case "job":
+    case "one-word job":
+      return s.tallForJob ? s.jobSpace(beside === "one-word job") : null;
+    case "compact job":
+      return s.tallForCompactJob ? s.compactSpace : null;
+  }
+}
+
+/** The least width the name has in any state its table can be drawn in: with its ring, and
+ * without the allergy badge, which only takes height from a job. */
+export function narrowestNameSpace(
+  box: Omit<CaptionBox, "outlined" | "allergy"> & { cueShown: boolean },
+) {
+  const busiest = { ...box, outlined: true, allergy: false };
+  return Math.min(
+    ...BESIDES.map((beside) => nameSpace(busiest, beside) ?? Number.POSITIVE_INFINITY),
+  );
+}
+
+/** `useShortLabel` is the room's name form: a table shows its short name only in a short-name
+ * room, and there whenever the short name is narrower. */
+export function renderCaption({
+  label,
+  shortLabel,
+  useShortLabel = false,
+  cue,
+  job,
+  metrics,
+  width,
+  height,
+  round = false,
+  allergy,
+  outlined,
+  fill,
+}: {
+  label: string;
+  shortLabel?: string | undefined;
+  useShortLabel?: boolean;
+  cue: FloorMapCue | null;
+  job: FloorMapJob | null;
+  metrics?: CaptionMetrics | undefined;
+  width: number;
+  height: number;
+  round?: boolean;
+  allergy: boolean;
+  outlined: boolean;
+  fill?: FloorMapFill | undefined;
+}) {
+  const s = spacesOf({ width, height, round, fill, metrics, outlined, allergy });
+  const { inset, fillInset, captionHeight, compactSpace } = s;
   const singleWord = job !== null && !/\s/.test(job.text);
-  const jobSpace = singleWord
-    ? space - (outlined ? 0 : 2 * inset)
-    : longWidth - 2 * ((metrics?.jobInset ?? 0) + fillInset);
+  const jobSpace = s.jobSpace(singleWord);
   const time = job?.time;
   const fullTimeFits =
     time === undefined || metrics === undefined || metrics.jobWidthOf(time) <= jobSpace;
@@ -262,7 +341,7 @@ export function renderCaption({
   const full =
     job !== null &&
     (metrics === undefined ||
-      (captionHeight >= metrics.nameSize * 4 &&
+      (s.tallForJob &&
         metrics.fitsJob(job.text, jobSpace, captionHeight >= metrics.threeLineHeight ? 3 : 2) &&
         (fullTimeFits ||
           (captionTime !== undefined && metrics.jobWidthOf(captionTime) <= jobSpace))));
@@ -270,29 +349,14 @@ export function renderCaption({
     job?.compactTime === undefined ? job?.compact : `${job.compact} ${job.compactTime}`;
   const showCompact =
     compact !== undefined &&
-    (metrics === undefined ||
-      (captionHeight >= metrics.compactHeight && metrics.jobWidthOf(compact) <= compactSpace));
+    (metrics === undefined || (s.tallForCompactJob && metrics.jobWidthOf(compact) <= compactSpace));
   const compactCue = job === null && cue?.compact !== undefined;
-  const cueInset =
-    compactCue && metrics !== undefined
-      ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
-      : outlineInset;
-  const cueWidth = width - 2 * (cueInset + fillInset);
-  // A full name is chosen only with at least an inset clear each side of it.
-  const nameSpace =
-    cue === null
-      ? longWidth - 2 * Math.max(inset, outlineInset + fillInset)
-      : full
-        ? jobSpace
-        : showCompact
-          ? compactSpace
-          : width - 2 * Math.max(inset, cueInset + fillInset);
-  const fullWidth = shortLabel === undefined ? 0 : (metrics?.widthOf(label) ?? 0);
+  const cueWidth = width - 2 * (s.cueInset(compactCue) + fillInset);
   const name =
+    useShortLabel &&
     shortLabel !== undefined &&
     metrics !== undefined &&
-    (preferShortLabel || fullWidth > nameSpace) &&
-    metrics.widthOf(shortLabel) < fullWidth
+    metrics.widthOf(shortLabel) < metrics.widthOf(label)
       ? shortLabel
       : label;
   if (cue === null || (job !== null && !full && !showCompact)) {

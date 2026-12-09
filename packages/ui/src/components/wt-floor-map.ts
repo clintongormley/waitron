@@ -21,7 +21,12 @@ import "./wt-icon.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel } from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
-import { captionOf, type GroupCaption, RoomNameForm } from "./floor-map-room-names.js";
+import {
+  captionOf,
+  type GroupCaption,
+  needsShortName,
+  RoomNameForm,
+} from "./floor-map-room-names.js";
 import {
   type PlanPlacement,
   type PlanRect,
@@ -1069,15 +1074,13 @@ export class WtFloorMap extends LitElement {
       (this.#focusedId === null ? undefined : this.#groupOf.get(this.#focusedId)) ??
       this.#readingOrder[0];
     const metrics = captionMetrics(this.renderRoot);
-    const captionFor = (g: Group, preferShort: boolean, bare?: boolean) =>
-      captionOf(g, view.scale, targets?.get(g), metrics, this.fitRoundCaptions, preferShort, bare);
     const shortNames = this.#roomNames.shortNames(
       this.#groups,
       // Every stool's target is the same square.
       [view.scale, metrics, this.fitRoundCaptions, targets?.values().next().value?.width],
       // Fitted to a drag and untouched: the view still waits for `#refitAfterDrag`.
       !this.#fittedToDrag || this.#touched,
-      (g) => captionFor(g, false, true),
+      (g) => needsShortName(g, view.scale, targets?.get(g), metrics, this.fitRoundCaptions),
     );
     return html`${this.#links.map((linked) => this.#renderLink(linked, view, targets))}${repeat(
       this.#groups,
@@ -1089,7 +1092,7 @@ export class WtFloorMap extends LitElement {
           still,
           g === tabStop,
           targets?.get(g),
-          captionFor(g, shortNames),
+          captionOf(g, view.scale, targets?.get(g), metrics, this.fitRoundCaptions, shortNames),
         ),
     )}${this.#renderFixedDrag(view, targets)}`;
   }

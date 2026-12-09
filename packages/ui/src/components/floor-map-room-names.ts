@@ -1,4 +1,4 @@
-import { renderCaption, type CaptionMetrics } from "../floor-map-caption.js";
+import { narrowestNameSpace, renderCaption, type CaptionMetrics } from "../floor-map-caption.js";
 import type { FloorMapCue, FloorMapJob } from "../floor-map-fills.js";
 import { type PlanRect, showsCue, showsName } from "../floor-plan-geometry.js";
 import type { FloorMapTable } from "./wt-floor-map.js";
@@ -7,7 +7,7 @@ export interface CaptionedGroup {
   members: FloorMapTable[];
   box: PlanRect;
   label: string;
-  shortLabel?: string;
+  shortLabel?: string | undefined;
   drawsName: boolean;
 }
 
@@ -17,45 +17,81 @@ export interface GroupCaption {
   caption: ReturnType<typeof renderCaption> | null;
 }
 
-/** `bare` leaves out the group's cue and ring. */
+/** Where a group draws its name: the stool's tap target or its box, and its drawn shape. */
+function placeOf(group: CaptionedGroup, scale: number, target: PlanRect | undefined) {
+  const box = target ?? group.box;
+  const [first] = group.members as [FloorMapTable, ...FloorMapTable[]];
+  const merged = group.members.length > 1;
+  const drawn = merged ? box : first.placement;
+  return {
+    box,
+    first,
+    merged,
+    named: group.drawsName && showsName(target ?? drawn, scale),
+    cueShown: showsCue(drawn, scale),
+  };
+}
+
 export function captionOf(
   group: CaptionedGroup,
   scale: number,
   target: PlanRect | undefined,
   metrics: CaptionMetrics | undefined,
   fitRoundCaptions: boolean,
-  preferShortLabel: boolean,
-  bare = false,
+  useShortLabel: boolean,
 ): GroupCaption {
-  const { members } = group;
-  const box = target ?? group.box;
-  const [first] = members as [FloorMapTable, ...FloorMapTable[]];
-  const merged = members.length > 1;
-  const drawn = merged ? box : first.placement;
-  const named = group.drawsName && showsName(target ?? drawn, scale);
-  const cue = !bare && named && showsCue(drawn, scale) ? first.cue : null;
+  const { box, first, merged, named, cueShown } = placeOf(group, scale, target);
+  const cue = named && cueShown ? first.cue : null;
   const job = first.job ?? null;
   const caption = named
     ? renderCaption({
         label: group.label,
         shortLabel: group.shortLabel,
-        preferShortLabel,
+        useShortLabel,
         cue,
         job,
         metrics,
         width: box.width * scale,
         height: box.height * scale,
         round: fitRoundCaptions && !merged && first.placement.shape === "round",
-        allergy: members.some((member) => member.allergy),
-        outlined: !bare && members.some((member) => member.outline !== null),
+        allergy: group.members.some((member) => member.allergy),
+        outlined: group.members.some((member) => member.outline !== null),
         fill: merged ? first.fill : undefined,
       })
     : null;
   return { cue, job, caption };
 }
 
-/** One form per room (owner, 2026-12-09), decided without job lines, cues or rings: once any
- * table needs its short name, every table with a narrower short name shows it. */
+/** Whether the group's full name could fail to fit at its busiest, so its room's names never
+ * change when a ring, cue or job line appears during service. */
+export function needsShortName(
+  group: CaptionedGroup,
+  scale: number,
+  target: PlanRect | undefined,
+  metrics: CaptionMetrics | undefined,
+  fitRoundCaptions: boolean,
+): boolean {
+  const { shortLabel, label } = group;
+  if (shortLabel === undefined || metrics === undefined) return false;
+  const { box, first, merged, named, cueShown } = placeOf(group, scale, target);
+  if (!named) return false;
+  const fullWidth = metrics.widthOf(label);
+  return (
+    metrics.widthOf(shortLabel) < fullWidth &&
+    fullWidth >
+      narrowestNameSpace({
+        width: box.width * scale,
+        height: box.height * scale,
+        round: fitRoundCaptions && !merged && first.placement.shape === "round",
+        fill: merged ? first.fill : undefined,
+        metrics,
+        cueShown,
+      })
+  );
+}
+
+/** One form per room (owner, 2026-12-09): once any table needs its short name, every table with
+ * a narrower short name shows it. */
 export class RoomNameForm {
   #short = false;
 
@@ -68,15 +104,12 @@ export class RoomNameForm {
     groups: readonly G[],
     inputs: readonly unknown[],
     mayDecide: boolean,
-    bareCaptionOf: (group: G) => GroupCaption,
+    needsShort: (group: G) => boolean,
   ): boolean {
     const all = [groups, ...inputs];
     if (mayDecide && all.some((input, i) => input !== this.#inputs[i])) {
       this.#inputs = all;
-      this.#short = groups.some((g) => {
-        const { caption } = bareCaptionOf(g);
-        return caption !== null && caption.name !== g.label;
-      });
+      this.#short = groups.some(needsShort);
     }
     return this.#short;
   }

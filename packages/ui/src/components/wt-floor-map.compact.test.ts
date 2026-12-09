@@ -209,7 +209,7 @@ it.each<{
     subject: ["Window 2", "W2"],
   },
 ])(
-  "keeps the other tables' full names when $change squeezes one table's name",
+  "keeps one name form for every table, the same before and after $change appears on a table it squeezes",
   async ({ size, before, after, subject: [label, shortName] }) => {
     await page.viewport(390, 700);
     const at = (state: Partial<FloorMapTable>): FloorMapTable[] => [
@@ -223,14 +223,78 @@ it.each<{
       table("anchor", 18, 2, 8),
     ];
     const { map } = await compactMap(340, 320, at(before), PHONE_FONT);
-    expect(nameOf(map, "subject")).toBe(label);
-    expect(nameOf(map, "other")).toBe("Bar 2");
+    const names = () => ["subject", "other", "anchor"].map((id) => nameOf(map, id));
+    expect(names()).toEqual([shortName, "B2", "anchor"]);
     map.tables = at(after);
     await map.updateComplete;
-    expect(nameOf(map, "subject")).toBe(shortName);
-    expect(nameOf(map, "other")).toBe("Bar 2");
+    expect(names()).toEqual([shortName, "B2", "anchor"]);
   },
 );
+
+it("keeps every full name, before and after a job line appears, in a room where each fits beside one", async () => {
+  await page.viewport(390, 700);
+  const at = (job: FloorMapTable["job"]): FloorMapTable[] => [
+    {
+      ...table("subject", 2, 2, 8),
+      label: "Bar 3",
+      shortName: "B3",
+      cue: { icon: "floor-ready", text: "2" },
+      job,
+    },
+    { ...table("other", 12, 2, 8), label: "Bar 2", shortName: "B2" },
+  ];
+  const { map } = await compactMap(340, 320, at(null), PHONE_FONT);
+  const names = () => ["subject", "other"].map((id) => nameOf(map, id));
+  expect(names()).toEqual(["Bar 3", "Bar 2"]);
+  map.tables = at({ text: "Collect from Bar", time: "9 min", compact: "Bar", compactTime: "9′" });
+  await map.updateComplete;
+  expect(button(map, "subject").querySelector('[part="job"]')?.textContent).toBe(
+    "Collect from Bar",
+  );
+  expect(names()).toEqual(["Bar 3", "Bar 2"]);
+});
+
+const terrace = (id: string, x: number, width: number, height: number): FloorMapTable => ({
+  ...table(id, x, 2, width, height),
+  label: `Terrace ${id}`,
+  shortName: `T${id}`,
+  joinId: "party",
+});
+
+it("names a joined party in full in a room where every full name fits", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(
+    340,
+    320,
+    [
+      terrace("4", 1, 6, 6),
+      terrace("5", 7, 6, 6),
+      terrace("7", 13, 6, 6),
+      { ...table("other", 1, 10, 6), label: "Bar 2", shortName: "B2" },
+    ],
+    PHONE_FONT,
+  );
+  expect(nameOf(map, "4")).toBe("Terrace 4+5+7");
+  expect(nameOf(map, "other")).toBe("Bar 2");
+});
+
+it("names a joined party by its tables' short names in a short-name room, and counts its own box", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(
+    340,
+    320,
+    [
+      terrace("4", 1, 1.5, 2),
+      terrace("5", 2.5, 1.5, 2),
+      terrace("7", 4, 1.5, 2),
+      { ...table("other", 1, 10, 8), label: "Bar 2", shortName: "B2" },
+    ],
+    PHONE_FONT,
+  );
+  expect(nameOf(map, "4")).toBe("T4+T5+T7");
+  expect(button(map, "4").getAttribute("aria-label")).toBe("Terrace 4+5+7 (T4+T5+T7), Free");
+  expect(nameOf(map, "other")).toBe("B2");
+});
 
 it("keeps a short-name room short when a cue gives a round table room for its full name", async () => {
   await page.viewport(390, 700);

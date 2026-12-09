@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   captionMetrics,
   captionStyles,
+  nameSpace,
+  narrowestNameSpace,
   renderCaption,
   type CaptionMetrics,
 } from "./floor-map-caption.js";
@@ -41,66 +43,158 @@ const base = {
 const cue: FloorMapCue = { icon: null, text: "Seated", compact: "S" };
 const job: FloorMapJob = { text: "Take order", compact: "Order", compactTime: "4m" };
 
-describe("renderCaption: which name fits", () => {
+describe("nameSpace: the width a name has beside what its table shows", () => {
   // Label is 100px wide; space is the width less 2 × (inset + 1) when outlined and 2 × inset when
   // drawn over a merge's fill.
-  it("keeps the full name when it exactly fills an outlined merged table's space", () => {
-    const metrics = fakeMetrics();
-    const caption = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      metrics,
-      width: 118,
-      outlined: true,
-      fill: "seated",
-    });
-    expect(caption.name).toBe("ABCDEFGHIJ");
+  const box = {
+    width: 200,
+    height: 100,
+    metrics: fakeMetrics(),
+    outlined: false,
+    allergy: false,
+    cueShown: true,
+  };
+
+  it("leaves an outlined merged table's name its width less the outline's and the fill's insets", () => {
+    expect(nameSpace({ ...box, width: 118, outlined: true, fill: "seated" }, "nothing")).toBe(100);
   });
 
-  it("shortens the name when it is one pixel too wide for an outlined merged table", () => {
-    const caption = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      metrics: fakeMetrics(),
-      width: 117,
-      outlined: true,
-      fill: "seated",
-    });
-    expect(caption.name).toBe("T1");
+  it("leaves an outlined merged table one pixel less for its name a pixel narrower", () => {
+    expect(nameSpace({ ...box, width: 117, outlined: true, fill: "seated" }, "nothing")).toBe(99);
   });
 
   it("does not take the outline's inset from a table without an outline", () => {
-    const fits = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      metrics: fakeMetrics(),
-      width: 108,
-      fill: "seated",
-    });
-    const tooWide = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      metrics: fakeMetrics(),
-      width: 107,
-      fill: "seated",
-    });
-    expect([fits.name, tooWide.name]).toEqual(["ABCDEFGHIJ", "T1"]);
+    expect(nameSpace({ ...box, width: 108, fill: "seated" }, "nothing")).toBe(100);
+    expect(nameSpace({ ...box, width: 107, fill: "seated" }, "nothing")).toBe(99);
   });
 
-  it("keeps an inset clear each side of a free table's full name, or uses the short name", () => {
-    const at = (width: number) =>
-      renderCaption({ ...base, shortLabel: "T1", metrics: fakeMetrics(), width });
-    expect(at(108).name).toBe("ABCDEFGHIJ");
-    expect(at(107).name).toBe("T1");
-    expect(at(100).name).toBe("T1");
+  it("keeps an inset clear each side of a free table's name", () => {
+    expect(nameSpace({ ...box, width: 108 }, "nothing")).toBe(100);
+    expect(nameSpace({ ...box, width: 107 }, "nothing")).toBe(99);
+    expect(nameSpace({ ...box, width: 100 }, "nothing")).toBe(92);
   });
 
-  it("uses the short name where the full name fits when told to, and the label when there is none", () => {
+  it("keeps an inset clear each side of a name beside a cue", () => {
+    expect(nameSpace({ ...box, width: 108 }, "cue")).toBe(100);
+    expect(nameSpace({ ...box, width: 107 }, "cue")).toBe(99);
+  });
+
+  it("fits the name beside a cue in the full space when no job is shown", () => {
+    expect(nameSpace({ ...box, width: 108, round: true }, "cue")).toBe(100);
+  });
+
+  it("leaves a name beside a compact cue the width inside the compact cue's inset", () => {
+    const metrics = fakeMetrics({ cueInset: 12 });
+    expect(nameSpace({ ...box, width: 112, metrics }, "compact cue")).toBe(88);
+  });
+
+  it("narrows a compact cue's inset to keep a tap target's width for the name", () => {
+    // At width 60 the 12px inset would leave 36px; half of 60 - 44 keeps 44px.
+    const metrics = fakeMetrics({ cueInset: 12 });
+    expect(nameSpace({ ...box, width: 60, metrics }, "compact cue")).toBe(44);
+  });
+
+  it("takes the fill's inset off a merged table's name beside a cue", () => {
+    expect(nameSpace({ ...box, width: 108, fill: "seated" }, "cue")).toBe(100);
+    expect(nameSpace({ ...box, width: 107, fill: "seated" }, "cue")).toBe(99);
+  });
+
+  it("fits the name above a full job in the job's narrower space", () => {
+    // jobSpace is 105 - 2 × 6; a one-word job takes the inset instead, and the outline's 1px more.
+    expect(nameSpace({ ...box, width: 105 }, "job")).toBe(93);
+    expect(nameSpace({ ...box, width: 105, outlined: true }, "job")).toBe(93);
+    expect(nameSpace({ ...box, width: 105 }, "one-word job")).toBe(97);
+    expect(nameSpace({ ...box, width: 105, outlined: true }, "one-word job")).toBe(95);
+  });
+
+  it("fits the name beside a compact job in the compact space", () => {
+    // Not full (height under 4 × nameSize); compactSpace is 105 - 2 × 4, outlined 105 - 2 × 5.
+    expect(nameSpace({ ...box, width: 105, height: 35 }, "compact job")).toBe(97);
+    expect(nameSpace({ ...box, width: 105, height: 35, outlined: true }, "compact job")).toBe(95);
+  });
+
+  it("shows a full job from exactly four name heights and a compact one from the compact height", () => {
+    expect(nameSpace({ ...box, height: 40 }, "job")).not.toBeNull();
+    expect(nameSpace({ ...box, height: 40 }, "one-word job")).not.toBeNull();
+    expect(nameSpace({ ...box, height: 39 }, "job")).toBeNull();
+    expect(nameSpace({ ...box, height: 39 }, "one-word job")).toBeNull();
+    expect(nameSpace({ ...box, height: 30 }, "compact job")).not.toBeNull();
+    expect(nameSpace({ ...box, height: 29 }, "compact job")).toBeNull();
+  });
+
+  it("measures those heights without the allergy badge", () => {
+    expect(nameSpace({ ...box, height: 52, allergy: true }, "job")).not.toBeNull();
+    expect(nameSpace({ ...box, height: 51, allergy: true }, "job")).toBeNull();
+    expect(nameSpace({ ...box, height: 42, allergy: true }, "compact job")).not.toBeNull();
+    expect(nameSpace({ ...box, height: 41, allergy: true }, "compact job")).toBeNull();
+  });
+
+  it("shows nothing beside the name of a table too small to show a cue", () => {
+    const small = { ...box, cueShown: false };
+    expect(nameSpace(small, "nothing")).toBe(192);
+    for (const beside of ["cue", "compact cue", "job", "one-word job", "compact job"] as const) {
+      expect(nameSpace(small, beside)).toBeNull();
+    }
+  });
+});
+
+describe("narrowestNameSpace: the least room a table's name can have", () => {
+  const box = { width: 200, height: 100, metrics: fakeMetrics(), cueShown: true };
+
+  it("is the space inside the ring of a table too small to show a cue, whatever job it has", () => {
+    // jobSpace would be 108 - 2 × 6 = 96; inside the ring the name has 108 - 2 × 5.
+    expect(narrowestNameSpace({ ...box, width: 108, cueShown: false })).toBe(98);
+  });
+
+  it("is the full job's space on a table tall enough to show one", () => {
+    expect(narrowestNameSpace({ ...box, width: 105 })).toBe(93);
+  });
+
+  it("is the compact cue's space where its inset is the widest", () => {
+    expect(narrowestNameSpace({ ...box, width: 112, metrics: fakeMetrics({ cueInset: 12 }) })).toBe(
+      88,
+    );
+  });
+
+  it("is the compact job's space on a table too short for a full job", () => {
+    expect(narrowestNameSpace({ ...box, width: 105, height: 35 })).toBe(95);
+  });
+
+  it("is no wider than the name's space in any state a table can show", () => {
+    const besides = [
+      "nothing",
+      "cue",
+      "compact cue",
+      "job",
+      "one-word job",
+      "compact job",
+    ] as const;
+    for (const width of [30, 44, 60, 75, 101, 160])
+      for (const height of [20, 29, 30, 39, 40, 52, 80])
+        for (const round of [false, true])
+          for (const fill of [undefined, "seated"] as const)
+            for (const cueInset of [0, 12])
+              for (const cueShown of [false, true]) {
+                const metrics = fakeMetrics({ cueInset });
+                const at = { width, height, round, fill, metrics, cueShown };
+                const narrowest = narrowestNameSpace(at);
+                for (const outlined of [false, true])
+                  for (const allergy of [false, true])
+                    for (const beside of besides) {
+                      const space = nameSpace({ ...at, outlined, allergy }, beside);
+                      if (space !== null) expect(space).toBeGreaterThanOrEqual(narrowest);
+                    }
+              }
+  });
+});
+
+describe("renderCaption: which name it shows", () => {
+  it("shows the short name in a short-name room, and the label when there is none or it is no narrower", () => {
     const at = (shortLabel: string | undefined) =>
       renderCaption({
         ...base,
         shortLabel,
-        preferShortLabel: true,
+        useShortLabel: true,
         metrics: fakeMetrics(),
         width: 200,
       });
@@ -110,17 +204,15 @@ describe("renderCaption: which name fits", () => {
     expect(at("ABCDEFGHIJ").name).toBe("ABCDEFGHIJ");
   });
 
-  it("keeps an inset clear each side of a full name beside a cue", () => {
-    const at = (width: number) =>
-      renderCaption({
-        ...base,
-        shortLabel: "T1",
-        cue: { icon: null, text: "Seated" },
-        metrics: fakeMetrics(),
-        width,
-      });
-    expect(at(108).name).toBe("ABCDEFGHIJ");
-    expect(at(107).name).toBe("T1");
+  it("shows the full name in a full-name room however little room it has beside a cue or job", () => {
+    const at = (state: Partial<Parameters<typeof renderCaption>[0]>) =>
+      renderCaption({ ...base, shortLabel: "T1", metrics: fakeMetrics(), width: 20, ...state })
+        .name;
+    expect(at({})).toBe("ABCDEFGHIJ");
+    expect(at({ outlined: true })).toBe("ABCDEFGHIJ");
+    expect(at({ cue })).toBe("ABCDEFGHIJ");
+    expect(at({ cue, job, width: 105 })).toBe("ABCDEFGHIJ");
+    expect(at({ cue, job, width: 105, height: 35 })).toBe("ABCDEFGHIJ");
   });
 
   it("keeps the full name when the short one is no narrower", () => {
@@ -128,6 +220,7 @@ describe("renderCaption: which name fits", () => {
       ...base,
       label: "ABCDE",
       shortLabel: "VWXYZ",
+      useShortLabel: true,
       metrics: fakeMetrics(),
       width: 20,
     });
@@ -139,70 +232,44 @@ describe("renderCaption: which name fits", () => {
     expect(caption.name).toBe("ABCDEFGHIJ");
     expect(shown(caption).querySelector('[part="name"]')?.textContent).toBe("ABCDEFGHIJ");
     expect(
-      renderCaption({ ...base, shortLabel: "T1", preferShortLabel: true, width: 1, allergy: true })
+      renderCaption({ ...base, shortLabel: "T1", useShortLabel: true, width: 1, allergy: true })
         .name,
     ).toBe("ABCDEFGHIJ");
   });
 
   it("keeps the full name of a table narrower than its outline before it is measured", () => {
-    const caption = renderCaption({ ...base, shortLabel: "T1", width: 1, outlined: true });
+    const caption = renderCaption({
+      ...base,
+      shortLabel: "T1",
+      useShortLabel: true,
+      width: 1,
+      outlined: true,
+    });
     expect(caption.name).toBe("ABCDEFGHIJ");
   });
 
   it("keeps the only name of a table narrower than its outline", () => {
-    const caption = renderCaption({ ...base, metrics: fakeMetrics(), width: 1, outlined: true });
+    const caption = renderCaption({
+      ...base,
+      useShortLabel: true,
+      metrics: fakeMetrics(),
+      width: 1,
+      outlined: true,
+    });
     expect(caption.name).toBe("ABCDEFGHIJ");
   });
 
-  it("fits the name beside a cue in the full space when no job is shown", () => {
-    const caption = renderCaption({
+  it("marks no compact cue beside a cue without a compact form, and marks one beside a cue with it", () => {
+    const plain = renderCaption({
       ...base,
-      shortLabel: "T1",
       cue: { icon: null, text: "Seated" },
       metrics: fakeMetrics(),
       width: 108,
+      fill: "seated",
     });
-    expect(caption.name).toBe("ABCDEFGHIJ");
-  });
-
-  it("uses the short name when only it fits inside a compact cue's inset", () => {
-    const caption = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      cue,
-      metrics: fakeMetrics({ cueInset: 12 }),
-      width: 112,
-    });
-    expect(caption.name).toBe("T1");
-  });
-
-  it("narrows a compact cue's inset to keep a tap target's width for the name", () => {
-    // At width 60 the 12px inset would leave 36px; half of 60 - 44 keeps 44px, room for "ABCD".
-    const caption = renderCaption({
-      ...base,
-      label: "ABCD",
-      shortLabel: "T1",
-      cue,
-      metrics: fakeMetrics({ cueInset: 12 }),
-      width: 60,
-    });
-    expect(caption.name).toBe("ABCD");
-  });
-
-  it("takes the fill's inset off a merged table's name beside a cue, and marks no compact cue", () => {
-    const at = (width: number) =>
-      renderCaption({
-        ...base,
-        shortLabel: "T1",
-        cue: { icon: null, text: "Seated" },
-        metrics: fakeMetrics(),
-        width,
-        fill: "seated",
-      });
-    expect(at(108).name).toBe("ABCDEFGHIJ");
-    expect(at(107).name).toBe("T1");
-    const view = shown(at(108));
-    expect(view.querySelector('[part="caption"]')?.hasAttribute("data-compact-cue")).toBe(false);
+    expect(shown(plain).querySelector('[part="caption"]')?.hasAttribute("data-compact-cue")).toBe(
+      false,
+    );
     expect(
       shown(renderCaption({ ...base, cue, metrics: fakeMetrics() }))
         .querySelector('[part="caption"]')
@@ -224,44 +291,19 @@ describe("renderCaption: which name fits", () => {
     expect(name.style.fontSize).toBe("10px");
   });
 
-  it("fits the name of a table with a job but no cue in the whole width", () => {
-    // jobSpace would be 108 - 2 × 6 = 96, too narrow for the 100px label; space is 108 - 2 × 4.
-    const caption = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      job,
-      metrics: fakeMetrics(),
-      width: 108,
-    });
-    expect(caption.name).toBe("ABCDEFGHIJ");
+  it("shows the name alone for a table with a job but no cue", () => {
+    const view = shown(renderCaption({ ...base, job, metrics: fakeMetrics(), width: 108 }));
+    expect(view.querySelector('[part="caption"]')).toBeNull();
+    expect(view.querySelector('[part="name"]')?.textContent).toBe("ABCDEFGHIJ");
   });
 
-  it("fits the name above a full job in the job's narrower space", () => {
-    const caption = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      cue,
-      job,
-      metrics: fakeMetrics(),
-      width: 105,
-    });
-    expect(caption.name).toBe("T1");
-    expect(shown(caption).querySelector('[part="job"]')?.textContent).toBe("Take order");
-  });
-
-  it("fits the name beside a compact job in the compact space", () => {
-    // Not full (height under 4 × nameSize); compactSpace is 105 - 2 × 4 = 97.
-    const caption = renderCaption({
-      ...base,
-      shortLabel: "T1",
-      cue,
-      job,
-      metrics: fakeMetrics(),
-      width: 105,
-      height: 35,
-    });
-    expect(caption.name).toBe("T1");
-    expect(shown(caption).querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
+  it("shows a full job above the name at width 105, and the compact job below four name heights", () => {
+    const full = shown(renderCaption({ ...base, cue, job, metrics: fakeMetrics(), width: 105 }));
+    expect(full.querySelector('[part="job"]')?.textContent).toBe("Take order");
+    const compact = shown(
+      renderCaption({ ...base, cue, job, metrics: fakeMetrics(), width: 105, height: 35 }),
+    );
+    expect(compact.querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
   });
 });
 

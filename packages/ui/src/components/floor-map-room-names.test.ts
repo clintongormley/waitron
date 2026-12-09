@@ -1,15 +1,28 @@
 import { describe, expect, it } from "vitest";
+import type { FloorMapCue, FloorMapJob } from "../floor-map-fills.js";
 import { fakeCaptionMetrics } from "../test-helpers.js";
-import { type CaptionedGroup, captionOf, RoomNameForm } from "./floor-map-room-names.js";
+import {
+  type CaptionedGroup,
+  captionOf,
+  needsShortName,
+  RoomNameForm,
+} from "./floor-map-room-names.js";
 import type { FloorMapTable } from "./wt-floor-map.js";
 
 const SCALE = 10;
-// Names are 10px a character with a 4px inset each side: "Terrace 4" (90px) fits a 99px tile with
-// 1px to spare, and a ring's extra 1px each side leaves it 1px short.
+// Names are 10px a character with a 4px inset each side, so "Terrace 4" is 90px.
 const metrics = fakeCaptionMetrics({ cueInset: 12 });
+const deliveryCue: FloorMapCue = { icon: "floor-step", text: "2 to deliver", compact: "2" };
+const readyCue: FloorMapCue = { icon: "floor-ready", text: "2" };
+const job: FloorMapJob = { text: "Take order", compact: "Order" };
 
-function group(label: string, shortLabel: string, state: Partial<FloorMapTable> = {}) {
-  const placement = { x: 0, y: 0, width: 9.9, height: 9.9, shape: "rect", rotation: 0 } as const;
+function group(
+  label: string,
+  shortLabel: string | undefined,
+  size: { width: number; height: number },
+  state: Partial<FloorMapTable> = {},
+): CaptionedGroup {
+  const placement = { x: 0, y: 0, ...size, shape: "rect", rotation: 0 } as const;
   const table: FloorMapTable = {
     id: label,
     label,
@@ -25,55 +38,94 @@ function group(label: string, shortLabel: string, state: Partial<FloorMapTable> 
   return { members: [table], box: placement, label, shortLabel, drawsName: true };
 }
 
-const nameOf = (g: CaptionedGroup, bare: boolean) =>
-  captionOf(g, SCALE, undefined, metrics, false, false, bare).caption?.name;
+/** Every group's shown name once the room has decided its form, as the map draws them. */
+function namesIn(room: readonly CaptionedGroup[], at = metrics): (string | undefined)[] {
+  const short = new RoomNameForm().shortNames(room, [SCALE, at], true, (g) =>
+    needsShortName(g, SCALE, undefined, at, false),
+  );
+  return room.map((g) => captionOf(g, SCALE, undefined, at, false, short).caption?.name);
+}
 
-describe("captionOf: the bare caption the room decides from", () => {
-  it("keeps a full name that fits without the table's ring, which squeezes it when drawn", () => {
-    const plain = group("Terrace 4", "T4");
-    const ringed = group("Terrace 4", "T4", { outline: "waiting" });
-    expect(nameOf(plain, false)).toBe("Terrace 4");
-    expect(nameOf(ringed, false)).toBe("T4");
-    expect(nameOf(ringed, true)).toBe("Terrace 4");
+const roomy = { width: 9.9, height: 9.9 };
+const neighbour = group("Bar 2", "B2", roomy);
+
+describe("the room's one name form, chosen from its tables at their busiest", () => {
+  it("keeps every full name, before and after a job line appears, in a room where each fits beside it", () => {
+    const subject = (state: Partial<FloorMapTable>) => group("Bar 3", "B3", roomy, state);
+    expect(namesIn([subject({ cue: readyCue }), neighbour])).toEqual(["Bar 3", "Bar 2"]);
+    expect(namesIn([subject({ cue: readyCue, job }), neighbour])).toEqual(["Bar 3", "Bar 2"]);
   });
 
-  it("leaves out a cue that squeezes the name when drawn", () => {
-    const cued = group("Terrace 4", "T4", {
-      fill: "seated",
-      cue: { icon: "floor-step", text: "2 to deliver", compact: "2" },
+  it("uses every short name, before and after a job line appears, where one full name fits alone but not above the job", () => {
+    // 101px wide: alone the name has 101 - 2 × 4 = 93px, above a full job 101 - 2 × 6 = 89px.
+    const plain = fakeCaptionMetrics();
+    const subject = (state: Partial<FloorMapTable>) =>
+      group("Terrace 4", "T4", { width: 10.1, height: 10 }, state);
+    expect(namesIn([subject({ cue: readyCue }), neighbour], plain)).toEqual(["T4", "B2"]);
+    expect(namesIn([subject({ cue: readyCue, job }), neighbour], plain)).toEqual(["T4", "B2"]);
+  });
+
+  it("uses every short name, before and after the waiting ring appears, where one full name fits alone but not inside the ring", () => {
+    // 30px high shows no cue. 99px wide: alone 99 - 2 × 4 = 91px, inside the ring 99 - 2 × 5 = 89px.
+    const subject = (state: Partial<FloorMapTable>) =>
+      group("Terrace 4", "T4", { width: 9.9, height: 3 }, state);
+    expect(namesIn([subject({}), neighbour])).toEqual(["T4", "B2"]);
+    expect(namesIn([subject({ outline: "waiting" }), neighbour])).toEqual(["T4", "B2"]);
+  });
+
+  it("uses every short name, before and after a cue appears, where one full name fits alone but not beside a compact cue", () => {
+    // 38px high shows a cue but no full job. 113px wide: alone 105px, beside the cue 113 - 2 × 12.
+    const subject = (state: Partial<FloorMapTable>) =>
+      group("Terrace 4", "T4", { width: 11.3, height: 3.8 }, state);
+    expect(namesIn([subject({}), neighbour])).toEqual(["T4", "B2"]);
+    expect(namesIn([subject({ fill: "seated", cue: deliveryCue }), neighbour])).toEqual([
+      "T4",
+      "B2",
+    ]);
+  });
+
+  it("counts a joined party's own box, its short name following the room's form", () => {
+    const [first, second] = ["Terrace 4", "Terrace 5"].map(
+      (label) => group(label, undefined, { width: 5.75, height: 3 }).members[0]!,
+    );
+    const joined = (width: number): CaptionedGroup => ({
+      members: [first!, second!],
+      box: { x: 0, y: 0, width, height: 3 },
+      label: "Terrace 4+5",
+      shortLabel: "T4+T5",
+      drawsName: true,
     });
-    expect(captionOf(cued, SCALE, undefined, metrics, false, false).cue).not.toBeNull();
-    expect(nameOf(cued, false)).toBe("T4");
-    const bare = captionOf(cued, SCALE, undefined, metrics, false, false, true);
-    expect(bare.cue).toBeNull();
-    expect(bare.caption?.name).toBe("Terrace 4");
+    // Inside the ring and the fill's inset the 110px name has the width less 2 × 9.
+    expect(namesIn([joined(12.8), neighbour])).toEqual(["Terrace 4+5", "Bar 2"]);
+    expect(namesIn([joined(12.7), neighbour])).toEqual(["T4+T5", "B2"]);
+  });
+
+  it("ignores a table that draws no name", () => {
+    const linked = { ...group("Terrace 4", "T4", { width: 9.9, height: 3 }), drawsName: false };
+    expect(namesIn([linked, neighbour])).toEqual([undefined, "Bar 2"]);
+  });
+
+  it("ignores a table whose short name is no narrower", () => {
+    const wide = group("Terrace 4", "Terrace 44", { width: 9.9, height: 3 });
+    expect(namesIn([wide, neighbour])).toEqual(["Terrace 4", "Bar 2"]);
+  });
+
+  it("keeps full names until the names have been measured", () => {
+    const tight = group("Terrace 4", "T4", { width: 9.9, height: 3 });
+    expect(needsShortName(tight, SCALE, undefined, undefined, false)).toBe(false);
   });
 });
 
 describe("RoomNameForm", () => {
-  const ringed = group("Terrace 4", "T4", { outline: "waiting" });
-  const neighbour = group("Bar 2", "B2");
-  const room = [ringed, neighbour];
-  const bare = (g: CaptionedGroup) => captionOf(g, SCALE, undefined, metrics, false, false, true);
-  const drawn = (g: CaptionedGroup) => captionOf(g, SCALE, undefined, metrics, false, false);
-
-  it("keeps full names in a room where only a ring squeezes one table", () => {
-    expect(new RoomNameForm().shortNames(room, [SCALE, metrics], true, bare)).toBe(false);
-    expect(captionOf(neighbour, SCALE, undefined, metrics, false, false).caption?.name).toBe(
-      "Bar 2",
-    );
-  });
-
-  it("would shorten the room if it counted the ring", () => {
-    expect(new RoomNameForm().shortNames(room, [SCALE, metrics], true, drawn)).toBe(true);
-  });
+  const tight = group("Terrace 4", "T4", { width: 9.9, height: 3 });
+  const room = [tight, neighbour];
 
   it("keeps its form until an input changes and it may decide", () => {
     const form = new RoomNameForm();
     const inputs = [SCALE, metrics];
-    expect(form.shortNames(room, inputs, true, bare)).toBe(false);
-    expect(form.shortNames(room, [...inputs], true, drawn)).toBe(false);
-    expect(form.shortNames(room, [SCALE * 2, metrics], false, drawn)).toBe(false);
-    expect(form.shortNames(room, [SCALE * 2, metrics], true, drawn)).toBe(true);
+    expect(form.shortNames(room, inputs, true, () => false)).toBe(false);
+    expect(form.shortNames(room, [...inputs], true, () => true)).toBe(false);
+    expect(form.shortNames(room, [SCALE * 2, metrics], false, () => true)).toBe(false);
+    expect(form.shortNames(room, [SCALE * 2, metrics], true, () => true)).toBe(true);
   });
 });

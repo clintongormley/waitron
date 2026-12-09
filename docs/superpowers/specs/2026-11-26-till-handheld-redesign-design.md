@@ -1093,9 +1093,13 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   tickets and move slips keep the table's full name; A1101 is dropped. The map half is built (#4563).
   **2026-12-09, owner ("One form per room", A1969):** if any table in a room needs its short name,
   every table in that room shows its short name; a room where every table fits keeps full names.
-  Build calls, not the owner's: a table with no short name, or one no narrower than the name it shows,
-  keeps that name; the room decides from its tables without their job lines, cues or rings, and a
-  table squeezed only by its job line, cue or ring shows its own short name alone.
+  **2026-12-09, watcher, on the owner's words:** a room is never mixed. The room's form is chosen
+  from its tables as they can be drawn at their busiest: a table needs its short name if its full
+  name would not fit beside the job line, cue or waiting ring it can show, so names do not change
+  during service. A joined party follows the room's form. Build calls, not the owner's or the
+  watcher's: a table with no short name, or one no narrower than the name it shows, keeps that
+  name; while a drag has shrunk the view, the room keeps its form until the map refits after the
+  release.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".
