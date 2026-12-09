@@ -375,9 +375,7 @@ export class TillApi extends FindBillApi {
       : undefined;
   }
 
-  /** Pay by reader. A placed order pays for the stored bill. A decline is an outcome. `owed`:
-   * the amount still owed the operator was shown, refused `bill.allocation_changed` unsent when the
-   * bill owes another, unless an earlier send of the same payment got no answer. */
+  /** Pay by reader. A placed order pays for the stored bill. A decline is an outcome. */
   pay(
     req: {
       expectedEdit: BillEditExpected | null;

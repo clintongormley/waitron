@@ -1902,6 +1902,35 @@ describe("TillApi", () => {
     });
   });
 
+  it("resends an unanswered reader payment for the same person and reader under its first submission, unread, though the bill now owes another amount", async () => {
+    let balance = { status: "placed", total: "10.00", outstanding: "10.00", payments: [] };
+    const fetchStub = vi.fn<typeof fetch>(async (_, init) =>
+      jsonResponse(init?.method === "GET" ? balance : { outcome: "timeout", balance }),
+    );
+    const api = new TillApi("", fetchStub);
+    const ana = { personId: "ana" };
+    api.namePersonFrom(() => ana, vi.fn());
+    const req: Parameters<TillApi["pay"]>[0] = {
+      id: "wo1",
+      lines: [],
+      expectedEdit: null,
+      dining: "eat_in",
+      readerId: "r2",
+      shownInvoice: null,
+    };
+    const submissions: string[] = [];
+    const onSubmission = (id: string) => submissions.push(id);
+
+    expect(await api.pay(req, { owed: "10.00", onSubmission })).toEqual({ outcome: "timeout" });
+    balance = { ...balance, outstanding: "4.00" };
+    expect(await api.pay(req, { owed: "10.00", onSubmission })).toEqual({ outcome: "timeout" });
+
+    expect(fetchStub.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "POST", "POST"]);
+    const [first, resent] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(submissions).toEqual([first.submissionId, first.submissionId]);
+  });
+
   it.each([
     [{ outcome: "pending" }, { outcome: "timeout" }],
     [{ outcome: "timeout" }, { outcome: "timeout" }],

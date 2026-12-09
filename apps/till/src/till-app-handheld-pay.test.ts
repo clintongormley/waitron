@@ -2883,7 +2883,7 @@ describe("a presented bill on a handheld", () => {
     expect(tenders(el)).toEqual([true, true, true]);
   });
 
-  it("a decline of a different submission leaves the presented Pay offering only Charge", async () => {
+  it("a decline of a different submission gives the presented Pay back every way to pay", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });
     await takeOnReader(el);
@@ -2895,7 +2895,55 @@ describe("a presented bill on a handheld", () => {
     await takeOnReader(el);
 
     expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual([true, true, true]);
+  });
+
+  it("after a reader timeout, a resend the box refuses as already in progress, then a declined new Charge, gives Pay back every way to pay", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    pay.mockRejectedValueOnce({ code: "reader.payment_in_progress", status: 409 });
+    await takeOnReader(el);
     expect(tenders(el)).toEqual([true, false, false]);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-2");
+      return { outcome: "declined" } as never;
+    });
+
+    await takeOnReader(el);
+
+    expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual([true, true, true]);
+  });
+
+  it("a Charge that failed to reach the box before any payment was sent leaves Pay offering every way to pay", async () => {
+    const pay = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { el } = await openPresented({ pay });
+
+    await takeOnReader(el);
+
+    expect(await sheetMessage(el)).toBe(t("sale.unconfirmed"));
+    expect(tenders(el)).toEqual([true, true, true]);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-2");
+      return { outcome: "declined" } as never;
+    });
+    await takeOnReader(el);
+    expect(tenders(el)).toEqual([true, true, true]);
+  });
+
+  it("after a reader timeout, a device that can no longer use the reader says so on Pay, not that it takes no payments", async () => {
+    const { el } = await openPresented({ pay: readerSend("timeout") });
+    await takeOnReader(el);
+    const app = el as unknown as { capabilities: readonly string[] };
+
+    app.capabilities = app.capabilities.filter((flag) => flag !== "integrated-card-payment");
+    await flush(el);
+
+    expect(tenders(el)).toEqual([false, false, false]);
+    const text = presented(el)!.shadowRoot!.textContent!;
+    expect(text).toContain(t("card_reader.not_set_up"));
+    expect(text).not.toContain(t("bill_pay.no_method"));
   });
 
   it("a card the reader did not answer for says so in the pay card's words", async () => {
@@ -9473,7 +9521,13 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   it.each([
     [
       "a send with no answer",
-      (pay: Mock) => pay.mockRejectedValueOnce(new TypeError("Failed to fetch")),
+      (pay: Mock) =>
+        pay.mockImplementationOnce(
+          async (_req, options?: { onSubmission?: (id: string) => void }) => {
+            options?.onSubmission?.("sub-1");
+            throw new TypeError("Failed to fetch");
+          },
+        ),
       () => t("sale.unconfirmed"),
     ],
     [
@@ -9574,7 +9628,13 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     const answers: ((error: unknown) => void)[] = [];
     const pay = vi
       .fn()
-      .mockImplementationOnce(() => new Promise((_resolve, reject) => answers.push(reject)))
+      .mockImplementationOnce(
+        (_req, options?: { onSubmission?: (id: string) => void }) =>
+          new Promise((_resolve, reject) => {
+            options?.onSubmission?.("sub-1");
+            answers.push(reject);
+          }),
+      )
       .mockRejectedValue(notHeld());
     const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
     const { el } = await mountApp(

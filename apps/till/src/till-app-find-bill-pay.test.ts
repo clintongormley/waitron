@@ -980,6 +980,52 @@ it("a reader timeout whose resend the reader then declines leaves S/101 reading 
   expect(windowOf(el)!.error).toBeUndefined();
 });
 
+it("after a reader timeout whose resend the box refuses as already in progress, a declined new Charge gives Pay every way back and S/101 reads as unconfirmed no longer", async () => {
+  const { el, posts } = await findBill([
+    () => readerAnswer("timeout"),
+    () => json({ error: { code: "reader.payment_in_progress" } }, 409),
+    () => readerAnswer("declined"),
+  ]);
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(posts).toHaveLength(2));
+  await flush(el);
+  expect(offered(shown)).toEqual([true, false, false]);
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("declined"));
+  expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
+  expect(posts[2]!.body!.submissionId).not.toBe(posts[0]!.body!.submissionId);
+  await flush(el);
+  expect(offered(shown)).toEqual([true, true, true]);
+  emit(shown, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  await reopen(el);
+  await flush(el);
+  expect(windowOf(el)!.error).toBeUndefined();
+});
+
+it("a Charge that failed to reach the box before any payment was sent leaves Pay offering every way and the window saying nothing of an unconfirmed sale", async () => {
+  const { el, posts } = await findBill([]);
+  const shown = await openPay(el);
+  const failing = vi.spyOn(TillApi.prototype, "getBillBalance");
+  failing.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+  await flush(el);
+  failing.mockRestore();
+  expect(posts).toHaveLength(0);
+  expect(offered(shown)).toEqual([true, true, true]);
+  expect(windowOf(el)!.error).toBeUndefined();
+});
+
 it("a reader payment the box takes for less than the bill owes offers its payment slip in the window when a slip printer is free", async () => {
   const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
   const { el } = await findBill(

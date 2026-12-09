@@ -114,6 +114,17 @@ describe("answerReader", () => {
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith("sale.unconfirmed");
   });
 
+  it("a send that failed before any submission went out marks nothing", async () => {
+    const host = hostOf({ sendEnded: vi.fn(() => true) });
+
+    const ended = await answerReader(host, "wo-1", false, async () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    expect(ended).toBeNull();
+    expect(host.cardOutcome).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["bill.allocation_changed", { code: "bill.allocation_changed" }, { end: "reread" }],
     ["invoice.choice_changed", { code: "invoice.choice_changed" }, { end: "reread" }],
@@ -163,19 +174,20 @@ describe("answerReader", () => {
 });
 
 describe("noteCardOutcome", () => {
-  it("an answer clears a bill's unknown mark only for the submission that got none", () => {
+  it("an answer to any submission clears a bill's unknown mark that carries a submission id", () => {
     const marks = new Map<string, string | undefined>([["wo-2", undefined]]);
     noteCardOutcome(marks, "wo-1", "sub-1", true);
+    noteCardOutcome(marks, "wo-3", "sub-3", true);
 
-    noteCardOutcome(marks, "wo-1", "sub-2", false);
-    noteCardOutcome(marks, "wo-1", undefined, false);
-    noteCardOutcome(marks, "wo-2", undefined, false);
+    noteCardOutcome(marks, "wo-2", "sub-2", false);
     expect([...marks]).toEqual([
       ["wo-2", undefined],
       ["wo-1", "sub-1"],
+      ["wo-3", "sub-3"],
     ]);
 
-    noteCardOutcome(marks, "wo-1", "sub-1", false);
+    noteCardOutcome(marks, "wo-1", "sub-2", false);
+    noteCardOutcome(marks, "wo-3", undefined, false);
     expect([...marks]).toEqual([["wo-2", undefined]]);
   });
 });

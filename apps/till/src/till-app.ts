@@ -2220,9 +2220,9 @@ export class TillApp extends LitElement {
     shownInvoice: ShownInvoice;
   };
   readonly #unansweredWholePayments = new Map<string, WholePayment>();
-  /** Bills where a card send ended with its outcome unknown: on the presented sheet, no answer or
-   * a reader that did not answer, under the submission id sent, until a send under that id is
-   * answered; on the bill path, a send left unanswered or answered `not_checked`, for the page. */
+  /** Bills where a card send ended with its outcome unknown: from Pay, under the submission id
+   * sent, until one of Pay's sends is answered (`noteCardOutcome`); from the bill-payment window,
+   * with no id. Only a mark with an id leaves Pay just the reader. */
   readonly #unknownCardOutcome = new Map<string, string | undefined>();
   /** Orders with a counter sale send (pay, collect, the reader on the counter or the presented
    * sheet) that got no answer, and since then neither an answer to a send for the order nor a
@@ -6868,8 +6868,8 @@ export class TillApp extends LitElement {
     if (view === undefined) return nothing;
     const reason = this.#equipmentFlow.payReaderReason();
     const canPayInParts = view.canPayInParts;
-    // A card that may have been charged leaves only the reader, which resends that same payment.
-    const readerOnly = this.#unknownCardOutcome.has(open.billId);
+    // A card that may have been charged leaves only the reader.
+    const readerOnly = this.#unknownCardOutcome.get(open.billId) !== undefined;
     const capabilities = readerOnly
       ? this.capabilities.filter((flag) => flag !== "hand-keyed-card-payment")
       : this.capabilities;
@@ -6884,6 +6884,7 @@ export class TillApp extends LitElement {
       .tableName=${view.tableName}
       .billName=${view.billName}
       .takesCash=${!readerOnly && this.#takesCash()}
+      .readerOnly=${readerOnly}
       .capabilities=${capabilities}
       .equipment=${this.deviceEquipment}
       .notice=${this.nfcNotice}
