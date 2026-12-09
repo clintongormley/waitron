@@ -1449,7 +1449,7 @@ async function paidInPhoneFont(el: TillSettlementDocumentDialog) {
     shadow,
     slip,
     /** What a tap just inside the bottom of the slip's tap lands on, as the screen sees it. */
-    tappedAtFoot: () => {
+    pressAtTapBottom: () => {
       const tap = slip.getBoundingClientRect();
       return shadow.elementFromPoint((tap.left + tap.right) / 2, tap.bottom - 1);
     },
@@ -1510,7 +1510,7 @@ async function mountItemsPaidSideways(
       },
     },
   );
-  const { shadow, slip, tappedAtFoot } = await paidInPhoneFont(el);
+  const { shadow, slip, pressAtTapBottom } = await paidInPhoneFont(el);
   const row = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!;
   return {
     el,
@@ -1522,7 +1522,7 @@ async function mountItemsPaidSideways(
       .querySelector("wt-full-screen-panel")!
       .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.scrollTop,
     font: getComputedStyle(row.shadowRoot!.querySelector("#dish-label")!).fontFamily,
-    tappedAtFoot,
+    pressAtTapBottom,
   };
 }
 
@@ -1534,18 +1534,15 @@ it.each([
 ] as const)(
   "on a phone on its side in %s, Items Paid keeps the %s slip a 44 px tap under the receipt line and the first still-owed row whole above the foot",
   async (locale, state) => {
-    const { slip, row, receipt, foot, scrolled, font, tappedAtFoot } = await mountItemsPaidSideways(
-      locale,
-      state,
-      {
+    const { slip, row, receipt, foot, scrolled, font, pressAtTapBottom } =
+      await mountItemsPaidSideways(locale, state, {
         originalReceiptPrint: {
           status: "done",
           jobId: "job-1",
           printerName: "Bar printer",
           canRetry: false,
         },
-      },
-    );
+      });
     const tap = slip.getBoundingClientRect();
     const rowText = ["#dish-quantity", "#dish-label", "#dish-amount"].map((part) =>
       textBox(row.shadowRoot!.querySelector(part)!),
@@ -1557,7 +1554,7 @@ it.each([
       wholeAboveFoot: row.getBoundingClientRect().bottom <= foot.top,
       tap: tap.height,
       underReceipt: tap.top >= textBox(receipt).bottom,
-      tapReachesSlip: tappedAtFoot() === slip,
+      tapReachesSlip: pressAtTapBottom() === slip,
     }).toEqual({
       font: PHONE_FONT,
       scrolled: 0,
@@ -1579,7 +1576,7 @@ it.each([
   "on a phone on its side in %s, Items Paid's %s slip tap covers none of the screen's other controls when the receipt line is its own red link",
   async (locale, state) => {
     const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
-    const { el, slip, tappedAtFoot } = await mountItemsPaidSideways(locale, state, {
+    const { el, slip, pressAtTapBottom } = await mountItemsPaidSideways(locale, state, {
       canPrintReceipt: true,
       originalReceiptAvailable: true,
       receiptEquipment: roleOf("receipt", bar, [bar]),
@@ -1590,7 +1587,7 @@ it.each([
         el.shadowRoot!.querySelector("[data-delivery-failed] [data-paid-delivery]") !== null,
       overlapping: controlsUnderSlip(el, slip),
       tap: slip.getBoundingClientRect().height,
-      tapReachesSlip: tappedAtFoot() === slip,
+      tapReachesSlip: pressAtTapBottom() === slip,
     }).toEqual({ receiptLink: true, overlapping: [], tap: 44, tapReachesSlip: true });
   },
 );
@@ -1647,14 +1644,14 @@ it.each([
         inlineSize: "420px",
       });
     }
-    const { slip, tappedAtFoot } = await paidInPhoneFont(el);
+    const { slip, pressAtTapBottom } = await paidInPhoneFont(el);
     expect({
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
       change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
       handOver: el.shadowRoot!.querySelector("[data-paid-hand-over] wt-button") !== null,
       overlapping: controlsUnderSlip(el, slip),
       fullTap: slip.getBoundingClientRect().height >= 44,
-      tapReachesSlip: tappedAtFoot() === slip,
+      tapReachesSlip: pressAtTapBottom() === slip,
     }).toEqual({
       docked: where === "docked",
       change: true,

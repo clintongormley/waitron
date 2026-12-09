@@ -587,7 +587,7 @@ describe("till-paid-screen", () => {
     expect(deepActive()).toBe(root(el).querySelector("[data-payment-slip-queued]"));
   });
 
-  it("leaves focus where it is when the slip prints while focus is elsewhere", async () => {
+  it("leaves focus where it is when the slip is sent while focus is elsewhere", async () => {
     const slip: PaymentSlipAction = { print: () => {} };
     const el = await mount({ slip });
     const back = topBar(el).shadowRoot!.querySelector<WtButton>("wt-button")!;
