@@ -366,7 +366,7 @@ registered as `venue-service:week`, and the others register theirs when they exi
   update only on its next request; a page that first hears from the box after the update takes the
   new build as its own and never shows the bar; a till with nobody signed in reloads even while
   someone is typing a PIN (typed digits are not a draft); a signed-in till with nothing open shows
-  the bar rather than signing its operator out; once the till shows the bar it reloads only when
+  the bar rather than reloading by itself; once the till shows the bar it reloads only when
   Reload is pressed (a press waiting for a request still out is the operator's reload); an idle
   till whose bill payment or refund kept its send for a resend that must reuse its id shows the bar
   rather than reloading. Every response from the main listener after

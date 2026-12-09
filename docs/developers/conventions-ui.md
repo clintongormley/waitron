@@ -845,7 +845,9 @@ the server checks each at the route, never trusting the till's copy:
   the person's admission again; that switch, and a manager moving the device onto another profile
   (Devices → edit), end the sessions the new profile does not admit. Reassignment into or out
   of a kitchen display profile ends every session on the device (`endSessionsNotAdmitted`,
-  `apps/server/src/device.ts`).
+  `apps/server/src/device.ts`). A reloaded till asks `GET /api/session`, which checks admission
+  again (`canUseDeviceProfile`) and refuses a person the profile no longer admits as
+  `session.required`; changing a profile's **Who can sign in** ends no session by itself.
 
 ## A successful write followed by a failed refresh is a load failure, not a failed save
 
@@ -1044,7 +1046,7 @@ makes the dashboard send its session read (`/management-api/session/me`); after 
 none; a till on its lock screen with nobody signed
 in loaded again 3711 ms after the swap began, first brought by `/api/node`; a signed-in till showed
 the bar instead, had not reloaded 15 s later, and after Reload came back on the lock screen,
-signed out. The limits kept on purpose are in `docs/backlog/dashboard.md` → "Decisions and
+signed out (before A1982). The limits kept on purpose are in `docs/backlog/dashboard.md` → "Decisions and
 deliberate limits".
 
 ## The dashboard and the till match the browser's `Accept-Language`

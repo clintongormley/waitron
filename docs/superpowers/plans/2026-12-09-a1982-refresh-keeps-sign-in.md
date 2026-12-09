@@ -1,7 +1,6 @@
 # A1982: a refresh keeps the person signed in — plan
 
-Status: draft for review, 2026-12-09, lane A. Backlog:
-[A1982](../../backlog/till.md#a1982-a-refresh-keeps-the-person-signed-in).
+Status: built, 2026-12-09, lane A. The owner's request is quoted under "The outcome".
 
 ## The outcome
 
