@@ -1827,6 +1827,7 @@ describe("till-app: comping a stored counter order", () => {
       expect(getCancellation).not.toHaveBeenCalled();
       expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
       expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-extra-cancel-sheet")).toBeNull();
       expect(sheet(el)).toBeNull();
     },
   );
