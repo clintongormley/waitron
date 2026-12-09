@@ -399,6 +399,8 @@ describe("closeBillDeferredTx, new work", () => {
     const original = flat(decodeTicket(after!.payload));
     expect(original).not.toContain(labels.paymentMethodHeading);
     expect(original).not.toContain(transfer);
+    expect(original).toContain(flat(labels.deferredPayment));
+    expect(original).not.toContain(flat(labels.owed));
     expect(original).not.toContain(grouped);
     const ticket = await inTx(t.venue, (tx) =>
       readSettledTicket(t.venue.backend, tx, t.venue.cfg, party.tabId),

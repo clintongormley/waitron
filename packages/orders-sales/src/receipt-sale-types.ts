@@ -81,8 +81,7 @@ export interface TillSaleResult extends ReceiptPresentation, ReceiptIssuerFacts 
   owed?: string;
   /** The newest version (`latestVersionIdSql`) of the invoice the sale now stands for, when that is
    * not the sale itself: of the full invoice it was made into or moved to, else of its own full
-   * invoice once corrected or replaced; the document that asks for a deferred payment's transfer.
-   * Absent while there is none. */
+   * invoice once restated or replaced. Absent while there is none. */
   newestVersion?: { saleId: string; number: string };
   /** Discounts on the whole bill, printed after the goods; absent when there are none. */
   billAdjustments?: ReceiptAdjustment[];
