@@ -1591,7 +1591,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(printPaymentSlip).not.toHaveBeenCalled();
     await press(el, "[data-print-payment-slip]");
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "cash-part");
-    expect(inDialog(el, "[data-paid-slip-sent]")).not.toBeNull();
+    expect(paidScreen(el)?.shadowRoot?.querySelector("[data-payment-slip-queued]")).not.toBeNull();
     await press(el, "[data-pay-next]");
     await choosePayWay(el, "contribution");
     await type(el, "amount", "20");

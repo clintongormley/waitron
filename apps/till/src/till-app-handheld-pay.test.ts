@@ -4868,7 +4868,9 @@ describe("till-app: the next guest on a handheld", () => {
 
       await press(el, "[data-print-payment-slip]");
       await vi.waitFor(() =>
-        expect(text(inDialog(el, "[data-paid-slip-sent]"))).toBe(t("payment_slip.queued")),
+        expect(text(paidScreen(el)?.shadowRoot?.querySelector("[data-payment-slip-queued]"))).toBe(
+          t("payment_slip.queued"),
+        ),
       );
       expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
       expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "share-1");

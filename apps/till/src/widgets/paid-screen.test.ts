@@ -107,7 +107,7 @@ const footer = (el: TillPaidScreen) =>
 
 /** Where the slip sits: in the result under its receipt line, outside its status, never the foot. */
 function slipPlacement(el: TillPaidScreen) {
-  const slip = root(el).querySelector<HTMLElement>(".slip, .slip-sent")!;
+  const slip = root(el).querySelector<HTMLElement>(".slip, [data-payment-slip-queued]")!;
   const shown = (slip.querySelector("wt-button") ?? slip).getBoundingClientRect();
   const result = root(el).querySelector<HTMLElement>(".result")!;
   const receipt = root(el).querySelector<HTMLSlotElement>('slot[name="receipt"]')!;
@@ -408,7 +408,9 @@ describe("till-paid-screen", () => {
         slip: { print: () => {}, state },
       });
       await inPhoneFont(el);
-      const slip = root(el).querySelector<HTMLElement>(".slip wt-button, .slip-sent")!;
+      const slip = root(el).querySelector<HTMLElement>(
+        ".slip wt-button, [data-payment-slip-queued]",
+      )!;
       const receipt = [...root(el).querySelectorAll("wt-amount-block [slot='breakdown'] div")].at(
         -1,
       )!;
@@ -542,10 +544,12 @@ describe("till-paid-screen", () => {
     el.slip = { ...slip, state: "queued" };
     await el.updateComplete;
     expect(slipButton(el)).toBeNull();
-    expect(root(el).querySelector("[data-paid-slip-sent] button")).toBeNull();
-    expect(text(root(el).querySelector("[data-paid-slip-sent]"))).toBe("Slip sent to the printer");
+    expect(root(el).querySelector("[data-payment-slip-queued] button")).toBeNull();
+    expect(text(root(el).querySelector("[data-payment-slip-queued]"))).toBe(
+      "Slip sent to the printer",
+    );
     expect(slipPlacement(el)).toEqual(PLACED);
-    expect(getComputedStyle(root(el).querySelector("[data-paid-slip-sent]")!).color).toBe(
+    expect(getComputedStyle(root(el).querySelector("[data-payment-slip-queued]")!).color).toBe(
       tokenColour(root(el), "--wt-color-text-muted"),
     );
   });
@@ -580,7 +584,7 @@ describe("till-paid-screen", () => {
     expect(onSlip()).toBe(true);
 
     await show("queued");
-    expect(deepActive()).toBe(root(el).querySelector("[data-paid-slip-sent]"));
+    expect(deepActive()).toBe(root(el).querySelector("[data-payment-slip-queued]"));
   });
 
   it("leaves focus where it is when the slip prints while focus is elsewhere", async () => {
@@ -660,7 +664,7 @@ describe("till-paid-screen", () => {
   it("offers no slip when the host gives none", async () => {
     const el = await mount();
     expect(slipButton(el)).toBeNull();
-    expect(root(el).querySelector(".slip, .slip-sent")).toBeNull();
+    expect(root(el).querySelector(".slip, [data-payment-slip-queued]")).toBeNull();
     expect(root(el).querySelector('wt-foot-button-bar > [slot="link"]')).toBeNull();
   });
 

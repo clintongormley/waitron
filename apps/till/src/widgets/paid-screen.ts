@@ -17,22 +17,13 @@ import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/succes
 import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
-import { focusAfterSlip, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
+import { paymentSlipSent, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 
-/** Once queued the slip is plain text, so it cannot print twice. While it sends, `loading` ignores
- * presses yet keeps the link focusable, where native disabled would drop focus to the page. */
+/** While it sends, `loading` ignores presses yet keeps the link focusable, where native disabled
+ * would drop focus to the page. */
 function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
-  if (action.state === "queued")
-    return html`<p
-      class="slip-sent payment-slip-sent"
-      role="status"
-      tabindex="-1"
-      data-paid-slip-sent
-      ${focusAfterSlip()}
-    >
-      ${t("payment_slip.queued")}
-    </p>`;
+  if (action.state === "queued") return paymentSlipSent();
   return html`<div class="slip">
     <wt-button
       data-print-payment-slip
@@ -151,7 +142,7 @@ export class TillPaidScreen extends LitElement {
         margin-block-start: calc(var(--wt-space-1) / 2);
       }
 
-      .slip-sent {
+      .result > .payment-slip-sent {
         margin: calc(var(--wt-space-1) / 2) 0 0;
         text-align: center;
         display: grid;
@@ -180,7 +171,7 @@ export class TillPaidScreen extends LitElement {
 
         /* The tap stays 44 px and wholly under the receipt line, with its text at the top of it. */
         .slip,
-        .slip-sent {
+        .result > .payment-slip-sent {
           --slip-tap-below: calc(var(--wt-space-5) - var(--wt-space-1));
         }
 
@@ -188,14 +179,14 @@ export class TillPaidScreen extends LitElement {
           --wt-action-padding: 0 0 var(--slip-tap-below);
         }
 
-        .slip-sent {
+        .result > .payment-slip-sent {
           padding-block-end: var(--slip-tap-below);
         }
 
         /* On Items Paid and Counter Paid the tap hangs over the top of what follows in the
            result's column instead of pushing it down; the sticky result paints above it, so a
            press there reaches the slip. */
-        :host([data-items-paid]) :is(.slip, .slip-sent) {
+        :host([data-items-paid]) :is(.slip, .result > .payment-slip-sent) {
           margin-block-end: calc(-1 * var(--slip-tap-below));
         }
 

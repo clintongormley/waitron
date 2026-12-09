@@ -1443,7 +1443,7 @@ async function paidInPhoneFont(el: TillSettlementDocumentDialog) {
   await measured();
   const shadow = screen.shadowRoot!;
   const slip = shadow.querySelector<HTMLElement>(
-    "[data-print-payment-slip], [data-paid-slip-sent]",
+    "[data-print-payment-slip], [data-payment-slip-queued]",
   )!;
   return {
     shadow,

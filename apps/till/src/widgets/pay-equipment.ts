@@ -588,7 +588,7 @@ export interface PaymentSlipAction {
 
 /** For what takes the slip button's place, called in the render that removes the button: it focuses
  * that element if the button had focus, which its removal dropped to the page. */
-export function focusAfterSlip(): DirectiveResult {
+function focusAfterSlip(): DirectiveResult {
   let active: Element | null = document.activeElement;
   let held = false;
   for (; active !== null; active = active.shadowRoot?.activeElement ?? null)
@@ -602,20 +602,24 @@ export function focusAfterSlip(): DirectiveResult {
   });
 }
 
-/** Once queued the slip is plain text, so it cannot print twice. While it sends, `loading` ignores
- * presses yet keeps the button focusable, where native disabled would drop focus to the page. */
+/** What takes the slip button's place once the slip is queued: plain text, so it cannot print twice. */
+export function paymentSlipSent() {
+  return html`<p
+    class="payment-slip-sent"
+    role="status"
+    tabindex="-1"
+    data-payment-slip-queued
+    ${focusAfterSlip()}
+  >
+    ${t("payment_slip.queued")}
+  </p>`;
+}
+
+/** While it sends, `loading` ignores presses yet keeps the button focusable, where native disabled
+ * would drop focus to the page. */
 export function paymentSlipButton(action: PaymentSlipAction | undefined) {
   if (action === undefined) return nothing;
-  if (action.state === "queued")
-    return html`<p
-      class="payment-slip-sent"
-      role="status"
-      tabindex="-1"
-      data-payment-slip-queued
-      ${focusAfterSlip()}
-    >
-      ${t("payment_slip.queued")}
-    </p>`;
+  if (action.state === "queued") return paymentSlipSent();
   return html`<wt-button
       data-print-payment-slip
       variant="secondary"
