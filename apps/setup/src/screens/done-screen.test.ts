@@ -1923,7 +1923,7 @@ describe("the joining page", () => {
   const SPARE = "https://box-41aa.waitron.local";
   const SWITCH_PAGE = "https://box-41aa.waitron.local/handover/emergency";
   const LOST_EN =
-    "This page can no longer reach this box. This can happen when the box restarts with a security certificate this browser hasn’t accepted. The Servers page on the main box lists the venue’s boxes.";
+    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The Servers page on the main box shows this box’s status if it is listed.";
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
       status,
@@ -2449,7 +2449,7 @@ describe("the joining page", () => {
     const { el } = await mountJoining([unreachable], { serversUrl: SERVERS, lostAfterMs: 0 });
     await vi.waitFor(() =>
       expect(statusText(el)).toBe(
-        "Esta página ya no puede comunicarse con este servidor. Puede ocurrir si el servidor se reinicia con un certificado de seguridad que este navegador aún no ha aceptado. La página Servidores del servidor principal muestra los servidores del local.",
+        "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del restaurante, que este navegador no ha aceptado. La página Servidores del servidor principal muestra el estado de este servidor si figura en la lista.",
       ),
     );
   });

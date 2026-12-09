@@ -100,9 +100,9 @@ export const finishEn = {
   "done.joining.ended_status": `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
   "done.joining.ended_help": "Open the Servers page on the main box.",
   "done.joining.lost_before":
-    "This page can no longer reach this box. This can happen when the box restarts with a security certificate this browser hasn’t accepted. The",
+    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The",
   "done.joining.lost_link": "Servers page",
-  "done.joining.lost_after": "on the main box lists the venue’s boxes.",
+  "done.joining.lost_after": "on the main box shows this box’s status if it is listed.",
   "done.task.done": "Done",
   "done.task.in_progress": "In progress",
   "done.task.ended": "Ended",
@@ -224,9 +224,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
   "done.joining.ended_help": "Abre la página Servidores del servidor principal.",
   "done.joining.lost_before":
-    "Esta página ya no puede comunicarse con este servidor. Puede ocurrir si el servidor se reinicia con un certificado de seguridad que este navegador aún no ha aceptado. La",
+    "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del restaurante, que este navegador no ha aceptado. La",
   "done.joining.lost_link": "página Servidores",
-  "done.joining.lost_after": "del servidor principal muestra los servidores del local.",
+  "done.joining.lost_after":
+    "del servidor principal muestra el estado de este servidor si figura en la lista.",
   "done.task.done": "Hecho",
   "done.task.in_progress": "En curso",
   "done.task.ended": "Terminado",
@@ -351,9 +352,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
   "done.joining.ended_help": "Obre la pàgina Servidors del servidor principal.",
   "done.joining.lost_before":
-    "Aquesta pàgina ja no pot connectar-se al servidor. Pot passar si el servidor es reinicia amb un certificat de seguretat que aquest navegador encara no ha acceptat. La",
+    "Aquesta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per incorporar-se, perquè aleshores fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. La",
   "done.joining.lost_link": "pàgina Servidors",
-  "done.joining.lost_after": "del servidor principal mostra els servidors del local.",
+  "done.joining.lost_after":
+    "del servidor principal mostra l’estat d’aquest servidor si figura a la llista.",
   "done.task.done": "Fet",
   "done.task.in_progress": "En curs",
   "done.task.ended": "Acabat",
@@ -431,8 +433,9 @@ export const finishValencia = {
     "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
   "done.joining.ended_help": "Obri la pàgina Servidors del servidor principal.",
   "done.joining.lost_before":
-    "Esta pàgina ja no pot connectar-se al servidor. Pot passar si el servidor es reinicia amb un certificat de seguretat que este navegador encara no ha acceptat. La",
-  "done.joining.lost_after": "del servidor principal mostra els servidors del local.",
+    "Esta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per a incorporar-se, perquè llavors fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. La",
+  "done.joining.lost_after":
+    "del servidor principal mostra l’estat d’este servidor si figura a la llista.",
   "done.task.label": "Imprimix el codi QR d’este servidor",
   "done.task.label_why":
     "Imprimix el codi QR i apega’l al servidor. Si falla el servidor principal, pots escanejar el codi amb una caixa o un mòbil de la xarxa del local perquè este servidor de reserva prenga el relleu.",

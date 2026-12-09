@@ -130,7 +130,8 @@ describe("setup's Recovery pack step", () => {
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=print]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=print-failed]")).not.toBeNull());
-    expect(text(el, "[data-test=print-failed]")).toBe("El navegador ha bloqueado la impresión.");
+    expect(text(el, "[data-test=print-failed]")).toBe(finishEs["done.pack.print_failed"]);
+    expect(finishEs["done.pack.print_failed"]).not.toBe("Your browser blocked printing.");
   });
 
   it("Copy puts the key on the clipboard exactly as printed", async () => {

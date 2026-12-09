@@ -239,11 +239,11 @@ export const venueEn = {
   "cert.refusal.setup_stopped":
     "Setup stopped after the invoice series were made. No invoice was issued.",
   "cert.refusal.old_encryption":
-    "The box does not support the encryption used in this certificate file.",
+    "The box could not open this certificate file, which uses old encryption.",
   "cert.refusal.no_private_key": "This certificate file has no usable private key.",
   "cert.refusal.expired": "This certificate has expired.",
   "cert.refusal.invalid_tax_id": "This certificate contains an invalid tax ID.",
-  "cert.refusal.not_yet_valid": "This certificate is not valid yet.",
+  "cert.refusal.not_yet_valid": "According to the box’s clock, this certificate is not valid yet.",
   "cert.refusal.other_taxpayer":
     "This certificate is for tax ID {certificateTaxId}, but the venue's tax ID is {taxId}.",
   "cert.guide": "Certificate help",
@@ -524,12 +524,13 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.hint.certificate_tax_id": "Este NIF procede de tu certificado.",
   "cert.refusal.setup_stopped":
     "La configuración se detuvo después de crear las series de facturas. No se emitió ninguna factura.",
-  "cert.refusal.old_encryption": "El servidor no admite el cifrado de este archivo de certificado.",
+  "cert.refusal.old_encryption":
+    "El servidor no pudo abrir el archivo del certificado, que usa un cifrado antiguo.",
   "cert.refusal.no_private_key":
     "Este archivo de certificado no contiene una clave privada utilizable.",
   "cert.refusal.expired": "Este certificado ha caducado.",
   "cert.refusal.invalid_tax_id": "Este certificado contiene un NIF no válido.",
-  "cert.refusal.not_yet_valid": "Este certificado aún no es válido.",
+  "cert.refusal.not_yet_valid": "Según el reloj del servidor, este certificado aún no es válido.",
   "cert.refusal.other_taxpayer":
     "Este certificado corresponde al NIF {certificateTaxId}, pero el NIF del local es {taxId}.",
   "cert.guide": "Ayuda con el certificado",
@@ -811,12 +812,13 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.hint.certificate_tax_id": "El NIF prové del certificat.",
   "cert.refusal.setup_stopped":
     "La configuració s’ha aturat després de crear les sèries de facturació. No s’ha emès cap factura.",
-  "cert.refusal.old_encryption": "El servidor no admet el xifratge d’aquest fitxer de certificat.",
-  "cert.refusal.no_private_key":
-    "Aquest fitxer de certificat no conté cap clau privada que es pugui fer servir.",
+  "cert.refusal.old_encryption":
+    "El servidor no ha pogut obrir el fitxer del certificat, que fa servir un xifratge antic.",
+  "cert.refusal.no_private_key": "El fitxer del certificat no conté cap clau privada utilitzable.",
   "cert.refusal.expired": "El certificat ha caducat.",
   "cert.refusal.invalid_tax_id": "El certificat conté un NIF que no és vàlid.",
-  "cert.refusal.not_yet_valid": "El certificat encara no és vàlid.",
+  "cert.refusal.not_yet_valid":
+    "Segons el rellotge del servidor, el certificat encara no és vàlid.",
   "cert.refusal.other_taxpayer":
     "El certificat correspon al NIF {certificateTaxId}, però el NIF del local és {taxId}.",
   "cert.guide": "Ajuda amb el certificat",
