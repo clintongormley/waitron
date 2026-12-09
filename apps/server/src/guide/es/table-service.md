@@ -1852,8 +1852,7 @@ responsable activa **Permite dejar una cuenta pendiente de pago** en ese perfil,
 dispositivo** del panel.
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
-factura como referencia, e imprimen tu cuenta bancaria. Si la cuenta ya tenía un pago, muestran
-lo que aún se debe como **Pendiente**. Sin cuenta bancaria en **Ajustes del local → Negocio**
+factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local → Negocio**
 ([cómo indicarla](table-service.md#business-details)), no piden transferencia y dicen
 **Pago aplazado**.
 Si el cliente pide después una factura completa, pasa el ticket a factura completa desde **Buscar

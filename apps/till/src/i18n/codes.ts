@@ -359,8 +359,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
   },
   "deferred_close.ineligible": {
-    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
-    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
+    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
+    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
   },
   "deferred_close.conflict": {
     en: "This bill's total or invoice changed since you opened this window.",

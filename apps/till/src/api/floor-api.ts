@@ -179,8 +179,7 @@ export interface PartyBill {
   hasPayments: boolean;
   /** A booking's payment waits at one of the party's tables. */
   bookingPaymentWaiting?: true;
-  /** The bill holds money: a pending payment, or received money not all given back. A close as a
-   * deferred payment refuses such a bill. */
+  /** The bill holds money: a pending payment, or received money not all given back. */
   holdsMoney?: true;
   receiptAvailable: boolean;
   /** The language the bill's sale was filed in, else the one staff chose for it; absent when
