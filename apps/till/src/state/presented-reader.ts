@@ -37,8 +37,10 @@ export interface PresentedReaderHost {
   setCaptureWarning(warning: NonNullable<PayOutcome["captureWarning"]> | null): void;
 }
 
-/** Marks `billId`'s card outcome unknown under `submissionId`; an answer clears the mark only when
- * it is for that same submission. */
+/** Marks `billId`'s card outcome unknown under `submissionId`. Pay sends a new submission only after
+ * the box shows no payment pending on the bill and still owing what Pay showed (`TillApi.pay`'s
+ * `owed`), so an answer to any of Pay's sends clears a mark that carries a submission id; a mark
+ * without one, from the bill-payment window, is left as it is. */
 export function noteCardOutcome(
   marks: Map<string, string | undefined>,
   billId: string,
@@ -46,7 +48,7 @@ export function noteCardOutcome(
   unknown: boolean,
 ): void {
   if (unknown) marks.set(billId, submissionId);
-  else if (submissionId !== undefined && marks.get(billId) === submissionId) marks.delete(billId);
+  else if (marks.get(billId) !== undefined) marks.delete(billId);
 }
 
 /** Pay's reader card for `billId`, sent by `send` and answered on Pay, for the table's bill and a
@@ -68,7 +70,8 @@ export async function answerReader(
       },
       (error: unknown) => {
         unknown = host.sendEnded(billId, error);
-        if (isNetworkFailure(error)) host.cardOutcome(billId, submissionId, true);
+        if (isNetworkFailure(error) && submissionId !== undefined)
+          host.cardOutcome(billId, submissionId, true);
         throw error;
       },
     );

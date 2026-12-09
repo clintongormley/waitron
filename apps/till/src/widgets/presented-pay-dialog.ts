@@ -156,6 +156,8 @@ export class TillPresentedPayDialog extends LitElement {
   @property() tableName = "";
   @property() billName = "";
   @property({ type: Boolean }) takesCash = false;
+  /** Pay offers only the reader, a card on this bill having an unknown outcome. */
+  @property({ type: Boolean }) readerOnly = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
     return this.capabilities.includes("hand-keyed-card-payment");
@@ -575,6 +577,9 @@ export class TillPresentedPayDialog extends LitElement {
   #pay(): TemplateResult {
     const amount = this.#money(this.amount);
     const offered = this.takesReaderCard || this.takesCash || this.takesManualCard;
+    const noMethod = offered
+      ? null
+      : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
     return quietPay({
       crowded: this.#payFit.crowded,
       title: t("action.pay"),
@@ -601,7 +606,7 @@ export class TillPresentedPayDialog extends LitElement {
           }
           ${this.#deferred()}
         </div>
-        ${offered ? nothing : html`<p data-pay-no-method>${t("bill_pay.no_method")}</p>`}`,
+        ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: html`<wt-form-actions .error=${this.#bottomMessage()}
           >${recoveryLink(this.shownRefusal)}</wt-form-actions
         >
