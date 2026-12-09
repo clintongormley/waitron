@@ -1270,7 +1270,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(error()).toBe("");
   });
 
-  it("says the bill is short in the guest's language", async () => {
+  it("says an amount below the bill is less than it, in the guest's language", async () => {
     const { el } = await custom();
     await pick(el, "es-ES");
     await press(el, "[data-guest-custom]");
