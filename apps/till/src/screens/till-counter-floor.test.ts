@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
@@ -154,6 +154,7 @@ it.each([
     const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
       zoneId: "zone-counter",
       ordersUnreachable: true,
+      ordersUnread: true,
     });
 
     const visible = [...shapes(el)].filter((shape) => shape.checkVisibility());
@@ -164,12 +165,30 @@ it.each([
   },
 );
 
-it("draws no list shapes while the lists load from a box that answers", async () => {
-  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
-    zoneId: "zone-counter",
-  });
+it("draws first-read shapes after 300 ms while a reachable box loads the Counter lists", async () => {
+  await pageAt(390, 844);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      ordersUnread: true,
+    });
 
-  expect(shapes(el)).toHaveLength(0);
+    vi.advanceTimersByTime(299);
+    await el.updateComplete;
+    expect(shapes(el)).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    await el.updateComplete;
+    expect([...shapes(el)].filter((shape) => shape.checkVisibility())).toHaveLength(4);
+    vi.advanceTimersByTime(4_700);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-stage="waiting"]')).not.toBeNull();
+    el.ordersUnread = false;
+    await el.updateComplete;
+    expect(shapes(el)).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("draws the loaded orders, and no list shapes, while no box answers after they loaded", async () => {

@@ -1,8 +1,9 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import { firstReadNoticeBaseStyles, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -11,6 +12,7 @@ import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
+import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import { orderColumnWidth } from "./order-column-styles.js";
@@ -53,6 +55,9 @@ export class TillCounterFloor extends LitElement {
         display: flex;
         flex-direction: column;
         block-size: 100%;
+      }
+      :is(till-counter-waiting, till-held-orders)[inert] {
+        opacity: 0.55;
       }
       .list {
         display: flex;
@@ -128,9 +133,9 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) waiting: CounterWaitingOrder[] = [];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) parked: HeldOrderSummary[] = [];
-  /** The lists have not loaded because no box answers. */
   @property({ type: Boolean }) ordersUnreachable = false;
   @property({ type: Boolean }) ordersUnread = false;
+  @property({ type: Boolean }) ordersReadFailed = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property({ type: Boolean }) canEditKitchenNote = false;
@@ -138,6 +143,8 @@ export class TillCounterFloor extends LitElement {
 
   readonly #clock = new TickingClock(this, 15_000);
   #watch?: { stop(): void };
+  #stopFirstRead?: () => void;
+  @state() private firstRead: FirstReadView = "quiet";
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -147,7 +154,21 @@ export class TillCounterFloor extends LitElement {
   override disconnectedCallback(): void {
     this.#watch?.stop();
     this.#watch = undefined;
+    this.#clearFirstRead();
     super.disconnectedCallback();
+  }
+
+  #clearFirstRead(): void {
+    this.#stopFirstRead?.();
+    this.#stopFirstRead = undefined;
+    this.firstRead = "quiet";
+  }
+
+  override willUpdate(): void {
+    if (!this.isConnected) return;
+    if (this.ordersUnread) {
+      this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
+    } else if (this.#stopFirstRead !== undefined) this.#clearFirstRead();
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -161,6 +182,7 @@ export class TillCounterFloor extends LitElement {
   #waitingRows(orders: CounterWaitingOrder[], ready: boolean) {
     return html`<till-counter-waiting
       floor
+      ?inert=${this.ordersUnreachable}
       ?ready=${ready}
       .orders=${orders}
       .now=${this.#clock.now}
@@ -197,6 +219,7 @@ export class TillCounterFloor extends LitElement {
           held.length > 0
             ? html`<till-held-orders
                 floor
+                ?inert=${this.ordersUnreachable}
                 ?ready=${kind === "ready"}
                 .now=${this.#clock.now}
                 .orders=${held}
@@ -217,10 +240,19 @@ export class TillCounterFloor extends LitElement {
     ];
     const sections: Record<CounterSection, FloorOrder[]> = { ready: [], preparing: [], parked: [] };
     for (const order of orders) sections[sectionFor(order)].push(order);
-    const showShapes = orders.length === 0 && this.ordersUnreachable;
+    const showShapes =
+      orders.length === 0 &&
+      this.ordersUnread &&
+      (this.ordersUnreachable || this.firstRead !== "quiet");
+    const showWaiting =
+      this.ordersUnread &&
+      this.firstRead === "waiting" &&
+      !this.ordersUnreachable &&
+      !this.ordersReadFailed;
     return html`
       <div class="list">
         ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId)}
+        ${showWaiting ? firstReadNotice("waiting", undefined, true) : nothing}
         ${showShapes ? html`<div class="first-content-read">${listReadShapes()}</div>` : nothing}
         <div class="sections">
           ${(["ready", "preparing", "parked"] as const).map((kind) =>

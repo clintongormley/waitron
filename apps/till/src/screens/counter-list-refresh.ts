@@ -66,6 +66,29 @@ export class CounterListRefresh {
     return this.#counterListsAnswered.size === 2;
   }
 
+  get ordersReadFailed(): boolean {
+    return this.#refreshRetries.held !== undefined || this.#refreshRetries.waiting !== undefined;
+  }
+
+  refreshInitialOrders(): Promise<void> {
+    return this.#refreshOrders();
+  }
+
+  readonly refreshOrders = (): Promise<void> => this.#refreshOrders(TABLE_REQUEST_LIMIT_MS);
+
+  async #refreshOrders(limitMs?: number): Promise<void> {
+    await Promise.all([
+      this.refreshList("held", "refresh.held", limitMs),
+      this.refreshList("waiting", "refresh.waiting", limitMs),
+    ]);
+  }
+
+  async refreshAfterTransfer(replaced: () => boolean): Promise<void> {
+    await this.refreshList("held", "refresh.held_after_move", TABLE_REQUEST_LIMIT_MS, replaced);
+    if (!replaced())
+      await this.refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS, replaced);
+  }
+
   refreshHeldOrders(): Promise<void> {
     return this.refreshList("held");
   }

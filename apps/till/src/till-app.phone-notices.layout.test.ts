@@ -349,11 +349,11 @@ function counterFloorShapes(el: TillApp): NodeListOf<Element> {
 }
 
 it.each([
-  ["no box answers", false, 4],
-  ["a box answers but both lists fail", true, 0],
+  ["no box answers", false],
+  ["a box answers but both lists fail", true],
 ])(
-  "draws grey list shapes on a phone Counter only while the lists are unread because no box answers: %s",
-  async (_case, boxAnswers, count) => {
+  "draws grey list shapes on a phone Counter when the first reads fail: %s",
+  async (_case, boxAnswers) => {
     const el = await phoneCounter(boxAnswers);
     await vi.waitFor(() =>
       expect(
@@ -364,9 +364,11 @@ it.each([
     );
     await flush(el);
 
-    const shapes = [...counterFloorShapes(el)].filter((shape) => shape.checkVisibility());
-    expect(shapes).toHaveLength(count);
-    for (const shape of shapes) expect(shape.getBoundingClientRect().height).toBeGreaterThan(0);
+    await vi.waitFor(() => {
+      const shapes = [...counterFloorShapes(el)].filter((shape) => shape.checkVisibility());
+      expect(shapes).toHaveLength(4);
+      for (const shape of shapes) expect(shape.getBoundingClientRect().height).toBeGreaterThan(0);
+    });
   },
 );
 
@@ -549,3 +551,28 @@ it("keeps unread Counter counts out of the three placeholder columns", async () 
     expect(section.querySelector(".read-list-shapes")).not.toBeNull();
   }
 });
+
+it.each([390, 1024])(
+  "dims the loaded Counter orders and takes their buttons out of focus at %s px when no box answers",
+  async (width) => {
+    await pageAt(width, 844);
+    const el = await phoneCounter(false, width === 390, listedOrders);
+    await floatingPanel(el, "wt-banner[data-no-box]");
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
+    const list = floor.shadowRoot!.querySelector("till-counter-waiting")!;
+    await list.updateComplete;
+    const row = list.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
+
+    expect.soft(getComputedStyle(list).opacity).toBe("0.55");
+    row.focus();
+    expect(list.shadowRoot!.activeElement).toBeNull();
+
+    boxTakesSales = true;
+    await el.router!.probeNow();
+    await flush(el);
+    expect(getComputedStyle(list).opacity).toBe("1");
+    row.focus();
+    expect(list.shadowRoot!.activeElement).toBe(row);
+  },
+);
