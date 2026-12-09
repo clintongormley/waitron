@@ -1559,13 +1559,16 @@ describe("a presented bill on a handheld", () => {
   const ticket = () => invoiceOf("120.00", "F2");
   const editOfBill = expect.objectContaining({ billId: "wo-4" });
 
-  async function openPresented(overrides: Record<string, unknown> = {}) {
-    const stubs = onPhone({
-      getPartyBills: vi.fn().mockResolvedValue([placedBill]),
-      pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: ticket() }),
-      collectOrder: vi.fn().mockResolvedValue(ticket()),
-      ...overrides,
-    });
+  async function openPresented(overrides: Record<string, unknown> = {}, tillOver = {}) {
+    const stubs = onPhone(
+      {
+        getPartyBills: vi.fn().mockResolvedValue([placedBill]),
+        pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: ticket() }),
+        collectOrder: vi.fn().mockResolvedValue(ticket()),
+        ...overrides,
+      },
+      tillOver,
+    );
     const { el } = await mountApp(stubs);
     const order = await openPhoneTable(el);
     const readsBefore = stubs.getDeviceEquipment.mock.calls.length;
@@ -2188,6 +2191,45 @@ describe("a presented bill on a handheld", () => {
       null,
     ]);
     expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
+  });
+
+  it("pays on the venue's listed machine and remembers it; a refusal naming it rereads setup", async () => {
+    const key = `waitron.otherCardMachine.${till.nif}`;
+    localStorage.setItem(key, "terrace");
+    onTestFinished(() => localStorage.removeItem(key));
+    const collectOrder = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "management.request_invalid", field: "otherCardMachineId" })
+      .mockResolvedValue(ticket());
+    const { el, stubs } = await openPresented(
+      { collectOrder },
+      {
+        otherCardMachines: [
+          { id: "bar", name: "Bar terminal", paysInto: "other" },
+          { id: "terrace", name: "Terrace terminal", paysInto: "other" },
+        ],
+      },
+    );
+    const record = async () => {
+      await userEvent.click(inPresented(el, "[data-pay-continue]")!);
+      await flush(el);
+    };
+    await userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+    await presented(el)!.updateComplete;
+    const reads = stubs.getTill.mock.calls.length;
+    await record();
+    await expect.poll(() => stubs.getTill.mock.calls.length).toBe(reads + 1);
+    expect(inPresented(el, "wt-combobox")).toHaveProperty("error", t("other_card.removed"));
+    emit(inPresented(el, "wt-combobox")!, "wt-change", { value: "bar" });
+    await presented(el)!.updateComplete;
+    await record();
+    const on = (otherCardMachineId: string) => ({
+      method: "card",
+      amount: "120.00",
+      otherCardMachineId,
+    });
+    expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([on("terrace"), on("bar")]);
+    expect(localStorage.getItem(key)).toBe("bar");
   });
 
   it.each(["card", "cash"] as const)(

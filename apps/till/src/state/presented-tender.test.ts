@@ -48,6 +48,18 @@ describe("sending the presented bill's unanswered payment again", () => {
     await new PresentedTender(host).resend();
     expect(host.payWhole).toHaveBeenCalledExactlyOnceWith(unanswered, expect.any(Function));
     expect(host.close).toHaveBeenCalledExactlyOnceWith(1);
+    expect(host.rememberMachine).not.toHaveBeenCalled();
+  });
+
+  it("remembers the listed machine once its payment is taken", async () => {
+    const { host } = hostFor("paid");
+    host.unanswered.mockReturnValue({
+      method: "card",
+      amount: "42.00",
+      otherCardMachineId: "bbva",
+    });
+    await new PresentedTender(host).resend();
+    expect(host.rememberMachine).toHaveBeenCalledExactlyOnceWith("bbva");
   });
 
   it("keeps the sheet locked, saying nothing, when it gets no answer again", async () => {

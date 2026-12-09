@@ -80,9 +80,13 @@ export class PresentedTender {
       );
       return true;
     });
-    if (paid && tender.method === "card" && tender.otherCardMachineId !== undefined)
+    if (paid) this.#taken(open.id, tender);
+  }
+
+  #taken(id: number, tender: ConfirmPaymentDetail): void {
+    if (tender.method === "card" && tender.otherCardMachineId !== undefined)
       this.host.rememberMachine(tender.otherCardMachineId);
-    if (paid) this.host.close(open.id);
+    this.host.close(id);
   }
 
   /** The locked sheet's one action: {@link PresentedTenderHost.payWhole} sends the payment it holds for the bill as
@@ -100,6 +104,6 @@ export class PresentedTender {
         this.host.refuse(open.id, wholeTabErrorOf(error, { manualCard }));
       return true;
     });
-    if (paid) this.host.close(open.id);
+    if (paid) this.#taken(open.id, tender);
   }
 }

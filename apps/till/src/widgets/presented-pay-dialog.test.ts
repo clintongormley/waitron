@@ -430,10 +430,28 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     const el = await openOther();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
     expect(picker(el)!.value).toBe(bbva.id);
+    await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
     await type(el, "externalRef", " 4821 ");
     await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
-    expect(paid).toEqual([{ method: "manual", externalRef: "4821", otherCardMachineId: bbva.id }]);
+    expect(paid).toEqual([
+      { method: "manual", otherCardMachineId: bbva.id },
+      { method: "manual", externalRef: "4821", otherCardMachineId: bbva.id },
+    ]);
   });
+
+  it.each([
+    [true, "connected_account"],
+    [false, "other"],
+  ] as const)(
+    "with no machine listed and SumUp connected %s, records it as paid into %s",
+    async (sumUpConnected, externalProvider) => {
+      const el = await mount({ sumUpConnected });
+      await pick(el, "manual");
+      const paid = capture<PresentedPayDetail>(el, "presented-pay");
+      await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
+      expect(paid).toEqual([{ method: "manual", externalProvider }]);
+    },
+  );
 
   it("It was declined returns to Pay and sends nothing", async () => {
     const el = await openOther();
@@ -655,6 +673,14 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     expect(root(el).querySelector("[data-pay-tendered]")).toBeNull();
   });
 
+  it("names the listed machine the payment was sent on", async () => {
+    const el = await mount({
+      confirmation: { ...manual, tender: { ...manual.tender, otherCardMachineId: "bbva" } },
+      otherCardMachines: [{ id: "bbva", name: "BBVA", paysInto: "other" }],
+    });
+    expect(text(root(el).querySelector("[data-outside-card-details]"))).toBe("BBVA");
+  });
+
   it("names the original method even when the profile no longer offers it", async () => {
     const el = await mount({ confirmation: cash, takesCash: false });
     expect(radios(el).map((radio) => radio.value)).toEqual(["cash"]);
@@ -664,7 +690,7 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     const el = await mount({ confirmation: cash });
 
     expect(row(el)).toBeNull();
-    expect(root(el).querySelector("[data-presented-pay-take]")).toBeNull();
+    expect(charge(el)).toBeNull();
     expect(text(root(el).querySelector('[role="status"]'))).toBe(t("sale.unconfirmed"));
     expect(text(resend(el))).toBe(t("action.confirm_payment"));
     expect(resend(el)!.disabled).toBe(false);

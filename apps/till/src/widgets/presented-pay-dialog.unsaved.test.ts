@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
@@ -265,4 +265,23 @@ it("a removed sheet holds nothing", async () => {
   await fill(form, "tendered", "40.00");
   form.remove();
   expect(unload()).toBe(false);
+});
+
+it("changing the remembered machine to another counts", async () => {
+  const { form } = await mount();
+  localStorage.setItem("waitron.otherCardMachine.unsaved-venue", "bbva");
+  onTestFinished(() => localStorage.removeItem("waitron.otherCardMachine.unsaved-venue"));
+  form.otherCardMachineVenue = "unsaved-venue";
+  form.otherCardMachines = [
+    { id: "bbva", name: "BBVA", paysInto: "other" },
+    { id: "sabadell", name: "Sabadell", paysInto: "other" },
+  ];
+  await form.updateComplete;
+  click(form, "[data-quiet-pay-manual]");
+  await form.updateComplete;
+  expect(unload()).toBe(false);
+  form
+    .shadowRoot!.querySelector("wt-combobox")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "sabadell" } }));
+  expect(unload()).toBe(true);
 });

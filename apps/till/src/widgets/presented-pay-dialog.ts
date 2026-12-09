@@ -622,7 +622,7 @@ export class TillPresentedPayDialog extends LitElement {
               .value=${tender.externalRef ?? ""}
             ></wt-input>`
       }
-      ${outsideCardSummary(tender.method === "card" ? tender : {})}
+      ${outsideCardSummary(tender.method === "card" ? this.#withMachineName(tender) : {})}
       ${this.busy ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
       ${payNotice(this.notice)}`;
     const actions = html`<wt-form-actions
@@ -649,6 +649,11 @@ export class TillPresentedPayDialog extends LitElement {
       </wt-button>
     </wt-form-actions>`;
     return { body, actions };
+  }
+
+  #withMachineName(tender: OutsideCardDetails & { otherCardMachineId?: string }) {
+    const machine = this.otherCardMachines.find(({ id }) => id === tender.otherCardMachineId);
+    return machine === undefined ? tender : { ...tender, externalMachine: machine.name };
   }
 
   #sentCash(tendered: string, outstanding: string): TemplateResult | typeof nothing {
