@@ -469,8 +469,9 @@ class FootHalves implements ReactiveController {
   #measured: unknown[] = [];
   readonly #observed = new Set<Element>();
   #frame = 0;
-  // In the same frame, so the frame painted at a new screen size already has its foot. The host's
-  // size is set by what holds it, never by its foot, so the mark cannot change it and loop here.
+  // In the same frame, so the frame painted at a new screen size already has its foot. Pay's
+  // full-screen window fixes the host's size, so the mark cannot change it and loop here; a holder
+  // sized by its content would.
   readonly #screen = new ResizeObserver(() => this.#fit());
   readonly #buttons = new ResizeObserver(() => {
     // In the next frame: the mark changes the buttons' size, so a fit here would be a loop.
