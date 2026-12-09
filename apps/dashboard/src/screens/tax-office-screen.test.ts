@@ -826,8 +826,16 @@ it("commits the pending search before opening an invoice from a row", async () =
   expect(field(el, "q").value).toBe("Ruiz");
 });
 
-it("keeps a half-typed date when opening and closing an invoice", async () => {
+it("keeps a half-typed date while applying a pending search when opening an invoice", async () => {
   history.replaceState(null, "", issuedList);
+  const guard = new NavigationGuard(window, {
+    isDirty: () => false,
+    request: async (proceed) => {
+      await proceed();
+      return "proceeded";
+    },
+  });
+  onTestFinished(() => guard.dispose());
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([twoRates]));
   const el = await mount({
     listTaxOfficeInvoices,
@@ -836,18 +844,30 @@ it("keeps a half-typed date when opening and closing an invoice", async () => {
   const link = await previewOpener(el);
   await chooseDate(el, "issued", "custom");
   changeField(el, "from", "");
-  await userEvent.click(link);
+  changeField(el, "q", "Ruiz");
+  link.click();
   const dialog = await visiblePreview(el);
-  expect(location.pathname).toBe(invoiceAddress);
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({
+    from: "2026-11-01",
+    to: "2026-11-30",
+    q: "Ruiz",
+  });
+  expect(location.pathname).toBe(`${invoiceAddress}/q/Ruiz`);
   await userEvent.click(dialog.querySelector<HTMLElement>("[data-test=preview-close]")!);
-  await vi.waitFor(() => expect(location.pathname).toBe(issuedList));
+  await vi.waitFor(() => expect(location.pathname).toBe(`${issuedList}/q/Ruiz`));
+  expect(field(el, "from")).not.toBeNull();
   expect(field(el, "from").value).toBe("");
-  expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
+  expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2);
 });
 
-it.each(["missing", "malformed"])(
-  "keeps the dated list and a dismissible notice for a %s invoice link",
-  async (kind) => {
+it.each([
+  ["missing", "dismiss"],
+  ["malformed", "dismiss"],
+  ["missing", "search"],
+  ["missing", "open another invoice"],
+] as const)(
+  "keeps the dated list and a notice for a %s invoice link until %s",
+  async (kind, clear) => {
     history.replaceState(
       null,
       "",
@@ -855,9 +875,11 @@ it.each(["missing", "malformed"])(
     );
     const getTaxOfficeInvoicePreview = vi
       .fn()
-      .mockRejectedValue({ code: "invoice_delivery.not_found" });
+      .mockRejectedValueOnce({ code: "invoice_delivery.not_found" })
+      .mockResolvedValue({ ...preview(), invoiceNumber: "A/12" });
+    const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([invoice()]));
     const el = await mount({
-      listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
+      listTaxOfficeInvoices,
       getTaxOfficeInvoicePreview,
     });
     const notice = () =>
@@ -874,7 +896,17 @@ it.each(["missing", "malformed"])(
         .poll(() => el.shadowRoot!.activeElement)
         .toBe(el.shadowRoot!.querySelector("h1"));
     }
-    await userEvent.click(notice()!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+    if (clear === "search") {
+      changeField(el, "q", "A/12");
+      await vi.waitFor(() => expect(lastQuery(listTaxOfficeInvoices).q).toBe("A/12"));
+    } else if (clear === "open another invoice") {
+      (await previewOpener(el)).focus();
+      await userEvent.keyboard("{Enter}");
+      const dialog = await visiblePreview(el);
+      await expect.poll(() => dialog.heading).toBe("A/12");
+    } else {
+      await userEvent.click(notice()!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+    }
     await vi.waitFor(() => expect(notice()).toBeNull());
   },
 );
@@ -971,23 +1003,28 @@ it("hides Print without a visible bill and downloads one PDF on request", async 
   expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith(twoRates.id);
 });
 
-it("shows a failed preview in its window and tries the read again", async () => {
+it("disables download for a failed off-page preview until retry supplies the number", async () => {
+  history.replaceState(null, "", invoiceAddress);
   const getTaxOfficeInvoicePreview = vi
     .fn()
     .mockRejectedValueOnce({ code: "server.internal" })
     .mockResolvedValueOnce(preview());
   const el = await mount({
-    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
     getTaxOfficeInvoicePreview,
   });
-  await userEvent.click(await previewOpener(el));
 
   const dialog = await visiblePreview(el);
   await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).not.toBeNull());
   expect(table(el).errorMessage).toBe("");
   expect(table(el).rows).toHaveLength(1);
+  const download = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=preview-download]",
+  )!;
+  expect(download.disabled).toBe(true);
   await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).toBeNull());
+  expect(download.disabled).toBe(false);
   expect(getTaxOfficeInvoicePreview).toHaveBeenCalledTimes(2);
 });
 
