@@ -9246,7 +9246,7 @@ describe("till-app", () => {
     // The server's park is IDEMPOTENT (a re-sent park with the same id REPLAYS the existing OPEN order
     // and inserts nothing — the re-sent basket is DISCARDED), so re-parking a RETRIEVED, EDITED order
     // would SILENTLY DISCARD the edit yet show success. So Hold must mirror the pay/place paths: route a
-    // PERSISTED order through `#syncIfDirty` (`updateWorkingOrder`), never `parkOrder`.
+    // PERSISTED order through `syncIfDirty` (`updateWorkingOrder`), never `parkOrder`.
     const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
     const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
     const { el } = await mountApp({ updateWorkingOrder, parkOrder });
@@ -9414,7 +9414,7 @@ describe("till-app", () => {
   it("retrieve → (no edit) → Hold does not re-park an unedited retrieved order", async () => {
     // A retrieved order tapped straight to Hold has nothing to save — and must STILL not re-park,
     // because an idempotent re-park is a needless round trip that only replays the already-stored order.
-    // `#syncIfDirty` no-ops on a clean basket (`persisted && !dirty`), so neither `updateWorkingOrder`
+    // `syncIfDirty` no-ops on a clean basket (`persisted && !dirty`), so neither `updateWorkingOrder`
     // nor `parkOrder` fires; the basket clears so the operator can move on.
     const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
     const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
@@ -9472,7 +9472,7 @@ describe("till-app", () => {
   });
 
   it("retrieve → edit → Hold surfaces held.park_error and keeps the basket when the update fails", async () => {
-    // A REAL `updateWorkingOrder` failure (not the `working_order.not_open` that `#syncIfDirty`
+    // A REAL `updateWorkingOrder` failure (not the `working_order.not_open` that `syncIfDirty`
     // swallows) must surface the same non-fatal `held.park_error` banner and leave the basket intact, as
     // the fresh-walk-up park does (see "a failed parkOrder keeps the counter and the basket").
     const updateWorkingOrder = vi.fn().mockRejectedValue({ code: "working_order.rejected" });
@@ -9483,7 +9483,7 @@ describe("till-app", () => {
 
     emit(c, "retrieve-order", { id: "wo-1" });
     await flush(el);
-    store.addProduct(coffee, "1"); // edit → dirty, so #syncIfDirty attempts the update
+    store.addProduct(coffee, "1"); // edit → dirty, so syncIfDirty attempts the update
     await el.updateComplete;
 
     emit(c, "park-order", { label: "Table 4" });
@@ -11970,7 +11970,7 @@ describe("till-app", () => {
         await flush(el);
 
         // The server files the tab's STORED locked lines and ignores the sent basket, so we send `[]`
-        // (the documented shape) tagged with the tab's order id, and never #syncIfDirty →
+        // (the documented shape) tagged with the tab's order id, and never syncIfDirty →
         // updateWorkingOrder, which saves the counter basket, not the tab.
         expect(recordSale).toHaveBeenCalledWith(
           [],

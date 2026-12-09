@@ -2429,8 +2429,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Sent dish actions extraction plan](../superpowers/plans/2026-12-06-f-split-till-sent-dishes.md),
 [dish options and extras calculations extraction plan](../superpowers/plans/2026-12-08-f-split-till-modifier-selections.md),
 [Tender Pay weighing and dish options extraction plan](../superpowers/plans/2026-12-08-f-split-till-tender-views.md),
-[Tender Pay card and Hold extraction plan](../superpowers/plans/2026-12-08-f-split-till-tender-card.md) and
-[Defer payment extraction plan](../superpowers/plans/2026-12-08-f-split-till-deferred-close.md).
+[Tender Pay card and Hold extraction plan](../superpowers/plans/2026-12-08-f-split-till-tender-card.md),
+[Defer payment extraction plan](../superpowers/plans/2026-12-08-f-split-till-deferred-close.md) and
+[Counter Place and Hold extraction plan](../superpowers/plans/2026-12-08-f-split-till-counter-placement.md).
 The basket, Till shell, dish options picker and Tender Pay now fit within 1,000 lines.
 The Till app, Table Order screen, Floor screen and Bill pay dialog still exceed
 1,000 lines. The [file-size limits](../../scripts/product-file-size-limits.json) list their caps.

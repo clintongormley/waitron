@@ -585,7 +585,7 @@ describe("parkOrder", () => {
     // committed order does NOT update it — the original composition survives and the differing basket is
     // discarded. This is deliberate idempotency (the id is the key, exactly like pay's replay), and it is
     // WHY the till must route a retrieved-and-EDITED order's re-hold through `updateWorkingOrder`, not a
-    // re-park: re-parking an edit would silently drop it (see `#onParkOrder` / `#syncIfDirty` in apps/till).
+    // re-park: re-parking an edit would silently drop it.
     const { cfg, coffeeId, waterId } = await setupVenue();
     const id = randomUUID();
 
