@@ -1038,6 +1038,13 @@ What is new is that shape on an invoice that already holds corrections.
 - [ ] **Step 2–5:** FAIL, implement, PASS with core's coverage; golden huella, `inmutabilidad`,
   `scripts/corrective-sums.test.ts`; commit.
 
+_As built (2026-12-09, PR 8's review, I2): `creditToZero` (`apps/server/src/cancel-credit.ts`) no
+longer takes `standingCredit` just because the correction target is not the bill's own sale. While
+`earlierCorrectionsOf` finds nothing, it reverses the target's own lines, a payment-on-account line
+included, at the target's own total. This applies to every caller: Reopen bill, Nothing was served
+and `creditStandingAdvances`. An invoice that corrections already correct is still read by
+`standingCredit` without its deduction lines._
+
 ### Task 20b: what staff and the accountant see, and the words (after 20a)
 
 **Files:**
