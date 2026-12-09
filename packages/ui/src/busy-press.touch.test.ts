@@ -51,13 +51,16 @@ describe.each([
     return { el, button, pressed, arrived, setBusy };
   }
 
-  test("a touch begun while busy and lifted after does nothing; a later tap does", async () => {
+  // Three times, as how soon a touch's click follows its release varies from tap to tap.
+  test("a touch begun while busy and lifted after does nothing, three times; a later tap does", async () => {
     const { el, button, pressed, arrived, setBusy } = await setup();
-    await setBusy(true);
-    await touch("touchStart", button);
-    await setBusy(false);
-    await touch("touchEnd");
-    await vi.waitFor(() => expect(arrived).toHaveBeenCalledOnce());
+    for (const times of [1, 2, 3]) {
+      await setBusy(true);
+      await touch("touchStart", button);
+      await setBusy(false);
+      await touch("touchEnd");
+      await vi.waitFor(() => expect(arrived).toHaveBeenCalledTimes(times));
+    }
     expect(pressed).not.toHaveBeenCalled();
     await touch("touchStart", button);
     await touch("touchEnd");

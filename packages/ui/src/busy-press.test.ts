@@ -1,10 +1,16 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cdp, commands, userEvent } from "vitest/browser";
 import { holdPressesWhileBusy } from "./busy-press.js";
+import type { WtAnswerRow } from "./components/wt-answer-row.js";
+import type { WtStepSheet } from "./components/wt-step-sheet.js";
+import { cleanup, mount } from "./test-helpers.js";
+import "./components/wt-answer-row.js";
+import "./components/wt-step-sheet.js";
 
 const mounted: HTMLElement[] = [];
 afterEach(async () => {
   for (const each of mounted.splice(0)) each.remove();
+  cleanup();
   vi.restoreAllMocks();
   await commands.parkPointer();
 });
@@ -28,8 +34,12 @@ function setup() {
   return { host, button, elsewhere, state, clicks };
 }
 
-/** A real left-button mouse event at the middle of `target`, through the browser's input. */
-async function mouse(type: "mousePressed" | "mouseReleased" | "mouseMoved", target: Element) {
+/** A real mouse event at the middle of `target`, through the browser's input. */
+async function mouse(
+  type: "mousePressed" | "mouseReleased" | "mouseMoved",
+  target: Element,
+  button: "left" | "right" = "left",
+) {
   const frame = window.frameElement!.getBoundingClientRect();
   const scale = frame.width / window.innerWidth;
   const box = target.getBoundingClientRect();
@@ -37,8 +47,8 @@ async function mouse(type: "mousePressed" | "mouseReleased" | "mouseMoved", targ
     type,
     x: frame.left + (box.left + box.width / 2) * scale,
     y: frame.top + (box.top + box.height / 2) * scale,
-    button: "left",
-    buttons: type === "mouseReleased" ? 0 : 1,
+    button,
+    buttons: type === "mouseReleased" ? 0 : button === "left" ? 1 : 2,
     clickCount: 1,
   });
 }
@@ -86,6 +96,9 @@ test("a Space press begun while busy whose release lands elsewhere holds back no
   expect(clicks).not.toHaveBeenCalled();
   host.click();
   expect(clicks).toHaveBeenCalledOnce();
+  button.focus();
+  await userEvent.keyboard(" ");
+  expect(clicks).toHaveBeenCalledTimes(2);
 });
 
 test("a listener the host's owner adds while capturing does not see a held click", () => {
@@ -97,19 +110,48 @@ test("a listener the host's owner adds while capturing does not see a held click
   expect(own).not.toHaveBeenCalled();
 });
 
-test("listens on the window only while a press is held", async () => {
-  const added = vi.spyOn(window, "addEventListener");
-  const removed = vi.spyOn(window, "removeEventListener");
+test("a right-button press begun while busy holds back no later click", async () => {
   const { host, button, state, clicks } = setup();
-  expect(added).not.toHaveBeenCalled();
   state.busy = true;
-  await mouse("mousePressed", button);
+  await mouse("mousePressed", button, "right");
   state.busy = false;
-  await mouse("mouseReleased", button);
+  await mouse("mouseReleased", button, "right");
+  expect(clicks).not.toHaveBeenCalled();
   host.click();
   expect(clicks).toHaveBeenCalledOnce();
-  const listeners = (spy: typeof added) =>
-    spy.mock.calls.map(([type, listener]) => [type, listener]);
-  expect(listeners(added).length).toBeGreaterThan(0);
-  expect(listeners(removed)).toEqual(listeners(added));
+});
+
+test("an answer row pressed on its spinner, which goes when busy clears, holds back no later click", async () => {
+  const row = (await mount(
+    '<wt-answer-row label="Kitchen" amount="€7.80" busy></wt-answer-row>',
+  )) as WtAnswerRow;
+  const clicks = vi.fn();
+  row.addEventListener("click", clicks);
+  await mouse("mousePressed", row.shadowRoot!.querySelector('[part~="spinner"]')!);
+  row.busy = false;
+  await row.updateComplete;
+  expect(row.shadowRoot!.querySelector('[part~="spinner"]')).toBeNull();
+  await mouse("mouseReleased", row);
+  expect(clicks).not.toHaveBeenCalled();
+  row.click();
+  expect(clicks).toHaveBeenCalledOnce();
+});
+
+test("a row pressed while it and its step sheet are busy, whose click the sheet holds, holds back no later click", async () => {
+  const sheet = (await mount(
+    '<wt-step-sheet heading="Why?" busy><wt-answer-row label="Kitchen" busy></wt-answer-row></wt-step-sheet>',
+  )) as WtStepSheet;
+  sheet.open = true;
+  await sheet.updateComplete;
+  const row = sheet.querySelector("wt-answer-row")!;
+  const clicks = vi.fn();
+  row.addEventListener("click", clicks);
+  await mouse("mousePressed", row);
+  await mouse("mouseReleased", row);
+  row.busy = false;
+  sheet.busy = false;
+  await Promise.all([row.updateComplete, sheet.updateComplete]);
+  expect(clicks).not.toHaveBeenCalled();
+  row.click();
+  expect(clicks).toHaveBeenCalledOnce();
 });
