@@ -4,6 +4,7 @@ import {
   holds,
   readPersonAuthority,
   type Authorization,
+  type PersonAuthority,
   type PinAttempts,
 } from "@waitron/identity";
 import type { withCheck } from "./pin-check-ahead.js";
@@ -43,15 +44,21 @@ export function authorizeRefund(
   );
 }
 
-/** Whether `personId` may repeat their own refund, to recover a lost answer, with no approver: while
- * they hold `permission`, the one its first request needed, or `payment.take`. */
+/** Whether a person with `authority` may repeat their own refund, to recover a lost answer, with no
+ * approver: while they hold `permission`, the one its first request needed, or `payment.take`. */
+export function ownRepeatAdmitted(
+  authority: PersonAuthority,
+  permission: RefundPermission,
+): boolean {
+  return holds(authority, permission) || holds(authority, "payment.take");
+}
+
 export async function admitsOwnRepeat(
   tx: Transaction,
   personId: string,
   permission: RefundPermission,
 ): Promise<boolean> {
-  const authority = await readPersonAuthority(tx, personId);
-  return holds(authority, permission) || holds(authority, "payment.take");
+  return ownRepeatAdmitted(await readPersonAuthority(tx, personId), permission);
 }
 
 export type RefundNeeds = { toCard?: RefundPermission; inCash: RefundPermission };

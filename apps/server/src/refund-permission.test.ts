@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createPinThrottle } from "@waitron/identity";
+import { authorityForRoles, createPinThrottle } from "@waitron/identity";
 import { openSession, seedPerson, seedSessionDevice } from "@waitron/identity/test/fixtures.js";
 import { AppError } from "@waitron/shared";
-import { authorizeRefund, refundPermission, type RefundOf } from "./refund-permission.js";
+import {
+  authorizeRefund,
+  ownRepeatAdmitted,
+  refundPermission,
+  type RefundOf,
+} from "./refund-permission.js";
 
 const suite = useVenueDb({ resetPerTest: false, migrations: [CORE_MIGRATIONS] });
 
@@ -52,6 +57,25 @@ describe("refundPermission", () => {
   it.each(rows)("%j needs %s", (of, permission) => {
     expect(refundPermission(of)).toBe(permission);
   });
+});
+
+describe("ownRepeatAdmitted", () => {
+  const holding = (...permissions: string[]) =>
+    authorityForRoles("person", [{ id: "custom", builtInKey: null, permissions }]);
+
+  it.each([
+    [["sale.refund"], "sale.refund", true],
+    [["payment.take"], "sale.refund", true],
+    [["payment.take"], "payment.take", true],
+    [["sale.refund"], "payment.take", false],
+    [["sale.rectify"], "sale.refund", false],
+    [[], "payment.take", false],
+  ] as const)(
+    "holding %j, a repeat of a request needing %s is admitted: %s",
+    (held, permission, admitted) => {
+      expect(ownRepeatAdmitted(holding(...held), permission)).toBe(admitted);
+    },
+  );
 });
 
 describe("authorizeRefund", () => {

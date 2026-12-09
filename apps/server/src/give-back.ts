@@ -54,6 +54,7 @@ import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import {
   authorizeRefund,
+  ownRepeatAdmitted,
   refundPermission,
   type RefundOf,
   type RefundPermission,
@@ -433,7 +434,7 @@ export async function giveBack(
     const ownRepeat =
       written.every((row) => row.requestedBy === who.personId) &&
       (ask.request.fromCancel !== undefined || coverableRefund(ask, manual) === undefined) &&
-      (holds(who.authority, refundPermission(of)) || holds(who.authority, "payment.take"));
+      ownRepeatAdmitted(who.authority, refundPermission(of));
     if (!ownRepeat)
       await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
