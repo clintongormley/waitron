@@ -99,7 +99,7 @@ export class TillFloorKey extends LitElement {
         flex: none;
         inline-size: var(--wt-space-6);
         block-size: var(--wt-space-6);
-        margin: var(--wt-space-1);
+        margin-inline: var(--wt-space-1);
         border: 1px solid var(--wt-color-field-line);
         border-radius: var(--wt-radius-sm);
       }

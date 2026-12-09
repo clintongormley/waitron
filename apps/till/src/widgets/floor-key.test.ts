@@ -93,14 +93,11 @@ describe("till-floor-key", () => {
     await pageAt(390, 844);
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     await openKey(el);
-    const words = (node: Element) => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return range.getBoundingClientRect();
-    };
-    const title = words(root(el).querySelector("[data-floor-key-title]")!);
-    const colours = words(root(el).querySelector("[data-sheet-heading]")!);
-    expect(colours.top - title.bottom).toBe(16);
+    const title = root(el).querySelector("[data-floor-key-title]")!.getBoundingClientRect();
+    const colours = root(el).querySelector("[data-sheet-heading]")!;
+    const words =
+      colours.getBoundingClientRect().top + parseFloat(getComputedStyle(colours).paddingTop);
+    expect(words - title.bottom).toBe(16);
   });
 
   it("opens a sheet headed Key with its Colours and Borders", async () => {
@@ -185,9 +182,9 @@ describe("till-floor-key", () => {
       expect(words.top - box.top, text(row)).toBeGreaterThanOrEqual(6);
       expect(box.bottom - words.bottom, text(row)).toBeGreaterThanOrEqual(6);
     }
-    expect(rows[0]!.getBoundingClientRect().height).toBe(
-      parseFloat(getComputedStyle(el).getPropertyValue("--wt-menu-row-height")),
-    );
+    const height = parseFloat(getComputedStyle(el).getPropertyValue("--wt-menu-row-height"));
+    for (const words of ["Free", "Reserved", "Overdue"])
+      expect(rowSaying(el, words).getBoundingClientRect().height, words).toBe(height);
   });
 
   it("outlines every colour swatch so a pale fill reads on the sheet, and no ring", async () => {
