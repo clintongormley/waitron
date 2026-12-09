@@ -1102,26 +1102,40 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(back!.top).toBeGreaterThanOrEqual(done!.bottom);
   });
 
-  it("lines the custom amount's field up with its keypad's outer keys the same on a short phone as on a tall one", async () => {
-    const edges = async (width: number, height: number) => {
-      const el = await mountAt(width, height);
-      await toCustomStep(el);
-      const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
-      const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
-      const first = pad.querySelector('[data-key="1"]')!.getBoundingClientRect();
-      const last = pad.querySelector('[data-key="3"]')!.getBoundingClientRect();
-      return {
-        compact: root(el).querySelector("till-numeric-pad")!.compact,
-        field: [field.left, field.right],
-        keys: [first.left, last.right],
-      };
+  const fieldAndKeys = async (width: number, height: number) => {
+    const el = await mountAt(width, height);
+    await toCustomStep(el);
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
+    const first = pad.shadowRoot!.querySelector('[data-key="1"]')!.getBoundingClientRect();
+    const last = pad.shadowRoot!.querySelector('[data-key="3"]')!.getBoundingClientRect();
+    cleanupWidgets();
+    return {
+      compact: pad.compact,
+      field: [field.left, field.right],
+      keys: [first.left, last.right],
     };
-    const tall = await edges(390, 844);
-    const short = await edges(390, 667);
-    expect([tall.compact, short.compact]).toEqual([false, true]);
-    expect(tall.field[0]! - tall.keys[0]!).toBeCloseTo(tall.keys[1]! - tall.field[1]!, 1);
-    expect(short.field).toEqual(tall.field);
-    expect(short.keys).toEqual(tall.keys);
+  };
+
+  for (const width of [360, 375, 390, 414]) {
+    it(`sets the custom amount's field 4 px inside its keypad's outer keys, compact or not, at ${width} px wide`, async () => {
+      const tall = await fieldAndKeys(width, 844);
+      const short = await fieldAndKeys(width, 667);
+      expect([tall.compact, short.compact]).toEqual([false, true]);
+      for (const { field, keys } of [tall, short]) {
+        expect(field[0]! - keys[0]!).toBeCloseTo(4, 1);
+        expect(keys[1]! - field[1]!).toBeCloseTo(4, 1);
+      }
+      expect(short.keys).toEqual(tall.keys);
+    });
+  }
+
+  it("keeps the custom amount's field centred over its compact keypad, and no wider, on a wide short screen", async () => {
+    const { compact, field, keys } = await fieldAndKeys(1024, 720);
+    expect(compact).toBe(true);
+    expect(field[0]).toBeGreaterThanOrEqual(keys[0]!);
+    expect(field[1]).toBeLessThanOrEqual(keys[1]!);
+    expect(field[0]! - keys[0]!).toBeCloseTo(keys[1]! - field[1]!, 1);
   });
 
   for (const [width, height] of [
