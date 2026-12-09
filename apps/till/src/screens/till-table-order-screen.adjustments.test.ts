@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { decimal, formatMoney, grossOf } from "@waitron/shared";
+import { decimal, formatMoney, grossOf, type PendingDiscountView } from "@waitron/shared";
 import { userEvent } from "vitest/browser";
 import {
   openSentDish,
@@ -201,6 +201,32 @@ describe("till-table-order-screen: comping a dish", () => {
         kitchenTold: true,
       },
     ]);
+  });
+
+  it("leaves out of Discount an extra its own discounts already make free, and offers none on a dish they all make free", async () => {
+    const free = (id: string, lineId: string, takes: string): PendingDiscountView => ({
+      id,
+      lines: [{ lineId, takes }],
+      target: { kind: "line", lineId },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes,
+      holds: "yes",
+      origin: "given",
+      reasonName: "Complaint",
+    });
+    const freeOlives = free("d-olives", "line-3", "1.50");
+    const el = await mountScreen({ bills: [{ ...openBill, discounts: [freeOlives] }] });
+    const asked = capture(el);
+    await comp(el, 2);
+    expect(asked.map(({ target }) => [target.lineId, target.extras])).toEqual([["line-2", []]]);
+
+    const all = await mountScreen({
+      bills: [{ ...openBill, discounts: [freeOlives, free("d-pizza", "line-2", "9.00")] }],
+    });
+    await openSentDish(all, "line-2", "fired");
+    expect(sentAction(all, "comp")).toBeNull();
   });
 
   it("names an extra in Spanish with its dish inside Discount", async () => {

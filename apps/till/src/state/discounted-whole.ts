@@ -11,7 +11,7 @@ import {
 } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
-import { billGross, withExtras } from "./adjust-target.js";
+import { billGross, lineAdjustTarget, rowAdjustTarget, withExtras } from "./adjust-target.js";
 
 /** What each line discount held on the lines `lineIds` takes off them. The bill's and set menus'
  * discounts are not the lines' own. */
@@ -89,14 +89,34 @@ export function heldLinesFree(
   );
 }
 
-const linesOf = (target: AdjustTarget): string[] =>
-  target.lineId === null ? [] : (target.lineIds ?? [target.lineId]);
-
-/** The same for `target`, whose `extras` list every extra its `total` holds. */
-export function discountsTakeTarget(
+/** What Discount… takes off a dish or a row of portions (`dishes`): the dish with its extras, and
+ * as `extras` each extra that still costs something and the line discounts held on it
+ * (`discounts`) do not already take whole, which the Discount sheet offers on its own. */
+export function discountTarget(
+  dishes: readonly TabLine[],
+  lines: readonly TabLine[],
+  name: string,
+  extraName: (extra: TabLine) => string,
+  ownName: (extra: TabLine) => string,
   discounts: readonly PendingDiscountView[],
-  target: AdjustTarget,
-): boolean {
-  const lineIds = [linesOf(target), ...(target.extras ?? []).map(linesOf)].flat();
-  return discountsTakeWhole(discounts, lineIds, target.total);
+): AdjustTarget {
+  const offered = (extra: AdjustTarget) =>
+    compareDecimal(decimal(extra.total), decimal("0")) > 0 &&
+    !discountsTakeWhole(discounts, extra.lineIds ?? [extra.lineId!], extra.total);
+  const dish = dishes[0]!;
+  const target =
+    dishes.length > 1
+      ? rowAdjustTarget(dishes, lines, name, extraName)
+      : lineAdjustTarget(dish, lines, name);
+  const extras =
+    dishes.length > 1
+      ? target.extras!
+      : lines
+          .filter((row) => row.parentLineNo === dish.lineNo)
+          .map((row) => lineAdjustTarget(row, lines, extraName(row)));
+  target.extras = extras.filter(offered).map((extra) => ({
+    ...extra,
+    ownName: ownName(lines.find((row) => row.id === extra.lineId)!),
+  }));
+  return target;
 }

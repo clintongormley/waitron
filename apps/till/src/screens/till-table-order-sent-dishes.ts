@@ -47,7 +47,7 @@ import {
   sentChangeSeedOf,
   storedSentFacts,
 } from "../state/sent-change-seed.js";
-import { discountTarget, isStarted } from "../state/adjust-target.js";
+import { isStarted } from "../state/adjust-target.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type {
@@ -65,7 +65,7 @@ import {
   sentRowPortionKey,
 } from "../state/portion-groups.js";
 import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
-import { discountsTakeTarget } from "../state/discounted-whole.js";
+import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 
 export function stationAllowsChange(row: TabLine): boolean {
   return (
@@ -627,23 +627,26 @@ export class TableOrderSentDishes {
     );
   }
 
-  /** What Discount… takes off the open sent dish and its priced extras; undefined when it may not be
-   * discounted or nothing on it still costs anything. A grouped cancelled row comps whole only, as
-   * the server takes part of a row from its portions not cancelled (`takenPortions`). */
+  /** What Discount… takes off the open sent dish and its extras, offering each one still charged;
+   * undefined when it may not be discounted or nothing on it still costs anything. A grouped
+   * cancelled row comps whole only, as the server takes part of a row from its portions not
+   * cancelled (`takenPortions`). */
   #sentCompTarget(members: readonly SentSlice[]): AdjustTarget | undefined {
     const lines = members.map((member) => this.#sentOrderLine(member));
     const line = lines[0];
     if (line === undefined || lines.some((one) => one === undefined)) return;
+    const discounts = this.options.shownBill()?.discounts ?? [];
     const target = discountTarget(
       lines as TabLine[],
       this.#host.lines,
       this.options.adjustName(line),
       (extra) => this.options.adjustName(extra),
       (extra) => this.options.nameForLine(extra),
+      discounts,
     );
     if (compareDecimal(decimal(target.total), decimal("0")) <= 0) return;
     if (members[0]!.kind === "cancelled_charged" && members.length > 1) target.unitTotal = null;
-    if (discountsTakeTarget(this.options.shownBill()?.discounts ?? [], target)) return;
+    if (heldLinesFree(lines as TabLine[], this.#host.lines, discounts)) return;
     return target;
   }
 

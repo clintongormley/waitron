@@ -3,8 +3,8 @@ import { html, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
-import { discountTarget, lineAdjustTarget } from "../state/adjust-target.js";
-import { discountsTakeWhole, heldLinesFree } from "../state/discounted-whole.js";
+import { lineAdjustTarget } from "../state/adjust-target.js";
+import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
@@ -61,17 +61,14 @@ function dishDiscountTarget(
     picks.find((pick) => pick.productId === row.productId && pick.listId === row.listId)?.name ??
     row.name ??
     "";
-  const target = discountTarget(
+  return discountTarget(
     dishes,
     listing.lines,
     name,
     (row) => fill(t("table.extra_of"), { extra: ownName(row), dish: name }),
     ownName,
+    discounts,
   );
-  target.extras = target.extras!.filter(
-    (extra) => !discountsTakeWhole(discounts, extra.lineIds ?? [extra.lineId!], extra.total),
-  );
-  return target;
 }
 
 /** Cancel on an extra, whole, only on a line of one while its dish is with the kitchen: the server

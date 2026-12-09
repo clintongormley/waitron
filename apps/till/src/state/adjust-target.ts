@@ -210,35 +210,6 @@ export function rowAdjustTarget(
   };
 }
 
-/** What Discount… takes off a dish or a row of portions (`dishes`): the dish with its extras, and
- * as `extras` each extra that still costs something, which the Discount sheet offers on its own. */
-export function discountTarget(
-  dishes: readonly TabLine[],
-  lines: readonly TabLine[],
-  name: string,
-  extraName: (extra: TabLine) => string,
-  ownName: (extra: TabLine) => string,
-): AdjustTarget {
-  const priced = (target: AdjustTarget) => compareDecimal(decimal(target.total), decimal("0")) > 0;
-  const dish = dishes[0]!;
-  const target =
-    dishes.length > 1
-      ? rowAdjustTarget(dishes, lines, name, extraName)
-      : lineAdjustTarget(dish, lines, name);
-  const extras =
-    dishes.length > 1
-      ? target.extras!.filter(priced)
-      : lines
-          .filter((row) => row.parentLineNo === dish.lineNo)
-          .map((row) => lineAdjustTarget(row, lines, extraName(row)))
-          .filter(priced);
-  target.extras = extras.map((extra) => ({
-    ...extra,
-    ownName: ownName(lines.find((row) => row.id === extra.lineId)!),
-  }));
-  return target;
-}
-
 /** Each of `dishes`' extras among `lines`, in the order identical portions' extras pair in. */
 function pairedExtras(dishes: readonly TabLine[], lines: readonly TabLine[]): TabLine[][] {
   return dishes.map((dish) =>
