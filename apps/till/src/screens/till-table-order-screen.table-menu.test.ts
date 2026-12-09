@@ -12,6 +12,7 @@ import {
 import { clockTime, setLocale } from "../i18n/t.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import "./till-table-order-screen.js";
+import "../widgets/table-details-sheet.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -294,6 +295,65 @@ describe("Table and bill actions", () => {
       const subtitle = bar!.shadowRoot!.querySelector("[part=subtitle]")!.getBoundingClientRect();
       expect(middle(bounds!)).toBeCloseTo(middle(bar!.getBoundingClientRect()), 0);
       expect(middle(subtitle)).toBeCloseTo(middle(bounds!), 0);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
+  it("wraps a long party name and unsent line inside a phone's sheet, with the floor sheet's margins", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const long = "Bartholomew Montgomery-Fitzgerald and the whole birthday party";
+      const party: TableParty = {
+        ...switcherParty,
+        name: long,
+        unsentDrafts: [
+          {
+            billId: "wo-1",
+            billNumber: 1,
+            ownerId: "clerk",
+            ownerName: "Maximiliana Concepción de los Santos Villanueva",
+            lineCount: 3,
+            savedAt: openedAt,
+          },
+        ],
+      };
+      const el = await mountScreen({ party });
+      const sheet = partyMenu(el);
+      await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+      const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      expect(popup.matches(":popover-open")).toBe(true);
+      const unsent = sheet.querySelector<HTMLElement>("[data-unsent]")!;
+      expect(unsent.textContent).toContain("Maximiliana");
+      expect(sheet.querySelector("h2")!.textContent).toContain(long);
+
+      for (const each of sheet.querySelectorAll<HTMLElement>("h2, p, li, wt-menu-row")) {
+        const box = each.getBoundingClientRect();
+        expect.soft(box.left, each.outerHTML.slice(0, 60)).toBeGreaterThanOrEqual(0);
+        expect.soft(box.right, each.outerHTML.slice(0, 60)).toBeLessThanOrEqual(innerWidth);
+      }
+      expect(unsent.getBoundingClientRect().height).toBeGreaterThan(
+        parseFloat(getComputedStyle(unsent).fontSize) * 1.8,
+      );
+      for (const part of ["sheet", "rows"] as const) {
+        const scroller = actionSheetPart(popup, part);
+        expect(scroller.scrollWidth, part).toBeLessThanOrEqual(scroller.clientWidth);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+
+      const { el: floorSheet } = await mountWidget<
+        HTMLElementTagNameMap["till-table-details-sheet"]
+      >("till-table-details-sheet", { table: table("t4", party), heading: "4" });
+      const floorPopup = floorSheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!;
+      const padding = (rows: HTMLElement) => {
+        const style = getComputedStyle(rows);
+        return [style.paddingInlineStart, style.paddingInlineEnd];
+      };
+      expect(padding(actionSheetPart(popup, "rows"))).toEqual(
+        padding(actionSheetPart(floorPopup.querySelector("[popover]"), "rows")),
+      );
+      expect(padding(actionSheetPart(popup, "rows"))).not.toEqual(["0px", "0px"]);
     } finally {
       await page.viewport(...before);
     }

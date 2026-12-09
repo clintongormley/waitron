@@ -189,6 +189,10 @@ const partyMenuStyles = css`
     font-weight: var(--wt-font-weight-bold);
     padding: 0;
   }
+  /* The top bar's title does not wrap; its sheet's lines must. */
+  .party-menu::part(popup) {
+    text-wrap: wrap;
+  }
   .party-menu::part(trigger):focus-visible {
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
