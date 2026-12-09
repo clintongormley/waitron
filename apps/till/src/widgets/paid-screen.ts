@@ -170,6 +170,20 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
+        /* Counter Paid stacks the change panel and the paid dishes beside the result, never under
+           it, so Handed over stays clear of the foot. */
+        :host([data-counter-paid]:not([data-counter-docked])) .paid {
+          grid-template-rows: auto auto 1fr;
+        }
+
+        :host([data-counter-paid]:not([data-counter-docked])) .result {
+          grid-row: 1 / span 3;
+        }
+
+        :host([data-counter-paid]:not([data-counter-docked])) slot:not([name])::slotted(*) {
+          grid-column: 2;
+        }
+
         /* The tap is at least 44 px (taller when its words take two lines) and wholly under the receipt line, with its text at the top of it. */
         .slip,
         .result > .payment-slip-sent {

@@ -1663,6 +1663,66 @@ it.each([
   },
 );
 
+it.each([
+  ["cash with change", "offered"],
+  ["cash with change", "none"],
+  ["card", "offered"],
+] as const)(
+  "sideways, Counter Paid after %s (slip %s) puts the paid dishes in the right column with Handed over clear of the foot",
+  async (payment, slip) => {
+    await sidewaysInPhoneFont("en");
+    const cash = payment === "cash with change";
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+        paid: cash
+          ? { amount: "12.00", method: "cash", change: "8.00", tip: "0.00" }
+          : { amount: "12.00", method: "card", change: null, tip: "0.00" },
+        ...(cash ? { paidTendered: "20.00" } : {}),
+        ...(slip === "offered" ? { paymentSlip: { print: () => {} } } : {}),
+        originalReceiptPrint: {
+          status: "done",
+          jobId: "job-1",
+          printerName: "Bar printer",
+          canRetry: false,
+        },
+        counterPaid: {
+          number: 12,
+          sourceNumber: undefined,
+          collected: false,
+          waitingForHandOver: true,
+          handOver: () => {},
+          items: {
+            amount: "12.00",
+            dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
+            tip: "0.00",
+          },
+          remaining: { due: null, lines: [] },
+          retry: () => {},
+        },
+      },
+    );
+    await paidInPhoneFont(el);
+    const screen = el.shadowRoot!.querySelector("till-paid-screen")!.shadowRoot!;
+    const body = screen
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const handOver = el
+      .shadowRoot!.querySelector("[data-paid-hand-over] wt-button")!
+      .shadowRoot!.querySelector("button")!;
+    const card = el.shadowRoot!.querySelector(".items-paid-card")!;
+    expect({
+      change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
+      scrollTop: body.scrollTop,
+      handOverClearOfFoot:
+        handOver.getBoundingClientRect().bottom <=
+        screen.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top,
+      cardInRightHalf: card.getBoundingClientRect().left >= innerWidth / 2,
+    }).toEqual({ change: cash, scrollTop: 0, handOverClearOfFoot: true, cardInRightHalf: true });
+  },
+);
+
 describe("Print payment slip", () => {
   async function mountWithSlip(slip: PaymentSlipAction) {
     const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
