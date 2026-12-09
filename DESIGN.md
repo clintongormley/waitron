@@ -352,8 +352,16 @@ be found is solid teal from the start.
 - **Danger:** red fill for a destructive action.
 - **Ghost and link:** no fill; link is teal, underlined and normal weight.
 - **Disabled:** primary and danger switch to their own pale disabled colours; others fade to half.
+- **Unavailable:** for a button that cannot be used yet, where the person needs to know why. It is
+  painted as Disabled for its variant but still takes a tap, which starts nothing and says why on
+  the refusal line above the foot buttons. The main-action rule picks the variant: while a table's
+  bill has unsent dishes Send is the main action, so Pay, Pay the rest and, on a wide till, a new
+  bill's Cash and Card are secondary and fade to half; a window's own main action stays primary and
+  shows its pale colour. Pay greyed while dishes are unsent: owner, 9 Dec 2026 (A1984 spec §2,
+  boards `b1` frame 2 and `b6` frame 13).
 - **Loading:** the label stays and a small spinner leads it; the button ignores presses but keeps
-  focus.
+  focus. In the order screen's foot, Send's spinner takes its room from Send's own side padding (4px
+  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026 18:11).
 - **Card actions** on the dashboard stay secondary at rest and take a teal or red accent only on
   hover, with a fixed minimum width so a row of them reads as one set.
 
