@@ -619,7 +619,7 @@ export const en = {
   "override.sheet_authorise": "Authorise",
   // Tenders
   "tender.cash": "Cash",
-  "tender.cash_at_till": "This device does not take cash. Take cash at a till.",
+  "tender.cash_at_till": "This device does not take cash.",
   "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
   "tender.nothing_owed":
     "This order is not waiting to be paid here: it may have been paid or changed on another device. Nothing was taken.",
@@ -707,8 +707,7 @@ export const en = {
   "invoice.identifier_type": "Identifier type",
   "invoice.identifier_country": "Issuing country",
   "invoice.document_number": "Document number",
-  "invoice.identifier_required":
-    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
+  "invoice.identifier_required": "A full invoice needs an identifier.",
   "invoice.document_number_invalid":
     "Enter the document number as written, using at most 20 characters.",
   "invoice.document_type_invalid":
@@ -1140,7 +1139,7 @@ export const en = {
   "card.declined": "Card declined",
   "card.no_answer": "The card reader did not answer",
   "card.pending_check":
-    "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed. If it stays unresolved, it can be checked in the dashboard, under Check card payments.",
+    "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed.",
   "card.insufficient_funds": "Card declined: not enough funds",
   "card.expired": "Card declined: card expired",
   "card.wrong_pin": "Card declined: wrong PIN",
@@ -1162,7 +1161,7 @@ export const en = {
   "card.processing_error": "Card declined: the payment could not be processed",
   "card.not_permitted": "Card declined: this payment is not permitted",
   "card.test_card": "Card declined: a test card was used",
-  "card.mobile_authentication": "Card declined: authenticate on the phone and tap again",
+  "card.mobile_authentication": "Card declined: authentication on the phone required",
   "card.cancelled": "Card payment cancelled",
   "card.retry": "Retry",
   "card.tip": "Tip (optional)",
@@ -1736,7 +1735,7 @@ export const en = {
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "copied_bill.heading": "Has this table paid?",
   "copied_bill.body":
-    "This bill came from the copy this box started from. It may have been paid on the old box after that. Ask the guests.",
+    "This bill came from the copy this box started from. It may have been paid on the old box after that.",
   "copied_bill.normal": "Not paid: treat as a normal bill",
   "copied_bill.paid": "Paid on the old box",
   "copied_bill.back": "Back to the bill",
@@ -1745,7 +1744,7 @@ export const en = {
   "copied_bill.close": "Close as paid on the old box",
   "copied_bill.unknown": "Not known",
   "copied_bill.refused_payments":
-    "This bill already holds a payment, so it cannot be closed as paid on the old box. Answer Not paid to “Has this table paid?” instead. If the guests paid the rest on the old box, record it in Pay by hand: cash as Cash, a card as Other card machine, or as Card on a device with no card reader. Taking it again charges them twice.",
+    "This bill already holds a payment, so it cannot be closed as paid on the old box.",
   "copied_bill.refused_payment_in_flight": "A card payment on this bill has no outcome yet.",
   "copied_bill.refused_refund_in_progress":
     "A card refund on this bill is still waiting for the card provider.",
@@ -2163,12 +2162,11 @@ export const en = {
   "receipt_language.title": "Receipt language",
   "receipt_language.button": "Receipt: {language}",
   "receipt_language.save_error": "Could not save the receipt language.",
-  "receipt_language.held_unsaved": "Parked without its receipt language: open it and choose again",
+  "receipt_language.held_unsaved": "Parked without its receipt language",
   "guest_bill.skip": "Skip ›",
-  "invoice.held_unsaved":
-    "Parked without its full invoice details: open it and choose Full invoice again",
+  "invoice.held_unsaved": "Parked without its full invoice details",
   "invoice.held_unsaved_with_receipt_language":
-    "Parked without its full invoice details or receipt language: open it and choose both again",
+    "Parked without its full invoice details or receipt language",
   "action.choose": "Choose",
   "receipt.error": "Could not print the receipt.",
   "payment_slip.request": "Print payment slip",
@@ -2250,8 +2248,7 @@ export const en = {
   "drawer_close.slip_queued": "Slip queued for the drawer printer.",
   "drawer_close.slip_queued_named": 'Slip sent to "{name}" printer.',
   "drawer_close.slip_unavailable": "No drawer printer was available for the slip.",
-  "drawer_close.slip_already_closed":
-    "This drawer was already closed. You can reprint the slip in Sales.",
+  "drawer_close.slip_already_closed": "This drawer was already closed.",
   "drawer_close.amount": "Enter a cash amount with up to two decimal places.",
   "drawer_close.too_much": "Enter an amount no greater than the cash available.",
   "drawer_close.changed": "The box refused this step of the drawer close.",
@@ -2346,8 +2343,7 @@ export const en = {
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_title": "Finish {table}",
-  "table.finish_overpaid_question":
-    "{bill} is overpaid by {amount}. Refund it or keep it as a tip to finish the table.",
+  "table.finish_overpaid_question": "{bill} is overpaid by {amount}.",
   "table.finish_refund_only": "{bill} is overpaid by {amount}.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
@@ -2656,8 +2652,6 @@ export const en = {
   "bill_pay.state_pending": "In progress",
   "bill_pay.state_failed": "Failed",
   "bill_pay.state_declined": "Declined",
-  "bill_pay.pending_where":
-    "If it does not finish, it can be cleared in the dashboard, under Check card payments.",
   "bill_pay.refunded": "Refunded: {amount}",
   "bill_pay.payment_ticket": "{kind} {number}, {date}: {total}",
   "bill_pay.kind_ticket": "Receipt",
@@ -2821,7 +2815,7 @@ export const en = {
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
   "bill_refund.pending":
-    "The card refund of {amount} is waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed; sending and firing dishes still works. If it does not finish, it can be followed in the dashboard, under Check card payments.",
+    "The card refund of {amount} is waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed; sending and firing dishes still works.",
   "bill_refund.failed": "The card refund of {amount} did not go through, so nothing was refunded.",
   // Said after a table action was refused because another device changed the party first.
   "party.changed": "Another device changed {table}, so it has been reloaded.",
@@ -3686,7 +3680,7 @@ export const es: Record<StringKey, string> = {
   "action.authorize": "Autorizar",
   "override.sheet_authorise": "Autorizar",
   "tender.cash": "Efectivo",
-  "tender.cash_at_till": "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
+  "tender.cash_at_till": "Este dispositivo no cobra en efectivo.",
   "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
   "tender.nothing_owed":
     "Este pedido no está pendiente de cobro aquí: puede que se haya cobrado o cambiado en otro dispositivo. No se ha cobrado nada.",
@@ -3782,8 +3776,7 @@ export const es: Record<StringKey, string> = {
   "invoice.identifier_type": "Tipo de identificador",
   "invoice.identifier_country": "País emisor",
   "invoice.document_number": "Número de documento",
-  "invoice.identifier_required":
-    "La factura completa necesita un identificador. Introduce un NIF español o elige el tipo de documento y el país emisor e introduce su número.",
+  "invoice.identifier_required": "La factura completa necesita un identificador.",
   "invoice.document_number_invalid":
     "Introduce el número tal como aparece en el documento, con un máximo de 20 caracteres.",
   "invoice.document_type_invalid":
@@ -4197,7 +4190,7 @@ export const es: Record<StringKey, string> = {
   "card.declined": "Tarjeta rechazada",
   "card.no_answer": "El lector de tarjetas no ha respondido",
   "card.pending_check":
-    "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido. Si no se resuelve, se puede comprobar en el panel, en Comprobar pagos con tarjeta.",
+    "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido.",
   "card.insufficient_funds": "Tarjeta rechazada: fondos insuficientes",
   "card.expired": "Tarjeta rechazada: tarjeta caducada",
   "card.wrong_pin": "Tarjeta rechazada: PIN incorrecto",
@@ -4219,7 +4212,7 @@ export const es: Record<StringKey, string> = {
   "card.processing_error": "Tarjeta rechazada: no se ha podido procesar el pago",
   "card.not_permitted": "Tarjeta rechazada: este pago no está permitido",
   "card.test_card": "Tarjeta rechazada: se ha usado una tarjeta de prueba",
-  "card.mobile_authentication": "Tarjeta rechazada: autentícate en el móvil y vuelve a acercarlo",
+  "card.mobile_authentication": "Tarjeta rechazada: autenticación en el móvil necesaria",
   "card.cancelled": "Pago con tarjeta cancelado",
   "card.retry": "Reintentar",
   "card.tip": "Propina (opcional)",
@@ -4782,7 +4775,7 @@ export const es: Record<StringKey, string> = {
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
   "copied_bill.body":
-    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior. Pregunta a los clientes.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior.",
   "copied_bill.normal": "No ha pagado: tratar como una cuenta normal",
   "copied_bill.paid": "Pagada en el servidor anterior",
   "copied_bill.back": "Volver a la cuenta",
@@ -4792,7 +4785,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.close": "Cerrar como pagada en el servidor anterior",
   "copied_bill.unknown": "No se sabe",
   "copied_bill.refused_payments":
-    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior. Responde No ha pagado a «¿Ha pagado esta mesa?». Si los clientes pagaron el resto en el servidor anterior, regístralo a mano en Cobrar: el efectivo como Efectivo y la tarjeta como Otro datáfono, o como Tarjeta en un dispositivo sin lector de tarjetas. Si lo cobras otra vez, pagarán dos veces.",
+    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior.",
   "copied_bill.refused_payment_in_flight":
     "Un pago con tarjeta de esta cuenta aún no tiene resultado.",
   "copied_bill.refused_refund_in_progress":
@@ -5212,12 +5205,11 @@ export const es: Record<StringKey, string> = {
   "receipt_language.title": "Idioma del ticket",
   "receipt_language.button": "Ticket: {language}",
   "receipt_language.save_error": "No se ha podido guardar el idioma del ticket.",
-  "receipt_language.held_unsaved": "Aparcado sin su idioma del ticket: ábrelo y vuelve a elegir",
+  "receipt_language.held_unsaved": "Aparcado sin su idioma del ticket",
   "guest_bill.skip": "Omitir ›",
-  "invoice.held_unsaved":
-    "Aparcado sin los datos de su factura completa: ábrelo y vuelve a elegir Factura completa",
+  "invoice.held_unsaved": "Aparcado sin los datos de su factura completa",
   "invoice.held_unsaved_with_receipt_language":
-    "Aparcado sin los datos de su factura completa ni su idioma del ticket: ábrelo y vuelve a elegir ambos",
+    "Aparcado sin los datos de su factura completa ni su idioma del ticket",
   "action.choose": "Elegir",
   "receipt.error": "No se ha podido imprimir el ticket.",
   "payment_slip.request": "Imprimir justificante de pago",
@@ -5300,8 +5292,7 @@ export const es: Record<StringKey, string> = {
   "drawer_close.slip_queued_named": "Justificante enviado a la impresora «{name}».",
   "drawer_close.slip_unavailable":
     "No había una impresora de cajón disponible para el justificante.",
-  "drawer_close.slip_already_closed":
-    "El cajón ya estaba cerrado. Puedes reimprimir el justificante en Ventas.",
+  "drawer_close.slip_already_closed": "El cajón ya estaba cerrado.",
   "drawer_close.amount": "Introduce un importe con hasta dos decimales.",
   "drawer_close.too_much": "Introduce un importe que no supere el efectivo disponible.",
   "drawer_close.changed": "El servidor rechazó este paso del cierre de cajón.",
@@ -5397,8 +5388,7 @@ export const es: Record<StringKey, string> = {
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_title": "Cerrar la {table}",
-  "table.finish_overpaid_question":
-    "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina para cerrar la mesa.",
+  "table.finish_overpaid_question": "En la {bill} se han pagado {amount} de más.",
   "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
@@ -5713,8 +5703,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.state_pending": "En curso",
   "bill_pay.state_failed": "Fallido",
   "bill_pay.state_declined": "Rechazado",
-  "bill_pay.pending_where":
-    "Si no termina, se puede anular en el panel, en Comprobar pagos con tarjeta.",
   "bill_pay.refunded": "Devuelto: {amount}",
   "bill_pay.payment_ticket": "{kind} {number}, {date}: {total}",
   "bill_pay.kind_ticket": "Ticket",
@@ -5881,7 +5869,7 @@ export const es: Record<StringKey, string> = {
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",
   "bill_refund.pending":
-    "La devolución de {amount} con tarjeta está esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe; enviar y marchar platos sigue funcionando. Si no termina, se puede seguir en el panel, en Comprobar pagos con tarjeta.",
+    "La devolución de {amount} con tarjeta está esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe; enviar y marchar platos sigue funcionando.",
   "bill_refund.failed":
     "La devolución de {amount} con tarjeta no se completó, así que no se ha devuelto nada.",
   "party.changed": "Otro dispositivo ha cambiado {table}, así que se ha vuelto a cargar.",

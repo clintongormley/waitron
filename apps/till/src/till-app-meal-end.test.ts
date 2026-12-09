@@ -1138,7 +1138,7 @@ describe("till-app: a refusal after a send that got no answer", () => {
 
     const said = banner(el)!.textContent!;
     expect(said).toContain(t("meal_end.ticket_found"));
-    expect(said).not.toContain(codeMessage("meal_end.already_issued"));
+    expect(said).not.toContain("Take payment");
     expect(said).not.toContain(codeMessage("meal_end.no_printer"));
   });
 

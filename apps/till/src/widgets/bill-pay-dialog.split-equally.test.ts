@@ -489,7 +489,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ]);
     expect(root(el).querySelector("[data-pay-reserved]")).not.toBeNull();
     const unknown = root(el).querySelector("[data-pay-uncertain]")!;
-    expect(unknown.querySelector("[data-pay-pending-manager]")).not.toBeNull();
+    expect(unknown.querySelector("[data-pay-taken]")).not.toBeNull();
     expect(
       root(el).querySelector("[data-pay-reserved]")!.getBoundingClientRect().top -
         unknown.getBoundingClientRect().bottom,
@@ -728,7 +728,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ].map((shown) => shown?.textContent?.trim());
   const pendingSaid = (amount: string) => [
     t("bill_pay.uncertain").replace("{amount}", money(amount)),
-    t("bill_pay.pending_where"),
+    undefined,
   ];
 
   it("on a phone, Take the next after an amount whose card is still at the reader keeps saying so on Pay", async () => {

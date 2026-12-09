@@ -503,10 +503,17 @@ describe("till messages name the problem or the available control", () => {
       "Tickets are still shown here.",
       "Las comandas siguen apareciendo aquí.",
     ],
-    ["card.pending_check", "under Check card payments", "en Comprobar pagos con tarjeta"],
+    [
+      "card.pending_check",
+      "what this order charges cannot be changed.",
+      "no se puede cambiar el importe del pedido.",
+    ],
     ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],
-    ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
-    ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
+    [
+      "bill_refund.pending",
+      "sending and firing dishes still works.",
+      "enviar y marchar platos sigue funcionando.",
+    ],
   ] as const)(
     "%s names the expected detail and sends nobody elsewhere",
     (key, enPlace, esPlace) => {
@@ -516,8 +523,45 @@ describe("till messages name the problem or the available control", () => {
       expect(spanish).toContain(esPlace);
       expect(english).not.toMatch(sendsElsewhere);
       expect(spanish).not.toMatch(sendsElsewhere);
+      expect(english).not.toContain("Check card payments");
+      expect(spanish).not.toContain("Comprobar pagos con tarjeta");
     },
   );
+
+  it("has no separate sentence pointing a pending card payment to the dashboard", () => {
+    expect(Object.keys(en)).not.toContain("bill_pay.pending_where");
+    expect(Object.keys(es)).not.toContain("bill_pay.pending_where");
+  });
+
+  it.each([
+    ["tender.cash_at_till", "Take cash at a till.", "Cobra en efectivo en una caja."],
+    ["invoice.identifier_required", "Enter a Spanish tax ID", "Introduce un NIF"],
+    ["card.pending_check", "dashboard", "panel"],
+    ["card.mobile_authentication", "tap again", "vuelve a acercarlo"],
+    ["copied_bill.body", "Ask the guests.", "Pregunta a los clientes."],
+    ["copied_bill.refused_payments", "Answer Not paid", "Responde No ha pagado"],
+    ["receipt_language.held_unsaved", "open it", "ábrelo"],
+    ["invoice.held_unsaved", "open it", "ábrelo"],
+    ["invoice.held_unsaved_with_receipt_language", "open it", "ábrelo"],
+    ["drawer_close.slip_already_closed", "reprint the slip in Sales", "reimprimir el justificante"],
+    ["table.finish_overpaid_question", "Refund it or keep it", "Devuélvelos o déjalos"],
+    ["bill_refund.pending", "dashboard", "panel"],
+  ] as const)("%s says what failed without a next step", (key, enGone, esGone) => {
+    expect(catalogues["en-GB"]?.[key as StringKey]).not.toContain(enGone);
+    expect(catalogues["es-ES"]?.[key as StringKey]).not.toContain(esGone);
+  });
+
+  it.each([
+    ["department_transfer.desk_unavailable", "in the dashboard", "en el panel"],
+    ["service_zone.closed", "can still be paid or moved", "se pueden cobrar o mover"],
+    ["group.held_leaves_party", "another table", "otra mesa"],
+    ["bill.last_bill", "Choose Finish table", "Elige Cerrar mesa"],
+    ["meal_end.already_issued", "Take payment", "Cóbrala"],
+    ["meal_end.unserved_dishes", "Mark dishes", "Marca como servidos"],
+  ] as const)("code %s says what failed without a next step", (code, enGone, esGone) => {
+    expect(codeMessage(code, "en")).not.toContain(enGone);
+    expect(codeMessage(code, "es")).not.toContain(esGone);
+  });
 });
 
 it("says what closing the documents window does with the receipt, in both languages", () => {

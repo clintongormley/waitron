@@ -2329,13 +2329,11 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(text(row(el, "pay-4"))).toContain(t("bill_pay.state_declined"));
   });
 
-  it("shows a card still at the reader as in progress, and where a manager clears it", async () => {
+  it("shows a card still at the reader as in progress, and sends nobody elsewhere", async () => {
     const el = await mount({ balance: balanceOf({ payments: [cardAtReader] }) });
 
     expect(text(row(el, "pay-3"))).toContain(t("bill_pay.state_pending"));
-    expect(text(row(el, "pay-3").querySelector("[data-payment-pending]"))).toBe(
-      t("bill_pay.pending_where"),
-    );
+    expect(row(el, "pay-3").querySelector("[data-payment-pending]")).toBeNull();
     expect(row(el, "pay-3").querySelector("[data-payment-refund]")).toBeNull();
   });
 
@@ -3580,9 +3578,7 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
     expect(text(root(el).querySelector("[data-pay-taken]"))).toBe(
       t("bill_pay.uncertain").replace("{amount}", money("20.80")),
     );
-    expect(text(root(el).querySelector("[data-pay-pending-manager]"))).toBe(
-      t("bill_pay.pending_where"),
-    );
+    expect(root(el).querySelector("[data-pay-pending-manager]")).toBeNull();
     expect(text(next(el))).toBe(t("bill_pay.next"));
     expect(root(el).querySelector("[data-pay-continue]")).toBeNull();
 
@@ -3637,7 +3633,7 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
     );
   });
 
-  it("a handheld whose card is still in progress names the manager once, not again in its payments row", async () => {
+  it("a handheld whose card is still in progress sends nobody elsewhere, in its warning or its payments row", async () => {
     const el = await handheld({
       taken: { change: null, pending: "20.00" },
       balance: balanceOf({
@@ -3648,14 +3644,14 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
       }),
     });
 
-    expect(root(el).querySelectorAll("[data-pay-pending-manager]")).toHaveLength(1);
+    expect(root(el).querySelector("[data-pay-pending-manager]")).toBeNull();
     expect(root(el).querySelector("[data-payment-pending]")).toBeNull();
     expect(text(root(el).querySelector(`[data-payment="${pendingCard.id}"]`))).toContain(
       t("bill_pay.state_pending"),
     );
   });
 
-  it("a handheld with no warning of its own still says, in the row, where a manager clears another card", async () => {
+  it("a handheld with no warning of its own sends nobody elsewhere from another card's row", async () => {
     const el = await handheld({
       balance: balanceOf({
         total: "62.40",
@@ -3665,20 +3661,16 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
       }),
     });
 
-    expect(text(root(el).querySelector("[data-payment-pending]"))).toBe(
-      t("bill_pay.pending_where"),
-    );
+    expect(root(el).querySelector("[data-payment-pending]")).toBeNull();
   });
 
-  it("a counter till keeps the row's manager line beside today's sentence for a card in progress", async () => {
+  it("a counter till sends nobody elsewhere from the row beside today's sentence for a card in progress", async () => {
     const el = await mount({
       taken: { change: null, pending: "20.00" },
       balance: balanceOf({ reserved: "20.00", outstanding: "100.00", payments: [pendingCard] }),
     });
 
-    expect(text(root(el).querySelector("[data-payment-pending]"))).toBe(
-      t("bill_pay.pending_where"),
-    );
+    expect(root(el).querySelector("[data-payment-pending]")).toBeNull();
   });
 
   it("still shows the payment taken until Take the next is pressed", async () => {
