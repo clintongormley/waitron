@@ -33,6 +33,19 @@ interface PresentedTenderHost {
   rereadSetup(): void;
 }
 
+/** Nothing is recorded under a card machine refusal, so Pay's machine picker shows it and setup is
+ * read again for the venue's machines now. */
+export function machineRefused(
+  error: unknown,
+  id: number,
+  host: Pick<PresentedTenderHost, "showRefusal" | "rereadSetup">,
+): boolean {
+  if (!cardMachineRefused(error)) return false;
+  host.showRefusal(id, { code: "management.request_invalid", field: "otherCardMachineId" });
+  host.rereadSetup();
+  return true;
+}
+
 export class PresentedTender {
   constructor(private readonly host: PresentedTenderHost) {}
 
@@ -70,7 +83,7 @@ export class PresentedTender {
         this.host.close(open.id);
         return false;
       }
-      if (this.#machineRefused(open.id, error)) return true;
+      if (machineRefused(error, open.id, this.host)) return true;
       this.host.refuse(
         open.id,
         wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
@@ -78,15 +91,6 @@ export class PresentedTender {
       return true;
     });
     if (paid) this.host.close(open.id);
-  }
-
-  /** Nothing is recorded under a card machine refusal, so the machine's picker shows it and setup
-   * is read again for the venue's machines now. */
-  #machineRefused(id: number, error: unknown): boolean {
-    if (!cardMachineRefused(error)) return false;
-    this.host.showRefusal(id, { code: "management.request_invalid", field: "otherCardMachineId" });
-    this.host.rereadSetup();
-    return true;
   }
 
   /** The locked sheet's one action: {@link PresentedTenderHost.payWhole} sends the payment it holds for the bill as
@@ -100,7 +104,7 @@ export class PresentedTender {
     const manualCard = tender.method === "card";
     const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
       if (this.host.current(open.id) === null) return false;
-      if (this.#machineRefused(open.id, error)) return true;
+      if (machineRefused(error, open.id, this.host)) return true;
       if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
         this.host.refuse(open.id, wholeTabErrorOf(error, { manualCard }));
       return true;

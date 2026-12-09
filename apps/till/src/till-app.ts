@@ -3004,6 +3004,7 @@ export class TillApp extends LitElement {
         }
         if (surface === "table" && this.presentedPaying !== null) this.#closePresented();
         if (surface === "counter" && this.findingBill) {
+          if (this.presentedPaying?.found) this.#closePresented();
           this.#cancelFindBillRead();
           this.findingBill = false;
         }
@@ -5072,10 +5073,7 @@ export class TillApp extends LitElement {
           capabilities: this.capabilities,
           permissions: this.permissions,
         });
-        this.findBillError =
-          pending === undefined && !this.#unknownCardOutcome.has(row.workingOrderId)
-            ? undefined
-            : "sale.unconfirmed";
+        this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
         this.findingBill = true;
         this.#navigation.openPay(row.workingOrderId, "counter");
         return;
@@ -5652,8 +5650,10 @@ export class TillApp extends LitElement {
       void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]),
     payOpen: (id) => this.#presentedNow(id) !== null,
     closePay: (id) => this.#closePresented(id),
-    showPayRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
+    showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
+    rereadSetup: () => this.#noteSetupRevision(undefined, true),
     payRefused: (id, error) => this.#showPresentedRefusal(id, this.#counterRefusal(error)),
+    started: () => void this.#paymentsStarted++,
     payOnReader: (request, here, id) =>
       this.#withReaderPayment(true, () => this.#payDirectReader(request, here, id), request.id),
     sendEnded: (billId, error) => this.#saleSendEnded(billId, error),
@@ -9739,7 +9739,7 @@ export class TillApp extends LitElement {
       (id === undefined || open.id === id) &&
       open.session === this.#operatorSession &&
       (open.found
-        ? this.findingBill && this.collectionBill?.workingOrderId === open.billId
+        ? this.collectionBill?.workingOrderId === open.billId
         : open.billId === this.activeTabId && open.visit === this.#orderVisit)
       ? open
       : null;

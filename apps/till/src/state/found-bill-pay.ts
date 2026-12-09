@@ -14,6 +14,7 @@ import type { CounterError } from "./counter-error.js";
 import type { DeferredOffer } from "./deferred-close.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./held-invoice.js";
 import { settlementForTicket } from "./paid-settlement.js";
+import { machineRefused } from "./presented-tender.js";
 import {
   isReaderRefusal,
   profileRefusalOf,
@@ -106,8 +107,10 @@ export interface FoundBillPayHost {
   refreshAfterWrite(session: number): void;
   payOpen(id: number): boolean;
   closePay(id: number): void;
-  showPayRefusal(id: number, refusal: PayRefusal): void;
+  showRefusal(id: number, refusal: PayRefusal): void;
+  rereadSetup(): void;
   payRefused(id: number, error: CounterError): void;
+  started(): void;
   payOnReader(
     request: ReaderRequest,
     here: () => boolean,
@@ -158,6 +161,7 @@ export class FoundBillPay {
     let payment = unanswered;
     let reread = false;
     let readerLost = false;
+    if (payId !== undefined) host.started();
     host.setSubmitting(true);
     host.setWindowBusy(true);
     host.setWindowError(undefined);
@@ -238,6 +242,7 @@ export class FoundBillPay {
         if (payId !== undefined) host.closePay(payId);
         return;
       }
+      if (payId !== undefined && machineRefused(error, payId, host)) return;
       const tender = payment?.tender ?? ("tender" in detail ? detail.tender : undefined);
       refuse(
         unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
@@ -267,17 +272,21 @@ export class FoundBillPay {
     const billId = request.id;
     const reader = host.reader(request.readerId);
     const here = () => current() && host.payOpen(payId);
+    const markUnknown = () => {
+      host.markUnknown(billId);
+      if (current()) host.setWindowError("sale.unconfirmed");
+    };
     let unknown = false;
     try {
       const out = await host.payOnReader(request, here, payId).then(
         (answer) => {
           host.sendEnded(billId);
-          if (answer.outcome === "timeout") host.markUnknown(billId);
+          if (answer.outcome === "timeout") markUnknown();
           return answer;
         },
         (error: unknown) => {
           unknown = host.sendEnded(billId, error);
-          if (isNetworkFailure(error)) host.markUnknown(billId);
+          if (isNetworkFailure(error)) markUnknown();
           throw error;
         },
       );
@@ -293,7 +302,7 @@ export class FoundBillPay {
         host.paid(billId, ticket, invoiced, settlementForTicket("counter", ticket, reader));
         return "paid";
       }
-      host.showPayRefusal(
+      host.showRefusal(
         payId,
         out.noPaymentTaken
           ? { code: "payment_failed", text: t("bill_pay.no_payment_taken") }

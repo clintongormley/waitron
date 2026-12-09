@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import {
   cardPaymentOf,
   emit,
@@ -14,9 +14,11 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, json, listPage } from "../test/find-bill-fixtures.js";
+import { BAR_PRINTER, SECOND_READER, roleOf } from "../test/pay-equipment-fixtures.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { TillApi } from "./api/client.js";
+import type { DeviceEquipment } from "./api/device-session-api.js";
 import type { BillBalance } from "./api/payments-api.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApp } from "./till-app.js";
@@ -142,10 +144,14 @@ const ticket = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-do
 const payments = (posts: Post[]) => posts.filter((post) => !post.path.endsWith("/cancel"));
 
 /** Opens S/101 in Find a bill's window. */
-async function findBill(answers: (() => Promise<Response> | Response)[]) {
+async function findBill(
+  answers: (() => Promise<Response> | Response)[],
+  tillOver: Record<string, unknown> = {},
+  { smallScreen = false, ...apiOver }: Record<string, unknown> & { smallScreen?: boolean } = {},
+) {
   const { box, posts } = boxAnswering(answers);
   const api = stubApi({
-    getTill: vi.fn().mockResolvedValue(readerTill),
+    getTill: vi.fn().mockResolvedValue({ ...readerTill, ...tillOver }),
     getFindBill: vi.fn().mockResolvedValue(found),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
     listBills: vi.fn().mockResolvedValue(listPage([found])),
@@ -154,8 +160,9 @@ async function findBill(answers: (() => Promise<Response> | Response)[]) {
     pay: box.pay.bind(box),
     collectOrder: box.collectOrder.bind(box),
     cancelBillReaderPayment: box.cancelBillReaderPayment.bind(box),
+    ...apiOver,
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await openTable(el);
   emit(shell(el), "find-bill");
   await flush(el);
@@ -314,6 +321,8 @@ it("a reader timeout marks the bill: reopened from Find a bill it reads as uncon
   await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await flush(el);
+  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
 
@@ -327,21 +336,99 @@ it("a reader timeout marks the bill: reopened from Find a bill it reads as uncon
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
 });
 
-it("a reader answer that comes after Pay closed opens no Paid screen and shows nothing", async () => {
-  let answer!: (response: Response) => void;
-  const { el, posts } = await findBill([() => new Promise<Response>((done) => (answer = done))]);
-  const shown = await openPay(el);
+/** Sends a reader card from Pay whose answer waits; `answer` sends the box's answer. */
+async function readerSendOut() {
+  let release!: (response: Response) => void;
+  const found = await findBill([() => new Promise<Response>((done) => (release = done))]);
+  const shown = await openPay(found.el);
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-  await vi.waitFor(() => expect(posts).toHaveLength(1));
-  emit(shown, "presented-pay-close");
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await vi.waitFor(() => expect(found.posts).toHaveLength(1));
+  const answer = async (response: Response) => {
+    release(response);
+    await flush(found.el, 8);
+  };
+  return { ...found, answer };
+}
 
-  answer(await receivedCard("reader"));
-  await flush(el, 8);
+it("a captured reader answer that comes after the window closed opens no Paid screen, and S/101 opened again shows no Pay", async () => {
+  const { el, answer } = await readerSendOut();
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+
+  await answer(await receivedCard("reader"));
 
   expect(ticket(el)).toBeNull();
   expect(pay(el)).toBeNull();
-  expect(windowOf(el)?.error).toBeUndefined();
+  await reopen(el);
+  await flush(el);
+  expect(pay(el)).toBeNull();
+  expect(ticket(el)).toBeNull();
+});
+
+it("a captured reader answer that comes after sign-out opens no Paid screen and no Pay", async () => {
+  const { el, answer } = await readerSendOut();
+  emit(shell(el), "logout");
+  await flush(el);
+
+  await answer(await receivedCard("reader"));
+
+  expect(ticket(el)).toBeNull();
+  expect(pay(el)).toBeNull();
+});
+
+it("Pay left open when the window closes does not come back when S/101 is opened again", async () => {
+  const { el } = await findBill([]);
+  await openPay(el);
+
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  await reopen(el);
+  await flush(el);
+
+  expect(pay(el)).toBeNull();
+});
+
+it("Other card machine refused for a machine setup no longer lists clears the choice, marks the picker and reads setup again", async () => {
+  const key = `waitron.otherCardMachine.${till.nif}`;
+  localStorage.setItem(key, "m-1");
+  onTestFinished(() => localStorage.removeItem(key));
+  const { el, api, posts } = await findBill(
+    [
+      () =>
+        json(
+          {
+            error: {
+              code: "management.request_invalid",
+              params: { field: "otherCardMachineId" },
+            },
+          },
+          400,
+        ),
+    ],
+    {
+      otherCardMachines: [
+        { id: "m-1", name: "BBVA", paysInto: "other" },
+        { id: "m-2", name: "Sabadell", paysInto: "other" },
+      ],
+    },
+  );
+  const shown = await openPay(el);
+  const inPay = (selector: string) => shown.shadowRoot!.querySelector<HTMLElement>(selector);
+  await userEvent.click(inPay("[data-quiet-pay-manual]")!);
+  await shown.updateComplete;
+  expect(inPay("wt-combobox")).toHaveProperty("value", "m-1");
+  const reads = vi.mocked(api.getTill).mock.calls.length;
+
+  await userEvent.click(inPay("[data-pay-continue]")!);
+
+  await expect.poll(() => vi.mocked(api.getTill).mock.calls.length).toBe(reads + 1);
+  await flush(el);
+  expect(pay(el)).toBe(shown);
+  expect(inPay("wt-combobox")).toHaveProperty("value", "");
+  expect(inPay("wt-combobox")).toHaveProperty("error", t("other_card.removed"));
+  expect(payments(posts)).toHaveLength(1);
+  expect(payments(posts)[0]!.body).toMatchObject({ otherCardMachineId: "m-1" });
+  expect(ticket(el)).toBeNull();
 });
 
 it("a cash payment that got no answer opens Pay locked on Confirm payment, with no Charge, and Confirm payment resends it", async () => {
@@ -368,4 +455,67 @@ it("a cash payment that got no answer opens Pay locked on Confirm payment, with 
   expect(posts).toHaveLength(2);
   expect(posts[1]!.body).toEqual(posts[0]!.body);
   expect(windowOf(el)).toBeNull();
+});
+
+/** A phone with no reader chosen, offered Lector 2 as its only one. */
+const firstUse: DeviceEquipment = {
+  roles: [
+    roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+    roleOf("card_terminal", null, [SECOND_READER]),
+  ],
+};
+const pickLector2 = {
+  role: "card_terminal",
+  selection: { id: "r2" },
+  via: "list",
+  takeOver: false,
+};
+const holdingLector2: DeviceEquipment = {
+  roles: [
+    roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+    roleOf("card_terminal", SECOND_READER, [SECOND_READER]),
+  ],
+};
+
+it("on a phone, Pay over the window reads the phone's equipment as it opens and picks up the one free reader", async () => {
+  const setDeviceEquipment = vi.fn().mockResolvedValue(holdingLector2);
+  const { el } = await findBill(
+    [],
+    {},
+    {
+      smallScreen: true,
+      getDeviceEquipment: vi.fn().mockResolvedValue(firstUse),
+      setDeviceEquipment,
+    },
+  );
+
+  await openPay(el);
+
+  await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());
+  expect(setDeviceEquipment.mock.calls[0]![0]).toEqual(pickLector2);
+});
+
+it("on a phone, a payment sent from Pay while its opening equipment read is out leaves the reader to the waiter", async () => {
+  const setDeviceEquipment = vi.fn().mockResolvedValue(holdingLector2);
+  const getDeviceEquipment = vi.fn().mockResolvedValue(firstUse);
+  const { el, posts } = await findBill(
+    [() => json({ error: { code: "order.payment_in_flight" } }, 409)],
+    {},
+    { smallScreen: true, getDeviceEquipment, setDeviceEquipment },
+  );
+  const opening: ((equipment: DeviceEquipment) => void)[] = [];
+  getDeviceEquipment.mockImplementation(
+    () => new Promise<DeviceEquipment>((done) => opening.push(done)),
+  );
+  const shown = await openPay(el);
+  expect(opening).toHaveLength(1);
+
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.payment_in_flight"));
+  opening[0]!(firstUse);
+  await flush(el, 6);
+
+  expect(payments(posts)).toHaveLength(1);
+  expect(pay(el)).toBe(shown);
+  expect(setDeviceEquipment).not.toHaveBeenCalled();
 });
