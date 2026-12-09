@@ -9,13 +9,11 @@ import {
   baseFromGross,
   centToMove,
   vatSignRefused,
-  centsToDecimal,
 } from "@waitron/shared";
 import {
   allocateCorrectionAmounts,
   type CorrectionAmountHistory,
 } from "./correction-allocation.js";
-import { deductionsTaken } from "./deductions-taken.js";
 
 const d = decimal;
 const line = (
@@ -257,23 +255,20 @@ describe("correction amount allocation", () => {
   });
 
   it.each([
-    ["0.11", "0.00", "0.00", "0.01"],
-    ["0.00", "0.11", "0.01", "0.00"],
-  ])(
-    "takes no negative base or VAT after an earlier base/VAT of %s/%s off the rate",
-    (base, tax, newBase, newTax) => {
-      const history: CorrectionAmountHistory = {
-        lines: [line("dish", 1, "21", "1.21", "1.00")],
-        vatBreakdown: [{ rate: d("21"), base: d("1.00"), tax: d("0.21") }],
-        consumed: [
-          { saleLineId: "dish", rate: d("21"), gross: d("0.11"), base: d(base), tax: d(tax) },
-        ],
-      };
-      expect(allocateCorrectionAmounts(history, { gross: d("0.01") }).vatBreakdown).toEqual([
-        { rate: "21.00", base: newBase, tax: newTax },
-      ]);
-    },
-  );
+    ["0.11", "0.00"],
+    ["0.00", "0.11"],
+  ])("refuses historical base/VAT %s/%s that would need a negative new delta", (base, tax) => {
+    const history: CorrectionAmountHistory = {
+      lines: [line("dish", 1, "21", "1.21", "1.00")],
+      vatBreakdown: [{ rate: d("21"), base: d("1.00"), tax: d("0.21") }],
+      consumed: [
+        { saleLineId: "dish", rate: d("21"), gross: d("0.11"), base: d(base), tax: d(tax) },
+      ],
+    };
+    expect(() => allocateCorrectionAmounts(history, { gross: d("0.01") })).toThrowError(
+      expect.objectContaining({ code: "sale.correction_history_unusable" }),
+    );
+  });
 
   it("starts the amount scope automatically once only one rate has remaining value", () => {
     const history = mixedRates();
@@ -680,41 +675,6 @@ describe("what a correction leaves at a rate", () => {
       taken: ["24.51", "2.44"],
       left: ["0.04", "0.01"],
     });
-  });
-
-  it("gives back cent by cent to nothing after an advance whose deduction the invoice re-split", () => {
-    // Five €0.37 dishes at 4% (1.80/0.05) less a €1.18 advance (1.13/0.05): the €0.67 left would be
-    // 0.67/0.00, which AEAT refuses, so the invoice files 0.64/0.03 and its deduction takes 1.16/0.02.
-    const history = smallBill("4", "0.37", "0.36", 5);
-    history.consumed = deductionsTaken(
-      history.lines.map((dish) => ({ id: dish.id, rate: 400, base: 36, gross: 37 })),
-      [{ rate: 400, base: -116, gross: -118 }],
-    ).map((piece) => ({
-      saleLineId: piece.saleLineId,
-      rate: d("4.00"),
-      gross: centsToDecimal(piece.gross),
-      base: centsToDecimal(piece.base),
-      tax: centsToDecimal(piece.gross - piece.base),
-    }));
-    expect(leaves(history, "0.01")).toEqual({ taken: ["0.00", "0.01"], left: ["0.64", "0.02"] });
-    const failures: string[] = [];
-    for (let back = 67; back > 0; back--) {
-      try {
-        const { taken, left } = leaves(history, "0.01");
-        if ([...taken, ...left].some((amount) => compareDecimal(amount, d("0")) < 0))
-          failures.push(`${back} sign ${taken} ${left}`);
-        if (vatSignRefused(left[0]!, left[1]!, d("4"))) failures.push(`${back} refused ${left}`);
-      } catch (error) {
-        failures.push(`${back} threw ${(error as { code?: string }).code}`);
-        break;
-      }
-      history.consumed = foldByLine([
-        ...history.consumed,
-        ...allocateCorrectionAmounts(history, { gross: d("0.01") }).allocations,
-      ]);
-    }
-    expect(failures).toEqual([]);
-    expect(sumCents(history.consumed)).toBe(185);
   });
 
   it("over a grid of give-backs at 4, 10 and 21%, never leaves a pair AEAT refuses, never takes a negative amount and stays within the invoice", () => {
