@@ -57,7 +57,7 @@ export class OpenDraftRow implements ReactiveController {
 
   readonly #sentOpened = (event: Event): void => {
     event.stopPropagation();
-    if (this.#opened !== undefined) this.close();
+    if (this.#opened !== undefined) this.#closeNew();
   };
 
   readonly #tap = (event: Event): void => {
@@ -72,8 +72,7 @@ export class OpenDraftRow implements ReactiveController {
     this.#opened = this.#blocked(store)
       ? undefined
       : { store, line, generation: store.loadGeneration };
-    if (this.#opened !== undefined)
-      this.#host.shadowRoot?.querySelector("till-sent-orders")?.closeOpen();
+    if (this.#opened !== undefined) this.#closeSent();
     this.#host.requestUpdate();
     if (this.#opened === undefined) return;
     void this.reveal().then(() => {
@@ -107,9 +106,19 @@ export class OpenDraftRow implements ReactiveController {
     if (box != null) revealOpenBox(box, this.#scroller());
   }
 
+  /** Closes the open row, new or sent. */
   close(): void {
+    this.#closeNew();
+    this.#closeSent();
+  }
+
+  #closeNew(): void {
     this.#opened = undefined;
     this.#host.requestUpdate();
+  }
+
+  #closeSent(): void {
+    this.#host.shadowRoot?.querySelector("till-sent-orders")?.closeOpen();
   }
 
   #blocked(store: WorkingOrderStore): boolean {

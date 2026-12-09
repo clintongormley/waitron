@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { openSentRow, sentRowButton } from "../../test/open-sent-row.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
-import { baskets, open, q } from "./till-table-order-screen.drag.test-helpers.js";
+import { baskets, hold, open, pointer, q } from "./till-table-order-screen.drag.test-helpers.js";
 import {
   draftRow,
   openDraftLine,
@@ -14,7 +14,10 @@ import {
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(() => setLocale("en"));
-afterEach(cleanupWidgets);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanupWidgets();
+});
 
 async function openAt(width: number) {
   await page.viewport(width, 1800);
@@ -102,11 +105,33 @@ it("a new dish's changed count and note survive a sent dish opening", async () =
   expect(again.querySelector("wt-stepper")!.value).toBe(2);
 });
 
-it("selecting several new dishes leaves an open sent dish open", async () => {
+it("ticking a new dish lets go of the open sent dish, and ticking a second keeps both ticked", async () => {
   const { el } = await openAt(1280);
+  const ticked = () =>
+    [1, 2].map((at) => q(el, `[data-draft-select="${at}"]`).getAttribute("aria-checked"));
   await openSentRow(panel(el), "l-tarta");
+  expect(await framed(el)).toEqual(["Tarta"]);
   q(el, '[data-draft-select="1"]').click();
-  expect(await framed(el)).toEqual(["Tarta"]);
-  await userEvent.click(draftRow(el, 2)!);
-  expect(await framed(el)).toEqual(["Tarta"]);
+  expect(await framed(el)).toEqual([]);
+  expect(ticked()).toEqual(["true", "false"]);
+  q(el, '[data-draft-select="2"]').click();
+  expect(await framed(el)).toEqual([]);
+  expect(ticked()).toEqual(["true", "true"]);
 });
+
+it.each([390, 1280])(
+  "at %i px holding a new dish to select it lets go of the open sent dish",
+  async (width) => {
+    const { el } = await openAt(width);
+    await openSentRow(panel(el), "l-tarta");
+    expect(await framed(el)).toEqual(["Tarta"]);
+    const row = draftRow(el, 1)!;
+    const at = await hold(row);
+    pointer(window, "pointerup", at);
+    vi.useRealTimers();
+    row.click();
+    expect(await framed(el)).toEqual([]);
+    expect(sentRowButton(panel(el), "l-tarta").getAttribute("aria-expanded")).toBe("false");
+    expect(q(el, '[data-draft-select="1"]').getAttribute("aria-checked")).toBe("true");
+  },
+);
