@@ -28,14 +28,15 @@ const COUNT_WORDS: Record<CountWords, readonly [StringKey, StringKey]> = {
   items: ["order_counts.items", "order_counts.items_one"],
 };
 
-/** A dish's tile. A tap on a sellable dish runs `onTap` with the tile; on a sold-out one it opens
- * the dish's information, as holding it or Shift+F10 does. `count` is the dish's items in the order being
- * taken (a table's New order or the Counter's basket); undefined, or 0, draws none. A stopped dish
- * is faded but still taps as any sellable dish does; `stopWords` say its clock to a screen reader. */
+/** A dish's tile. A tap on a sellable dish runs `onTap` with the tile and its click, which `onTap`
+ * cancels to keep a refused tap from buzzing; on a sold-out one it opens the dish's information, as
+ * holding it or Shift+F10 does. `count` is the dish's items in the order being taken (a table's New
+ * order or the Counter's basket); undefined, or 0, draws none. A stopped dish is faded but still
+ * taps as any sellable dish does; `stopWords` say its clock to a screen reader. */
 export function dishTile(
   product: TillProduct,
   count: number | undefined,
-  onTap: (tile: HTMLElement) => void,
+  onTap: (tile: HTMLElement, event: MouseEvent) => void,
   handlers: DishTileHandlers,
   words: CountWords,
   mark: DishMark = "normal",
@@ -47,6 +48,7 @@ export function dishTile(
   return html`<wt-button
     class="tile"
     data-kind="product"
+    data-buzz-on-click
     style=${paint ?? nothing}
     ?data-painted=${paint !== undefined}
     ?data-sold-out=${!sellable}
@@ -61,9 +63,9 @@ export function dishTile(
     }}
     @pointerdown=${(event: PointerEvent) => handlers.press(product, event)}
     @click=${(event: MouseEvent) => {
-      if (event.detail !== 0 && handlers.held()) return;
-      if (!sellable) handlers.info(product);
-      else onTap(event.currentTarget as HTMLElement);
+      if (event.detail !== 0 && handlers.held()) event.preventDefault();
+      else if (!sellable) handlers.info(product);
+      else onTap(event.currentTarget as HTMLElement, event);
     }}
   >
     ${menuDishFace({

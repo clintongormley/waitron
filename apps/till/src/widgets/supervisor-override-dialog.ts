@@ -393,6 +393,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     return html`<div class="pad-wrap" ?inert=${locked}>
       <till-numeric-pad
         mode="pin"
+        data-buzz-on-click
         .value=${this.pin}
         @wt-change=${(event: Event) => this.#onPadChange(event)}
         @pad-enter=${() => pressIfEnabled(this.renderRoot.querySelector<HTMLElement>(".authorize"))}

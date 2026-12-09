@@ -12,7 +12,7 @@ afterEach(() => {
   delete (navigator as { maxTouchPoints?: unknown }).maxTouchPoints;
 });
 
-test("a press on any button in the page buzzes once main has run", async () => {
+test("a press on a button buzzes once main has run", async () => {
   vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
   const vibrate = vi.spyOn(navigator, "vibrate").mockReturnValue(true);
   Object.defineProperty(navigator, "maxTouchPoints", { value: 1, configurable: true });

@@ -11,6 +11,7 @@ import {
   lastOrdersNoteStyles,
 } from "./last-orders-line.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
+import { pressBuzz } from "../press-buzz.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
@@ -117,8 +118,9 @@ export class TillMenuBrowser extends LitElement {
         if (at.target === this.#pressedTarget) this.#suppressClick = true;
       },
       longPress: (at) => {
-        if (at.target === this.#pressedTarget && this.#pressedProduct)
-          this.infoProduct = this.#pressedProduct;
+        if (at.target !== this.#pressedTarget || !this.#pressedProduct) return;
+        this.infoProduct = this.#pressedProduct;
+        pressBuzz();
       },
       cancel: () => {
         this.#suppressClick = true;
@@ -590,12 +592,19 @@ export class TillMenuBrowser extends LitElement {
     });
   }
 
+  /** Keeps a dish's tap from buzzing when the order takes no edits and no options opened. */
+  #tap(event: Event, take: () => void): void {
+    const locked = this.store.sending || this.store.editsLocked;
+    take();
+    if (locked && this.pickerProduct === undefined) event.preventDefault();
+  }
+
   #dishTile(product: TillProduct): TemplateResult {
     return dishTile(
       product,
       this.inOrder?.get(product.id),
-      (tile) => {
-        this.#pick(product);
+      (tile, event) => {
+        this.#tap(event, () => this.#pick(product));
         if (this.weighs && !soldByTheUnit(product)) this.#keepTileAboveAmount(tile);
       },
       this.#dishHandlers,
@@ -785,7 +794,7 @@ export class TillMenuBrowser extends LitElement {
               .busy=${this.store.editsLocked}
               .choiceOf=${choiceOf}
               .lastOrders=${this.lastOrders}
-              @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#pickSetMenu(event.detail)}
+              @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#tap(event, () => this.#pickSetMenu(event.detail))}
             ></till-set-menu-folder>`
       }
     </section>`;

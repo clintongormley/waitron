@@ -849,6 +849,7 @@ export class TillLockScreen extends LitElement {
       <div class="pad-wrap" ?inert=${throttled}>
         <till-numeric-pad
           mode="pin"
+          data-buzz-on-click
           .value=${this.pin}
           @wt-change=${(event: Event) => this.#onPadChange(event)}
           @pad-enter=${() => pressIfEnabled(this.#button(".submit"))}
