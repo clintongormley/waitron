@@ -7,7 +7,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Actions and choices
 
-- `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and style either mode through the `button` part. See **Pay**, **Searching…** and **Dialog examples**.
+- `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and style either mode through the `button` part. See **Pay**, **Searching…**, the greyed-out **Pay** beside it, and **Dialog examples**.
 - `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples.
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
 - `pairedHeadingTick` draws the green check beside a paired device or card reader’s name in Dashboard. [Source](../../packages/ui/src/paired-heading.ts)
