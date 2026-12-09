@@ -111,7 +111,6 @@ export class CustomerChangeFlow {
     this.#open = new CustomerChange(saleId, view);
     this.#from = this.#deps.receipt();
     this.#done = this.#pending = null;
-    clearTimeout(this.#following);
     this.#deps.host.requestUpdate();
   }
 
@@ -266,7 +265,6 @@ export class CustomerChangeFlow {
     // A ticket that reads the document's deliveries itself feeds the line (`ticketDeliveriesRead`).
     if (beingEmailed(document.sent) && this.#deps.ticketDeliveries(document.saleId) === null)
       this.#follow(done.receipt, document);
-    else clearTimeout(this.#following);
     this.#deps.host.requestUpdate();
   }
 
