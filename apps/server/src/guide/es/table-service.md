@@ -335,6 +335,8 @@ pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abr
 aún sin terminar, y las devoluciones a tarjeta que aún esperan a la compañía de la tarjeta, están en
 una franja propia encima de ella, de la más antigua a la más reciente, sean del día que sean: tócala y elige una para continuar.
 
+Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fecha elegida.
+
 Desde un recibo o justificante de devolución, pulsa **Buscar cuenta** o el botón Atrás del
 navegador para volver a tu búsqueda.
 

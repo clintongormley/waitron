@@ -6,6 +6,8 @@ import "@waitron/ui/src/components/wt-input.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import type { FailedReadView } from "../state/first-read.js";
+import { firstReadNotice } from "./first-read-notice.js";
 
 export function voidReasons(reasons: AdjustmentReason[] | null): AdjustmentReason[] {
   return (reasons ?? []).filter((reason) => reason.actions.includes("cancel"));
@@ -14,6 +16,7 @@ export function voidReasons(reasons: AdjustmentReason[] | null): AdjustmentReaso
 export interface ReasonPicker {
   reasons: AdjustmentReason[] | null;
   reasonsLoading: boolean;
+  reasonsFailure?: FailedReadView;
   reasonId: string;
   note: string;
   disabled: boolean;
@@ -72,17 +75,17 @@ export function reasonPicker(picker: ReasonPicker) {
     }
     ${picker.reasons !== null && offered.length === 0 ? html`<p>${t("adjust.no_reasons")}</p>` : nothing}
     ${
-      picker.reasons === null
-        ? html`<wt-button
-            variant="secondary"
-            data-reasons-retry
-            .disabled=${picker.disabled || picker.reasonsLoading}
-            .loading=${picker.reasonsLoading}
-            @click=${() => {
-              if (!picker.disabled && !picker.reasonsLoading) picker.onRetry();
-            }}
-            >${t("find_page.retry")}</wt-button
-          >`
+      picker.reasons === null && picker.reasonsFailure !== undefined
+        ? html`<div data-reasons-retry>
+            ${firstReadNotice(
+              picker.reasonsFailure,
+              () => {
+                if (!picker.disabled && !picker.reasonsLoading) picker.onRetry();
+              },
+              true,
+              picker.disabled || picker.reasonsLoading,
+            )}
+          </div>`
         : nothing
     }`;
 }

@@ -470,7 +470,7 @@ it("names the unreachable box when the drawer router finds none answering", asyn
   });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
-      "This device could not reach the box.",
+      "Can't reach the box.",
     ),
   );
 });

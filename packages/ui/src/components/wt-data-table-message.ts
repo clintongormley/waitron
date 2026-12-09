@@ -5,7 +5,7 @@ import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "../first
 import { readStateCopy } from "../i18n/read-state-strings.js";
 import type { WtButton } from "./wt-button.js";
 
-export type TableReadError = { message: string; retry: () => void };
+export type TableReadError = { message: string; retry: () => void; unreachable?: boolean };
 
 export class TableReadState implements ReactiveController {
   #view: FirstReadView = "quiet";
@@ -47,16 +47,16 @@ export class TableReadState implements ReactiveController {
     });
   }
 
-  error({ message, retry }: TableReadError) {
+  error({ message, retry, unreachable }: TableReadError, inline: boolean) {
     return firstReadNotice(
-      { failed: message },
+      unreachable ? "unreachable" : { failed: message },
       readStateCopy(document.documentElement.lang),
       () => {
         this.#retryFocused =
           this.host.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry") ?? false;
         retry();
       },
-      true,
+      inline,
     );
   }
 
@@ -80,6 +80,30 @@ export function tableMessage(message: string, action?: string) {
 export const tableMessageStyles = css`
   ${emptyReadMessageStyles}
   ${firstReadNoticeStyles}
+
+  .table-body {
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    gap: var(--wt-space-3);
+  }
+
+  .table-rows:has(> [data-first-read-failed]) {
+    position: relative;
+  }
+
+  .table-rows:has(> [data-first-read-failed]) > .scroll {
+    isolation: isolate;
+  }
+
+  .table-rows > [data-first-read-failed]:not(.inline) {
+    inset-block-start: var(--wt-refusal-heading-size);
+  }
+
+  .table-rows:has(> [data-first-read-failed]:not(.inline)) > .scroll tbody {
+    opacity: var(--wt-opacity-disabled);
+  }
 
   .table-loading {
     position: relative;

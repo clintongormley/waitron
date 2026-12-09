@@ -1,0 +1,29 @@
+import { html } from "lit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { codeMessage } from "../i18n/codes.js";
+import { currentLocale, t } from "../i18n/t.js";
+import type { refusalOf } from "../state/bill-payment.js";
+import { recoveryLinkOf, refusalWords } from "./give-back-steps.js";
+
+export function refundReadNotice(
+  refusal: ReturnType<typeof refusalOf>,
+  fullInvoice: boolean,
+  readAgain: () => void,
+) {
+  const noAnswer = refusal.code === "network";
+  const message =
+    refusal.code === "sale.not_found"
+      ? t("give_back.read_failed")
+      : refusalWords(refusal, fullInvoice);
+  const retry = noAnswer || message === codeMessage("server.internal");
+  return html`<div data-receipt-read-error>
+    ${firstReadNotice(
+      noAnswer ? "unreachable" : { failed: message },
+      { ...readStateCopy(currentLocale()), retry: t("server.try_again") },
+      retry ? readAgain : undefined,
+      true,
+    )}
+    ${recoveryLinkOf(refusal)}
+  </div>`;
+}

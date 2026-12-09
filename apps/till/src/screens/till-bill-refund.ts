@@ -291,6 +291,7 @@ export function renderBillRefunding(view: {
       .busy=${open.busy}
       .reasons=${open.reasons}
       .reasonsLoading=${open.reasonsLoading}
+      .reasonsFailure=${open.reasonsFailure}
       @bill-refund-payment=${(event: CustomEvent<BillPaymentView>) => view.choose(event.detail)}
       @bill-refund-reasons=${(event: Event) => {
         event.stopPropagation();

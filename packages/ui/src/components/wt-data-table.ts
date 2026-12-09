@@ -442,14 +442,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         border-radius: 0;
       }
 
-      .table-body {
-        display: flex;
-        align-items: stretch;
-        flex: 1 1 auto;
-        min-block-size: 0;
-        gap: var(--wt-space-3);
-      }
-
       .filters-panel[data-side] {
         position: static;
         flex: none;
@@ -3024,20 +3016,20 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   /** Keep the same toolbar and filter panel mounted when a choice empties or restores the rows. */
-  #withToolbar(content: unknown) {
+  #withToolbar(content: unknown, retained = false) {
     const notice =
       this.readError && !this.loading && !this.errorMessage
-        ? this.#readState.error(this.readError)
+        ? this.#readState.error(this.readError, !retained)
         : nothing;
     const tags = this.#filterTags.active();
     const rows = html`<div class="table-rows">
       <slot name="row-refusal" @slotchange=${placeRowRefusal}></slot>
-      ${content}
+      ${notice}${content}
     </div>`;
     return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event), !this.filtersOpen)}<slot
         name="toolbar-bottom"
       ></slot
-      >${notice}${
+      >${
         this.#hasFilters()
           ? html`<div class="table-body">${this.#renderFiltersPanel()}${rows}</div>`
           : rows
@@ -3312,6 +3304,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
             ${showTotals && shown.length > 0 ? renderTableTotals(this.totalsRows, shown) : nothing}
           </table>
         </div>`,
+        true,
       );
     }
 
@@ -3488,6 +3481,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
           ${showTotals && shown.length > 0 ? renderTableTotals(this.totalsRows, shown, true) : nothing}
         </table>
       </div>`,
+      true,
     );
   }
 }

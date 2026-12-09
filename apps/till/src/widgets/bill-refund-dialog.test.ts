@@ -507,21 +507,25 @@ describe("till-bill-refund-dialog: how much and why", () => {
   });
 
   it("offers Retry when the reasons could not be read and asks the app to read them again", async () => {
-    const el = await mount({ reasons: null });
+    const el = await mount({ reasons: null, reasonsLoading: true });
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
+    el.reasonsFailure = { failed: "adjust.reasons_error" };
+    el.reasonsLoading = false;
+    await el.updateComplete;
     const retried = capture<unknown>(el, "bill-refund-reasons");
-    await click(el, "[data-reasons-retry]");
+    await click(el, "[data-reasons-retry] [data-first-read-retry]");
     expect(retried).toHaveLength(1);
 
     el.reasonsLoading = true;
     await el.updateComplete;
     expect(field(el, "reason")!.disabled).toBe(true);
-    await click(el, "[data-reasons-retry]");
+    await click(el, "[data-reasons-retry] [data-first-read-retry]");
     expect(retried).toHaveLength(1);
 
     el.reasons = reasons;
     el.reasonsLoading = false;
     await el.updateComplete;
-    expect(root(el).querySelector("[data-reasons-retry]")).toBeNull();
+    expect(root(el).querySelector("[data-reasons-retry] [data-first-read-retry]")).toBeNull();
     expect(field(el, "reason")!.value).toBe("");
   });
 

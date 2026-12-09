@@ -157,6 +157,10 @@ test("a failed page read offers one retry without resetting the current results 
   await userEvent.fill(page.elementLocator(search), "Zed");
   const filters = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
   await userEvent.click(filters);
+  const firstRow = root.querySelector("tbody tr")!;
+  const body = root.querySelector("tbody")!;
+  const rowTop = firstRow.getBoundingClientRect().top;
+  const normalOpacity = Number(getComputedStyle(body).opacity);
   const retry = vi.fn();
   el.readError = { message: "Bills could not be loaded.", retry };
   await el.updateComplete;
@@ -164,6 +168,15 @@ test("a failed page read offers one retry without resetting the current results 
   expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
     "Bills could not be loaded.",
   );
+  const notice = root.querySelector<HTMLElement>("[data-first-read-failed]")!;
+  expect(getComputedStyle(notice).position).toBe("absolute");
+  const headings = root.querySelector("thead")!;
+  expect(Number(getComputedStyle(body).opacity)).toBeLessThan(normalOpacity);
+  expect(getComputedStyle(headings).opacity).toBe("1");
+  expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    headings.getBoundingClientRect().bottom,
+  );
+  expect(firstRow.getBoundingClientRect().top).toBe(rowTop);
   expect(shown(el)).toEqual(["z", "a"]);
   expect(tableSearchInput(root)).toBe(search);
   expect(search.value).toBe("Zed");
@@ -175,6 +188,35 @@ test("a failed page read offers one retry without resetting the current results 
   const button = page.getByRole("button", { name: "Try again" });
   await userEvent.click(button);
   expect(retry).toHaveBeenCalledOnce();
+  el.readError = undefined;
+  await el.updateComplete;
+  expect(Number(getComputedStyle(body).opacity)).toBe(normalOpacity);
+});
+
+test("a failed page read keeps an uncapped table tall enough to show its retained rows", async () => {
+  const { el } = await table();
+  const root = el.shadowRoot!;
+  const scroll = root.querySelector(".scroll")!;
+  const before = scroll.getBoundingClientRect().height;
+  expect(before).toBeGreaterThan(root.querySelector("thead")!.getBoundingClientRect().height);
+
+  el.readError = { message: "Bills could not be loaded.", retry: vi.fn() };
+  await el.updateComplete;
+
+  expect(scroll.getBoundingClientRect().height).toBeCloseTo(before);
+});
+
+test("a failed first read names the unreachable box in the empty list slot", async () => {
+  const { el } = await table({ rows: [] });
+  el.readError = Object.assign(
+    { message: "Bills could not be loaded.", retry: vi.fn() },
+    { unreachable: true },
+  );
+  await el.updateComplete;
+  const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]")!;
+  expect(notice.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Can't reach the box.");
+  expect(getComputedStyle(notice).position).toBe("relative");
+  expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
 });
 
 test.each([390, 1000])("a failed local read leaves Filters open at %i px", async (width) => {

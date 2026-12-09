@@ -67,7 +67,10 @@ export function refundDetails(
     onAmount: (amount: string) => void;
     onEnter: () => void;
   } & Omit<DishLinesOptions, "ticked" | "portionCounts"> &
-    Pick<ReasonPicker, "reasons" | "reasonsLoading" | "onReason" | "onNote" | "onRetry">,
+    Pick<
+      ReasonPicker,
+      "reasons" | "reasonsLoading" | "reasonsFailure" | "onReason" | "onNote" | "onRetry"
+    >,
 ) {
   const { purpose, view, draft, errors } = options;
   const label = t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount");

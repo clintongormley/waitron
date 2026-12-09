@@ -76,7 +76,13 @@ import {
   rememberFloorPlan,
   rememberFloorZone,
 } from "./state/floor-plan-memory.js";
-import { firstReadFailed, startFirstRead, type FirstReadView } from "./state/first-read.js";
+import {
+  failedTillRead,
+  firstReadFailed,
+  startFirstRead,
+  type FailedReadView,
+  type FirstReadView,
+} from "./state/first-read.js";
 import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { FloorRead } from "./state/floor-read.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
@@ -12770,14 +12776,15 @@ export class TillApp extends LitElement {
     const api = this.api;
     this.billRefunding = { ...open, reasonsLoading: true };
     let reasons: AdjustmentReason[] | null = null;
+    let reasonsFailure: FailedReadView | undefined;
     try {
       reasons = await api.listAdjustmentReasons();
-    } catch {
-      // The dialog offers Retry while the reasons are unread.
+    } catch (error) {
+      reasonsFailure = failedTillRead(error, "adjust.reasons_error");
     }
     const now = this.#billRefundingNow(id);
     if (now !== null && this.isConnected && this.api === api)
-      this.billRefunding = { ...now, reasons, reasonsLoading: false };
+      this.billRefunding = { ...now, reasons, reasonsLoading: false, reasonsFailure };
   }
 
   #billRefundingNow(id: number): BillRefunding | null {

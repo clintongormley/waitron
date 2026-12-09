@@ -1,3 +1,4 @@
+import type { FailedReadView } from "./first-read.js";
 import type { MergeInvoiceQuestion } from "./merge-invoice.js";
 import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
 import type { TillApi } from "../api/client.js";
@@ -254,6 +255,7 @@ export interface BillRefunding extends PayingOrder {
   busy: boolean;
   reasons: AdjustmentReason[] | null;
   reasonsLoading: boolean;
+  reasonsFailure?: FailedReadView;
 }
 
 export type ReopenedPaymentWay = "share" | "contribution";

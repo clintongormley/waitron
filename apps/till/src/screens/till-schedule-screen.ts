@@ -21,6 +21,8 @@ import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { AbsenceKind, MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 
 /** Mirrors the server's `absence_kind` enum; the server re-validates. */
 const ABSENCE_KINDS: readonly AbsenceKind[] = ["holiday", "sick_leave", "leave", "unpaid"];
@@ -48,6 +50,11 @@ function refusalFor(error: unknown, fields: ReadonlySet<string>): Errors {
 const NONE: ComboboxOption = { value: "", label: "—" };
 
 type ScheduleRead = "shifts" | "swaps" | "absences";
+const SCHEDULE_READ_FAILURE = {
+  shifts: "schedule.shifts_failed",
+  swaps: "schedule.swaps_failed",
+  absences: "schedule.absences_failed",
+} as const;
 
 /**
  * `date`'s LOCAL calendar day as `YYYY-MM-DD`. The till sits at the venue, and the server compares the
@@ -86,6 +93,7 @@ function wallClock(iso: string, offsetMinutes: number): { date: string; time: st
 export class TillScheduleScreen extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -113,24 +121,8 @@ export class TillScheduleScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .load-failed {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        column-gap: var(--wt-space-3);
-      }
-
-      .load-failed .notice {
-        flex: 1 1 auto;
-      }
-
-      .retry {
-        margin-bottom: var(--wt-space-3);
-      }
-
-      .list-failed {
-        margin: 0;
-        color: var(--wt-color-danger);
+      .schedule-read > .first-read-notice.inline {
+        margin-block-end: var(--wt-space-3);
       }
 
       .status {
@@ -204,7 +196,7 @@ export class TillScheduleScreen extends LitElement {
   @state() private shifts?: MyShift[];
   @state() private swaps?: MySwap[];
   @state() private absences?: MyAbsence[];
-  @state() private failed: ReadonlySet<ScheduleRead> = new Set();
+  @state() private failed: ReadonlyMap<ScheduleRead, FailedReadView> = new Map();
   @state() private noticeCode?: string;
   @state() private busy = false;
   @state() private reloading = false;
@@ -313,7 +305,7 @@ export class TillScheduleScreen extends LitElement {
 
   #retry(): void {
     if (!this.isConnected || this.reloading) return;
-    this.failed = new Set();
+    this.failed = new Map();
     void this.#reload();
   }
 
@@ -341,12 +333,16 @@ export class TillScheduleScreen extends LitElement {
         if (!current()) return;
         apply(rows);
         if (this.failed.has(name)) {
-          const failed = new Set(this.failed);
+          const failed = new Map(this.failed);
           failed.delete(name);
           this.failed = failed;
         }
-      } catch {
-        if (current()) this.failed = new Set(this.failed).add(name);
+      } catch (error) {
+        if (current())
+          this.failed = new Map(this.failed).set(
+            name,
+            failedTillRead(error, SCHEDULE_READ_FAILURE[name]),
+          );
       }
     };
     const { from, to } = this.#window();
@@ -551,31 +547,17 @@ export class TillScheduleScreen extends LitElement {
     ) {
       return html`<p class="status" role="status">${t("schedule.loading")}</p>`;
     }
-    return html`
-      ${
-        this.failed.size > 0
-          ? html`<div class="load-failed">
-              <p class="notice" role="alert">${t("schedule.load_failed")}</p>
-              <wt-button
-                class="retry"
-                variant="secondary"
-                .loading=${this.reloading}
-                @click=${() => this.#retry()}
-              >
-                ${t("schedule.retry")}
-              </wt-button>
-            </div>`
-          : nothing
-      }
+    const failures = [...this.failed.values()];
+    const replied = failures.find((view) => view !== "box-unreachable");
+    const failure: FailedReadView =
+      replied && failures.length > 1
+        ? { failed: "schedule.load_failed" }
+        : (replied ?? "box-unreachable");
+    return html`<div class="schedule-read">
+      ${this.failed.size > 0 ? firstReadNotice(failure, () => this.#retry(), true, this.reloading) : nothing}
       ${this.#shiftsSection()} ${this.#swapsSection()} ${this.#coverSection()}
       ${this.#absencesSection()} ${this.#absenceForm()}
-    `;
-  }
-
-  #listFailed(read: ScheduleRead, message: string) {
-    return this.failed.has(read)
-      ? html`<p class="list-failed" role="alert">${message}</p>`
-      : nothing;
+    </div>`;
   }
 
   #listLoading(read: ScheduleRead) {
@@ -588,7 +570,6 @@ export class TillScheduleScreen extends LitElement {
     const shifts = this.shifts;
     return html`<section class="shifts">
       <h2>${t("schedule.shifts_title")}</h2>
-      ${this.#listFailed("shifts", t("schedule.shifts_failed"))}
       ${
         shifts === undefined
           ? this.#listLoading("shifts")
@@ -612,7 +593,6 @@ export class TillScheduleScreen extends LitElement {
     );
     return html`<section class="swaps">
       <h2>${t("schedule.swaps_title")}</h2>
-      ${this.#listFailed("swaps", t("schedule.swaps_failed"))}
       ${
         offered === undefined
           ? this.#listLoading("swaps")
@@ -725,7 +705,6 @@ export class TillScheduleScreen extends LitElement {
     const absences = this.absences;
     return html`<section class="absences">
       <h2>${t("schedule.absences_title")}</h2>
-      ${this.#listFailed("absences", t("schedule.absences_failed"))}
       ${
         absences === undefined
           ? this.#listLoading("absences")

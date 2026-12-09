@@ -1499,9 +1499,12 @@ it("retrying a failed settings read preserves edits and an action refusal", asyn
   expect(dialog.refusal?.code).toBe("device_zones.changed");
   api.getDeviceZones.mockRejectedValueOnce(new Error("offline"));
   dialog.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }));
-  await vi.waitFor(() => expect(dialog.readError).not.toBe(""));
-  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-retry]")!);
-  await vi.waitFor(() => expect(dialog.readError).toBe(""));
+  await vi.waitFor(() => expect(dialog.readError).toBeDefined());
+  expect(
+    dialog.shadowRoot!.querySelector("[data-first-read-failed] [data-danger-icon]"),
+  ).not.toBeNull();
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() => expect(dialog.readError).toBeUndefined());
   expect(
     dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="room"]')!
       .checked,
@@ -1668,7 +1671,9 @@ it("saves an exact selection and closes before reporting a failed follow-up read
     startingZoneId: "room",
   });
   expect(counter(el)?.selectedServiceZoneId).toBe("bar");
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("could not be read"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("The zones could not be loaded."),
+  );
 });
 it("refuses hiding a zone with basket lines, while allowing only the future start to change", async () => {
   const { el, api } = await mount(selection(["bar", "room"], "bar"), {
@@ -3404,7 +3409,7 @@ describe("a handheld's zones", () => {
       );
       expect(api.listDefaultZoneOffers).toHaveBeenCalled();
       expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
-      expect(notice(el)).toContain("The zones could not be read.");
+      expect(notice(el)).toContain("The zones could not be loaded.");
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-department-transfers")).not.toBeNull(),
       );
@@ -3412,7 +3417,7 @@ describe("a handheld's zones", () => {
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
       await tick(el);
       await vi.waitFor(() => expect(floor(el).zones.map((zone) => zone.id)).toEqual(["garden"]));
-      expect(notice(el)).not.toContain("The zones could not be read.");
+      expect(notice(el)).not.toContain("The zones could not be loaded.");
       expect(acceptZones(el)).toEqual(["bar", "shop", "room", "garden"]);
     });
 

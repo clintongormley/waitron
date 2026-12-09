@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import { cashPayoutStyles } from "./refund-payout.js";
@@ -187,4 +188,5 @@ export const giveBackDialogStyles = css`
 
   ${helpAnchorStyles}
   ${choiceStackStyles}
+  ${firstReadNoticeStyles}
 `;

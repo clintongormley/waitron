@@ -193,8 +193,8 @@ it("keeps recovery available for till-give-back-dialog", async () => {
     ),
   );
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-  ).toContain(t("recovery.issuance_stopped"));
+    el.shadowRoot!.querySelector('[data-receipt-read-error] [role="alert"]')?.textContent?.trim(),
+  ).toBe(t("recovery.issuance_stopped"));
 });
 
 it.each([

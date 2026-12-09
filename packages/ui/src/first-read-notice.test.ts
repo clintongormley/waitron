@@ -13,7 +13,6 @@ afterEach(() => {
 const copy = {
   waiting: "Waiting for the box…",
   unreachable: "Can't reach the box",
-  connectionHint: "Check the network.",
   retry: "Try again",
 };
 
@@ -39,8 +38,7 @@ it("offers the supplied retry on a connection failure", async () => {
   const view = await mount("<div></div>");
   const retry = vi.fn();
   render(firstReadNotice("unreachable", copy, retry), view);
-  const words = view.querySelector("[role=alert]")!.textContent!.replace(/\s+/g, " ");
-  expect(words).toContain(`${copy.unreachable} ${copy.connectionHint}`);
+  expect(view.querySelector("[role=alert]")!.textContent?.trim()).toBe(copy.unreachable);
   await userEvent.click(view.querySelector("[data-first-read-retry]")!);
   expect(retry).toHaveBeenCalledOnce();
   render(firstReadNotice("unreachable", copy), view);
@@ -86,10 +84,19 @@ it("paints a failed read as a danger notice with a separate retry control", asyn
   view.append(style);
   const swatch = view.appendChild(document.createElement("div"));
   swatch.style.backgroundColor = "var(--wt-color-notice-danger-tint)";
-  swatch.style.borderColor = "var(--wt-color-danger-pulse-dim)";
+  swatch.style.boxShadow = "var(--wt-shadow-2)";
   expect(getComputedStyle(notice).backgroundColor).toBe(getComputedStyle(swatch).backgroundColor);
+  expect(getComputedStyle(notice).boxShadow).toBe(getComputedStyle(swatch).boxShadow);
+  expect(getComputedStyle(notice).borderTopWidth).toBe("0px");
+
+  render(
+    firstReadNotice({ failed: "Could not load tables." }, copy, () => {}, true),
+    view,
+  );
+  swatch.style.borderColor = "var(--wt-color-danger-pulse-dim)";
   expect(getComputedStyle(notice).borderTopColor).toBe(getComputedStyle(swatch).borderTopColor);
   expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
+  expect(getComputedStyle(notice).boxShadow).toBe("none");
 });
 
 it("draws the no-WiFi icon for an unreachable box and the warning icon for any other failure", async () => {

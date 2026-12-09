@@ -69,6 +69,9 @@ export class HoursDayDialog extends LitElement {
       .first-content-read {
         margin: var(--wt-space-3) var(--wt-space-4);
       }
+      :host([dashboard]) .first-content-read:has(> [data-first-read-failed]) {
+        margin-inline: 0;
+      }
       .time-row {
         display: grid;
         grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
@@ -340,15 +343,13 @@ export class HoursDayDialog extends LitElement {
           ? this.#times(view, waiting)
           : this.reading && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
-                <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
-                ><wt-placeholder></wt-placeholder>
-                ${firstReadNotice(stage, {
-                  ...readStateCopy(this.locale),
-                  ...(this.dashboard && {
-                    unreachable: this.#t("first_read.unreachable"),
-                    connectionHint: this.#t("first_read.dashboard_network"),
-                  }),
-                })}
+                ${
+                  stage === "unreachable"
+                    ? nothing
+                    : html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+                        ><wt-placeholder></wt-placeholder>`
+                }
+                ${firstReadNotice(stage, readStateCopy(this.locale), undefined, stage === "unreachable")}
               </div>`
             : nothing
       }

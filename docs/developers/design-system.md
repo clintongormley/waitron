@@ -472,21 +472,25 @@ already available. Use `wt-placeholder` in the cells and one shared waiting noti
 When two reads in the same view are pending, pass `false` as the second argument to `render`
 for the one whose shapes should remain while the other read shows the waiting notice.
 
-Use `firstReadNotice` for a failed read. For a connection failure, `connectionDetail` appears below
-the bold title. Only the message is inside `role="alert"`; **Try again**
-stays outside the announcement and calls the screen's own read. Where the notice stays on screen
-while that read is out, pass `retrying` so the button stays where it is, keeps focus and ignores
-presses. Use `readStateCopy` from `@waitron/ui/src/i18n/read-state-strings.js` for the shared
-English and Spanish wording for waiting, retry and connection failure. Keep the last content
-available through a failed refresh.
+Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
+transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
+first read's slot. With retained content, give the notice a positioned parent so it floats over
+that content with a shadow. For a connection failure, `connectionDetail` appears below the bold
+title. On Schedule, use the in-page panel for a reload so the retained shift actions stay visible.
+Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
+the screen's own read. Where the notice stays on screen while that read is out, pass `retrying` so
+the button stays where it is, keeps focus and ignores presses. Use `readStateCopy` from
+`@waitron/ui/src/i18n/read-state-strings.js` for the shared English and Spanish wording for waiting,
+retry and connection failure. Keep the last content available through a failed refresh.
 `scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
 lists the forms it misses.
 
 For a shared table, set `loading` while the read is pending and supply a localized
 `loadingMessage` for screen readers. Set `readError` with the failure message and a retry
-callback; the notice sits above any rows you supply or takes the place of the empty message. Use
-`errorMessage` for a plain error that takes priority over `readError`. Use `emptyReadMessage` for
-the empty list sentence.
+callback. Set `unreachable: true` when you know the box could not be reached. The notice floats over
+dimmed rows below their sortable headings or takes the place of the empty message.
+Use `errorMessage` for a plain error that
+takes priority over `readError`. Use `emptyReadMessage` for the empty list sentence.
 
 ### Date and time formatting
 

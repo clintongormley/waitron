@@ -453,14 +453,25 @@ describe("till-schedule-screen", () => {
   it("shows a load-failed status when the initial load rejects", async () => {
     const api = stubApi({ listMyShifts: vi.fn().mockRejectedValue(new Error("network")) });
     const { el } = await mount(api);
-    expect(root(el).textContent).toContain(t("schedule.load_failed"));
+    expect(root(el).querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("schedule.shifts_failed"),
+    );
   });
 
-  it("leaves a gap under the load-failed alert, before the first list's heading", async () => {
-    const api = stubApi({ listMyShifts: vi.fn().mockRejectedValue(new Error("network")) });
-    const { el } = await mount(api);
-    const alert = root(el).querySelector<HTMLElement>('[role="alert"]')!;
-    expect(Number.parseFloat(getComputedStyle(alert).marginBottom)).toBeGreaterThan(0);
+  it("leaves a gap between a failed first read and the first list heading", async () => {
+    const failed = () => vi.fn().mockRejectedValue(new Error("network"));
+    const { el } = await mount(
+      stubApi({
+        listMyShifts: failed(),
+        listMySwaps: failed(),
+        listMyAbsences: failed(),
+      }),
+    );
+    const panel = root(el).querySelector<HTMLElement>("[data-first-read-failed]")!;
+    const heading = root(el).querySelector(".shifts h2")!;
+    expect(heading.getBoundingClientRect().top).toBeGreaterThan(
+      panel.getBoundingClientRect().bottom,
+    );
   });
 
   it("does not call a list that never loaded empty when the first load fails", async () => {
@@ -474,6 +485,7 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelector('[role="alert"]')?.textContent).toContain(
       t("schedule.load_failed"),
     );
+    expect(root(el).querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(text).not.toContain(t("schedule.loading"));
     expect(text).not.toContain(t("schedule.shifts_empty"));
     expect(text).not.toContain(t("schedule.swaps_empty"));
@@ -487,8 +499,17 @@ describe("till-schedule-screen", () => {
       .mockRejectedValueOnce(new Error("network"));
     const { el } = await mount(stubApi({ listMyShifts }));
     root(el).querySelector<HTMLElement>("wt-button.accept")!.click();
-    await vi.waitFor(() => expect(root(el).textContent).toContain(t("schedule.load_failed")));
+    await vi.waitFor(() =>
+      expect(root(el).querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        t("schedule.shifts_failed"),
+      ),
+    );
     expect(listMyShifts).toHaveBeenCalledTimes(2);
+    const panel = root(el).querySelector<HTMLElement>("[data-first-read-failed]")!;
+    expect(panel).not.toBeNull();
+    expect(panel?.querySelector("[data-danger-icon]")).not.toBeNull();
+    const shift = root(el).querySelector(".shift")!;
+    expect(shift.getBoundingClientRect().top).toBeGreaterThan(panel.getBoundingClientRect().bottom);
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
@@ -507,35 +528,35 @@ describe("till-schedule-screen", () => {
     const shiftPicker = () =>
       root(el).querySelector<WtCombobox>('wt-combobox[name="cover-shift"]')!;
     expect(shiftPicker().options.map((o) => o.value)).toEqual([""]);
-    const retry = root(el).querySelector<HTMLElement>("wt-button.retry");
+    const retry = root(el).querySelector<HTMLElement>("[data-first-read-retry]");
     expect(retry?.textContent?.trim()).toBe(t("schedule.retry"));
     retry!.click();
     await flush(el);
     expect(api.listMyShifts).toHaveBeenCalledTimes(2);
     expect(root(el).textContent).not.toContain(t("schedule.load_failed"));
-    expect(root(el).querySelector("wt-button.retry")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     expect(shiftPicker().options.map((o) => o.value)).toEqual(["", "s1"]);
   });
 
-  it("shows the lists that loaded, and a failure line under only the list that did not", async () => {
+  it("names the failed read once and shows the lists that loaded", async () => {
     const api = stubApi({
       listMySwaps: vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(swaps),
     });
     const { el } = await mount(api);
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
-    expect(root(el).querySelector(".swaps .list-failed")?.textContent?.trim()).toBe(
+    expect(root(el).querySelector('[role="alert"]')?.textContent?.trim()).toBe(
       t("schedule.swaps_failed"),
     );
-    expect(root(el).querySelectorAll(".list-failed")).toHaveLength(1);
+    expect(root(el).querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(root(el).textContent).not.toContain(t("schedule.swaps_empty"));
-    root(el).querySelector<HTMLElement>("wt-button.retry")!.click();
+    root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(api.listMySwaps).toHaveBeenCalledTimes(2);
-    expect(root(el).querySelector(".list-failed")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
   });
 
@@ -548,7 +569,7 @@ describe("till-schedule-screen", () => {
       .mockResolvedValue(swaps);
     const api = stubApi({ listMySwaps });
     const { el } = await mount(api);
-    const retry = root(el).querySelector<HTMLElement>("wt-button.retry")!;
+    const retry = root(el).querySelector<HTMLElement>("[data-first-read-retry]")!;
     retry.click();
     retry.click();
     await el.updateComplete;
@@ -561,21 +582,23 @@ describe("till-schedule-screen", () => {
     expect(listMySwaps).toHaveBeenCalledTimes(2);
   });
 
-  it("clears a list's failure line and the banner when an action's reload loads that list", async () => {
+  it("clears a list's failure when an action's reload loads that list", async () => {
     const api = stubApi({
       listMyShifts: vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(shifts),
     });
     const { el } = await mount(api);
-    expect(root(el).querySelector(".shifts .list-failed")).not.toBeNull();
+    expect(root(el).querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("schedule.shifts_failed"),
+    );
     setInput(el, "wt-input.abs-from", "2026-07-01");
     setInput(el, "wt-input.abs-to", "2026-07-05");
     await el.updateComplete;
     root(el).querySelector<HTMLElement>("wt-button.abs-submit")!.click();
     await vi.waitFor(() => expect(api.listMyShifts).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(root(el).querySelector(".list-failed")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
     expect(root(el).textContent).not.toContain(t("schedule.load_failed"));
-    expect(root(el).querySelector("wt-button.retry")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
   });
 
@@ -598,7 +621,7 @@ describe("till-schedule-screen", () => {
     await vi.waitFor(() => expect(listMyShifts).toHaveBeenCalledTimes(2));
     answerFirst(shifts);
     await flush(el);
-    root(el).querySelector<HTMLElement>("wt-button.retry")!.click();
+    root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(listMyShifts).toHaveBeenCalledTimes(2);
   });
@@ -616,8 +639,7 @@ describe("till-schedule-screen", () => {
     expect(listMySwaps).toHaveBeenCalledTimes(2);
     failFirst(new Error("network"));
     await flush(el);
-    expect(root(el).querySelector(".list-failed")).toBeNull();
-    expect(root(el).textContent).not.toContain(t("schedule.load_failed"));
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
   });
 
@@ -626,7 +648,7 @@ describe("till-schedule-screen", () => {
       listMySwaps: vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(swaps),
     });
     const { el } = await mount(api);
-    const retry = root(el).querySelector<HTMLElement>("wt-button.retry")!;
+    const retry = root(el).querySelector<HTMLElement>("[data-first-read-retry]")!;
     el.remove();
     retry.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -691,9 +713,9 @@ describe("till-schedule-screen", () => {
     });
     const { el } = await mount(api);
     expect(root(el).querySelector('.swaps [role="status"]')).toBeNull();
-    root(el).querySelector<HTMLElement>("wt-button.retry")!.click();
+    root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
-    expect(root(el).querySelector(".swaps .list-failed")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
     expect(root(el).querySelector('.swaps [role="status"]')?.textContent?.trim()).toBe(
       t("schedule.loading"),
     );
@@ -707,7 +729,7 @@ describe("till-schedule-screen", () => {
       .mockRejectedValueOnce(new Error("network"))
       .mockReturnValueOnce(new Promise<MySwap[]>((_, reject) => (failReload = reject)));
     const { el } = await mount(stubApi({ listMySwaps }));
-    const retry = () => root(el).querySelector<WtButton>("wt-button.retry")!;
+    const retry = () => root(el).querySelector<WtButton>("[data-first-read-retry]")!;
     expect(retry().hasAttribute("loading")).toBe(false);
     setInput(el, "wt-input.abs-from", "2026-07-01");
     setInput(el, "wt-input.abs-to", "2026-07-05");
@@ -759,9 +781,8 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
     failOld(new Error("network"));
     await flush(el);
-    expect(root(el).querySelector(".list-failed")).toBeNull();
-    expect(root(el).textContent).not.toContain(t("schedule.load_failed"));
-    expect(root(el).querySelector("wt-button.retry")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
+    expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
   });
 

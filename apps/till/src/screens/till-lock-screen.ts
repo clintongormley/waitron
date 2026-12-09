@@ -205,6 +205,10 @@ export class TillLockScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
+      wt-stop-screen > wt-banner {
+        text-wrap: balance;
+      }
+
       .box-check {
         display: grid;
         grid-template-columns: minmax(0, max-content) auto;
@@ -742,13 +746,17 @@ export class TillLockScreen extends LitElement {
 
   #renderSalesWait({ reason, checking, nextCheckAt }: SalesWait) {
     const countdown = t("server.cover.countdown");
+    const unreachable = reason === "unreachable";
+    const message = unreachable ? t("server.none_answering") : t(`server.cover.${reason}.heading`);
     return html`<wt-stop-screen
       ${trackDialog()}
       open
-      tone=${reason === "bucket" ? "neutral" : "danger"}
-      heading=${t(`server.cover.${reason}.heading`)}
-      description=${reason === "waiting" ? "" : t(`server.cover.${reason}.description`)}
+      tone=${reason === "waiting" ? "danger" : "neutral"}
+      .heading=${unreachable ? "" : message}
+      .ariaLabel=${unreachable ? message : null}
+      .description=${reason === "bucket" ? t("server.cover.bucket.description") : ""}
     >
+      ${unreachable ? html`<wt-banner role="presentation" variant="panel" danger-icon="no-wifi" .message=${message}></wt-banner>` : nothing}
       <div class="box-check" data-width-text=${countdown.replace("{n}", "00")}>
         <span
           >${
