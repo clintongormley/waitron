@@ -993,6 +993,10 @@ and FF/41. Give money back on either finds no payment to give back, as before. T
 - [ ] **Step 1:** add the guides' sentence above to both guides' Change customer paragraph; commit.
   Its tests are in Task 20b.
 
+_As built (2026-12-09, PR 8's review): both guides keep only "A deferred payment invoice can go to
+another customer too." The clause about the transfer was cut under `.claude/rules/ui.md`: the code
+does it by itself._
+
 ### Task 20a: core admits it and files the credit (P16–P19)
 
 **Files:**
@@ -1037,6 +1041,13 @@ What is new is that shape on an invoice that already holds corrections.
     `is_advance`) and `:470-505`.
 - [ ] **Step 2–5:** FAIL, implement, PASS with core's coverage; golden huella, `inmutabilidad`,
   `scripts/corrective-sums.test.ts`; commit.
+
+_As built (2026-12-09, PR 8's review, I2): `creditToZero` (`apps/server/src/cancel-credit.ts`) no
+longer takes `standingCredit` just because the correction target is not the bill's own sale. While
+`earlierCorrectionsOf` finds nothing, it reverses the target's own lines, a payment-on-account line
+included, at the target's own total. This applies to every caller: Reopen bill, Nothing was served
+and `creditStandingAdvances`. An invoice that corrections already correct is still read by
+`standingCredit` without its deduction lines._
 
 ### Task 20b: what staff and the accountant see, and the words (after 20a)
 

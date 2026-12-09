@@ -6,10 +6,11 @@ import type { SaleId } from "@waitron/shared";
 import { versionFigureColumns } from "./restatement-figures.js";
 
 /**
- * The invoice a correction of `saleId` is filed against. A receipt made a full invoice
- * (`sale_reissues`), or that receipt's replacement, answers the full invoice. That invoice, or any
- * other sale, then answers `replacementOrSelf`, a credit included; correcting a credit or its
- * replacement is refused by `refuseCreditCorrection`.
+ * The invoice a correction of `saleId` is filed against. A link's original (`sale_reissues`:
+ * a receipt made a full invoice, or a full invoice Change customer moved), or its replacement,
+ * answers the link's new invoice. That invoice, or any other sale, then answers
+ * `replacementOrSelf`, a credit included; correcting a credit or its replacement is refused by
+ * `refuseCreditCorrection`.
  */
 export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Promise<SaleId> {
   return (await correctionTargetsFor(tx, [saleId])).get(saleId)!;

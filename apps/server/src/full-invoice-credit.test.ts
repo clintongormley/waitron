@@ -290,6 +290,37 @@ describe("Nothing was served on a printed full invoice", () => {
         total: -1800,
       },
     ]);
+    const linesOf = (saleId: string) =>
+      venue.db.all<{
+        id: string;
+        name: string;
+        quantity: number;
+        lineGross: number;
+        correctsLineId: string | null;
+      }>(
+        sql`select id, name, quantity, line_gross as lineGross, corrects_line_id as correctsLineId
+          from sale_lines where sale_id = ${saleId} order by line_no`,
+      );
+    const full = linesOf(swap.invoiceSaleId);
+    expect(full.map((line) => [line.name, line.quantity, line.lineGross])).toEqual([
+      ["Tarta", 1000, 1800],
+      ["House salad", 1000, 0],
+    ]);
+    const [tarta, salad] = full;
+    const [credit, ...others] = correctiveOf(swap.invoiceSaleId);
+    expect(others).toEqual([]);
+    expect(credit!.total).toBe(-1800);
+    expect(
+      linesOf(credit!.id).map(({ name, quantity, lineGross, correctsLineId }) => ({
+        name,
+        quantity,
+        lineGross,
+        correctsLineId,
+      })),
+    ).toEqual([
+      { name: "Tarta", quantity: -1000, lineGross: -1800, correctsLineId: tarta!.id },
+      { name: "House salad", quantity: -1000, lineGross: 0, correctsLineId: salad!.id },
+    ]);
   });
 
   it("on a receipt with a dish of its own rate given back and then made a full invoice before payment, files an R1 and Give back then reads nothing left", async () => {

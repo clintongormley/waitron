@@ -6,11 +6,17 @@ import { sales } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
 import { ibanGroups, saleId as brandSaleId } from "@waitron/shared";
-import { cashPayment, inTx } from "./testing/bill-venue.js";
-import { deferredCloseVenue, type DeferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { cashPayment, inTx, seatedWith } from "./testing/bill-venue.js";
+import {
+  deferredCloseVenue,
+  RECIPIENT,
+  type DeferredCloseKit,
+} from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
-import { movedDeferredInvoice } from "./testing/moved-deferred-invoice.js";
+import { movedDeferredInvoice, moveTo } from "./testing/moved-deferred-invoice.js";
+import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
+import { readOrderRevision } from "./working-order-context.js";
 import { FULL_INVOICE_FIXTURE } from "./testing/full-invoice-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { deferredTenderQuery, readDeferredPayment } from "./receipt-deferred-payment.js";
@@ -22,6 +28,10 @@ import { layOutSaleReceipt } from "./receipt-print.js";
 import { formatReceipt } from "./receipt-ticket.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
+import {
+  correctiveRecordsOf,
+  filedInvoiceOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import "./errors.js";
 
 const IBAN = "ES9121000418450200051332";
@@ -412,5 +422,132 @@ describe("deferred-payment instructions on the documents", () => {
     expect(text).toContain(instruction("FF/1"));
     expect(text).not.toContain(labels.owed);
     expect(text).not.toContain(`${labels.bankName}:`);
+  });
+});
+
+describe("a pay-later full invoice moved to another customer", () => {
+  const roll = (saleId: string) =>
+    inTx(t.venue, async (tx) =>
+      flat(
+        printedLines(
+          await layOutSaleReceipt(
+            t.venue.backend,
+            tx,
+            t.venue.cfg,
+            saleId,
+            false,
+            { paperWidth: "80mm", resolution: "180dpi" },
+            null,
+          ),
+        ),
+      ),
+    );
+  const a4 = async (saleId: string) => {
+    const document = await inTx(t.venue, (tx) =>
+      readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, saleId),
+    );
+    return {
+      number: document.result.invoiceNumber,
+      page: flat(
+        layoutA4Invoice(document).flatMap((one) =>
+          one.elements.flatMap((element) => (element.kind === "text" ? [element.text] : [])),
+        ),
+      ),
+    };
+  };
+  const transfer = () => labels.transferInstruction.split("{number}")[0]!.trim();
+
+  /** A seated €12.00 bill set to be invoiced to `RECIPIENT`. */
+  async function invoicedBill(): Promise<{ tabId: string; partyId: string }> {
+    const party = await seatedWith(t.venue, "House salad");
+    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
+      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
+      invoiceType: "F1",
+      recipient: RECIPIENT,
+    });
+    return party;
+  }
+
+  const moneyRows = (ids: string[]) => ({
+    tenders: t.venue.db.all(
+      sql`select * from tenders where sale_id in (${sql.join(ids, sql`, `)}) order by id`,
+    ),
+    settlements: t.venue.db.all(
+      sql`select * from sale_settlements where sale_id in (${sql.join(ids, sql`, `)}) order by sale_id`,
+    ),
+    closures: t.venue.db.all(
+      sql`select * from deferred_closures where sale_id in (${sql.join(ids, sql`, `)}) order by id`,
+    ),
+  });
+
+  it("files the credit and the new invoice, and leaves the pay-later tender, settlement and closure on the moved invoice alone", async () => {
+    const party = await invoicedBill();
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+    const original = (await saleOf(party.tabId)).id;
+    const before = moneyRows([original]);
+    expect(before.tenders).toEqual([expect.objectContaining({ method: "deferred" })]);
+    expect(before.settlements).toHaveLength(1);
+    expect(before.closures).toHaveLength(1);
+
+    const invoiceSaleId = await moveTo(t, original);
+
+    const [link] = t.venue.db.all<{ creditSaleId: string }>(
+      sql`select credit_sale_id as creditSaleId from sale_reissues where original_sale_id = ${original}`,
+    );
+    expect(correctiveRecordsOf(t.venue.db, original)).toEqual([
+      expect.objectContaining({ type: "R4", by: "differences", total: -1200 }),
+    ]);
+    expect(filedInvoiceOf(t.venue.db, invoiceSaleId)).toMatchObject({
+      kind: "F1",
+      total: "12.00",
+    });
+    expect(moneyRows([original, link!.creditSaleId, invoiceSaleId])).toEqual(before);
+  });
+
+  it("asks for the transfer on the new invoice's A4 copy under its own number, with the IBAN and no amount owed", async () => {
+    await setAccount(IBAN, BANK);
+    const moved = await movedDeferredInvoice(t);
+    const { number, page } = await a4(moved.invoiceSaleId);
+    expect(page).toContain(instruction(number));
+    expect(page).toContain(grouped);
+    expect(page).not.toContain(labels.owed);
+  });
+
+  it("reprints the moved invoice, on the roll and on A4, as a deferred payment with neither the instruction nor the IBAN", async () => {
+    await setAccount(IBAN, BANK);
+    const moved = await movedDeferredInvoice(t);
+    const rolled = await roll(moved.originalSaleId);
+    const { page } = await a4(moved.originalSaleId);
+    for (const text of [rolled, page]) {
+      expect(text).toContain(labels.deferredPayment);
+      expect(text).not.toContain(transfer());
+      expect(text).not.toContain(labels.iban);
+      expect(text).not.toContain(grouped);
+    }
+  });
+
+  it("control: a pay-later invoice not moved prints the instruction and the IBAN on the roll and on A4", async () => {
+    await setAccount(IBAN, BANK);
+    const party = await invoicedBill();
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+    const sale = (await saleOf(party.tabId)).id;
+    const { number, page } = await a4(sale);
+    for (const text of [await roll(sale), page]) {
+      expect(text).toContain(instruction(number));
+      expect(text).toContain(grouped);
+    }
+  });
+
+  it("control: a paid invoice moved prints neither the instruction nor the IBAN on the new invoice", async () => {
+    await setAccount(IBAN, BANK);
+    const { tabId } = await invoicedBill();
+    const paid = await cashPayment(t.venue, t.venue.cookie, tabId, "20.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const invoiceSaleId = await moveTo(t, (await saleOf(tabId)).id);
+    const { page } = await a4(invoiceSaleId);
+    for (const text of [await roll(invoiceSaleId), page]) {
+      expect(text).not.toContain(transfer());
+      expect(text).not.toContain(grouped);
+    }
   });
 });

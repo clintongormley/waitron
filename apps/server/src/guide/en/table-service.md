@@ -231,7 +231,8 @@ corrective invoice, issues a new invoice with these details and opens it. The li
 says where the corrective invoice goes, or the new invoice when one is issued; choose **Change** to
 send it elsewhere. You need **Issue corrective receipts and invoices**; if you do not have it,
 choose someone who does and ask them to enter their PIN. An invoice not paid yet keeps what it
-owes: the bill is then paid as usual.
+owes: the bill is then paid as usual. A [deferred payment](table-service.md#deferred-payment) invoice can go to
+another customer too.
 
 A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
 too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill** opens for that
@@ -1738,8 +1739,7 @@ to be paid later** in that profile, under **Device profiles** on the dashboard.
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**
 ([how to set it](table-service.md#business-details)), they say only **Deferred payment**. If
-the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**:
-it asks for the transfer quoting the full invoice's number.
+the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.

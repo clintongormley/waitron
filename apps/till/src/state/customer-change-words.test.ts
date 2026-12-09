@@ -38,11 +38,11 @@ describe("customerChangeRefusal", () => {
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }),
-        "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
+        "This invoice took off a payment on account invoiced to a customer, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "is_advance" }),
-        "This invoice is an advance, so it cannot go to another customer.",
+        "This invoice is a payment on account, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "already_moved" }),
@@ -79,6 +79,17 @@ describe("customerChangeRefusal", () => {
       expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
         generic,
       );
+  });
+
+  it("words the payment-on-account refusals in Spanish", () => {
+    setLocale("es");
+    expect(
+      customerChangeRefusal(refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }))
+        .message,
+    ).toBe(es["customer_change.advance_taken_off"]);
+    expect(
+      customerChangeRefusal(refused("sale.reissue_not_admitted", { reason: "is_advance" })).message,
+    ).toBe(es["customer_change.is_advance"]);
   });
 
   it("puts a refused detail under its field", () => {

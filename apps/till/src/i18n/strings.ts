@@ -361,8 +361,9 @@ export const en = {
     "The email could not be sent: this venue has used its email allowance in Waitron Cloud.",
   "customer_change.print_document": "Print {number}",
   "customer_change.advance_taken_off":
-    "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
-  "customer_change.is_advance": "This invoice is an advance, so it cannot go to another customer.",
+    "This invoice took off a payment on account invoiced to a customer, so it cannot go to another customer.",
+  "customer_change.is_advance":
+    "This invoice is a payment on account, so it cannot go to another customer.",
   "customer_change.already_moved":
     "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
   "customer_change.reissue":
@@ -3395,9 +3396,9 @@ export const es: Record<StringKey, string> = {
     "No se ha podido enviar el correo: este local ha agotado su cupo de correos de Waitron Cloud.",
   "customer_change.print_document": "Imprimir {number}",
   "customer_change.advance_taken_off":
-    "Esta factura descontó un anticipo, o se descontó en otra cuenta como anticipo, así que no puede pasar a otro cliente.",
+    "Esta factura descontó un pago a cuenta facturado a un cliente, así que no puede pasar a otro cliente.",
   "customer_change.is_advance":
-    "Esta factura es un anticipo, así que no puede pasar a otro cliente.",
+    "Esta factura es un pago a cuenta, así que no puede pasar a otro cliente.",
   "customer_change.already_moved":
     "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
   "customer_change.reissue":
