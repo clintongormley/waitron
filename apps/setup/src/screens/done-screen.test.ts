@@ -1923,7 +1923,7 @@ describe("the joining page", () => {
   const SPARE = "https://box-41aa.waitron.local";
   const SWITCH_PAGE = "https://box-41aa.waitron.local/handover/emergency";
   const LOST_EN =
-    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The Servers page on the main box shows this box’s status if it is listed.";
+    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The Servers page on the main box shows this box's status if it is listed.";
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
       status,

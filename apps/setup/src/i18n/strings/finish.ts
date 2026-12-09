@@ -102,7 +102,7 @@ export const finishEn = {
   "done.joining.lost_before":
     "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The",
   "done.joining.lost_link": "Servers page",
-  "done.joining.lost_after": "on the main box shows this box’s status if it is listed.",
+  "done.joining.lost_after": "on the main box shows this box's status if it is listed.",
   "done.task.done": "Done",
   "done.task.in_progress": "In progress",
   "done.task.ended": "Ended",
@@ -435,7 +435,7 @@ export const finishValencia = {
   "done.joining.lost_before":
     "Esta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per a incorporar-se, perquè llavors fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. La",
   "done.joining.lost_after":
-    "del servidor principal mostra l’estat d’este servidor si figura a la llista.",
+    "del servidor principal mostra l’estat d’este servidor si figura en la llista.",
   "done.task.label": "Imprimix el codi QR d’este servidor",
   "done.task.label_why":
     "Imprimix el codi QR i apega’l al servidor. Si falla el servidor principal, pots escanejar el codi amb una caixa o un mòbil de la xarxa del local perquè este servidor de reserva prenga el relleu.",
