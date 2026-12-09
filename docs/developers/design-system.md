@@ -775,7 +775,8 @@ What each element sends, and what its code does not show at a glance:
   is drawn from the server `setMediaServer` set. A size set on the host does not reach the `box`
   part. `wt-logo-load` and `wt-logo-error` — `{ src }`.
 - `wt-waitron-lockup`: the host is a grid to give it the word's baseline, so a screen must not set its
-  `display`.
+  `display`. `LOCKUP_ASPECT` is the drawing's width over its height, for a screen that sets the
+  lockup's width from the height it wants.
 - `wt-sheet`: `heading` names the toggle, so it must be set; the app registers `chevron-down`.
   `wt-sheet-toggle` — `{ expanded }`.
 - `wt-step-sheet`: the sheet never changes `open` itself. A line marked `data-sheet-message` takes

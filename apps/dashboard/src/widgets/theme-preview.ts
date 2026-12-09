@@ -1,12 +1,11 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
-import { ContentLanguageController, applyTokens, baseStyles } from "@waitron/ui";
+import { ContentLanguageController, LOCKUP_ASPECT, applyTokens, baseStyles } from "@waitron/ui";
 import { ColorSchemeController } from "@waitron/ui/src/color-scheme.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
-import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import {
   MODES,
   themeSheet,
@@ -124,7 +123,7 @@ export class ThemePreview extends LitElement {
          name keeps its room. */
       .lockup {
         flex: 0 1 auto;
-        width: calc(var(--wt-space-5) * 8);
+        width: calc(var(--wt-space-5) * ${unsafeCSS(LOCKUP_ASPECT)});
         min-width: calc(var(--wt-space-5) * 35 / 6);
       }
       .legal-name {
