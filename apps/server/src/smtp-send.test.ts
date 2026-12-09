@@ -476,6 +476,8 @@ it.each([
     true,
   ],
   ["450 4.2.1 Mailbox busy", false],
+  ["450 5.1.1 User unknown", false],
+  ["550 4.1.1 User unknown", false],
   ["551 User not local", false],
   ["554 5.7.1 <admin@example.test>: Recipient address rejected: Access denied", false],
   ["553 sorry, that domain isn't in my list of allowed rcpthosts", false],
