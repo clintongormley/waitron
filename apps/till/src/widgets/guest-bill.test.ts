@@ -1028,6 +1028,27 @@ describe("till-guest-bill on a sideways phone", () => {
     });
   }
 
+  it("scrolls every key of the custom amount into view above a foot that stays put at 568×320", async () => {
+    const el = await mountAt(568, 320);
+    await toCustomStep(el);
+    const keys = [
+      ...root(el).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+    ];
+    const footAt = footBar(el).getBoundingClientRect();
+    expect(footAt.bottom).toBeLessThanOrEqual(window.innerHeight);
+    for (const key of keys) {
+      key.scrollIntoView({ block: "nearest" });
+      // A scroll position is a whole pixel, so a key can end a fraction of one past the foot's top.
+      await expect
+        .poll(() => key.getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(footAt.top + 0.5);
+      expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        body(el).getBoundingClientRect().top - 0.5,
+      );
+      expect(footBar(el).getBoundingClientRect().top).toBe(footAt.top);
+    }
+  });
+
   /** Opens `step`, with Done on where the step has one. */
   async function toStep(el: TillGuestBill, step: "the bill" | "the tip" | "the custom amount") {
     if (step === "the tip") {
