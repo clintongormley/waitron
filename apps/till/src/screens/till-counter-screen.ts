@@ -180,6 +180,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
   @property({ type: Boolean }) ordersUnreachable = false;
+  @property({ type: Boolean }) ordersUnread = false;
   /** The floor, which a held order's Move to table lists. */
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
@@ -372,10 +373,13 @@ export class TillCounterScreen extends LitElement {
   }
 
   override updated(): void {
-    this.toggleAttribute(
-      "data-counter-floor",
-      [...this.renderRoot.children].some((node) => node.localName === "till-counter-floor"),
+    const list = [...this.renderRoot.children].some(
+      (node) => node.localName === "till-counter-floor",
     );
+    if (list !== this.hasAttribute("data-counter-floor")) {
+      this.toggleAttribute("data-counter-floor", list);
+      this.dispatchEvent(new Event("counter-ticket-change", { bubbles: true }));
+    }
     this.#placeOrderPanels();
     void this.#dropRemovedWeigher();
   }

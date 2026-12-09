@@ -116,7 +116,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-waitron-lockup` shows the Waitron mark and wordmark. See the Waitron logo above **Powered by**. A screen that sets its width from the height it wants multiplies that height by `LOCKUP_ASPECT`, as the Dashboard's Appearance preview does.
 - `wt-powered-by` shows the platform credit with the Waitron wordmark. See **Powered by** at the bottom.
 - `wt-amount-block` shows a formatted amount with a label and optional breakdown. [Source](../../packages/ui/src/components/wt-amount-block.ts)
-- `counterFloorRow()` draws the order number, dishes and elapsed time with the amount or action at the right. The Counter uses it for sent orders, moved bills and parked orders. [Source](../../apps/till/src/widgets/counter-floor-row.ts)
+- `counterFloorRow()` draws the order number, dishes and elapsed time with the amount or action at the right. The Counter uses it for sent orders, moved bills and parked orders. The row opens the order, with separate controls for its action and menu. [Source](../../apps/till/src/widgets/counter-floor-row.ts)
 - `wt-share-list` shows the payment state and amount of each share of a bill. See **Shares** above **Photo**.
 - `wt-course-heading` shows a course name, its service state and an optional action. It uses `wt-lozenge` for the grey Held status. See **Drinks · fired 12 min ago** and **Mains · held**.
   The till’s New order and sent groups share [the heading drag visuals](../../apps/till/src/widgets/course-heading-drag-paint.ts).

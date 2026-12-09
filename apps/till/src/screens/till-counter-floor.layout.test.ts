@@ -80,6 +80,40 @@ it.each([390, 1024])("keeps New order at the Counter's foot at %s px", async (wi
   }
 });
 
+it("fits the heading, row and New order button to their Counter sizes", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [paidNotHandedOver],
+  });
+  const root = el.shadowRoot!;
+  const footButton = root.querySelector<LitElement>(".new-order wt-button")!;
+  const list = root.querySelector("till-counter-waiting")!;
+  await footButton.updateComplete;
+  await list.updateComplete;
+  const row = list.shadowRoot!.querySelector(".order")!;
+  const button = footButton.shadowRoot!.querySelector("button")!;
+  expect.soft(button.getBoundingClientRect().height).toBe(52);
+  expect.soft(getComputedStyle(button).fontSize).toBe("16px");
+  expect.soft(row.getBoundingClientRect().height).toBe(64);
+  expect.soft(getComputedStyle(row.querySelector(".number")!).fontSize).toBe("16px");
+  expect.soft(root.querySelector("#preparing")!.getBoundingClientRect().height).toBe(48);
+});
+
+it("opens a paid order from the row space beside its amount", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [paidNotHandedOver],
+  });
+  const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
+  await list.updateComplete;
+  const row = list.shadowRoot!.querySelector(".order")!;
+  const bounds = row.getBoundingClientRect();
+  await userEvent.click(row, { position: { x: bounds.width - 6, y: 3 } });
+  expect(row.querySelector(".order-preview")!.checkVisibility()).toBe(true);
+});
+
 it("keeps the amount and elapsed time inside the phone list when the dishes and name are long", async () => {
   await pageAt(390, 844);
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {

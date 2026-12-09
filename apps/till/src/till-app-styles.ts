@@ -1,14 +1,13 @@
 import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
-import { PHONE_WIDTH, POS_WIDE } from "./widgets/chooser-styles.js";
+import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import {
   floatingPanelShadow,
   serverConnectionNoticeStyles,
 } from "./widgets/server-connection-notice.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
-import { COUNTER_LIST_WIDTH } from "./screens/till-counter-floor.js";
 import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import { floorToastStyles } from "./widgets/floor-bar-styles.js";
 
@@ -86,7 +85,7 @@ export const tillAppStyles = css`
     margin: 0 0 var(--wt-space-3);
   }
 
-  /* On a phone the Counter runs to the screen's edges and insets its New order button. */
+  /* On phones, line up the notices with the screen’s inset controls. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .refresh-notice[data-active],
     wt-banner[data-server-notice]:has(~ till-shell) {
@@ -110,18 +109,8 @@ export const tillAppStyles = css`
 
   ${floatingPanelShadow(COUNTER_PANEL)}
 
-  @media not ${unsafeCSS(PHONE_WIDTH)} {
-    ${unsafeCSS(COUNTER_PANEL)} {
-      inline-size: 100%;
-      max-inline-size: calc(${COUNTER_LIST_WIDTH} - 2 * var(--wt-space-3));
-      margin-inline: auto;
-    }
-  }
-
-  @media ${unsafeCSS(POS_WIDE)} {
-    ${unsafeCSS(COUNTER_PANEL)} {
-      max-inline-size: calc(100% - 2 * var(--wt-space-3));
-    }
+  ${unsafeCSS(COUNTER_PANEL)} {
+    margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
   }
 
   .app:has(

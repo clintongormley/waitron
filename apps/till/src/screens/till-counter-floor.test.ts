@@ -2,11 +2,14 @@ import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import type { TillCounterFloor } from "./till-counter-floor.js";
 import "./till-counter-floor.js";
 
-afterEach(cleanupWidgets);
+afterEach(async () => {
+  cleanupWidgets();
+  await resetPage();
+});
 
 const open: CounterWaitingOrder = {
   items: [{ lineId: "line-436", name: "Croquetas", quantity: "2", note: null, extras: [] }],
@@ -141,17 +144,25 @@ it("A1891 opening an order in one Counter list closes the order open in the othe
 const shapes = (el: TillCounterFloor) =>
   el.shadowRoot!.querySelectorAll(".first-content-read .read-list-shapes wt-placeholder");
 
-it("draws grey list shapes while the lists have not loaded because no box answers", async () => {
-  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
-    zoneId: "zone-counter",
-    ordersUnreachable: true,
-  });
+it.each([
+  [390, 4],
+  [1024, 12],
+])(
+  "draws grey list shapes at %s px while the lists are unread because no box answers",
+  async (width, count) => {
+    await pageAt(width, 768);
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      ordersUnreachable: true,
+    });
 
-  expect(shapes(el)).toHaveLength(4);
-  expect(el.shadowRoot!.querySelector(".read-list-shapes")!.getAttribute("aria-hidden")).toBe(
-    "true",
-  );
-});
+    const visible = [...shapes(el)].filter((shape) => shape.checkVisibility());
+    expect(visible).toHaveLength(count);
+    for (const shape of visible) {
+      expect(shape.closest(".read-list-shapes")!.getAttribute("aria-hidden")).toBe("true");
+    }
+  },
+);
 
 it("draws no list shapes while the lists load from a box that answers", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {

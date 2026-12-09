@@ -16,6 +16,7 @@ export function counterFloorView(
     .waiting=${screen.counterWaiting}
     .incomingTransfers=${screen.incomingTransfers}
     .ordersUnreachable=${screen.ordersUnreachable}
+    .ordersUnread=${screen.ordersUnread}
     .canEditKitchenNote=${screen.canEditKitchenNote}
     .canMoveStation=${screen.canMoveStation}
     @counter-new-order=${onNewOrder}

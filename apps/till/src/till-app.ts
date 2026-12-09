@@ -12031,6 +12031,7 @@ export class TillApp extends LitElement {
         .heldOrders=${this.heldOrders}
         .counterWaiting=${this.counterWaiting}
         .ordersUnreachable=${this.#noBoxSpeaks() && !this.#counterListRefresh.ordersRead}
+        .ordersUnread=${!this.#counterListRefresh.ordersRead}
         .counterFloor=${this.showCounterFloor}
         .incomingTransfers=${transfers ?? []}
         .live=${this.#live}

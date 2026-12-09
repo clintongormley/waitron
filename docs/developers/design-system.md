@@ -2418,6 +2418,7 @@ Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for sent o
 and parked orders on the Counter. Pass the order's label and open action, its action or amount,
 and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
+A tap on the row opens the order. The action and move menu handle their own taps.
 Pass an expanded preview for a paid order or one closed with payment deferred.
 
 ### The order's sent rows (till)

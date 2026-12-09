@@ -17,8 +17,6 @@ import { orderColumnWidth } from "./order-column-styles.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
 
-export const COUNTER_LIST_WIDTH = css`700px`;
-
 type FloorOrder = CounterWaitingOrder | HeldOrderSummary;
 type CounterSection = "ready" | "preparing" | "parked";
 
@@ -55,8 +53,6 @@ export class TillCounterFloor extends LitElement {
         display: flex;
         flex-direction: column;
         block-size: 100%;
-        max-inline-size: ${COUNTER_LIST_WIDTH};
-        margin-inline: auto;
       }
       .list {
         display: flex;
@@ -74,9 +70,15 @@ export class TillCounterFloor extends LitElement {
       section[data-empty] {
         display: none;
       }
+      .column-read-shapes {
+        display: none;
+      }
       @media ${unsafeCSS(POS_WIDE)} {
-        :host {
-          max-inline-size: none;
+        .list > .first-content-read {
+          display: none;
+        }
+        .column-read-shapes {
+          display: block;
         }
         .sections {
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -89,13 +91,17 @@ export class TillCounterFloor extends LitElement {
           display: block;
         }
         .new-order wt-button {
-          inline-size: min(100%, var(--order-column-width));
+          inline-size: min(100%, var(--order-column-width) - 2 * var(--wt-space-3));
           justify-self: end;
         }
       }
       h2 {
         margin: 0;
-        padding: var(--wt-space-3) var(--wt-space-4) calc(var(--wt-space-3) / 2);
+        display: flex;
+        align-items: center;
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        min-block-size: var(--wt-dropdown-row-height);
+        padding-inline: var(--wt-space-4);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
         letter-spacing: var(--wt-letter-spacing-caps);
@@ -106,7 +112,7 @@ export class TillCounterFloor extends LitElement {
       }
       .new-order {
         display: var(--wt-counter-new-order-display, block);
-        --wt-foot-action-height: var(--wt-field-height);
+        --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
         --wt-foot-padding-inline: var(--wt-space-3);
         --wt-foot-padding-bottom: var(--wt-space-3);
       }
@@ -124,6 +130,7 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) parked: HeldOrderSummary[] = [];
   /** The lists have not loaded because no box answers. */
   @property({ type: Boolean }) ordersUnreachable = false;
+  @property({ type: Boolean }) ordersUnread = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property({ type: Boolean }) canEditKitchenNote = false;
@@ -166,7 +173,7 @@ export class TillCounterFloor extends LitElement {
     ></till-counter-waiting>`;
   }
 
-  #section(kind: CounterSection, orders: FloorOrder[]) {
+  #section(kind: CounterSection, orders: FloorOrder[], showShapes: boolean) {
     const groups: { held: HeldOrderSummary[]; waiting: CounterWaitingOrder[] }[] = [];
     for (const order of orders) {
       const held = isHeld(order);
@@ -179,7 +186,10 @@ export class TillCounterFloor extends LitElement {
       else group.waiting.push(order);
     }
     return html`<section aria-labelledby=${kind} ?data-empty=${orders.length === 0}>
-      <h2 id=${kind}>${t(headings[kind])} <span>${orders.length}</span></h2>
+      <h2 id=${kind}>
+        ${t(headings[kind])}${this.ordersUnread ? nothing : html` <span>${orders.length}</span>`}
+      </h2>
+      ${showShapes ? html`<div class="first-content-read column-read-shapes">${listReadShapes()}</div>` : nothing}
       ${repeat(
         groups,
         ({ held, waiting }) => held[0]?.id ?? waiting[0]!.id,
@@ -207,14 +217,11 @@ export class TillCounterFloor extends LitElement {
     ];
     const sections: Record<CounterSection, FloorOrder[]> = { ready: [], preparing: [], parked: [] };
     for (const order of orders) sections[sectionFor(order)].push(order);
+    const showShapes = orders.length === 0 && this.ordersUnreachable;
     return html`
       <div class="list">
         ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId)}
-        ${
-          orders.length === 0 && this.ordersUnreachable
-            ? html`<div class="first-content-read">${listReadShapes()}</div>`
-            : nothing
-        }
+        ${showShapes ? html`<div class="first-content-read">${listReadShapes()}</div>` : nothing}
         <div class="sections">
           ${(["ready", "preparing", "parked"] as const).map((kind) =>
             this.#section(
@@ -223,6 +230,7 @@ export class TillCounterFloor extends LitElement {
                 const time = sectionTime(left, kind).localeCompare(sectionTime(right, kind));
                 return (kind === "ready" ? -time : time) || left.orderNumber - right.orderNumber;
               }),
+              showShapes,
             ),
           )}
         </div>
@@ -230,7 +238,6 @@ export class TillCounterFloor extends LitElement {
       <wt-foot-button-bar class="new-order">
         <wt-button
           variant="primary"
-          size="lg"
           @click=${() => this.dispatchEvent(new Event("counter-new-order", { bubbles: true, composed: true }))}
           >${t("counter.floor_new")}</wt-button
         >

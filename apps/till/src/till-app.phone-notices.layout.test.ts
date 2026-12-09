@@ -364,7 +364,7 @@ it.each([
     );
     await flush(el);
 
-    const shapes = [...counterFloorShapes(el)];
+    const shapes = [...counterFloorShapes(el)].filter((shape) => shape.checkVisibility());
     expect(shapes).toHaveLength(count);
     for (const shape of shapes) expect(shape.getBoundingClientRect().height).toBeGreaterThan(0);
   },
@@ -519,3 +519,33 @@ it.each([
     expect(panel.right).toBeCloseTo(place.right - 12, 0);
   },
 );
+
+it.each([768, 1024])("runs the Counter list and its foot to the edges at %s px", async (width) => {
+  await pageAt(width, 640);
+  const el = await phoneCounter(true, false, listedOrders);
+  const list = counterListTop(el);
+  const floor = el
+    .shadowRoot!.querySelector("till-counter-screen")!
+    .shadowRoot!.querySelector("till-counter-floor")!;
+  const foot = floor.shadowRoot!.querySelector(".new-order")!.getBoundingClientRect();
+
+  expect.soft(list.top).toBeCloseTo(0, 0);
+  expect.soft(list.left).toBeCloseTo(0, 0);
+  expect.soft(list.right).toBeCloseTo(width, 0);
+  expect.soft(foot.left).toBeCloseTo(0, 0);
+  expect.soft(foot.right).toBeCloseTo(width, 0);
+});
+
+it("keeps unread Counter counts out of the three placeholder columns", async () => {
+  await pageAt(1024, 768);
+  const el = await phoneCounter(false, false);
+  const floor = el
+    .shadowRoot!.querySelector("till-counter-screen")!
+    .shadowRoot!.querySelector("till-counter-floor")!;
+  const root = floor.shadowRoot!;
+  expect(root.querySelectorAll("h2")).toHaveLength(3);
+  expect(root.querySelectorAll("h2 span")).toHaveLength(0);
+  for (const section of root.querySelectorAll("section")) {
+    expect(section.querySelector(".read-list-shapes")).not.toBeNull();
+  }
+});

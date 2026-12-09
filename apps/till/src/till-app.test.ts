@@ -2712,8 +2712,9 @@ describe("till-app", () => {
         const el = await logIn("till", { listWorkingOrders: vi.fn(() => held.promise) });
         try {
           await openCounterFloor(el);
-          expect(counterFloor(el)).not.toBeUndefined();
-          expect(counterFloor(el)!.querySelector('[role="status"]')).toBeNull();
+          const list = counterFloor(el)!;
+          expect(list.querySelector('[role="status"]')).toBeNull();
+          expect(list.querySelectorAll("h2 span")).toHaveLength(0);
         } finally {
           held.resolve([]);
         }
@@ -2721,6 +2722,11 @@ describe("till-app", () => {
         const list = counterFloor(el)!;
         expect(list.querySelector('[role="status"]')).toBeNull();
         expect(list.querySelectorAll("section[data-empty]")).toHaveLength(3);
+        expect([...list.querySelectorAll("h2 span")].map((span) => span.textContent)).toEqual([
+          "0",
+          "0",
+          "0",
+        ]);
       });
 
       it("a held-orders read that never answers still installs the kitchen stations, waiting list and staff at sign-in", async () => {

@@ -821,12 +821,11 @@ The owner, 9 December 2026, after using the Counter on a till: "it needs to be u
 match the handheld design". Six boards approved the same evening; every decision and the owner's words
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
-- The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) starts
-  with the Counter list, then covers collection, zones, the check, allergies and the joined receipt.
-- **Two parts** (owner's choice, spec §2). Now: the list (§3), the one check (§5), pay-and-hand-over
-  in one (§6), the zone list and All zones (§7), the joined receipt (§8). After A1984's shared column
-  exists: the Counter's order screen (§4), which is that column with the Counter's footer and ⋮ rows.
-  Today's Counter order column is not restyled in between.
+- The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
+  Counter alerts (§3), the one check and allergies (§5), pay-and-hand-over in one (§6), the zone list
+  and All zones (§7), and the joined receipt (§8).
+- After A1984's shared column exists, use it for the Counter's order screen (§4) with the Counter's
+  own footer and ⋮ rows (owner's choice, spec §2).
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Removed behaviour: added rounds on a paid order, handing over an unpaid order.

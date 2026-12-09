@@ -38,7 +38,18 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       : formatDayLength(Math.max(0, Math.floor((now - Date.parse(minutesSince)) / 60_000)));
   const meta = [unpaid ? t("counter.floor_not_paid") : null, minutes].filter(Boolean).join(" · ");
   const previewId = `preview-${order.id}`;
-  return html`<div class="order counter-list-row" data-waiting-order=${order.id}>
+  return html`<div
+    class="order counter-list-row"
+    data-waiting-order=${order.id}
+    @click=${(event: MouseEvent) => {
+      if (
+        event.target === event.currentTarget ||
+        (event.target instanceof Element &&
+          event.target.closest(".meta")?.parentElement === event.currentTarget)
+      )
+        open();
+    }}
+  >
     <button
       type="button"
       class="summary"
@@ -63,7 +74,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       action ??
       (amount === undefined
         ? nothing
-        : html`<span class="meta" id=${`amount-${order.id}`} @click=${open}>
+        : html`<span class="meta" id=${`amount-${order.id}`}>
             ${formatMoney(amount, currentLocale())}${
               amountDue === undefined
                 ? nothing
@@ -100,7 +111,9 @@ export const counterListRowStyles = css`
     flex-wrap: wrap;
     align-items: center;
     column-gap: var(--wt-space-2);
-    padding-inline-end: var(--wt-space-3);
+    padding-block: 0;
+    padding-inline: 0 var(--wt-space-3);
+    cursor: pointer;
     background: var(--wt-color-surface);
   }
   .counter-list-row .summary {
@@ -111,7 +124,12 @@ export const counterListRowStyles = css`
     justify-content: center;
     min-width: 0;
     padding: var(--wt-space-2) 0 var(--wt-space-2) var(--wt-space-4);
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
+    min-block-size: calc(
+      var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1) - var(--wt-field-line-width)
+    );
+  }
+  .counter-list-row .number {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   .counter-list-row .number,
   .counter-list-row .state {
@@ -133,7 +151,6 @@ export const counterListRowStyles = css`
     color: var(--wt-color-text);
     white-space: nowrap;
     text-align: end;
-    cursor: pointer;
   }
   .counter-list-row .amount-due {
     display: block;
@@ -142,6 +159,9 @@ export const counterListRowStyles = css`
   }
   .counter-list-row:has(> .summary[aria-expanded="true"]) {
     background: var(--wt-color-surface-lifted);
+  }
+  .counter-list-row .order-preview {
+    cursor: auto;
   }
   .counter-list-row .order-preview > ul {
     padding-inline: var(--wt-space-4);
