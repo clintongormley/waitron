@@ -230,6 +230,12 @@ async function expectSaveQuiet(el: DeviceProfilesScreen) {
 }
 
 describe("device profile editor tabs", () => {
+  beforeEach(async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1280, 900);
+  });
+
   it.each([390, 900, 1280])(
     "places actions and screens in columns that stack at %ipx",
     async (width) => {
@@ -4804,6 +4810,37 @@ describe("a device profile's address", () => {
   const editingId = (el: DeviceProfilesScreen) =>
     el.shadowRoot!.querySelector("[data-test=editor-form]")?.getAttribute("data-editing-id") ??
     null;
+
+  it.each([
+    [0, "equipment", "where"],
+    [1, "kitchen", "general"],
+  ] as const)(
+    "opens and follows linked phone sections for profile %i",
+    async (index, first, next) => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(390, 844);
+      const profile = profiles[index]!;
+      const address = `/device-profiles/profile/${profile.id}/view`;
+      history.replaceState(null, "", `${address}/${first}`);
+      const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(profile) });
+      const el = await mount(api);
+      const section = (key: string) =>
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+          `wt-disclosure[data-profile-section="${key}"]`,
+        );
+
+      await expect.poll(() => section(first)?.open).toBe(true);
+      await userEvent.click(section(first)!.shadowRoot!.querySelector("button")!);
+      expect(section(first)!.open).toBe(false);
+      expect(location.pathname).toBe(`${address}/${first}`);
+
+      history.replaceState(null, "", `${address}/${next}`);
+      dispatchEvent(new PopStateEvent("popstate"));
+      await expect.poll(() => section(next)?.open).toBe(true);
+      expect(api.getDeviceProfile).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("ordinary Edit ignores a tab on the list address", async () => {
     history.replaceState(null, "", "/device-profiles/view/equipment");

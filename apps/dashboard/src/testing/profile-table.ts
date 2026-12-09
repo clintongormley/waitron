@@ -60,6 +60,16 @@ export function withProfileListRead(api: DashboardApi, choices: ProfileScopeChoi
 }
 
 export async function selectProfileTab(screen: DeviceProfilesScreen, key: string) {
+  const section = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+    `wt-disclosure[data-profile-section="${key}"]`,
+  );
+  if (section) {
+    await section.updateComplete;
+    if (!section.open) await userEvent.click(section.shadowRoot!.querySelector("button")!);
+    await screen.updateComplete;
+    await section.whenSettled();
+    return;
+  }
   const tabs = screen.shadowRoot!.querySelector("wt-tabs")!;
   await tabs.updateComplete;
   await userEvent.click(tabs.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!);

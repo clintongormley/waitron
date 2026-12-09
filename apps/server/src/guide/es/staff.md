@@ -235,6 +235,9 @@ Pulsa **Añadir perfil** y elige **Caja de mostrador**, **Teléfono o tableta de
 ajustar la configuración antes de guardar. Para pasar de una caja a una pantalla de cocina,
 añade un perfil nuevo.
 
+En un teléfono, pulsa el encabezado de cada sección para abrirla o cerrarla. Puedes dejar varias
+secciones abiertas y pulsar **Guardar** una sola vez para todo el perfil.
+
 En un perfil de caja, elige la [zona de inicio](table-service.md#device-zones) en **Dónde sirve**.
 En **Qué puede hacer**, elige la pantalla de cocina y las estaciones o zonas que abarca. Usa
 **Se abre en** para elegir la primera pantalla. Para dar salida y marcar pedidos como listos desde
