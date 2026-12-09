@@ -563,7 +563,7 @@ export async function payForItems(
    * `fromBillId`, which on a printed bill names the abandoned bill (PR4-D10). */
   const billFor = async (tx: Transaction, holdSourceInvoice: boolean) => {
     const earlier = await earlierItemsBill(tx, fromBillId, req.submissionId);
-    if (earlier !== undefined) return { ...earlier, request: payment(null) };
+    if (earlier !== undefined) return { ...earlier, request: payment(null), replay: true };
     if (emailUnreadable !== undefined) throw emailUnreadable.error;
     await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
     const { sourceId, move } = await itemsMove(
@@ -587,7 +587,12 @@ export async function payForItems(
       { choice: req.invoice, emailAvailable },
     );
     const { billId } = await move();
-    return { billId, sourceId, request: payment(await readBillEditState(tx, billId)) };
+    return {
+      billId,
+      sourceId,
+      request: payment(await readBillEditState(tx, billId)),
+      replay: false,
+    };
   };
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
@@ -595,6 +600,7 @@ export async function payForItems(
     const hold: ReaderPaymentHold = { release: () => {}, capturedReplay: false };
     let billId = fromBillId;
     let sourceId = fromBillId;
+    let replay = false;
     try {
       const begun = await withIssuanceTransaction(
         deps.db,
@@ -602,6 +608,7 @@ export async function payForItems(
           const bill = await billFor(tx, true);
           billId = bill.billId;
           sourceId = bill.sourceId;
+          replay = bill.replay;
           const started = await beginReaderBillPayment(
             tx,
             deps,
@@ -625,7 +632,9 @@ export async function payForItems(
       return {
         billId,
         payment: paid,
-        sourceBalance: await getBillBalance(deps, sourceId, { now: deps.clock.now().instant }),
+        sourceBalance: await getBillBalance(deps, sourceId, {
+          now: replay ? null : deps.clock.now().instant,
+        }),
       };
     } catch (error) {
       if (!hold.capturedReplay) throw error;
@@ -637,7 +646,7 @@ export async function payForItems(
   return withIssuanceTransaction(
     deps.db,
     async (tx) => {
-      const { billId, sourceId, request } = await billFor(tx, false);
+      const { billId, sourceId, request, replay } = await billFor(tx, false);
       const paid = await takeBillPaymentIn(tx, deps, cfg, billId, request, operator, {
         preRead,
         print,
@@ -645,7 +654,9 @@ export async function payForItems(
       return {
         billId,
         payment: paid,
-        sourceBalance: await readBillBalance(tx, sourceId, { now: deps.clock.now().instant }),
+        sourceBalance: await readBillBalance(tx, sourceId, {
+          now: replay ? null : deps.clock.now().instant,
+        }),
       };
     },
     deps.log,

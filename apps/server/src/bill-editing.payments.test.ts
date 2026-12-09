@@ -15,6 +15,7 @@ import { saveDraft, type BillEditExpected } from "./order-drafts.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { startClockState } from "./start-clock-check.js";
 import { TradingAdmission } from "./trading-admission.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import {
   inTx,
   paymentRows,
@@ -329,7 +330,7 @@ describe.each(["cash", "manual", "reader"] as const)("%s original payment replay
     expect(first).toMatchObject({ outcome: "received", payment: { applied: "5.00" } });
     const before = frozen(),
       calls = venue.card.collectCalls.length;
-    expect(await direct(mode, p.tabId, expectedEdit, request)).toEqual(first);
+    expect(await direct(mode, p.tabId, expectedEdit, request)).toEqual(withoutRefundNeeds(first));
     expect(frozen()).toEqual(before);
     expect(venue.card.collectCalls.length).toBe(calls);
   });
@@ -341,7 +342,7 @@ describe.each(["cash", "manual", "reader"] as const)("%s original payment replay
     await owner(p);
     const before = frozen(true),
       calls = venue.card.collectCalls.length;
-    expect(await http(mode, p.tabId, original)).toEqual(first);
+    expect(await http(mode, p.tabId, original)).toEqual(withoutRefundNeeds(first));
     expect(frozen(true)).toEqual(before);
     expect(await paymentRows(venue, p.tabId)).toHaveLength(1);
     expect(venue.card.collectCalls.length).toBe(calls);

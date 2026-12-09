@@ -22,6 +22,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let venue: BillVenue;
 const zoneOf = {} as Record<Kind, { zoneId: string; offerFor: (productId: string) => string }>;
@@ -539,7 +540,7 @@ describe("unpaid duplicate invoice through the payment route", () => {
       collect.mockRestore();
     }
     expect(paid).toMatchObject({ status: 200, json: { outcome: "received" } });
-    expect(await pay(id)).toEqual(paid);
+    expect(await pay(id)).toEqual(withoutRefundNeeds(paid));
     expect(venue.card.collectCalls.length).toBe(calls + 1);
     expect(await statusOf(venue, id)).toBe("settled");
     const sale = salesOf(id);

@@ -15,6 +15,7 @@ import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bil
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let venue: BillVenue;
 let counter: ZoneOffers;
@@ -317,7 +318,7 @@ describe.each(paths)("%s checks its sign-in in the money write", (path) => {
       expect(written.orders).toMatchObject([{ status: "settled" }]);
     }
     const retry = await send(venue.app, cookie, "POST", request.path, request.body);
-    expect(retry).toEqual(first);
+    expect(retry).toEqual(path === "refund" ? first : withoutRefundNeeds(first));
     expect(effects(request.id)).toEqual(written);
     expect(venue.card.collectCalls).toHaveLength(calls + (path === "integrated pay" ? 1 : 0));
   });

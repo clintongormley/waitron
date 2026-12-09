@@ -123,6 +123,7 @@ import { floorRow } from "./testing/party-venue.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { disableDevice } from "./device-delete.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
@@ -1681,7 +1682,7 @@ describe("a contribution (design §8 test 2)", () => {
     await configureOtherMachines([]);
     const replay = await pay(billId, body);
     expect(replay.status).toBe(200);
-    expect(replay.json.payment).toEqual(paid.json.payment);
+    expect(replay.json.payment).toEqual(withoutRefundNeeds(paid.json.payment));
     expect(await paymentRows(billId)).toHaveLength(1);
     expect(drawerJobCount()).toBe(jobsBefore + 1);
   });
@@ -5972,7 +5973,9 @@ describe("a reader payment on a device that changes profile while it is starting
         expect(await (await pay("30.00")).json()).toMatchObject({ outcome: "received" });
       } else {
         expect(answer).toMatchObject({ outcome: "received", balance: { received: "30.00" } });
-        expect(await (await pay("30.00", submissionId)).json()).toMatchObject(answer);
+        expect(await (await pay("30.00", submissionId)).json()).toMatchObject(
+          withoutRefundNeeds(answer),
+        );
         expect(await billPaymentStates(billId)).toEqual([{ state: "received" }]);
       }
       expect(await (await cancel(submissionId)).json()).toEqual({ outcome: "unavailable" });
@@ -6707,7 +6710,7 @@ it("files the placed bill's saved full invoice once when a reader payment is ret
   });
   expect(await pay()).toMatchObject({
     status: 200,
-    json: { outcome: "received", payment: original.json.payment },
+    json: { outcome: "received", payment: withoutRefundNeeds(original.json.payment) },
   });
   expect(await saleOf(id)).toHaveLength(1);
   expect(fiscalRecordCount(id)).toBe(1);
@@ -6997,7 +7000,7 @@ describe("A1515 pay for items over HTTP", () => {
     const replay = await request("POST", path, body);
     expect(replay.status).toBe(200);
     expect(replay.json.billId).toBe(settledBillId);
-    expect(replay.json.payment).toEqual(paid.json.payment);
+    expect(replay.json.payment).toEqual(withoutRefundNeeds(paid.json.payment));
     expect(await paymentRows(settledBillId)).toHaveLength(1);
     expect(drawerJobCount()).toBe(jobsBefore + 1);
   });

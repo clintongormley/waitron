@@ -35,6 +35,7 @@ import {
   type PayForItemsRequest,
 } from "./pay-for-items.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let v: PartyVenue;
 let offers: ZoneOffers;
@@ -271,10 +272,31 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
     const first = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
     const second = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
 
-    expect(second).toEqual(first);
+    expect(second).toEqual(withoutRefundNeeds(first));
     expect(await billsNaming(billId)).toEqual([{ id: first.billId, status: "settled" }]);
     expect(await invoicesOf(first.billId)).toEqual(["15.00"]);
     expect(await paymentsOf(first.billId)).toHaveLength(1);
+  });
+
+  it("answers the same submission again without reading the clock", async () => {
+    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    const req = await request(partyId, billId, [{ lineId: await lineOf(billId, "hake") }], {
+      method: "cash",
+      applied: "15.00",
+      tip: "0.00",
+      tendered: "20.00",
+    });
+    const first = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
+    const clock = {
+      ...v.clock,
+      now: () => {
+        throw new Error("a replay must not read the clock");
+      },
+    };
+
+    const second = await payForItems({ ...deps(), clock }, v.cfg, billId, req, v.operator, null);
+
+    expect(second).toEqual(withoutRefundNeeds(first));
   });
 
   it("the same submission id for another request is refused", async () => {

@@ -187,6 +187,7 @@ export async function beginReaderBillPayment(
   if ("replay" in started) {
     let payment = started.replay;
     let invoice: TillSaleResult | null = null;
+    let now: Date | null = null;
     if (
       payment.state === "pending" &&
       req.kind === "share" &&
@@ -199,13 +200,14 @@ export async function beginReaderBillPayment(
       const reading = deps.clock.now();
       await deps.backend.refuseUntilRecordable(tx, reading);
       invoice = await deps.settleCapturedReplay(tx, payment.id, reading.instant, req.guestCount);
+      now = reading.instant;
       const [recorded] = await tx
         .select()
         .from(billPayments)
         .where(eq(billPayments.id, payment.id));
       payment = recorded!;
     }
-    return { kind: "replay", result: await resultOf(tx, deps, cfg, payment, invoice) };
+    return { kind: "replay", result: await resultOf(tx, deps, cfg, payment, invoice, now) };
   }
   // Inside the transaction, so no loop pass runs between the insert and its registration.
   hold.release = claimLive(liveBillPaymentsOf(deps.db), started.payment.id);
@@ -278,7 +280,15 @@ export async function collectBegunReaderPayment(
           const done = await completeBillPayment(tx, deps, cfg, payment.id, settledAt, {
             guestCount: req.guestCount,
           });
-          return await resultOf(tx, deps, cfg, done.payment, done.invoice, done.meal);
+          return await resultOf(
+            tx,
+            deps,
+            cfg,
+            done.payment,
+            done.invoice,
+            deps.clock.now().instant,
+            done.meal,
+          );
         },
         deps.log,
       ),
@@ -289,7 +299,7 @@ export async function collectBegunReaderPayment(
     async (tx) => {
       await requireEconomicWrite(tx, cfg, deps.admission);
       if (!NO_RETAINED_CHARGE.has(result.state)) {
-        const answer = await resultOf(tx, deps, cfg, payment, null);
+        const answer = await resultOf(tx, deps, cfg, payment, null, deps.clock.now().instant);
         return { ...answer, outcome: "timeout" };
       }
       const failed = await failBillPayment(
@@ -301,7 +311,7 @@ export async function collectBegunReaderPayment(
         undefined,
       );
       return {
-        ...(await resultOf(tx, deps, cfg, failed, null)),
+        ...(await resultOf(tx, deps, cfg, failed, null, deps.clock.now().instant)),
         outcome: result.state === "network_unavailable" ? "network_unavailable" : "declined",
         ...(result.state === "failed" && result.failureReason !== undefined
           ? { failureReason: result.failureReason }

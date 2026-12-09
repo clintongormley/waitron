@@ -178,7 +178,7 @@ function toView(
           takenOffBy: TakenOffBy | undefined;
         })
     | undefined,
-  receivedOnEarlierDay: boolean,
+  receivedOnEarlierDay: boolean | undefined,
 ): BillPaymentView {
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
@@ -214,7 +214,8 @@ function toView(
     state: payment.state,
     createdAt: payment.createdAt,
     receivedAt: payment.receivedAt,
-    ...(payment.method === "card" || payment.method === "cash"
+    ...((payment.method === "card" || payment.method === "cash") &&
+    receivedOnEarlierDay !== undefined
       ? {
           refundNeeds: refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
         }
@@ -262,12 +263,14 @@ async function givenBackAfterSettling(tx: Transaction, workingOrderId: string): 
  * The bill's balance and its payments; `working_order.not_found` for an unknown bill. `total` is
  * the bill's total when the caller has priced its current lines in this transaction already. Each
  * payment's `refundNeeds` takes the trading day running at `now`: a balance a till is answered with
- * passes the box's trusted reading, which the refund routes decide on.
+ * passes the box's trusted reading, which the refund routes decide on. `now` is null for an answer
+ * given without reading the clock, such as a payment's replay: it then names no `refundNeeds`, and
+ * the till leaves the refund's right to the box.
  */
 export async function readBillBalance(
   tx: Transaction,
   workingOrderId: string,
-  { total, waiting, now }: { total?: Decimal; waiting?: WaitingSeats; now: Date },
+  { total, waiting, now }: { total?: Decimal; waiting?: WaitingSeats; now: Date | null },
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
@@ -317,11 +320,15 @@ export async function readBillBalance(
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
   // Read only for a payment whose refund advice asks its trading day.
-  const earlierDay = held.some(
-    ({ row }) => row.receivedAt !== null && (row.method === "card" || row.method === "cash"),
-  )
-    ? earlierBusinessDayCheck(await readVenueClock(tx), now)
-    : undefined;
+  const earlierDay =
+    now === null
+      ? undefined
+      : held.some(
+            ({ row }) =>
+              row.receivedAt !== null && (row.method === "card" || row.method === "cash"),
+          )
+        ? earlierBusinessDayCheck(await readVenueClock(tx), now)
+        : () => false;
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   const bookingPaymentsWaiting =
     waiting === undefined
@@ -358,9 +365,7 @@ export async function readBillBalance(
         refunds,
         cards.get(payment.row.id),
         advanceOf(payment),
-        earlierDay !== undefined &&
-          payment.row.receivedAt !== null &&
-          earlierDay(payment.row.receivedAt),
+        earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
       ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
@@ -393,7 +398,7 @@ async function itemsBeingPaidOn(
 export async function getBillBalance(
   deps: Pick<TillSaleDeps, "db">,
   workingOrderId: string,
-  at: { waiting?: WaitingSeats; now: Date },
+  at: { waiting?: WaitingSeats; now: Date | null },
 ): Promise<BillBalance> {
   return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId, at));
 }

@@ -99,6 +99,7 @@ import { openPartyTab, splitPartyBill } from "./testing/serve-line.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { deviceRequestCfg, openTillSession } from "./testing/session-device.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 // Synchronous work runs from case to case; let the venue watchdog tick between them.
 afterEach(() => yieldTurn());
@@ -3643,8 +3644,8 @@ describe("bill answer receipt presentation", () => {
       expect(replay.invoice?.receiptSettings).toEqual({ printAddress: false });
       expect(replay.invoice?.invoiceNumber).toBe(first.invoice?.invoiceNumber);
       expect(replay.invoice?.tender).toEqual(first.invoice?.tender);
-      expect(replay.payment).toEqual(first.payment);
-      expect(replay.balance).toEqual(first.balance);
+      expect(replay.payment).toEqual(withoutRefundNeeds(first.payment));
+      expect(replay.balance).toEqual(withoutRefundNeeds(first.balance));
     } finally {
       if (original === undefined)
         await inTx((tx) =>

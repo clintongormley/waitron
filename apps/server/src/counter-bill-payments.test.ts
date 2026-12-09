@@ -22,6 +22,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
 import { provisionBillVenue, send, tendersOfBill } from "./testing/bill-venue.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -84,7 +85,7 @@ describe("Counter payments through the bill window", () => {
       });
       expect(await suite.db.select().from(sales).where(eq(sales.workingOrderId, id))).toEqual([]);
       const replay = await send(venue.app, venue.cookie, "POST", path, first);
-      expect(replay.json).toEqual(partial.json);
+      expect(replay.json).toEqual(withoutRefundNeeds(partial.json));
       const last = await send(venue.app, venue.cookie, "POST", path, {
         submissionId: randomUUID(),
         kind: "contribution",

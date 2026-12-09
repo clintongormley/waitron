@@ -18,6 +18,9 @@ import { refundBillPayment } from "./bill-refunds.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { createCategory, createProduct } from "@waitron/menu";
+import { decimal } from "@waitron/shared";
 import { send } from "./testing/bill-venue.js";
 
 let v: Awaited<ReturnType<typeof zonePaymentVenue>>;
@@ -140,12 +143,64 @@ describe("bill payment admission and issue clocks", () => {
         req,
         v.operator,
       );
-      expect(replay.payment).toEqual(paid.payment);
+      const { refundNeeds, ...facts } = paid.payment;
+      expect(refundNeeds).toBeDefined();
+      expect(replay.payment).toEqual(facts);
+      expect(replay.balance.payments.map((payment) => "refundNeeds" in payment)).toEqual([false]);
       expect(replay.invoice).toEqual(paid.invoice);
       expect(v.snapshot()).toEqual(before);
       expect(v.card.collectCalls).toHaveLength(calls);
     },
   );
+  it("replays a free counter sale without a current clock or open admission", async () => {
+    const { zoneId, menuItemId } = await withTransaction(v.db, async (tx) => {
+      const category = await createCategory(tx, { name: "Free counter" });
+      const product = await createProduct(tx, {
+        categoryId: category.id,
+        name: "Worker water",
+        customerName: { "en-GB": "Customer water" },
+        kitchenName: "Kitchen water",
+        pricingUnit: "each",
+        unitPrice: decimal("0.00"),
+      });
+      const offers = await offerProducts(tx, { productIds: [product.id] });
+      return { zoneId: offers.zoneId, menuItemId: offers.offerFor(product.id) };
+    });
+    const id = randomUUID();
+    const req = {
+      submissionId: randomUUID(),
+      kind: "share" as const,
+      shareOf: 1,
+      method: "cash" as const,
+      applied: "0.00",
+      tip: "0.00",
+      tendered: "0.00",
+      dining: "eat_in" as const,
+      expectedEdit: null,
+    };
+    const basket = { zoneId, lines: [{ menuItemId, quantity: "1" }] };
+    const sold = await takeBillPayment(v.deps, v.cfg, id, req, v.operator, basket);
+    expect(sold).toMatchObject({ outcome: "settled", invoice: { total: "0.00" } });
+    const before = v.snapshot();
+    const clock = {
+      ...v.deps.clock,
+      now: () => {
+        throw new Error("a replay must not read the clock");
+      },
+    };
+
+    const replay = await takeBillPayment(
+      { ...v.deps, clock, admission: close("invalid") },
+      v.cfg,
+      id,
+      req,
+      v.operator,
+      basket,
+    );
+
+    expect(replay).toEqual(sold);
+    expect(v.snapshot()).toEqual(before);
+  });
   it.each([
     [
       "midnight",

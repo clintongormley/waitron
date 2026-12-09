@@ -209,19 +209,18 @@ export async function previewBillPayment(
 }
 
 /** `total` is the bill's total when the caller has priced its current lines in this transaction
- * already. */
+ * already; `now` is {@link readBillBalance}'s, null for a replay, which answers without reading the
+ * clock. */
 export async function resultOf(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext,
   payment: PaymentRow,
   invoice: TillSaleResult | null,
+  now: Date | null,
   total?: Decimal,
 ): Promise<BillPaymentResult> {
-  const balance = await readBillBalance(tx, payment.workingOrderId, {
-    total,
-    now: deps.clock.now().instant,
-  });
+  const balance = await readBillBalance(tx, payment.workingOrderId, { total, now });
   const view = balance.payments.find((candidate) => candidate.id === payment.id)!;
   const ticket =
     invoice ??
@@ -579,7 +578,7 @@ export async function beginBillPayment(
         throw new AppError("working_order.not_open", { workingOrderId });
       return {
         settled: settledBill(
-          await readBillBalance(tx, workingOrderId, { now: read().instant }),
+          await readBillBalance(tx, workingOrderId, { now: null }),
           await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
         ),
       };
@@ -835,7 +834,7 @@ async function takeBillPaymentWithin(
     print,
   );
   if ("settled" in begun) return begun.settled;
-  if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null);
+  if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null, null);
   const { payment, reading } = begun;
   const receivedAt = new Date(payment.receivedAt!);
   const printers = printerLookup(tx, cfg.origin);
@@ -871,5 +870,5 @@ async function takeBillPaymentWithin(
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
   if (invoice === null) await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);
-  return resultOf(tx, deps, cfg, payment, invoice, figures?.meal);
+  return resultOf(tx, deps, cfg, payment, invoice, deps.clock.now().instant, figures?.meal);
 }

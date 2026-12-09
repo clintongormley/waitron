@@ -29,6 +29,7 @@ import * as fixture from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { createTable } from "./testing/live-table.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let venue: OrderVenue;
 
@@ -538,7 +539,7 @@ describe("Pay for items on a printed full invoice", () => {
 
     expect({ status: again.status, json: again.json }).toEqual({
       status: first.status,
-      json: first.json,
+      json: withoutRefundNeeds(first.json),
     });
     expect(unreadable).not.toHaveBeenCalled();
   });
@@ -606,7 +607,7 @@ describe("Pay for items on a printed full invoice", () => {
     const again = await resend;
     expect({ status: again.status, json: again.json }).toEqual({
       status: first.status,
-      json: first.json,
+      json: withoutRefundNeeds(first.json),
     });
   });
 

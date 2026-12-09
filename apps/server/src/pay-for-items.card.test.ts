@@ -52,6 +52,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
 import { readOrderRevision } from "./working-order-context.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 // Pay for items on the card reader (A1515 D2): the items move to a bill of their own before the
 // card is asked, and go back to the table's bill when it charges nothing.
@@ -496,7 +497,7 @@ describe("A1515 pay for items on the card reader", () => {
 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(first.json.payment).toMatchObject({ outcome: "received", invoice: { total: "21.00" } });
-    expect(again).toEqual(first);
+    expect(again).toEqual(withoutRefundNeeds(first));
     expect(await lineTotals(sourceId)).toEqual(["1.01"]);
     expect(venue.card.collectCalls.length).toBe(calls + 1);
     expect(await invoiceCount(first.json.billId as string)).toBe(1);
