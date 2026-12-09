@@ -583,3 +583,13 @@ it("a booking write that started before the form was taken out and put back neit
   expect(input(form, "notes").value).toBe("Submitted note");
   expect(unload()).toBe(true);
 });
+
+it("refuses a close asked for in the moment the booking starts saving", async () => {
+  const { screen } = await mount();
+  const form = await open(screen);
+  form.busy = true;
+  expect(await dialog(form).requestClose("escape")).toBe(false);
+  await form.updateComplete;
+  expect(form.open).toBe(true);
+  expect(native(form).open).toBe(true);
+});

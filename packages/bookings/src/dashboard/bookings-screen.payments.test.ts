@@ -234,4 +234,138 @@ describe("a booking's payments", () => {
     expect(email.open).toBe(true);
     expect(email.refusal).toEqual({ recipient: true });
   });
+
+  const S118 = { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" as const };
+  const emailDialog = (el: BookingsScreen) =>
+    el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+  const clickEmail = async (el: BookingsScreen, saleId: string) => {
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-test=email-payment-${saleId}]`)!.click();
+    await flush(el);
+  };
+  const cancelEmail = async (el: BookingsScreen) => {
+    emailDialog(el).dispatchEvent(
+      new CustomEvent("wt-invoice-email-cancel", { bubbles: true, composed: true }),
+    );
+    await flush(el);
+  };
+
+  it("names a receipt in the Email dialog's heading", async () => {
+    const el = await mount(stubApi([{ ...ACME, payments: [S118] }]));
+    await clickEmail(el, "sale-s118");
+    expect(emailDialog(el).labels.heading).toBe("Email Receipt S/118");
+  });
+
+  it("keeps the payment first chosen while its Email dialog is open", async () => {
+    const api = stubApi([{ ...ACME, payments: [F3, S118] }]);
+    const el = await mount(api);
+    await clickEmail(el, "sale-f3");
+    await clickEmail(el, "sale-s118");
+    expect(emailDialog(el).labels.heading).toBe("Email Full invoice F/3");
+    emailDialog(el).send!("accounts@acme.example");
+    await flush(el);
+    expect(api.emailBookingPayment).toHaveBeenCalledWith(
+      "bk-acme",
+      "sale-f3",
+      "accounts@acme.example",
+      expect.any(String),
+    );
+  });
+
+  it("Cancel closes the Email dialog and sends nothing, and a second Cancel changes nothing", async () => {
+    const api = stubApi([{ ...ACME, payments: [F3] }]);
+    const el = await mount(api);
+    await clickEmail(el, "sale-f3");
+    expect(emailDialog(el).open).toBe(true);
+    await cancelEmail(el);
+    expect(emailDialog(el).open).toBe(false);
+    await cancelEmail(el);
+    expect(emailDialog(el).open).toBe(false);
+    await clickEmail(el, "sale-f3");
+    expect(emailDialog(el).open).toBe(true);
+    expect(api.emailBookingPayment).not.toHaveBeenCalled();
+  });
+
+  it("sends one email while the first is still being sent", async () => {
+    let finish!: () => void;
+    const emailBookingPayment = vi.fn(
+      () =>
+        new Promise<{ id: string; status: string }>(
+          (resolve) => (finish = () => resolve({ id: "delivery-1", status: "pending" })),
+        ),
+    );
+    const el = await mount(stubApi([{ ...ACME, payments: [F3] }], { emailBookingPayment }));
+    await clickEmail(el, "sale-f3");
+    const email = emailDialog(el);
+    void email.send!("accounts@acme.example");
+    void email.send!("accounts@acme.example");
+    await flush(el);
+    expect(emailBookingPayment).toHaveBeenCalledTimes(1);
+    finish();
+    await flush(el);
+    expect(email.open).toBe(false);
+  });
+
+  it("shows nothing from an email refused after its dialog was cancelled", async () => {
+    let refuse!: (error: unknown) => void;
+    const emailBookingPayment = vi.fn(
+      () => new Promise<{ id: string; status: string }>((_resolve, reject) => (refuse = reject)),
+    );
+    const el = await mount(stubApi([{ ...ACME, payments: [F3] }], { emailBookingPayment }));
+    await clickEmail(el, "sale-f3");
+    void emailDialog(el).send!("accounts@acme.example");
+    await flush(el);
+    await cancelEmail(el);
+    refuse({ code: "server.internal" });
+    await flush(el);
+    expect(emailDialog(el).open).toBe(false);
+    expect(emailDialog(el).refusal).toBeUndefined();
+  });
+
+  it("keeps the Email dialog open with a refusal's message when the route refuses for another reason", async () => {
+    const api = stubApi([{ ...ACME, payments: [F3] }], {
+      emailBookingPayment: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const el = await mount(api);
+    await clickEmail(el, "sale-f3");
+    const email = emailDialog(el);
+    void email.send!("accounts@acme.example");
+    await flush(el);
+    expect(email.open).toBe(true);
+    expect(email.refusal).toEqual({
+      message: "Request unsuccessful, please try again.",
+      clearOnEdit: true,
+    });
+  });
+
+  it("records one payment while the first is still being recorded", async () => {
+    let finish!: () => void;
+    const recordBookingPayment = vi.fn(
+      () => new Promise<{ saleId: string }>((resolve) => (finish = () => resolve({ saleId: "s" }))),
+    );
+    const el = await mount(stubApi([ACME], { recordBookingPayment }));
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+    await flush(el);
+    const record = () =>
+      paymentDialog(el).dispatchEvent(
+        new CustomEvent("record-booking-payment", {
+          detail: {
+            bookingId: "bk-acme",
+            body: {
+              amount: "1000.00",
+              receivedOn: "2026-12-05",
+              invoice: { kind: "ticket" },
+              submissionId: "11111111-1111-4111-8111-111111111111",
+            },
+          },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    record();
+    record();
+    await flush(el);
+    expect(recordBookingPayment).toHaveBeenCalledTimes(1);
+    finish();
+    await flush(el);
+  });
 });

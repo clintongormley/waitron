@@ -352,6 +352,24 @@ describe("booking-form", () => {
     expect(field.error).toBe("");
   });
 
+  it("names no table in a layout refusal for a table the picker no longer lists", async () => {
+    const before = currentLocale();
+    setLocale("en");
+    try {
+      const { el } = await mountWidget<BookingForm>(
+        "dashboard-booking-form",
+        baseProps({ booking: { ...EDIT_BOOKING, tableId: "t-gone" } }),
+      );
+      el.tableRefusal = { layoutName: "Dinner" };
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
+        "That table isn't on Dinner's floor plan. Choose another table.",
+      );
+    } finally {
+      setLocale(before);
+    }
+  });
+
   it.each(["en", "es"] as const)(
     "puts the refusal under Table and leaves the footer quiet (%s)",
     async (locale) => {

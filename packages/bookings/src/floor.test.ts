@@ -417,4 +417,74 @@ describe("moving a due booking", () => {
       expect(row?.tableId).toBe(change === "reassigned" ? targetId : sourceId);
     },
   );
+
+  it("moves a due booking to the destination table", async () => {
+    await setupVenue();
+    const sourceId = await makeTable("Source");
+    const targetId = await makeTable("Target");
+    const id = await insertBooking({ tableId: sourceId, date: "2026-09-15", time: "11:45" });
+    await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.move(tx, MADRID_NOON, {
+        id,
+        sourceId,
+        targetId,
+        time: "11:45",
+      }),
+    );
+    expect(await getBooking(db, id)).toMatchObject({ tableId: targetId, status: "booked" });
+  });
+
+  it("offers no destination bookings for no tables", async () => {
+    await setupVenue();
+    const choices = await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(tx, MADRID_NOON, []),
+    );
+    expect(choices).toEqual([]);
+  });
+
+  it("reads the due booking shown on a table at its minute", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const id = await insertBooking({ tableId, date: "2026-09-15", time: "11:45:20" });
+    const read = await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.read(tx, MADRID_NOON, tableId, "11:45"),
+    );
+    expect(read).toEqual({ id, name: "Ana", partySize: 2, time: "11:45" });
+  });
+
+  it.each([
+    ["not yet due", "12:30", "12:30", "booked"],
+    ["past its grace window", "11:15", "11:15", "booked"],
+    ["shown at another minute", "11:45", "11:50", "booked"],
+    ["cancelled", "11:45", "11:45", "cancelled"],
+  ])("reads no booking to move when it is %s", async (_case, time, shownTime, status) => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    await insertBooking({ tableId, date: "2026-09-15", time, status });
+    const read = await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.read(tx, MADRID_NOON, tableId, shownTime),
+    );
+    expect(read).toBeNull();
+  });
+
+  it("refuses a destination booked at the shown minute and accepts one free then", async () => {
+    await setupVenue();
+    const booked = await makeTable("Booked");
+    const free = await makeTable("Free");
+    await insertBooking({ tableId: booked, date: "2026-09-15", time: "12:00:30" });
+    await insertBooking({ tableId: free, date: "2026-09-15", time: "12:01" });
+    await expect(
+      withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.checkDestination(tx, MADRID_NOON, booked, "12:00"),
+      ),
+    ).rejects.toMatchObject({
+      code: "table.booked",
+      params: { tableId: booked, date: "2026-09-15", time: "12:00" },
+    });
+    await expect(
+      withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.checkDestination(tx, MADRID_NOON, free, "12:00"),
+      ),
+    ).resolves.toBeUndefined();
+  });
 });
