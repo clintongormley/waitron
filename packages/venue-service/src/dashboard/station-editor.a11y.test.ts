@@ -52,8 +52,8 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       readyWarningAfterMinutes: 3,
     };
     el.printers = [
-      { id: "epson", name: "Epson" },
-      { id: "pass", name: "Pass printer" },
+      { id: "epson", name: "Epson", paperWidth: "80mm" },
+      { id: "pass", name: "Pass printer", paperWidth: "80mm" },
     ];
     el.stations = [
       { id: "grill", name: "Grill", colour: "orange" },

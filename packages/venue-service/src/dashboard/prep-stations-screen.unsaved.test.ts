@@ -200,7 +200,7 @@ async function choose(decision: "keep" | "discard") {
 const withPass: PrepStationsView = {
   ...view,
   stations: [...view.stations, { ...view.stations[0]!, id: "upstairs", isDefault: false }],
-  printers: [{ id: "pass", name: "Pass printer", active: true }],
+  printers: [{ id: "pass", name: "Pass printer", active: true, paperWidth: "80mm" }],
   stationPrinters: [
     { stationId: "bar", printerId: "pass" },
     { stationId: "upstairs", printerId: "pass" },

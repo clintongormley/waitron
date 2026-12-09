@@ -2,7 +2,8 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
-import { printerLabel } from "../i18n/domain.js";
+import { type PrinterPaper, printerDetail } from "@waitron/ui";
+import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
@@ -27,7 +28,14 @@ export interface PrinterAssignmentRow {
   id: string;
   name: string;
   active: boolean;
+  paperWidth: PrinterPaper;
   hasCashDrawer?: boolean;
+}
+
+/** A printer's name for a sentence, with "switched off" in words where it is. */
+function spokenName(printer: PrinterAssignmentRow): string {
+  if (printer.active) return printer.name;
+  return `${printer.name}, ${printerDetail(currentLocale(), { state: "switched_off" })}`;
 }
 
 export function availableForPrinterJob(
@@ -71,6 +79,12 @@ export const profileEquipmentStyles = css`
     wt-data-table[data-test="printer-assignments"]::part(column-name)::before,
     wt-data-table[data-test="printer-assignments"]::part(printer-job-cell)::before {
       border-inline-end: 0;
+    }
+    wt-data-table[data-test="printer-assignments"]::part(printer-name-line) {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--wt-space-4);
     }
   }
   wt-data-table[data-test="printer-assignments"]::part(printer-job-cell) {
@@ -212,7 +226,7 @@ function printerColumn<L extends PrinterList>(
             data-printer-id=${printer.id}
             ?data-printer-drawerless=${drawerless}
             name=${list.key}
-            aria-label="${label}: ${printerLabel(printer)}${note ? ` (${note})` : ""}"
+            aria-label="${label}: ${spokenName(printer)}${note ? ` (${note})` : ""}"
             aria-invalid=${error ? "true" : nothing}
             .checked=${checked}
             ?disabled=${unavailable && !checked}
@@ -234,7 +248,7 @@ function printerColumn<L extends PrinterList>(
                     variant="link"
                     size="sm"
                     data-test="${list.test}-default-${printer.id}"
-                    aria-label="${t("device_profiles.printer_make_default")}: ${printerLabel(printer)} · ${label}"
+                    aria-label="${t("device_profiles.printer_make_default")}: ${printer.name} · ${label}"
                     @click=${(event: Event) => {
                       (event.currentTarget as HTMLElement).parentElement
                         ?.querySelector("input")
@@ -269,7 +283,11 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
       label: t("device_profiles.printer_name"),
       rowHeader: true,
       pinned: "start",
-      cell: (printer) => html`<span part="printer-assignment-name">${printerLabel(printer)}</span>`,
+      cell: (printer) =>
+        html`<span part="printer-name-line"
+          ><span part="printer-assignment-name">${printer.name}</span>
+          <span part="printer-note">${printerChoiceDetail(printer)}</span></span
+        >`,
       sortValue: (printer) => printer.name,
     },
     ...lists.map((entry) => printerColumn(entry, props)),

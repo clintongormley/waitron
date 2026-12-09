@@ -1638,7 +1638,7 @@ describe("device-profiles-screen printer lists", () => {
     const oldReceipt = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr4")!;
     expect(oldSlip.checked).toBe(true);
     expect(oldSlip.disabled).toBe(false);
-    expect(oldSlip.getAttribute("aria-label")).toContain("Old (Deshabilitada)");
+    expect(oldSlip.getAttribute("aria-label")).toMatch(/: Old, desactivada$/);
     expect(oldReceipt.checked).toBe(false);
     expect(oldReceipt.disabled).toBe(true);
     expect(profilePrinterControl(el, "payment-slip-printers-default-pr4")).toBeNull();
@@ -3696,6 +3696,88 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       await userEvent.click(counter);
       expect(rowKeys().slice(0, 3)).toEqual(["pr1", "pr2", "pr3"]);
       expect(root.activeElement).toBe(counter);
+    });
+
+    it.each([
+      ["en-GB", "switched off", "Invoice"],
+      ["es-ES", "desactivada", "Factura"],
+    ] as const)(
+      "names each printer plainly with its paper and state in grey, in %s",
+      async (locale, off, invoice) => {
+        const before = currentLocale();
+        onTestFinished(() => setLocale(before));
+        setLocale(locale);
+        const { el } = await editListed(withOffices, {
+          ...invoiceProfile,
+          invoicePrinterIds: ["pg3", "pr2", "pg2"],
+        });
+        await selectProfileTab(el, "equipment");
+        const root = profilePrinterTable(el)!.shadowRoot!;
+        const cells = [...root.querySelectorAll<HTMLElement>('th[scope="row"]')];
+        expect(
+          cells.map((cell) => [
+            cell.textContent!.replace(/\s+/g, " ").trim(),
+            cell.querySelector('[part~="printer-assignment-name"]')!.textContent,
+            cell.querySelector('[part~="printer-note"]')!.textContent,
+          ]),
+        ).toEqual([
+          ["Counter 80 mm", "Counter", "80 mm"],
+          ["Kitchen 80 mm", "Kitchen", "80 mm"],
+          ["Office A4", "Office", "A4"],
+          ["Reception A4", "Reception", "A4"],
+          [`Storeroom A4 · ${off}`, "Storeroom", `A4 · ${off}`],
+          ["Terrace 80 mm", "Terrace", "80 mm"],
+        ]);
+        const storeroom = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pg2")!;
+        expect(storeroom.getAttribute("aria-label")).toMatch(
+          new RegExp(`^${invoice}[^:]*: Storeroom, ${off}$`),
+        );
+        expect(
+          profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pg3")!.getAttribute(
+            "aria-label",
+          ),
+        ).toMatch(new RegExp(`^${invoice}[^:]*: Reception$`));
+      },
+    );
+
+    it("ends every printer's grey paper at the Printer cell's end, a space-4 gap or more after its name, or puts it below the name at 768 and narrower", async () => {
+      const [width, height] = [innerWidth, innerHeight];
+      onTestFinished(() => page.viewport(width, height));
+      await page.viewport(1280, 900);
+      const { el } = await editListed(withOffices, invoiceProfile);
+      await selectProfileTab(el, "equipment");
+      const rows = () =>
+        [
+          ...profilePrinterTable(el)!.shadowRoot!.querySelectorAll<HTMLElement>('th[scope="row"]'),
+        ].map((cell) => {
+          const note = cell.querySelector('[part~="printer-note"]')!;
+          return {
+            cellEnd:
+              cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight),
+            name: cell.querySelector('[part~="printer-assignment-name"]')!.getBoundingClientRect(),
+            note: note.getBoundingClientRect(),
+            space4: parseFloat(getComputedStyle(note).getPropertyValue("--wt-space-4")),
+          };
+        });
+      const wide = rows();
+      expect(wide.length).toBeGreaterThan(1);
+      const names = wide.map(({ name }) => name.width);
+      expect(Math.max(...names) - Math.min(...names)).toBeGreaterThan(1);
+      for (const row of wide) {
+        expect(row.space4).toBeGreaterThan(0);
+        expect(Math.abs(row.note.right - row.cellEnd)).toBeLessThanOrEqual(1);
+        expect(Math.abs(row.note.right - wide[0]!.note.right)).toBeLessThanOrEqual(1);
+        expect(row.note.left - row.name.right).toBeGreaterThanOrEqual(row.space4);
+        expect(row.note.top).toBeLessThan(row.name.bottom);
+      }
+      for (const narrow of [768, 390]) {
+        await page.viewport(narrow, 900);
+        await new Promise(requestAnimationFrame);
+        for (const row of rows()) {
+          expect(row.note.top).toBeGreaterThanOrEqual(row.name.bottom);
+          expect(row.note.left).toBe(row.name.left);
+        }
+      }
     });
 
     it("assigns printers by ticking a job in each printer's row", async () => {

@@ -48,16 +48,16 @@ const STATIONS = [
 
 async function mount(
   station: StationEditorStation = GRILL,
-  { canManagePrinters = true, locale = "en" as "en" | "es" } = {},
+  { canManagePrinters = true, locale = "en" as string } = {},
 ) {
   setLocale(locale);
   const el = (await mountHtml("<prep-station-editor></prep-station-editor>")) as StationEditor;
   el.station = station;
   el.printers = [
-    { id: "epson", name: "Epson" },
-    { id: "star", name: "Star" },
-    { id: "old", name: "Old printer", active: false },
-    { id: "pass", name: "Pass printer" },
+    { id: "epson", name: "Epson", paperWidth: "80mm" },
+    { id: "star", name: "Star", paperWidth: "58mm" },
+    { id: "old", name: "Old printer", active: false, paperWidth: "58mm" },
+    { id: "pass", name: "Pass printer", paperWidth: "80mm" },
   ];
   el.stations = STATIONS;
   el.canManagePrinters = canManagePrinters;
@@ -194,9 +194,82 @@ it("offers every active printer, and keeps a chosen disabled one", async () => {
     ["old", false],
     ["pass", false],
   ]);
-  expect(options.find((option) => option.value === "old")!.description).toBe("Disabled");
-  expect(options.find((option) => option.value === "pass")!.description).toBeUndefined();
+  expect(options.map(({ label, trailing, description }) => [label, trailing, description])).toEqual(
+    [
+      ["Epson", "80 mm", undefined],
+      ["Star", "58 mm", undefined],
+      ["Old printer", "58 mm · switched off", undefined],
+      ["Pass printer", "80 mm", undefined],
+    ],
+  );
 });
+
+it("words the station editor in Catalan", async () => {
+  const el = await mount(GRILL, { locale: "ca-ES" });
+  const words = () => ({
+    heading: $<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.heading,
+    name: nameField(el).label,
+    colour: $<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!.label,
+    printers: printersField(el)!.label,
+    search: printersField(el)!.searchPlaceholder,
+    cancel: $(el, "[data-test=cancel-station-edit]")!.textContent!.trim(),
+    save: $(el, "[data-test=save-station-edit]")!.textContent!.trim(),
+  });
+  const ca: Partial<Record<string, string>> = VENUE_SERVICE_STRINGS["ca-ES"];
+  expect(words()).toEqual({
+    heading: ca["prep.edit_station"],
+    name: ca["prep.name"],
+    colour: ca["prep.colour"],
+    printers: ca["prep.printers"],
+    search: ca["prep.printers"],
+    cancel: ca["prep.cancel"],
+    save: ca["prep.save"],
+  });
+  el.adding = true;
+  await el.updateComplete;
+  expect(words().heading).toBe(ca["prep.new_station"]);
+  expect(ca["prep.new_station"]).toBeTypeOf("string");
+});
+
+it("leaves out a switched-off printer the station does not print on", async () => {
+  const el = await mount();
+  expect(printersField(el)!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
+    ["epson", false],
+    ["star", false],
+    ["pass", false],
+  ]);
+});
+
+it("leaves out a switched-off printer once it is unticked", async () => {
+  const el = await mount({ ...GRILL, printerIds: ["epson", "old"] });
+  await pickPrinters(el, ["epson"]);
+  expect(printersField(el)!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
+    ["epson", false],
+    ["star", false],
+    ["pass", false],
+  ]);
+});
+
+it.each([
+  ["en", "80 mm", "58 mm · switched off"],
+  ["es", "80 mm", "58 mm · desactivada"],
+] as const)(
+  "lists each printer by its name with its paper and state in grey, in %s",
+  async (locale, epson, old) => {
+    const el = await mount({ ...GRILL, printerIds: ["epson", "old"] }, { locale });
+    const root = printersField(el)!.shadowRoot!;
+    await userEvent.click(root.querySelector("button.trigger")!);
+    await vi.waitFor(() => expect(root.querySelectorAll('[role="option"]').length).toBe(4));
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="option"]')].map((row) => [
+      row.querySelector(".option-label")!.textContent!.trim(),
+      row.querySelector(".option-trailing")?.textContent!.trim(),
+    ]);
+    expect(rows).toContainEqual(["Epson", epson]);
+    expect(rows).toContainEqual(["Old printer", old]);
+    expect(rows.every(([label]) => !label!.includes("·"))).toBe(true);
+    expect(root.querySelector("button.trigger")!.textContent).not.toContain("mm");
+  },
+);
 
 it.each([
   ["without hardware.manage", GRILL, false],

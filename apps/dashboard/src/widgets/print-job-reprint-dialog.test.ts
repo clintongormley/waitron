@@ -96,6 +96,46 @@ it("offers the original chosen, then every other receipt printer by name, whatev
   expect(reprint(el).variant).toBe("primary");
 });
 
+it.each([
+  ["en-GB", "busy"],
+  ["es-ES", "ocupada"],
+] as const)(
+  "names each printer plainly with its paper, and busy when a device holds it, in grey, in %s",
+  async (locale, busy) => {
+    setLocale(locale);
+    const held: Printer = {
+      ...printer("p3", "Bar", true),
+      portable: true,
+      holder: { deviceId: "d1", deviceName: "Terrace tablet", personName: null },
+    };
+    const { el } = await mountWidget<PrintJobReprintDialog>("dashboard-print-job-reprint-dialog", {
+      api: { resendPrintJob: vi.fn() } as unknown as DashboardApi,
+      job: job({ kind: "a4", pageDocument: "invoice", reprintPrinterIds: ["p2", "p3", "pg1"] }),
+      printers: [
+        printers[0]!,
+        printers[1]!,
+        held,
+        { id: "pg1", name: "Office", active: true, paperWidth: "letter" as const },
+      ],
+    });
+    expect(
+      combobox(el)!.options.map(({ value, label, trailing }) => [value, label, trailing]),
+    ).toEqual([
+      ["p1", "Kitchen", "80 mm"],
+      ["p3", "Bar", `80 mm · ${busy}`],
+      ["pg1", "Office", locale === "en-GB" ? "Letter" : "Carta"],
+      ["p2", "Terrace", "58 mm"],
+    ]);
+    const root = combobox(el)!.shadowRoot!;
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="option"]')].map((row) => [
+      row.querySelector(".option-label")!.textContent!.trim(),
+      row.querySelector(".option-trailing")?.textContent!.trim(),
+    ]);
+    expect(rows).toContainEqual(["Bar", `80 mm · ${busy}`]);
+    expect(rows).toContainEqual(["Terrace", "58 mm"]);
+  },
+);
+
 it("puts an unavailable destination refusal beneath the A4 printer choice", async () => {
   const { el } = await mount(job({ kind: "a4", pageDocument: "invoice" }), {
     resendPrintJob: vi.fn().mockRejectedValue({ code: "print_job.printer_unsuitable" }),

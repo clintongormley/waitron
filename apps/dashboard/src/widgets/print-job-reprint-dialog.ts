@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, focusFirstInvalid, type WtDialog } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, type PrinterPaper, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -9,9 +9,15 @@ import type { DashboardApi } from "../api/client.js";
 import type { PrintJobRow, Printer, PrintQueueMoveOffer } from "../api/printing-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { refusal } from "../i18n/form-message.js";
+import { printerChoiceDetail } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 
-type ReprintPrinter = Pick<Printer, "id" | "name" | "active">;
+/** A receipt printer, or an office printer, which no device ever holds. */
+type ReprintPrinter = Pick<Printer, "id" | "name" | "active"> & {
+  paperWidth: PrinterPaper;
+  portable?: boolean;
+  holder?: Printer["holder"];
+};
 
 /** Asks which printer a print-queue job is reprinted on, from what its row already says. It holds
  * no draft (as the Orders screen's reprint dialog): its one input is a single choice. Sends a
@@ -160,7 +166,13 @@ export class PrintJobReprintDialog extends LitElement {
         search="auto"
         required
         label=${t("printers.reprint_printer")}
-        .options=${offers.map((printer) => ({ value: printer.id, label: printer.name }))}
+        .options=${offers.map((printer) => ({
+          value: printer.id,
+          label: printer.name,
+          trailing: printerChoiceDetail(printer, {
+            busy: printer.portable === true && printer.holder != null,
+          }),
+        }))}
         .value=${this.printerId}
         .error=${
           this.printerErrorKey === null

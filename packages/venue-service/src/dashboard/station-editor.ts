@@ -11,6 +11,7 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
+  printerDetail,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -22,7 +23,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
-import { codeOf } from "@waitron/dashboard-kit";
+import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   BUMP_MODES,
   CHANGES_AFTER_SENDING,
@@ -34,6 +35,7 @@ import {
   TICKET_GROUPINGS,
   type BumpMode,
   type ChangesAfterSending,
+  type ReceiptPaperWidth,
   type StationColour,
   type StationTiming,
   type TicketGrouping,
@@ -70,6 +72,7 @@ export interface StationEditorPrinter {
   id: string;
   name: string;
   active?: boolean;
+  paperWidth: ReceiptPaperWidth;
 }
 /** Only what changed from the opened values; `printerIds` only when printers may be changed. */
 export type StationEditorSave = {
@@ -183,20 +186,21 @@ function timingErrors(
   return errors;
 }
 
-/** The printers a station may print on: active ones, plus any it already has. */
+/** The printers a station may print on: active ones, plus any it has ticked. */
 function stationPrinterOptions(
   printers: readonly StationEditorPrinter[],
   chosen: readonly string[],
 ) {
-  return printers.map((printer) => {
-    const disabled = printer.active === false;
-    return {
+  return printers
+    .filter((printer) => printer.active !== false || chosen.includes(printer.id))
+    .map((printer) => ({
       value: printer.id,
       label: printer.name,
-      disabled: disabled && !chosen.includes(printer.id),
-      description: disabled ? t("prep.health.disabled") : undefined,
-    };
-  });
+      trailing: printerDetail(currentLocale(), {
+        paper: printer.paperWidth,
+        state: printer.active === false ? "switched_off" : undefined,
+      }),
+    }));
 }
 
 /** The chosen printers still in the printer list. */

@@ -15689,8 +15689,8 @@ describe("an A4 printer's details", () => {
     await flush(el);
     const picker = q(el, "wt-combobox[name=printerId]") as import("@waitron/ui").WtCombobox;
     expect(picker.options).toEqual([
-      { label: "Back office · A4", value: pagePrinter.id },
-      { label: printers[0]!.name, value: "p1" },
+      { label: "Back office", trailing: "A4", value: pagePrinter.id },
+      { label: "Kitchen", trailing: "80 mm", value: "p1" },
     ]);
     expect(picker.value).toBe(pagePrinter.id);
     await pickOption(picker, "p1");

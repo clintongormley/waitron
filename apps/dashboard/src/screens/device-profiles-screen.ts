@@ -64,7 +64,7 @@ import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { leftToBrowser } from "../navigation.js";
-import { a4Choices } from "../i18n/domain.js";
+import { pagePrinterChoices } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   CAPABILITY_FLAGS,
@@ -2343,7 +2343,10 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderPrinterLists(errors: FieldErrors): TemplateResult | typeof nothing {
-    const rows: PrinterAssignmentRow[] = [...this.printers, ...a4Choices(this.pagePrinters)];
+    const rows: PrinterAssignmentRow[] = [
+      ...this.printers,
+      ...pagePrinterChoices(this.pagePrinters),
+    ];
     const assigned = PRINTER_LISTS.flatMap(({ key }) => this.draftPrinterLists[key]);
     const visible = rows.filter(({ id, active }) => active || assigned.includes(id));
     return renderDeviceProfilePrinterLists({

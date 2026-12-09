@@ -301,7 +301,6 @@ const en = {
   "prep.no_printer": "No printer",
   "prep.shown_on": "Shown on",
   "prep.row_actions": "Actions: {name}",
-  "prep.health.disabled": "Disabled",
   "prep.station_closed_today": "Closed for today → {station}",
   "prep.times.load_error": "This station's times could not be loaded. It will be tried again.",
   "prep.station_no_replacement": "No replacement",
@@ -1415,7 +1414,6 @@ const es: Record<keyof typeof en, string> = {
   "prep.no_printer": "Sin impresora",
   "prep.shown_on": "Se muestra en",
   "prep.row_actions": "Acciones: {name}",
-  "prep.health.disabled": "Deshabilitada",
   "prep.station_closed_today": "Cerrada por hoy → {station}",
   "prep.times.load_error":
     "No se han podido cargar los horarios de esta estación. Se volverá a intentar.",
@@ -2259,6 +2257,13 @@ const ca = {
   "venue.estimated_margin": "Marge estimat",
   "venue.estimated_margin_hint":
     "El que queda del preu sense IVA després de descomptar els ingredients i la preparació, inclòs el temps del personal. Serveix per valorar el que dones de franc.",
+  "prep.new_station": "Afegeix una estació",
+  "prep.edit_station": "Edita l’estació",
+  "prep.name": "Nom",
+  "prep.colour": "Color",
+  "prep.printers": "Impressores de comandes",
+  "prep.cancel": "Cancel·la",
+  "prep.save": "Desa",
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 export const VENUE_SERVICE_STRINGS = { en, es, "ca-ES": ca };
