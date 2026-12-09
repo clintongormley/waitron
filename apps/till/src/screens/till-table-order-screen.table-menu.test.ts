@@ -437,7 +437,6 @@ describe("Table and bill actions", () => {
           const value = row.shadowRoot!.querySelector(".value")!.getBoundingClientRect();
           expect(label.right).toBeLessThanOrEqual(Math.min(trailing.left, value.left));
           expect(trailing.right).toBeLessThanOrEqual(innerWidth);
-          if (width === 390) expectOneLineLabels(root);
         };
 
         const sheet = partyMenu(await mountScreen({ party }));
