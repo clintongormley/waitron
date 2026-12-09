@@ -1727,8 +1727,9 @@ For a bill whose guests left without paying, open it in **Find a bill** and choo
 there.
 
 On a table's bill, every dish must be served or cancelled first; at the Counter, the bill must have
-a simplified invoice. A manager allows it for a device by switching on **Closes bills as deferred payments** in the device's
-profile, under **Device profiles** on the dashboard.
+a simplified invoice. The **Counter** profile a new venue starts with allows it. For a device on another profile, a
+manager switches on **Closes bills as deferred payments** in the device's profile, under **Device profiles** on the
+dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**
