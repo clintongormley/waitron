@@ -372,7 +372,22 @@ describe("POST /api/transactions/:saleId/give-back", () => {
   it("checks the supervisor's PIN once, before the write lock, as a correction's cash does", async () => {
     const saleId = await sold(["10.00"]);
     const correctionId = await opened(await sold(["10.00"]));
-    for (const act of [() => press(saleId), () => giveCash(correctionId, cashBody())]) {
+    // Holds the rights a correction's cash usually asks, but not payment.take, which same-day cash
+    // from a cash payment needs.
+    const refunder = await personHolding(venue.db, ["sale.refund", "sale.rectify"], {
+      pinHash: fixturePinHash("8642"),
+    });
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId: refunder, pin: "8642" }),
+    );
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const refunderCookie = `${SESSION_COOKIE}=${session.token}; ${device}`;
+    const sameDayCash = await opened(await sold(["10.00"]));
+    for (const act of [
+      () => press(saleId),
+      () => giveCash(correctionId, cashBody()),
+      () => giveCash(sameDayCash, cashBody(), refunderCookie),
+    ]) {
       watchDerivationsAndLock(venue.db, supervisor().pin, () =>
         withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
       );

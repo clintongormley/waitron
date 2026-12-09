@@ -29,7 +29,7 @@ import {
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { readCorrectionPayments } from "./correction-payments.js";
-import type { RefundOf } from "./refund-permission.js";
+import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
@@ -108,6 +108,50 @@ async function cashRefundOf(
   };
 }
 
+/** The correction, its legs, the legs a repeat of `ask` wrote, the cash payments a first request
+ * would take from, and the one refund rule's facts for the payout: as of `now`, or for a repeat as
+ * of its first request, so whoever could make it can repeat it after the trading day changes. */
+async function readCashPayout(
+  tx: Transaction,
+  correctionId: string,
+  ask: CorrectionCashRequest,
+  now: Date,
+) {
+  const correction = await readCorrectionRow(tx, correctionId);
+  const legs = await readCorrectionLegs(tx, correctionId);
+  // One request's links share one time, so these stay in payment order.
+  const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
+  const sources =
+    ask.tenderId === undefined && earlier.length === 0
+      ? await cashSources(tx, correction.originalSaleId, undefined)
+      : undefined;
+  const drawnFrom =
+    sources === undefined
+      ? earlier.flatMap((refund) => (refund.tenderId === null ? [] : [refund.tenderId]))
+      : takenFrom(decimalToCents(ask.amount), sources.payments).map(
+          ({ payment }) => payment.tenderId,
+        );
+  const at = earlier.length > 0 ? new Date(earlier[0]!.createdAt) : now;
+  return {
+    correction,
+    legs,
+    earlier,
+    sources,
+    refundOf: () => cashRefundOf(tx, ask, drawnFrom, at),
+  };
+}
+
+/** The permission {@link giveCorrectionCash} asks for `ask` at `now`, read ahead of its write so an
+ * approver's PIN is checked outside the write lock; the write asks again. */
+export async function correctionCashPermission(
+  tx: Transaction,
+  correctionId: string,
+  ask: CorrectionCashRequest,
+  now: Date,
+): Promise<RefundPermission> {
+  return refundPermission(await (await readCashPayout(tx, correctionId, ask, now)).refundOf());
+}
+
 /**
  * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
  * opening, and, once the money back reaches the correction's gross, files its corrective in the
@@ -124,27 +168,16 @@ export async function giveCorrectionCash(
     { authorization: Authorization } | { authorize: (of: RefundOf) => Promise<Authorization> }
   ),
 ): Promise<{ correction: InvoiceCorrectionView; refunds: TenderRefundView[]; replayed: boolean }> {
-  const correction = await readCorrectionRow(tx, correctionId);
-  const legs = await readCorrectionLegs(tx, correctionId);
-  // One request's links share one time, so these stay in payment order.
-  const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
   const reading = deps.clock.now();
   const amount = decimalToCents(ask.amount);
-  const sources =
-    ask.tenderId === undefined && earlier.length === 0
-      ? await cashSources(tx, correction.originalSaleId, undefined)
-      : undefined;
-  const drawnFrom =
-    sources === undefined
-      ? earlier.flatMap((refund) => (refund.tenderId === null ? [] : [refund.tenderId]))
-      : takenFrom(amount, sources.payments).map(({ payment }) => payment.tenderId);
-  // A repeat is judged as of its first request, so whoever could make it can repeat it after the
-  // trading day changes.
-  const at = earlier.length > 0 ? new Date(earlier[0]!.createdAt) : reading.instant;
+  const { correction, legs, earlier, sources, refundOf } = await readCashPayout(
+    tx,
+    correctionId,
+    ask,
+    reading.instant,
+  );
   const authorization =
-    "authorize" in actor
-      ? await actor.authorize(await cashRefundOf(tx, ask, drawnFrom, at))
-      : actor.authorization;
+    "authorize" in actor ? await actor.authorize(await refundOf()) : actor.authorization;
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);

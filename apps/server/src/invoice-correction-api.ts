@@ -9,7 +9,11 @@ import {
   withCorrectionAuthorization,
 } from "./invoice-correction-authorization.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
-import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
+import {
+  correctionCashPermission,
+  giveCorrectionCash,
+  parseCorrectionCash,
+} from "./invoice-correction-cash.js";
 import {
   closeInvoiceCorrection,
   expectedSplitOf,
@@ -88,9 +92,12 @@ export function mountInvoiceCorrectionApi(
         tenderId: body.tenderId,
       });
       const override = overrideOf(body);
-      // Read apart only to name the invoice whose zones authorization checks; the write
-      // transaction reads the correction again.
-      const saleId = await withTransaction(deps.db, (tx) => saleOfCorrection(tx, correctionId));
+      // Read apart to name the invoice whose zones authorization checks, and the permission an
+      // approver's PIN is checked against before the write lock; the write reads both again.
+      const { saleId, permission } = await withTransaction(deps.db, async (tx) => ({
+        saleId: await saleOfCorrection(tx, correctionId),
+        permission: await correctionCashPermission(tx, correctionId, ask, deps.clock.now().instant),
+      }));
       const operator = {
         personId: session.personId,
         sessionId: session.sessionId,
@@ -114,7 +121,8 @@ export function mountInvoiceCorrectionApi(
             },
           });
         },
-        { permission: "sale.refund", tender: "cash" },
+        // The last cash files the corrective, which asks sale.rectify.
+        { permissions: [permission, "sale.rectify"], tender: "cash" },
       );
       return c.json(result);
     }),
