@@ -475,6 +475,7 @@ or the host disconnects. Read its `view` when pending cells share a table with r
 already available. Use `wt-placeholder` in the cells and one shared waiting notice for that read.
 When two reads in the same view are pending, pass `false` as the second argument to `render`
 for the one whose shapes should remain while the other read shows the waiting notice.
+For `workforce-hours-view`, set `showPeriodPlaceholder` when `FirstListRead.view` leaves `quiet` so the pending title and the list show their shapes together.
 
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
