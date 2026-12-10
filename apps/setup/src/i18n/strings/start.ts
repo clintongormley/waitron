@@ -3,8 +3,7 @@
 export const startEn = {
   "admin.password.held_hint": "Leave blank to keep your password.",
   "admin.pin.held_hint": "Leave blank to keep your PIN.",
-  "admin.cloud_expired":
-    "The box stopped holding your administrator credentials. Enter your password and PIN again to continue.",
+  "admin.cloud_expired": "The box no longer holds your administrator credentials.",
   "cloud_sign_in.heading": "Connect to Waitron Cloud",
   "cloud_sign_in.copy":
     "Sign in or create an account. Waitron will connect this box when you save the venue.",
@@ -28,8 +27,7 @@ export const startEn = {
   "emergency.permission": "Your role does not allow you to start the venue on another machine.",
   "emergency.expired": "Your sign-in has expired. Nothing was started.",
   "emergency.throttled": "Too many sign-in attempts.",
-  "emergency.unavailable":
-    "This copy could not be reached. Try again, or open the owner’s Cloud account.",
+  "emergency.unavailable": "Request unsuccessful, please try again.",
   "emergency.account": "Sign in to the owner’s Cloud account",
   "emergency.not_started":
     "The venue has not been started here. Declaration and activation are not available yet.",
@@ -225,8 +223,7 @@ export const startEn = {
 export const startEs: Record<keyof typeof startEn, string> = {
   "admin.password.held_hint": "Déjala en blanco para conservar tu contraseña.",
   "admin.pin.held_hint": "Déjalo en blanco para conservar tu PIN.",
-  "admin.cloud_expired":
-    "El servidor ha dejado de guardar tus credenciales de administrador. Vuelve a introducir la contraseña y el PIN para continuar.",
+  "admin.cloud_expired": "El servidor ya no conserva tus credenciales de administrador.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
   "cloud_sign_in.copy":
     "Inicia sesión o crea una cuenta. Waitron conectará este servidor cuando guardes el local.",
@@ -250,8 +247,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.permission": "Tu rol no permite iniciar el local en otro servidor.",
   "emergency.expired": "Tu sesión ha caducado. No se ha iniciado nada.",
   "emergency.throttled": "Demasiados intentos de acceso.",
-  "emergency.unavailable":
-    "No se ha podido contactar con esta copia. Inténtalo de nuevo o abre la cuenta del propietario en Cloud.",
+  "emergency.unavailable": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "emergency.account": "Entrar en la cuenta del propietario en Cloud",
   "emergency.not_started":
     "El local no se ha iniciado aquí. La declaración y la activación aún no están disponibles.",
@@ -454,8 +450,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
 export const startCa: Record<keyof typeof startEn, string> = {
   "admin.password.held_hint": "Si deixes el camp en blanc, conservaràs la contrasenya.",
   "admin.pin.held_hint": "Si deixes el camp en blanc, conservaràs el PIN.",
-  "admin.cloud_expired":
-    "El servidor ja no conserva les credencials d’administració. Torna a introduir la contrasenya i el PIN per continuar.",
+  "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
   "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardis el local.",
@@ -479,8 +474,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.permission": "El teu rol no et permet iniciar el local en un altre servidor.",
   "emergency.expired": "La sessió ha caducat. No s’ha iniciat res.",
   "emergency.throttled": "Massa intents d’iniciar sessió.",
-  "emergency.unavailable":
-    "No s’ha pogut contactar amb la còpia. Torna-ho a provar o obre el compte del propietari al Cloud.",
+  "emergency.unavailable": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "emergency.account": "Inicia sessió al compte del propietari al Cloud",
   "emergency.not_started":
     "El local encara no s’ha iniciat aquí. La declaració i l’activació no estan disponibles de moment.",
@@ -692,8 +686,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
 export const startValencia = {
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardes el local.",
-  "admin.cloud_expired":
-    "El servidor ja no conserva les credencials d’administració. Torna a introduir la contrasenya i el PIN per a continuar.",
+  "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
   "emergency.authenticator":
     "Necessites una aplicació d’autenticació configurada a Waitron abans de l’avaria del servidor. Ací no la pots configurar.",
   "emergency.no_passkeys": "Ací no pots fer servir claus d’accés.",

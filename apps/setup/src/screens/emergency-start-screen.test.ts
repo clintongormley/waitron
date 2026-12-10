@@ -111,7 +111,7 @@ it.each([
   ],
   ["management_session.expired", "Your sign-in has expired. Nothing was started."],
   ["password.throttled", "Too many sign-in attempts."],
-  ["network", startEn["emergency.unavailable"]],
+  ["network", "Request unsuccessful, please try again."],
 ])("explains the failure and keeps the sign-in choices after %s", async (code, message) => {
   const { el } = await mount();
   el.transport = async (input) => {
@@ -224,7 +224,7 @@ it("retries a failed initial read and loads only the emergency entry", async () 
     await import("../emergency-main.js");
     const el = app.querySelector<LitElement>("setup-emergency-start-screen")!;
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain(startEn["emergency.unavailable"]),
+      expect(el.shadowRoot!.textContent).toContain("Request unsuccessful, please try again."),
     );
     el.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=email]")).not.toBeNull());
