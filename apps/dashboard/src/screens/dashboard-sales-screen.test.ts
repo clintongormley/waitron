@@ -455,6 +455,20 @@ describe("dashboard-sales-screen", () => {
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-09-27", "2030-06-15");
   });
 
+  it("shows first-read shapes when the daily report and category report are still pending", async () => {
+    const api = stubApi({
+      getDailyClose: vi.fn().mockReturnValue(new Promise(() => {})),
+      getCategorySales: vi.fn().mockReturnValue(new Promise(() => {})),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("wt-date-range-filter")).not.toBeNull();
+    await vi.waitFor(() => {
+      expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
+      expect(root.querySelector("[data-test=categories] wt-placeholder")).not.toBeNull();
+    });
+  });
+
   it("defaults to a single-day close for today, calling getDailyClose(today)", async () => {
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });

@@ -65,7 +65,6 @@ export const catalanCardReaders = {
   "payments.discovery_intro": "Al teu compte de {provider}",
   "payments.discovery_failed": "No s’han pogut comprovar els lectors del teu compte de {provider}.",
   "payments.discovery_empty": "Encara no hi ha lectors al teu compte de {provider}.",
-  "payments.discovery_loading": "S’està comprovant el teu compte de {provider}…",
   "payments.already_added": "Ja és a Waitron",
   "payments.reader_not_in_waitron": "encara no és a Waitron",
   "payments.reader_serial": "núm. de sèrie {serial}",
@@ -104,7 +103,6 @@ export const catalanCardReaders = {
   "other_card_machines.heading": "Altres datàfons",
   "other_card_machines.intro":
     "Datàfons que no es connecten a Waitron. El personal n’anota els pagaments a mà al punt de venda.",
-  "other_card_machines.loading": "S’estan carregant els altres datàfons…",
   "other_card_machines.empty": "Encara no hi ha altres datàfons.",
   "other_card_machines.new_machine": "Datàfon nou",
   "other_card_machines.name": "Nom",

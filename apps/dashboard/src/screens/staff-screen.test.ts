@@ -526,7 +526,7 @@ describe("staff-screen", () => {
     expect(await sentence(none.el)).toBe(t("staff.empty"));
   });
 
-  it("puts the add button under the empty staff table's sentence, opening the same form", async () => {
+  it("keeps the only Add button in the heading when Staff is empty", async () => {
     const api = stubApi({ listStaff: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
       canAdminister: true,
@@ -535,8 +535,8 @@ describe("staff-screen", () => {
     await flush(el);
     await list(el).updateComplete;
 
-    const button = list(el).querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
-    expect(button.assignedSlot).not.toBeNull();
+    const button = el.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add]")!;
+    expect(el.shadowRoot!.querySelectorAll("[data-test=add]")).toHaveLength(1);
     expect(button.checkVisibility()).toBe(true);
     expect(button.textContent!.trim()).toBe(t("staff.add_user"));
     button.click();
@@ -544,10 +544,8 @@ describe("staff-screen", () => {
     expect(form(el).open).toBe(true);
   });
 
-  /** Focuses and presses the empty table's add button, as a person's click leaves it. */
-  async function pressEmptyAdd(el: StaffScreen): Promise<HTMLElement> {
-    await list(el).updateComplete;
-    const button = list(el).querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
+  async function pressAdd(el: StaffScreen): Promise<HTMLElement> {
+    const button = el.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add]")!;
     button.focus();
     button.click();
     await el.updateComplete;
@@ -562,7 +560,7 @@ describe("staff-screen", () => {
     await el.updateComplete;
   }
 
-  it("returns focus to the header's add button after the first person is made from the empty table", async () => {
+  it("returns focus to Add after the first person is made", async () => {
     let rows: PersonSummary[] = [];
     const api = stubApi({
       listStaff: vi.fn(() => Promise.resolve(rows)),
@@ -576,23 +574,21 @@ describe("staff-screen", () => {
       api,
     });
     await flush(el);
-    const button = await pressEmptyAdd(el);
+    const button = await pressAdd(el);
     await createThroughForm(el);
     await vi.waitFor(() => expect(form(el).open).toBe(false));
-    await vi.waitFor(() => expect(button.isConnected).toBe(false));
+    await vi.waitFor(() => expect(list(el).people).toEqual(people));
     await afterDialogCloses(el);
-    expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector(".heading [data-test=add]"),
-    );
+    expect(el.shadowRoot!.activeElement).toBe(button);
   });
 
-  it("returns focus to the empty table's add button after Cancel", async () => {
+  it("returns focus to Add after Cancel", async () => {
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
       canAdminister: true,
       api: stubApi({ listStaff: vi.fn().mockResolvedValue([]) }),
     });
     await flush(el);
-    const button = await pressEmptyAdd(el);
+    const button = await pressAdd(el);
     form(el).shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     await vi.waitFor(() => expect(form(el).open).toBe(false));
     await afterDialogCloses(el);

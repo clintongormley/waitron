@@ -19,6 +19,7 @@ import { StaffApi, type MyShift } from "../api/staff-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
 import "./attendance-export-dialog.js";
+import { FirstListRead } from "./first-list-read.js";
 import { HoursApi } from "../api/hours.js";
 import { OwnAttendanceApi } from "../api/own-attendance.js";
 import { AttendanceCommands, type AttendanceCommandApi } from "../state/attendance-commands.js";
@@ -49,6 +50,7 @@ export class MyHoursPanel extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -103,6 +105,7 @@ export class MyHoursPanel extends LitElement {
   @state() private dayReadError = "";
   @state() private selection: HoursSelection = { kind: "week" };
   @state() private reading = false;
+  readonly #hoursRead = new FirstListRead(this, () => this.active && this.reading && !this.view);
   @state() private readError = "";
   @state() private questionsOpen = false;
   @state() private editorOpen = false;
@@ -629,7 +632,6 @@ export class MyHoursPanel extends LitElement {
         }
       </div>
       ${this.inbox?.prompts.length ? this.#questionStrip(this.inbox.prompts) : nothing}
-      ${this.reading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
       ${
         this.readError
           ? html` <p class="error" role="alert" data-read-error>${this.readError}</p>
@@ -653,6 +655,7 @@ export class MyHoursPanel extends LitElement {
         @hours-select=${this.#select}
         @hours-day=${this.#openDay}
       ></workforce-hours-view>
+      ${this.reading && !this.view ? this.#hoursRead.render() : nothing}
       ${this.dayDate ? this.#dayDialog(disabled) : nothing} ${this.#questionDialog()}
       ${this.#commands.actionError ? html`<p class="error" role="alert" data-action-error>${this.#commands.actionError}</p>` : nothing}
       ${

@@ -1,7 +1,6 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ifDefined } from "lit/directives/if-defined.js";
 import {
   saveFile,
   baseStyles,
@@ -543,13 +542,8 @@ export class StaffScreen extends LitElement {
       const closed = this.shadowRoot!.querySelector("dashboard-person-form")!.closeSaved(
         event.detail,
       );
-      const opener = this.#addOpener;
       if (closed) this.formOpen = false;
       await this.#load();
-      await this.updateComplete;
-      // The empty table's add button is gone once the person it made is listed.
-      if (closed && opener?.isConnected === false)
-        this.renderRoot.querySelector<HTMLElement>(".heading [data-test=add]")?.focus();
     } catch (error) {
       const code = codeOf(error);
       const email = event.detail.email.trim().toLocaleLowerCase();
@@ -581,12 +575,11 @@ export class StaffScreen extends LitElement {
     }
   }
 
-  #renderAdd(slot?: "empty-action") {
+  #renderAdd() {
     if (!this.canAdminister) return nothing;
     return html`<wt-button
       variant="primary"
       data-test="add"
-      slot=${ifDefined(slot)}
       @click=${(event: Event) => {
         this.#addOpener = event.currentTarget as HTMLElement;
         this.#openForm();
@@ -698,8 +691,7 @@ export class StaffScreen extends LitElement {
               </div>`
             : nothing
         }
-        ${!this.anyPeople ? this.#renderAdd("empty-action") : nothing}</dashboard-staff-list
-      >
+      </dashboard-staff-list>
       ${
         this.errorKey &&
         firstPageError === null &&

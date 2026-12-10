@@ -24,6 +24,7 @@ import { AttendanceExportApi } from "../api/attendance-export.js";
 import "../widgets/attendance-export-dialog.js";
 import { HoursApi } from "../api/hours.js";
 import "../widgets/hours-record.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { AttendanceApi } from "../api/attendance.js";
 import {
   attendanceDisputeStyles,
@@ -75,6 +76,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     periodStepperStyles,
     attendanceDisputeStyles,
     attendanceCorrectionsStyles,
+    FirstListRead.styles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
@@ -99,6 +101,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
   @state() private readError = "";
+  readonly #hoursRead = new FirstListRead(this, () => !this.#editor.open && this.#pending());
   #api?: AttendanceApi;
   #generation = 0;
   #initialized = false;
@@ -570,6 +573,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
       corrected.extension?.missingEntryKind ?? corrected.entryKind,
     );
   }
+  #pending(): boolean {
+    return (!this.lookups && !this.readError) || this.reading || this.hoursReading;
+  }
+
   override render() {
     const commands = this.#commands;
     const selected = this.#selected;
@@ -592,7 +599,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           }
         },
       })}
-      ${(!this.lookups && !this.readError) || this.reading || this.hoursReading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
+      ${!editor.open && this.#pending() ? this.#hoursRead.render() : nothing}
       ${this.lookups ? this.#hoursRecord(disabled) : nothing}
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];

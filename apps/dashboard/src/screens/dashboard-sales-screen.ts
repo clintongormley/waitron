@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
@@ -67,6 +68,7 @@ export class SalesScreen extends LitElement {
     pageTitleStyles,
     metricStyles,
     topSellersStyles,
+    FirstListRead.styles,
     categorySalesStyles,
     css`
       :host {
@@ -228,6 +230,8 @@ export class SalesScreen extends LitElement {
   @state() private customDates = false;
   @state() private businessDay?: string;
   @state() private resettingBusinessDay = false;
+  readonly #reportRead = new FirstListRead(this, () => this.#reportPending());
+  readonly #categoryRead = new FirstListRead(this, () => this.#categoryPending());
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
   #categoryGeneration = 0;
@@ -431,6 +435,16 @@ export class SalesScreen extends LitElement {
     void this.#loadCategories();
   }
 
+  #reportPending(): boolean {
+    return (
+      this.close === null && this.period === null && !this.errorKey && !this.#rangeRunsBackwards()
+    );
+  }
+
+  #categoryPending(): boolean {
+    return this.categories === null && !this.categoryErrorKey && !this.#rangeRunsBackwards();
+  }
+
   override render(): TemplateResult {
     return html`
       <h1>${t("sales.title")}</h1>
@@ -462,6 +476,7 @@ export class SalesScreen extends LitElement {
           ? html`<p class="error" role="alert" data-test="error">${codeMessage(this.errorKey)}</p>`
           : nothing
       }
+      ${this.#reportPending() ? this.#reportRead.render("sales-loading") : nothing}
       ${this.close ? this.#renderClose(this.close) : nothing}
       ${this.period ? this.#renderPeriod(this.period) : nothing}
       ${
@@ -544,6 +559,7 @@ export class SalesScreen extends LitElement {
               </p>`
             : nothing
         }
+        ${this.#categoryPending() ? this.#categoryRead.render("categories-loading", !this.#reportPending()) : nothing}
         ${this.categories ? renderCategorySales(this.categories) : nothing} ${this.#renderPrint()}
       </section>
     `;

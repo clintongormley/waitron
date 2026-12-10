@@ -662,7 +662,12 @@ it("waits for the inbox before reading a chosen period, then reads the summary o
     },
   });
   await vi.waitFor(() => expect(paths.some((p) => p.endsWith("/inbox"))).toBe(true));
+  const shape = () => el.shadowRoot!.querySelector("wt-placeholder");
+  await vi.waitFor(() => expect(shape()).not.toBeNull());
   const control = () => hoursRoot(el).querySelector("wt-segmented-control")!;
+  expect(shape()!.getBoundingClientRect().top).toBeGreaterThan(
+    control().getBoundingClientRect().bottom,
+  );
   const next = () =>
     hoursRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-step="next"]')!;
   const disabledBefore = [control().disabled, next().disabled];

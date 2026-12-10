@@ -1,3 +1,6 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import "@waitron/ui/src/components/wt-card.js";
 import type { TenderRefundView, StuckTenderRefundRow } from "../api/tender-refund-types.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -73,6 +76,7 @@ import {
 } from "../widgets/equipment-label-menu.js";
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
+import { readerDiscoveryStyles } from "./reader-discovery.styles.js";
 import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
@@ -222,6 +226,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   static override styles = [
+    readerDiscoveryStyles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -268,43 +273,6 @@ export class PaymentsScreen extends LitElement {
         gap: var(--wt-space-3);
         margin-block: var(--wt-space-3);
         flex-wrap: wrap;
-      }
-      .discovery-label {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .discovery-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        column-gap: var(--wt-space-3);
-        row-gap: var(--wt-space-1);
-        padding-block: var(--wt-space-3);
-      }
-      .discovery-row + .discovery-row {
-        border-top: 1px solid var(--wt-color-border);
-      }
-      /* The field and the lines under it share the first column, so a new reader's Add lines up
-         with its field rather than with the field and its note together. */
-      .discovery-reader {
-        display: contents;
-      }
-      .discovery-reader > * {
-        grid-column: 1;
-        margin: 0;
-      }
-      .discovery-row wt-button {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-      }
-      .discovery-row.new wt-button {
-        grid-row: 1;
-      }
-      .discovery-note {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-md);
-      }
-      .added {
-        color: var(--wt-color-text-muted);
       }
       dd {
         margin: 0;
@@ -416,6 +384,10 @@ export class PaymentsScreen extends LitElement {
   @state() private discoveringId: string | null = null;
   @state() private available?: AvailableReader[];
   @state() private listingFailed = false;
+  readonly #discoveryRead = new FirstListRead(
+    this,
+    () => this.discoveringId !== null && this.available === undefined && !this.listingFailed,
+  );
   @state() private drafts: Record<string, string> = {};
   /** Discovered readers whose Add has been pressed; their names are checked from then on. */
   @state() private attemptedNames = new Set<string>();
@@ -2386,9 +2358,11 @@ export class PaymentsScreen extends LitElement {
           this.listingFailed
             ? html`<p role="status">${fill("payments.discovery_failed", provider)}</p>`
             : this.available === undefined
-              ? html`<p role="status">${fill("payments.discovery_loading", provider)}</p>`
+              ? this.#discoveryRead.render()
               : this.available.length === 0
-                ? html`<p>${fill("payments.discovery_empty", provider)}</p>`
+                ? html`<wt-card
+                    >${emptyReadMessage(fill("payments.discovery_empty", provider))}</wt-card
+                  >`
                 : this.available.map(
                     (reader) =>
                       html`<div

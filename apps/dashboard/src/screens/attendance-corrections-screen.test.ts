@@ -31,6 +31,13 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+it("shows shared first-read shapes while the Hours lookups are pending", async () => {
+  const request = createRequest({ fetchImpl: () => new Promise(() => {}) });
+  const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", { request });
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Hours");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull());
+});
+
 async function mount(
   options: {
     own?: boolean;
