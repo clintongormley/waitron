@@ -142,6 +142,7 @@ import {
   paymentDraftScope,
   type PaymentDraft,
 } from "./bill-pay-draft.js";
+import { payFieldErrors } from "./bill-pay-field-errors.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
@@ -909,28 +910,14 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #ownErrors(method = this.method): Map<Field, string> {
-    const errors = new Map<Field, string>();
-    if (this.chosenWay === "items" && this.picks.size === 0)
-      errors.set("lines", t("bill_pay.items_required"));
-    if (this.chosenWay === "contribution") {
-      const amount = typedAmount(this.typedAmountValue);
-      if (amount === null || compareDecimal(decimal(amount), decimal("0")) <= 0)
-        errors.set("amount", t("bill_pay.amount_invalid"));
-    }
-    if (this.chosenWay === "share" && !PEOPLE.test(this.people.trim()))
-      errors.set("people", t("bill_pay.people_invalid"));
-    if (method === "cash") {
-      const tendered = typedAmount(this.tendered);
-      if (tendered === null || compareDecimal(decimal(tendered), decimal("0")) <= 0)
-        errors.set("tendered", t("bill_pay.tendered_invalid"));
-    } else if (
-      this.tipsEnabled &&
-      this.cardTip.trim() !== "" &&
-      typedAmount(this.cardTip) === null
-    ) {
-      errors.set("cardTip", t("bill_pay.tip_invalid"));
-    }
-    return errors;
+    return payFieldErrors(method, {
+      way: this.chosenWay,
+      picked: this.picks.size,
+      amount: this.typedAmountValue,
+      people: this.people,
+      tendered: this.tendered,
+      cardTip: this.tipsEnabled ? this.cardTip : "",
+    });
   }
 
   #entryErrors(method = this.method): Map<Field, string> {
