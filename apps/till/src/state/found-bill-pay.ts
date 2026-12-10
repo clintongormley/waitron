@@ -247,18 +247,8 @@ export class FoundBillPay {
     const billId = request.id;
     const reader = host.reader(request.readerId);
     const here = () => current() && host.payOpen(payId);
-    const answers = host.readerAnswers(payId, here);
     const ended = await answerReader(
-      {
-        ...answers,
-        cardOutcome: (id, submissionId, unanswered) => {
-          answers.cardOutcome(id, submissionId, unanswered);
-          if (unanswered && current())
-            host.setWindowError(
-              unanswered === "reader" ? "find_bill.reader_unanswered" : "sale.unconfirmed",
-            );
-        },
-      },
+      host.readerAnswers(payId, here),
       billId,
       reader.printsSlip,
       (onSubmission) => host.payOnReader(request, here, payId, { owed, onSubmission }),
