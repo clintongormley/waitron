@@ -3,14 +3,15 @@ import { page, userEvent } from "vitest/browser";
 import { TillApi } from "../api/client.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { TillHeldOrders } from "./held-orders.js";
-import { TillCounterWaiting } from "./counter-waiting.js";
+import "../screens/till-counter-floor.js";
+import type { TillCounterFloor } from "../screens/till-counter-floor.js";
+import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 
 afterEach(cleanupWidgets);
 const tableLabel = "Garden terrace — North 1 + North 2";
 const base = {
-  zoneId: null,
+  zoneId: "zone-counter",
   id: "bill",
   orderNumber: 12,
   label: "Birthday bill",
@@ -18,6 +19,28 @@ const base = {
   items: [],
   total: "18.50",
   openedAt: "2026-10-19T10:00:00.000Z",
+};
+const held: HeldOrderSummary = {
+  ...base,
+  counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 0 },
+  outstanding: base.total,
+  hasPayments: false,
+  partyId: null,
+  billNumber: null,
+  billName: null,
+  signals: [],
+};
+const waiting: CounterWaitingOrder = {
+  ...base,
+  id: "waiting",
+  status: "placed",
+  settledAt: null,
+  readyAt: base.openedAt,
+  collectedAt: null,
+  canHandOver: true,
+  serviceMode: "ticket_then_pay",
+  movableDishes: [],
+  counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 1 },
 };
 const transfer = {
   id: "transfer",
@@ -42,52 +65,36 @@ const transfer = {
 };
 
 describe("A765 visible order table names", () => {
-  it("identifies a party's held bill by its new place and typed name", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [
-        {
-          ...base,
-          label: "Former patio",
-          counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 0 },
-          outstanding: "18.50",
-          hasPayments: false,
-          partyId: "party",
-          billNumber: 1,
-          billName: base.label,
-          signals: [],
-        },
-      ],
+  it("identifies a bill moved to the Counter by its place and typed name", async () => {
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      parked: [held, { ...held, id: "another-bill", label: "Former patio", zoneId: "terrace" }],
     });
-    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain(tableLabel);
-    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain(base.label);
-    expect(el.shadowRoot!.querySelector(".summary")!.textContent).not.toContain("Former patio");
-    expect(el.shadowRoot!.querySelector(".retrieve")!.getAttribute("aria-label")).toContain(
-      tableLabel,
-    );
+    const root = el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!;
+    const text = root.querySelector(".summary")!.textContent;
+    expect(text).toContain(tableLabel);
+    expect(text).toContain(base.label);
+    expect(
+      page
+        .elementLocator(el)
+        .getByRole("button", { name: /Former patio/ })
+        .query(),
+    ).toBeNull();
+    const menu = root.querySelector("wt-row-actions")!;
+    expect(menu.label).toContain(tableLabel);
   });
 
-  it("names the delivery table in Waiting and its action names", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [
-        {
-          ...base,
-          status: "placed",
-          settledAt: null,
-          readyAt: null,
-          zoneId: "zone-counter",
-          collectedAt: null,
-          canHandOver: true,
-          serviceMode: "ticket_then_pay",
-          movableDishes: [],
-          counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
-        },
-      ],
+  it("names the delivery table in Ready and in its Pay action", async () => {
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      waiting: [waiting],
     });
-    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain(tableLabel);
-    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain(base.label);
-    expect(
-      el.shadowRoot!.querySelector("[data-waiting-pay]")!.getAttribute("aria-label"),
-    ).toContain(tableLabel);
+    const root = el.shadowRoot!.querySelector("till-counter-waiting")!.shadowRoot!;
+    expect(root.querySelector(".summary")!.textContent).toContain(tableLabel);
+    expect(root.querySelector(".summary")!.textContent).toContain(base.label);
+    expect(root.querySelector("[data-waiting-pay]")!.getAttribute("aria-label")).toContain(
+      tableLabel,
+    );
   });
 
   it("names the current table in transfer notices, lists and detail without replacing the tab label", async () => {
@@ -134,23 +141,14 @@ describe("A765 visible order table names", () => {
   });
 
   it.each([null, "Alex"])("shows an absent or duplicate order label %s once", async (label) => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [
-        {
-          ...base,
-          label,
-          tableLabel: label ?? undefined,
-          counts: { ordered: 0, unsent: 0, held: 0, waiting: 0, ready: 0 },
-          outstanding: "18.50",
-          hasPayments: false,
-          partyId: null,
-          billNumber: null,
-          billName: null,
-          signals: [],
-        },
-      ],
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      parked: [{ ...held, label, tableLabel: label ?? undefined }],
     });
-    expect(el.shadowRoot!.querySelector(".label")?.textContent.trim() ?? null).toBe(label);
+    const row = el.shadowRoot!.querySelector("till-held-orders")!;
+    expect(row.shadowRoot!.querySelector(".order-name")?.textContent?.trim() ?? null).toBe(
+      label === null ? null : `· ${label}`,
+    );
   });
 });
 
@@ -161,57 +159,37 @@ describe.each(["en-GB", "es-ES"])("A765 native table names %s", (locale) => {
       await page.viewport(width, 900);
       setLocale(locale);
       try {
-        const held = await mountWidget<TillHeldOrders>(
-          "till-held-orders",
+        const { el, host } = await mountWidget<TillCounterFloor>(
+          "till-counter-floor",
           {
-            orders: [
+            zoneId: "zone-counter",
+            parked: [held],
+            waiting: [
               {
-                ...base,
-                counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 0 },
-                outstanding: "18.50",
-                hasPayments: false,
-                partyId: "party",
-                billNumber: 1,
-                billName: base.label,
-                signals: [],
-              },
-            ],
-          },
-          theme,
-        );
-        const waiting = await mountWidget<TillCounterWaiting>(
-          "till-counter-waiting",
-          {
-            orders: [
-              {
-                ...base,
+                ...waiting,
                 label: "Riley",
                 tableLabel: undefined,
                 counter: true,
                 status: "settled",
                 settledAt: base.openedAt,
-                readyAt: null,
-                zoneId: "zone-counter",
-                collectedAt: null,
-                canHandOver: true,
                 serviceMode: null,
-                movableDishes: [],
-                counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
               },
             ],
           },
           theme,
         );
-        for (const [{ el, host }, place] of [
-          [held, tableLabel],
-          [waiting, `${t("station.counter")} · Riley`],
+        for (const [tag, place] of [
+          ["till-held-orders", tableLabel],
+          ["till-counter-waiting", `${t("station.counter")} · Riley`],
         ] as const) {
-          const label = el.shadowRoot!.querySelector<HTMLElement>(".label")!;
+          const label = el
+            .shadowRoot!.querySelector(tag)!
+            .shadowRoot!.querySelector<HTMLElement>(".order-name")!;
           expect(label.textContent).toContain(place);
           expect(label.checkVisibility()).toBe(true);
           expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-          await expectNoA11yViolations(host);
         }
+        await expectNoA11yViolations(host);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
         await page.screenshot({
           path: `__screenshots__/moved-order-place/${locale}-${theme}-${width}-counter.png`,

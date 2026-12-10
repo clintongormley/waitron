@@ -11,7 +11,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { invoiceSeries, workingOrders } from "@waitron/db";
+import { invoiceSeries, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
 import { recordCorrection } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
@@ -890,6 +890,7 @@ describe("GET /api/orders/counter-waiting", () => {
       id: sent,
       zoneId: zones.ticket_then_pay,
       readyAt: null,
+      sentAt: expect.any(String),
       items: [
         { lineId: expect.any(String), name: "Cake", quantity: "1.000", note: null, extras: [] },
       ],
@@ -994,6 +995,31 @@ describe("GET /api/orders/counter-waiting", () => {
     });
 
     expect((await waitingRow(id))?.counts).toEqual({ ...oneDish, ready: 1 });
+  });
+
+  it("ages Preparing from the oldest send still in preparation", async () => {
+    const id = await placed("ticket_then_pay", "Tarta", "Tarta", "Tarta");
+    const earlier = "2026-12-09T12:05:00.000Z";
+    await inTx(venue, async (tx) => {
+      const items = await tx
+        .select({ id: ticketItems.id })
+        .from(workingOrderLines)
+        .innerJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+        .where(eq(workingOrderLines.workingOrderId, id))
+        .orderBy(workingOrderLines.lineNo);
+      const times = ["2026-12-09T12:00:00.000Z", "2026-12-09T12:10:00.000Z", earlier];
+      for (const [index, item] of items.entries()) {
+        const at = times[index]!;
+        await tx
+          .update(ticketItems)
+          .set({ requestedAt: at, firedAt: at, queuedAt: at })
+          .where(eq(ticketItems.id, item.id));
+      }
+      await advanceTicketItem(tx, items[0]!.id, "preparing");
+      await advanceTicketItem(tx, items[0]!.id, "ready");
+    });
+
+    expect(await waitingRow(id)).toMatchObject({ sentAt: earlier });
   });
 
   it("reads every order's counts in the same statements for more orders as for fewer", async () => {

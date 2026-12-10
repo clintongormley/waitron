@@ -1502,6 +1502,66 @@ it("opens the Waiting note from its real row action and returns focus after Canc
   expect(button!.shadowRoot!.activeElement).toBe(button!.shadowRoot!.querySelector("button"));
 });
 
+it("edits the kitchen note on an unpaid Preparing order while payments wait for the box's time", async () => {
+  const placed = {
+    ...waitingOrder,
+    status: "placed" as const,
+    serviceMode: "ticket_then_pay" as const,
+    settledAt: null,
+    sentAt: waitingOrder.openedAt,
+    readyAt: null,
+    zoneId: "zone-counter",
+    counts: { ...waitingOrder.counts, waiting: 1 },
+  };
+  const setKitchenNote = vi.fn().mockResolvedValue({
+    ...waitingSnapshot,
+    note: "Bring both together",
+    revision: 4,
+    ownerRevision: 8,
+  });
+  const getDeviceEquipment = vi.fn().mockResolvedValue({
+    roles: [],
+    notices: [
+      {
+        owner: "box-clock",
+        key: "clock.unconfirmed",
+        code: "clock.unconfirmed",
+        severity: "error",
+        params: { agreed: 1, cause: "start" },
+      },
+    ],
+  });
+  const el = await mounted(
+    {
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-orders"] }),
+      listCounterWaiting: vi.fn().mockResolvedValue([placed]),
+      retrievePlacedOrder: vi.fn().mockResolvedValue({
+        ...heldOrder(7),
+        id: placed.id,
+        zoneId: placed.zoneId,
+        kitchenNote: waitingSnapshot,
+      }),
+      getTabLines: vi.fn().mockResolvedValue(listing(7)),
+      getDeviceEquipment,
+      setKitchenNote,
+    },
+    false,
+    false,
+  );
+  await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
+  await flush(el);
+  await page.getByRole("button", { name: /No\. 7 · Train.*not paid/ }).click();
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("till-payments-paused-dialog")).toBeNull();
+  await vi.waitFor(() => expect(counter(el).store.id).toBe(placed.id));
+  await edit(el, "Bring both together");
+  expect(setKitchenNote).toHaveBeenCalledWith(
+    { workingOrderId: placed.id },
+    expect.objectContaining({ note: "Bring both together" }),
+  );
+  expect(counter(el).store.kitchenNote).toBe("Bring both together");
+});
+
 it.each(["reload", "table"])(
   "drops a Waiting read after leaving its counter view by %s",
   async (change) => {

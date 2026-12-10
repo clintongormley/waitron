@@ -126,12 +126,36 @@ const waitingOrder = {
   movableDishes: [],
 };
 
+it("dims an incoming transfer and ignores its taps until the box answers", async () => {
+  const { el } = await mount({
+    counterFloor: true,
+    selectedServiceZoneId: "zone-counter",
+    ordersUnreachable: true,
+    incomingTransfers: [pendingTransfer],
+  });
+  const root = floor(el);
+  const transfers = root.querySelector(".transfer-jobs")!;
+  const button = transfers.querySelector("button")!;
+  const opened: unknown[] = [];
+  el.addEventListener("open-transfers", (event) => opened.push((event as CustomEvent).detail));
+  expect.soft(getComputedStyle(transfers).opacity).toBe("0.55");
+  expect.soft(button.getAttribute("aria-disabled")).toBe("true");
+  button.click();
+  expect.soft(opened).toEqual([]);
+
+  el.ordersUnreachable = false;
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("till-counter-floor")!.updateComplete;
+  button.click();
+  expect(opened).toEqual([{ requestId: pendingTransfer.id, zoneId: "zone-counter" }]);
+});
+
 it.each([
   ["Lunch", undefined, "Lunch"],
   [null, undefined, "Tab 12"],
   ["Alex", "Patio today", "Patio today · Alex"],
 ])(
-  "shows the incoming bill (%s) between ready handovers and New order",
+  "shows the incoming bill (%s) above the list and the New order foot",
   async (tabLabel, tableLabel, bill) => {
     const { el, host } = await mount({
       counterFloor: true,
@@ -164,7 +188,7 @@ it.each([
       .soft(Math.abs(chevron.top + chevron.height / 2 - (firstLine.top + firstLine.height / 2)))
       .toBeLessThan(1.5);
     expect(job.element().querySelector("strong")?.textContent).toBe(bill);
-    expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
+    expect(job.element().compareDocumentPosition(waitingList(el))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(job.element().compareDocumentPosition(floor(el).querySelector(".new-order")!)).toBe(

@@ -138,7 +138,6 @@ describe("the till's Spanish Clear snooze label, and no aplazar for snooze in th
     "find_page.joined_deferred",
     "floor.deferred",
     "table.bill_deferred",
-    "waiting.deferred_not_handed_over",
     "deferred_close.ticket_unread",
     "deferred_close.already_closed",
   ]);
@@ -216,7 +215,9 @@ describe("the Find a bill state filter calls a set-aside order by Counter's word
     ["English", en],
     ["Spanish", es],
   ])("in %s", (_, table) => {
-    expect(table["find_page.held"].toLowerCase()).toContain(table["counter.floor_parked"]);
+    expect(table["counter.floor_parked_heading"].toLowerCase()).toContain(
+      table["find_page.held"].toLowerCase(),
+    );
   });
 });
 

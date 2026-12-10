@@ -475,24 +475,18 @@ describe("Counter under the till's header", () => {
     });
   });
 
-  // Measured on the Counter with its edge mark taken out: centred in the shell's body, at most 700
-  // wide; upright, the bar has already taken the body to the window's sides.
-  it.each([
-    [1280, 290, 990],
-    [740, 20, 720],
-  ])("leaves the queue where it was at a %i px window", async (width, left, right) => {
-    const { el, shell } = await inCounterShellWithLogo(width, 800, {
-      counterFloor: true,
-      store: new WorkingOrderStore(),
-    });
-    expect(shell.getAttribute("data-order-edge")).toBe("counter");
-    const queue = rect(inShadow(el, "till-counter-floor")!);
-    expect([queue.left, queue.right, queue.top]).toEqual([
-      left,
-      right,
-      rect(header(shell)!).bottom,
-    ]);
-  });
+  it.each([1280, 740])(
+    "fits the Counter list below the header across a %i px window",
+    async (width) => {
+      const { el, shell } = await inCounterShellWithLogo(width, 800, {
+        counterFloor: true,
+        store: new WorkingOrderStore(),
+      });
+      expect(shell.getAttribute("data-order-edge")).toBe("counter");
+      const queue = rect(inShadow(el, "till-counter-floor")!);
+      expect([queue.left, queue.right, queue.top]).toEqual([0, width, rect(header(shell)!).bottom]);
+    },
+  );
 });
 
 class FakeViewport extends EventTarget implements VisibleArea {

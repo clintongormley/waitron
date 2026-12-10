@@ -1,21 +1,21 @@
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { repeat } from "lit/directives/repeat.js";
-import { counterFloorRowStyles } from "./counter-floor-row-styles.js";
+import {
+  counterFloorRow,
+  counterListPayButton,
+  counterListRowStyles,
+} from "./counter-floor-row.js";
 import { orderLabel } from "./order-label.js";
-import { orderPreview, orderPreviewStyles } from "./order-preview.js";
-import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
+import { orderPreviewStyles } from "./order-preview.js";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, renderFloorChips } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { baseStyles } from "@waitron/ui";
+import { t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
 import { seatedRead, type SeatedRead } from "./table-targets.js";
 import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
-import { amountToPay, billName, paidInPart } from "../state/bill-state.js";
-import { signalChipStyles, signalChips } from "./signal-chips.js";
-import { orderNumber, orderNumberStyles } from "./order-number.js";
-import { orderCountStyles, orderCounts } from "./order-counts.js";
+import { amountToPay, paidInPart } from "../state/bill-state.js";
+import { orderNumberStyles } from "./order-number.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
@@ -34,96 +34,19 @@ export interface HeldRelocationOpenDetail {
   ready: () => void;
 }
 
-/** A table bill is named by its place in the table screen's bill wording ({@link billName}). */
-function heldLabel(order: HeldOrderSummary): string | null {
-  if (order.partyId === null) return orderLabel(order);
-  return order.tableLabel === undefined ? order.billName : billName(order.tableLabel, order);
-}
-
 @customElement("till-held-orders")
 export class TillHeldOrders extends LitElement {
   static override styles = [
     baseStyles,
-    emptyReadMessageStyles,
     orderPreviewStyles,
     tablePickerStyles,
-    signalChipStyles,
     orderNumberStyles,
-    orderCountStyles,
-    counterFloorRowStyles,
     actionChoiceStyles,
-    css`
-      :host {
-        display: block;
-      }
-
-      .order {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-2) 0;
-        border-bottom: 1px solid var(--wt-color-border);
-      }
-
-      .summary {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        min-width: 0;
-      }
-
-      .controls {
-        display: flex;
-        flex: 0 1 auto;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
-        margin-inline-start: auto;
-      }
-
-      .number {
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .label {
-        color: var(--wt-color-text);
-      }
-
-      .meta {
-        color: var(--wt-color-text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .signals {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-
-      :host([floor]) .order.parked {
-        display: grid;
-        cursor: pointer;
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        gap: var(--wt-space-2);
-        padding-inline-end: var(--wt-space-4);
-      }
-
-      :host([floor]) .parked .summary {
-        grid-template-columns: minmax(0, 1fr);
-        padding-inline-end: 0;
-      }
-
-      :host([floor]) .order.parked .meta {
-        grid-column: 3;
-        grid-row: 1;
-      }
-    `,
+    counterListRowStyles,
   ];
 
-  @property({ type: Boolean, reflect: true }) floor = false;
+  @property({ type: Boolean }) ready = false;
+  @property({ type: Number }) now = 0;
   @property({ attribute: false }) orders: HeldOrderSummary[] = [];
   /** The floor, which the app reads again when a picker opens. */
   @property({ attribute: false }) tables: TableState[] = [];
@@ -142,28 +65,6 @@ export class TillHeldOrders extends LitElement {
     const order = this.orders.find(({ id }) => id === orderId);
     if (this.isConnected && this.moving === null && order?.partyId === null)
       this.#openPicker(order);
-  }
-
-  @state() private expanded = new Set<string>();
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("orders")) {
-      const ids = new Set(this.orders.map((order) => order.id));
-      this.expanded = new Set([...this.expanded].filter((id) => ids.has(id)));
-    }
-  }
-
-  #togglePreview(event: Event, id: string): void {
-    if (
-      event
-        .composedPath()
-        .some((target) => target instanceof Element && target.classList.contains("controls"))
-    )
-      return;
-    const next = new Set(this.expanded);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    this.expanded = next;
   }
 
   #emit(type: string, detail: unknown): void {
@@ -218,126 +119,31 @@ export class TillHeldOrders extends LitElement {
   }
 
   #scope(order: HeldOrderSummary): string {
-    const label = heldLabel(order);
+    const label = orderLabel(order);
     return `#${order.orderNumber}${label ? ` ${label}` : ""}`;
-  }
-
-  #meta(order: HeldOrderSummary): string {
-    const parts = [formatMoney(order.total, currentLocale())];
-    if (paidInPart(order))
-      parts.push(
-        t("table.bill_to_pay").replace("{amount}", () =>
-          formatMoney(amountToPay(order.outstanding), currentLocale()),
-        ),
-      );
-    return parts.join(" · ");
-  }
-
-  #signals(order: HeldOrderSummary): TemplateResult | typeof nothing {
-    const chips = signalChips(order.signals.filter((signal) => signal.kind !== "ready"));
-    return chips.length === 0
-      ? nothing
-      : html`<span class="signals">${renderFloorChips(chips)}</span>`;
-  }
-
-  #floorState({ counts }: HeldOrderSummary): string {
-    const items = countText(counts.ordered, "order_counts.items", "order_counts.items_one");
-    return `${items} · ${t("counter.floor_parked")}`;
   }
 
   #row(order: HeldOrderSummary): TemplateResult {
     const scope = this.#scope(order);
-    const label = heldLabel(order);
-    const parked = this.floor;
-    const expanded = this.expanded.has(order.id);
-    const actions = this.#actions(order, scope);
-    return html`
-      <div
-        class=${parked ? "order parked" : "order"}
-        @click=${(event: Event) => {
-          if (
-            parked &&
-            !event
-              .composedPath()
-              .some((target) => target instanceof Element && target.matches("wt-row-actions.move"))
-          )
-            this.#emit("retrieve-order", { id: order.id });
-          else if (!this.floor) this.#togglePreview(event, order.id);
-        }}
-      >
-        <button
-          type="button"
-          class="summary"
-          aria-expanded=${parked ? nothing : String(expanded)}
-          aria-controls=${parked ? nothing : `preview-${order.id}`}
-          aria-describedby=${parked ? `amount-${order.id}` : nothing}
-        >
-          <span class="number"
-            >${orderNumber(order.orderNumber, order.formerNumbers, this.floor)}${this.floor && label ? ` · ${label}` : nothing}</span
-          >
-          ${!this.floor && label ? html`<span class="label">${label}</span>` : nothing}
-          ${parked ? nothing : html`<span class="meta">${this.#meta(order)}</span>`}
-          ${
-            this.floor
-              ? html`<span class="state">${this.#floorState(order)}</span>`
-              : html`${orderCounts(order.counts)} ${this.#signals(order)}`
-          }
-        </button>
-        ${
-          parked
-            ? html`${this.#parkedActions(order, scope)}<span class="meta" id=${`amount-${order.id}`}
-                  >${this.#meta(order)}</span
-                >`
-            : actions
-        }
-        ${
-          parked
-            ? nothing
-            : html`<div class="order-preview" id=${`preview-${order.id}`} ?hidden=${!expanded}>
-                ${expanded ? orderPreview(order.items) : nothing}
-              </div>`
-        }
-      </div>
-    `;
+    const label = orderLabel(order);
+    const parked = order.sentAt == null;
+    const open = () => this.#emit("retrieve-order", { id: order.id });
+    return counterFloorRow(order, this.now, {
+      label,
+      open,
+      menu: this.#rowActions(order, scope, parked),
+      ...(this.ready
+        ? { action: counterListPayButton(amountToPay(order.outstanding), scope, open) }
+        : {
+            amount: order.total,
+            ...(paidInPart(order) ? { amountDue: amountToPay(order.outstanding) } : {}),
+          }),
+      minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
+      unpaid: !parked && !this.ready,
+    });
   }
 
-  #actions(order: HeldOrderSummary, scope: string): TemplateResult {
-    return html`
-      <div class="controls">
-        <wt-button
-          class="retrieve"
-          variant="primary"
-          aria-label=${`${t("held.retrieve")} ${scope}`}
-          @click=${() => this.#emit("retrieve-order", { id: order.id })}
-        >
-          ${t("held.retrieve")}
-        </wt-button>
-        ${
-          order.partyId === null
-            ? html`<wt-button
-                class="move"
-                data-order-id=${order.id}
-                variant="secondary"
-                aria-label=${`${t("held.move_to_table")} ${scope}`}
-                @click=${() => this.#openPicker(order)}
-              >
-                ${t("held.move_to_table")}
-              </wt-button>`
-            : nothing
-        }
-        <wt-button
-          class="discard"
-          variant="danger"
-          aria-label=${`${t("held.discard")} ${scope}`}
-          @click=${() => this.#emit("discard-order", { id: order.id })}
-        >
-          ${t("held.discard")}
-        </wt-button>
-      </div>
-    `;
-  }
-
-  #parkedActions(order: HeldOrderSummary, scope: string): TemplateResult {
+  #rowActions(order: HeldOrderSummary, scope: string, parked: boolean): TemplateResult {
     return html`<wt-row-actions
       class="move"
       data-order-id=${order.id}
@@ -353,14 +159,18 @@ export class TillHeldOrders extends LitElement {
         >
           ${t("held.move_to_table")}
         </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-row-choice
-          @click=${() => this.#emit("discard-order", { id: order.id })}
-        >
-          ${t("held.discard")}
-        </button>
+        ${
+          parked
+            ? html`<button
+                type="button"
+                role="menuitem"
+                data-row-choice
+                @click=${() => this.#emit("discard-order", { id: order.id })}
+              >
+                ${t("held.discard")}
+              </button>`
+            : nothing
+        }
       </div>
     </wt-row-actions>`;
   }
@@ -391,15 +201,11 @@ export class TillHeldOrders extends LitElement {
   override render() {
     const moving = this.moving;
     return html`
-      ${
-        this.orders.length === 0
-          ? emptyReadMessage(t("held.empty"))
-          : repeat(
-              this.orders,
-              (order) => order.id,
-              (order) => this.#row(order),
-            )
-      }
+      ${repeat(
+        this.orders,
+        (order) => order.id,
+        (order) => this.#row(order),
+      )}
       ${moving === null ? nothing : this.#picker(moving)}
     `;
   }

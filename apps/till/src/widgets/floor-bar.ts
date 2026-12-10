@@ -237,6 +237,7 @@ export function floorControls(
   );
   const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
+  const counterList = shell.querySelector(":scope > till-counter-screen[data-counter-floor]");
   const onlyZone =
     floor === undefined &&
     shell.allowedZoneCount === 1 &&
@@ -252,14 +253,16 @@ export function floorControls(
   >
     ${
       floor === undefined
-        ? floorOtherZone(
-            tabs,
-            marks,
-            undefined,
-            select,
-            ready.filter(({ id }) => id !== shell.selectedCounterZoneId),
-            openCounter,
-          )
+        ? counterList !== null
+          ? nothing
+          : floorOtherZone(
+              tabs,
+              marks,
+              undefined,
+              select,
+              ready.filter(({ id }) => id !== shell.selectedCounterZoneId),
+              openCounter,
+            )
         : floor.wideFloor
           ? nothing
           : floor.otherZoneLine(openCounter)

@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import "./held-orders.js";
-import type { TillHeldOrders } from "./held-orders.js";
+import { page, userEvent } from "vitest/browser";
+import { t } from "../i18n/t.js";
+import "../screens/till-counter-floor.js";
+import type { TillCounterFloor } from "../screens/till-counter-floor.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { TableState } from "../api/floor-api.js";
 
 const orders: HeldOrderSummary[] = [
   {
-    zoneId: null,
+    zoneId: "zone-counter",
     items: [],
     id: "wo-1",
     orderNumber: 5,
@@ -23,7 +25,7 @@ const orders: HeldOrderSummary[] = [
     signals: [],
   },
   {
-    zoneId: null,
+    zoneId: "zone-counter",
     items: [],
     id: "wo-2",
     orderNumber: 6,
@@ -40,26 +42,64 @@ const orders: HeldOrderSummary[] = [
   },
 ];
 
+async function openTablePicker(el: TillCounterFloor) {
+  const row = el.shadowRoot!.querySelector("till-held-orders")!;
+  const menu = row.shadowRoot!.querySelector("wt-row-actions")!;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await page
+    .elementLocator(menu)
+    .getByRole("menuitem", { name: t("held.move_to_table") })
+    .click();
+  await row.updateComplete;
+  return row;
+}
+
 afterEach(cleanupWidgets);
 
-describe.each(["light", "dark"] as const)("till-held-orders a11y (%s theme)", (theme) => {
+describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (theme) => {
   it("an empty held-orders list has no violations", async () => {
-    const { host } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [] }, theme);
+    const { host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter" },
+      theme,
+    );
     await expectNoA11yViolations(host);
   });
 
-  it("a populated held-orders list (with Retrieve/Discard controls) has no violations", async () => {
-    const { host } = await mountWidget<TillHeldOrders>("till-held-orders", { orders }, theme);
+  it("a populated Parked list (with Open and Discard controls) has no violations", async () => {
+    const { el, host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter", parked: orders },
+      theme,
+    );
+    const row = el.shadowRoot!.querySelector("till-held-orders")!;
+    expect(
+      page
+        .elementLocator(row)
+        .getByRole("button", { name: /No\. 5/ })
+        .query(),
+    ).not.toBeNull();
+    await userEvent.click(
+      row.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+    );
+    expect(
+      page
+        .elementLocator(row)
+        .getByRole("menuitem", { name: t("held.discard") })
+        .query(),
+    ).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
   it("an order whose dishes were sent under other numbers has no violations", async () => {
-    const { el, host } = await mountWidget<TillHeldOrders>(
-      "till-held-orders",
-      { orders: [{ ...orders[0]!, formerNumbers: [40] }, orders[1]!] },
+    const { el, host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter", parked: [{ ...orders[0]!, formerNumbers: [40] }, orders[1]!] },
       theme,
     );
-    expect(el.shadowRoot!.querySelector(".number .was")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!.querySelector(".number .was"),
+    ).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -91,16 +131,15 @@ describe.each(["light", "dark"] as const)("till-held-orders a11y (%s theme)", (t
         signals: [{ kind: "long_wait", band: "forgotten" }],
       },
     ];
-    const { el, host } = await mountWidget<TillHeldOrders>(
-      "till-held-orders",
-      { orders: signalled },
+    const { el, host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter", parked: signalled },
       theme,
     );
-    expect(el.shadowRoot!.querySelectorAll("[data-chip]")).toHaveLength(2);
-    for (const row of el.shadowRoot!.querySelectorAll(".order"))
-      expect(
-        [...row.querySelectorAll<HTMLElement>("[data-count]")].map((chip) => chip.dataset.count),
-      ).toEqual(["ordered", "unsent", "held", "waiting", "ready"]);
+    const list = page.elementLocator(el);
+    expect(list.getByRole("heading", { name: /Parked 2/i }).query()).not.toBeNull();
+    expect(list.getByRole("button", { name: /No\. 5 · Ana/ }).query()).not.toBeNull();
+    expect(list.getByRole("button", { name: /No\. 6/ }).query()).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -148,24 +187,25 @@ describe.each(["light", "dark"] as const)("till-held-orders a11y (%s theme)", (t
 
   it("a partly paid order and Move to table have no violations", async () => {
     const partlyPaid = { ...orders[0]!, outstanding: "1.00", hasPayments: true };
-    const { host } = await mountWidget<TillHeldOrders>(
-      "till-held-orders",
-      { orders: [partlyPaid, orders[1]!], tables },
+    const { el, host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter", parked: [partlyPaid, orders[1]!], tables },
       theme,
     );
+    const row = el.shadowRoot!.querySelector("till-held-orders")!;
+    expect(row.shadowRoot!.querySelector(".amount-due")?.textContent).toContain("1.00");
     await expectNoA11yViolations(host);
   });
 
   it("the table picker, with a free, a seated and a disabled table, has no violations", async () => {
-    const { el, host } = await mountWidget<TillHeldOrders>(
-      "till-held-orders",
-      { orders, tables },
+    const { el, host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter", parked: orders, tables },
       theme,
     );
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button.move")!.click();
-    await el.updateComplete;
+    const row = await openTablePicker(el);
     if (
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      row.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
         'wt-choice-tile[data-target="t6"]',
       )?.disabled !== true
     )
@@ -174,24 +214,18 @@ describe.each(["light", "dark"] as const)("till-held-orders a11y (%s theme)", (t
   });
 
   it("has no violations once an order is moved to a seated table, which draws no bill choice", async () => {
-    const { el, host } = await mountWidget<TillHeldOrders>(
-      "till-held-orders",
-      { orders, tables },
+    const { el, host } = await mountWidget<TillCounterFloor>(
+      "till-counter-floor",
+      { zoneId: "zone-counter", parked: orders, tables },
       theme,
     );
     let sent = 0;
     el.addEventListener("move-held-order", () => sent++);
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button.move")!.click();
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>('[data-target="t7"]')!.click();
-    await el.updateComplete;
+    const row = await openTablePicker(el);
+    await userEvent.click(row.shadowRoot!.querySelector<HTMLElement>('[data-target="t7"]')!);
+    await row.updateComplete;
     if (sent !== 1) throw new Error("picking the seated table must send at once");
-    if (
-      [...el.shadowRoot!.querySelectorAll("*")].some((node) =>
-        /^till-.+-dialog$/.test(node.localName),
-      )
-    )
-      throw new Error("no bill choice may be drawn");
+    expect(page.elementLocator(el).getByRole("dialog").query()).toBeNull();
     await expectNoA11yViolations(host);
   });
 });

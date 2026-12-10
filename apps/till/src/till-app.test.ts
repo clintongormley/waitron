@@ -2366,7 +2366,7 @@ describe("till-app", () => {
 
   it("boots a HANDHELD device into the phone shell (stays on lock) and lands on the floor after login", async () => {
     const { el } = await mountApp({
-      getDeviceZones: zonesWithoutNamedStart(),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
       getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
       getTablesState: vi.fn().mockResolvedValue([freeTable]),
@@ -2707,22 +2707,28 @@ describe("till-app", () => {
         el.shadowRoot!.querySelector<HTMLElement>(`[data-refresh-notice="${list}"]`)!;
       const stationsOf = (el: TillApp) => (el as unknown as { stations: unknown[] }).stations;
 
-      it("says there are no open orders only after both Counter lists answer", async () => {
+      it("keeps the Counter quiet before and after the last list answers empty", async () => {
         const held = deferred<HeldOrderSummary[]>();
         const el = await logIn("till", { listWorkingOrders: vi.fn(() => held.promise) });
         try {
           await openCounterFloor(el);
-          expect(counterFloor(el)).not.toBeUndefined();
-          expect(counterFloor(el)!.textContent).not.toContain(t("counter.floor_empty"));
+          const list = counterFloor(el)!;
+          expect(list.querySelector('[role="status"]')).toBeNull();
+          const sections = list.querySelector("till-counter-sections")!.shadowRoot!;
+          expect(sections.querySelectorAll("h2 span")).toHaveLength(0);
         } finally {
           held.resolve([]);
         }
-        await expect
-          .poll(() => counterFloor(el)?.querySelector('[role="status"]')?.textContent)
-          .toBe(t("counter.floor_empty"));
-        expect(
-          getComputedStyle(counterFloor(el)!.querySelector('[role="status"]')!).textAlign,
-        ).toBe("center");
+        await flush(el);
+        const list = counterFloor(el)!;
+        expect(list.querySelector('[role="status"]')).toBeNull();
+        const sections = list.querySelector("till-counter-sections")!.shadowRoot!;
+        expect(sections.querySelectorAll("section[data-empty]")).toHaveLength(3);
+        expect([...sections.querySelectorAll("h2 span")].map((span) => span.textContent)).toEqual([
+          "0",
+          "0",
+          "0",
+        ]);
       });
 
       it("a held-orders read that never answers still installs the kitchen stations, waiting list and staff at sign-in", async () => {
@@ -17988,7 +17994,7 @@ describe("the device profile decides which screens a device offers", () => {
   });
 
   it("gives Schedule its roster on a handheld with the Schedule switch", async () => {
-    const el = await signIn("handheld", ["show-schedule"], true);
+    const el = await signIn("handheld", ["show-schedule"], true, floorOnly);
     expect(currentApi.listWorkingOrders).not.toHaveBeenCalled();
     emit(shell(el)!, "show-schedule");
     await flush(el);
@@ -21374,19 +21380,25 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     return { promise, answer, refuse };
   }
 
-  it("lists each open order with its state when nothing is parked", async () => {
+  it("lists paid Preparing and unpaid Ready orders, and leaves handed-over orders out", async () => {
     const preparing = { ...paidOrder, counts: { ...paidOrder.counts, waiting: 1 } };
     const { el } = await counterWaiting({
       ...invoiceFirst,
       listCounterWaiting: vi.fn().mockResolvedValue([preparing, sentOrder, handedOrder]),
     });
 
-    expect(waitingList(el)!.orders).toEqual([preparing, sentOrder, handedOrder]);
-    expect(rowOf(el, "wo-paid")!.textContent).toContain(t("waiting.paid_not_handed_over"));
-    expect(rowOf(el, "wo-sent")!.textContent).toContain(t("waiting.sent_not_paid"));
-    expect(rowOf(el, "wo-handed")!.textContent).toContain(t("waiting.handed_over_not_paid"));
-    await userEvent.click(rowOf(el, "wo-sent")!.querySelector("button.summary")!);
-    expect(rowOf(el, "wo-sent")!.querySelector("[data-waiting-pay]")).not.toBeNull();
+    const sections = counterFloor(el)!.querySelector("till-counter-sections")!.shadowRoot!;
+    const labels = (id: string) =>
+      sections
+        .querySelector(`slot[name="${id}"]`)
+        ?.closest("section")
+        ?.getAttribute("aria-labelledby");
+    expect(labels(preparing.id)).toBe("preparing");
+    expect(labels(sentOrder.id)).toBe("ready");
+    expect(rowOf(el, handedOrder.id)).toBeUndefined();
+    const unpaid = rowOf(el, sentOrder.id)!;
+    expect(unpaid.querySelector("[data-waiting-pay]")).toBeVisible();
+    expect(unpaid.querySelector("[data-waiting-hand-over]")).toBeNull();
   });
 
   it("shows no waiting list, and no held-orders card, when nothing waits and nothing is held", async () => {
@@ -21403,8 +21415,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       retrievePlacedOrder: vi.fn().mockResolvedValue(placedRead("wo-sent")),
     });
     const row = rowOf(el, "wo-sent")!;
-    await userEvent.click(row.querySelector("button.summary")!);
-    expect(row.querySelector("[data-waiting-hand-over]")).not.toBeNull();
+    expect(row.querySelector("[data-waiting-hand-over]")).toBeNull();
 
     await userEvent.click(
       row.querySelector("[data-waiting-pay]")!.shadowRoot!.querySelector("button")!,
@@ -21983,30 +21994,31 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         .fn()
         .mockReturnValueOnce(older.promise)
         .mockReturnValueOnce(newer.promise);
+      const next = { ...sentOrder, id: "wo-next", orderNumber: 13 };
       const { el, c } = await counterWaiting({
         ...invoiceFirst,
-        listCounterWaiting: vi.fn().mockResolvedValue([sentOrder, handedOrder]),
+        listCounterWaiting: vi.fn().mockResolvedValue([sentOrder, next]),
         retrievePlacedOrder,
       });
       const own = c.store.id;
 
       pressPay(el, "wo-sent");
-      pressPay(el, "wo-handed");
+      pressPay(el, next.id);
       if (firstToAnswer === "the older") {
         older.answer(placedRead("wo-sent"));
         await flush(el);
         expect(c.store.id).toBe(own);
-        newer.answer(placedRead("wo-handed"));
+        newer.answer(placedRead(next.id));
         await flush(el);
       } else {
-        newer.answer(placedRead("wo-handed"));
+        newer.answer(placedRead(next.id));
         await flush(el);
-        expect(c.store.id).toBe("wo-handed");
+        expect(c.store.id).toBe(next.id);
         older.answer(placedRead("wo-sent"));
         await flush(el);
       }
 
-      expect(c.store.id).toBe("wo-handed");
+      expect(c.store.id).toBe(next.id);
       expect(alert(el)).toBeNull();
     },
   );
@@ -26005,10 +26017,18 @@ describe("A767 sign-in and held-order recovery", () => {
     listWorkingOrders.mockResolvedValue([heldRow(id), heldRow("wo-2")]);
     await page.getByRole("button", { name: t("counter.floor_back"), exact: true }).click();
     await flush(el);
-    expect(parkedList(el)!.orders.map((order) => order.id)).toEqual([id, "wo-2"]);
+    const parkedIds = () => {
+      const sections = counterFloor(el)!.querySelector("till-counter-sections")!;
+      return [
+        ...sections.shadowRoot!.querySelectorAll<HTMLSlotElement>(
+          'section[aria-labelledby="parked"] slot',
+        ),
+      ].flatMap((slot) => slot.assignedElements().map((row) => row.slot));
+    };
+    expect(parkedIds()).toEqual([id, "wo-2"]);
     Object.assign(el, { heldOrders: [heldRow(c.store.id), heldRow("wo-2")] });
     await flush(el);
-    expect(parkedList(el)!.orders.map((order) => order.id)).toEqual(["wo-2"]);
+    expect(parkedIds()).toEqual(["wo-2"]);
   });
 
   it("retrieves without discarding edits after sign-in when a declined card already stored the unchanged order", async () => {

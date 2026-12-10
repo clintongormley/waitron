@@ -983,19 +983,7 @@ export class TillApp extends LitElement {
       limit.done();
     }
     if (replaced()) return;
-    await this.#counterListRefresh.refreshList(
-      "held",
-      "refresh.held_after_move",
-      TABLE_REQUEST_LIMIT_MS,
-      replaced,
-    );
-    if (replaced()) return;
-    await this.#counterListRefresh.refreshList(
-      "waiting",
-      "refresh.waiting",
-      TABLE_REQUEST_LIMIT_MS,
-      replaced,
-    );
+    await this.#counterListRefresh.refreshAfterTransfer(replaced);
   }
 
   smallScreen: boolean | undefined;
@@ -3959,14 +3947,9 @@ export class TillApp extends LitElement {
     const showsCounterLists = this.formFactor === "till";
     const reads: Promise<void>[] = [];
     if (showsCounterLists && !counterFloorReadsLists) {
-      const lists = [
-        ["held", "refresh.held"],
-        ["waiting", "refresh.waiting"],
-      ] as const;
-      for (const [list, messageKey] of lists)
-        reads.push(this.#counterListRefresh.refreshList(list, messageKey));
+      reads.push(this.#counterListRefresh.refreshInitialOrders());
     } else if (handheld && needsFloor && this.#deviceNavigation()?.counterZoneIds.length) {
-      reads.push(this.#counterListRefresh.refreshWaiting());
+      reads.push(this.#counterListRefresh.refreshOrders());
     }
     if (showsCounterLists || this.activeTabKey === "counter") reads.push(this.#loadStations());
     if (showsCounterLists || this.#affordances().includes("schedule")) {
@@ -11952,15 +11935,6 @@ export class TillApp extends LitElement {
     this.floorAllZones = all;
   };
 
-  readonly #refreshFloorCounterWaiting = (): void => {
-    void this.#counterListRefresh.refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS);
-  };
-
-  readonly #refreshCounterFloorOrders = (): void => {
-    this.#refreshFloorCounterWaiting();
-    void this.#counterListRefresh.refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
-  };
-
   #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
     const document = this.settlementDocument;
     if (document === null) return nothing;
@@ -12028,12 +12002,13 @@ export class TillApp extends LitElement {
         .selectedFilters=${this.selectedFilters}
         .heldOrders=${this.heldOrders}
         .counterWaiting=${this.counterWaiting}
-        .ordersAnswered=${this.#counterListRefresh.ordersAnswered}
-        .ordersUnreachable=${this.#noBoxSpeaks() && !this.#counterListRefresh.ordersRead}
+        .ordersUnreachable=${this.#noBoxSpeaks()}
+        .ordersUnread=${!this.#counterListRefresh.ordersRead}
+        .ordersReadFailed=${this.#counterListRefresh.ordersReadFailed}
         .counterFloor=${this.showCounterFloor}
         .incomingTransfers=${transfers ?? []}
         .live=${this.#live}
-        .refreshFloorOrders=${this.#refreshCounterFloorOrders}
+        .refreshFloorOrders=${this.#counterListRefresh.refreshOrders}
         .tables=${this.tables}
         .zones=${this.zones}
         .invoiceLocale=${this.invoiceLocale}
@@ -12098,9 +12073,9 @@ export class TillApp extends LitElement {
           ? this.deviceZoneSelection?.startingZoneId
           : navigation?.startingZoneId;
       return html`<till-floor-screen
-        .counterReady=${counterReadyZones(counters, this.counterWaiting)}
+        .counterReady=${counterReadyZones(counters, this.counterWaiting, this.heldOrders)}
         .incomingTransfers=${transfers ?? []}
-        .refreshCounterWaiting=${counters.length === 0 ? undefined : this.#refreshFloorCounterWaiting}
+        .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}
         .live=${this.#live}
@@ -12882,7 +12857,8 @@ export class TillApp extends LitElement {
         @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {
-          if (!this.#paymentSent(event.detail.id) && this.#paymentsPaused()) return;
+          const { id, openOnly } = event.detail;
+          if (!openOnly && !this.#paymentSent(id) && this.#paymentsPaused()) return;
           this.#replaceBasket(() => this.#onPayWaitingOrder(event));
         }}
         @move-waiting-order=${(event: Event) => void this.#stationChoices.openMoveWaitingOrder(event)}
@@ -13330,7 +13306,7 @@ export class TillApp extends LitElement {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting)) : undefined}
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting, this.heldOrders)) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

@@ -15,8 +15,9 @@ export function counterFloorView(
     .zones=${screen.zones}
     .waiting=${screen.counterWaiting}
     .incomingTransfers=${screen.incomingTransfers}
-    .ordersAnswered=${screen.ordersAnswered}
     .ordersUnreachable=${screen.ordersUnreachable}
+    .ordersUnread=${screen.ordersUnread}
+    .ordersReadFailed=${screen.ordersReadFailed}
     .canEditKitchenNote=${screen.canEditKitchenNote}
     .canMoveStation=${screen.canMoveStation}
     @counter-new-order=${onNewOrder}

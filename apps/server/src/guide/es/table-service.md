@@ -517,9 +517,7 @@ hoja **Cancelar**, con el nombre del plato en el título. Ofrece las mismas resp
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras
 cancelar, la cesta se actualiza desde la cuenta guardada.
-Si eliges **Descartar** en un pedido aparcado con platos enviados, la caja abre primero ese
-pedido. Cancela sus platos enviados antes de descartarlo. Si conservas el cobro de un plato
-cancelado, cobra la cuenta.
+Si conservas el cobro de un plato cancelado, cobra la cuenta.
 
 ## Pasar un pedido aparcado a una mesa {#move-parked-order}
 
@@ -606,9 +604,10 @@ mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estació
 devuelve nada. Los platos en espera pasan ahora a la estación, cada cuenta cuyos platos por llegar
 tienen comanda de estación pasa a ser un pedido pagado que espera en el mostrador, y la mesa se
 cierra. Abre el primer mostrador activo del departamento de la venta.
-Busca **Mostrador** en el pase y el pedido en **Mostrador**. Elige **Entregado** en el pedido
-marcado **Pagado, sin entregar** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su
-ticket en **Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
+Busca **Mostrador** en el pase. En **Mostrador**, encontrarás el pedido en **En preparación**
+mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entregar**. Elige
+**Entregado** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su ticket en
+**Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
 el pedido en **Estaciones**.
 
 Si mueves manualmente al mostrador una cuenta que ya has presentado, cobra en la zona de la mesa.
@@ -952,7 +951,7 @@ cada uno con el nombre del menú, se mueven con él.
 En el **Mostrador** hay menús tanto **Para tomar aquí** como **Para llevar**. Añade platos desde
 cualquier carpeta. La cesta muestra el precio a la carta de cada plato nuevo y los extras de pago.
 Abre **Cobrar** para comprobar el total una vez agrupados los platos en menús. Para añadir platos
-después, toca el pedido aparcado en **Pedidos abiertos**. Una vez guardado un pedido con un menú
+después, toca el pedido en **Aparcados**. Una vez guardado un pedido con un menú
 ya calculado, su modalidad queda fijada.
 
 ## Dar a una mesa un nombre corto {#short-names}
@@ -1561,10 +1560,12 @@ Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
-Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un mostrador como la zona que **Abre primero**. En
-**Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
-En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
-y acciones. Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.
+Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un
+mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** para un
+pedido pagado o **Cobrar** para abrir uno sin pagar. Toca un pedido **En preparación** para ver sus
+detalles o uno en **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
+Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro
+mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).
 

@@ -179,8 +179,9 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
-  @property({ type: Boolean }) ordersAnswered = false;
   @property({ type: Boolean }) ordersUnreachable = false;
+  @property({ type: Boolean }) ordersUnread = false;
+  @property({ type: Boolean }) ordersReadFailed = false;
   /** The floor, which a held order's Move to table lists. */
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
@@ -353,11 +354,14 @@ export class TillCounterScreen extends LitElement {
       if (this.customItemOpen) this.#closeCustomItem();
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
     }
-    const live = !this.paidPane && !this.#showsQueue();
-    if (live !== this.hasAttribute("data-live-ticket")) {
-      this.toggleAttribute("data-live-ticket", live);
+    const list = this.#showsQueue();
+    const live = !this.paidPane && !list;
+    const listChanged = list !== this.hasAttribute("data-counter-floor");
+    const liveChanged = live !== this.hasAttribute("data-live-ticket");
+    if (listChanged) this.toggleAttribute("data-counter-floor", list);
+    if (liveChanged) this.toggleAttribute("data-live-ticket", live);
+    if (listChanged || liveChanged)
       this.dispatchEvent(new Event("counter-ticket-change", { bubbles: true }));
-    }
   }
 
   get orderPaneInset(): number {
@@ -373,10 +377,6 @@ export class TillCounterScreen extends LitElement {
   }
 
   override updated(): void {
-    this.toggleAttribute(
-      "data-counter-floor",
-      [...this.renderRoot.children].some((node) => node.localName === "till-counter-floor"),
-    );
     this.#placeOrderPanels();
     void this.#dropRemovedWeigher();
   }

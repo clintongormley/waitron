@@ -69,6 +69,7 @@ export interface CounterWaitingOrder {
   status: "placed" | "settled";
   openedAt: string;
   settledAt: string | null;
+  sentAt?: string | null;
   readyAt: string | null;
   zoneId: string | null;
   collectedAt: string | null;
@@ -120,6 +121,8 @@ export interface HeldOrderSummary {
   /** The name staff gave the bill at its table; null for a counter order or an unnamed bill. */
   billName: string | null;
   openedAt: string;
+  sentAt?: string | null;
+  readyAt?: string | null;
   /** The service zone the order is recorded in; null for one with none. */
   zoneId: string | null;
   /** The bill's own dishes ready at a station, and its long wait. */

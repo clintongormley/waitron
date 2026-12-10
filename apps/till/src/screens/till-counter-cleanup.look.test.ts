@@ -83,16 +83,16 @@ const waiting: CounterWaitingOrder = {
   id: "waiting",
   orderNumber: 42,
   label: "Garden terrace guests",
-  status: "placed",
+  status: "settled",
   total: "125.95",
-  counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
+  counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
   openedAt: "2026-10-20T10:00:00Z",
-  settledAt: null,
+  settledAt: "2026-10-20T10:01:00Z",
   readyAt: null,
   zoneId: "zone-counter",
   collectedAt: null,
   canHandOver: true,
-  serviceMode: "ticket_then_pay",
+  serviceMode: null,
   movableDishes: [],
   items: previewItems,
 };
@@ -435,7 +435,7 @@ for (const kind of ["counter", "table"] as const)
             const sent = floor.shadowRoot!.querySelector("till-counter-waiting")!;
             await held.updateComplete;
             await sent.updateComplete;
-            expect(held.shadowRoot!.querySelector(".order.parked")).not.toBeNull();
+            expect(held.shadowRoot!.querySelector(".order")).not.toBeNull();
             await userEvent.click(
               sent.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!,
             );

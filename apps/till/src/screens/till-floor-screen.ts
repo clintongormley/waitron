@@ -402,7 +402,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) openCounterFromCue?: FloorChooserActions["openCounter"];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
-  @property({ attribute: false }) refreshCounterWaiting?: () => void;
+  @property({ attribute: false }) refreshCounterOrders?: () => void;
   #counterWatch?: { stop(): void };
 
   get #showAllZones(): boolean {
@@ -434,12 +434,12 @@ export class TillFloorScreen extends LitElement {
     }
     this.#watchReminders();
     this.#watchFloor();
-    if (changed.has("live") || changed.has("refreshCounterWaiting") || !this.useFloorFooter) {
+    if (changed.has("live") || changed.has("refreshCounterOrders") || !this.useFloorFooter) {
       this.#counterWatch?.stop();
       this.#counterWatch = undefined;
     }
-    if (this.isConnected && this.useFloorFooter && this.refreshCounterWaiting)
-      this.#counterWatch ??= watchCounterOrders(this.live, this.refreshCounterWaiting);
+    if (this.isConnected && this.useFloorFooter && this.refreshCounterOrders)
+      this.#counterWatch ??= watchCounterOrders(this.live, this.refreshCounterOrders);
   }
 
   #watchFloor(): void {

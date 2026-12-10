@@ -1,22 +1,23 @@
 import { orderLabel } from "./order-label.js";
 import { orderPreview, orderPreviewStyles } from "./order-preview.js";
-import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
-import { quantityText } from "./dish-format.js";
-import { formatMoney } from "@waitron/shared";
-import { countText, currentLocale, elapsedAgo, t } from "../i18n/t.js";
-import { counterFloorRowStyles } from "./counter-floor-row-styles.js";
-import { orderNumber, orderNumberStyles } from "./order-number.js";
-import { orderCountStyles, orderCounts } from "./order-counts.js";
-import type { StringKey } from "../i18n/strings.js";
+import { t } from "../i18n/t.js";
+import {
+  counterFloorRow,
+  counterListPayButton,
+  counterListRowStyles,
+} from "./counter-floor-row.js";
+import { orderNumberStyles } from "./order-number.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 
 /** A `pay-waiting-order` event's detail: the order, and the mode its payment is taken in. */
 export interface PayWaitingOrderDetail {
   id: string;
   serviceMode: CounterWaitingOrder["serviceMode"];
+  openOnly?: true;
 }
 
 export function counterHandOverButton(
@@ -51,53 +52,9 @@ export class TillCounterWaiting extends LitElement {
     baseStyles,
     orderPreviewStyles,
     orderNumberStyles,
-    orderCountStyles,
-    css`
-      :host {
-        display: block;
-      }
-
-      .order {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-2) 0;
-        border-bottom: 1px solid var(--wt-color-border);
-      }
-
-      .summary {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        min-width: 0;
-      }
-
-      .controls {
-        display: flex;
-        flex: 0 1 auto;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
-        margin-inline-start: auto;
-      }
-
-      .number,
-      .state {
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .meta {
-        color: var(--wt-color-text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-    `,
-    counterFloorRowStyles,
+    counterListRowStyles,
   ];
 
-  @property({ type: Boolean, reflect: true }) floor = false;
   @property({ type: Boolean, reflect: true }) ready = false;
   @property({ type: Number }) now = 0;
   @property({ attribute: false }) orders: CounterWaitingOrder[] = [];
@@ -118,13 +75,7 @@ export class TillCounterWaiting extends LitElement {
     this.expanded = null;
   }
 
-  #togglePreview(event: Event, id: string): void {
-    if (
-      event
-        .composedPath()
-        .some((target) => target instanceof Element && target.classList.contains("controls"))
-    )
-      return;
+  #togglePreview(id: string): void {
     this.expanded = this.expanded === id ? null : id;
     if (this.expanded !== null) this.#emit("waiting-order-open", { id });
   }
@@ -133,24 +84,18 @@ export class TillCounterWaiting extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  #state(order: CounterWaitingOrder): StringKey {
-    if (order.closedDeferred) return "waiting.deferred_not_handed_over";
-    if (order.status === "settled") return "waiting.paid_not_handed_over";
-    return order.collectedAt === null ? "waiting.sent_not_paid" : "waiting.handed_over_not_paid";
-  }
-
   #row(order: CounterWaitingOrder): TemplateResult {
     const scope = waitingScope(order);
     const label = orderLabel(order);
     const pay = order.status === "placed";
     const expanded = this.expanded === order.id;
-    const readyCount =
-      this.floor && pay && order.counts.ready > 0
-        ? ` · ${countText(order.counts.ready, "order_counts.ready", "order_counts.ready_one")}`
-        : nothing;
-    const readyAgo =
-      order.readyAt === null ? null : elapsedAgo(Date.parse(order.readyAt), this.now);
-    const handOver = counterHandOverButton(scope, this.ready || pay ? "secondary" : "primary", () =>
+    const payOrder = (openOnly?: true) =>
+      this.#emit("pay-waiting-order", {
+        id: order.id,
+        serviceMode: order.serviceMode,
+        ...(openOnly ? { openOnly } : {}),
+      } satisfies PayWaitingOrderDetail);
+    const handOver = counterHandOverButton(scope, this.ready ? "secondary" : "primary", () =>
       this.#emit("hand-over-order", { id: order.id }),
     );
     const actions = html`<div class="controls">
@@ -165,24 +110,9 @@ export class TillCounterWaiting extends LitElement {
             >`
           : nothing
       }
-      ${
-        pay
-          ? html`<wt-button
-              data-waiting-pay
-              variant="primary"
-              aria-label=${`${t("action.pay")} ${scope}`}
-              @click=${() =>
-                this.#emit("pay-waiting-order", {
-                  id: order.id,
-                  serviceMode: order.serviceMode,
-                } satisfies PayWaitingOrderDetail)}
-              >${t("action.pay")}</wt-button
-            >`
-          : nothing
-      }
       ${order.canHandOver && !this.ready ? handOver : nothing}
       ${
-        this.canMoveStation && !pay && order.movableDishes.length > 0
+        this.canMoveStation && order.movableDishes.length > 0
           ? html`<wt-button
               data-waiting-move-station
               variant="secondary"
@@ -193,51 +123,19 @@ export class TillCounterWaiting extends LitElement {
           : nothing
       }
     </div>`;
-    return html`
-      <div
-        class="order"
-        data-waiting-order=${order.id}
-        @click=${(event: Event) => {
-          if (!this.floor) this.#togglePreview(event, order.id);
-        }}
-      >
-        <button
-          type="button"
-          class="summary"
-          aria-expanded=${String(expanded)}
-          aria-controls=${`preview-${order.id}`}
-          @click=${(event: Event) => {
-            if (this.floor) this.#togglePreview(event, order.id);
-          }}
-        >
-          <span class="number"
-            >${orderNumber(order.orderNumber, order.formerNumbers, this.floor)}${this.floor && label ? ` · ${label}` : nothing}${
-              this.ready && readyAgo !== null
-                ? html` <span class="elapsed">${readyAgo}</span>`
-                : nothing
-            }</span
-          >
-          ${!this.floor && label ? html`<span class="label">${label}</span>` : nothing}
-          ${
-            this.ready
-              ? order.items.length === 0
-                ? nothing
-                : html`<span class="state"
-                    >${order.items.map(({ quantity, name }) => `${quantityText(quantity)} ${name}`).join(" · ")}</span
-                  >`
-              : html` <span class="state" data-waiting-state
-                    >${this.floor ? `${countText(order.counts.ordered, "order_counts.items", "order_counts.items_one")} · ` : nothing}${t(this.#state(order))}${readyCount}</span
-                  >
-                  <span class="meta">${formatMoney(order.total, currentLocale())}</span>
-                  ${this.floor ? nothing : orderCounts(order.counts)}`
+    return counterFloorRow(order, this.now, {
+      label,
+      open: pay ? () => payOrder(true) : () => this.#togglePreview(order.id),
+      ...(this.ready
+        ? {
+            action: pay ? counterListPayButton(order.total, scope, () => payOrder()) : handOver,
           }
-        </button>
-        ${this.ready ? html`<div class="controls">${handOver}</div>` : this.floor ? nothing : actions}
-        <div class="order-preview" id=${`preview-${order.id}`} ?hidden=${!expanded}>
-          ${expanded ? html`${orderPreview(order.items)}${this.floor ? actions : nothing}` : nothing}
-        </div>
-      </div>
-    `;
+        : { amount: order.total, unpaid: pay || order.closedDeferred }),
+      ...(pay
+        ? {}
+        : { preview: { expanded, content: html`${orderPreview(order.items)}${actions}` } }),
+      minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
+    });
   }
 
   override render() {

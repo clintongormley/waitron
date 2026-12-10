@@ -1,7 +1,7 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { formatMoney } from "@waitron/shared";
-import { countText, currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillCounterWaiting } from "./counter-waiting.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
@@ -42,15 +42,6 @@ const sent: CounterWaitingOrder = {
   counts: { ordered: 3, unsent: 0, held: 0, waiting: 3, ready: 0 },
 };
 
-const handedOver: CounterWaitingOrder = {
-  ...sent,
-  id: "wo-handed",
-  orderNumber: 13,
-  collectedAt: "2026-10-01T10:05:00.000Z",
-  canHandOver: false,
-  counts: { ordered: 3, unsent: 0, held: 0, waiting: 0, ready: 0 },
-};
-
 afterEach(cleanupWidgets);
 
 const rowOf = (el: TillCounterWaiting, id: string) =>
@@ -58,14 +49,19 @@ const rowOf = (el: TillCounterWaiting, id: string) =>
 const buttons = (row: HTMLElement) =>
   [...row.querySelectorAll<HTMLElement>("wt-button")].map((b) => b.textContent!.trim());
 
+async function openPreview(el: TillCounterWaiting, id: string): Promise<void> {
+  rowOf(el, id).querySelector<HTMLButtonElement>(".summary")!.click();
+  await el.updateComplete;
+}
+
 describe("till-counter-waiting", () => {
   describe("the numbers an order's dishes were sent to the kitchen under", () => {
     const number = (el: TillCounterWaiting) =>
       el.shadowRoot!.querySelector(".summary .number")!.textContent!.replace(/\s+/g, " ").trim();
 
     it.each([
-      ["en-GB", "#41 (was 40)"],
-      ["es-ES", "#41 (antes 40)"],
+      ["en-GB", "No. 41 (was 40)"],
+      ["es-ES", "N.º 41 (antes 40)"],
     ])("follow the order's number (%s)", async (locale, text) => {
       const previousLocale = currentLocale();
       setLocale(locale);
@@ -83,7 +79,7 @@ describe("till-counter-waiting", () => {
       const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
         orders: [{ ...sent, orderNumber: 41 }],
       });
-      expect(number(el)).toBe("#41");
+      expect(number(el)).toBe("No. 41");
     });
   });
 
@@ -102,146 +98,32 @@ describe("till-counter-waiting", () => {
       orders: [paid, sent],
     });
     const row = rowOf(el, "wo-paid");
-    expect(row.textContent).toContain("#11");
+    expect(row.textContent).toContain("No. 11");
     expect(row.textContent).toContain("Ana");
     expect(row.textContent).toContain(formatMoney("18.00", currentLocale()));
   });
 
-  it("shows how many items an order holds and how many wait, after its state and total; a handed-over row whose items are all served shows only the items", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [sent, handedOver],
-    });
-    const counted = (id: string) =>
-      [...rowOf(el, id).querySelectorAll<HTMLElement>(".summary .counts [data-count]")].map(
-        (chip) => [chip.dataset.count, chip.textContent!.trim()],
-      );
-    expect(counted("wo-sent")).toEqual([
-      ["ordered", countText(3, "order_counts.items", "order_counts.items_one")],
-      ["waiting", countText(3, "order_counts.waiting", "order_counts.waiting_one")],
-    ]);
-    expect(counted("wo-handed")).toEqual([
-      ["ordered", countText(3, "order_counts.items", "order_counts.items_one")],
-    ]);
-    const row = rowOf(el, "wo-sent");
-    const meta = row.querySelector(".meta")!;
-    expect(meta.textContent!.trim()).toBe(formatMoney("7.50", currentLocale()));
-    const counts = row.querySelector(".counts")!;
-    expect(
-      row.querySelector("[data-waiting-state]")!.compareDocumentPosition(counts) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(meta.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("wraps each order's counts inside its row at 320px wide", async () => {
-    const busy = {
-      ...sent,
-      invoiceNumber: "A/12",
-      counts: { ordered: 128, unsent: 12, held: 34, waiting: 56, ready: 78 },
-    };
+  it("names Ready actions for each order and sends Handed over and Pay to the app", async () => {
     const { el, host } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [busy, paid],
+      ready: true,
+      orders: [paid, { ...sent, counts: { ...sent.counts, waiting: 0, ready: 3 } }],
     });
-    host.style.width = "320px";
-    await el.updateComplete;
-
-    const edge = host.getBoundingClientRect().right;
-    const counts = rowOf(el, "wo-sent").querySelector<HTMLElement>(".counts")!;
-    const chips = [...counts.querySelectorAll<HTMLElement>("[data-count]")];
-    expect(chips).toHaveLength(5);
-    expect(
-      new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size,
-    ).toBeGreaterThan(1);
-    for (const chip of chips)
-      expect(chip.getBoundingClientRect().right, chip.dataset.count).toBeLessThanOrEqual(edge);
-  });
-
-  it("a paid order not yet handed over says so and offers Hand over only", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [paid],
-    });
-    const row = rowOf(el, "wo-paid");
-    expect(row.querySelector("[data-waiting-state]")!.textContent).toBe(
-      t("waiting.paid_not_handed_over"),
+    const handOver = rowOf(el, paid.id).querySelector<HTMLElement>("[data-waiting-hand-over]")!;
+    const pay = rowOf(el, sent.id).querySelector<HTMLElement>("[data-waiting-pay]")!;
+    expect(handOver.getAttribute("variant")).toBe("secondary");
+    expect(handOver.ariaLabel).toBe(`${t("waiting.hand_over")} #11 Ana`);
+    expect(pay.getAttribute("variant")).toBe("primary");
+    expect(pay.ariaLabel).toBe(
+      `${t("bill_pay.amount_pay").replace("{amount}", formatMoney("7.50", currentLocale()))} #12`,
     );
-    expect(buttons(row)).toEqual([t("waiting.hand_over")]);
-  });
-
-  it("an order closed as a deferred payment and not yet handed over never says paid", async () => {
-    const previousLocale = currentLocale();
-    setLocale("en-GB");
-    try {
-      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [{ ...paid, closedDeferred: true }],
-      });
-      const row = rowOf(el, "wo-paid");
-      expect(row.querySelector("[data-waiting-state]")!.textContent).toBe(
-        "Deferred payment, not handed over",
-      );
-      expect(buttons(row)).toEqual([t("waiting.hand_over")]);
-    } finally {
-      setLocale(previousLocale);
-    }
-  });
-
-  it("a sent, unpaid order says so and offers Pay first, then Hand over", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [sent],
-    });
-    const row = rowOf(el, "wo-sent");
-    expect(row.querySelector("[data-waiting-state]")!.textContent).toBe(t("waiting.sent_not_paid"));
-    expect(buttons(row)).toEqual([t("action.pay"), t("waiting.hand_over")]);
-    expect(row.querySelector("wt-button[data-waiting-pay]")!.getAttribute("variant")).toBe(
-      "primary",
-    );
-    expect(row.querySelector("wt-button[data-waiting-hand-over]")!.getAttribute("variant")).toBe(
-      "secondary",
-    );
-  });
-
-  it("a sent order that cannot be handed over yet offers Pay alone", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [{ ...sent, canHandOver: false }],
-    });
-    expect(buttons(rowOf(el, "wo-sent"))).toEqual([t("action.pay")]);
-  });
-
-  it("an order handed over and not paid says so and offers Pay only", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [handedOver],
-    });
-    const row = rowOf(el, "wo-handed");
-    expect(row.querySelector("[data-waiting-state]")!.textContent).toBe(
-      t("waiting.handed_over_not_paid"),
-    );
-    expect(buttons(row)).toEqual([t("action.pay")]);
-  });
-
-  it("names each button with the order it acts on", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [paid, sent],
-    });
-    expect(rowOf(el, "wo-paid").querySelector("wt-button[data-waiting-hand-over]")!.ariaLabel).toBe(
-      `${t("waiting.hand_over")} #11 Ana`,
-    );
-    expect(rowOf(el, "wo-sent").querySelector("wt-button[data-waiting-pay]")!.ariaLabel).toBe(
-      `${t("action.pay")} #12`,
-    );
-  });
-
-  it("Hand over and Pay ask the app, naming the order and, for Pay, its mode, past the widget's shadow root", async () => {
-    const { el, host } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [sent],
-    });
     const seen: [string, unknown][] = [];
     for (const type of ["hand-over-order", "pay-waiting-order"])
       host.addEventListener(type, (event) => seen.push([type, (event as CustomEvent).detail]));
-    const row = rowOf(el, "wo-sent");
-    row.querySelector<HTMLElement>("wt-button[data-waiting-hand-over]")!.click();
-    row.querySelector<HTMLElement>("wt-button[data-waiting-pay]")!.click();
+    handOver.click();
+    pay.click();
     expect(seen).toEqual([
-      ["hand-over-order", { id: "wo-sent" }],
-      ["pay-waiting-order", { id: "wo-sent", serviceMode: "ticket_then_pay" }],
+      ["hand-over-order", { id: paid.id }],
+      ["pay-waiting-order", { id: sent.id, serviceMode: sent.serviceMode }],
     ]);
   });
 
@@ -258,6 +140,7 @@ describe("till-counter-waiting", () => {
         orders: [movable],
         canMoveStation: true,
       });
+      await openPreview(el, paid.id);
       const row = rowOf(el, "wo-paid");
 
       expect(buttons(row)).toEqual([t("waiting.hand_over"), t("waiting.move_station")]);
@@ -272,6 +155,7 @@ describe("till-counter-waiting", () => {
         canMoveStation: true,
       });
 
+      await openPreview(el, paid.id);
       expect(moveButton(el, "wo-paid")).toBeNull();
     });
 
@@ -289,6 +173,7 @@ describe("till-counter-waiting", () => {
         orders: [movable],
       });
 
+      await openPreview(el, paid.id);
       expect(moveButton(el, "wo-paid")).toBeNull();
       expect(buttons(rowOf(el, "wo-paid"))).toEqual([t("waiting.hand_over")]);
     });
@@ -307,50 +192,34 @@ describe("till-counter-waiting", () => {
         }),
       );
 
+      await openPreview(el, paid.id);
       moveButton(el, "wo-paid")!.click();
 
       expect(seen).toEqual([{ detail: { id: "wo-paid" }, bubbles: true, composed: true }]);
+      expect(rowOf(el, paid.id).querySelector(".summary")?.getAttribute("aria-expanded")).toBe(
+        "true",
+      );
     });
-  });
-
-  it("an invoiced waiting row keeps Pay without the retired Cancel and credit entry", async () => {
-    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [{ ...sent, invoiceNumber: "A/12" }],
-    });
-    const row = rowOf(el, "wo-sent");
-    expect(buttons(row)).toEqual([t("action.pay"), t("waiting.hand_over")]);
-    expect(row.querySelector("[data-waiting-cancel-credit]")).toBeNull();
   });
 });
 
 describe("whole-order kitchen note from Waiting", () => {
-  it.each([paid, sent])(
-    "lets staff edit the note of a $status order before handover",
-    async (order) => {
-      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [order],
-        canEditKitchenNote: true,
-      });
-      const action = rowOf(el, order.id).querySelector<HTMLElement>("[data-waiting-kitchen-note]");
-      expect(action).not.toBeNull();
-      const details: unknown[] = [];
-      el.addEventListener("edit-waiting-kitchen-note", (event) =>
-        details.push((event as CustomEvent).detail),
-      );
-      action!.click();
-      expect(details).toEqual([{ id: order.id }]);
-    },
-  );
-
-  it("offers no note action without ordering access or after handover", async () => {
+  it("adds the note action to a paid order's preview when the device can take orders", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [paid, handedOver],
+      orders: [paid],
     });
-    expect(el.shadowRoot!.querySelector("[data-waiting-kitchen-note]")).toBeNull();
+    await openPreview(el, paid.id);
+    const row = rowOf(el, paid.id);
+    expect(row.querySelector("[data-waiting-kitchen-note]")).toBeNull();
     el.canEditKitchenNote = true;
     await el.updateComplete;
-    expect(rowOf(el, paid.id).querySelector("[data-waiting-kitchen-note]")).not.toBeNull();
-    expect(rowOf(el, handedOver.id).querySelector("[data-waiting-kitchen-note]")).toBeNull();
+    const details: unknown[] = [];
+    el.addEventListener("edit-waiting-kitchen-note", (event) =>
+      details.push((event as CustomEvent).detail),
+    );
+    row.querySelector<HTMLElement>("[data-waiting-kitchen-note]")!.click();
+    expect(details).toEqual([{ id: paid.id }]);
+    expect(row.querySelector(".summary")?.getAttribute("aria-expanded")).toBe("true");
   });
 });
 
@@ -378,7 +247,6 @@ describe("A738 order item previews", () => {
       { ...items[1]!, quantity: "2.000" },
     ];
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      floor: true,
       ready: true,
       orders: [{ ...paid, items: paidItems }],
     });
@@ -389,13 +257,12 @@ describe("A738 order item previews", () => {
       [...row.querySelectorAll(".preview-quantity")].map((cell) => cell.textContent!.trim()),
     ).toEqual(["1 ×", `${fraction} ×`, "2 ×"]);
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
-      "1 Staff soup (Large) · 2 Staff water",
+      "Staff soup (Large), 2 Staff water",
     );
   });
 
   it("shows the ready time beside the order and names the dishes before handover", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      floor: true,
       ready: true,
       now: Date.parse("2026-10-01T10:03:00.000Z"),
       orders: [{ ...paid, items, readyAt: "2026-10-01T10:01:00.000Z" }],
@@ -405,59 +272,46 @@ describe("A738 order item previews", () => {
     const itemsLine = row.querySelector<HTMLElement>(".state")!;
     expect(itemsLine.scrollWidth).toBeLessThanOrEqual(itemsLine.clientWidth);
     expect(row.querySelector(".number")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "No. 11 · Ana 2 min ago",
+      "No. 11 · Ana",
     );
+    expect(row.querySelector(".elapsed")?.textContent?.trim()).toBe("· 2 min");
     expect(row.querySelector(".summary")?.textContent).toContain("2 Staff water");
     expect(buttons(row)).toEqual(["Handed over"]);
   });
 
-  it("shows one line of open order details and reveals Pay from the keyboard", async () => {
+  it("marks deferred payment as unpaid in the Counter's Preparing row", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      floor: true,
+      orders: [{ ...paid, closedDeferred: true }],
+    });
+    const row = rowOf(el, paid.id);
+    expect(row.querySelector(".state")?.textContent?.trim()).toBe(t("counter.floor_not_paid"));
+  });
+
+  it("shows unpaid Preparing details and opens the order from the keyboard", async () => {
+    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       orders: [{ ...sent, items }],
     });
     const row = rowOf(el, sent.id);
-    expect(row.querySelector(".state")?.textContent?.trim()).toBe("3 items · Sent, not paid");
+    expect(row.querySelector(".state")?.textContent?.trim()).toBe(
+      "0.375 Staff soup (Large), 2 Staff water · not paid",
+    );
     expect(row.querySelector("[data-count]")).toBeNull();
     expect(buttons(row)).toEqual([]);
     const summary = row.querySelector<HTMLButtonElement>("button.summary")!;
+    const opened: string[] = [];
+    el.addEventListener("pay-waiting-order", (event) =>
+      opened.push((event as CustomEvent).detail.id),
+    );
     summary.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(summary.getAttribute("aria-expanded")).toBe("true");
-    expect(buttons(row)).toContain("Pay");
+    expect(summary.hasAttribute("aria-expanded")).toBe(false);
+    expect(opened).toEqual([sent.id]);
   });
-
-  it.each([false, true])(
-    "A1891 opening a second order closes the first (floor %s)",
-    async (floor) => {
-      const second = { ...paid, id: "wo-second", orderNumber: 14, items };
-      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        floor,
-        orders: [{ ...sent, items }, second],
-      });
-      const expandedStates = () =>
-        [...el.shadowRoot!.querySelectorAll("button.summary")].map((button) =>
-          button.getAttribute("aria-expanded"),
-        );
-      const summaries = () => el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.summary");
-      await userEvent.click(summaries()[0]!);
-      await el.updateComplete;
-      expect(expandedStates()).toEqual(["true", "false"]);
-      await userEvent.click(summaries()[1]!);
-      await el.updateComplete;
-      expect(expandedStates()).toEqual(["false", "true"]);
-      const previews = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-preview")];
-      expect(previews.map((preview) => preview.hidden)).toEqual([true, false]);
-      await userEvent.click(summaries()[1]!);
-      await el.updateComplete;
-      expect(expandedStates()).toEqual(["false", "false"]);
-    },
-  );
 
   it("A738 toggles an order preview without retrieving it", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [{ ...sent, items }],
+      orders: [{ ...paid, items }],
     });
     const events: unknown[] = [];
     el.addEventListener("retrieve-order", (event) => events.push(event));
@@ -491,8 +345,8 @@ describe("A738 order item previews", () => {
   });
 
   it("A738 follows order identity through reordering and refresh and prunes vanished expansions", async () => {
-    const first = { ...sent, items };
-    const second = { ...sent, id: "other-order", orderNumber: 99, items: [] };
+    const first = { ...paid, items };
+    const second = { ...paid, id: "other-order", orderNumber: 99, items: [] };
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       orders: [first, second],
     });
@@ -523,139 +377,21 @@ describe("A738 order item previews", () => {
     ).toEqual(["false", "false"]);
   });
   it.each([false, true])(
-    "A738 row action pay-waiting-order does not toggle its preview (expanded %s)",
+    "Handed over leaves the paid preview as it found it (expanded %s)",
     async (expanded) => {
       const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [
-          {
-            ...sent,
-            items,
-            invoiceNumber: "A/12",
-            movableDishes: [{ lineId: "dish-1", stationId: "grill" }],
-          },
-        ],
-        canMoveStation: true,
-        canEditKitchenNote: true,
+        ready: true,
+        orders: [{ ...paid, items }],
       });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
-      const calls: unknown[] = [];
-      el.addEventListener("pay-waiting-order", (event) =>
-        calls.push((event as CustomEvent).detail),
-      );
-      await userEvent.click(
-        el.shadowRoot!.querySelector("[data-waiting-pay]")!.shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
-      expect(calls).toEqual([{ id: sent.id, serviceMode: sent.serviceMode }]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
-    },
-  );
-  it.each([false, true])(
-    "A738 row action hand-over-order does not toggle its preview (expanded %s)",
-    async (expanded) => {
-      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [
-          {
-            ...sent,
-            items,
-            invoiceNumber: "A/12",
-            movableDishes: [{ lineId: "dish-1", stationId: "grill" }],
-          },
-        ],
-        canMoveStation: true,
-        canEditKitchenNote: true,
-      });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
+      if (expanded) await openPreview(el, paid.id);
+      const row = rowOf(el, paid.id);
       const calls: unknown[] = [];
       el.addEventListener("hand-over-order", (event) => calls.push((event as CustomEvent).detail));
-      await userEvent.click(
-        el
-          .shadowRoot!.querySelector("[data-waiting-hand-over]")!
-          .shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
-      expect(calls).toEqual([{ id: sent.id }]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
-    },
-  );
-  it.each([false, true])(
-    "A738 row action edit-waiting-kitchen-note does not toggle its preview (expanded %s)",
-    async (expanded) => {
-      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [
-          {
-            ...sent,
-            items,
-            invoiceNumber: "A/12",
-            movableDishes: [{ lineId: "dish-1", stationId: "grill" }],
-          },
-        ],
-        canMoveStation: true,
-        canEditKitchenNote: true,
-      });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
-      const calls: unknown[] = [];
-      el.addEventListener("edit-waiting-kitchen-note", (event) =>
-        calls.push((event as CustomEvent).detail),
-      );
-      await userEvent.click(
-        el
-          .shadowRoot!.querySelector("[data-waiting-kitchen-note]")!
-          .shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
-      expect(calls).toEqual([{ id: sent.id }]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
-    },
-  );
-  it.each([false, true])(
-    "A738 row action move-waiting-order does not toggle its preview (expanded %s)",
-    async (expanded) => {
-      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [
-          {
-            ...paid,
-            items,
-            invoiceNumber: "A/12",
-            movableDishes: [{ lineId: "dish-1", stationId: "grill" }],
-          },
-        ],
-        canMoveStation: true,
-        canEditKitchenNote: true,
-      });
-      const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-      expect(summary).not.toBeNull();
-      if (expanded) {
-        await userEvent.click(summary);
-        await el.updateComplete;
-      }
-      const calls: unknown[] = [];
-      el.addEventListener("move-waiting-order", (event) =>
-        calls.push((event as CustomEvent).detail),
-      );
-      await userEvent.click(
-        el
-          .shadowRoot!.querySelector("[data-waiting-move-station]")!
-          .shadowRoot!.querySelector("button")!,
-      );
-      await el.updateComplete;
+      await userEvent.click(row.querySelector("[data-waiting-hand-over]")!);
       expect(calls).toEqual([{ id: paid.id }]);
-      expect(summary.getAttribute("aria-expanded")).toBe(String(expanded));
+      expect(row.querySelector("button.summary")!.getAttribute("aria-expanded")).toBe(
+        String(expanded),
+      );
     },
   );
 });

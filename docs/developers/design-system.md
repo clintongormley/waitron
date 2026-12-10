@@ -2420,6 +2420,15 @@ against its loaded data and permissions; a URL never establishes authentication.
 history for defaults and invalid destinations, and push history for a new selection. Keep
 passwords, PINs, pairing codes and unsaved form contents out of the URL.
 
+### Counter list rows
+
+Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for sent orders, moved bills
+and parked orders on the Counter. Pass the order's label and open action, its action or amount,
+and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing.
+The row keeps the number, time and amount visible when it shortens the name or dish list.
+A tap on the row opens the order. The action and move menu handle their own taps.
+Pass an expanded preview for a paid order or one closed with payment deferred.
+
 ### The order's sent rows (till)
 
 On the till's opened held or served group, More's tap area is 44 px wide and 24 px tall (WCAG

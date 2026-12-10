@@ -1,0 +1,189 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { formatDayLength, formatMoney } from "@waitron/shared";
+import { currentLocale, t } from "../i18n/t.js";
+import type { OrderPreviewItem } from "../api/orders-api.js";
+import { quantityText } from "./dish-format.js";
+import { orderNumber } from "./order-number.js";
+
+type RowOrder = {
+  id: string;
+  orderNumber: number;
+  formerNumbers?: number[];
+  items: OrderPreviewItem[];
+};
+
+interface CounterFloorRowOptions {
+  label: string | null;
+  open: () => void;
+  amount?: string;
+  amountDue?: string;
+  action?: TemplateResult;
+  menu?: TemplateResult;
+  preview?: { expanded: boolean; content: TemplateResult };
+  minutesSince?: string | null;
+  unpaid?: boolean;
+}
+
+export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
+  const { label, open, amount, amountDue, action, menu, preview, minutesSince, unpaid } = options;
+  const dishes = order.items
+    .map(({ quantity, name }) => {
+      const count = quantityText(quantity);
+      return count === "1" ? name : `${count} ${name}`;
+    })
+    .join(", ");
+  const minutes =
+    minutesSince == null
+      ? null
+      : formatDayLength(Math.max(0, Math.floor((now - Date.parse(minutesSince)) / 60_000)));
+  const meta = [unpaid ? t("counter.floor_not_paid") : null, minutes].filter(Boolean).join(" · ");
+  const previewId = `preview-${order.id}`;
+  return html`<div
+    class="order counter-list-row"
+    data-waiting-order=${order.id}
+    @click=${(event: MouseEvent) => {
+      if (
+        event.target === event.currentTarget ||
+        (event.target instanceof Element &&
+          event.target.closest(".meta")?.parentElement === event.currentTarget)
+      )
+        open();
+    }}
+  >
+    <button
+      type="button"
+      class="summary"
+      aria-expanded=${preview === undefined ? nothing : String(preview.expanded)}
+      aria-controls=${preview === undefined ? nothing : previewId}
+      aria-describedby=${amount === undefined ? nothing : `amount-${order.id}`}
+      @click=${open}
+    >
+      <span class="number"
+        >${orderNumber(order.orderNumber, order.formerNumbers, true)}${
+          label ? html`<span class="order-name"> · ${label}</span>` : nothing
+        }</span
+      >
+      <span class="state">
+        <span class="dishes">${dishes}</span>${
+          meta ? html`<span class="elapsed">${dishes ? " · " : ""}${meta}</span>` : nothing
+        }
+      </span>
+    </button>
+    ${menu ?? nothing}
+    ${
+      action ??
+      (amount === undefined
+        ? nothing
+        : html`<span class="meta" id=${`amount-${order.id}`}>
+            ${formatMoney(amount, currentLocale())}${
+              amountDue === undefined
+                ? nothing
+                : html`<span class="amount-due">
+                    ${t("table.bill_to_pay").replace("{amount}", formatMoney(amountDue, currentLocale()))}
+                  </span>`
+            }
+          </span>`)
+    }
+    ${
+      preview === undefined
+        ? nothing
+        : html`<div class="order-preview" id=${previewId} ?hidden=${!preview.expanded}>
+            ${preview.expanded ? preview.content : nothing}
+          </div>`
+    }
+  </div>`;
+}
+
+export function counterListPayButton(amount: string, scope: string, activate: () => void) {
+  const label = t("bill_pay.amount_pay").replace("{amount}", formatMoney(amount, currentLocale()));
+  return html`<wt-button
+    variant="primary"
+    data-waiting-pay
+    aria-label=${`${label} ${scope}`}
+    @click=${activate}
+    >${label}</wt-button
+  >`;
+}
+
+export const counterListRowStyles = css`
+  :host {
+    display: block;
+  }
+  .counter-list-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    row-gap: var(--wt-space-3);
+    border-block-end: 1px solid var(--wt-color-border);
+    column-gap: var(--wt-space-2);
+    padding-block: 0;
+    padding-inline: 0 var(--wt-space-3);
+    cursor: pointer;
+    background: var(--wt-color-surface);
+  }
+  .counter-list-row .summary {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: var(--wt-space-1);
+    min-width: 0;
+    padding: var(--wt-space-2) 0 var(--wt-space-2) var(--wt-space-4);
+    min-block-size: calc(
+      var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1) - var(--wt-field-line-width)
+    );
+  }
+  .counter-list-row .number {
+    font-weight: var(--wt-font-weight-bold);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
+  .counter-list-row .number,
+  .counter-list-row .state {
+    display: flex;
+    min-inline-size: 0;
+    white-space: pre;
+  }
+  .counter-list-row .was,
+  .counter-list-row .order-name,
+  .counter-list-row .dishes {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .counter-list-row .state,
+  .counter-list-row .elapsed {
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
+  }
+  .counter-list-row .meta {
+    font-variant-numeric: tabular-nums;
+    color: var(--wt-color-text);
+    white-space: nowrap;
+    text-align: end;
+  }
+  .counter-list-row .amount-due {
+    display: block;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .counter-list-row:has(> .summary[aria-expanded="true"]) {
+    background: var(--wt-color-surface-lifted);
+  }
+  .counter-list-row .order-preview {
+    cursor: auto;
+  }
+  .counter-list-row .order-preview > ul {
+    padding-inline: var(--wt-space-4);
+    list-style-position: inside;
+  }
+  .counter-list-row .order-preview .controls {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+    margin-inline-start: auto;
+    padding: var(--wt-space-2) var(--wt-space-4);
+  }
+`;

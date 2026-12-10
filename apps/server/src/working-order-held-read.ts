@@ -41,7 +41,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { type DiningChoice, readOrderDinings } from "./order-dining.js";
 import { readOrderKitchenNotes } from "./order-kitchen-note.js";
 import { type OrderPreviewItem, readOrderPreviewItems } from "./order-preview.js";
-import { type OrderStateCounts, readOrderStateCounts } from "./order-state-counts.js";
+import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.js";
 import {
   type PartyBill,
   type BillInvoiceDelivery,
@@ -71,7 +71,7 @@ export interface HeldOrderSummary {
   outstanding: string;
   /** A payment is pending or received on the bill, one given back in full included. */
   hasPayments: boolean;
-  /** The bill's own dishes ready at a station, and its long wait; the counter's list draws only the long wait. */
+  /** The bill's own dishes ready at a station, and its long wait. */
   signals: KitchenSignal[];
   /** {@link readFormerNumbers}; absent when there are none. */
   formerNumbers?: number[];
@@ -82,6 +82,8 @@ export interface HeldOrderSummary {
   /** The name staff gave the bill at its table; null for a counter order or an unnamed bill. */
   billName: string | null;
   openedAt: string;
+  sentAt: string | null;
+  readyAt: string | null;
   /** The service zone the order is recorded in; null for one with none. */
   zoneId: string | null;
 }
@@ -235,7 +237,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
     const signals = await readBillSignals(tx, ids, Date.now());
     const former = await readFormerNumbers(tx, ids);
     const items = await readOrderPreviewItems(tx, ids);
-    const counts = await readOrderStateCounts(tx, ids);
+    const progress = await readOrderProgress(tx, ids);
     const zones = await VENUE_SERVICE.findOrderZones(tx, ids);
     const identities = await VENUE_SERVICE.readBillIdentities(
       tx,
@@ -245,6 +247,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
       const total = rawCentsToDecimal(row.total);
       const identity = identities.get(row.id);
       const place = places.get(row.id)!;
+      const { counts, sentAt, readyAt } = progress.get(row.id)!;
       return {
         id: row.id,
         orderNumber: row.orderNumber,
@@ -252,8 +255,10 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         partyId: row.partyId,
         billNumber: identity?.number ?? null,
         billName: identity?.name ?? null,
-        counts: counts.get(row.id)!,
+        counts,
         openedAt: row.openedAt,
+        sentAt,
+        readyAt,
         zoneId: zones.get(row.id) ?? null,
         ...optional(
           "tableLabel",

@@ -14,6 +14,7 @@ import {
 import { parentJoin, parentProducts, menuItems, unitOwnerJoin, units } from "@waitron/menu";
 import { initiatedAt } from "./kitchen-phase.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
+import { earliestTime, latestTime } from "./time-order.js";
 
 export interface OrderStateCounts {
   ordered: number;
@@ -101,7 +102,26 @@ export async function readOrderStateCounts(
   tx: Transaction,
   orderIds: readonly string[],
 ): Promise<Map<string, OrderStateCounts>> {
-  const result = new Map(orderIds.map((id) => [id, { ...ZERO }]));
+  const progress = await readOrderProgress(tx, orderIds);
+  return new Map([...progress].map(([id, { counts }]) => [id, counts]));
+}
+
+interface OrderProgress {
+  counts: OrderStateCounts;
+  sentAt: string | null;
+  readyAt: string | null;
+}
+
+export async function readOrderProgress(
+  tx: Transaction,
+  orderIds: readonly string[],
+): Promise<Map<string, OrderProgress>> {
+  const result = new Map<string, OrderProgress & { preparingSince: string | null }>(
+    orderIds.map((id) => [
+      id,
+      { counts: { ...ZERO }, sentAt: null, readyAt: null, preparingSince: null },
+    ]),
+  );
   if (orderIds.length === 0) return result;
   const lines = await tx
     .select({
@@ -121,6 +141,7 @@ export async function readOrderStateCounts(
       requestedAt: ticketItems.requestedAt,
       firedAt: ticketItems.firedAt,
       ticketState: ticketItems.state,
+      readyAt: ticketItems.readyAt,
     })
     .from(workingOrderLines)
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
@@ -130,6 +151,16 @@ export async function readOrderStateCounts(
     .where(and(inArray(workingOrderLines.workingOrderId, [...orderIds]), notSetMenuLine()));
   const extras = new Map<string, KitchenPart[]>();
   for (const line of lines) {
+    const progress = result.get(line.orderId)!;
+    const sentAt = line.sentAt ?? initiatedAt(line);
+    if (sentAt !== null)
+      progress.sentAt = earliestTime(
+        progress.sentAt === null ? [sentAt] : [progress.sentAt, sentAt],
+      )!;
+    if (line.ticketState === "ready" && line.readyAt !== null)
+      progress.readyAt = latestTime(
+        progress.readyAt === null ? [line.readyAt] : [progress.readyAt, line.readyAt],
+      )!;
     if (line.parentLineId === null) continue;
     extras.set(line.parentLineId, [...(extras.get(line.parentLineId) ?? []), kitchenPart(line)]);
   }
@@ -145,10 +176,21 @@ export async function readOrderStateCounts(
       sentAt: line.sentAt,
       groupState: line.groupState,
     };
-    add(
-      result.get(line.orderId)!,
-      dishCounts(dish, extras.get(line.id) ?? [], line.collectedAt !== null),
-    );
+    const parts = extras.get(line.id) ?? [];
+    const counts = dishCounts(dish, parts, line.collectedAt !== null);
+    const progress = result.get(line.orderId)!;
+    add(progress.counts, counts);
+    if (counts.held + counts.waiting === 0) continue;
+    const times = [dish, ...parts].flatMap(({ ticket }) => {
+      if (ticket === null || ticket.state === "ready") return [];
+      const at = initiatedAt(ticket);
+      return at === null ? [] : [at];
+    });
+    const sentAt = earliestTime(times) ?? line.sentAt;
+    if (sentAt !== null)
+      progress.preparingSince = earliestTime(
+        progress.preparingSince === null ? [sentAt] : [progress.preparingSince, sentAt],
+      )!;
   }
   const drafted = await tx
     .select({
@@ -180,8 +222,11 @@ export async function readOrderStateCounts(
       sentAt: null,
       groupState: null,
     };
-    add(result.get(line.billId!)!, dishCounts(dish, [], false));
+    add(result.get(line.billId!)!.counts, dishCounts(dish, [], false));
   }
+  // Completed dishes must not age a newer preparation still in progress.
+  for (const progress of result.values())
+    progress.sentAt = progress.preparingSince ?? progress.sentAt;
   return result;
 }
 
