@@ -1198,7 +1198,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This box is handing over or has handed over the venue, so it refused this action. The till follows the main box once that box is taking sales.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. La caja seguirá al servidor principal cuando ese servidor acepte ventas.",
     "ca-ES":
-      "El servidor ha rebutjat l’acció perquè està traspassant el local o ja l’ha traspassat.",
+      "Aquest servidor està traspassant el servei del local o ja l’ha traspassat. Per això ha rebutjat l’acció. La caixa seguirà el servidor principal quan aquest accepti vendes.",
+    "ca-ES-valencia":
+      "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció. La caixa seguirà el servidor principal quan este accepte vendes.",
   },
   "server.waiting_sales": {
     en: en["server.waiting_sales"],

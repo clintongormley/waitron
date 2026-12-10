@@ -17,10 +17,6 @@ If you see **Can't reach the box**, check that this device is on the venue's WiF
 box is switched on. If it is, you may need to
 [install its certificate again](table-service.md#certificate-trust).
 
-If you reopen the till while it is disconnected, its connection page uses the last available
-language the till showed on this browser. If the page can’t use that choice, it reads your
-browser’s language preferences.
-
 Keep the till open while it checks again, or press **Try again**. In **Check your times**, press
 **Retry read** if the read failed.
 

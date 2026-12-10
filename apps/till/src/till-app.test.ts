@@ -1575,6 +1575,27 @@ describe("till-app", () => {
     expect(currentApi.login).not.toHaveBeenCalled();
   });
 
+  it("keeps the previous reconnect language when startup cannot read its locale", async () => {
+    const cache = await caches.open("waitron-till-locale");
+    const key = "/pos/offline-locale";
+    await cache.put(key, new Response("es-ES"));
+    setLocale("en-GB");
+    try {
+      const failure = new Error("server down");
+      const { el } = await mountApp({
+        getTill: vi.fn().mockRejectedValue(failure),
+        getLocales: vi.fn().mockRejectedValue(failure),
+      });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
+        t("boot.error"),
+      );
+      expect(await (await cache.match(key))?.text()).toBe("es-ES");
+    } finally {
+      await cache.delete(key);
+    }
+  });
+
   it("boots: getTill sets the active locale", async () => {
     // getTill returns a locale that differs from the es-ES baseline (beforeEach), so the change is observable.
     const { el } = await mountApp({

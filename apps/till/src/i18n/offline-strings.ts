@@ -23,8 +23,8 @@ export const offlineCatalan: OfflineWords = {
   "offline.title": "Aquest dispositiu no s’ha pogut connectar al servidor.",
   "offline.network": "Aquest dispositiu es connecta al servidor a través de la xarxa del local.",
   "offline.already_connected":
-    "Si aquest dispositiu ja està connectat, pot ser que el servidor estigui apagat o que calgui tornar a instal·lar-ne el certificat.",
-  "offline.opens_itself": "El Punt de venda s’obre sol quan el servidor respon.",
+    "Si aquest dispositiu ja està connectat, pot ser que el servidor estigui apagat o que calgui tornar a instal·lar\u2011ne el certificat.",
+  "offline.opens_itself": "Punt de venda s’obre sol quan el servidor respon.",
   "trust.open_setup": "Mostra’m com fer-ho",
 };
 
@@ -32,7 +32,8 @@ export const offlineValencian: Partial<OfflineWords> = {
   "offline.title": "Este dispositiu no s’ha pogut connectar al servidor.",
   "offline.network": "Este dispositiu es connecta al servidor a través de la xarxa del local.",
   "offline.already_connected":
-    "Si este dispositiu ja està connectat, pot ser que el servidor estiga apagat o que calga tornar a instal·lar-ne el certificat.",
+    "Si este dispositiu ja està connectat, pot ser que el servidor estiga apagat o que calga tornar a instal·lar\u2011ne el certificat.",
+  "offline.opens_itself": "Punt de venda s’obri sol quan el servidor respon.",
 };
 
 export const offlinePagesWords = {

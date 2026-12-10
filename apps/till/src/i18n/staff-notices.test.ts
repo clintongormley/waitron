@@ -350,3 +350,11 @@ it.each([
     "Avisa un responsable",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])("names invoices in the numbering wait in %s", (locale) => {
+  setLocale(locale);
+  expect(
+    staffNoticeText({ code: "clock.unconfirmed", params: { agreed: 1, cause: "identity_change" } })
+      .main,
+  ).toContain("numeració de factures");
+});
