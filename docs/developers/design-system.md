@@ -478,7 +478,7 @@ for the one whose shapes should remain while the other read shows the waiting no
 assembles separate panels, their controllers can opt into `reflectWaiting`. The controller marks the
 host with `data-first-read-waiting` while its notice is ready. Set
 `--dashboard-first-read-notice-display: none` on later waiting panels to keep their shapes while the
-first one announces. When it answers, the next waiting panel announces in its own place.
+first one shows its notice. When it answers, the next waiting panel shows its notice in its own place.
 Put `periodTitlePlaceholder` in the `periodStepper` title element when its title is unavailable and
 the list’s `FirstListRead.view` leaves `quiet`. For `workforce-hours-view`, set
 `showPeriodPlaceholder` at the same stage.

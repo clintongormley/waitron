@@ -66,7 +66,7 @@ it("shows one waiting notice as individual Venue panels answer", async () => {
   });
   const pending = new Promise<Response>(() => {});
   const api = new DashboardApi("", (path) =>
-    path === "/management-api/venue-details" ? details : pending,
+    path === "/management-api/venue-details" ? details.then((answer) => answer.clone()) : pending,
   );
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
@@ -86,6 +86,7 @@ it("shows one waiting notice as individual Venue panels answer", async () => {
     finishDetails(Response.json(venueDetailsFixture()));
     await vi.advanceTimersByTimeAsync(0);
     expect(notices().map((panel) => panel.localName)).toEqual(["dashboard-venue-defaults-panel"]);
+    expect(panels[0]!.shadowRoot?.querySelector("[data-test=saved-name]")).not.toBeNull();
   } finally {
     vi.useRealTimers();
   }
