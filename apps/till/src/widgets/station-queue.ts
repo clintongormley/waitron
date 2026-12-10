@@ -581,8 +581,6 @@ export class TillStationQueue extends LitElement {
     });
   }
 
-  /** Collect is offered on settled orders only; a sent, unpaid counter order is handed over from the
-   * counter's waiting list instead. */
   #collectAction(group: StationQueueGroup, tag: string): TemplateResult | typeof nothing {
     if (this.advanceOnly) return nothing;
     if (group.status !== "settled") return nothing;

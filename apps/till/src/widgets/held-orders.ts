@@ -127,13 +127,18 @@ export class TillHeldOrders extends LitElement {
     const scope = this.#scope(order);
     const label = orderLabel(order);
     const parked = order.sentAt == null;
-    const open = () => this.#emit("retrieve-order", { id: order.id });
+    const open = (pay?: true) =>
+      this.#emit("retrieve-order", {
+        id: order.id,
+        ...(this.ready ? { ready: true } : {}),
+        ...(pay ? { pay } : {}),
+      });
     return counterFloorRow(order, this.now, {
       label,
-      open,
+      open: () => open(),
       menu: this.#rowActions(order, scope, parked),
       ...(this.ready
-        ? { action: counterListPayButton(amountToPay(order.outstanding), scope, open) }
+        ? { action: counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)) }
         : {
             amount: order.total,
             ...(paidInPart(order) ? { amountDue: amountToPay(order.outstanding) } : {}),

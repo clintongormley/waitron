@@ -3,9 +3,10 @@ import type { TillApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CounterError } from "./counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
+import { readyToHandOver } from "./counter-ready.js";
 
 interface HandOverActions {
-  api(): Pick<TillApi, "markCollected">;
+  api(): Pick<TillApi, "listCounterWaiting" | "markCollected">;
   session(): number;
   resend(
     send: (signal: AbortSignal) => Promise<void>,
@@ -20,8 +21,46 @@ export type HandOverRefusal = { code: string } | "waiting.hand_over_error";
 
 export class CounterHandOver {
   readonly #handingOver = new Set<string>();
+  #readyPayment?: { id: string; session: number };
 
   constructor(private readonly actions: HandOverActions) {}
+
+  opened(id: string, ready: boolean): void {
+    this.#readyPayment = ready ? { id, session: this.actions.session() } : undefined;
+  }
+
+  loaded(id: string): void {
+    if (this.#readyPayment?.id !== id) this.clear();
+  }
+
+  clear(): void {
+    this.#readyPayment = undefined;
+  }
+
+  async afterPayment(id: string): Promise<void> {
+    const visit = this.#readyPayment;
+    if (visit?.id !== id || visit.session !== this.actions.session()) return;
+    this.clear();
+
+    const api = this.actions.api();
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      // Another list refresh can overtake this one. Decide from this read's own result.
+      const waiting = await api.listCounterWaiting({ signal: limit.signal });
+      if (
+        limit.signal.aborted ||
+        api !== this.actions.api() ||
+        visit.session !== this.actions.session()
+      )
+        return;
+      const order = waiting.find((row) => row.id === id);
+      if (order?.status === "settled" && readyToHandOver(order)) await this.order(id, true);
+    } catch {
+      // Paid remains available when the box cannot confirm the order is ready.
+    } finally {
+      limit.done();
+    }
+  }
 
   async order(id: string, fromPaid = false): Promise<true | HandOverRefusal | undefined> {
     if (this.#handingOver.has(id)) return;

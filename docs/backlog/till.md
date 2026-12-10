@@ -790,13 +790,14 @@ match the handheld design". Six boards approved the same evening; every decision
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
 - The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
-  Counter alerts (§3), the one check and allergies (§5), pay-and-hand-over in one (§6), the zone list
-  and All zones (§7), and the joined receipt (§8).
+  Counter alerts (§3), the one check and allergies (§5), the zone list and All zones (§7), and the
+  joined receipt (§8). The zone-list work also puts printed table bills moved to a counter in that
+  counter's Ready list for payment and hand-over (§6).
 - After A1984's shared column exists, use it for the Counter's order screen (§4) with the Counter's
   own footer and ⋮ rows (owner's choice, spec §2).
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
-  does not change. Removed behaviour: added rounds on a paid order, handing over an unpaid order.
+  does not change. Remove added rounds on a paid order.
 
 ## Decisions and deliberate limits
 

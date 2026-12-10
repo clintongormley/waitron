@@ -1564,9 +1564,11 @@ Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
 Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un
-mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** para un
-pedido pagado o **Cobrar** para abrir uno sin pagar. Toca un pedido **En preparación** para ver sus
-detalles o uno en **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
+mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
+el cliente recoja un pedido pagado. Si queda por pagar, toca **Cobrar**. Al cobrar el importe total,
+el pedido se marca como entregado. Para cobrar antes de que esté listo, abre el pedido en
+**En preparación** y toca **Cobrar**. Toca un pedido en **Aparcados** para retomarlo. Toca
+**Nuevo pedido** abajo para empezar una cesta.
 Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira

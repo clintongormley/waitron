@@ -27,6 +27,7 @@ import {
   inTx,
   provisionBillVenue,
   fiscalRecordCount,
+  seedHandOverBeforePayment,
   send,
   tabWith,
 } from "./testing/bill-venue.js";
@@ -42,7 +43,6 @@ import { openTillSession } from "./testing/session-device.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import "./errors.js";
 
-// Counter service (spec §5): a counter order may be handed over before or after it is paid.
 let venue: BillVenue;
 /** The operator's open session on `venue.cfg`'s device, which a bill payment is taken under. */
 let operator: { personId: string; sessionId: string };
@@ -215,24 +215,26 @@ describe("handing over a counter order sent without payment", () => {
   });
 
   it.each(["ticket_then_pay", "issued"] as const)(
-    "hands over a placed, fired %s order: only collected_at changes and it stays placed",
+    "refuses to hand over a placed, fired %s order",
     async (mode) => {
       const id = await placed(mode, "Tarta");
       const before = await orderRow(id);
       expect(before.status).toBe("placed");
       expect(before.collectedAt).toBeNull();
 
-      await markCollected({ db: venue.db }, venue.cfg, id);
+      const refused = await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`);
 
-      const after = await orderRow(id);
-      expect(after.collectedAt).not.toBeNull();
-      expect(after).toEqual({ ...before, collectedAt: after.collectedAt });
-      expect(after.status).toBe("placed");
+      expect(refused).toEqual({
+        status: 409,
+        json: { code: "working_order.not_settled", params: { workingOrderId: id } },
+      });
+      expect(await orderRow(id)).toEqual(before);
     },
   );
 
-  it("refuses a second handover of a placed order (working_order.already_collected)", async () => {
+  it("refuses a second handover of a settled order (working_order.already_collected)", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
+    await collectCash(id);
     await markCollected({ db: venue.db }, venue.cfg, id);
     const first = (await orderRow(id)).collectedAt;
 
@@ -252,13 +254,13 @@ describe("handing over a counter order sent without payment", () => {
     expect((await orderRow(id)).collectedAt).toBeNull();
   });
 
-  it("refuses a placed order with no kitchen ticket (ticket.not_fired)", async () => {
+  it("refuses a placed order with no kitchen ticket (working_order.not_settled)", async () => {
     const id = await placed("ticket_then_pay", "Small beer");
     expect(ticketItemCount(id)).toBe(0);
     const before = await orderRow(id);
 
     await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
-      code: "ticket.not_fired",
+      code: "working_order.not_settled",
       params: { workingOrderId: id },
     });
     expect(await orderRow(id)).toEqual(before);
@@ -298,9 +300,11 @@ describe("handing over a counter order sent without payment", () => {
     expect((await orderRow(id)).collectedAt).toBeNull();
   });
 
-  it("files nothing when it hands over a placed order", async () => {
+  it("files nothing when it refuses handover of a placed order", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
-    await markCollected({ db: venue.db }, venue.cfg, id);
+    await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
+      code: "working_order.not_settled",
+    });
     expect(saleCount(id)).toBe(0);
     expect(fiscalRecordCount(venue, id)).toBe(0);
   });
@@ -425,8 +429,7 @@ describe("paying a counter order that was handed over before payment", () => {
       const tickets = ticketItemCount(id);
       expect(tickets).toBeGreaterThan(0);
       const salesBefore = saleCount(id);
-      await markCollected({ db: venue.db }, venue.cfg, id);
-      const handedOverAt = (await orderRow(id)).collectedAt;
+      const handedOverAt = await seedHandOverBeforePayment(venue, id);
       await tick();
 
       await pay(id);
@@ -444,8 +447,7 @@ describe("paying a counter order that was handed over before payment", () => {
 
   it("an already-issued order that owes nothing once corrected keeps its handover time", async () => {
     const id = await placed("issued", "Tarta");
-    await markCollected({ db: venue.db }, venue.cfg, id);
-    const handedOverAt = (await orderRow(id)).collectedAt;
+    const handedOverAt = await seedHandOverBeforePayment(venue, id);
     await creditWholeInvoice(id);
     await tick();
 
@@ -652,7 +654,7 @@ describe("paying a counter order never sent, in a mode that sends before payment
   });
 });
 
-describe("payment and handover in either order end with the same facts", () => {
+describe("paid-first and paid-afterwards orders end with the same facts", () => {
   async function facts(id: string) {
     const row = await orderRow(id);
     return {
@@ -664,7 +666,7 @@ describe("payment and handover in either order end with the same facts", () => {
     };
   }
 
-  it("pay then hand over (prepay), and hand over then pay (ticket_then_pay)", async () => {
+  it("handing over after payment records no extra sales, fiscal records or tickets", async () => {
     const paidFirst = randomUUID();
     await payFreshCounterInCash(
       { ...deps(), admission: testTradingAdmission() },
@@ -677,9 +679,9 @@ describe("payment and handover in either order end with the same facts", () => {
     expect((await orderRow(paidFirst)).collectedAt).toBeNull();
     await markCollected({ db: venue.db }, venue.cfg, paidFirst);
 
-    const handedOverFirst = await placed("ticket_then_pay", "Tarta");
-    await markCollected({ db: venue.db }, venue.cfg, handedOverFirst);
-    await collectCash(handedOverFirst);
+    const paidAfterwards = await placed("ticket_then_pay", "Tarta");
+    await collectCash(paidAfterwards);
+    await markCollected({ db: venue.db }, venue.cfg, paidAfterwards);
 
     const expected = {
       status: "settled",
@@ -689,7 +691,7 @@ describe("payment and handover in either order end with the same facts", () => {
       tickets: 1,
     };
     expect(await facts(paidFirst)).toEqual(expected);
-    expect(await facts(handedOverFirst)).toEqual(expected);
+    expect(await facts(paidAfterwards)).toEqual(expected);
   });
 });
 
@@ -699,6 +701,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
 
   it("answers a resent handover with the first result, not already_collected", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
+    await collectCash(id);
     const submissionId = randomUUID();
 
     const first = await handOverRoute(id, { submissionId });
@@ -713,6 +716,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
 
   it("refuses a new handover request on an order already handed over", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
+    await collectCash(id);
     expect((await handOverRoute(id, { submissionId: randomUUID() })).status).toBe(200);
 
     const again = await handOverRoute(id, { submissionId: randomUUID() });
@@ -765,6 +769,8 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
   it("treats the same id on another order as that order's own request", async () => {
     const first = await placed("ticket_then_pay", "Tarta");
     const second = await placed("ticket_then_pay", "Tarta");
+    await collectCash(first);
+    await collectCash(second);
     const submissionId = randomUUID();
     expect((await handOverRoute(first, { submissionId })).status).toBe(200);
     expect((await handOverRoute(second, { submissionId })).status).toBe(200);
@@ -788,12 +794,14 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
 
   it("reads a body that is not an object as one with no submission id", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
+    await collectCash(id);
     expect((await handOverRoute(id, 7)).status).toBe(200);
     expect((await orderRow(id)).collectedAt).not.toBeNull();
   });
 
   it("without a submission id, behaves as before: a second request is already_collected", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
+    await collectCash(id);
     expect((await handOverRoute(id, {})).status).toBe(200);
     expect((await handOverRoute(id)).status).toBe(409);
   });
@@ -878,7 +886,7 @@ describe("GET /api/orders/counter-waiting", () => {
       venue.operatorId,
     );
     const handedOver = await placed("issued", "Tarta");
-    await markCollected({ db: venue.db }, venue.cfg, handedOver);
+    const collectedAt = await seedHandOverBeforePayment(venue, handedOver);
     const sentPrepay = await placed("prepay", "Tarta");
     const sentNothingToCook = await placed("ticket_then_pay", "Small beer");
     const paid = await paidPrepay();
@@ -903,13 +911,13 @@ describe("GET /api/orders/counter-waiting", () => {
       settledAt: null,
       collectedAt: null,
       total: "18.00",
-      canHandOver: true,
+      canHandOver: false,
       serviceMode: "ticket_then_pay",
       movableDishes: [],
     });
     expect(row(handedOver)).toMatchObject({
       status: "placed",
-      collectedAt: (await orderRow(handedOver)).collectedAt,
+      collectedAt,
       canHandOver: false,
       serviceMode: "ticket_then_pay",
     });
@@ -1105,9 +1113,9 @@ describe("GET /api/orders/counter-waiting", () => {
     }
   });
 
-  it("drops a placed order once it is handed over and paid", async () => {
+  it("drops a legacy handed-over order once it is paid", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
-    await markCollected({ db: venue.db }, venue.cfg, id);
+    await seedHandOverBeforePayment(venue, id);
     expect((await waiting()).map((r) => r.id)).toContain(id);
     await collectCash(id);
     expect((await waiting()).map((r) => r.id)).not.toContain(id);
@@ -1131,7 +1139,9 @@ describe("GET /api/orders/counter-waiting", () => {
     const single = vi.spyOn(VENUE_SERVICE, "findOrderContext");
     try {
       const rows = await waiting();
-      expect(rows.filter((r) => r.status === "placed" && r.canHandOver).length).toBeGreaterThan(1);
+      expect(
+        rows.filter((r) => r.status === "placed" && r.serviceMode === "ticket_then_pay").length,
+      ).toBeGreaterThan(1);
       expect(batch).toHaveBeenCalledTimes(1);
       expect(single).not.toHaveBeenCalled();
     } finally {
@@ -1224,7 +1234,7 @@ describe("GET /api/working-orders/:id/placed", () => {
 
   it("answers one that was handed over before it was paid", async () => {
     const id = await placed("issued", "Tarta");
-    await markCollected({ db: venue.db }, venue.cfg, id);
+    await seedHandOverBeforePayment(venue, id);
     expect((await read(id)).status).toBe(200);
   });
 

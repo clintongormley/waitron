@@ -54,7 +54,6 @@ import {
   type TillSaleDeps,
   type WorkingOrderDeps,
   type OrderAttendance,
-  paysAfterSending,
   captureOrderEdit,
 } from "./working-order-context.js";
 import {
@@ -450,10 +449,7 @@ export async function recordPlacedOrderCancelled(
   });
   await captureOrderAmendment(tx, deps.attendance, amendment.id, operatorId, now.instant);
 }
-/**
- * Stamp a fired order as collected so it leaves the kitchen queue: a settled one, or a counter order
- * sent without payment in a mode that takes payment after the kitchen has it.
- */
+/** Stamp a settled, fired order as collected so it leaves the kitchen queue. */
 export async function markCollected(
   deps: WorkingOrderDeps,
   cfg: TradingContext,
@@ -494,14 +490,10 @@ async function handOver(
     .select({
       status: workingOrders.status,
       collectedAt: workingOrders.collectedAt,
-      partyId: workingOrders.partyId,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, id));
-  if (
-    order === undefined ||
-    (order.status !== "settled" && !(await sentUnpaidCounterOrder(tx, id, order)))
-  ) {
+  if (order?.status !== "settled") {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
   }
   // Refused here, before the trigger that allows `collected_at` only NULL → non-null refuses it
@@ -541,7 +533,6 @@ export interface CounterWaitingOrder {
   settledAt: string | null;
   readyAt: string | null;
   sentAt: string | null;
-  /** When it was handed over; set on a placed order handed over before payment. */
   collectedAt: string | null;
   /** What collecting a placed order charges: the sale already issued for it, net of its credit
    * notes and 0.00 once voided (`readIssuedSales`), else its lines less its pending discounts. A settled order's is
@@ -665,10 +656,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       const placed = row.status === "placed";
       const place = places.get(row.id)!;
       const sale = issued.get(row.id);
-      const eligible =
-        Boolean(row.fired) &&
-        row.collectedAt === null &&
-        (!placed || paysAfterSending(modes.get(row.id)));
+      const eligible = !placed && Boolean(row.fired) && row.collectedAt === null;
       const { counts, sentAt } = progress.get(row.id)!;
       waiting.push({
         items: items.get(row.id)!,

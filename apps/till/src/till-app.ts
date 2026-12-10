@@ -4115,6 +4115,7 @@ export class TillApp extends LitElement {
   }
 
   #clearBasket(): void {
+    this.#handOver.clear();
     this.collectFlow = undefined;
     this.#store.clear();
     this.#menuOffers.followDefault();
@@ -4498,6 +4499,7 @@ export class TillApp extends LitElement {
       this.captureWarning = out.captureWarning ?? null;
       if (out.outcome === "captured") {
         this.result = out.ticket;
+        void this.#handOver.afterPayment(id);
         if (this.#store.id === id && basketVisit === this.#store.loadGeneration)
           this.#commitBasket(payload);
         this.#showTicket(
@@ -4990,6 +4992,7 @@ export class TillApp extends LitElement {
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
       this.result = result;
+      void this.#handOver.afterPayment(id);
       this.#showTicket(id, true, settlementForTicket("counter", result));
       collected = true;
     } catch (error) {
@@ -5726,7 +5729,7 @@ export class TillApp extends LitElement {
     left: () => boolean = () => false,
     signal?: AbortSignal,
   ): Promise<void> {
-    const { id } = (event as CustomEvent<PayWaitingOrderDetail>).detail;
+    const { id, ready } = (event as CustomEvent<PayWaitingOrderDetail>).detail;
     if (this.#counterOrderInFlight()) return;
     const request = ++this.#payWaitingRequest;
     const session = this.#operatorSession;
@@ -5747,7 +5750,10 @@ export class TillApp extends LitElement {
     try {
       const loaded = await this.#loadPlacedCounterOrder(id, movedOn, limit.signal);
       if (loaded === undefined) return;
-      if (signal === undefined) this.#navigation.openCounterCollect(id);
+      if (signal === undefined) {
+        this.#handOver.opened(id, loaded && ready === true);
+        this.#navigation.openCounterCollect(id);
+      }
     } catch (error) {
       if (movedOn()) return;
       this.errorKey = isOrderGone(error) ? "held.stale" : "waiting.pay_error";
@@ -5807,15 +5813,18 @@ export class TillApp extends LitElement {
   }
 
   async #onRetrieveOrder(event: Event): Promise<void> {
-    const { id } = (event as CustomEvent<{ id: string }>).detail;
+    const { id, ready, pay } = (event as CustomEvent<{ id: string; ready?: true; pay?: true }>)
+      .detail;
+    if (pay && !this.#paymentSent(id) && this.#paymentsPaused()) return;
     const session = this.#operatorSession;
     const generation = this.#store.loadGeneration;
     const payload = this.#basketPayload();
     const read = {};
     this.#counterRetrievals.set(read, id);
     this.errorKey = undefined;
+    let loaded = false;
     try {
-      await this.#loadHeldOrder(
+      const retrieved = await this.#loadHeldOrder(
         id,
         () =>
           !this.#counterRetrievals.has(read) ||
@@ -5824,6 +5833,8 @@ export class TillApp extends LitElement {
           payload !== this.#basketPayload(),
       );
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
+      loaded = retrieved === true;
+      if (retrieved !== undefined) this.#handOver.opened(id, loaded && ready === true);
     } catch (error) {
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
       this.errorKey = heldOrderLoadRefusal(error);
@@ -5831,6 +5842,7 @@ export class TillApp extends LitElement {
       this.#counterRetrievals.delete(read);
     }
     if (session !== this.#operatorSession) return;
+    if (pay && loaded) await this.#onCounterBillPay(event);
     await this.#refreshAfterWrite("held", "refresh.held");
   }
 
@@ -5887,6 +5899,7 @@ export class TillApp extends LitElement {
     offered: readonly TillProduct[] = this.products,
   ): void {
     this.#stationChoices.basketLoaded(stationChoiceOwner);
+    this.#handOver.loaded(order.id);
     this.#counterSetMenuBill =
       order.setMenus === undefined
         ? undefined
@@ -9602,6 +9615,7 @@ export class TillApp extends LitElement {
     this.#invoiceRecipient.signOut();
     this.settlementDocument = null;
     this.#store.customItemApproval = undefined;
+    this.#handOver.clear();
     this.#operatorSession++;
   }
 
@@ -11237,6 +11251,8 @@ export class TillApp extends LitElement {
     const { paidOn } = context;
     const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
+    if (open.surface === "counter" && open.found === undefined && paidOn === undefined)
+      void this.#handOver.afterPayment(open.billId);
     this.#closeBillPaying();
     if (payment === null) this.#releaseCounterOrder(open.billId);
     else this.#releaseFoundCounterBill(open);

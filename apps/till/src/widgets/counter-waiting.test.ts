@@ -123,7 +123,7 @@ describe("till-counter-waiting", () => {
     pay.click();
     expect(seen).toEqual([
       ["hand-over-order", { id: paid.id }],
-      ["pay-waiting-order", { id: sent.id, serviceMode: sent.serviceMode }],
+      ["pay-waiting-order", { id: sent.id, serviceMode: sent.serviceMode, ready: true }],
     ]);
   });
 

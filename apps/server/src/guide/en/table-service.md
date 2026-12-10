@@ -1470,9 +1470,10 @@ over the profile's starting zone. With neither set, you open on **Tables** if th
 or on the first **Counter** if there are only counter zones.
 
 Choose a counter by name in the zone chooser on Tables. You can also save a counter as the zone that
-**Opens first**. Under **Ready to hand over**, tap **Handed over** for a paid order or **Pay** to
-open an unpaid order for payment. Tap an order under **Preparing** to see its details, or tap a
-**Parked** order to resume it. **New order** at the bottom starts a basket. Tap **Back to Counter**
+**Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.
+For an unpaid order, tap **Pay**. Taking the full payment marks the order handed over. To take
+payment before an order is ready, open it under **Preparing** and tap **Pay**. Tap a **Parked**
+order to resume it. **New order** at the bottom starts a basket. Tap **Back to Counter**
 from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
