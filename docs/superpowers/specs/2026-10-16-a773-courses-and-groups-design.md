@@ -1,5 +1,7 @@
 # A773. Courses, groups and the pass — design
 
+> **2026-12-10, A1980:** "Joins Group N" now names the group's courses ("Joins Mains"); the number stays only where no course is known.
+
 > **2026-12-01:** §2's placement rules (the first-order and later-addition rules) are replaced by [Course timing: a held course waits until earlier courses are served](2026-12-01-course-timing-served-design.md).
 
 > **2026-12-01, till redesign PR 9d-1:** §3.5's "Long-press a line to drag it" is retired: a new dish drags by its grip or moves through Move, and holding it selects it. See [the 9d plan](../plans/2026-11-30-till-redesign-order-9d-selecting.md).

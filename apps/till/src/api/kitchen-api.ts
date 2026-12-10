@@ -99,7 +99,8 @@ export interface CurrentOrderRow {
   /** Decimal places the line's unit takes. */
   unitPrecision: number | null;
   countsWholePortions?: boolean;
-  /** The recorded unit abbreviation for a measured dish. */
+  /** A measured dish's unit, for display: its saved word, then the unit's in the menu's other
+   * languages. */
   unitName?: Record<string, string>;
   servedQuantity: string;
   servedAt: string | null;
@@ -298,7 +299,8 @@ export interface ExpoItem {
   id: string;
   name: string;
   qty: string;
-  /** Unit values frozen with the line. Absent/null only on older payloads. */
+  /** For display: the line's saved unit word, then the unit's in the menu's other languages.
+   * Absent/null only on older payloads. */
   unitName?: Record<string, string> | null;
   unitPrecision?: number | null;
   /** Counted in Each, whose unit the expo board leaves out; absent reads as not. */
@@ -464,7 +466,8 @@ export interface TabLine {
   unitPrecision?: number | null;
   /** Whether the dish was sold in counted portions. Extras carry false. */
   countsWholePortions?: boolean;
-  /** The recorded unit abbreviation for a measured dish. */
+  /** A measured dish's unit, for display: its saved word, then the unit's in the menu's other
+   * languages. */
   unitName?: Record<string, string>;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no

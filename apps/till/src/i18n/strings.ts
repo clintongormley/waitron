@@ -5000,7 +5000,7 @@ export const es: Record<StringKey, string> = {
     "Un plato que has elegido ya no está en esta cuenta, así que no se ha movido nada.",
   "table.move_bill_gone": "Esa cuenta ya no está abierta, así que no se ha movido nada.",
   "table.round_sending": "Enviando el pedido…",
-  "table.draft_joins_courses": "Va con {courses}",
+  "table.draft_joins_courses": "Junto con {courses}",
   "table.draft_joins_group": "Al grupo {n}",
   "table.foot_send": "Enviar {n}",
   "table.destination_fire_now": "Marchar ya",

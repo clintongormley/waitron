@@ -268,8 +268,8 @@ it.each([
   [700, 720, false, 40],
   [1024, 720, false, 617],
 ])(
-  "at %i × %i the new course's heading band runs the order area's width, its words unmoved",
-  async (width, height, handheld, wordsLeft) => {
+  "at %i × %i the new course's heading band runs the order area's width without moving the heading",
+  async (width, height, handheld, headingLeft) => {
     const { el, host } = await inWideShell(width, height, { handheld, currentOrders: snoozed() });
     el.draftStore!.addProduct(beer, "2");
     el.draftStore!.addProduct(flan, "1");
@@ -291,7 +291,7 @@ it.each([
       const painted = await shot.at(x, middle);
       expect(distance(painted, band), `band at x ${x}: ${painted}, words ${words}`).toBeLessThan(3);
     }
-    expect(words).toBe(wordsLeft);
+    expect(words).toBe(headingLeft);
   },
 );
 
