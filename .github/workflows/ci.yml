@@ -428,7 +428,7 @@ jobs:
     needs: changes
     if: ${{ always() && !cancelled() && !inputs.server_probe }}
     runs-on: ${{ needs.changes.result == 'success' && (github.run_attempt == 1 && 1 <= fromJSON(needs.changes.outputs.server_jobs || '{}')['lint'] || github.run_attempt != 1 && github.run_attempt == needs.changes.outputs.server_route_attempt && needs.changes.outputs.server_route == 'server') && vars.DISPOSABLE_TESTS_MODE == 'server' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.id == github.repository_id && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == (github.event.pull_request.head.sha || github.sha)) && fromJSON(vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS || '{}')[github.run_id] != github.run_attempt && fromJSON(format('["self-hosted",{0}]', toJSON(format('{0}-{1}-{2}-{3}-lint-{4}', vars.DISPOSABLE_TESTS_LABEL_PREFIX || 'dt', github.repository_id, github.run_id, github.run_attempt, 1)))) || 'ubuntu-latest' }}
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - id: checkout
         name: Check out the code
@@ -479,10 +479,14 @@ jobs:
           node-version-file: ".nvmrc"
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
 
-      - id: lint-cache-day
-        name: Note the date for the lint results key
+      # ESLint and Prettier ignore results saved under another Node version.
+      - id: lint-cache-key
+        name: Note the Node version and date for the lint results key
         if: needs.changes.outputs.full == 'false'
-        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(node --version)
+          echo "node=$version" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       # Before install: afterwards `**/package.json` would also hash node_modules.
       - id: lint-cache
         name: Restore the lint results main kept
@@ -492,8 +496,8 @@ jobs:
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/lint-cache
-          key: lint-results-${{ runner.os }}-${{ hashFiles('eslint.config.js', 'pnpm-lock.yaml', '**/package.json') }}-${{ steps.lint-cache-day.outputs.day }}
-          restore-keys: lint-results-${{ runner.os }}-${{ hashFiles('eslint.config.js', 'pnpm-lock.yaml', '**/package.json') }}-
+          key: lint-results-${{ runner.os }}-${{ steps.lint-cache-key.outputs.node }}-${{ hashFiles('eslint.config.js', 'pnpm-lock.yaml', '**/package.json') }}-${{ steps.lint-cache-key.outputs.day }}
+          restore-keys: lint-results-${{ runner.os }}-${{ steps.lint-cache-key.outputs.node }}-${{ hashFiles('eslint.config.js', 'pnpm-lock.yaml', '**/package.json') }}-
 
       - run: pnpm install --frozen-lockfile
 

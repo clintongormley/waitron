@@ -3799,8 +3799,9 @@ describe("the test shards", () => {
         id.endsWith("-merge") ? 5 : id === "test-webkit-startup" ? 8 : 10,
       );
     }
-    for (const id of ["lint", "root-guards", "root-process-guards"])
+    for (const id of ["root-guards", "root-process-guards"])
       expect(minutesOf(job(id).body), id).toBe(8);
+    expect(minutesOf(job("lint").body), "lint").toBe(12);
   });
 
   it("caps light-bin package concurrency explicitly", () => {
@@ -4732,19 +4733,32 @@ describe("the lint and root guard jobs", () => {
     expect(restore.if).toBe(notFull);
     expect(restore.id, "the id the save step reads").toBe("lint-cache");
     const keyPrefix =
-      "lint-results-${{ runner.os }}-${{ hashFiles('eslint.config.js', 'pnpm-lock.yaml', '**/package.json') }}-";
+      "lint-results-${{ runner.os }}-${{ steps.lint-cache-key.outputs.node }}-${{ hashFiles('eslint.config.js', 'pnpm-lock.yaml', '**/package.json') }}-";
     expect(restore.with["restore-keys"]).toBe(keyPrefix);
-    expect(restore.with.key).toBe(`${keyPrefix}\${{ steps.lint-cache-day.outputs.day }}`);
+    expect(restore.with.key).toBe(`${keyPrefix}\${{ steps.lint-cache-key.outputs.day }}`);
     expect(restore.with.path, "the folder holding both tools' results").toBe(
       "${{ runner.temp }}/lint-cache",
     );
 
-    const dayAt = steps.findIndex((step) => step.id === "lint-cache-day");
-    expect(dayAt, "the day step").toBeGreaterThan(-1);
-    expect(dayAt, "the day before restore").toBeLessThan(restoreAt);
-    const day = steps[dayAt];
-    expect(day.if, day.step).toBe(notFull);
-    expect(day.command, day.step).toBe('echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"');
+    const keyAt = steps.findIndex((step) => step.id === "lint-cache-key");
+    expect(keyAt, "the key step").toBeGreaterThan(-1);
+    expect(keyAt, "the key before restore").toBeLessThan(restoreAt);
+    const lastNodeSetupAt = steps.findLastIndex((step) =>
+      step.uses?.startsWith("actions/setup-node@"),
+    );
+    expect(lastNodeSetupAt, "the Node setup").toBeGreaterThan(-1);
+    expect(keyAt, "the key after both Node setup attempts").toBeGreaterThan(lastNodeSetupAt);
+    const key = steps[keyAt];
+    expect(key.if, key.step).toBe(notFull);
+    const keyCommands = key.command
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    expect(keyCommands, key.step).toEqual([
+      "version=$(node --version)",
+      'echo "node=$version" >> "$GITHUB_OUTPUT"',
+      'echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"',
+    ]);
 
     const checkAts = [
       ["pnpm lint", "eslint"],
