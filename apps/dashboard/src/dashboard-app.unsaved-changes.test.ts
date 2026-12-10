@@ -1383,6 +1383,44 @@ describe("a product swatch link under the app's link router", () => {
   });
 });
 
+it("keeps a changed menu when asked and returns to the list on Discard from its parent link", async () => {
+  const m = await mount({
+    ...menuProductApi(),
+    getMe: async () => ({
+      personId: "p1",
+      displayName: "Ada",
+      email: "ada@example.com",
+      roleIds: ["manager"],
+      locale: "en-GB",
+      venueLocale: "en-GB",
+      sessionDefault: "en-GB",
+      venueName: "Venue",
+      permissions: ["menu.manage", "venue.view"],
+      modules: [],
+    }),
+  });
+  const address = "/menus/menu/menu-one/view/structure";
+  await navigationGuardFor(window)!.write(address);
+  await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
+  await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
+  const back = page
+    .getByRole("navigation", { name: "Path to this menu" })
+    .getByRole("link", { name: "Menus", exact: true });
+
+  await back.click();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(location.pathname).toBe(address);
+  await expect
+    .element(page.getByRole("button", { name: "Actions: Burger" }))
+    .not.toBeInTheDocument();
+
+  await back.click();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe("/menus");
+});
+
 it.each(["structure", "home"] as const)(
   "waits for a sent %s Save before asking to discard or leaving the menu",
   async (view) => {

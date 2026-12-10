@@ -1,11 +1,12 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { t } from "../i18n/t.js";
-import { leftToBrowser } from "../navigation.js";
+import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 
 export const menuEditorNamePlaceholder = html`<wt-placeholder></wt-placeholder>`;
 
 export const menuEditorHeadingStyles = css`
+  ${parentLinkStyles}
   .heading {
     display: flex;
     flex-wrap: wrap;
@@ -28,21 +29,14 @@ export const menuEditorHeadingStyles = css`
     inline-size: min(8ch, 30vw);
     block-size: calc(0.75 * var(--wt-font-size-xl));
   }
-  .heading nav {
+  .parent-path {
     display: flex;
     align-items: center;
     gap: var(--wt-space-1);
-    color: var(--wt-color-primary-text);
     flex: none;
   }
-  .heading .sep,
-  .heading a {
+  .heading .sep {
     color: var(--wt-color-primary-text);
-  }
-  .heading a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--wt-tap-min);
   }
   .heading-status,
   .heading-actions {
@@ -97,18 +91,17 @@ export function menuEditorHeading({
 }) {
   return html`<div class="heading">
     <div class="title">
-      <nav aria-label=${trail} data-test="menu-breadcrumb">
-        <a
-          data-test="back"
-          href=${href}
-          @click=${(event: MouseEvent) => {
-            if (leftToBrowser(event)) return;
-            event.preventDefault();
-            back();
-          }}
-          >${parent}</a
-        ><span class="sep" aria-hidden="true">›</span>
-      </nav>
+      <div class="parent-path">
+        ${parentLink({
+          href,
+          label: parent,
+          landmark: trail,
+          back,
+          navTestId: "menu-breadcrumb",
+          linkTestId: "back",
+        })}
+        <span class="sep" aria-hidden="true">›</span>
+      </div>
       ${title} ${help ?? nothing}
     </div>
     ${status ? html`<div class="heading-status">${status}</div>` : nothing}

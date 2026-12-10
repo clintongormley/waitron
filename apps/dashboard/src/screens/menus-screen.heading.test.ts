@@ -215,7 +215,7 @@ function modifiedClick(target: Element, modifier: (typeof MODIFIERS)[number]): v
 }
 
 describe("the menu editor's heading", () => {
-  it("puts a path landmark holding one link, Menus ›, beside the menu's name at the same size in the link colour", async () => {
+  it("puts the Menus link beside the menu's name with a decorative separator outside the landmark", async () => {
     const width = window.innerWidth,
       height = window.innerHeight;
     onTestFinished(() => page.viewport(width, height));
@@ -230,16 +230,17 @@ describe("the menu editor's heading", () => {
     const link = links[0]!;
     expect(text(link)).toBe(t("menus.title"));
     expect(text(link)).toBe("Menus");
-    expect(text(nav.querySelector(".sep"))).toBe("›");
-    expect(nav.querySelector(".sep")!.getAttribute("aria-hidden")).toBe("true");
+    expect(text(nav)).toBe("Menus");
+    const separator = nav.nextElementSibling!;
+    expect(text(separator)).toBe("›");
+    expect(separator.getAttribute("aria-hidden")).toBe("true");
     expect(link.getAttribute("href")).toBe(LIST_PATH);
     expect(link.dataset.test).toBe("back");
     const style = getComputedStyle(link);
     expect(style.textDecorationLine).toContain("underline");
     expect(style.color).toBe(resolved(el, "--wt-color-primary-text"));
-    expect(getComputedStyle(nav.querySelector(".sep")!).color).toBe(
-      resolved(el, "--wt-color-primary-text"),
-    );
+    expect(getComputedStyle(separator).color).toBe(resolved(el, "--wt-color-primary-text"));
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 
     const headings = el.shadowRoot!.querySelectorAll("h1");
     expect(headings).toHaveLength(1);
