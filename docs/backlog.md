@@ -466,10 +466,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   screen. Mock-ups to the owner for the refusal's look.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
-- **A1978. The installed phone app opens on the device's PIN screen (owner, 2026-12-09).** On
-  Android, reopening it shows the dashboard login, under Chrome's own address bar.
-  [Detail](backlog/till.md#a1978-the-installed-phone-app-opens-on-the-devices-pin-screen).
-
 - **A1980. A table's bill on the phone: menus, units, headings and one selection (owner,
   2026-12-09).** A portion's short name keeps the till's language after Send and sits with the
   quantity; course headings line up; a reopened dish names the group it joins; one dish selected at a

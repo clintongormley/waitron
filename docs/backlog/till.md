@@ -710,19 +710,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
   shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
   (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
 
-## A1978. The installed phone app opens on the device's PIN screen
-
-On the owner's Android phone, Chrome, with Waitron installed to the home screen: closing the app and
-opening it again shows the dashboard login, not the device's PIN screen (9 December 2026). It should
-open straight onto the PIN screen. The till's manifest starts at `/pos/` with scope `/pos/`
-(`apps/till/src/manifest.ts`); the dashboard has none. Check which address Chrome saved as the app's
-start, and whether the till still knows the phone is enrolled when it reopens. The same app also
-shows Chrome's own bar ("Waitron Point of Sale", box-fe29.waitron.local, ⋮) above the till, which
-Chrome draws for a page outside the installed app's scope: find why.
-Since A1982 a reload brings the person back from the tab's own storage (`sessionStorage`), which
-a new tab does not have, and only on a load the browser reports as a reload; whether the installed
-app keeps that storage when swiped away and reopened has not been measured on a phone.
-
 ## A1980. A table's bill on the phone: menus, units, headings and one selection
 
 The owner, on an Android phone, 9 December 2026, Table 3 of the demo venue. No mock-ups needed; a
