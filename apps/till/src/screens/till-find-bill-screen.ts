@@ -237,6 +237,11 @@ export class TillFindBillScreen extends LitElement {
       void this.#loadOwed();
     }
   }
+  /** After a payment changed the lists: what is shown stays until the new lists arrive. */
+  readAgain(): void {
+    void this.#reread(true);
+    void this.#loadOwed();
+  }
   async #loadOwed(more = false): Promise<void> {
     this.#owedController?.abort();
     this.#owedController = undefined;
@@ -481,17 +486,21 @@ export class TillFindBillScreen extends LitElement {
       if (generation === this.#generation) this.listLoading = null;
     }
   }
-  /** Reads every page shown before again, in turn, so a return to the screen keeps staff's place. */
-  async #reread(): Promise<void> {
+  /** Reads every page shown before again, in turn, so a return to the screen keeps staff's place.
+   * With `keepRows`, any rows shown stay until the last page answers or a page fails. */
+  async #reread(keepRows = false): Promise<void> {
     if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     this.#cancel();
     const generation = this.#generation;
     const controller = (this.#controller = new AbortController());
     const through = this.#page;
+    const kept = keepRows && this.rows.length > 0;
     this.listError = null;
-    this.listLoading = "list";
-    this.rows = [];
-    this.found = null;
+    if (!kept) {
+      this.listLoading = "list";
+      this.rows = [];
+      this.found = null;
+    }
     const read: { result: TransactionsPage; page: number }[] = [];
     try {
       for (let page = 0; page <= through; page++) {
@@ -509,9 +518,11 @@ export class TillFindBillScreen extends LitElement {
     } finally {
       if (generation === this.#generation) this.listLoading = null;
     }
+    this.rows = [];
+    this.found = null;
     // A visit ended part-way leaves #page alone, so the next visit reads the same pages again.
     for (const { result, page } of read) this.#take(result, page, this.rows);
-    void this.#showOpened();
+    if (!kept) void this.#showOpened();
   }
   /** The reread draws the list from empty, losing its scroll position and the sale staff opened. */
   async #showOpened(): Promise<void> {
@@ -765,5 +776,11 @@ export class TillFindBillScreen extends LitElement {
     return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.title")}>
       ${this.#header()} ${this.#body()}
     </wt-full-screen-panel>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-find-bill-screen": TillFindBillScreen;
   }
 }
