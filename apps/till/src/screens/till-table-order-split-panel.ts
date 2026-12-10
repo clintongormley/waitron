@@ -560,6 +560,7 @@ export class TableOrderSplitPanel {
     await this.options.host.renderRoot
       .querySelector<TillSplitPicker>("till-split-picker")
       ?.focusBill(billId);
+    // The refused line is at the foot, which the bill's row can leave below the window.
     if (this.options.splitTakeOverMessage !== null)
       this.options.host.renderRoot
         .querySelector("[data-split-pick] wt-form-actions")
