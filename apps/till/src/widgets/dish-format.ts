@@ -18,8 +18,11 @@ export function wholePortions(quantity: string | null | undefined): string | nul
 }
 
 export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
-  return withUnit(quantity, unitName == null ? "" : snapshotDescriptionFor(unitName, ""));
+  return withUnit(quantity, unitText(unitName));
 }
+
+const unitText = (unitName?: Record<string, string> | null): string =>
+  unitName == null ? "" : snapshotDescriptionFor(unitName, "");
 
 const withUnit = (quantity: string, unit: string) =>
   `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit === "" ? "" : ` ${unit}`}`;
@@ -86,7 +89,8 @@ export function serveListed(
   return dishes.map((dish) => ({ lineId: dish.lineId, quantity: trimQuantity(dish.quantity) }));
 }
 
-/** "0.5 kg Pulpo"; a line counted in Each shows no unit: "2× Croqueta". */
+/** "0.5 kg Pulpo"; a line counted in Each, or whose unit has no word, shows no unit:
+ * "2× Croqueta". */
 export function dishLine(
   line: {
     quantity: string;
@@ -95,10 +99,8 @@ export function dishLine(
   },
   name: string,
 ): string {
-  const unitName = line.soldInEach ? null : line.unitName;
-  return unitName == null
-    ? `${quantityText(line.quantity)}× ${name}`
-    : `${quantityText(line.quantity, unitName)} ${name}`;
+  const unit = line.soldInEach ? "" : unitText(line.unitName);
+  return `${withUnit(line.quantity, unit)}${unit === "" ? "×" : ""} ${name}`;
 }
 
 /** A measured extra shows its amount and unit, as {@link dishLine} does; a counted one its count. */

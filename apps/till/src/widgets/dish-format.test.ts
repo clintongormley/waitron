@@ -53,6 +53,19 @@ it("shows no unit on a dish line with no unit snapshot", () => {
   expect(dishLine({ quantity: "2.000", unitName: null }, "Croqueta")).toBe("2× Croqueta");
 });
 
+it.each<Record<string, string>>([{}, { es: "" }, { en: " ", es: "" }])(
+  "counts a dish whose unit has no word, %j, as one with no unit",
+  (unitName) => {
+    expect(dishLine({ quantity: "1.000", unitName }, "Salad")).toBe("1× Salad");
+  },
+);
+
+it("keeps a unit worded only in a language the screen did not ask for", () => {
+  expect(dishLine({ quantity: "0.500", unitName: { en: "", ca: "kg" } }, "Fish")).toBe(
+    "0.5 kg Fish",
+  );
+});
+
 it("keeps the unit when the payload carries no Each flag", () => {
   expect(dishLine({ quantity: "2.000", unitName: { es: "ud" } }, "Croqueta")).toBe("2 ud Croqueta");
 });
