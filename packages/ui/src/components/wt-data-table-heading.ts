@@ -114,17 +114,25 @@ export const tableRefusalStyles = css`
   }
 `;
 
+export function tableHeading(root: ParentNode): Element | null {
+  return root.querySelector("thead, tr[data-repeated-headings]");
+}
+
 export function padTableScrollForHeading(root: ParentNode): void {
   const scroll = root.querySelector<HTMLElement>(".scroll");
-  const head = root.querySelector("thead");
-  const headingHeight = head?.getBoundingClientRect().height ?? 0;
-  if (scroll) scroll.style.scrollPaddingBlockStart = head ? `${headingHeight}px` : "";
+  const head = tableHeading(root);
+  const bounds = head?.getBoundingClientRect();
+  const sticky = head?.matches("thead");
+  const headingHeight = bounds?.height ?? 0;
+  if (scroll) scroll.style.scrollPaddingBlockStart = sticky ? `${headingHeight}px` : "";
+  // Repeated headings sit below their department row inside the scroll area.
+  const offset =
+    scroll && bounds && !sticky
+      ? bounds.bottom - scroll.getBoundingClientRect().top + scroll.scrollTop
+      : headingHeight + (scroll?.clientTop ?? 0);
   root
     .querySelector<HTMLElement>(".table-rows")
-    ?.style.setProperty(
-      "--wt-refusal-heading-size",
-      `${headingHeight + (scroll?.clientTop ?? 0)}px`,
-    );
+    ?.style.setProperty("--wt-refusal-heading-size", `${offset}px`);
 }
 
 export function placeRowRefusal(event: Event): void {

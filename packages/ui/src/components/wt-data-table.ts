@@ -37,6 +37,7 @@ import {
   headingLabel,
   padTableScrollForHeading,
   placeRowRefusal,
+  tableHeading,
   tableHeadingStyles,
   tableRefusalStyles,
   withHeadingHelp,
@@ -1079,7 +1080,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #observeHead(): void {
-    const head = this.renderRoot.querySelector("thead");
+    const head = tableHeading(this.renderRoot);
     if (head === this.#observedHead) return;
     this.#headObserver.disconnect();
     if (head) this.#headObserver.observe(head);

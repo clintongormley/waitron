@@ -887,6 +887,7 @@ const en = {
   "menu.period_name": "Name",
   "menu.actions": "Actions",
   "period.title": "Periods",
+  "period.link_unavailable": "This period is no longer available.",
   "period.edit_not_allowed": "You do not have permission to edit this period.",
   "period.floor_plans_load_error": "Floor plans could not be loaded. It will be tried again.",
   "period.add_button": "Add period",
@@ -2019,6 +2020,7 @@ const es: Record<keyof typeof en, string> = {
   "menu.period_name": "Nombre",
   "menu.actions": "Acciones",
   "period.title": "Periodos",
+  "period.link_unavailable": "Este periodo ya no está disponible.",
   "period.edit_not_allowed": "No tienes permiso para editar este periodo.",
   "period.floor_plans_load_error":
     "No se pudieron cargar los planos de sala. Se volverá a intentar.",
@@ -2260,6 +2262,7 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "period.link_unavailable": "Aquest període ja no està disponible.",
   "prep.station_link_unavailable": "Aquesta estació ja no està disponible.",
   "venue.close_notice": "Tanca",
   "venue.department_link_unavailable": "Aquest departament ja no està disponible.",
@@ -2277,6 +2280,7 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "period.link_unavailable": "Este període ja no està disponible.",
   "prep.station_link_unavailable": "Esta estació ja no està disponible.",
   "venue.close_notice": "Tanca",
   "venue.department_link_unavailable": "Este departament ja no està disponible.",

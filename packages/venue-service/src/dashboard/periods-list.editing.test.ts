@@ -120,6 +120,10 @@ async function mount(
 function table(el: PeriodsList) {
   return el.shadowRoot!.querySelector<WtDataTable<PeriodRow>>("wt-data-table");
 }
+const tableRefusal = (el: PeriodsList) =>
+  table(el)?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    'wt-banner[variant="floating-dismissible"]',
+  );
 const periodRow = (el: PeriodsList, id: string) =>
   table(el)!.rows.find((row) => row.kind === "period" && row.id === id) as
     (PeriodRow & { kind: "period" }) | undefined;
@@ -938,9 +942,7 @@ it.each(["department", "inactive department", "period"])(
     );
     await expect.poll(() => dialogOf(screen)).toBeNull();
     await expect.poll(() => location.pathname).toBe("/periods");
-    expect(screen.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      "This period no longer exists.",
-    );
+    expect(tableRefusal(screen)?.message).toBe("This period is no longer available.");
     expect(dialog.isConnected).toBe(false);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     emit(dialog, "period-save", { periodId: "p1", input: { name: "Stale" } });
@@ -973,13 +975,13 @@ it.each(["removed", "removed while leaving", "view-only"])(
       const data = liveFixture();
       await replace({ ...data, departments: data.departments.slice(1) });
     }
-    const status = () => screen.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim();
+    const refusalMessage = () => tableRefusal(screen)?.message;
     await expect
-      .poll(status)
+      .poll(refusalMessage)
       .toBe(
         changeTo === "view-only"
           ? "You do not have permission to edit this period."
-          : "This period no longer exists.",
+          : "This period is no longer available.",
       );
     expect(table(screen)!.closest("[hidden]")).toBeNull();
     expect(dialogOf(screen)).toBeNull();
@@ -992,7 +994,7 @@ it.each(["removed", "removed while leaving", "view-only"])(
     if (changeTo === "view-only") {
       screen.readOnly = false;
       await screen.updateComplete;
-      expect(status()).toBe("");
+      expect(tableRefusal(screen)).toBeNull();
       expect(editRow(screen).getAttribute("href")).toBe("/periods/period/p1");
     }
   },
@@ -1097,6 +1099,7 @@ it("a list redraw hands a dialog asking for the department the same department l
 it.each(["new", "p1", "missing"])(
   "opens a direct period page or cleans an unknown address (%s)",
   async (id) => {
+    if (id === "missing") await page.viewport(390, 800);
     history.replaceState(
       {},
       "",
@@ -1106,9 +1109,16 @@ it.each(["new", "p1", "missing"])(
     if (id === "missing") {
       await expect.poll(() => location.pathname).toBe("/periods");
       expect(dialogOf(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-        "This period no longer exists.",
-      );
+      const phone = el.shadowRoot!.querySelector(".phone-list")!;
+      const notice = () =>
+        phone.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          'wt-banner[variant="floating-dismissible"]',
+        );
+      expect(notice()?.message).toBe("This period is no longer available.");
+      expect(notice()).toBeVisible();
+      expect(getComputedStyle(notice()!).position).toBe("absolute");
+      await userEvent.click(notice()!.shadowRoot!.querySelector("wt-icon-button")!);
+      await expect.poll(notice).toBeNull();
     } else {
       await expect.poll(() => dialogOf(el)).not.toBeNull();
       expect(dialogOf(el)!.period?.id ?? "new").toBe(id);
@@ -1121,9 +1131,18 @@ it.each(["/periods/period/p1", "/periods/view/new"])("a viewer cannot open %s", 
   const el = await mount(undefined, true);
   await expect.poll(() => location.pathname).toBe("/periods");
   expect(dialogOf(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-    path.endsWith("/p1") ? "You do not have permission to edit this period." : "",
-  );
+  const refusal = tableRefusal(el);
+  if (path.endsWith("/p1")) {
+    expect(refusal?.message).toBe("You do not have permission to edit this period.");
+    expect(refusal?.parentElement?.slot).toBe("row-refusal");
+    expect(refusal).toBeVisible();
+    const headings = table(el)!.shadowRoot!.querySelector("tr[data-repeated-headings]")!;
+    await expect
+      .poll(() => refusal!.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(headings.getBoundingClientRect().bottom - 0.5);
+  } else {
+    expect(refusal).toBeNull();
+  }
 });
 
 it("returns an open period page to its list when access becomes view-only", async () => {
@@ -1135,9 +1154,7 @@ it("returns an open period page to its list when access becomes view-only", asyn
   expect(dialogOf(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("a.parent")).toBeNull();
   expect(table(el)!.closest("[hidden]")).toBeNull();
-  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-    "You do not have permission to edit this period.",
-  );
+  expect(tableRefusal(el)?.message).toBe("You do not have permission to edit this period.");
 });
 it.each(["Save", "Cancel", "Back"])(
   "%s returns to the preceding list entry and focuses the period link",

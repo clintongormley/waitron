@@ -19,6 +19,10 @@ type ThemesCard = HTMLElementTagNameMap["dashboard-themes-card"];
 const text = (node: Element | null | undefined) =>
   (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 const q = (el: Screen, selector: string) => el.shadowRoot!.querySelector(selector);
+const linkRefusal = (el: Screen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    'wt-banner[variant="floating-dismissible"]',
+  );
 const card = (el: Screen) => q(el, "dashboard-look-card") as Card | null;
 const themesCard = (el: Screen) => q(el, "dashboard-themes-card") as ThemesCard | null;
 const brand = (el: Screen) => text(card(el)?.shadowRoot?.querySelector("[data-test=saved-brand]"));
@@ -616,12 +620,19 @@ describe("the page opens the Look card's editor from the Themes card", () => {
       const el = await mount(api, canEdit);
       await expect.poll(() => location.pathname).toBe("/appearance");
       expect(heading(el)).toBe("Look");
-      expect(text(q(el, "wt-notice"))).toBe(
+      const refusal = linkRefusal(el);
+      expect(refusal?.message).toBe(
         canEdit
           ? "This theme is no longer available."
           : "You don’t have permission to edit this theme.",
       );
+      const banner = refusal!.getBoundingClientRect();
+      const look = card(el)!.getBoundingClientRect();
+      expect(getComputedStyle(refusal!).position).toBe("absolute");
+      expect(banner.top).toBeCloseTo(look.top, 0);
       expect(table(el).shadowRoot!.querySelector('[data-test="theme-row-t-xmas"]')).not.toBeNull();
+      await userEvent.click(refusal!.shadowRoot!.querySelector("wt-icon-button")!);
+      await expect.poll(() => linkRefusal(el)).toBeNull();
     },
   );
 
@@ -632,7 +643,7 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     el.canEdit = false;
     await expect.poll(() => location.pathname).toBe("/appearance");
     expect(lookQ(el, "form")).toBeNull();
-    expect(text(q(el, "wt-notice"))).toBe("You don’t have permission to edit this theme.");
+    expect(linkRefusal(el)?.message).toBe("You don’t have permission to edit this theme.");
   });
 
   it("keeps a copied theme address on a read failure and opens it after Retry", async () => {
