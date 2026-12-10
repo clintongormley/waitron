@@ -641,6 +641,8 @@ describe("a guest's share on a phone", () => {
 
   it.each([
     [360, 640],
+    [390, 760],
+    [390, 844],
     [640, 360],
   ] as const)(
     "keeps Custom amount's words clear of its border at %i×%i, text scale 130",

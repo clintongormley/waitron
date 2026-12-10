@@ -2865,9 +2865,9 @@ The page's `system-ui` is San Francisco on macOS and DejaVu Sans on CI's ubuntu-
 warning case in CI run 43397178586, at `expected 189 to be less than or equal to` 160, 150, 172
 and 162. DejaVu Sans, copied from Debian trixie's `fonts-dejavu-core` and loaded into the test on
 macOS, gave the same six numbers. A phone draws Roboto or San Francisco, so those cases measured
-CI's font rather than the bar. Such a check now sets `--wt-font-family` to `PHONE_FONT` after
-`loadPhoneFont()` (`apps/till/src/widgets/test-helpers.ts`), which loads the server's variable
-Noto Sans file. Measured that day for the three entries beside "Ready 10 min" at 390 px: Noto Sans
+CI's font rather than the bar. Such a check now draws in `PHONE_FONT`, on the till with
+`usePhoneFont()`, or by setting `--wt-font-family` after `loadPhoneFont()` (both in
+`apps/till/src/widgets/test-helpers.ts`), which loads the server's variable Noto Sans file. Measured that day for the three entries beside "Ready 10 min" at 390 px: Noto Sans
 164 px of the 172 the strip has, San Francisco 166 of 172, Roboto 164 of 181, DejaVu Sans 189 of
 150. With A1105's narrower padding and gap reverted, the Noto Sans check failed all six
 warning cases (196 px against 164 to 183). With it pinned, the file passed on macOS and in a
