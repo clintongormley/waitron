@@ -3325,6 +3325,11 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(failBox(el)).toBeNull();
     const retry = page.getByRole("button", { name: "Try again", exact: true });
     expect(retry.elements()).toHaveLength(1);
+    const notice = q(el, "[data-first-read-failed]")!;
+    const settings = q(el, "dashboard-payments-settings")!;
+    expect(
+      settings.getBoundingClientRect().top - notice.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
 
     getOtherCardMachines.mockResolvedValue({ revision: 1, otherCardMachines: [] });
     getPaymentSettings.mockResolvedValue({

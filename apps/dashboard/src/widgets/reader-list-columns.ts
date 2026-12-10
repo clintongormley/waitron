@@ -51,8 +51,11 @@ const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
 
 const LOW_BATTERY_PERCENT = 20;
 
-/** The parts this table's cells use; the screen hosting the table adds them to its styles. */
+/** Styles for the readers table and its inline connection notice. */
 export const readerListStyles = css`
+  .first-read-notice.inline[data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
   wt-data-table::part(reader-muted) {
     color: var(--wt-color-text-muted);
   }
