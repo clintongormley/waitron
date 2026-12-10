@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import { render } from "lit";
 import { COUNTRY_PACKS, guestBillLabelsFor } from "@waitron/country-packs";
 import { formatMoney } from "@waitron/shared";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
 import type { GuestShare } from "./guest-share.js";
@@ -149,21 +149,18 @@ describe("a guest's share", () => {
 
   it("words the share and its money in the guest's language", async () => {
     const { el } = await mount({}, { language: "ca-ES" });
+    const words = guestBillLabelsFor("ca-ES");
     const money = (amount: string) => formatMoney(amount, "ca-ES").replace(/\s+/g, " ");
-    expect(text(el, "h2")).toBe("La seva part");
+    expect(text(el, "h2")).toBe(words.shareHeading);
     expect(text(el, "[data-guest-when]")).toBe(
-      `Taula 4 · Comensal 1 de 3 · compte ${money("73.30")}`,
+      fill(words.shareLine, { table: "4", guest: "1", guests: "3", amount: money("73.30") }),
     );
     expect(text(el, "wt-amount-block")).toBe(money("24.44"));
     expect(root(el).querySelector("wt-amount-block")!.closest("[lang]")!.getAttribute("lang")).toBe(
       "ca-ES",
     );
-    expect(text(el, "[data-guest-share-tip]")).toBe("Deixar propina?");
-    expect(foot(el).map(([words]) => words)).toEqual([
-      "Fet · tornar-ho al cambrer",
-      "Sense propina · tornar-ho al cambrer",
-    ]);
-    const words = guestBillLabelsFor("ca-ES");
+    expect(text(el, "[data-guest-share-tip]")).toBe(words.leaveTip);
+    expect(foot(el).map(([label]) => label)).toEqual([words.tipDone, words.noTip]);
     await press(el, "[data-guest-custom]");
     expect(text(el, "[data-guest-custom-bill]")).toBe(
       words.customOnShare.replace("{amount}", money("24.44")),
@@ -520,7 +517,9 @@ describe("a guest's share on a phone", () => {
 describe("a guest's share inside Pay", () => {
   it("names Pay's window by the share, and by the custom amount over it", () => {
     expect(guestBillHeading(view, GUEST_START, first)).toBe("Your share");
-    expect(guestBillHeading(view, { picked: "ca-ES", step: null }, first)).toBe("La seva part");
+    expect(guestBillHeading(view, { picked: "ca-ES", step: null }, first)).toBe(
+      guestBillLabelsFor("ca-ES").shareHeading,
+    );
     expect(guestBillHeading(view, { picked: null, step: "guest-custom" }, first)).toBe(
       "How much would you like to pay?",
     );

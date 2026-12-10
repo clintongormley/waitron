@@ -737,7 +737,7 @@ describe("the guest's tip, charged once with the card", () => {
       },
       null,
     ],
-  ])("leaving Whole bill clears %s", (_name, tip, agreed) => {
+  ])("leaving Whole bill with %s", (_name, tip, agreed) => {
     const shares = () =>
       vi.fn(async (_id: string, ask: BillPaymentAsk) => {
         const addedTip = ask.method === "card" ? ask.addedTip : undefined;
@@ -751,7 +751,7 @@ describe("the guest's tip, charged once with the card", () => {
         };
       });
 
-    it(`on Split equally: the share opens ${agreed === null ? "with no tip" : `on ${agreed}% of itself`}, which its card payment carries`, async () => {
+    it(`on Split equally: ${agreed === null ? "the share opens with no tip, and its card payment carries none" : `the share opens on ${agreed}% of itself, which its card payment carries`}`, async () => {
       const { el, api } = await mountApp({
         ...handKeyed,
         previewBillPayment: shares(),

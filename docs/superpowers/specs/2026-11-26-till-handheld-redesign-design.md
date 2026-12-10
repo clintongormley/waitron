@@ -454,7 +454,8 @@ the top left and "Skip ›" (muted text) at the top right; the venue's name (mut
 in 24px bold, a muted line with the table, "Guest 1 of 3" and the bill; the share centred in 42px;
 "Leave a tip?" (muted) above the tip choices drawn as §7.11's step 2 (one under another, full
 width, 64px, the percentage at the left and its amount on the share at the right end), then "Custom
-amount"; one plain button at the foot, "No tip · hand back to your waiter". `ba` 2 draws the three
+amount"; one plain button at the foot, "No tip · hand back to your waiter". (2026-12-09: "Done · hand back to
+your waiter" sits above it, off until a tip is chosen; owner: "Yes, add Done (Recommended)".) `ba` 2 draws the three
 percentages side by side; they follow step 2 so the two tip screens match (owner, 2026-11-26: "A", the column on both).
 
 **The dish rows** (`bb` 1): rows the full width, plain, with a line under each, at least 52px high.

@@ -187,7 +187,7 @@ export class TillGuestBill extends LitElement {
   @property({ type: Boolean }) tipOffered = false;
   /** Whether the tip's step is open, held by the host. */
   @property({ type: Boolean }) tipStep = false;
-  /** Whether the custom amount's step is open over the tip's, held by the host. */
+  /** Whether the custom amount's step is open, held by the host. */
   @property({ type: Boolean }) customStep = false;
   /** One guest's share to ask about in place of the whole bill, or null. It always offers a tip, and
    * its tips are worked out on the share, so `tipOffered`, `tipStep` and a failed read do not matter. */

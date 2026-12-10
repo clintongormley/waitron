@@ -26,9 +26,9 @@ export function guestBillHeading(
   return state.step === "guest-tip" ? labels.tipHeading : labels.heading;
 }
 
-/** What Pay does for the guest's bill. The tip's step and the custom amount's over it are steps of
- * Pay's history, each opened here and left by `back`; `done` hands back to the waiter with the guest's card tip and the percentage it was chosen as,
- * null for a typed amount, or with two nulls when the guest leaves none. */
+/** What Pay does for the guest's bill. The tip's step and the custom amount's are steps of Pay's
+ * history, each opened here and left by `back`; `done` hands back the guest's card tip and the
+ * percentage it was chosen as, null for a typed amount, or two nulls when the guest leaves none. */
 export interface GuestBillActions {
   history?: Pick<PayHistory, "enterPayChild">;
   change(state: GuestPayState): void;
