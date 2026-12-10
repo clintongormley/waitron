@@ -1159,17 +1159,25 @@ describe("the editor", () => {
     const hintText = () =>
       approval!.shadowRoot!.getElementById(group.getAttribute("aria-describedby")!)?.textContent;
     expect(group.getAttribute("aria-label")).toBe("When it needs approval");
+    const choices = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
+    expect(choices.map((button) => [button.value, button.textContent?.trim()])).toEqual([
+      ["always", "Always"],
+      ["limits", "Only past these limits"],
+    ]);
+    const [alwaysChoice, limitsChoice] = choices;
     expect(approval!.value).toBe("always");
     expect(hintText()).toBe("Staff who can't approve discounts need an approver's PIN every time.");
     expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
 
-    await choose(el, "approval", "limits");
+    limitsChoice!.click();
+    await settle(el);
     expect(hintText()).toBe(
       "Leave a limit blank for none. The limit for all discounts on a bill applies too.",
     );
     expect(field(el, "maxPercent")).toBeVisible();
     expect(field(el, "maxAmount")).toBeVisible();
-    await choose(el, "approval", "always");
+    alwaysChoice!.click();
+    await settle(el);
     expect(
       ["comp", "discount_percent", "discount_amount"].map(
         (action) => actionBox(el, action).checked,

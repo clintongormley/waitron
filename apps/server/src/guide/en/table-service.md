@@ -48,7 +48,8 @@ list. Right-click its name or **Edit** link and choose **Open link in new tab**.
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
 so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.
 New discount reasons start on **Always**.
-Choose **Only past these limits** and set a percentage limit per item, an amount limit per bill, or both.
+To allow discounts without approval up to a limit, choose **Only past these limits** and set a
+percentage limit per item, an amount limit per bill, or both.
 At a new venue, **Complaint**, **On the house** and **General discount** start on **Always**.
 **Staff meal** starts with a 50% limit per item.
 
