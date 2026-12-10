@@ -198,6 +198,31 @@ describe("a document that takes its invoice to zero", () => {
     ]);
   });
 
+  it("prints no takeaway line for a rate whose only line is an advance taken off", () => {
+    const lines = [
+      { ...drink, gross: "-30.00" },
+      { ...advanceBack, gross: "5.00" },
+    ];
+    for (const line of lines) delete line.net;
+    const { sections } = receiptFigures(
+      backOut(
+        {
+          total: "-25.00",
+          vatBreakdown: [
+            { rate: "21.00", base: "-24.79", tax: "-5.21" },
+            { rate: "10.00", base: "4.55", tax: "0.45" },
+          ],
+          lines,
+        },
+        "takeaway",
+      ),
+    );
+    expect(sections).toEqual([
+      ticketRow("Comida y bebida para llevar", "-30.00", "A"),
+      expect.objectContaining({ group: expect.objectContaining({ amount: "5.00" }) }),
+    ]);
+  });
+
   it("lists the dishes of a corrective that leaves money on the invoice (control)", () => {
     const input = backOut({ lines: [burger], total: "-16.50" });
     delete input.result.corrects!.oneLine;

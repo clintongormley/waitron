@@ -2,9 +2,11 @@ import { asc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LEFT_WITHOUT_PAYING_REASON, type NewPendingDiscount } from "@waitron/adjustments";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordCustomerCorrection } from "@waitron/core";
 import {
   adjustments,
+  correctivesOf,
   departments,
   devices,
   kitchenStations,
@@ -12,7 +14,6 @@ import {
   parties,
   printJobs,
   readLiveSeriesIdTx,
-  saleLines,
   saleSettlements,
   sales,
   ticketItems,
@@ -35,6 +36,7 @@ import {
 } from "@waitron/shared";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { attachPrinterToStation } from "./station-printers.js";
+import { printed } from "./testing/advance-bills.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
@@ -75,6 +77,7 @@ import { setStationPrinting } from "./testing/station-printing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let at: CloseVenue;
 let spec: SpecVenue;
@@ -1077,14 +1080,13 @@ describe("closing it", () => {
     }
 
     /** Each line of the sale: VAT rate, base, total with VAT and payment-on-account role. */
-    const linesOf = async (saleId: string) =>
-      (
-        await venue.db
-          .select()
-          .from(saleLines)
-          .where(eq(saleLines.saleId, saleId))
-          .orderBy(saleLines.lineNo)
-      ).map((line) => [line.vatRate, line.lineTotal, line.lineGross, line.advanceRole]);
+    const linesOf = async (bill: CloseBill, saleId: string) =>
+      (await specSaleLines(spec, bill.tabId, saleId)).map((line) => [
+        line.vatRate,
+        line.lineTotal,
+        line.lineGross,
+        line.advanceRole,
+      ]);
 
     /** The base and VAT left at each rate, in cents, of the receipt and every correction of it. */
     async function leftOf(receipt: string) {
@@ -1092,7 +1094,7 @@ describe("closing it", () => {
       const versions = await venue.db
         .select()
         .from(sales)
-        .where(or(eq(sales.id, receipt), eq(sales.correctsSaleId, receipt)));
+        .where(or(eq(sales.id, receipt), correctivesOf(sql`${sales}`, sql`${receipt}`)));
       for (const { rate, base, tax } of versions.flatMap((sale) => sale.vatBreakdown)) {
         const sum = (left[rate] ??= [0, 0]);
         sum[0] += decimalToCents(decimal(base));
@@ -1187,9 +1189,24 @@ describe("closing it", () => {
           corrects: [{ number }],
         },
       ]);
-      expect(await linesOf(again.credit[0]!.saleId)).toEqual([
+      expect(await linesOf(bill, again.credit[0]!.saleId)).toEqual([
         [2100, -2480, -3000, null],
         [1000, 455, 500, "deduction"],
+      ]);
+      const paper = printed(
+        await inTx(venue, (tx) =>
+          readTransactionReceipt(venue.backend, tx, venue.cfg, again.credit[0]!.saleId),
+        ),
+      );
+      const { takeawayGoods } = receiptLabelsFor("es-ES");
+      expect(paper.slice(paper.findIndex((row) => row.startsWith(takeawayGoods)))).toEqual([
+        `${takeawayGoods} -30,00 A`,
+        expect.stringMatching(/^-1 .* 5,00 B$/),
+        "Base 4,55 · IVA 10 % 0,45",
+        "TOTAL -25,00 €",
+        "Tipo Base IVA Total",
+        "A 21 % -24,80 -5,20 -30,00",
+        "B 10 % 4,55 0,45 5,00",
       ]);
       expect(await leftOf(receipt)).toEqual({ "21.00": [0, 0], "10.00": [0, 0] });
 
@@ -1204,7 +1221,7 @@ describe("closing it", () => {
           { rate: "10.00", base: "-4.55", vat: "-0.45" },
         ],
       });
-      expect(await linesOf(last.saleId)).toEqual([
+      expect(await linesOf(again.bill, last.saleId)).toEqual([
         [2100, 2479, 3000, null],
         [1000, -455, -500, "deduction"],
       ]);

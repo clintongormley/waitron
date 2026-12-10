@@ -289,7 +289,8 @@ function oneLineFigures(input: ReceiptDocumentInput, oneLine: OneLine): ReceiptF
         addDecimal(decimal(base), decimal(tax)),
         sumDecimals(at.map((line) => decimal(line.gross))),
       );
-      return isZeroDecimal(lineBase) && isZeroDecimal(gross)
+      // Only a full invoice's lines carry the base to take off here (`net`).
+      return isZeroDecimal(gross) && (figures.simplified || isZeroDecimal(lineBase))
         ? []
         : [{ rate, base: lineBase, gross }];
     },

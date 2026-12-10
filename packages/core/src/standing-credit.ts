@@ -1,9 +1,8 @@
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
   decimal,
-  decimalToBasisPoints,
-  decimalToCents,
   negateDecimal,
+  subtractDecimal,
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
@@ -12,7 +11,7 @@ import { readStored, type StoredHistory } from "./correction-history.js";
 import { latestVersionOf } from "./correction-target.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import { receiptStandingAndLines, type ReceiptStanding } from "./receipt-standing.js";
-import { latestVersionFigures } from "./restatement-figures.js";
+import { latestVersionFigures, restate } from "./restatement-figures.js";
 import "./errors.js";
 
 export interface StandingCredit {
@@ -28,8 +27,8 @@ export interface StandingCredit {
  * The credit that takes the correction target `targetId` (`correctionTargetFor`) to zero: minus its
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
  * lines, a line taking an advance off or one refunds took to nothing left out
- * (`receiptStandingAndLines` without `keepGivenBack` or `keepDeductions`). The lines taking an
- * advance off stay when `options` asks for them, as only `recordCustomerReissue` and
+ * (`receiptStandingAndLines` without `keepGivenBack` or `keepDeductions`). Those lines taking an
+ * advance off that no corrective reversed stay when `options` asks for them, as only `recordCustomerReissue` and
  * `previewCustomerReissue` do, or when the lines without them do not come to the figures at every
  * rate: an advance can take off more at its rate than the dishes hold there. Refused as that read
  * refuses, and as `latestVersionFigures` refuses the history. `known`, when given, stands for what
@@ -98,22 +97,18 @@ export async function standingCreditAndLines(
   return { credit, standing, latest, lines };
 }
 
-function linesComeToSplit({ lines, vatBreakdown }: ReceiptStanding): boolean {
-  const left = new Map<number, { base: number; gross: number }>();
-  const add = (rate: string, base: number, gross: number) => {
-    const key = decimalToBasisPoints(decimal(rate));
-    const was = left.get(key) ?? { base: 0, gross: 0 };
-    left.set(key, { base: was.base + base, gross: was.gross + gross });
-  };
-  for (const group of vatBreakdown) {
-    const base = decimalToCents(group.base);
-    add(group.rate, base, base + decimalToCents(group.tax));
-  }
-  for (const line of lines)
-    add(
-      line.vatRate,
-      -decimalToCents(decimal(line.lineTotal)),
-      -decimalToCents(decimal(line.lineGross!)),
-    );
-  return [...left.values()].every(({ base, gross }) => base === 0 && gross === 0);
+function linesComeToSplit({ total, lines, vatBreakdown }: ReceiptStanding): boolean {
+  const reversed = lines.map((line) => {
+    const base = decimal(line.lineTotal);
+    return {
+      rate: decimal(line.vatRate),
+      base: negateDecimal(base),
+      tax: subtractDecimal(base, decimal(line.lineGross!)),
+    };
+  });
+  const left = restate(
+    { total, vatBreakdown },
+    { total: negateDecimal(total), vatBreakdown: reversed },
+  );
+  return left.vatBreakdown.length === 0;
 }
