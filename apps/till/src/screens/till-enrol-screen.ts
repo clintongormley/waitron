@@ -89,6 +89,10 @@ export class TillEnrolScreen extends LitElement {
         padding-block-end: var(--wt-space-5);
       }
 
+      .pairing-step:has(> wt-form-actions) {
+        padding-block-end: var(--wt-space-4);
+      }
+
       .pairing-step .title {
         width: fit-content;
         font-size: var(--wt-font-size-xl);
@@ -103,6 +107,11 @@ export class TillEnrolScreen extends LitElement {
 
       .pairing-step .hint:not(.dashboard-status) {
         color: var(--wt-color-text);
+      }
+
+      .dashboard-path {
+        display: inline-block;
+        max-inline-size: 100%;
       }
 
       .dashboard-status {
@@ -149,7 +158,6 @@ export class TillEnrolScreen extends LitElement {
 
       wt-form-actions {
         --wt-form-actions-surface: var(--wt-color-bg);
-        padding-block-end: 0;
       }
 
       :host(.dialog-enrol) wt-form-actions {
@@ -164,6 +172,10 @@ export class TillEnrolScreen extends LitElement {
 
       [data-submit] {
         flex: 1;
+      }
+
+      [data-name] {
+        margin-block-start: var(--wt-space-2);
       }
 
       .number {
@@ -461,7 +473,8 @@ export class TillEnrolScreen extends LitElement {
         ${t("device.join_dashboard_title")}
       </h1>
       <p class="hint" id="pairing-directions">
-        ${before}<strong>${t("device.join_approval_link").replace(" →", "\u00a0→")}</strong>${between}<strong>${t("device.join_dashboard_add")}</strong>${after}
+        ${before}<strong class="dashboard-path">${t("device.join_approval_link")}</strong
+        >${between}<strong>${t("device.join_dashboard_add")}</strong>${after}
       </p>
       <p class="hint dashboard-status" role="status">
         <wt-spinner size="lg" decorative></wt-spinner>${t("device.join_dashboard_status")}
@@ -509,7 +522,7 @@ export class TillEnrolScreen extends LitElement {
       <h1 class="title">${t("device.join_name_title")}</h1>
       <p class="hint">
         ${t("device.join_name_hint")} ${t("device.join_approval_guide")}
-        <strong>${t("device.join_approval_link")}</strong>.
+        <strong class="dashboard-path">${t("device.join_approval_link")}</strong>.
       </p>
       <wt-input
         @keydown=${(e: KeyboardEvent) =>
