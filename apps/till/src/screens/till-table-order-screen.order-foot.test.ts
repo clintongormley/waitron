@@ -6,12 +6,14 @@ import {
   cleanupWidgets,
   loadPhoneFont,
   PHONE_FONT,
+  draftServer,
   pressTick,
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
+import { toDraftLineInput } from "../state/draft-lines.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
@@ -36,6 +38,11 @@ import {
   footerParty,
   mountFooter,
 } from "./till-table-order-screen.panel-footer.test-helpers.js";
+import {
+  current,
+  currentGroup,
+  row,
+} from "./till-table-order-screen.current-orders.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -47,7 +54,7 @@ const dishes = Array.from({ length: 40 }, (_, n) => ({
   name: `Dish ${n}`,
 }));
 
-const foot = (el: TillTableOrderScreen, kind: "menu" | "pay" | "send") =>
+const foot = (el: TillTableOrderScreen, kind: "menu" | "pay" | "send" | "finish") =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${kind}"]`);
 const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 
@@ -97,6 +104,95 @@ async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
   await el.updateComplete;
   return captured;
 }
+
+describe("A1981 Finish table in the order foot", () => {
+  const paid = {
+    ...footerBill,
+    status: "settled" as const,
+    outstanding: "0.00",
+    hasPayments: true,
+  };
+  const empty = {
+    ...footerBill,
+    workingOrderId: "wo-5",
+    billNumber: 2,
+    total: "0.00",
+    outstanding: "0.00",
+  };
+  const noOrders = current({ groups: [], ungrouped: [] });
+
+  it.each([
+    { width: 390, payFirst: false },
+    { width: 1280, payFirst: true },
+  ])(
+    "offers Finish after payment at $width px and finishes only on a press",
+    async ({ width, payFirst }) => {
+      const { el } = await inWindow(width, 844, [], {
+        party: footerParty,
+        orderId: paid.workingOrderId,
+        bills: [paid, empty],
+        currentOrders: noOrders,
+        tablePayFirst: payFirst,
+      });
+      let finishes = 0;
+      el.addEventListener("finish-table", () => finishes++);
+      const finish = foot(el, "finish");
+      expect.soft(finish?.textContent?.trim()).toBe(t("table.finish"));
+      expect.soft(foot(el, "menu")?.checkVisibility() ?? false).toBe(width === 390);
+      expect.soft(foot(el, "send")).toBeNull();
+      expect.soft(foot(el, "pay")).toBeNull();
+      expect(finishes).toBe(0);
+      if (finish !== null) await userEvent.click(finish);
+      expect(finishes).toBe(1);
+    },
+  );
+
+  it("keeps Finish out until there is a paid bill and the sibling bill is known to be empty", async () => {
+    const { el } = await inWindow(390, 844, [], {
+      party: footerParty,
+      orderId: paid.workingOrderId,
+      bills: [{ ...empty, workingOrderId: paid.workingOrderId }],
+      currentOrders: noOrders,
+    });
+    expect(foot(el, "finish")).toBeNull();
+
+    el.bills = [paid, { ...empty, total: "2.00", outstanding: "2.00" }];
+    await el.updateComplete;
+    expect(foot(el, "finish")).toBeNull();
+
+    el.bills = [paid, empty];
+    el.currentOrders = null;
+    await el.updateComplete;
+    expect(foot(el, "finish")).toBeNull();
+
+    const freeDish = row("free", "Coffee", "1.000", { workingOrderId: "wo-5", netAmount: "0.00" });
+    for (const orders of [
+      { ...noOrders, ungrouped: [freeDish] },
+      { ...noOrders, groups: [currentGroup("g1", 1, "fired", [freeDish])] },
+    ]) {
+      el.currentOrders = orders;
+      await el.updateComplete;
+      expect(foot(el, "finish")).toBeNull();
+    }
+
+    el.currentOrders = noOrders;
+    const server = draftServer();
+    el.partyDrafts = [
+      server.save("v1", {
+        billId: "wo-5",
+        draftId: null,
+        revision: 0,
+        lines: [toDraftLineInput({ product: beer, quantity: "1" })],
+      }),
+    ];
+    await el.updateComplete;
+    expect(foot(el, "finish")).toBeNull();
+
+    el.partyDrafts = [];
+    await el.updateComplete;
+    expect(foot(el, "finish")?.checkVisibility()).toBe(true);
+  });
+});
 
 describe("the order foot's Send", () => {
   it("offers removal for selected dishes without a standalone Discard button", async () => {

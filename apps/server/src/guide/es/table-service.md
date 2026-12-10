@@ -983,9 +983,10 @@ el nombre de la cuenta, lo que queda por pagar, lo que se pagó de más, por eje
 más**, o **Pagada ✓** (**Pago aplazado** si se cerró como pago aplazado), y una línea como **Ana tiene un
 pedido sin enviar: 3 artículos** por cada persona con platos sin enviar en esa cuenta. Cuando otra
 cuenta tiene platos tuyos sin enviar, el selector lo indica, como **✎ Cuenta 2 sin enviar**, y la
-lista marca esa cuenta con **✎ Sin enviar**. Elige una fila para poner esa cuenta en pantalla. Una cuenta pagada también se abre, para que puedas ponerle
-nombre o, si tiene ticket, imprimir una copia, pero no admite platos nuevos. **+ Cuenta nueva** está
-siempre al final de la lista: abre una cuenta nueva y vacía en la mesa y la pone en pantalla.
+lista marca esa cuenta con **✎ Sin enviar**. Elige una fila para poner esa cuenta en pantalla. En el
+móvil, se abre la **Carta** si la cuenta está vacía y el **Pedido** si tiene platos. Puedes poner nombre
+a una cuenta pagada o imprimir una copia de su ticket. Elige **+ Cuenta nueva**, al final de la lista,
+para abrir otra cuenta en la mesa.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
@@ -1001,8 +1002,8 @@ Toca el nombre de la mesa para abrir su menú. Arriba puedes ver los
 comensales, el importe pendiente, las cuentas, la hora a la que se sentaron y los avisos activos. Puedes consultar
 **Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar
 **Cuenta pedida**. Usa **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para cambiar
-dónde se sienta el grupo. **Cerrar mesa** está al final. En una pantalla baja, desplázate por el
-panel hasta encontrarlo.
+dónde se sienta el grupo. **Cerrar mesa** está al final del panel. Si la mesa está pagada por completo
+y no quedan platos por enviar, también puedes elegir **Cerrar mesa** al pie del pedido.
 
 **Alergias**, **Comensales** y **Poner nombre a los clientes** abren un editor. Pulsa el nombre
 de la mesa en la parte superior para volver a la misma cuenta. Usa **Atrás** en la parte superior
@@ -1591,7 +1592,9 @@ Si la mesa está en una zona con **Cobrar antes de enviar** activado, añade la 
 Si vuelves atrás desde Cobrar, la ronda se queda en la cuenta. La cocina recibe los platos al cobrar
 la cuenta. Si un cliente paga solo algunos artículos, la cocina recibe solo esos platos.
 
-Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa** cuando se vayan los clientes.
+Para otra ronda después de cobrar, toca **Carta** junto a **Cerrar mesa** en el móvil. Se abre una
+cuenta vacía para la ronda. En una pantalla ancha, elige **+ Cuenta nueva**. Elige **Cerrar mesa**
+cuando se vayan los clientes.
 
 ## Cobra toda la cuenta o una parte {#pay-window}
 

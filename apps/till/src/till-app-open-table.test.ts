@@ -27,7 +27,10 @@ import { ServerRouter } from "./api/server-router.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
+import { toDraftLineInput } from "./state/draft-lines.js";
+import { current } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import {
+  beer,
   orderBackButton,
   leaveMenuSheet,
   resized,
@@ -2591,6 +2594,174 @@ describe("A797 the view a handheld opens a table on", () => {
     menuItemId: null,
     parentProductId: null,
   };
+
+  it("A1981 opens a bill with only saved unsent dishes on Order", async () => {
+    const { el } = await mountApp({ smallScreen: true });
+    const first = await openTable(el);
+    await resized(first);
+    await tapMenuDish(first, "Beer");
+    await leaveMenuSheet(first);
+    await back(el);
+    const returned = await reopen(el, "t4");
+    await resized(returned);
+    expect(returned.draftStore?.lines).toHaveLength(1);
+    expect.soft(shownView(returned)).toBe("order");
+    expect(location.pathname).toBe("/pos/tabs/floor/zone/z1/table/t4/bill/wo-4");
+  });
+
+  it("A1981 opens a paid bill on Order when its lines are refused", async () => {
+    const { el } = await mountApp({
+      smallScreen: true,
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          partyBillOf("v1", "wo-4", 1, { status: "settled", total: "3.00", hasPayments: true }),
+        ]),
+      getTabLines: vi.fn().mockRejectedValue({ code: "bill.not_open", status: 409 }),
+    });
+    const order = await openTable(el);
+    await resized(order);
+    expect(order.bills.map(({ status }) => status)).toEqual(["settled"]);
+    expect.soft(order.historyPane).toBe("order");
+    expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+  });
+
+  it.each(["empty", "refused", "draft only"] as const)(
+    "A1981 keeps Order while switching bills, then handles the %s answer",
+    async (result) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let switching = false;
+      const listDrafts = vi.fn(async (id: string) => {
+        if (switching && result === "draft only") await held;
+        return server.listDrafts(id);
+      });
+      server.bills.add("wo-5");
+      if (result === "draft only")
+        server.save("v1", {
+          billId: "wo-5",
+          draftId: null,
+          revision: 0,
+          lines: [toDraftLineInput({ product: beer, quantity: "1" })],
+        });
+      const { el } = await mountApp({
+        smallScreen: true,
+        listDrafts,
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            partyBillOf("v1", "wo-4", 1, { outstanding: "3.00" }),
+            partyBillOf("v1", "wo-5", 2),
+          ]),
+        getTabLines: vi.fn(async (id: string) => {
+          if (id === "wo-4") return { lines: [served], revision: 1 };
+          await held;
+          if (result === "refused") throw new TypeError("offline");
+          return { lines: [], revision: 1 };
+        }),
+      });
+      const order = await openTable(el);
+      await resized(order);
+      switching = true;
+      try {
+        const draftReads = listDrafts.mock.calls.length;
+        emit(order, "switch-bill", { workingOrderId: "wo-5" });
+        if (result === "draft only")
+          await expect.poll(() => listDrafts.mock.calls.length).toBeGreaterThan(draftReads);
+        else await expect.poll(() => api.getTabLines).toHaveBeenCalledWith("wo-5");
+        expect.soft(order.historyPane).toBe("order");
+      } finally {
+        release();
+        await flush(el);
+      }
+      expect.soft(shownView(order)).toBe(result === "empty" ? "menu" : "order");
+      expect(location.pathname).toBe(
+        `/pos/tabs/floor/table/t4/bill/wo-5${result === "empty" ? "/pane/menu" : ""}`,
+      );
+      if (result === "draft only") expect(order.draftStore?.lines).toHaveLength(1);
+      if (result !== "empty") return;
+      emit(order, "switch-bill", { workingOrderId: "wo-4" });
+      await flush(el);
+      expect(shownView(order)).toBe("order");
+      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+    },
+  );
+
+  it("A1981 restores an explicit Menu address on reload even when the bill has dishes", async () => {
+    const phone = {
+      smallScreen: true,
+      getTabLines: vi.fn().mockResolvedValue({ lines: [served], revision: 0 }),
+    };
+    const first = await mountApp(phone);
+    const order = await openTable(first.el);
+    await resized(order);
+    await showView(order, "menu");
+    const path = location.pathname;
+    expect(path).toBe("/pos/tabs/floor/table/t4/bill/wo-4/pane/menu");
+    first.host.remove();
+
+    loadedAs("reload");
+    const { el } = await mountApp({
+      ...phone,
+      resume: vi.fn().mockResolvedValue({ displayName: "Ana", personId: "p1", permissions: [] }),
+    });
+    await expect.poll(() => tableOrder(el) && shownView(tableOrder(el)!)).toBe("menu");
+    expect(location.pathname).toBe(path);
+  });
+
+  it.each(["new", "existing", "still owing"] as const)(
+    "A1981 Menu after payment when the other bill is %s",
+    async (which) => {
+      const newBill = vi.fn().mockResolvedValue({ billId: "wo-5", revision: 5 });
+      const finishTable = vi.fn();
+      server.bills.add("wo-5");
+      const paid = partyBillOf("v1", "wo-4", 1, {
+        status: "settled",
+        total: "3.00",
+        hasPayments: true,
+      });
+      const other = partyBillOf("v1", "wo-5", 2, {
+        outstanding: which === "still owing" ? "2.00" : "0.00",
+      });
+      const { el } = await mountApp({
+        smallScreen: true,
+        createPartyBill: newBill,
+        finishTable,
+        getPartyBills: vi.fn(async () =>
+          which !== "new" || newBill.mock.calls.length > 0 ? [paid, other] : [paid],
+        ),
+        getTabLines: vi.fn(async (id: string) => {
+          if (id === "wo-4") throw { code: "bill.not_open", status: 409 };
+          return { lines: [], revision: 0 };
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue(current({ groups: [], ungrouped: [] })),
+      });
+      const order = await openTable(el);
+      await resized(order);
+      const foot = (name: string) =>
+        order.shadowRoot!.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${name}"]`);
+      expect(foot("finish")?.checkVisibility() ?? false).toBe(which !== "still owing");
+      await userEvent.click(foot("menu")!);
+
+      const billId = which === "still owing" ? "wo-4" : "wo-5";
+      const path = `/pos/tabs/floor/table/t4/bill/${billId}`;
+      await expect.poll(() => location.pathname).toBe(`${path}/pane/menu`);
+      expect(order.orderId).toBe(billId);
+      expect(newBill).toHaveBeenCalledTimes(which === "new" ? 1 : 0);
+      if (which === "still owing") return;
+
+      history.back();
+      await expect.poll(() => location.pathname).toBe(path);
+      await expect.poll(() => foot("finish")?.checkVisibility()).toBe(true);
+      await userEvent.click(foot("menu")!);
+      await tapMenuDish(order, "Beer");
+      await leaveMenuSheet(order);
+      expect(order.orderId).toBe("wo-5");
+      expect(foot("send")?.textContent?.trim()).toBe("Send 1");
+      expect(foot("finish")).toBeNull();
+      expect(finishTable).not.toHaveBeenCalled();
+    },
+  );
 
   it("at 390 px, Back from New order returns to the same bill on Order and then to Floor", async () => {
     const priorViewport = [innerWidth, innerHeight] as const;

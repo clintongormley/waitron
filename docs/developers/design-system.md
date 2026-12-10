@@ -570,6 +570,10 @@ own bottom inset. Use the `footer` part to remove the top border when the button
 surface; a rule on that part that puts the link in a column beside the actions assumes the foot
 holds only the actions and the link.
 
+Use the till's `renderOrderFoot()` for order actions. For a table ready to finish, pass `onFinish`
+and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
+and draws **Menu** beside it when `menu` is true.
+
 On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
 `SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query, and orders
 the buttons with `mainLast(sideways, main, ...others)` from the same file. Give `SidewaysFoot` the

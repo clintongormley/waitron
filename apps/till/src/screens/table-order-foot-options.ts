@@ -1,0 +1,131 @@
+import type { TemplateResult } from "lit";
+import type { PartyBill } from "../api/floor-api.js";
+import type { CurrentOrders } from "../api/kitchen-api.js";
+import { emptyOpenBill } from "../state/bill-state.js";
+import { newOrderItems } from "../state/new-order-count.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { renderOrderFoot } from "../widgets/order-foot.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+
+function hasSentDishes(orders: CurrentOrders | null, billId: string | undefined): boolean {
+  const onBill = (row: { workingOrderId: string }) => row.workingOrderId === billId;
+  return (
+    orders?.ungrouped.some(onBill) === true ||
+    orders?.groups.some((group) => group.rows.some(onBill)) === true
+  );
+}
+
+export function openingTablePane(
+  screen: TillTableOrderScreen,
+  bill: PartyBill | undefined,
+  draft: WorkingOrderStore | null,
+): "order" | "menu" | undefined {
+  if (
+    bill?.status === "settled" ||
+    (screen.embedded && screen.activeTableId === undefined) ||
+    (screen.billLinesReady && screen.lines.length > 0) ||
+    hasSentDishes(screen.currentOrders, screen.orderId) ||
+    (screen.billDraftReady &&
+      ((draft?.lineCount ?? 0) > 0 ||
+        screen.partyDrafts.some(
+          (saved) => saved.billId === screen.orderId && saved.lines.length > 0,
+        )))
+  )
+    return "order";
+  return screen.billLinesReady && screen.billDraftReady ? "menu" : undefined;
+}
+
+export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderStore | null) {
+  if (
+    screen.party?.state !== "open" ||
+    !screen.billDraftReady ||
+    screen.currentOrders === null ||
+    screen.currentOrdersUnread ||
+    (draft?.lineCount ?? 0) > 0 ||
+    screen.otherDrafts.some((saved) => saved.lines.length > 0) ||
+    screen.partyDrafts.some((saved) => saved.lines.length > 0) ||
+    screen.retainedDraft !== null
+  )
+    return undefined;
+  const paid = (bill: PartyBill) => bill.status === "settled" && !bill.leftUnpaid;
+  if (!screen.bills.some(paid)) return undefined;
+  const empty = screen.bills.filter((bill) => {
+    const id = bill.workingOrderId;
+    const sent =
+      hasSentDishes(screen.currentOrders, id) || (screen.orderId === id && screen.lines.length > 0);
+    return !bill.holdsMoney && emptyOpenBill(bill, sent ? 1 : 0, 0);
+  });
+  if (
+    screen.bills.some((bill) => bill.status !== "abandoned" && !paid(bill) && !empty.includes(bill))
+  )
+    return undefined;
+  return { emptyBillId: empty[0]?.workingOrderId };
+}
+
+interface TableOrderFootControls {
+  finish: boolean;
+  pays: boolean;
+  help: TemplateResult | undefined;
+  selected(line: OrderLine): boolean;
+  remove(draft: WorkingOrderStore): TemplateResult;
+  payOffered(): boolean;
+  payAmount(): string | null;
+  payAmountPending(): boolean;
+  payPrimary(): boolean;
+  payUnavailable(): boolean;
+  draftActionsBusy(draft: WorkingOrderStore): boolean;
+  sendable(line: OrderLine): boolean;
+  sendDisabled(draft: WorkingOrderStore): boolean;
+  sendLoading(draft: WorkingOrderStore): boolean;
+  onMenu(): void;
+  onFinish(): void;
+  onPay(): void;
+  onSend(): void;
+}
+
+export function tableOrderFoot(
+  screen: TillTableOrderScreen,
+  store: WorkingOrderStore | null,
+  controls: TableOrderFootControls,
+): TemplateResult {
+  if (controls.finish)
+    return renderOrderFoot({
+      menu: store !== null && !screen.wide,
+      payAmount: null,
+      sendCount: null,
+      onMenu: controls.onMenu,
+      onSend: controls.onSend,
+      onFinish: controls.onFinish,
+      busy: screen.busy || screen.newBillBusy,
+    });
+  const payAndSend = screen.tablePayFirst && store !== null && store.lineCount > 0;
+  const selecting = payAndSend && store.lines.some(controls.selected);
+  return renderOrderFoot({
+    help: controls.help,
+    menu: store !== null && !screen.wide && !selecting,
+    extraAction: selecting ? controls.remove(store) : undefined,
+    payAndSend,
+    payAmount:
+      !selecting && (payAndSend ? controls.payOffered() : controls.pays)
+        ? controls.payAmount()
+        : null,
+    payAmountPending: controls.payAmountPending(),
+    payPrimary: controls.payPrimary(),
+    payUnavailable: !payAndSend && controls.payUnavailable(),
+    payDisabled:
+      screen.busy ||
+      (payAndSend &&
+        (!screen.takesPayment ||
+          controls.draftActionsBusy(store) ||
+          !store.lines.every(controls.sendable))),
+    sendCount:
+      store === null || screen.tablePayFirst
+        ? null
+        : newOrderItems(store.lines.filter(controls.sendable)),
+    sendDisabled: store !== null && controls.sendDisabled(store),
+    sendLoading: store !== null && controls.sendLoading(store),
+    onMenu: controls.onMenu,
+    onPay: payAndSend ? controls.onSend : controls.onPay,
+    onSend: controls.onSend,
+  });
+}

@@ -2098,7 +2098,7 @@ export class TillApp extends LitElement {
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
   /** The bill chosen last in the switcher while the draft's save before showing it is out. */
-  #switchTo: string | undefined;
+  #switchTo: { workingOrderId: string; menu: boolean } | undefined;
   /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
   #groupsRead = 0;
   #groupsShown = 0;
@@ -10033,23 +10033,24 @@ export class TillApp extends LitElement {
   }
 
   async #onSwitchBill(event: Event): Promise<void> {
-    const shown = await this.#switchToBill(
-      (event as CustomEvent<{ workingOrderId: string }>).detail.workingOrderId,
-    );
+    const { workingOrderId, menu } = (
+      event as CustomEvent<{ workingOrderId: string; menu?: boolean }>
+    ).detail;
+    const shown = await this.#switchToBill(workingOrderId, menu);
     if (shown) await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
   }
 
   /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
    * the table or the bill on screen changed while the save was out. True when it showed a bill, whose
    * lines and balance the caller reads. */
-  async #switchToBill(workingOrderId: string): Promise<boolean> {
-    this.#switchTo = workingOrderId;
+  async #switchToBill(workingOrderId: string, menu = false): Promise<boolean> {
+    this.#switchTo = { workingOrderId, menu };
     const left = this.#billLeaving();
     if (!(await this.#flushBeforeSwitch())) return false;
     const chosen = this.#switchTo;
     this.#switchTo = undefined;
     if (chosen === undefined) return false;
-    this.#showBill(chosen, left);
+    this.#showBill(chosen.workingOrderId, left, chosen.menu);
     return true;
   }
 
@@ -10070,7 +10071,7 @@ export class TillApp extends LitElement {
 
   /** The floor read carries the bill just left's unsent dishes into the switcher's marks; `left`,
    * taken before its save, keeps them in the table's Still to pay ({@link afterLeaving}). */
-  #showBill(workingOrderId: string, left?: LeftBill): void {
+  #showBill(workingOrderId: string, left?: LeftBill, menu = false): void {
     const adds = left && this.renderRoot.querySelector("till-table-order-screen")?.unsentAdds();
     const { bills, reread } = afterLeaving(this.partyBills, left, adds);
     this.partyBills = bills;
@@ -10079,7 +10080,7 @@ export class TillApp extends LitElement {
     this.billGone = null;
     this.#chooseBill(workingOrderId);
     if (this.#navigation.tableAddress() !== undefined)
-      void this.#tableOpener.writeTableAddress(null);
+      void this.#tableOpener.writeTableAddress(null, menu);
     if (reread) void this.#rereadBillsOnTimer();
     void this.#refreshFloor();
   }
@@ -10099,12 +10100,12 @@ export class TillApp extends LitElement {
   /** + New bill: one empty bill on the party, asked for at the revision the screen shows. A refusal
    * (another till changed the party first) is said as every party command's is, and the screen
    * stays on its bill; nothing is asked again by itself, and a tap while one is out does nothing. */
-  async #onNewBill(): Promise<void> {
+  async #onNewBill(menu = false): Promise<void> {
     const party = this.orderParty;
     if (party === null || this.newBillsOut.has(party.id)) return;
     this.newBillsOut = new Set([...this.newBillsOut, party.id]);
     try {
-      await this.#askForNewBill(party);
+      await this.#askForNewBill(party, menu);
     } finally {
       this.newBillsOut = new Set([...this.newBillsOut].filter((id) => id !== party.id));
     }
@@ -10113,7 +10114,7 @@ export class TillApp extends LitElement {
   /** The new bill is shown only while the bill on screen is still the one + New bill was tapped
    * on; a bill the waiter chose since stays, and the bills read lists the new one beside it. A
    * failed bills read leaves the new bill shown and says the table could not be read again. */
-  async #askForNewBill(party: TableParty): Promise<void> {
+  async #askForNewBill(party: TableParty, menu: boolean): Promise<void> {
     const visit = this.#orderVisit;
     const live = () => visit === this.#orderVisit && this.orderParty?.id === party.id;
     if (!(await this.#flushBeforeSwitch()) || !live()) return;
@@ -10130,7 +10131,7 @@ export class TillApp extends LitElement {
     if (!live()) return;
     const { read, bills } = await this.#loadPartyBills(undefined, false);
     if (!live() || this.activeTabId !== tappedOn) return;
-    this.#showBill(created.billId);
+    this.#showBill(created.billId, undefined, menu);
     if (bills === null && read === this.#partyBillsRead) this.errorKey = "table.reread_failed";
     await this.#loadTabLines();
   }
@@ -12903,6 +12904,8 @@ export class TillApp extends LitElement {
       embedded
       .lines=${this.tabLines}
       .linesRead=${this.#linesRead}
+      .billLinesReady=${this.#linesRead?.billId === this.activeTabId && this.#linesRead?.failed !== true}
+      .billDraftReady=${draft !== null}
       .groups=${this.tabGroups}
       .serviceVisit=${this.#orderVisit}
       .currentOrders=${this.currentOrders}
@@ -13142,6 +13145,8 @@ export class TillApp extends LitElement {
           slot="drill"
           .lines=${this.tabLines}
           .linesRead=${this.#linesRead}
+          .billLinesReady=${this.#linesRead?.billId === this.activeTabId && this.#linesRead?.failed !== true}
+          .billDraftReady=${draft !== null}
           .groups=${this.tabGroups}
           .serviceVisit=${this.#orderVisit}
           .currentOrders=${this.currentOrders}
@@ -13763,7 +13768,7 @@ export class TillApp extends LitElement {
         @request-bill=${(event: Event) => void this.#onRequestBill(event)}
         @take-payment=${(event: Event) => void this.#onSwitchBill(event)}
         @switch-bill=${(event: Event) => void this.#onSwitchBill(event)}
-        @new-bill=${() => void this.#onNewBill()}
+        @new-bill=${(event: CustomEvent<{ menu?: boolean }>) => void this.#onNewBill(event.detail?.menu)}
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}
         @reprint-kitchen-tickets=${(event: Event) => void this.#onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}

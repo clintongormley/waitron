@@ -263,7 +263,10 @@ export class TillTableOpening {
     await this.openTableFromEvent({ tableId, seated: true, billId }, address);
   }
 
-  async writeTableAddress(address: TableAddress | null | undefined): Promise<void> {
+  async writeTableAddress(
+    address: TableAddress | null | undefined,
+    menuAfterSwitch = false,
+  ): Promise<void> {
     const tableId = this.host.activeTableId();
     const billId = this.host.activeTabId();
     this.endTableOpening();
@@ -279,6 +282,7 @@ export class TillTableOpening {
           visit === this.host.orderVisit() &&
           this.host.orderScreenShown() &&
           this.host.activeTabId() === billId,
+        menuAfterSwitch,
       );
   }
 

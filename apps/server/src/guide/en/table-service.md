@@ -920,10 +920,9 @@ from the bottom. The teal check marks the bill you have open. Each row shows the
 name, what it still owes, how much it was paid over its total, such as **€5.00 overpaid**, or
 **Paid ✓** (**Deferred payment** for a bill closed as a deferred payment), and a line such as **Ana has an unsent order: 3 items** for each person with dishes on that bill not yet sent. When another bill holds dishes you have not
 sent, the switcher says so, such as **✎ Bill 2 unsent**, and the list marks that bill **✎ Unsent**.
-Choose a row to put that bill on screen. A paid
-bill opens too, so you can name it or, when it has a receipt, print a copy, but it takes no new
-dishes. **+ New bill** is always last in the list: it starts a new, empty bill at the table and puts
-it on screen.
+Choose a row to put that bill on screen. On a phone, you start on **Menu** for an empty bill and
+**Order** for a bill with dishes. You can name a paid bill or print a copy of its receipt. Choose
+**+ New bill**, last in the list, to start another bill at the table.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
@@ -937,7 +936,8 @@ Tap the table name to open the table menu. At the top you can see the guests,
 amount due, bills, seating time and any current warnings. You can check **Allergies**,
 change **Guests** or **Name the party**, and turn **Bill requested** on or off. Use **Move to another
 table**, **Join tables** or **Split the table** to change where the party sits. **Finish table** is at
-the bottom. On a short screen, scroll the sheet down to reach it.
+the bottom of the sheet. When the table is paid in full and there are no dishes to send, you can
+also choose **Finish table** at the bottom of the order.
 
 **Allergies**, **Guests** and **Name the party** open an editor. Tap the table name at the top to
 return to the same bill. Use **Back** at the top of **Move to another table**, **Join tables** or
@@ -1493,7 +1493,8 @@ For a table in a zone with **Pay before sending** on, add the round and choose *
 The round stays on the bill if you go back from Pay. The kitchen gets the dishes when the bill is
 paid. If a guest pays for specific items, the kitchen gets just those dishes.
 
-For another round at the same seat, choose **+ New bill**. Use **Finish table** when the guests leave.
+For another round after payment, tap **Menu** beside **Finish table** on a phone. It opens an empty
+bill for the round. On a wide till, choose **+ New bill**. Choose **Finish table** when the guests leave.
 
 ## Take a whole or part payment {#pay-window}
 

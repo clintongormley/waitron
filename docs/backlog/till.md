@@ -764,25 +764,6 @@ change to a look writes a `Design rule change:` line in its PR.
 - **One dish selected at a time.** A sent dish (Cheese and honey, held) and a dish waiting to be sent
   (Catalan sausage) were both framed in teal at once. Selecting one lets go of the other.
 
-## A1981. A table opens on its order, and a paid table offers Finish table
-
-The owner, 9 December 2026. No mock-ups: the owner chose the footer's shape in the conversation; the
-PR writes a `Design rule change:` line.
-
-- **The menu comes first only while the bill is empty** (owner: "after first being seated, the menu
-  is the right place. after that it should be the order"). Today, on the phone, opening a table from
-  the floor plan, or switching to another bill, always shows the menu. The rule is per bill: an empty
-  bill opens on the menu, one with dishes (sent or not) on its order. The phone screen already means
-  to do this (`opensOnOrder` in `apps/till/src/screens/till-table-order-screen.ts`), but a bill switch
-  first sets the menu and the check seems to run before the bill's dishes have loaded; find why
-  both ways in miss it.
-- **A table paid in full shows Finish table in the footer.** When every bill on the table is paid in
-  full and nothing waits to be sent, the footer's greyed-out Send becomes **Finish table**, which does
-  what the table-title sheet's Finish table does; Menu stays beside it. Anything added to the basket
-  turns it back into Send. Nothing finishes a table by itself: paid guests often stay for a coffee.
-  Today the only Finish table is in the sheet behind the table's name. Removing "Basket is empty"
-  under sent dishes is A1975's.
-
 ## A1983. No PIN digit or dish tap is lost
 
 The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.
