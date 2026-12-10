@@ -9,8 +9,8 @@ type Words = Record<string, string>;
 /**
  * The words a staff screen shows for the units of `lineIds`: a line's saved word first, then the
  * unit's words in the menu's other languages. A line is absent, and shows its saved words alone,
- * when it is sold in Each, its unit is gone, or the unit's word in the saved language has changed.
- * For display only: paper, receipts and sales read the saved words.
+ * when it is sold in Each, no word was saved, its unit is gone, or the unit's word in the saved
+ * language has changed. For display only: paper, receipts and sales read the saved words.
  */
 export async function readStaffUnitNames(
   tx: Transaction,
@@ -43,7 +43,9 @@ export async function readStaffUnitNames(
   const inOnly = (language: string) => ({ defaultLanguage: language, languages: [language] });
   return new Map(
     rows.flatMap(({ lineId, saved, ...unit }): [string, Words][] => {
-      const [language, word] = Object.entries(saved!)[0]!;
+      const [first] = Object.entries(saved!);
+      if (first === undefined) return [];
+      const [language, word] = first;
       if (unitPresentation(unit, language, inOnly(language)).abbreviation !== word) return [];
       const others = languages
         .filter((other) => !Object.hasOwn(saved!, other))

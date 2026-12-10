@@ -27,6 +27,7 @@ import { readCurrentOrders } from "./order-group-reads.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { createStation } from "./kitchen.js";
 import { readMadeHereItems } from "./made-here.js";
+import { previewPayForItems } from "./pay-for-items.js";
 import { readStaffUnitNames } from "./staff-unit-names.js";
 import { readTabLines } from "./stored-order-lines.js";
 import { printedLines } from "./testing/decode-ticket.js";
@@ -40,6 +41,7 @@ import {
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { republishMenus } from "./testing/publish-menu.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { printSaleReceipt } from "./till-sale.js";
 import { listStationQueue } from "./working-order-station-queue.js";
@@ -238,6 +240,32 @@ describe("a sent dish's unit on staff screens", () => {
       { name: "Burger", extras: [{ name: "Water", unitName: words }] },
       { name: "Flan", unitName: words },
     ]);
+  });
+
+  it("leaves a line saved with no word for its unit as it was saved", async () => {
+    const sent = await sentPortion();
+    await inTx(sent.v, (tx) => tx.update(workingOrderLines).set({ unitName: {} }));
+    expect(await staffReads(sent)).toEqual(everyRead({}));
+  });
+
+  it("previews paying for part of a line saved with no word for its unit", async () => {
+    const { v, tabId } = await sentPortion();
+    const [line] = await inTx(v, (tx) =>
+      tx.update(workingOrderLines).set({ unitName: {} }).returning({ id: workingOrderLines.id }),
+    );
+    const preview = await previewPayForItems(
+      { ...v, admission: testTradingAdmission() },
+      v.cfg,
+      tabId,
+      {
+        picks: [{ lineId: line!.id, quantity: "0.5" }],
+        method: "cash",
+        tendered: "100.00",
+      },
+      v.operator,
+      null,
+    );
+    expect(preview.bill.lines).toMatchObject([{ name: "Burger", quantity: "0.500", unitName: {} }]);
   });
 
   it("reads nothing for no lines", async () => {
