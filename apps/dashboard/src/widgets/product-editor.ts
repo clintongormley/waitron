@@ -240,6 +240,7 @@ export class ProductEditor extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    ProductVariantSelection.styles,
     rowActivateStyles,
     takeawayVatScheduleStyles,
     classificationFieldStyles,
@@ -426,7 +427,7 @@ export class ProductEditor extends LitElement {
     action: "edit" | "open",
   ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
-  readonly #variantSelection = new ProductVariantSelection();
+  readonly #variantSelection = new ProductVariantSelection(this);
   @state() private variantOpen = false;
   /** Which variant the variant window is editing, or null while it is adding a new one. */
   @state() private variantIndex: number | null = null;
@@ -1029,6 +1030,7 @@ export class ProductEditor extends LitElement {
   }
 
   private openVariant(index: number | null, via: "row" | "menu"): void {
+    this.#variantSelection.reset();
     const body = this.shadowRoot?.querySelector("wt-modal")?.shadowRoot?.querySelector(".body");
     this.#variantReturn = {
       index,
@@ -1600,7 +1602,6 @@ export class ProductEditor extends LitElement {
         <legend class="group-label has-help">
           ${t("editor.variants")}${this.help(t("editor.variants"), "help.products.variants", "products.variants")}
         </legend>
-        ${this.#variantSelection.notice()}
         ${
           variants.length
             ? html`<dashboard-variant-table
@@ -1897,6 +1898,7 @@ export class ProductEditor extends LitElement {
           }
         }}
       >
+        ${this.#variantSelection.notice()}
         <div class="form">
           <wt-card raised data-section="identity">
             ${

@@ -12,6 +12,7 @@ import {
 } from "@waitron/shared";
 import {
   DialogEntryHistory,
+  ListRefusalActions,
   navigationGuardFor,
   UrlStateController,
   baseStyles,
@@ -46,6 +47,7 @@ import { alwaysNeedsApproval, reasonTable, reasonTableStyles } from "./reason-ta
 import { changesReasonAddress, reasonsPath } from "./reasons-address.js";
 import { MAX_REASON_NAME_LENGTH } from "../reason-limits.js";
 import { reasonDeleteCopy } from "./reason-delete-copy.js";
+import { reasonsScreenBaseStyles } from "./reasons-screen-styles.js";
 import { actionChoice, kindName, t, tf, type StringKey } from "./strings.js";
 
 /** What a Comp reason may offer, in the order the form and the request list them. */
@@ -166,63 +168,13 @@ export class AdjustmentReasonsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    ListRefusalActions.styles,
     ReorderController.styles,
     ReorderController.tableStyles,
     rowActivateStyles,
     reasonTableStyles,
+    reasonsScreenBaseStyles,
     css`
-      :host {
-        display: block;
-        min-width: 0;
-        container-type: inline-size;
-      }
-      h1 {
-        margin-top: 0;
-      }
-      .intro {
-        margin-top: 0;
-        color: var(--wt-color-text-muted);
-      }
-      .toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-block: var(--wt-space-3);
-      }
-      .toolbar wt-input[name="search"] {
-        flex: 1 1 auto;
-      }
-      .alert,
-      .required,
-      .field-error {
-        color: var(--wt-color-danger);
-      }
-      .field-error {
-        margin: var(--wt-space-1) 0 0;
-        font-size: var(--wt-font-size-sm);
-      }
-      .form {
-        display: grid;
-        gap: var(--wt-space-4);
-      }
-      fieldset {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        display: grid;
-        gap: var(--wt-space-2);
-        min-width: 0;
-      }
-      legend {
-        padding: 0;
-        margin-bottom: var(--wt-space-2);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .required {
-        margin-inline-start: var(--wt-space-1);
-      }
       .choice {
         display: flex;
         align-items: center;
@@ -298,7 +250,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     const reason = this.reasons.find((row) => row.id === id);
     if (reason) this.#open({ reason });
     else if (!this.loadError) {
-      this.actionError = codeMessage("adjustment_reason.not_found");
+      this.savedLinkUnavailable = true;
       void this.reasonUrl.write({ reason: null }, true);
     }
   }
@@ -326,6 +278,13 @@ export class AdjustmentReasonsScreen extends LitElement {
   @state() private search = "";
   @state() private loadError?: string;
   @state() private actionError?: string;
+  @state() private savedLinkUnavailable = false;
+  readonly #savedLinkRefusal = new ListRefusalActions(this, "table", () => {
+    this.savedLinkUnavailable = false;
+  });
+  readonly #refusalResize = new ResizeObserver(([entry]) => {
+    if (entry?.target instanceof HTMLElement) this.#positionRefusal(entry.target);
+  });
   @state() private editor?: Editor;
   @state() private draft?: Draft;
   readonly #reasonFeedback = new FormFeedback(this);
@@ -476,6 +435,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#refusalResize.disconnect();
     this.#closingReason = undefined;
     this.#limitGeneration++;
     this.#limitScope?.dispose();
@@ -611,6 +571,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #saveOrder(): void {
+    this.#savedLinkRefusal.clear();
     const ids = this.reasons!.map((reason) => reason.id);
     const generation = this.#moveGeneration;
     this.actionError = undefined;
@@ -640,6 +601,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #open(editor: Editor, opener?: HTMLElement): void {
+    this.#savedLinkRefusal.clear();
     if (this.deleting) this.#closeDelete();
     this.#reasonScope?.dispose();
     this.#reasonScope = undefined;
@@ -848,6 +810,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #openDelete(reason: AdjustmentReason, opener: HTMLElement): void {
+    this.#savedLinkRefusal.clear();
     this.actionError = undefined;
     this.#closeDelete();
     this.#deletion = {};
@@ -1432,8 +1395,30 @@ export class AdjustmentReasonsScreen extends LitElement {
       label=${t("adjustments.search")}
       placeholder=${t("adjustments.search")}
       .value=${this.search}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => (this.search = event.detail.value)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        this.#savedLinkRefusal.clear();
+        this.search = event.detail.value;
+      }}
     ></wt-input>`;
+  }
+
+  #positionRefusal(lists: HTMLElement): void {
+    const heading =
+      lists.querySelector('[data-kind="void"] thead') ??
+      lists.querySelector('[data-kind="void"] header');
+    if (!heading) return;
+    const offset = heading.getBoundingClientRect().bottom - lists.getBoundingClientRect().top;
+    lists.style.setProperty("--wt-floating-refusal-offset", `${Math.ceil(offset)}px`);
+  }
+
+  override updated(): void {
+    const lists = this.renderRoot.querySelector<HTMLElement>(".reason-lists");
+    if (!lists || !this.savedLinkUnavailable) {
+      this.#refusalResize.disconnect();
+      return;
+    }
+    this.#positionRefusal(lists);
+    this.#refusalResize.observe(lists);
   }
 
   override render() {
@@ -1445,18 +1430,24 @@ export class AdjustmentReasonsScreen extends LitElement {
       <div class="toolbar">${this.#renderSearch()}</div>
       ${
         this.reasons
-          ? KINDS.map((kind) =>
-              reasonTable({
-                kind,
-                rows: this.#shown(kind),
-                searching: this.#searching,
-                reorder: this.#reorder[kind],
-                add: this.#renderAdd(kind),
-                remove: (reason, opener) => this.#openDelete(reason, opener),
-                open: (reason, opener) => void this.#openSaved(reason, opener),
-                busy: this.busy,
-              }),
-            )
+          ? html`<div class="reason-lists">
+              ${this.#savedLinkRefusal.render(
+                this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
+                t("adjustments.close_notice"),
+              )}
+              ${KINDS.map((kind) =>
+                reasonTable({
+                  kind,
+                  rows: this.#shown(kind),
+                  searching: this.#searching,
+                  reorder: this.#reorder[kind],
+                  add: this.#renderAdd(kind),
+                  remove: (reason, opener) => this.#openDelete(reason, opener),
+                  open: (reason, opener) => void this.#openSaved(reason, opener),
+                  busy: this.busy,
+                }),
+              )}
+            </div>`
           : nothing
       }
       ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;

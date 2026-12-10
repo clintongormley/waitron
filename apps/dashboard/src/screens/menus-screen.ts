@@ -33,6 +33,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { guard } from "lit/directives/guard.js";
 import {
   baseStyles,
+  ListRefusalActions,
   ChangeObserver,
   subscribeContentLanguages,
   pageTitleStyles,
@@ -250,6 +251,7 @@ export class MenusScreen extends LitElement {
     menuOnlineStyles,
     pageTitleStyles,
     menuListStyles,
+    ListRefusalActions.styles,
     menuEditorHeadingStyles,
     css`
       [data-test="included-by"] a {
@@ -463,7 +465,10 @@ export class MenusScreen extends LitElement {
   @state() private loading = true;
   @state() private loadError: { error: unknown } | null = null;
   @state() private retryingConnection = false;
-  @state() private unavailableMenu = false;
+  @state() private unavailableMenu: "menus.unavailable" | "menus.link_unavailable" | null = null;
+  readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="menus"]', () => {
+    this.unavailableMenu = null;
+  });
 
   /** The menu being edited; null on the list. */
   @state() private menuId: string | null = null;
@@ -1271,7 +1276,7 @@ export class MenusScreen extends LitElement {
     this.#menuReadKey = "";
     this.#includedStatusesFor = null;
     this.menuId = menuId;
-    if (menuId !== null) this.unavailableMenu = false;
+    if (menuId !== null) this.unavailableMenu = null;
     this.#setClashAddress(false);
     this.status = null;
     this.statusError = false;
@@ -1320,8 +1325,10 @@ export class MenusScreen extends LitElement {
     }
     const menu = this.#selectedMenu();
     if (!menu && !this.loading && !this.loadError) {
+      this.unavailableMenu = this.menus.some(({ id, active }) => id === this.menuId && active)
+        ? "menus.unavailable"
+        : "menus.link_unavailable";
       this.#select(null);
-      this.unavailableMenu = true;
       this.#url.write({ menu: null, view: null, ...clearStructureAddress }, true);
       return;
     }
@@ -2114,7 +2121,7 @@ export class MenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${(event: Event) => {
-        this.unavailableMenu = false;
+        this.unavailableMenu = null;
         this.#addOpener = event.currentTarget as HTMLElement;
         void this.#openMenuForm(null);
       }}
@@ -2148,7 +2155,6 @@ export class MenusScreen extends LitElement {
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
       ${this.#renderMemberError()}
-      ${this.unavailableMenu ? html`<p class="error" role="alert">${t("menus.unavailable")}</p>` : nothing}
       <div class="list">
         <wt-data-table
           .noMatchesMessage=${tableNoMatches()}
@@ -2192,7 +2198,7 @@ export class MenusScreen extends LitElement {
           filtersClearAllLabel=${t("table.filters_clear_all")}
           filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
-          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}</wt-data-table
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#menuLinkRefusals.render(this.unavailableMenu ? t(this.unavailableMenu) : null, t("action.close"), "row-refusal")}</wt-data-table
         >
       </div>
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}

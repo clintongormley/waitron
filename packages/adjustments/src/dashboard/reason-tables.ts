@@ -15,6 +15,17 @@ import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
 
 export const reasonTableStyles = css`
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    margin-block: var(--wt-space-3);
+  }
+  .toolbar wt-input[name="search"] {
+    flex: 1 1 auto;
+  }
   thead th {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);

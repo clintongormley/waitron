@@ -57,7 +57,10 @@ export class ListRefusalActions implements ReactiveController {
             role=${announce ? "alert" : "group"}
             .message=${message}
             .closeLabel=${closeLabel}
-            @wt-close=${this.clear}
+            @wt-close=${(event: Event) => {
+              event.stopPropagation();
+              this.clear();
+            }}
           ></wt-banner>
         </div>`
       : nothing;

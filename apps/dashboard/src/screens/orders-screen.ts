@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  ListRefusalActions,
   DialogEntryHistory,
   ChangeObserver,
   UrlStateController,
@@ -27,7 +28,6 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -87,6 +87,7 @@ export class OrdersScreen extends LitElement {
   }
 
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -135,6 +136,13 @@ export class OrdersScreen extends LitElement {
   @state() private loading = true;
   @state() private linkedOrder: string | null = null;
   @state() private detailUnavailable = false;
+  readonly #savedLinkRefusal = new ListRefusalActions(
+    this,
+    'wt-data-table[viewKey="waitron.orders.table"]',
+    () => {
+      this.detailUnavailable = false;
+    },
+  );
   @state() private reprintRow: OrderRowDto | null = null;
   @state() private reprintMode: "receipt" | "choose" = "receipt";
   @state() private printNotice: string | null = null;
@@ -258,6 +266,7 @@ export class OrdersScreen extends LitElement {
   }
 
   #apply(next: OrdersFilter, replace = false) {
+    this.#savedLinkRefusal.clear();
     this.#cancelTableTimer();
     const filter = next.from && next.to ? next : { ...next, from: undefined, to: undefined };
     this.filter = filter;
@@ -273,6 +282,7 @@ export class OrdersScreen extends LitElement {
   }
 
   #chooseDates(key: string): void {
+    this.#savedLinkRefusal.clear();
     this.customDates = key === "custom";
     if (this.customDates) return;
     this.#apply({ ...this.filter, from: undefined, to: undefined, anyDate: key === "any" });
@@ -300,6 +310,7 @@ export class OrdersScreen extends LitElement {
   }
 
   #date(field: "from" | "to", value: string): void {
+    this.#savedLinkRefusal.clear();
     const next = {
       ...this.filter,
       from: this.#dateValue("from"),
@@ -311,6 +322,7 @@ export class OrdersScreen extends LitElement {
   }
 
   #text(field: "table" | "q", value: string, immediate = false): void {
+    this.#savedLinkRefusal.clear();
     if (field === "q") {
       this.#apply({ ...this.filter, q: value.trim() === "" ? undefined : value }, true);
       if (immediate) void this.#pages.reload();
@@ -666,7 +678,6 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${this.detailUnavailable ? html`<wt-notice duration="0">${t("orders.detail_unavailable")}</wt-notice>` : nothing}
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("orders.title")}
@@ -694,6 +705,7 @@ export class OrdersScreen extends LitElement {
         @wt-query-change=${this.#tableQuery}
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
+          this.#savedLinkRefusal.clear();
           this.#pages.move(event.detail.page);
         }}
         .rows=${rows}
@@ -714,7 +726,12 @@ export class OrdersScreen extends LitElement {
         .loadingMessage=${t("orders.loading")}
         .emptyMessage=${tableNoMatches()}
         .errorMessage=${listError}
-        >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}</wt-data-table
+        >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}
+        ${this.#savedLinkRefusal.render(
+          this.detailUnavailable ? t("orders.detail_unavailable") : null,
+          t("action.close"),
+          "row-refusal",
+        )}</wt-data-table
       >
       <dashboard-order-detail-dialog
         .api=${this.api}

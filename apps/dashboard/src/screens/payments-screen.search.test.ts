@@ -157,8 +157,49 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   );
   await expect.poll(() => location.pathname).toBe("/payments");
   expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
-  expect(screen.shadowRoot!.textContent).toContain("That card reader was not found");
+  const refusal = () =>
+    screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      'wt-banner[variant="floating-dismissible"]',
+    );
+  await expect.poll(() => refusal()?.message).toBe("This card reader is no longer available.");
+  expect(refusal()!.closest("wt-data-table")).toBeTruthy();
+  refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await expect.poll(refusal).toBeNull();
 });
+it("floats the missing reader refusal over the connect-provider card", async () => {
+  const { app } = await mountReaderApp({
+    path: "/payments/reader/missing",
+    readers: [],
+    respond: (path) =>
+      path === "/management-api/payments/providers"
+        ? Promise.resolve(Response.json([]))
+        : undefined,
+  });
+  const root = readerScreen(app).shadowRoot!;
+  const refusal = () => root.querySelector('wt-banner[variant="floating-dismissible"]');
+  const heading = () => root.querySelector("#card-provider-needed-title");
+  await expect.poll(heading).toBeTruthy();
+  await expect.poll(refusal).toBeTruthy();
+  expect(getComputedStyle(refusal()!).position).toBe("absolute");
+});
+
+it.each(["edit", "add"])(
+  "dismisses a saved reader refusal when staff choose %s",
+  async (action) => {
+    const { app } = await mountReaderApp({ path: "/payments/reader/missing" });
+    const root = readerScreen(app).shadowRoot!;
+    const refusal = () => root.querySelector('wt-banner[variant="floating-dismissible"]');
+    await expect.poll(refusal).toBeTruthy();
+    const control = () =>
+      action === "edit"
+        ? deep(root, '[data-test="edit-r1"]')
+        : deep(root, '[data-test="add-reader"]');
+    await expect.poll(control).toBeTruthy();
+    (control() as HTMLElement).click();
+    await expect.poll(refusal).toBeNull();
+  },
+);
+
 it("live reads retain the linked draft and disappearance clears its address", async () => {
   let rows = [reader];
   const { app, api } = await mountReaderApp({

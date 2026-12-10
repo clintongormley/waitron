@@ -2,6 +2,7 @@ import { css, html, nothing } from "lit";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { PrintJobRow, PrintQueueMoveOffer } from "../api/printing-api.js";
 import { printJobLabel } from "../widgets/print-job-label.js";
+import { guideHref } from "../help-guide.js";
 import { jobStatusName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -13,6 +14,43 @@ import {
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
 import "../widgets/status-dot.js";
+
+export function printQueueIntro() {
+  return html`<wt-help-tooltip
+      mode="help-mode"
+      data-test="queue-help"
+      aria-label=${fill("help.badge_label", { part: t("printers.jobs_title") })}
+      guide-href=${guideHref("printers.print-queue")}
+      guide-label=${t("help.guide_link")}
+      >${t("printers.queue_help")}</wt-help-tooltip
+    >
+    <p class="hint">${t("printers.jobs_limit")}</p>`;
+}
+
+export function printQueuePagination(
+  jobs: readonly PrintJobRow[],
+  page: number,
+  change: (page: number) => void,
+) {
+  const hasOlder =
+    jobs.filter(({ status }) => status === "done" || status === "unknown").length >= 100;
+  return hasOlder || page > 0
+    ? html`<wt-button
+          data-test="newer-print-jobs"
+          data-history-page
+          ?disabled=${page === 0}
+          @click=${() => change(page - 1)}
+          >${t("printers.newer_jobs")}</wt-button
+        >
+        <wt-button
+          data-test="older-print-jobs"
+          data-history-page
+          ?disabled=${!hasOlder}
+          @click=${() => change(page + 1)}
+          >${t("printers.older_jobs")}</wt-button
+        >`
+    : nothing;
+}
 
 export const printerQueueStyles = css`
   wt-data-table::part(job-reason) {

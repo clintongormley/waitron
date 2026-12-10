@@ -1177,7 +1177,13 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
   const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
   await vi.waitFor(() => expect(location.pathname).toBe("/menus"));
   expect(table(el)).not.toBeNull();
-  expect(text(q(el, '[role="alert"]'))).toBe("Esta carta no está disponible en esta lista.");
+  const refusal = () =>
+    table(el).querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      'wt-banner[variant="floating-dismissible"]',
+    );
+  await expect.poll(() => refusal()?.message).toBe("Esta carta ya no está disponible.");
+  refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await expect.poll(refusal).toBeNull();
   cleanupWidgets();
   await mount(api(), "/menus/menu/menu-lunch/view/bogus");
   await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
@@ -1186,11 +1192,15 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
 
 it("clears the invalid menu link notice when adding a menu", async () => {
   const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
-  await vi.waitFor(() => expect(q(el, '[role="alert"]')).not.toBeNull());
+  const refusal = () =>
+    table(el).querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      'wt-banner[variant="floating-dismissible"]',
+    );
+  await expect.poll(refusal).not.toBeNull();
   await vi.waitFor(() => expect(headerAdd(el)?.checkVisibility()).toBe(true));
   await chooseOrdinaryMenu(el, headerAdd(el));
   expect(modal(el, "menu-form").open).toBe(true);
-  expect(q(el, '[role="alert"]')).toBeNull();
+  expect(refusal()).toBeNull();
 });
 
 it("puts Add menu under the empty menu table's sentence, opening the same form", async () => {

@@ -4,6 +4,7 @@ import {
   rowActionTail,
   draftScopeFor,
   FormFeedback,
+  ListRefusalActions,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -29,7 +30,6 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import { optionEditorPath } from "../navigation.js";
 import type { ChildEditorAddress } from "../screens/child-editor-address.js";
 import { optionalTextFields, textField, translations, type FieldContext } from "./form-fields.js";
@@ -51,6 +51,7 @@ export class OptionListForm extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    ListRefusalActions.styles,
     rowActivateStyles,
     css`
       :host {
@@ -180,6 +181,9 @@ export class OptionListForm extends LitElement {
   @state() private defaultLabelId: string | null = null;
   @state() private editingLabel: DraftLabel | null = null;
   @state() private unavailableOption = false;
+  readonly #optionRefusals = new ListRefusalActions(this, ".table-wrap", () => {
+    this.unavailableOption = false;
+  });
   @state() private newOption = "";
   readonly #feedback = new FormFeedback(this);
   /** `fieldErrors` with each path turned into one of this form's own keys. A label's message is
@@ -421,6 +425,7 @@ export class OptionListForm extends LitElement {
   #addOption(): void {
     const name = this.#pendingOptionName;
     if (this.busy || name === "") return;
+    this.#optionRefusals.clear();
     this.#editLabels(() => {
       this.labels = [
         ...this.labels,
@@ -809,6 +814,10 @@ export class OptionListForm extends LitElement {
           this.#reportCancel();
         }}
       >
+        ${this.#optionRefusals.render(
+          this.unavailableOption ? t("options.edit_unavailable") : null,
+          t("action.close"),
+        )}
         <div
           ?inert=${this.busy}
           class="fields"
@@ -846,11 +855,6 @@ export class OptionListForm extends LitElement {
               }}
             ></wt-switch>
           </div>
-          ${
-            this.unavailableOption
-              ? html`<wt-notice duration="0">${t("options.edit_unavailable")}</wt-notice>`
-              : nothing
-          }
           ${this.#labelsSection(errors, byLabel)}
         </div>
         <wt-form-actions slot="footer" .error=${bottom}

@@ -357,15 +357,46 @@ it("opens the small variant editor at its Structure address and clears only a mi
   await expect.poll(() => location.pathname).toBe(photoAddress);
   expect(menu.editor()?.open).toBe(true);
   expect(form()?.open).toBe(false);
-  expect(
+  const refusal = () =>
     menu
       .editor()
-      ?.shadowRoot?.querySelector('[data-test="variant-unavailable"]')
-      ?.textContent?.trim(),
-  ).toBe(t("editor.variant_unavailable"));
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      );
+  await expect.poll(() => refusal()?.message).toBe(t("editor.variant_unavailable"));
+  await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);
+  await expect.poll(refusal).toBeNull();
+  expect(menu.editor()?.open).toBe(true);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => menu.editor()?.open).toBe(false);
+});
+
+it("floats a missing variant notice in view without scrolling the parent editor", async () => {
+  await page.viewport(390, 600);
+  const menu = await openMenu(menuProductApi(), "light", productAddress);
+  const editor = menu.editor()!;
+  const modal = editor.shadowRoot!.querySelector("wt-modal")!;
+  const body = modal.shadowRoot!.querySelector(".body")!;
+  body.scrollTop = body.scrollHeight;
+  const scrollTop = body.scrollTop;
+  expect(scrollTop).toBeGreaterThan(0);
+  history.replaceState(null, "", `${productAddress}/edit-variant/missing`);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const refusal = () =>
+    editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      'wt-banner[variant="floating-dismissible"]',
+    );
+  await expect.poll(() => refusal()?.message).toBe(t("editor.variant_unavailable"));
+  expect(getComputedStyle(refusal()!).position).toBe("absolute");
+  await expect
+    .poll(() => refusal()!.getBoundingClientRect().top)
+    .toBeGreaterThanOrEqual(body.getBoundingClientRect().top);
+  expect(refusal()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    body.getBoundingClientRect().bottom,
+  );
+  expect(body.scrollTop).toBe(scrollTop);
+  expect(editor.open).toBe(true);
 });
 
 it("opens a variant at its own address, goes Back to the photo editor, and returns focus to the photo", async () => {

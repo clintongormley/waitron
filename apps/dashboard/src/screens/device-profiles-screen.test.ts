@@ -5066,6 +5066,9 @@ describe("a device profile's address", () => {
   });
 
   it("opens nothing for an address naming no profile", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
     history.replaceState(null, "", "/device-profiles/profile/gone");
     const push = vi.spyOn(history, "pushState");
     const api = stubApi();
@@ -5075,9 +5078,13 @@ describe("a device profile's address", () => {
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
     expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
-    expect(inScreenOrRow(el, "[role=alert]")?.textContent ?? "").toContain(
-      codeMessage("device_profile.not_found"),
-    );
+    const refusal = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[data-profile-list] wt-banner[variant="floating-dismissible"]',
+      );
+    await expect.poll(() => refusal()?.message).toBe("This device profile is no longer available.");
+    refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    await expect.poll(refusal).toBeNull();
   });
 });
 

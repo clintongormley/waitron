@@ -74,7 +74,7 @@ export function mountPrinterApp(
         "/management-api/print-agents": [],
         "/management-api/printer-profiles": [],
         "/management-api/printer-stations": [],
-        "/management-api/print-jobs": { jobs: [], moveOffers: [] },
+        "/management-api/print-jobs?moveOffers=1": { jobs: [], moveOffers: [] },
         "/management-api/discovered-printers": [],
         "/management-api/join-requests?kind=print_agent": [],
       };

@@ -3077,7 +3077,12 @@ describe("dashboard-app", () => {
       document.dispatchEvent(new Event("visibilitychange"));
       await expect.poll(() => location.pathname).toBe("/staff-roles");
       await expect
-        .poll(() => root()?.querySelector('[data-test="action-alert"]')?.textContent)
+        .poll(
+          () =>
+            root()?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+              'wt-banner[variant="floating-dismissible"]',
+            )?.message,
+        )
         .toContain("Host");
       expect(root()?.querySelector("staff-role-dialog")).toBeNull();
     });
@@ -12994,7 +12999,11 @@ describe("Access roles item addresses", () => {
     const { root, editor } = await mountRoles({ listAccessRoles }, rolePath);
     await expect.poll(() => root.querySelector('[data-test="load-error"]')).toBeTruthy();
     expect(location.pathname).toBe(rolePath);
-    expect(root.querySelector("wt-notice")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      ),
+    ).toBeNull();
     await userEvent.click(root.querySelector<HTMLElement>(".toolbar wt-button")!);
     await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
     expect(root.querySelector('[data-test="load-error"]')).toBeNull();
@@ -13009,22 +13018,41 @@ describe("Access roles item addresses", () => {
     const { root, editor, open } = await mountRoles({}, "/access-roles/role/missing");
     await expect.poll(() => location.pathname).toBe(listPath);
     await expect
-      .poll(() => root.querySelector("wt-notice")?.textContent?.trim())
+      .poll(
+        () =>
+          root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-banner[variant="floating-dismissible"]',
+          )?.message,
+      )
       .toBe(codeMessage("role.not_found"));
-    expect(root.querySelectorAll("wt-notice")).toHaveLength(1);
+    expect(root.querySelectorAll('wt-banner[variant="floating-dismissible"]')).toHaveLength(1);
     expect(editor()).toBeNull();
     await open();
-    expect(root.querySelector("wt-notice")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      ),
+    ).toBeNull();
   });
 
-  it("clears the missing Access role notice when Add opens a new role", async () => {
+  it("clears the missing Access role refusal when Add opens a new role", async () => {
     const { control, root, editor } = await mountRoles({}, "/access-roles/role/missing");
-    await expect.poll(() => root.querySelector("wt-notice")).toBeTruthy();
+    await expect
+      .poll(() =>
+        root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          'wt-banner[variant="floating-dismissible"]',
+        ),
+      )
+      .toBeTruthy();
     await userEvent.click(control("create")!);
     await expect.poll(editor).toBeTruthy();
     await userEvent.click(root.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!);
     await expect.poll(editor).toBeNull();
-    expect(root.querySelector("wt-notice")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      ),
+    ).toBeNull();
   });
 
   it.each(["role-name", "copy-name"] as const)(
@@ -13225,7 +13253,12 @@ describe("Access roles item addresses", () => {
       history.forward();
       await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(index + 1);
       await expect
-        .poll(() => root.querySelector("wt-notice")?.textContent?.trim())
+        .poll(
+          () =>
+            root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+              'wt-banner[variant="floating-dismissible"]',
+            )?.message,
+        )
         .toBe(codeMessage("role.not_found"));
       expect(editor()).toBeNull();
       expect(location.pathname).toBe(listPath);
@@ -13258,7 +13291,12 @@ describe("Access roles item addresses", () => {
     await question.updateComplete;
     question.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
     await expect
-      .poll(() => root.querySelector("wt-notice")?.textContent?.trim())
+      .poll(
+        () =>
+          root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-banner[variant="floating-dismissible"]',
+          )?.message,
+      )
       .toBe(codeMessage("role.not_found"));
     expect(location.pathname).toBe(listPath);
     expect(editor()).toBeNull();

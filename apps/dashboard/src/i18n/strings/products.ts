@@ -156,7 +156,7 @@ export const catalanProducts = {
   "editor.base_price_unit": "Preu base per {unit}",
   "editor.open_variant": "Obre",
   "editor.variants_all_deleted": "No hi ha variants.",
-  "editor.variant_unavailable": "No s’ha trobat aquesta variant.",
+  "editor.variant_unavailable": "Aquesta variant ja no està disponible.",
   "editor.open_variant_blocked": "No es pot obrir la variant mentre hi hagi canvis per desar.",
   "editor.ordered_on_own": "Qui el pot demanar per separat",
   "editor.section_kitchen": "Estació de preparació",
@@ -353,7 +353,7 @@ export const catalanProducts = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianProducts = {
-  "editor.variant_unavailable": "No s’ha trobat esta variant.",
+  "editor.variant_unavailable": "Esta variant ja no està disponible.",
   "diet.contains_add": "Afig",
   "diet.contains_remove": "Trau",
   "folders.changed_unshown":

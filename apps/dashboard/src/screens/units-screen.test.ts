@@ -1137,12 +1137,15 @@ describe("units-screen", () => {
   });
 
   it("clears a missing unit link after a successful list read", async () => {
+    setLocale("en-GB");
     history.replaceState(null, "", "/units/unit/missing");
     const el = await mount();
     await expect.poll(() => location.pathname).toBe("/units");
-    expect(el.shadowRoot!.querySelector("wt-notice")?.textContent?.trim()).toBe(
-      codeMessage("unit.not_found"),
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      )?.message,
+    ).toBe("This unit is no longer available.");
     expect(listedKeys(el)).toEqual(["u2", "u1"]);
   });
 

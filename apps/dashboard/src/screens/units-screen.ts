@@ -1,5 +1,6 @@
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import {
+  ListRefusalActions,
   rowActionTail,
   baseStyles,
   currentContentLanguages,
@@ -45,7 +46,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-modal.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -67,6 +67,7 @@ const productKey = (product: ProductUsingUnit) => product.id;
 @customElement("dashboard-units-screen")
 export class UnitsScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -124,6 +125,13 @@ export class UnitsScreen extends LitElement {
   #unitsLoaded = false;
   #productsAddressRead: string | null = null;
   @state() private linkUnavailable = false;
+  readonly #savedLinkRefusal = new ListRefusalActions(
+    this,
+    'wt-data-table[viewKey="waitron.units.table"]',
+    () => {
+      this.linkUnavailable = false;
+    },
+  );
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -815,7 +823,6 @@ export class UnitsScreen extends LitElement {
         <div class="header-actions">${this.#renderCreate()}</div>
       </div>
       <p class="description">${t("units.description")}</p>
-      ${this.linkUnavailable ? html`<wt-notice duration="0">${codeMessage("unit.not_found")}</wt-notice>` : nothing}
       ${
         this.error
           ? html`<div class="error" role="alert">
@@ -855,7 +862,12 @@ export class UnitsScreen extends LitElement {
         .rowClickLabel=${(unit: Unit) => t("units.edit_named").replace("{name}", () => unit.staffName)}
         .loading=${this.loading}
         emptyMessage=${t("units.empty")}
-      ></wt-data-table>
+        >${this.#savedLinkRefusal.render(
+          this.linkUnavailable ? t("units.link_unavailable") : null,
+          t("action.close"),
+          "row-refusal",
+        )}</wt-data-table
+      >
       <dashboard-unit-form
         .open=${this.editorOpen}
         .api=${this.api}

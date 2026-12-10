@@ -110,11 +110,13 @@ export const catalanCataloguePages = {
   "units.show_products": "Mostra els productes",
   "units.status": "Estat",
   "units.title": "Unitats",
+  "units.link_unavailable": "Aquesta unitat ja no està disponible.",
   "units.yes": "Sí",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCataloguePages = {
   "courses.address_unavailable": "Este ordre de plat ja no està disponible.",
+  "units.link_unavailable": "Esta unitat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per a editar els ordres de plat.",
   "courses.description":
     "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",

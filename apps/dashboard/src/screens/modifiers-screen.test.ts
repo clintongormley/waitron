@@ -348,13 +348,21 @@ describe("a path naming one list", () => {
   });
 
   it("clears a missing option and keeps its notice inside the list", async () => {
+    setLocale("en-GB");
     history.replaceState(null, "", "/options/list/o1/edit-option/gone");
     const el = await mount();
     const form = optionForm(el);
     await expect.poll(() => location.pathname).toBe("/options/list/o1");
     expect(form.open).toBe(true);
     expect(form.shadowRoot!.querySelector("dashboard-option-label-form")?.open).toBe(false);
-    expect(form.shadowRoot!.querySelector('wt-notice[duration="0"]')?.checkVisibility()).toBe(true);
+    const refusal = () =>
+      form.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
+    await expect.poll(() => refusal()?.checkVisibility()).toBe(true);
+    expect(refusal()).toHaveProperty("message", "This option is no longer available.");
+    expect(getComputedStyle(refusal()!).position).toBe("absolute");
+    await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);
+    await expect.poll(refusal).toBeNull();
+    expect(form.open).toBe(true);
   });
 
   it("returns quietly to the list when Forward names an option removed from the draft", async () => {
@@ -379,7 +387,7 @@ describe("a path naming one list", () => {
     await expect.poll(() => accepted).toHaveLength(2);
     expect(location.pathname).toBe("/options/list/o1");
     expect(child.open).toBe(false);
-    expect(root.querySelector("wt-notice")).toBeNull();
+    expect(root.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
     expect(root.querySelector('[data-label="l2"]')).toBeNull();
   });
 

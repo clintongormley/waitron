@@ -10,6 +10,7 @@ import {
 } from "@waitron/ui";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import { css, html, nothing, type TemplateResult } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import type {
   DiscoveredPrinter,
   PagePrinterRow,
@@ -194,6 +195,16 @@ export function printAgentColumns(
   ];
 }
 
+export function printAgentAddButton(open: () => void, slot?: "empty-action" | "toolbar-end") {
+  return html`<wt-button
+    slot=${ifDefined(slot)}
+    variant="secondary"
+    data-test="open-add-agent"
+    @click=${open}
+    >${t("printers.add_agent")}</wt-button
+  >`;
+}
+
 export function printAgentsTable(
   rows: PrintAgentTableRow[],
   columns: DataTableColumn<PrintAgentTableRow>[],
@@ -201,6 +212,7 @@ export function printAgentsTable(
   errorMessage: string,
   add: TemplateResult | typeof nothing,
   openAgent: (agent: PrintAgentRow, opener: HTMLElement) => void,
+  refusal: TemplateResult | typeof nothing,
 ): TemplateResult {
   return html`<wt-data-table
     id="agents-table"
@@ -236,7 +248,7 @@ export function printAgentsTable(
     .loadingMessage=${t("printers.table_loading")}
     .emptyMessage=${t("printers.no_agents")}
     .errorMessage=${errorMessage}
-    >${add}</wt-data-table
+    >${add}${refusal}</wt-data-table
   >`;
 }
 
