@@ -7651,7 +7651,7 @@ export const es: Record<StringKey, string> = {
   "kitchen.make_default": "Hacer predeterminada",
   "kitchen.default_badge": "Predeterminada",
   "kitchen.courses_title": "Orden de platos",
-  "courses.address_unavailable": "Este orden de platos ya no está disponible.",
+  "courses.address_unavailable": "Este orden de plato ya no está disponible.",
   "courses.address_forbidden": "No tienes permiso para editar el orden de platos.",
   "courses.name_hint": "p. ej. Entradas",
   "courses.help_label": "Configurar el orden de platos",

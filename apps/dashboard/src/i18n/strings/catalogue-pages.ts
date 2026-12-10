@@ -114,7 +114,7 @@ export const catalanCataloguePages = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCataloguePages = {
-  "courses.address_unavailable": "Este orde de plat ja no està disponible.",
+  "courses.address_unavailable": "Este ordre de plat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per a editar els ordres de plat.",
   "courses.description":
     "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
