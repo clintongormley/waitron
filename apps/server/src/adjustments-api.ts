@@ -112,6 +112,7 @@ function requireApproverPermission(
   | "payment.take"
   | "sale.refund"
   | "sale.rectify"
+  | "sale.void"
   | "node.manage"
   | "order.custom_item" {
   if (
@@ -119,6 +120,7 @@ function requireApproverPermission(
     value !== "payment.take" &&
     value !== "sale.refund" &&
     value !== "sale.rectify" &&
+    value !== "sale.void" &&
     value !== "node.manage" &&
     value !== "order.custom_item"
   )

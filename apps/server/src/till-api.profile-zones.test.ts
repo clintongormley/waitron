@@ -210,6 +210,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/parties/:id/drafts/:did/take-over, /submit, /split | party                  | refuses POST /api/parties/:id/drafts/:did/<verb>     |
  * | POST /api/parties/:id/bills/:billId/recall              | party                  | refuses POST /api/parties/:id/bills/:billId/recall   |
  * | POST /api/parties/:id/unpaid-departure                  | party                  | refuses POST /api/parties/:id/unpaid-departure       |
+ * | GET /api/bills/:id/close-without-paying                 | bill                   | refuses GET /api/bills/:id/close-without-paying      |
  * | POST /api/parties/:id/end-meal                          | party                  | refuses POST /api/parties/:id/end-meal               |
  * | POST /api/dead-ends/draft                               | body party             | refuses POST /api/dead-ends/draft                    |
  * | POST /api/dead-ends/order                               | body order; body zone  | refuses POST /api/dead-ends/order (order), (zone)    |
@@ -1306,6 +1307,13 @@ const ROUTES: readonly Row[] = [
     () => ({}),
     deliTableZone,
   ]),
+  [
+    "GET /api/bills/:id/close-without-paying",
+    "GET",
+    (x) => `/api/bills/${x.deliTab}/close-without-paying`,
+    undefined,
+    deliTableZone,
+  ],
   [
     "POST /api/bills/:id/merge (into)",
     "POST",

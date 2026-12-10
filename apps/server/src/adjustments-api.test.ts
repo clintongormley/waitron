@@ -1463,6 +1463,18 @@ describe("what the till reads", () => {
     expect(ids).toContain(venue.managerId);
     expect(ids).not.toContain(venue.staffId);
   });
+  it("lists who may void sales, for closing a bill without payment", async () => {
+    const answer = await send(
+      venue.app,
+      venue.cookie.staff,
+      "GET",
+      "/api/adjustment-approvers?permission=sale.void&permission=sale.rectify",
+    );
+    expect(answer.status).toBe(200);
+    const ids = (answer.json as unknown as { personId: string }[]).map((person) => person.personId);
+    expect(ids).toContain(venue.managerId);
+    expect(ids).not.toContain(venue.staffId);
+  });
   it("lists who may approve a custom item: supervisors and managers", async () => {
     const answer = await send(
       venue.app,
