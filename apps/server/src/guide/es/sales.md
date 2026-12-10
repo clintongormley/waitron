@@ -19,6 +19,12 @@ Usa **Personalizar columnas** donde aparezca para elegir qué detalles mostrar y
 
 En **Más vendidos**, ordena **Cant.** de mayor a menor para clasificar los productos por cantidad.
 
+## Elige qué categorías mostrar {#category-report-names}
+
+En **Mostrar categorías**, elige **En el momento de la venta** para ver las categorías registradas
+entonces, o **Actuales** para ver las de hoy. Con el teclado, usa las flechas para moverte entre
+las opciones y pulsa Intro o la barra espaciadora para actualizar el informe.
+
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas y recaudación**. **Días de negocio** muestra **Este día de negocio**

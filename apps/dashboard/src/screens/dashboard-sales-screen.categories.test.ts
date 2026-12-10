@@ -9,6 +9,7 @@ import {
   openCustomDates,
 } from "../widgets/test-helpers.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import type { WtSegmentedControl } from "@waitron/ui/src/components/wt-segmented-control.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   CategorySalesDto,
@@ -235,10 +236,8 @@ async function setDate(el: SalesScreen, field: "from" | "to", value: string): Pr
 }
 
 function pickMode(el: SalesScreen, mode: "at_time_of_sale" | "current"): void {
-  const radio = el.shadowRoot!.querySelector<HTMLInputElement>(
-    `input[name="mode"][value="${mode}"]`,
-  )!;
-  radio.click();
+  const bar = q<WtSegmentedControl>(el, "category-mode")!;
+  bar.shadowRoot!.querySelector<HTMLButtonElement>(`button[value="${mode}"]`)!.click();
 }
 
 function categoryRoot(el: SalesScreen): ShadowRoot {
@@ -269,8 +268,7 @@ describe("dashboard-sales-screen — category report", () => {
     expect(q(el, "categories-heading")!.textContent!.trim()).toBe(
       "Categorías en el momento de la venta",
     );
-    const checked = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="mode"]:checked')!;
-    expect(checked.value).toBe("at_time_of_sale");
+    expect(q<WtSegmentedControl>(el, "category-mode")!.value).toBe("at_time_of_sale");
     expect(q<HTMLInputElement>(el, "extras-into-dish")!.checked).toBe(false);
     expect(q<HTMLInputElement>(el, "extras-into-dish")!.name).toBe("extrasIntoDish");
   });
@@ -298,6 +296,26 @@ describe("dashboard-sales-screen — category report", () => {
     expect(q(el, "categories-heading")!.textContent!.trim()).toBe(
       "Categorías en el momento de la venta",
     );
+  });
+
+  it("reloads only when the focused category mode is committed with the keyboard", async () => {
+    const api = stubApi();
+    const el = await mount(api);
+    const atTimeOfSale = page.getByRole("radio", { name: t("sales.mode_at_time_of_sale") });
+    const current = page.getByRole("radio", { name: t("sales.mode_current") });
+    (atTimeOfSale.element() as HTMLElement).focus();
+
+    await userEvent.keyboard("{ArrowRight}");
+    await flush(el);
+    expect(api.getCategorySales).toHaveBeenCalledTimes(1);
+    expect(current.element().matches(":focus")).toBe(true);
+
+    await userEvent.keyboard("{Enter}");
+    await flush(el);
+    expect(api.getCategorySales).toHaveBeenCalledTimes(2);
+    expect(api.getCategorySales).toHaveBeenLastCalledWith(today(), today(), "current", false);
+    expect(q(el, "categories-heading")!.textContent!.trim()).toBe("Categorías actuales");
+    expect(current.element().matches(":focus")).toBe(true);
   });
 
   it("re-asks with extras rolled into their dish when the box is ticked, and without when cleared", async () => {

@@ -17,6 +17,12 @@ Use **Customise columns** where it appears to choose which details to show and c
 
 In **Top sellers**, sort **Qty** from highest to lowest to rank products by quantity.
 
+## Choose which category names to show {#category-report-names}
+
+Under **Show categories**, choose **At time of sale** to see the categories recorded then, or
+**Current** to use today’s categories. With a keyboard, move between choices with the arrow keys
+and press Enter or Space to refresh the report.
+
 ## Find and reprint a drawer close {#drawer-close-history}
 
 On the dashboard, open **Sales & takings**. The date filter starts on **This business day**.
