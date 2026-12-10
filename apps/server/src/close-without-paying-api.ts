@@ -24,6 +24,7 @@ import {
 } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
+import { withTransactionUndone } from "./undone-write.js";
 import { checkZones } from "./zone-access.js";
 
 function parseClose(body: Record<string, unknown>): CloseWithoutPayingRequest {
@@ -51,11 +52,10 @@ export function mountCloseWithoutPayingApi(
       const session = await requireSession(deps, c, { action: "take-orders", passive: true });
       const cfg = requestCfg(deps.cfg, session);
       const billId = requireTabParam(c.req.param("id")).toLowerCase();
-      // The figures must all be of one moment.
-      const { view } = await deps.db.withWriteLock(async () => {
-        await checkZones(deps.db, session, [{ orderId: billId }]);
-        await requireEconomicWrite(deps.db, cfg, deps.admission);
-        return prepareCloseWithoutPaying(deps.db, deps, cfg, billId, session.personId);
+      const { view } = await withTransactionUndone(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ orderId: billId }]);
+        await requireEconomicWrite(tx, cfg, deps.admission);
+        return prepareCloseWithoutPaying(tx, deps, cfg, billId, session.personId);
       });
       return c.json(view);
     }),

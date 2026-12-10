@@ -226,7 +226,7 @@ export interface Plan {
 const ZERO = decimal("0");
 
 /** The line as `removeFromLine` takes it, from the row the plan read. */
-function voidTargetOf(line: Row): VoidTarget {
+export function voidTargetOf(line: Row): VoidTarget {
   return {
     id: line.id,
     parentLineId: line.parentLineId,

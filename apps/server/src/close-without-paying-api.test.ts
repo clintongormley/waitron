@@ -8,7 +8,6 @@ import {
   correctivesOf,
   departments,
   devices,
-  kitchenStations,
   lineServiceCancellations,
   parties,
   printJobs,
@@ -25,7 +24,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter } from "@waitron/printing";
 import {
   AppError,
   centsToDecimal,
@@ -34,13 +32,13 @@ import {
   seriesId as brandSeriesId,
 } from "@waitron/shared";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
-import { attachPrinterToStation } from "./station-printers.js";
 import { ownFigures, printed, spanish } from "./testing/advance-bills.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import {
+  attachKitchenPrinter,
   closeBillHelpers,
   setupCloseVenue,
   type CloseBill,
@@ -52,6 +50,7 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   counterOrder,
   inTx,
+  placeByHand,
   revisionOf,
   statusOf,
   type PartyVenue,
@@ -100,16 +99,7 @@ useVenueDb({
 });
 
 beforeAll(async () => {
-  kitchenPrinter = await inTx(venue, async (tx) => {
-    const { id } = await createPrinter(tx, {
-      name: "Kitchen",
-      transport: "cloud_poll",
-      pollId: crypto.randomUUID(),
-    });
-    for (const station of await tx.select().from(kitchenStations))
-      await attachPrinterToStation(tx, { stationId: station.id, printerId: id });
-    return id;
-  });
+  kitchenPrinter = await attachKitchenPrinter(venue);
   app = new Hono();
   mountTillApi(
     app,
@@ -343,12 +333,206 @@ it("refuses a bill with no table", async () => {
   });
 });
 
-it("refuses a bill with no receipt", async () => {
-  const bill = await seated();
-  await sendDishes(bill, [{ name: "Burger" }]);
-  expect(await ask(bill.tabId)).toEqual({
-    status: 409,
-    body: { error: { code: "bill.not_issued", params: { workingOrderId: bill.tabId } } },
+const hold = (row: Partial<NewPendingDiscount>) =>
+  inTx(venue, async (tx) =>
+    holdDiscount(
+      tx,
+      {
+        reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
+        staffId: venue.operator.personId,
+      },
+      row,
+    ),
+  );
+const amountOff = (amount: number) =>
+  ({ action: "discount_amount", percentBp: null, amount }) as const;
+
+describe("a bill with no receipt yet", () => {
+  it("shows Served, Sent and Held and writes nothing", async () => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup", quantity: "3", extras: [spec.bread] }]);
+    await serve(bill, "Soup");
+    await sendDishes(bill, [{ name: "Burger" }], "hold");
+    await payCash(bill, "5.00");
+
+    const rectifies = await signedInHolding("sale.rectify");
+    const before = everyRow();
+    const shown = await read(bill, rectifies);
+    expect(everyRow()).toEqual(before);
+    expect(shown).toEqual({
+      ending: "unpaid",
+      receipt: null,
+      served: group("7.50", ["Soup", "7.50"]),
+      sent: { ...group("15.00", ["Soup", "7.50"], ["Soup", "7.50"]), cancelSlip: true },
+      held: group("12.00", ["Burger", "12.00"]),
+      payments: [{ method: "cash", amount: "5.00" }],
+      paid: "5.00",
+      unpaid: "2.50",
+      correctedReceiptPrints: false,
+      needs: ["sale.void"],
+      refusal: null,
+      shown: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+  });
+
+  it("answers the cancel ending when nothing was served", async () => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }]);
+    await sendDishes(bill, [{ name: "Burger" }], "hold");
+    await hold({ workingOrderId: bill.tabId, ...amountOff(1000) });
+    await payCash(bill, "5.00");
+    expect(await read(bill)).toMatchObject({
+      ending: "cancel",
+      served: group("0.00"),
+      sent: group("6.00", ["Soup", "6.00"]),
+      held: group("12.00", ["Burger", "12.00"]),
+      unpaid: "-5.00",
+      refusal: null,
+    });
+  });
+
+  it("sends no cancel slip for a dish made on the till", async () => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Burger" }]);
+    const { id } = await rowNamed(bill, "Burger");
+    await venue.db
+      .update(ticketItems)
+      .set({ madeHere: true })
+      .where(eq(ticketItems.workingOrderLineId, id));
+    expect((await read(bill)).sent).toEqual({
+      ...group("12.00", ["Burger", "12.00"]),
+      cancelSlip: false,
+    });
+  });
+
+  /** A Soup served (6.00) and a Burger (12.00) not. */
+  async function soupServed() {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }, { name: "Burger" }]);
+    await serve(bill, "Soup");
+    return bill;
+  }
+
+  it.each([
+    ["equal", "6.00", "0.00", false],
+    ["over", "7.00", "-1.00", false],
+    ["a payment on account bigger than them", "10.00", "-4.00", true],
+  ])("says the payments cover the served dishes: %s", async (_, amount, unpaid, ownReceipt) => {
+    const bill = await soupServed();
+    await payCash(bill, amount, ownReceipt);
+    expect(await read(bill)).toMatchObject({
+      ending: "unpaid",
+      served: group("6.00", ["Soup", "6.00"]),
+      payments: [{ method: "cash", amount }],
+      paid: amount,
+      unpaid,
+      refusal: { code: "bill.served_dishes_paid" },
+    });
+  });
+
+  it("totals the served dishes as their receipt will, not line by line", async () => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup", quantity: "2", extras: [spec.bread] }]);
+    await serve(bill, "Soup", 0);
+    await serve(bill, "Soup", 1);
+    // 0.835 at 1.50 is 1.25 on each line; the receipt's one row of 1.670 is 2.51.
+    for (const nth of [0, 1])
+      await venue.db
+        .update(workingOrderLines)
+        .set({ quantity: 835, lineTotal: 125 })
+        .where(eq(workingOrderLines.id, (await rowNamed(bill, "Bread", nth)).id));
+    expect(await read(bill)).toMatchObject({ served: { total: "14.51" }, unpaid: "14.51" });
+  });
+
+  it("takes a percentage off what is left of the bill", async () => {
+    const bill = await soupServed();
+    await hold({ workingOrderId: bill.tabId, percentBp: 1000 });
+    expect(await read(bill)).toMatchObject({
+      served: group("5.40", ["Soup", "5.40"]),
+      sent: group("12.00", ["Burger", "12.00"]),
+      unpaid: "5.40",
+      refusal: null,
+    });
+  });
+
+  it("says an amount off the bill no longer fits, and that the served dishes are paid before it", async () => {
+    const bill = await soupServed();
+    const soup = (await rowNamed(bill, "Soup")).id;
+    await serve(bill, "Burger");
+    await sendDishes(bill, [{ name: "Paella" }]);
+    await hold({ lineId: soup, ...amountOff(100) });
+    await hold({ workingOrderId: bill.tabId, ...amountOff(2000), position: 2 });
+    const figures = {
+      ending: "unpaid",
+      served: group("0.00", ["Soup", "0.00"], ["Burger", "0.00"]),
+      sent: group("20.00", ["Paella", "20.00"]),
+    };
+    expect(await read(bill)).toMatchObject({
+      ...figures,
+      unpaid: "0.00",
+      refusal: { code: "adjustment.no_longer_applies" },
+    });
+    await payCash(bill, "5.00");
+    expect(await read(bill)).toMatchObject({
+      ...figures,
+      unpaid: "-5.00",
+      refusal: { code: "bill.served_dishes_paid" },
+    });
+  });
+
+  it("reading twice gives the same shown, until the invoice's customer changes", async () => {
+    /** With the Hake, the Soup is in a Daily menu; once it is off, in a Special with the Sea bass. */
+    const special = async () => {
+      const bill = await seated();
+      await sendSpecDishes(
+        spec,
+        bill,
+        [
+          { dish: "Soup", from: spec.daily },
+          { dish: "Hake", from: spec.daily },
+          { dish: "Sea bass", from: spec.special },
+        ],
+        "fire",
+      );
+      await serve(bill, "Soup");
+      await serve(bill, "Sea bass");
+      return bill;
+    };
+    const bill = await special();
+    const first = await read(bill);
+    const { dishes } = first.served as { dishes: object[] };
+    expect(dishes).toMatchObject([
+      { lineId: null, name: "Special menu", amount: "20.00" },
+      { lineId: (await rowNamed(bill, "Soup")).id, amount: "0.00" },
+      { lineId: (await rowNamed(bill, "Sea bass")).id, amount: "0.00" },
+    ]);
+    expect(first).toMatchObject({ sent: group("13.00", ["Hake", "13.00"]), unpaid: "20.00" });
+    expect(await read(bill)).toEqual(first);
+    // Another bill's lines have other ids.
+    expect((await read(await special())).shown).toBe(first.shown);
+
+    await fullInvoice(venue, bill.tabId, BAR_SOL);
+    expect((await read(bill)).shown).not.toBe(first.shown);
+  });
+
+  it("refuses a placed bill with only some dishes served, not one handed over", async () => {
+    const bill = await soupServed();
+    await placeByHand(venue, bill.tabId);
+    expect(await ask(bill.tabId)).toEqual({
+      status: 409,
+      body: { error: { code: "working_order.not_open", params: { workingOrderId: bill.tabId } } },
+    });
+    await venue.db
+      .update(workingOrders)
+      .set({ collectedAt: new Date().toISOString() })
+      .where(eq(workingOrders.id, bill.tabId));
+    expect(await read(bill)).toMatchObject({
+      receipt: null,
+      served: group("18.00", ["Soup", "6.00"], ["Burger", "12.00"]),
+      sent: { ...group("0.00"), cancelSlip: false },
+      unpaid: "18.00",
+      refusal: null,
+    });
   });
 });
 
@@ -998,6 +1182,15 @@ describe("closing it", () => {
     });
   });
 
+  it("refuses a bill with no receipt", async () => {
+    const bill = await soupServed();
+    await refuses(bill, await requestFor(bill), {
+      status: 409,
+      code: "bill.not_issued",
+      params: { workingOrderId: bill.tabId },
+    });
+  });
+
   it("writes nothing while the venue's time zone is not ready", async () => {
     const bill = await soupServed(["Soup"]);
     await print(bill);
@@ -1239,20 +1432,6 @@ describe("closing it", () => {
       expect(again.credit).toMatchObject([{ correctionKind: "I", total: "-19.00" }]);
       expect(await paid(again.bill, again.total)).toMatchObject({ kind: "F2", total: "19.00" });
     });
-
-    const hold = (row: Partial<NewPendingDiscount>) =>
-      inTx(venue, async (tx) =>
-        holdDiscount(
-          tx,
-          {
-            reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
-            staffId: venue.operator.personId,
-          },
-          row,
-        ),
-      );
-    const amountOff = (amount: number) =>
-      ({ action: "discount_amount", percentBp: null, amount }) as const;
 
     it.each([
       ["nothing paid", 300, null, 500, "5.00"],

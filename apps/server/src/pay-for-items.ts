@@ -1,13 +1,7 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import type { TrustedReading } from "@waitron/fiscal";
-import {
-  billPayments,
-  withTransaction,
-  workingOrderLines,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { billPayments, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { findPaymentByBillPayment, readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
@@ -76,6 +70,7 @@ import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import { withTransactionUndone } from "./undone-write.js";
 import {
   assertDistinctTransferLines,
   checkLinePart,
@@ -706,10 +701,6 @@ export interface ItemsPreview {
   };
 }
 
-/** Ends a preview's transaction so the database undoes all of it. Only {@link previewPayForItems}
- * throws or catches one, so nothing a preview writes can be committed. */
-class PreviewUndone {}
-
 /**
  * What paying for the chosen items would take: the payment's own steps, run on the bill as it is
  * now and then undone whole, so the figure is the one the payment charges and each refusal is its
@@ -737,19 +728,9 @@ export async function previewPayForItems(
     itemsInvoiceDelivery(ask.invoice),
     invoiceEmailAvailable,
   );
-  let answer: ItemsPreview | undefined;
-  try {
-    await withTransaction(deps.db, async (tx) => {
-      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, {
-        diskFull,
-        emailAvailable,
-      });
-      throw new PreviewUndone();
-    });
-  } catch (error) {
-    if (!(error instanceof PreviewUndone)) throw error;
-  }
-  return answer!;
+  return withTransactionUndone(deps.db, (tx) =>
+    previewIn(tx, deps, cfg, fromBillId, ask, operator, device, { diskFull, emailAvailable }),
+  );
 }
 
 async function previewIn(
