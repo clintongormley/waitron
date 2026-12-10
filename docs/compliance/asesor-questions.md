@@ -1717,8 +1717,8 @@ VAT rates, the price charged is shared over every dish by menu price, a free one
 bill files nothing today, because that dish was charged at 0.00. The receipt's total is right, but the free
 dish keeps its share of the VAT. A €30.00 wine (21%) served, with a free €12.00 burger (10%) never
 brought, leaves 4.50 of VAT filed, where the wine alone is 5.21. The other way round, a €12.00 burger
-served and a free €30.00 wine never brought, it is 1.80, where the burger alone is 1.09. No enquiry
-has been sent.
+served and a free €30.00 wine never brought, it is 1.80, where the burger alone is 1.09. Should we
+issue a corrective invoice to correct the VAT? No enquiry has been sent.
 
 > **(c)** En una factura simplificada de comida para llevar con dos tipos de IVA, repartimos el precio
 > facturado entre todos los productos, incluido el regalado, en proporción a sus precios de carta. Si el cliente se marcha sin pagar y solo
