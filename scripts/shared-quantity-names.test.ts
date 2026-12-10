@@ -6,7 +6,7 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 const root = join(import.meta.dirname, "..");
 const formatter = "packages/shared/src/quantity.ts";
 
-// A1913 moves these surfaces in later cuts. Count each join so a second copy also fails here.
+// A1913 keeps these direct joins as a baseline for later cuts. A second join in a file fails.
 const otherSurfaces = {
   "apps/customer-menu/src/customer-menu-dish.ts": 1,
   "apps/customer-menu/src/customer-menu-page.ts": 1,
@@ -25,11 +25,12 @@ const otherSurfaces = {
   "apps/till/src/widgets/portion-picker.ts": 1,
 };
 
-// Weaker than its name: checks direct template joins, including name-first forms. Standalone
-// quantity badges, joins split across markup and computed separators are outside this check.
+// Weaker than its name: checks a literal × or x between two expressions in one template.
+// This misses escaped or computed separators, translation placeholders, concatenation and
+// joins split across helpers or markup, such as receipt suffixes and the Counter preview.
 const literalJoin = /\$\{([^{}\r\n]+)\}[ \t]*[×x][ \t]*\$\{([^{}\r\n]+)\}/g;
-const endsWithWidth = /(?:\bwidth(?:Dots|Bytes)?|Width(?:Dots|Bytes)?)$/;
-const endsWithHeight = /(?:\bheight(?:Dots)?|Height(?:Dots)?)$/;
+const endsWithWidth = /(?:\b(?:w|cols|columns|width(?:Dots|Bytes)?)|Width(?:Dots|Bytes)?)$/;
+const endsWithHeight = /(?:\b(?:h|rows|height(?:Dots)?)|Height(?:Dots)?)$/;
 
 it("uses the shared formatter for new quantity and name joins", () => {
   const actual = Object.fromEntries(

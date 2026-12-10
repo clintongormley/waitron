@@ -24,8 +24,9 @@ elige una estación de preparación o **Ningún sitio** para enviar su trabajo a
 Los artículos que envíes desde ese dispositivo a su estación se preparan aquí, sin comanda ni
 entrada en las pantallas de cocina. Configura cada dispositivo por separado, aunque compartan perfil.
 
-En **Preparar ahora**, lee la cantidad de un extra por porción. Si **2 × Lima** aparece debajo
-de **2 × Croqueta**, necesitas cuatro limas en total.
+En **Preparar ahora**, si un extra se cuenta en unidades, la cantidad es por porción. Si
+**2 × Lima** aparece debajo de **2 × Croqueta**, necesitas cuatro limas en total. Si el extra
+va al peso, se indica el peso total de la fila.
 
 ## Reintenta un envío de mostrador si se pierde la respuesta {#counter-send-retry}
 
