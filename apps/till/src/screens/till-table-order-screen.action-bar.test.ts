@@ -554,8 +554,10 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
       390,
       shortPhoneArea,
       { handheld: true, ...shortPhoneBill },
-      dishes.slice(0, 3),
+      [],
     );
+    await showView(el, "menu");
+    for (const dish of dishes.slice(0, 3)) await tap(el, dish.name);
     await showView(el, "order");
     await linesRendered(el);
 

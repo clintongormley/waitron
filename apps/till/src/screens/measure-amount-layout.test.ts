@@ -10,9 +10,9 @@ import {
   resetPage,
   showCounterMenu,
 } from "../widgets/test-helpers.js";
-import { beer, ham, menuOf } from "./till-table-order-screen.test-helpers.js";
+import { beer, ham, menuOf, showView } from "./till-table-order-screen.test-helpers.js";
 import "./till-counter-screen.js";
-import "./till-table-order-screen.js";
+import { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 afterEach(cleanupWidgets);
 
@@ -47,7 +47,8 @@ it.each(["counter", "table"] as const)(
             );
       host.style.height = "100vh";
       host.style.overflowY = "auto";
-      if (surface === "counter") await showCounterMenu(el);
+      if (el instanceof TillTableOrderScreen) await showView(el, "menu");
+      else await showCounterMenu(el);
       const menu = el.shadowRoot!.querySelector("till-menu-browser")!;
       await menu.updateComplete;
       const tile = menu.shadowRoot!.querySelectorAll<HTMLElement>(
