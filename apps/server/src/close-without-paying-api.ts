@@ -51,6 +51,7 @@ export function mountCloseWithoutPayingApi(
       const session = await requireSession(deps, c, { action: "take-orders", passive: true });
       const cfg = requestCfg(deps.cfg, session);
       const billId = requireTabParam(c.req.param("id")).toLowerCase();
+      // One transaction, though it takes the write lock: the figures must all be of one moment.
       const { view } = await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ orderId: billId }]);
         return prepareCloseWithoutPaying(tx, deps, cfg, billId, session.personId);

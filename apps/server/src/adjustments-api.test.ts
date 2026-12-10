@@ -1463,18 +1463,6 @@ describe("what the till reads", () => {
     expect(ids).toContain(venue.managerId);
     expect(ids).not.toContain(venue.staffId);
   });
-  it("lists who may void sales, for closing a bill without payment", async () => {
-    const answer = await send(
-      venue.app,
-      venue.cookie.staff,
-      "GET",
-      "/api/adjustment-approvers?permission=sale.void&permission=sale.rectify",
-    );
-    expect(answer.status).toBe(200);
-    const ids = (answer.json as unknown as { personId: string }[]).map((person) => person.personId);
-    expect(ids).toContain(venue.managerId);
-    expect(ids).not.toContain(venue.staffId);
-  });
   it("lists who may approve a custom item: supervisors and managers", async () => {
     const answer = await send(
       venue.app,
@@ -1834,6 +1822,7 @@ describe("what the till reads", () => {
         { personId: venue.managerId, displayName: "Martha" },
       ]);
       expect(await approvers("?permission=sale.rectify&permission=sale.refund")).toEqual(both);
+      expect(await approvers("?permission=sale.void&permission=sale.rectify")).toEqual(both);
       expect(await approvers("?permission=sale.refund&permission=sale.refund")).toEqual(refunds);
       expect(await approvers("?permission=sale.refund&permission=person.admin")).toEqual([
         400,

@@ -5,12 +5,7 @@ import {
   policySnapshotOf,
   recordAdjustment,
 } from "@waitron/adjustments";
-import {
-  correctionTargetFor,
-  latestVersionOf,
-  previewCorrectionAmounts,
-  type CorrectionPreview,
-} from "@waitron/core";
+import { previewCorrectionAmounts, type CorrectionPreview } from "@waitron/core";
 import { sales, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock, TrustedReading } from "@waitron/fiscal";
 import {
@@ -39,12 +34,10 @@ import { reasonNameIn } from "./adjustments-apply.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { readHeld, stillOwedOf, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import {
-  filedSharesOf,
-  isFree,
-  isLastPaidDish,
+  filedFamilyOf,
   pairFiling,
   readBillFiling,
-  shareHoldersIn,
+  type BillFiling,
 } from "./cancellation-refund-value.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
@@ -52,6 +45,7 @@ import { dishKitchenItems } from "./dish-kitchen.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { pinnedAt } from "./issue-moment.js";
+import { withoutMadeHere } from "./kitchen-ticket-corrections.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import { unservedDishes, type UnservedBillDish } from "./meal-end.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -67,6 +61,7 @@ import { deliverPartialCorrective, filePartialCorrective } from "./partial-corre
 import { billOwes } from "./party-close.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged } from "./served-dishes.js";
+import { invoicedCustomer } from "./split-after-print.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -81,7 +76,7 @@ import "./errors.js";
 /** An unserved dish coming off a bill with a receipt. */
 export interface DishComingOff extends UnservedBillDish {
   /** What the bill falls by for it, its extras included: a set menu's price is on the menu's first
-   * dish. The dishes' amounts sum to the correction's `gross`. */
+   * dish. */
   amount: Decimal;
   /** It comes off service only: its set menu had a dish served, so the menu stays whole. */
   chargeKept: boolean;
@@ -90,9 +85,25 @@ export interface DishComingOff extends UnservedBillDish {
 export interface ComingOffReceipt {
   /** In line order. */
   dishes: DishComingOff[];
-  /** What to file against the receipt, as `previewCorrectionAmounts` takes it: cents by line of the
-   * invoice a correction is filed against. Null when nothing is to be filed. */
-  correction: { gross: Decimal; lineAmounts: Record<string, number> } | null;
+  /** The sum of the dishes' amounts. */
+  gross: Decimal;
+  /** `gross` as `previewCorrectionAmounts` takes it: cents by line of the invoice a correction is
+   * filed against. Null when the receipt's amounts are spread ({@link isSpread}). */
+  lineAmounts: Record<string, number> | null;
+}
+
+/**
+ * Whether the receipt files amounts its lines were not charged, because its dishes carry different
+ * VAT rates: a set menu's price on its dishes (`shareSetMenus`), or the price paid shared with a dish
+ * or an extra given free (`shareFreeItems`).
+ */
+function isSpread({ stored, filed }: BillFiling): boolean {
+  if (filed.some((row) => row.setMenuPart !== null)) return true;
+  const rates = new Set(filed.filter((row) => row.lineGross !== 0).map((row) => row.vatRate));
+  return (
+    rates.size > 1 &&
+    stored.some((line) => line.lineTotal === 0 && (line.listUnitPriceGross ?? 0) > 0)
+  );
 }
 
 /** What closing the bill without payment takes off its receipt `saleId`, the sale the bill issued. */
@@ -102,11 +113,12 @@ export async function comingOffReceipt(
   saleId: SaleId,
 ): Promise<ComingOffReceipt> {
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
-  if (unserved.length === 0) return { dishes: [], correction: null };
+  if (unserved.length === 0) return { dishes: [], gross: centsToDecimal(0), lineAmounts: {} };
   const read = await readBillFiling(tx, billId, saleId);
   // A payment on account taken off has no line on the bill, so it would stop the rest pairing.
   const filing = { ...read, filed: read.filed.filter((row) => row.advanceRole !== "deduction") };
   const pairs = pairFiling(filing);
+  const spread = isSpread(filing);
   const lines = new Map(filing.stored.map((line) => [line.id, line]));
   const menuOf = (lineId: string) => {
     const line = lines.get(lineId)!;
@@ -114,79 +126,40 @@ export async function comingOffReceipt(
   };
   const staying = new Set((await servedOrCharged(tx, billId)).map(({ lineId }) => menuOf(lineId)));
 
+  const taken = new Map<string, number>();
+  /** The cents `quantity` of the line and its extras come to, noted against their receipt rows. */
+  const take = (lineId: string, quantity: string): number => {
+    const charges = spread
+      ? pairs.familyOf.get(lineId)!.map(({ id, lineTotal }) => ({ rowId: id, sold: lineTotal }))
+      : (filedFamilyOf(filing, pairs, lineId) ?? unusable());
+    const of = thousandthsToDecimal(lines.get(lineId)!.quantity);
+    let total = 0;
+    for (const { rowId, sold } of charges) {
+      const value = { quantity: of, gross: centsToDecimal(sold) };
+      const cents = decimalToCents(cancelRefundShare(value, "0", quantity));
+      taken.set(rowId, (taken.get(rowId) ?? 0) + cents);
+      total += cents;
+    }
+    return total;
+  };
+  const menusOff = new Set<string>();
   const dishes = unserved.map((dish) => {
     const menuId = menuOf(dish.lineId);
-    return { ...dish, menuId, amount: 0, chargeKept: menuId !== null && staying.has(menuId) };
+    const chargeKept = menuId !== null && staying.has(menuId);
+    let cents = chargeKept ? 0 : take(dish.lineId, dish.quantity);
+    if (menuId !== null && !chargeKept && !menusOff.has(menuId)) {
+      menusOff.add(menuId);
+      cents += take(menuId, thousandthsToDecimal(lines.get(menuId)!.quantity));
+    }
+    return { ...dish, amount: centsToDecimal(cents), chargeKept };
   });
-  const leaving = dishes.filter((dish) => !dish.chargeKept);
-  const off = new Map(
-    leaving.map((dish) => [dish.lineId, decimalToThousandths(decimal(dish.quantity))]),
-  );
-  for (const { menuId } of leaving)
-    if (menuId !== null) off.set(menuId, lines.get(menuId)!.quantity);
-  const { paid } = await shareHoldersIn(tx, filing);
-  // A dish cancelled earlier with its charge kept is still charged, so it is not counted as gone.
-  const everything = isLastPaidDish(
-    paid.map(({ line }) => ({ line, cancelled: 0 })),
-    off,
-  );
-  const charged = (lineId: string) => everything || !isFree(lines.get(lineId)!);
-
-  const taken = new Map<string, number>();
-  const take = (dish: { amount: number }, rowId: string, cents: number) => {
-    taken.set(rowId, (taken.get(rowId) ?? 0) + cents);
-    dish.amount += cents;
-  };
-  const sharesOf = (lineId: string) => filedSharesOf(filing, pairs, lineId) ?? unusable();
-  const firstOfMenu = new Map<string, (typeof dishes)[number]>();
-  for (const dish of leaving) {
-    const { lineId, menuId } = dish;
-    if (menuId !== null && charged(menuId) && !firstOfMenu.has(menuId)) {
-      firstOfMenu.set(menuId, dish);
-      for (const { rowId, gross } of sharesOf(menuId)) take(dish, rowId, gross);
-    }
-    const first = menuId === null ? undefined : firstOfMenu.get(menuId);
-    const { quantity } = lines.get(lineId)!;
-    const before = thousandthsToDecimal(quantity - off.get(lineId)!);
-    for (const { rowId, gross, setMenuPart } of sharesOf(lineId)) {
-      if (first !== undefined) take(first, rowId, setMenuPart);
-      if (!charged(lineId)) continue;
-      const sold = {
-        quantity: thousandthsToDecimal(quantity),
-        gross: centsToDecimal(gross - setMenuPart),
-      };
-      take(dish, rowId, decimalToCents(cancelRefundShare(sold, before, dish.quantity)));
-    }
-  }
-  if (everything) {
-    // A free dish that was served may hold part of the price: it goes with the paid dishes.
-    const paidIds = new Set(paid.map(({ line }) => line.id));
-    const first = leaving.find(
-      ({ lineId, menuId }) => paidIds.has(lineId) || (menuId !== null && paidIds.has(menuId)),
-    )!;
-    for (const row of filing.filed)
-      take(first, row.id, (row.lineGross ?? unusable()) - (taken.get(row.id) ?? 0));
-  }
-
+  const gross = centsToDecimal(centsOf(dishes.map(({ amount }) => amount)));
+  if (spread) return { dishes, gross, lineAmounts: null };
   const { toLine } = await correctionTargetLines(tx, saleId);
   const lineAmounts: Record<string, number> = {};
-  let total = 0;
-  for (const [rowId, cents] of taken) {
-    if (cents === 0) continue;
-    lineAmounts[toLine(rowId) ?? unusable()] = cents;
-    total += cents;
-  }
-  return {
-    dishes: dishes.map(({ lineId, dishName, quantity, released, amount, chargeKept }) => ({
-      lineId,
-      dishName,
-      quantity,
-      released,
-      amount: centsToDecimal(amount),
-      chargeKept,
-    })),
-    correction: total === 0 ? null : { gross: centsToDecimal(total), lineAmounts },
-  };
+  for (const [rowId, cents] of taken)
+    if (cents !== 0) lineAmounts[toLine(rowId) ?? unusable()] = cents;
+  return { dishes, gross, lineAmounts };
 }
 
 function unusable(): never {
@@ -208,7 +181,7 @@ export interface CloseGroup {
 }
 
 export type CloseRight = "sale.void" | "sale.rectify";
-export type CloseRefusal = "bill.served_dishes_paid" | "bill.advance_on_receipt";
+export type CloseRefusal = "bill.served_dishes_paid" | "bill.receipt_not_reducible";
 
 /** What the Close without paying window shows. */
 export interface CloseWithoutPayingView {
@@ -217,7 +190,8 @@ export interface CloseWithoutPayingView {
   receipt: { number: string; issuedAt: string };
   /** A set menu that stays has its whole price, supplements and extras on its own row. */
   served: CloseGroup;
-  sent: CloseGroup;
+  /** `cancelSlip`: a kitchen station has some of it, so the close sends its cancel slip. */
+  sent: CloseGroup & { cancelSlip: boolean };
   held: CloseGroup;
   /** What each payment has kept, tips aside, payments on account included. */
   payments: { method: string; amount: Decimal }[];
@@ -228,7 +202,7 @@ export interface CloseWithoutPayingView {
   /** The rights closing needs that the person lacks. */
   needs: CloseRight[];
   refusal: { code: CloseRefusal } | null;
-  /** Changes when anything above but `needs` and the line ids does, or the invoice's customer. */
+  /** Changes when anything above but `needs` does, or the invoice's customer. */
   shown: string;
 }
 
@@ -290,19 +264,21 @@ export async function prepareCloseWithoutPaying(
   );
   const onAccount = kept.filter(({ row }) => money.advances.payments.has(row.id));
   const paid = centsOf(kept.map(({ netApplied }) => netApplied));
-  const off = coming.correction === null ? 0 : decimalToCents(coming.correction.gross);
+  const { gross, lineAmounts } = coming;
+  const off = decimalToCents(gross);
   const unpaid = decimalToCents(stillOwedOf(money, billId, issued.amountDue)) - off;
 
   let preview: CorrectionPreview | null = null;
   let refusal: CloseRefusal | null = null;
-  if (coming.correction !== null)
+  if (off > 0 && lineAmounts === null) refusal = "bill.receipt_not_reducible";
+  if (off > 0 && lineAmounts !== null)
     try {
       preview = await previewCorrectionAmounts(
         tx,
         deps.backend,
         saleId,
         cfg.nodeId,
-        coming.correction,
+        { gross, lineAmounts },
         AS_ADMITTED,
       );
     } catch (error) {
@@ -312,13 +288,19 @@ export async function prepareCloseWithoutPaying(
         error.code !== "sale.correction_amount_invalid"
       )
         throw error;
-      refusal = "bill.advance_on_receipt";
+      refusal = "bill.receipt_not_reducible";
     }
   const served = await servedGroup(tx, billId, coming, unpaid + paid);
   const ending = served.dishes.length === 0 ? "cancel" : "unpaid";
   if (ending === "unpaid" && paid > 0 && unpaid <= 0) refusal = "bill.served_dishes_paid";
   if (refusal !== null) preview = null;
 
+  const sent = coming.dishes.filter((dish) => dish.released);
+  const work = await dishKitchenItems(
+    tx,
+    sent.map(({ lineId }) => lineId),
+  );
+  const atStations = await withoutMadeHere(tx, [...work.values()].flat());
   const [receipt] = await tx
     .select({ issuedAt: sales.issuedAt })
     .from(sales)
@@ -330,7 +312,7 @@ export async function prepareCloseWithoutPaying(
       issuedAt: receipt!.issuedAt,
     },
     served,
-    sent: comingOffGroup(coming.dishes.filter((dish) => dish.released)),
+    sent: { ...comingOffGroup(sent), cancelSlip: atStations.length > 0 },
     held: comingOffGroup(coming.dishes.filter((dish) => !dish.released)),
     payments: kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     paid: centsToDecimal(paid),
@@ -345,10 +327,7 @@ export async function prepareCloseWithoutPaying(
       needs: closeRights(preview).filter((right) => !holds(authority, right)),
       shown: fingerprint({
         ...figures,
-        served: withoutIds(figures.served),
-        sent: withoutIds(figures.sent),
-        held: withoutIds(figures.held),
-        customer: await invoiceCustomer(tx, saleId),
+        customer: (await invoicedCustomer(tx, saleId)).recipient,
       }),
     },
     partyId,
@@ -378,18 +357,7 @@ const comingOffGroup = (dishes: readonly DishComingOff[]): CloseGroup => ({
   })),
 });
 
-const withoutIds = ({ total, dishes }: CloseGroup) => ({
-  total,
-  dishes: dishes.map(({ name, quantity, amount, chargeKept }) => ({
-    name,
-    quantity,
-    amount,
-    chargeKept,
-  })),
-});
-
-/** The dishes that stay, at the bill's own prices. They can sum to less than `total` when a free dish
- * coming off holds part of the price on the receipt ({@link isFree}). */
+/** The dishes that stay, at the bill's own prices. */
 async function servedGroup(
   tx: Transaction,
   billId: string,
@@ -436,22 +404,6 @@ async function servedGroup(
       chargeKept: false,
     })),
   };
-}
-
-/** The customer the newest version of the invoice `saleId` names. */
-async function invoiceCustomer(tx: Transaction, saleId: SaleId) {
-  const [customer] = await tx
-    .select({
-      taxId: sales.counterpartyTaxId,
-      legalName: sales.counterpartyLegalName,
-      countryCode: sales.counterpartyCountryCode,
-      identifierType: sales.counterpartyIdentifierType,
-      identifierCountryCode: sales.counterpartyIdentifierCountryCode,
-      address: sales.counterpartyAddress,
-    })
-    .from(sales)
-    .where(eq(sales.id, await latestVersionOf(tx, await correctionTargetFor(tx, saleId))));
-  return customer!;
 }
 
 export interface CloseWithoutPayingRequest {

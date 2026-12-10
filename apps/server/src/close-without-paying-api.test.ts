@@ -12,33 +12,34 @@ import {
   readLiveSeriesIdTx,
   saleSettlements,
   sales,
-  taxpayer,
+  ticketItems,
   unpaidDepartures,
   workingOrderLines,
+  workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
-import {
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-  thousandthsToDecimal,
-} from "@waitron/shared";
+import { AppError, seriesId as brandSeriesId } from "@waitron/shared";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
-import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import {
+  closeBillHelpers,
+  setupCloseVenue,
+  type CloseBill,
+  type CloseVenue,
+} from "./testing/close-without-paying-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
-  commandFor,
   counterOrder,
   inTx,
   revisionOf,
-  seatWithNoAllergies,
   statusOf,
   type PartyVenue,
 } from "./testing/party-venue.js";
@@ -46,50 +47,42 @@ import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { personHolding } from "./testing/session-holding.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import {
-  addSpecDishesToFullMenu,
   compSpecLine,
-  printSpecBill,
+  lunchBill,
   sendSpecDishes,
   sendSpecDraft,
-  setupSetMenuSpecVenue,
   specDeps,
-  specRows,
-  type SpecExtra,
+  specSaleLines,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { setStationPrinting } from "./testing/station-printing.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
-import { markServed } from "./working-order-serving.js";
 
-type Bill = { partyId: string; tabId: string };
-type Dish = { name: string; quantity?: string; extras?: SpecExtra[] };
-
+let at: CloseVenue;
 let spec: SpecVenue;
 let venue: PartyVenue;
 let app: Hono;
-let soupOffer: string;
 let deviceCookie: string;
 /** Holds both rights a close can need. */
 let cookie: string;
 const pinThrottle = createPinThrottle();
+const admission = testTradingAdmission();
 let kitchenPrinter: string;
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   resetPerTest: false,
   timeoutMs: 60_000,
   setup: async (db) => {
-    spec = await setupSetMenuSpecVenue(db);
-    venue = spec.venue;
+    at = await setupCloseVenue(db);
+    ({ spec } = at);
+    ({ venue } = spec);
   },
 });
 
 beforeAll(async () => {
-  soupOffer = (await addSpecDishesToFullMenu(spec)).Soup;
-  await inTx(venue, (tx) =>
-    tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" }),
-  );
   kitchenPrinter = await inTx(venue, async (tx) => {
     const { id } = await createPrinter(tx, {
       name: "Kitchen",
@@ -105,6 +98,7 @@ beforeAll(async () => {
     app,
     {
       ...specDeps(spec),
+      admission,
       cfg: venue.cfg,
       secureCookies: false,
       venueLocale: venue.cfg.locale,
@@ -124,43 +118,10 @@ async function signedInHolding(...permissions: string[]): Promise<string> {
   return `${SESSION_COOKIE}=${token}; ${deviceCookie}`;
 }
 
-const seated = async (): Promise<Bill> =>
-  seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
-
-/** Sends full-menu dishes to the bill, fired unless told. */
-async function sendDishes(bill: Bill, dishes: Dish[], release: "fire" | "hold" = "fire") {
-  const draft = await saveSetMenuDraft(
-    venue,
-    bill,
-    ...dishes.map(({ name, quantity = "1", extras }) => ({
-      menuItemId: name === "Soup" ? soupOffer : venue.item(name),
-      menuVersionId: spec.daily.versionId,
-      quantity,
-      ...(extras === undefined ? {} : { extras }),
-    })),
-  );
-  await sendSpecDraft(spec, bill.partyId, draft.id, release);
-}
-
-const rowNamed = async (bill: Bill, name: string, nth = 0) =>
-  (await specRows(spec, bill.tabId)).filter((row) => row.name === name)[nth]!;
-
-async function serve(bill: Bill, name: string, nth = 0) {
-  const { id, quantity } = await rowNamed(bill, name, nth);
-  const command = await commandFor(venue, bill.partyId);
-  await inTx(venue, (tx) =>
-    markServed(
-      tx,
-      venue.cfg,
-      bill.partyId,
-      [{ lineId: id, quantity: thousandthsToDecimal(quantity) }],
-      { ...command, submissionId: crypto.randomUUID() },
-    ),
-  );
-}
+const { payCash, print, rowNamed, seated, sendDishes, serve } = closeBillHelpers(() => at);
 
 /** A Daily menu, fired: its Soup not served, its Sirloin served; 14.00 + 5.00. */
-async function sendDailySirloinServed(bill: Bill) {
+async function sendDailySirloinServed(bill: CloseBill) {
   await sendSpecDishes(
     spec,
     bill,
@@ -173,31 +134,10 @@ async function sendDailySirloinServed(bill: Bill) {
   await serve(bill, "Sirloin");
 }
 
-const payCash = (bill: Bill, amount: string, ownReceipt = false) =>
-  takeBillPayment(
-    specDeps(spec),
-    venue.cfg,
-    bill.tabId,
-    {
-      submissionId: crypto.randomUUID(),
-      kind: "contribution",
-      amount,
-      method: "cash",
-      tendered: amount,
-      applied: amount,
-      tip: "0.00",
-      ...(ownReceipt ? { ownReceipt } : {}),
-    },
-    venue.operator,
-  );
-
-const print = async (bill: Bill) =>
-  brandSaleId((await printSpecBill(spec, bill.partyId, bill.tabId)).saleId!);
-
 const ask = (billId: string, as = cookie) =>
   sendAsTill({ app, cookie: as }, "GET", `/api/bills/${billId}/close-without-paying`);
 
-async function read(bill: Bill, as = cookie) {
+async function read(bill: CloseBill, as = cookie) {
   const { status, body } = await ask(bill.tabId, as);
   expect(status, JSON.stringify(body)).toBe(200);
   return body;
@@ -240,7 +180,10 @@ it("shows Served, Sent and Held and writes nothing", async () => {
     ending: "unpaid",
     receipt: { number: expect.stringMatching(/^A/), issuedAt: expect.any(String) },
     served: group("26.50", ["Daily menu", "19.00"], ["Sirloin", "0.00"], ["Soup", "7.50"]),
-    sent: group("15.00", ["Soup", "0.00", "kept"], ["Soup", "7.50"], ["Soup", "7.50"]),
+    sent: {
+      ...group("15.00", ["Soup", "0.00", "kept"], ["Soup", "7.50"], ["Soup", "7.50"]),
+      cancelSlip: true,
+    },
     held: group("12.00", ["Burger", "12.00"]),
     payments: [{ method: "cash", amount: "5.00" }],
     paid: "5.00",
@@ -252,19 +195,21 @@ it("shows Served, Sent and Held and writes nothing", async () => {
   });
 });
 
-it("answers the cancel ending when nothing was served", async () => {
+it("answers the cancel ending when nothing was served, money paid or not", async () => {
   const bill = await seated();
   await sendDishes(bill, [{ name: "Soup" }]);
   await sendDishes(bill, [{ name: "Burger" }], "hold");
   await print(bill);
-  expect(await read(bill)).toMatchObject({
+  const cancel = {
     ending: "cancel",
     served: group("0.00"),
     sent: group("6.00", ["Soup", "6.00"]),
     held: group("12.00", ["Burger", "12.00"]),
-    unpaid: "0.00",
     refusal: null,
-  });
+  };
+  expect(await read(bill)).toMatchObject({ ...cancel, paid: "0.00", unpaid: "0.00" });
+  await payCash(bill, "5.00");
+  expect(await read(bill)).toMatchObject({ ...cancel, paid: "5.00", unpaid: "-5.00" });
 });
 
 describe("what was paid", () => {
@@ -297,20 +242,6 @@ describe("what was paid", () => {
     });
   });
 
-  it("refuses a payment on account only when the receipt's other dishes cannot carry it", async () => {
-    const paid = { served: { total: "6.00" }, paid: "5.00", unpaid: "1.00" };
-    expect(await soupServed(["Burger", "Soup"], "5.00", true)).toMatchObject({
-      ...paid,
-      correctedReceiptPrints: true,
-      refusal: null,
-    });
-    expect(await soupServed(["Soup", "Burger"], "5.00", true)).toMatchObject({
-      ...paid,
-      correctedReceiptPrints: false,
-      refusal: { code: "bill.advance_on_receipt" },
-    });
-  });
-
   it("refuses nothing when the served dishes are worth 0.00 and nothing was paid", async () => {
     const bill = await seated();
     await sendDishes(bill, [{ name: "Burger" }, { name: "Water" }]);
@@ -323,6 +254,54 @@ describe("what was paid", () => {
       unpaid: "0.00",
       refusal: null,
     });
+  });
+});
+
+describe("guards the read shares with the close", () => {
+  const set = (bill: CloseBill, values: Partial<typeof workingOrders.$inferInsert>) =>
+    inTx(venue, (tx) =>
+      tx.update(workingOrders).set(values).where(eq(workingOrders.id, bill.tabId)),
+    );
+
+  it.each<[string, (bill: CloseBill) => unknown]>([
+    [
+      "venue.time_zone_not_ready",
+      () => {
+        admission.requireRestart();
+        onTestFinished(() => admission.admit());
+      },
+    ],
+    [
+      "clock.unconfirmed",
+      () => {
+        const check = vi
+          .spyOn(venue.backend, "refuseUntilRecordable")
+          .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+        onTestFinished(() => check.mockRestore());
+      },
+    ],
+    ["bill.nothing_outstanding", (bill) => payCash(bill, "18.00")],
+    [
+      "party.not_open",
+      ({ partyId }) =>
+        inTx(venue, (tx) =>
+          tx
+            .update(parties)
+            .set({ state: "closed", closedAt: new Date().toISOString() })
+            .where(eq(parties.id, partyId)),
+        ),
+    ],
+    ["copied_bill.unanswered", (bill) => set(bill, { beforeRestore: true })],
+    ["draft.taken_over", (bill) => set(bill, { editorId: venue.operator.personId })],
+    ["order.payment_in_flight", (bill) => seedPendingCardPayment(venue.db, bill.tabId)],
+  ])("%s", async (code, arrange) => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }, { name: "Burger" }]);
+    await serve(bill, "Soup");
+    await print(bill);
+    await read(bill);
+    await arrange(bill);
+    expect((await ask(bill.tabId)).body).toMatchObject({ error: { code } });
   });
 });
 
@@ -351,7 +330,7 @@ it("needs names only the rights this person lacks, and no sale.rectify when 0.00
   await sendDishes(bill, [{ name: "Soup" }, { name: "Burger" }]);
   await serve(bill, "Soup");
   await print(bill);
-  const needs = async (of: Bill, as: string) => (await read(of, as)).needs;
+  const needs = async (of: CloseBill, as: string) => (await read(of, as)).needs;
   expect(await needs(bill, neither)).toEqual(["sale.void", "sale.rectify"]);
   expect(await needs(bill, voids)).toEqual(["sale.rectify"]);
   expect(await needs(bill, rectifies)).toEqual(["sale.void"]);
@@ -408,7 +387,7 @@ describe("closing it", () => {
   };
 
   /** The request a till sends after reading the window. */
-  async function requestFor(bill: Bill, { as = cookie, shown, ...more }: Send = {}) {
+  async function requestFor(bill: CloseBill, { as = cookie, shown, ...more }: Send = {}) {
     return {
       submissionId: crypto.randomUUID(),
       ending: "unpaid",
@@ -419,11 +398,11 @@ describe("closing it", () => {
     };
   }
 
-  const post = (bill: Bill, body: object, as = cookie) =>
+  const post = (bill: CloseBill, body: object, as = cookie) =>
     sendAsTill({ app, cookie: as }, "POST", `/api/bills/${bill.tabId}/close-without-paying`, body);
 
   /** Closes the bill; answers what was filed and printed for it. */
-  async function closed(bill: Bill, options: Send = {}) {
+  async function closed(bill: CloseBill, options: Send = {}) {
     const request = await requestFor(bill, options);
     const before = { records: (await filedRecords(venue.db)).length, jobs: (await jobs()).length };
     const { status, body } = await post(bill, request, options.as);
@@ -440,7 +419,7 @@ describe("closing it", () => {
     };
   }
 
-  const receiptNumber = async (bill: Bill) =>
+  const receiptNumber = async (bill: CloseBill) =>
     ((await read(bill)).receipt as { number: string }).number;
 
   const jobs = () =>
@@ -449,10 +428,10 @@ describe("closing it", () => {
       .from(printJobs)
       .orderBy(sql`${printJobs}.rowid`);
 
-  const departureOf = (bill: Bill) =>
+  const departureOf = (bill: CloseBill) =>
     venue.db.select().from(unpaidDepartures).where(eq(unpaidDepartures.workingOrderId, bill.tabId));
 
-  const cancellationsOf = (bill: Bill) =>
+  const cancellationsOf = (bill: CloseBill) =>
     venue.db
       .select({
         name: adjustments.lineName,
@@ -469,7 +448,7 @@ describe("closing it", () => {
       .where(eq(adjustments.workingOrderId, bill.tabId))
       .orderBy(sql`${adjustments}.rowid`);
 
-  const stoppedOn = (bill: Bill) =>
+  const stoppedOn = (bill: CloseBill) =>
     venue.db
       .select({ name: workingOrderLines.name, quantity: lineServiceCancellations.quantity })
       .from(lineServiceCancellations)
@@ -477,7 +456,7 @@ describe("closing it", () => {
       .where(eq(workingOrderLines.workingOrderId, bill.tabId))
       .orderBy(asc(workingOrderLines.lineNo));
 
-  const partyState = async (bill: Bill) =>
+  const partyState = async (bill: CloseBill) =>
     (await venue.db.select().from(parties).where(eq(parties.id, bill.partyId)))[0]!.state;
 
   const cancellation = (name: string, reduction: number, more: object = {}) => ({
@@ -496,7 +475,7 @@ describe("closing it", () => {
   /** Every row but the sign-in's own, which each request may stamp. */
   const bookRows = () => ({ ...everyRow(), till_sessions: [] });
 
-  async function refuses(bill: Bill, body: object, refusal: object, as = cookie) {
+  async function refuses(bill: CloseBill, body: object, refusal: object, as = cookie) {
     const before = bookRows();
     const answer = await post(bill, body, as);
     expect(bookRows()).toEqual(before);
@@ -551,6 +530,25 @@ describe("closing it", () => {
     expect(await cancellationsOf(bill)).toEqual([cancellation("Soup", 0, { chargeKept: true })]);
     expect(await stoppedOn(bill)).toEqual([{ name: "Soup", quantity: 1000 }]);
     expect(await departureOf(bill)).toMatchObject([{ amount: 1900 }]);
+  });
+
+  it("promises no cancel slip when no station has the dishes sent", async () => {
+    const bill = await soupServed(["Soup", "Burger", "Water"]);
+    const unrouted = (await rowNamed(bill, "Water")).id;
+    const madeHere = (await rowNamed(bill, "Burger")).id;
+    await inTx(venue, async (tx) => {
+      await tx.delete(ticketItems).where(eq(ticketItems.workingOrderLineId, unrouted));
+      await tx
+        .update(ticketItems)
+        .set({ madeHere: true })
+        .where(eq(ticketItems.workingOrderLineId, madeHere));
+    });
+    await print(bill);
+    expect((await read(bill)).sent).toEqual({
+      ...group("14.00", ["Burger", "12.00"], ["Water", "2.00"]),
+      cancelSlip: false,
+    });
+    expect((await closed(bill)).slips).toEqual([]);
   });
 
   it("dishes come off: one R5 by substitution, printed once", async () => {
@@ -699,6 +697,21 @@ describe("closing it", () => {
     expect(none).toEqual([]);
   });
 
+  /** The read says the dishes cannot come off the receipt, and the close writes nothing. */
+  async function notReducible(bill: CloseBill, figures: object) {
+    const code = "bill.receipt_not_reducible";
+    expect(await read(bill)).toMatchObject({
+      ...figures,
+      correctedReceiptPrints: false,
+      refusal: { code },
+    });
+    await refuses(bill, await requestFor(bill), {
+      status: 409,
+      code,
+      params: { workingOrderId: bill.tabId },
+    });
+  }
+
   it("an advance that fits files, one that does not is refused", async () => {
     const fits = await soupServed(["Burger", "Soup"]);
     await payCash(fits, "5.00", true);
@@ -710,7 +723,84 @@ describe("closing it", () => {
     const not = await soupServed(["Soup", "Burger"]);
     await payCash(not, "5.00", true);
     await print(not);
-    await refuses(not, await requestFor(not), { status: 409, code: "bill.advance_on_receipt" });
+    await notReducible(not, { served: { total: "6.00" }, paid: "5.00", unpaid: "1.00" });
+  });
+
+  it("a takeaway receipt at two VAT rates files when nothing on it was given free", async () => {
+    const bill = await seated("takeaway");
+    await sendDishes(bill, [{ name: "Burger" }, { name: "Red wine bottle" }]);
+    await serve(bill, "Burger");
+    await print(bill);
+    const { filed } = await closed(bill);
+    expect(filed).toMatchObject([{ kind: "R5", method: "S", total: "12.00", vat: "1.09" }]);
+  });
+
+  describe("a takeaway receipt whose amounts are spread across VAT rates", () => {
+    const filedGross = async (bill: CloseBill) =>
+      (await specSaleLines(spec, bill.tabId)).map(({ lineGross }) => lineGross);
+
+    it("is refused: two set menus sharing its lines, one served", async () => {
+      const { menuId, versionId, items } = at.lunch;
+      const bill = await seated("takeaway");
+      await sendDishes(bill, [
+        { name: "Soup", quantity: "2" },
+        { name: "Hake", quantity: "2" },
+      ]);
+      const draft = await saveSetMenuDraft(venue, bill, {
+        menuItemId: items.Lemonade,
+        menuVersionId: versionId,
+        setMenuId: menuId,
+        quantity: "1",
+      });
+      await sendSpecDraft(spec, bill.partyId, draft.id, "fire");
+      await serve(bill, "Lemonade");
+      await print(bill);
+      expect(await filedGross(bill)).toEqual([329, 879, 0, 1400, 192]);
+      await notReducible(bill, { served: { total: "14.00" }, sent: { total: "14.00" } });
+    });
+
+    it("is refused: a divided set menu given back whole", async () => {
+      const bill = await lunchBill(spec, at.lunch);
+      await sendDishes(bill, [{ name: "Burger" }]);
+      await serve(bill, "Burger");
+      await print(bill);
+      await notReducible(bill, { served: { total: "12.00" }, sent: { total: "14.00" } });
+    });
+
+    /** Burgers, one served, and a bottle of wine given free, not served. */
+    async function freeWine(burgers: string) {
+      const bill = await seated("takeaway");
+      await sendDishes(bill, [{ name: "Burger", quantity: burgers }, { name: "Red wine bottle" }]);
+      await compSpecLine(spec, bill.tabId, (await rowNamed(bill, "Red wine bottle")).id);
+      await serve(bill, "Burger");
+      await print(bill);
+      return bill;
+    }
+
+    it("is refused: two burgers and a free dish, one burger served", async () => {
+      const bill = await freeWine("2");
+      expect(await filedGross(bill)).toEqual([1067, 1333]);
+      await notReducible(bill, { served: { total: "12.00" }, sent: { total: "12.00" } });
+    });
+
+    it("is refused: an extra given free", async () => {
+      const bill = await seated("takeaway");
+      await sendDishes(bill, [{ name: "Soup", extras: [spec.bread] }, { name: "Red wine bottle" }]);
+      await compSpecLine(spec, bill.tabId, (await rowNamed(bill, "Bread")).id);
+      await serve(bill, "Red wine bottle");
+      await print(bill);
+      expect(await filedGross(bill)).not.toContain(3000);
+      await notReducible(bill, { served: { total: "30.00" }, sent: { total: "6.00" } });
+    });
+
+    it("closes, filing nothing, when only the free dish comes off", async () => {
+      const bill = await freeWine("1");
+      expect((await filedGross(bill))[1]).toBeGreaterThan(0);
+      const { filed, slips } = await closed(bill);
+      expect(filed).toEqual([]);
+      expect(slips).toEqual([expect.stringContaining("TINTO")]);
+      expect(await departureOf(bill)).toMatchObject([{ amount: 1200 }]);
+    });
   });
 
   /** A Water given free, served, and a Burger not. */

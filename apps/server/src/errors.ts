@@ -994,9 +994,9 @@ declare module "@waitron/shared" {
     "bill.changed": { workingOrderId: string };
     /** Close without paying: the payments already cover the served dishes. */
     "bill.served_dishes_paid": { workingOrderId: string };
-    /** Close without paying: the receipt takes off a payment on account that the corrective
-     * cannot leave standing. */
-    "bill.advance_on_receipt": { workingOrderId: string };
+    /** Close without paying: the unserved dishes can't be taken off the receipt, because it spreads
+     * its amounts across VAT rates or takes off a payment on account they were counted against. */
+    "bill.receipt_not_reducible": { workingOrderId: string };
     /** Reopen bill refuses a bill its party left without paying, once that party has closed, when
      * the request names no table or counter to reopen it at. */
     "bill.left_unpaid": { workingOrderId: string };
