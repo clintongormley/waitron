@@ -10,7 +10,7 @@ import {
   nextMapJobMinute,
   type MapKind,
 } from "./floor-look.js";
-import { shownName } from "./floor-today.js";
+import { FLOOR_JOIN_SEPARATOR, shownName } from "./floor-today.js";
 import { groupTables, signalOf } from "./table-signals.js";
 
 export interface FloorCollectionJob {
@@ -54,8 +54,10 @@ export function nextTransferJobMinute(
 
 export function floorCollectionJobs(tables: readonly TableState[]): FloorCollectionJob[][] {
   const collection = new Map<string, FloorCollectionJob[]>();
-  const groups = groupTables(tables, (table) =>
-    table.party === null ? null : { key: table.party.id, value: table.party },
+  const groups = groupTables(
+    tables,
+    (table) => (table.party === null ? null : { key: table.party.id, value: table.party }),
+    FLOOR_JOIN_SEPARATOR,
   );
   for (const { table, name, value } of groups) {
     for (const station of signalOf(table.signals, "ready")?.byStation ?? []) {
@@ -88,14 +90,19 @@ export function floorJobs(tables: readonly TableState[], now: number) {
   const other: FloorOtherJob[] = [];
   for (const kind of MAP_PRECEDENCE) {
     if (kind === "nothing-needed" || kind === "free") continue;
-    for (const { table, name } of groupTables(tables, (table) => {
-      if (!kinds.get(table)!.includes(kind)) return null;
-      if (kind === "ready" && signalOf(table.signals, "ready")?.byStation.length) return null;
-      return {
-        key: perTable.has(kind) || table.party === null ? table.id : table.party.id,
-        value: null,
-      };
-    })) {
+    const jobs = groupTables(
+      tables,
+      (table) => {
+        if (!kinds.get(table)!.includes(kind)) return null;
+        if (kind === "ready" && signalOf(table.signals, "ready")?.byStation.length) return null;
+        return {
+          key: perTable.has(kind) || table.party === null ? table.id : table.party.id,
+          value: null,
+        };
+      },
+      FLOOR_JOIN_SEPARATOR,
+    );
+    for (const { table, name } of jobs) {
       const words = floorJob(kind, [table], now);
       const dueBooking = kind === "reserved" && table.nextReservation?.due === true;
       other.push({

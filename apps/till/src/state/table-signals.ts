@@ -1,7 +1,7 @@
 import { elapsedAgo, t } from "../i18n/t.js";
 import type { TableSignal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
-import { FLOOR_JOIN_SEPARATOR, joinMembersById, tablesTitle, tightName } from "./floor-today.js";
+import { joinMembersById, tablesTitle, tightName } from "./floor-today.js";
 import { partyTitle } from "../widgets/table-targets.js";
 
 export function signalOf<K extends TableSignal["kind"]>(
@@ -71,16 +71,22 @@ export function readyByStation(tables: readonly TableState[]): StationReady[] {
 export function groupTables<V>(
   tables: readonly TableState[],
   pick: (table: TableState) => { key: string; value: V } | null,
+  joinSeparator?: string,
 ): { value: V; table: TableState; name: string }[] {
   const groups = new Map<string, { value: V; table: TableState; names: string[] }>();
   const joins = joinMembersById(tables);
   for (const table of tables) {
     const picked = pick(table);
     if (picked === null) continue;
-    const name = tightName(table, joins, FLOOR_JOIN_SEPARATOR);
+    const joinId = table.today?.joinId;
+    const members = (joinId == null ? undefined : joins.get(joinId)) ?? [table];
+    const names =
+      joinSeparator === undefined
+        ? members.map(({ shortName }) => shortName)
+        : [tightName(table, joins, joinSeparator)];
     const known = groups.get(picked.key) ?? { value: picked.value, table, names: [] };
     groups.set(picked.key, known);
-    if (!known.names.includes(name)) known.names.push(name);
+    for (const name of names) if (!known.names.includes(name)) known.names.push(name);
   }
   return [...groups.values()].map(({ value, table, names }) => ({
     value,
