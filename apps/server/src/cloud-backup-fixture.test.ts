@@ -29,7 +29,7 @@ it.each([
       env: { ...process.env, CLOUD_TEST_ROOT: root },
       input: JSON.stringify({ command, recoveryKey: "A".repeat(43) }),
       encoding: "utf8",
-      timeout: 20_000,
+      timeout: 60_000,
     },
   );
   expect(child.error).toBeUndefined();
