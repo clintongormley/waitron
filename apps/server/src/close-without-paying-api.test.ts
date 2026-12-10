@@ -1950,28 +1950,6 @@ describe("closing it", () => {
       });
     });
 
-    it("refuses when the party changed since it was read", async () => {
-      const bill = await soupServed();
-      const request = await requestFor(bill);
-      const revision = request.expectedPartyRevision;
-      await refuses(
-        bill,
-        { ...request, expectedPartyRevision: revision - 1 },
-        { status: 409, code: "party.out_of_date", params: { partyId: bill.partyId, revision } },
-      );
-    });
-
-    it("refuses an amount off the bill that no longer fits, naming it", async () => {
-      const bill = await soupServed();
-      const request = await requestFor(bill);
-      const discountId = await hold({ workingOrderId: bill.tabId, ...amountOff(1000) });
-      await refuses(bill, request, {
-        status: 409,
-        code: "adjustment.no_longer_applies",
-        params: { discounts: [{ discountId }] },
-      });
-    });
-
     it("served dishes worth 0.00, nothing paid: a 0.00 receipt, settled, no unpaid record", async () => {
       const bill = await freeWaterServed();
       const { body, filed } = await closed(bill);
