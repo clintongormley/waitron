@@ -56,8 +56,8 @@ export interface OrderPreviewItem {
   extras: { lineId: string; name: string; quantity: string }[];
 }
 /** `GET /api/orders/counter-waiting`: a counter order the counter is still waiting on. A `placed`
- * order was sent and still needs paying. Its `collectedAt` may be set on older orders. A `settled`
- * order was paid or closed as a deferred payment (`closedDeferred`) and still needs handing over.
+ * order was sent and still needs paying. A `settled` order was paid or closed as a deferred payment
+ * (`closedDeferred`) and still needs handing over.
  * `canHandOver` describes the order's eligibility for `TillApi.markCollected`. */
 export interface CounterWaitingOrder {
   items: OrderPreviewItem[];

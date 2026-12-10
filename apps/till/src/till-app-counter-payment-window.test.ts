@@ -1551,9 +1551,13 @@ it.each(["cash", "reader"] as const)(
   },
 );
 
-it.each(["preparing", "ready"] as const)(
-  "keeps Paid usable and the order on the list after payment from %s without hand-over",
-  async (entry) => {
+it.each([
+  { entry: "preparing", reason: "payment started from Preparing", attempts: 0 },
+  { entry: "ready", reason: "hand-over was refused", attempts: 1 },
+  { entry: "ready", reason: "another round is still preparing", attempts: 0 },
+] as const)(
+  "keeps Paid usable and the paid order on the list when $reason",
+  async ({ entry, reason, attempts }) => {
     let state: "no" | "whole" = "no";
     const receipt = invoiceOf("35.00");
     const { el, api } = await sentWaitingOrder(
@@ -1572,13 +1576,23 @@ it.each(["preparing", "ready"] as const)(
       },
       entry,
     );
+    if (reason === "another round is still preparing") {
+      const readWaiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
+      vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
+        (await readWaiting(options)).map((row) =>
+          row.status === "settled"
+            ? { ...row, counts: { ordered: 3, unsent: 0, held: 0, waiting: 1, ready: 2 } }
+            : row,
+        ),
+      );
+    }
     await enterCash(el, "35");
     await takeBillPaymentFromDialog(el);
     await expect.poll(() => waitingShown(el)).toEqual([[7, "settled", "35.00"]]);
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result).toEqual(
       receipt,
     );
-    expect(api.markCollected).toHaveBeenCalledTimes(entry === "ready" ? 1 : 0);
+    expect(api.markCollected).toHaveBeenCalledTimes(attempts);
   },
 );
 

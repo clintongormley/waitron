@@ -1113,7 +1113,7 @@ describe("GET /api/orders/counter-waiting", () => {
     }
   });
 
-  it("drops a legacy handed-over order once it is paid", async () => {
+  it("drops a placed order already handed over once it is paid", async () => {
     const id = await placed("ticket_then_pay", "Tarta");
     await seedHandOverBeforePayment(venue, id);
     expect((await waiting()).map((r) => r.id)).toContain(id);

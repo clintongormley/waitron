@@ -1565,10 +1565,10 @@ tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** 
 
 Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
-el cliente recoja un pedido pagado. Si queda por pagar, toca **Cobrar**. Al cobrar el importe total,
-el pedido se marca como entregado. Para cobrar antes de que esté listo, abre el pedido en
-**En preparación** y toca **Cobrar**. Toca un pedido en **Aparcados** para retomarlo. Toca
-**Nuevo pedido** abajo para empezar una cesta.
+el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo paso, toca
+**Cobrar** y cobra el importe total. Toca un pedido **En preparación** para ver sus detalles o
+cobrarlo antes de que esté listo. Toca un pedido en **Aparcados** para retomarlo. Toca **Nuevo pedido**
+abajo para empezar una cesta.
 Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
