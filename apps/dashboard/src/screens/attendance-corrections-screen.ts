@@ -16,6 +16,7 @@ import {
   pageTitleStyles,
   periodStepper,
   periodStepperStyles,
+  periodTitlePlaceholder,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -402,11 +403,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   #periodControls(disabled: boolean) {
     const from = this.periodFrom;
+    const title = this.hours
+      ? periodLabel(this.hours.period)
+      : from && this.periodDate
+        ? requestedPeriodLabel(from, this.periodDate)
+        : this.#hoursRead.view === "quiet"
+          ? nothing
+          : periodTitlePlaceholder;
     return html`<div class="actions period" role="group" aria-label=${t("hours.window")}>
         ${periodStepper({
-          title: html`<span data-hours-period aria-live="polite"
-            >${this.hours ? periodLabel(this.hours.period) : from && this.periodDate ? requestedPeriodLabel(from, this.periodDate) : nothing}</span
-          >`,
+          title: html`<span data-hours-period aria-live="polite">${title}</span>`,
           candidates: periodLabelCandidates(),
           previousLabel: t("hours.previous"),
           nextLabel: t("hours.next"),

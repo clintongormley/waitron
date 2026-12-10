@@ -90,6 +90,25 @@ it("puts a newly opened day's shapes below the loaded hours", async () => {
   expect(view.compareDocumentPosition(shape) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+it("shows the blank period title's loading bar with the list's shapes", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const pending = deferred<ReturnType<typeof managerHours>>();
+  const m = await mountManagerHours({ held: pending.promise });
+  const title = () => m.root.querySelector("[data-hours-period]")!;
+  const titleShape = () => title().querySelector("wt-placeholder");
+  await vi.advanceTimersByTimeAsync(299);
+  expect(titleShape()).toBeNull();
+  await vi.advanceTimersByTimeAsync(1);
+  vi.useRealTimers();
+  expect(m.root.querySelector('[data-test="loading"] wt-placeholder')).not.toBeNull();
+  expect(titleShape()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(0);
+  expect(titleShape()?.getBoundingClientRect().height ?? 0).toBeGreaterThan(0);
+  pending.resolve(managerHours());
+  await record(m.root);
+  expect(title().textContent?.trim()).toBe("January 2026");
+  expect(titleShape()).toBeNull();
+});
+
 it("keeps the period and day in place without shapes during Refresh", async () => {
   const m = await mountManagerHours();
   const view = await record(m.root);

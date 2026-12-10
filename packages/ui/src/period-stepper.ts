@@ -1,4 +1,5 @@
 import "./components/wt-button.js";
+import "./components/wt-placeholder.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { guard } from "lit/directives/guard.js";
 
@@ -19,6 +20,10 @@ export interface PeriodStepperOptions {
 }
 
 const noCandidates: readonly string[] = [];
+
+export const periodTitlePlaceholder = html`<wt-placeholder
+  class="period-title-placeholder"
+></wt-placeholder>`;
 
 /** Draws `title` centred in a box as wide as the widest of `candidates`, so what sits beside the
  *  box stays put whichever candidate shows. The candidates are laid out unseen and unread in the
@@ -63,6 +68,12 @@ export const periodStepperStyles = css`
   }
   .fixed-title-sizer {
     visibility: hidden;
+  }
+  .period-title-placeholder {
+    inline-size: 7em;
+    max-inline-size: 100%;
+    block-size: 1em;
+    margin-block: 0.2em;
   }
 `;
 
