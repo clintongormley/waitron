@@ -18,6 +18,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
@@ -132,18 +133,6 @@ export class SalesScreen extends LitElement {
         gap: var(--wt-space-2) var(--wt-space-4);
         margin-bottom: var(--wt-space-2);
         color: var(--wt-color-text);
-      }
-      fieldset {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0 var(--wt-space-4);
-        margin: 0;
-        padding: 0;
-        border: 0;
-      }
-      legend {
-        padding: 0;
-        margin-bottom: var(--wt-space-1);
       }
       .choice {
         display: flex;
@@ -341,9 +330,9 @@ export class SalesScreen extends LitElement {
       });
   }
 
-  #onModeChange(mode: CategoryReportMode, event: Event): void {
+  #onModeChange(event: CustomEvent<{ value: CategoryReportMode }>): void {
     event.stopPropagation();
-    this.mode = mode;
+    this.mode = event.detail.value;
     void this.#loadCategories();
   }
 
@@ -525,22 +514,18 @@ export class SalesScreen extends LitElement {
       <section data-test="categories" aria-labelledby="categories-heading">
         <h2 id="categories-heading" data-test="categories-heading">${heading}</h2>
         <div class="category-controls">
-          <fieldset>
-            <legend>${t("sales.categories_mode")}</legend>
-            ${(["at_time_of_sale", "current"] as const).map(
-              (mode) =>
-                html`<label class="choice">
-                  <input
-                    type="radio"
-                    name="mode"
-                    value=${mode}
-                    .checked=${this.mode === mode}
-                    @change=${(e: Event) => this.#onModeChange(mode, e)}
-                  />
-                  ${t(mode === "current" ? "sales.mode_current" : "sales.mode_at_time_of_sale")}
-                </label>`,
-            )}
-          </fieldset>
+          <wt-segmented-control
+            name="mode"
+            data-test="category-mode"
+            label=${t("sales.categories_mode")}
+            .value=${this.mode}
+            .options=${[
+              { value: "at_time_of_sale", label: t("sales.mode_at_time_of_sale") },
+              { value: "current", label: t("sales.mode_current") },
+            ]}
+            manual-activation
+            @wt-change=${this.#onModeChange}
+          ></wt-segmented-control>
           <label class="choice">
             <input
               type="checkbox"
