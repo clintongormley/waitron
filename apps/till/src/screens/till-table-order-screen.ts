@@ -143,6 +143,7 @@ import "@waitron/ui/src/components/wt-selecting-header.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
 import "../widgets/menu-browser.js";
+import type { MenuPick } from "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -309,6 +310,7 @@ import {
   billOrderTotals,
   draftBillDue,
   retryBillBalance,
+  TabPayStore,
 } from "./bill-money-notice.js";
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
@@ -495,26 +497,6 @@ export interface ChangeLineDetail {
   saleLine?: SaleLine;
 }
 
-/**
- * The tab's total ({@link openBillTotal}) and line count, fed to the embedded `tender-pay`. A tab's
- * lines are never priced from the live menu, which is why they are not loaded into a normal store.
- */
-class TabPayStore extends WorkingOrderStore {
-  readonly #total: Decimal;
-  readonly #count: number;
-  constructor(total: Decimal, count: number) {
-    super();
-    this.#total = total;
-    this.#count = count;
-  }
-  override get total(): Decimal {
-    return this.#total;
-  }
-  override get lineCount(): number {
-    return this.#count;
-  }
-}
-
 type ActionStep =
   "closed" | "pick" | "move-dishes" | "move-dishes-table" | "split-table" | "split-table-pick";
 
@@ -625,7 +607,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) groups: OrderGroup[] = [];
   @property({ attribute: false }) currentOrders: CurrentOrders | null = null;
   @property({ type: Boolean }) currentOrdersUnread = false;
-  @property({ type: Boolean }) billLinesReady = true;
+  @property({ attribute: false }) billLinesState: "ready" | "pending" | "failed" = "ready";
   @property({ type: Boolean }) billDraftReady = true;
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
   @property({ attribute: false }) printProblems: PrintProblem[] = [];
@@ -2145,9 +2127,12 @@ export class TillTableOrderScreen extends LitElement {
       : shownMenu(this.menus, this.selectedMenuId);
     const hasMenuBox = this.menus.some((each) => each.orderable);
     if (menu === undefined && this.setMenuCopies.length === 0 && !hasMenuBox) return html``;
+    const paid =
+      this.wide && this.#shownBill?.status === "settled" ? paidTableFoot(this, store) : undefined;
     return html`<till-menu-browser
       .hasMenuBox=${hasMenuBox}
-      .locked=${store.sending || store.editsLocked || !this.orderingAllowed}
+      .locked=${store.sending || !this.orderingAllowed || (paid === undefined ? store.editsLocked : this.newBillBusy)}
+      .openRoundFor=${paid === undefined ? undefined : (pick: MenuPick) => this.#openNextRound(paid.emptyBillId, pick)}
       .menu=${menu}
       .setMenuBill=${this.#setMenus}
       .setMenuCopies=${this.setMenuCopies}
@@ -2453,8 +2438,7 @@ export class TillTableOrderScreen extends LitElement {
       sendLoading: (draft) => this.#sendLoading(draft),
       onMenu: () => {
         if (paid === undefined || this.#shownBill?.status !== "settled") this.#requestPane("menu");
-        else if (paid.emptyBillId === undefined) this.#dispatch("new-bill", { menu: true });
-        else this.#dispatch("switch-bill", { workingOrderId: paid.emptyBillId, menu: true });
+        else this.#openNextRound(paid.emptyBillId);
       },
       onFinish: () => this.#dispatch("finish-table", {}),
       onPay: () => {
@@ -2463,6 +2447,12 @@ export class TillTableOrderScreen extends LitElement {
       },
       onSend: () => store !== null && this.#submitArrangement(store, false),
     });
+  }
+
+  #openNextRound(billId: string | undefined, pick?: MenuPick): void {
+    const detail = { menu: pick === undefined, pick };
+    if (billId === undefined) this.#dispatch("new-bill", detail);
+    else this.#dispatch("switch-bill", { workingOrderId: billId, ...detail });
   }
 
   /** The bill has unsent dishes and the box has not priced them (`#payPending`). */

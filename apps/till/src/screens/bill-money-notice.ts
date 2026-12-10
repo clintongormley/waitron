@@ -14,8 +14,27 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
+import { WorkingOrderStore } from "../state/working-order.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
+
+/** The embedded tender uses the bill's stored total so it never reprices sent dishes. */
+export class TabPayStore extends WorkingOrderStore {
+  constructor(
+    private readonly amount: Decimal,
+    private readonly count: number,
+  ) {
+    super();
+  }
+
+  override get total(): Decimal {
+    return this.amount;
+  }
+
+  override get lineCount(): number {
+    return this.count;
+  }
+}
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {

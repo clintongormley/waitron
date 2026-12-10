@@ -2617,7 +2617,7 @@ describe("A797 the view a handheld opens a table on", () => {
         .mockResolvedValue([
           partyBillOf("v1", "wo-4", 1, { status: "settled", total: "3.00", hasPayments: true }),
         ]),
-      getTabLines: vi.fn().mockRejectedValue({ code: "bill.not_open", status: 409 }),
+      getTabLines: vi.fn().mockRejectedValue({ code: "tab.not_open", status: 409 }),
     });
     const order = await openTable(el);
     await resized(order);
@@ -2709,11 +2709,14 @@ describe("A797 the view a handheld opens a table on", () => {
     expect(location.pathname).toBe(path);
   });
 
-  it.each(["new", "existing", "still owing"] as const)(
-    "A1981 Menu after payment when the other bill is %s",
+  it.each(["new", "existing", "still owing", "on a narrow till"] as const)(
+    "A1981 Menu after payment (%s)",
     async (which) => {
       const newBill = vi.fn().mockResolvedValue({ billId: "wo-5", revision: 5 });
       const finishTable = vi.fn();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.answer = () => ({ tabId: "wo-5", revision: 8, groups: [] });
       server.bills.add("wo-5");
       const paid = partyBillOf("v1", "wo-4", 1, {
         status: "settled",
@@ -2724,14 +2727,18 @@ describe("A797 the view a handheld opens a table on", () => {
         outstanding: which === "still owing" ? "2.00" : "0.00",
       });
       const { el } = await mountApp({
-        smallScreen: true,
+        smallScreen: which !== "on a narrow till",
         createPartyBill: newBill,
         finishTable,
         getPartyBills: vi.fn(async () =>
           which !== "new" || newBill.mock.calls.length > 0 ? [paid, other] : [paid],
         ),
         getTabLines: vi.fn(async (id: string) => {
-          if (id === "wo-4") throw { code: "bill.not_open", status: 409 };
+          if (id === "wo-4") throw { code: "tab.not_open", status: 409 };
+          if (server.submitDraft.mock.calls.length > 0) {
+            await held;
+            return { lines: [served], revision: 1 };
+          }
           return { lines: [], revision: 0 };
         }),
         readCurrentOrders: vi.fn().mockResolvedValue(current({ groups: [], ungrouped: [] })),
@@ -2745,6 +2752,14 @@ describe("A797 the view a handheld opens a table on", () => {
 
       const billId = which === "still owing" ? "wo-4" : "wo-5";
       const path = `/pos/tabs/floor/table/t4/bill/${billId}`;
+      if (which === "on a narrow till") {
+        await expect.poll(() => order.orderId).toBe(billId);
+        await expect.poll(() => shownView(order)).toBe("menu");
+        expect(location.pathname).toBe(path);
+        await leaveMenuSheet(order);
+        expect(location.pathname).toBe(path);
+        return;
+      }
       await expect.poll(() => location.pathname).toBe(`${path}/pane/menu`);
       expect(order.orderId).toBe(billId);
       expect(newBill).toHaveBeenCalledTimes(which === "new" ? 1 : 0);
@@ -2760,6 +2775,64 @@ describe("A797 the view a handheld opens a table on", () => {
       expect(foot("send")?.textContent?.trim()).toBe("Send 1");
       expect(foot("finish")).toBeNull();
       expect(finishTable).not.toHaveBeenCalled();
+      if (which === "new") {
+        try {
+          await userEvent.click(foot("send")!);
+          await expect.poll(() => server.submitDraft).toHaveBeenCalledOnce();
+          await expect.poll(() => order.draftStore?.lineCount).toBe(0);
+          expect(foot("finish")).toBeNull();
+        } finally {
+          release();
+          await flush(el);
+        }
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "A1981 takes the first wide-menu tap on an editable bill (reuse: %s)",
+    async (reuse) => {
+      await page.viewport(1280, 844);
+      try {
+        const create = vi.fn().mockResolvedValue({ billId: "wo-5", revision: 5 });
+        server.bills.add("wo-5");
+        const paid = partyBillOf("v1", "wo-4", 1, {
+          status: "settled",
+          total: "3.00",
+          hasPayments: true,
+        });
+        const empty = partyBillOf("v1", "wo-5", 2);
+        const { el } = await mountApp({
+          createPartyBill: create,
+          getPartyBills: vi.fn(async () =>
+            reuse || create.mock.calls.length > 0 ? [paid, empty] : [paid],
+          ),
+          getTabLines: vi.fn(async (id: string) => {
+            if (id === "wo-4") throw { code: "tab.not_open", status: 409 };
+            return { lines: [], revision: 0 };
+          }),
+          readCurrentOrders: vi.fn().mockResolvedValue(current({ groups: [], ungrouped: [] })),
+        });
+        const order = await openTable(el);
+        await resized(order);
+        expect(order.wide).toBe(true);
+        const ready = order.shadowRoot!.querySelector("till-menu-browser")!;
+        expect.soft(ready.locked).toBe(false);
+        await userEvent.click(
+          ready.shadowRoot!.querySelector<HTMLElement>("[data-menu-content] wt-button")!,
+        );
+        await expect.poll(() => order.orderId).toBe("wo-5");
+        await expect
+          .poll(() => order.draftStore?.lines.map(({ product }) => product.name))
+          .toEqual(["Beer"]);
+        expect(order.shadowRoot!.querySelector('[data-foot="finish"]')).toBeNull();
+        expect(order.shadowRoot!.querySelector('[data-foot="send"]')?.textContent?.trim()).toBe(
+          "Send 1",
+        );
+        expect(create).toHaveBeenCalledTimes(reuse ? 0 : 1);
+      } finally {
+        await page.viewport(390, 844);
+      }
     },
   );
 

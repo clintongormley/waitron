@@ -255,7 +255,7 @@ export class TillNavigation {
         ? (address?.pane ?? screen?.historyPane)
         : undefined) ?? "order";
     this.#openTable(tableId, billId, pane, address !== undefined);
-    if (menuAfterSwitch) this.setPane("menu", false);
+    if (menuAfterSwitch && this.screen.handheld()) this.setPane("menu", false);
     if (address != null || menuAfterSwitch)
       await screen?.showHistoryPane(menuAfterSwitch ? "menu" : pane);
   }

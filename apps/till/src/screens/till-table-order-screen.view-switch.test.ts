@@ -406,6 +406,14 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(shownView(el)).toBe("menu");
   });
 
+  it("keeps Order when a later read recovers an empty bill whose opening read failed", async () => {
+    const { el } = await mount({ billLinesState: "failed" });
+    expect.soft(shownView(el)).toBe("order");
+    el.billLinesState = "ready";
+    await el.updateComplete;
+    expect(shownView(el)).toBe("order");
+  });
+
   it("at the width and above, the opening view changes nothing", async () => {
     await page.viewport(1280, 844);
     try {

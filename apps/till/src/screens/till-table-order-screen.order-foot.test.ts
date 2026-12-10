@@ -188,6 +188,11 @@ describe("A1981 Finish table in the order foot", () => {
     await el.updateComplete;
     expect(foot(el, "finish")).toBeNull();
 
+    el.orderId = "wo-5";
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true });
+    expect.soft(foot(el, "finish")?.checkVisibility()).toBe(true);
+
     el.partyDrafts = [];
     await el.updateComplete;
     expect(foot(el, "finish")?.checkVisibility()).toBe(true);

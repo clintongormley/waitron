@@ -22,8 +22,9 @@ export function openingTablePane(
 ): "order" | "menu" | undefined {
   if (
     bill?.status === "settled" ||
+    screen.billLinesState === "failed" ||
     (screen.embedded && screen.activeTableId === undefined) ||
-    (screen.billLinesReady && screen.lines.length > 0) ||
+    (screen.billLinesState === "ready" && screen.lines.length > 0) ||
     hasSentDishes(screen.currentOrders, screen.orderId) ||
     (screen.billDraftReady &&
       ((draft?.lineCount ?? 0) > 0 ||
@@ -32,7 +33,7 @@ export function openingTablePane(
         )))
   )
     return "order";
-  return screen.billLinesReady && screen.billDraftReady ? "menu" : undefined;
+  return screen.billLinesState === "ready" && screen.billDraftReady ? "menu" : undefined;
 }
 
 export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderStore | null) {
@@ -40,10 +41,12 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
     screen.party?.state !== "open" ||
     !screen.billDraftReady ||
     screen.currentOrders === null ||
+    // Send empties the draft before its stored dishes reach Current orders.
+    screen.currentOrders.revision < screen.party.revision ||
     screen.currentOrdersUnread ||
     (draft?.lineCount ?? 0) > 0 ||
     screen.otherDrafts.some((saved) => saved.lines.length > 0) ||
-    screen.partyDrafts.some((saved) => saved.lines.length > 0) ||
+    screen.partyDrafts.some((saved) => saved.billId !== screen.orderId && saved.lines.length > 0) ||
     screen.retainedDraft !== null
   )
     return undefined;

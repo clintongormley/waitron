@@ -165,6 +165,7 @@ export class TillMenuBrowser extends LitElement {
   /** Keeps the head in view while the tiles scroll under it. */
   @property({ type: Boolean, reflect: true, attribute: "pinned-head" }) pinnedHead = false;
   @property({ type: Boolean }) locked = false;
+  @property({ attribute: false }) openRoundFor?: (pick: MenuPick) => void;
 
   /** This menu's offers as till products. */
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -433,6 +434,8 @@ export class TillMenuBrowser extends LitElement {
   }
 
   #pick(product: TillProduct): void {
+    if (this.openRoundFor && hasSomethingToSell(product))
+      return this.openRoundFor((menu) => menu.#pick(product));
     this.notFound = false;
     pickProduct(
       product,
@@ -457,6 +460,8 @@ export class TillMenuBrowser extends LitElement {
         ? setMenuChoice(pick, this.filters, this.ownSetMenuOffer)
         : withOwnDeclarations(confirmed.product, pick.setMenuId, this.ownSetMenuOffer);
     if (product === undefined) return;
+    if (this.openRoundFor && hasSomethingToSell(product))
+      return this.openRoundFor((menu) => menu.#pickSetMenu(pick, confirmed));
     if (!hasSomethingToSell(product) || this.store.editsLocked) return;
     if (confirmed === undefined && needsModifierPicker(product)) {
       this.#pickerSetMenu = pick;
@@ -991,6 +996,8 @@ export class TillMenuBrowser extends LitElement {
     `;
   }
 }
+
+export type MenuPick = (menu: TillMenuBrowser) => void;
 
 declare global {
   interface HTMLElementTagNameMap {
