@@ -196,7 +196,7 @@ it("asks before deletion and before changing an open swap's person or time", asy
   button("save").click();
   await el.updateComplete;
   expect(api.updateRotaShift).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.textContent).toContain("request was made for the previous person and time");
+  expect(el.shadowRoot!.textContent).toContain("Saving this change withdraws the open swap.");
   button("confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.updateRotaShift).toHaveBeenCalledTimes(1);
@@ -205,9 +205,7 @@ it("asks before deletion and before changing an open swap's person or time", asy
   await askDelete();
   expect(api.removeRotaShift).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
-  expect(deleteSummary()).toEqual([
-    "Deleting this shift cancels requests offering it; requests taking it in return lose their return shift.",
-  ]);
+  expect(deleteSummary()).toEqual(["Deleting this shift withdraws its open swaps."]);
   deletePart("delete-confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.removeRotaShift).toHaveBeenCalledWith("filled");

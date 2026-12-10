@@ -539,7 +539,11 @@ export class MyScheduleScreen extends LitElement {
       swap.direction === "offered_to_me"
         ? this.#personName(swap.requestedByPersonId)
         : this.#personName(swap.toPersonId);
-    const acceptable = swap.direction === "offered_to_me" && swap.status === "requested";
+    const acceptable =
+      swap.direction === "offered_to_me" &&
+      swap.status === "requested" &&
+      swap.fromShift !== null &&
+      (swap.toShiftId === null || swap.toShift !== null);
     return html`<li data-test=${`swap-${swap.id}`}>
       <div>
         ${other} ·

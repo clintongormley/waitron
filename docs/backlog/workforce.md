@@ -305,17 +305,11 @@ migration (owner, 2026-10-13). No backwards conversion was added.
 
 ### A585. Pending swaps follow a copied draft
 
-The owner's 2026-10-13 decision is to warn that a request exists rather than block changing the
-week. Pending requests follow the copies immediately; decided requests stay on the old shifts.
-Deleting the copied offered shift cascades its pending request while the published original stays
-visible. The Calendar's Rota marks shifts with pending requests and asks before deleting a shift
-or changing its person or time. Deleting an offered shift cancels its requests; deleting a return
-shift removes that side of the offer. The shift editor states those separate effects. The
-`changeRotaWeek` operation uses `copyPublishedToDraft` to copy each shift with its job role and area. See
-[Task 7.2](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-13-a585-staffing-and-rota.md#task-72-changing-a-published-week).
-
-A request filed after the week was copied can still point at an old shift once the new week is published.
-Staff see **Shift time unavailable** for that shift. Approvals still shows managers the old hours after the recipient accepts.
+Changing a published week moves pending offers to the draft shifts. On 10 December 2026, the
+owner chose to pause offers while the rota is in draft. You can accept an unchanged offer when
+both shifts are published again. Saving a different person or hours, or removing either shift,
+withdraws open offers for both people, including those waiting for approval. Decided history
+stays with its original shifts. See the [A1990 plan](../superpowers/plans/2026-12-10-d-a1990-pause-shift-swaps.md).
 
 ### A585. A rota version and its business-day overflow
 

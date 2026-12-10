@@ -1164,6 +1164,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "The shift offered in return is not that colleague's.",
     es: "El turno ofrecido a cambio no es de ese compañero.",
   },
+  "swap.shift_unavailable": {
+    en: "The rota for this shift is being changed.",
+    es: "El cuadrante de este turno se está modificando.",
+  },
   "swap.not_acceptable": {
     en: "That swap can no longer be accepted",
     es: "Ese cambio ya no se puede aceptar",

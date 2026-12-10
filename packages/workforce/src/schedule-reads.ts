@@ -88,11 +88,9 @@ export async function listShiftsForPerson(
 function canShowSwapHours(
   status: (typeof rosterVersionStatus.enumValues)[number] | null,
   decided: boolean,
-  stillAssigned: boolean,
+  available: boolean | null,
 ): boolean {
-  return decided
-    ? status === "published" || status === "superseded"
-    : status === "published" && stillAssigned;
+  return decided ? status === "published" || status === "superseded" : available === true;
 }
 
 /** A self-swap, which nothing in the database refuses, reports `requested_by_me`. */
@@ -114,16 +112,8 @@ export async function listSwapsForPerson(
     return {
       ...swap,
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
-      fromShift: canShowSwapHours(
-        fromRosterStatus,
-        decided,
-        row.fromShiftPersonId === swap.requestedByPersonId,
-      )
-        ? fromShift
-        : null,
-      toShift: canShowSwapHours(toRosterStatus, decided, row.toShiftPersonId === swap.toPersonId)
-        ? toShift
-        : null,
+      fromShift: canShowSwapHours(fromRosterStatus, decided, row.fromAvailable) ? fromShift : null,
+      toShift: canShowSwapHours(toRosterStatus, decided, row.toAvailable) ? toShift : null,
     };
   });
 }

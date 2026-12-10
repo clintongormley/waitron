@@ -21,3 +21,5 @@ Managers can see which shifts they are deciding on in Approvals. Staff can see t
 One PR, around 160 added product lines and 145 added test and fixture lines in total, plus the small guide and shared-piece entries. Most additions are the staff read and its three screen fixtures. No migration or new endpoint.
 
 On 10 Dec at 03:21 the watcher cleared withholding hours on open swaps when the offered or return shift is assigned to someone else. The same label and Accept action apply. Decided history and manager Approvals keep their existing hours. One rota test covers both sides.
+
+The [draft-rota plan](2026-12-10-d-a1990-pause-shift-swaps.md) records the owner’s later draft-pause decision and the watcher’s clearance for the offer withdrawal rules.

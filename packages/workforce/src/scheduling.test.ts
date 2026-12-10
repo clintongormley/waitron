@@ -941,7 +941,7 @@ describe("copyPublishedToDraft", () => {
     expect(await countRows(sql`select count(*) as n from roster_versions `)).toBe(2);
   });
 
-  it("moves both ends of requested and accepted swaps, leaves decided history, and permits the pending decisions", async () => {
+  it("moves both ends of requested and accepted swaps, pauses acceptance until publication, and preserves manager decisions", async () => {
     const { versionId, shiftId } = await publishedWeek();
     const other = await seedPerson(suite.db, "Return shift worker");
     const otherShift = await insertDraftShift(suite.db, {
@@ -985,16 +985,22 @@ describe("copyPublishedToDraft", () => {
         },
       ]);
     }
+    await expect(
+      run((tx) => acceptSwap(tx, { swapId: swaps.get("requested")!, acceptingPersonId: other })),
+    ).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+    await run((tx) =>
+      decideSwap(tx, {
+        swapId: swaps.get("accepted")!,
+        decision: "rejected",
+        decidedByPersonId: personId,
+      }),
+    );
+    await run((tx) => backend.publishRoster(tx, { versionId: copied.versionId }));
     await run(async (tx) => {
       await acceptSwap(tx, { swapId: swaps.get("requested")!, acceptingPersonId: other });
       await decideSwap(tx, {
         swapId: swaps.get("requested")!,
         decision: "approved",
-        decidedByPersonId: personId,
-      });
-      await decideSwap(tx, {
-        swapId: swaps.get("accepted")!,
-        decision: "rejected",
         decidedByPersonId: personId,
       });
     });

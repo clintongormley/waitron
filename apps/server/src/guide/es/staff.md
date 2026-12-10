@@ -298,9 +298,11 @@ Antes de aprobar un cambio de turno, abre **Aprobaciones** en el panel y comprue
 horario de cada turno de la solicitud. Si un turno termina al día siguiente, verás **(+1)** junto a
 la hora de fin.
 Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario**, en la caja o
-en el panel. Puede aparecer **Horario del turno no disponible** mientras un responsable está editando
-esa semana, si el turno pertenece a un cuadrante pendiente de publicación o sustituido, o si se ha
-asignado a otra persona.
+en el panel. Mientras se edita cualquiera de las dos semanas, **Mi horario** muestra **Horario del
+turno no disponible** para el turno de esa semana y oculta **Aceptar**. Puedes aceptar el cambio
+cuando se publiquen los dos turnos sin cambios. Si gestionas el cuadrante y guardas un cambio de
+persona u horario en cualquiera de los turnos, o eliminas uno, la solicitud desaparece del horario
+de ambas personas. Esto también retira las solicitudes pendientes de aprobación.
 
 ## Horas y descansos {#hours}
 

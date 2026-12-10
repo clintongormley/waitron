@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { newId, nowIso, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -28,27 +28,30 @@ export interface AcceptSwapInput {
  * (`swap.return_shift_not_owned`).
  */
 export async function requestSwap(tx: Transaction, input: RequestSwapInput): Promise<string> {
-  const fromShiftOwner = await shiftOwner(tx, input.fromShiftId);
-  if (fromShiftOwner === undefined) {
+  const fromShift = await shiftForSwap(tx, input.fromShiftId);
+  if (fromShift === undefined) {
     throw new AppError("shift.not_found", { shiftId: input.fromShiftId });
   }
-  if (fromShiftOwner !== input.requestedByPersonId) {
+  if (fromShift.personId !== input.requestedByPersonId) {
     throw new AppError("swap.not_permitted", {
       personId: input.requestedByPersonId,
     });
   }
   await assertPersonExists(tx, input.toPersonId, "toPersonId");
+  const toShift = input.toShiftId === null ? null : await shiftForSwap(tx, input.toShiftId);
   if (input.toShiftId !== null) {
-    const toShiftOwner = await shiftOwner(tx, input.toShiftId);
-    if (toShiftOwner === undefined) {
+    if (toShift === undefined) {
       throw new AppError("shift.not_found", { shiftId: input.toShiftId });
     }
-    if (toShiftOwner !== input.toPersonId) {
+    if (toShift?.personId !== input.toPersonId) {
       throw new AppError("swap.return_shift_not_owned", {
         shiftId: input.toShiftId,
         personId: input.toPersonId,
       });
     }
+  }
+  if (!fromShift.available || (input.toShiftId !== null && !toShift?.available)) {
+    throw new AppError("swap.shift_unavailable", {});
   }
   // `id` and `created_at` by hand: their defaults are drizzle `$defaultFn`s, which raw SQL skips.
   const { rows } = await tx.execute<{ id: string }>(sql`
@@ -67,26 +70,20 @@ export async function requestSwap(tx: Transaction, input: RequestSwapInput): Pro
  * non-recipient never learns the swap's state.
  */
 export async function acceptSwap(tx: Transaction, input: AcceptSwapInput): Promise<void> {
-  const { rows } = await tx.execute<{ to_person_id: string }>(sql`
-    select to_person_id from shift_swaps
-    where id = ${input.swapId}
-    limit 1`);
-  const swap = rows[0];
-  if (swap === undefined) {
+  const [row] = await selectSwapShifts(tx).where(eq(shiftSwaps.id, input.swapId)).limit(1);
+  if (row === undefined) {
     throw new AppError("swap.not_found", { swapId: input.swapId });
   }
-  if (swap.to_person_id !== input.acceptingPersonId) {
-    throw new AppError("swap.not_permitted", {
-      personId: input.acceptingPersonId,
-    });
+  if (row.swap.toPersonId !== input.acceptingPersonId) {
+    throw new AppError("swap.not_permitted", { personId: input.acceptingPersonId });
   }
-  const { rows: accepted } = await tx.execute<{ id: string }>(sql`
-    update shift_swaps set status = 'accepted'
-    where id = ${input.swapId} and status = 'requested'
-    returning id`);
-  if (accepted.length === 0) {
+  if (row.swap.status !== "requested") {
     throw new AppError("swap.not_acceptable", { swapId: input.swapId });
   }
+  if (!row.fromAvailable || (row.swap.toShiftId !== null && !row.toAvailable)) {
+    throw new AppError("swap.shift_unavailable", {});
+  }
+  await tx.update(shiftSwaps).set({ status: "accepted" }).where(eq(shiftSwaps.id, input.swapId));
 }
 
 export interface DecideSwapInput {
@@ -161,8 +158,10 @@ export function selectSwapShifts(tx: Transaction) {
       },
       fromRosterStatus: rosterVersions.status,
       toRosterStatus: returnRoster.status,
-      fromShiftPersonId: shifts.personId,
-      toShiftPersonId: returnShift.personId,
+      fromAvailable: sql<boolean>`(${availableRoster(rosterVersions)})
+        and ${shifts.personId} = ${shiftSwaps.requestedByPersonId}`.mapWith(Boolean),
+      toAvailable: sql<boolean>`(${availableRoster(returnRoster)})
+        and ${returnShift.personId} = ${shiftSwaps.toPersonId}`.mapWith(Boolean),
     })
     .from(shiftSwaps)
     .innerJoin(shifts, eq(shifts.id, shiftSwaps.fromShiftId))
@@ -178,10 +177,32 @@ export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[
   return rows.map(({ swap, fromShift, toShift }) => ({ ...swap, fromShift, toShift }));
 }
 
-async function shiftOwner(tx: Transaction, shiftId: string): Promise<string | undefined> {
-  const { rows } = await tx.execute<{ person_id: string }>(sql`
-    select person_id from shifts
-    where id = ${shiftId}
-    limit 1`);
-  return rows[0]?.person_id;
+function availableRoster(roster: {
+  status: SQLWrapper;
+  periodStart: SQLWrapper;
+  periodEnd: SQLWrapper;
+}) {
+  return sql<boolean>`${roster.status} = 'published' and not exists (
+    select 1 from roster_versions as draft
+    where draft.period_start = ${roster.periodStart}
+      and draft.period_end = ${roster.periodEnd}
+      and draft.status = 'draft'
+  )`.mapWith(Boolean);
+}
+
+async function shiftForSwap(tx: Transaction, shiftId: string) {
+  const [row] = await tx
+    .select({ personId: shifts.personId, available: availableRoster(rosterVersions) })
+    .from(shifts)
+    .innerJoin(rosterVersions, eq(rosterVersions.id, shifts.rosterVersionId))
+    .where(eq(shifts.id, shiftId));
+  return row;
+}
+
+export async function withdrawOpenSwaps(tx: Transaction, affectedShifts: SQL): Promise<void> {
+  await tx.execute(sql`
+    with affected_shifts(id) as (${affectedShifts})
+    delete from shift_swaps where status in ('requested', 'accepted')
+      and (from_shift_id in (select id from affected_shifts)
+        or to_shift_id in (select id from affected_shifts))`);
 }

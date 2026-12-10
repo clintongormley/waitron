@@ -11,7 +11,7 @@ import {
 } from "./schedule-reads.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
-import { decideSwap, listPendingSwaps } from "./shift-swaps.js";
+import { listPendingSwaps } from "./shift-swaps.js";
 import {
   insertAbsence,
   insertDraftShift,
@@ -198,7 +198,7 @@ describe("listSwapsForPerson", () => {
     });
   });
 
-  it("only shows current roster hours on open swaps and keeps published history on decided swaps", async () => {
+  it("withdraws changed and outgoing offers and keeps published history on decided swaps", async () => {
     const { me, other } = await twoPeople();
     const backend = new WorkforceBackend();
     const versionId = await run((tx) => backend.createRosterVersion(tx, { period: "2026-12-07" }));
@@ -235,7 +235,6 @@ describe("listSwapsForPerson", () => {
     const draft = await run((tx) => backend.copyPublishedToDraft(tx, { versionId }));
     const copiedShiftId = draft.shiftIds.get(fromShiftId)!;
     const newStart = "2026-12-07T17:00:00Z";
-    await run((tx) => backend.updateShift(tx, { shiftId: copiedShiftId, startsAt: newStart }));
     const late = await insertShiftSwap(suite.db, exchange);
     const decidedInDraft = await insertShiftSwap(suite.db, {
       ...exchange,
@@ -250,74 +249,76 @@ describe("listSwapsForPerson", () => {
       });
     }
 
+    await run((tx) => backend.updateShift(tx, { shiftId: copiedShiftId, startsAt: newStart }));
+    for (const personId of [me, other]) expect(await read(personId, pending)).toBeUndefined();
+    await run((tx) =>
+      backend.updateShift(tx, { shiftId: copiedShiftId, startsAt: original.startsAt }),
+    );
     await run((tx) => backend.publishRoster(tx, { versionId: draft.versionId }));
-    expect(await read(other, pending)).toMatchObject({
-      fromShift: { ...original, startsAt: newStart },
-      toShift: returning,
-    });
-    expect(await read(other, late)).toMatchObject({ fromShift: null, toShift: null });
+    expect(await read(other, pending)).toBeUndefined();
+    expect(await read(other, late)).toBeUndefined();
     expect(await read(other, decided)).toMatchObject({ fromShift: original, toShift: returning });
     expect(await read(other, rejected)).toMatchObject({ fromShift: original, toShift: returning });
   });
 
-  it("withholds both reassigned shifts from staff while managers still see their hours", async () => {
-    const { me, other } = await twoPeople();
-    const assignee = await seedPerson(suite.db, `assignee-${crypto.randomUUID()}`);
-    const backend = new WorkforceBackend();
-    const versionId = await run((tx) => backend.createRosterVersion(tx, { period: "2026-12-14" }));
-    const offeredStart = "2026-12-14T09:00:00Z";
-    const returnStart = "2026-12-15T10:00:00Z";
-    const fromShiftId = await insertDraftShift(suite.db, {
-      personId: me,
-      rosterVersionId: versionId,
-      startsAt: offeredStart,
-      endsAt: "2026-12-14T17:00:00Z",
-    });
-    const toShiftId = await insertDraftShift(suite.db, {
-      personId: other,
-      rosterVersionId: versionId,
-      startsAt: returnStart,
-      endsAt: "2026-12-15T18:00:00Z",
-    });
-    await run((tx) => backend.publishRoster(tx, { versionId }));
-    const swapId = await insertShiftSwap(suite.db, {
-      requestedByPersonId: me,
-      toPersonId: other,
-      fromShiftId,
-      toShiftId,
-      status: "accepted",
-    });
-    const draft = await run((tx) => backend.copyPublishedToDraft(tx, { versionId }));
-    for (const shiftId of [fromShiftId, toShiftId]) {
-      await run((tx) =>
-        backend.updateShift(tx, { shiftId: draft.shiftIds.get(shiftId)!, personId: assignee }),
-      );
-    }
-    await run((tx) => backend.publishRoster(tx, { versionId: draft.versionId }));
-
-    for (const personId of [me, other]) {
-      const rows = await run((tx) => listSwapsForPerson(tx, { personId }));
-      expect(rows.find((row) => row.id === swapId)).toMatchObject({
+  it.each([
+    ["reassign", "2026-12-14"],
+    ["change offset", "2026-12-21"],
+    ["remove offered", "2026-12-28"],
+    ["remove return", "2027-01-04"],
+  ] as const)(
+    "withdraws an accepted swap from both people and Approvals on %s",
+    async (edit, period) => {
+      const { me, other } = await twoPeople();
+      const assignee = await seedPerson(suite.db, `assignee-${crypto.randomUUID()}`);
+      const backend = new WorkforceBackend();
+      const versionId = await run((tx) => backend.createRosterVersion(tx, { period }));
+      const offeredStart = `${period}T09:00:00Z`;
+      const returnStart = `${period}T10:00:00Z`;
+      const fromShiftId = await insertDraftShift(suite.db, {
+        personId: me,
+        rosterVersionId: versionId,
+        startsAt: offeredStart,
+        endsAt: `${period}T17:00:00Z`,
+      });
+      const toShiftId = await insertDraftShift(suite.db, {
+        personId: other,
+        rosterVersionId: versionId,
+        startsAt: returnStart,
+        endsAt: `${period}T18:00:00Z`,
+      });
+      await run((tx) => backend.publishRoster(tx, { versionId }));
+      const swapId = await insertShiftSwap(suite.db, {
+        requestedByPersonId: me,
+        toPersonId: other,
+        fromShiftId,
+        toShiftId,
         status: "accepted",
-        fromShift: null,
-        toShift: null,
       });
-    }
-    const approvals = await run(listPendingSwaps);
-    expect(approvals.find((row) => row.id === swapId)).toMatchObject({
-      fromShift: { startsAt: offeredStart },
-      toShift: { startsAt: returnStart },
-    });
-    await run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: null }));
-    for (const personId of [me, other]) {
-      const rows = await run((tx) => listSwapsForPerson(tx, { personId }));
-      expect(rows.find((row) => row.id === swapId)).toMatchObject({
-        status: "approved",
-        fromShift: { startsAt: offeredStart },
-        toShift: { startsAt: returnStart },
+      const draft = await run((tx) => backend.copyPublishedToDraft(tx, { versionId }));
+      const offeredCopy = draft.shiftIds.get(fromShiftId)!;
+      const returnCopy = draft.shiftIds.get(toShiftId)!;
+      await run((tx) => backend.updateShift(tx, { shiftId: offeredCopy, startsAt: offeredStart }));
+      expect((await run(listPendingSwaps)).map(({ id }) => id)).toContain(swapId);
+      await run((tx) => {
+        switch (edit) {
+          case "reassign":
+            return backend.updateShift(tx, { shiftId: offeredCopy, personId: assignee });
+          case "change offset":
+            return backend.updateShift(tx, { shiftId: returnCopy, endsOffsetMinutes: 60 });
+          case "remove offered":
+            return backend.removeShift(tx, { shiftId: offeredCopy });
+          case "remove return":
+            return backend.removeShift(tx, { shiftId: returnCopy });
+        }
       });
-    }
-  });
+      for (const personId of [me, other]) {
+        const rows = await run((tx) => listSwapsForPerson(tx, { personId }));
+        expect(rows.map(({ id }) => id)).not.toContain(swapId);
+      }
+      expect((await run(listPendingSwaps)).map(({ id }) => id)).not.toContain(swapId);
+    },
+  );
 });
 
 describe("listAbsencesForPerson", () => {

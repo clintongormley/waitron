@@ -6,9 +6,11 @@ import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { acceptSwap, decideSwap, listPendingSwaps, requestSwap } from "./shift-swaps.js";
+import { WorkforceBackend } from "./clocking.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
   insertDraftShift,
+  insertRosterVersion,
   insertShiftSwap,
   seedFixtureVenue,
   seedPerson,
@@ -32,22 +34,33 @@ async function codeOfRejection(fn: () => Promise<unknown>): Promise<string | und
   return error instanceof AppError ? error.code : `not an AppError: ${String(error)}`;
 }
 
-async function twoPeopleAndAShift(): Promise<{
+async function twoPeopleAndAShift(period?: string): Promise<{
   requester: string;
   toPerson: string;
   fromShift: string;
+  rosterVersionId: string;
 }> {
   const requester = await seedPerson(suite.db, `req-${crypto.randomUUID()}`);
   const toPerson = await seedPerson(suite.db, `to-${crypto.randomUUID()}`);
+  const date = period ?? "2026-01-01";
+  const rosterVersionId =
+    period === undefined
+      ? await insertRosterVersion(suite.db, { periodStart: "2025-12-29", periodEnd: "2026-01-04" })
+      : await run((tx) => new WorkforceBackend().createRosterVersion(tx, { period }));
   const fromShift = await insertDraftShift(suite.db, {
     personId: requester,
+    rosterVersionId,
+    startsAt: `${date}T09:00:00Z`,
+    endsAt: `${date}T17:00:00Z`,
   });
-  return { requester, toPerson, fromShift };
+  return { requester, toPerson, fromShift, rosterVersionId };
 }
 
 describe("requestSwap", () => {
   it("creates a requested swap for a give-away (no return shift)", async () => {
-    const { requester, toPerson, fromShift } = await twoPeopleAndAShift();
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2026-01-05");
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
     const swapId = await run((tx) =>
       requestSwap(tx, {
         requestedByPersonId: requester,
@@ -62,10 +75,15 @@ describe("requestSwap", () => {
   });
 
   it("creates a swap that offers a return shift", async () => {
-    const { requester, toPerson, fromShift } = await twoPeopleAndAShift();
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2026-01-12");
     const returnShift = await insertDraftShift(suite.db, {
       personId: toPerson,
+      rosterVersionId,
+      startsAt: "2026-01-13T09:00:00Z",
+      endsAt: "2026-01-13T17:00:00Z",
     });
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
     const swapId = await run((tx) =>
       requestSwap(tx, {
         requestedByPersonId: requester,
@@ -78,6 +96,69 @@ describe("requestSwap", () => {
       sql`select to_shift_id from shift_swaps where id = ${swapId}`,
     );
     expect(rows.rows[0]!.to_shift_id).toBe(returnShift);
+  });
+
+  it("refuses new offers for the draft, its published original and a superseded shift", async () => {
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2026-01-26");
+    const backend = new WorkforceBackend();
+    const offer = (fromShiftId: string) =>
+      run((tx) =>
+        requestSwap(tx, {
+          requestedByPersonId: requester,
+          toPersonId: toPerson,
+          fromShiftId,
+          toShiftId: null,
+        }),
+      );
+    await expect(offer(fromShift)).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+    await run((tx) => backend.publishRoster(tx, { versionId: rosterVersionId }));
+    const draft = await run((tx) =>
+      backend.copyPublishedToDraft(tx, { versionId: rosterVersionId }),
+    );
+    await expect(offer(fromShift)).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+    await run((tx) => backend.publishRoster(tx, { versionId: draft.versionId }));
+    await expect(offer(fromShift)).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+  });
+
+  it("pauses an exchange when only the return shift's week has a draft", async () => {
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2026-02-02");
+    const returnVersionId = await insertRosterVersion(suite.db, {
+      periodStart: "2026-02-09",
+      periodEnd: "2026-02-15",
+    });
+    const toShiftId = await insertDraftShift(suite.db, {
+      personId: toPerson,
+      rosterVersionId: returnVersionId,
+      startsAt: "2026-02-09T09:00:00Z",
+      endsAt: "2026-02-09T17:00:00Z",
+    });
+    const backend = new WorkforceBackend();
+    await run((tx) => backend.publishRoster(tx, { versionId: rosterVersionId }));
+    await run((tx) => backend.publishRoster(tx, { versionId: returnVersionId }));
+    const offer = () =>
+      run((tx) =>
+        requestSwap(tx, {
+          requestedByPersonId: requester,
+          toPersonId: toPerson,
+          fromShiftId: fromShift,
+          toShiftId,
+        }),
+      );
+    const swapId = await offer();
+    const draft = await run((tx) =>
+      backend.copyPublishedToDraft(tx, { versionId: returnVersionId }),
+    );
+    await expect(offer()).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+    const accept = () => run((tx) => acceptSwap(tx, { swapId, acceptingPersonId: toPerson }));
+    await expect(accept()).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+    await run((tx) => backend.publishRoster(tx, { versionId: draft.versionId }));
+    await accept();
+    expect((await run(listPendingSwaps)).find(({ id }) => id === swapId)).toMatchObject({
+      status: "accepted",
+      toShiftId: draft.shiftIds.get(toShiftId),
+    });
   });
 
   it("throws shift.not_found when the offered from_shift does not exist", async () => {
@@ -199,7 +280,9 @@ describe("requestSwap", () => {
 
 describe("acceptSwap", () => {
   it("lets the offered person accept, moving the swap to accepted", async () => {
-    const { requester, toPerson, fromShift } = await twoPeopleAndAShift();
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2026-01-19");
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
     const swapId = await insertShiftSwap(suite.db, {
       requestedByPersonId: requester,
       fromShiftId: fromShift,

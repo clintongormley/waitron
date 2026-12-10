@@ -610,14 +610,19 @@ export class TillScheduleScreen extends LitElement {
                               </div>`
                         }
                       </div>
-                      <wt-button
-                        class="accept"
-                        variant="primary"
-                        ?disabled=${this.busy}
-                        @click=${() => this.#accept(swap.id)}
-                      >
-                        ${t("schedule.accept")}
-                      </wt-button>
+                      ${
+                        swap.fromShift !== null &&
+                        (swap.toShiftId === null || swap.toShift !== null)
+                          ? html`<wt-button
+                              class="accept"
+                              variant="primary"
+                              ?disabled=${this.busy}
+                              @click=${() => this.#accept(swap.id)}
+                            >
+                              ${t("schedule.accept")}
+                            </wt-button>`
+                          : nothing
+                      }
                     </li>`,
                 )}
               </ul>`

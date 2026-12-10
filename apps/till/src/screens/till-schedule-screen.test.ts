@@ -198,20 +198,20 @@ describe("till-schedule-screen", () => {
     }
   });
 
-  it("keeps Accept available when the shift time is withheld and reloads after accepting", async () => {
+  it("hides Accept while the offered shift is unavailable and restores it on reopening", async () => {
     const api = stubApi({
-      listMySwaps: vi.fn().mockResolvedValue([{ ...swaps[0], fromShift: null, toShift: null }]),
+      listMySwaps: vi
+        .fn()
+        .mockResolvedValueOnce([{ ...swaps[0], fromShift: null }])
+        .mockResolvedValue([swaps[0]]),
     });
     const { el } = await mount(api);
-    expect(root(el).querySelector(".swap")!.textContent?.replace(/\s+/g, " ")).toContain(
-      "Shift time unavailable Return shift: Shift time unavailable",
-    );
-    const accept = root(el).querySelector<WtButton>("wt-button.accept")!;
-    expect(accept.disabled).toBe(false);
-    accept.click();
-    await flush(el);
-    expect(api.acceptSwap).toHaveBeenCalledWith("sw-offered");
-    expect(api.listMySwaps).toHaveBeenCalledTimes(2);
+    expect(root(el).querySelector(".swap")!.textContent).toContain("Shift time unavailable");
+    expect(root(el).querySelector("wt-button.accept")).toBeNull();
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await vi.waitFor(() => expect(root(el).querySelector("wt-button.accept")).not.toBeNull());
   });
 
   it("renders my time off with its kind, dates and status", async () => {

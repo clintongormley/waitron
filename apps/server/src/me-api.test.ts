@@ -904,6 +904,29 @@ describe("mountMeApi — swaps", () => {
     expect(row.rows[0]!.status).toBe("accepted");
   });
 
+  it("409s when accepting an offer from a week being changed", async () => {
+    const fromShiftId = await insertShift(
+      colleague,
+      "2026-05-09T09:00:00Z",
+      "2026-05-09T17:00:00Z",
+    );
+    const swapId = await insertSwap({ requestedBy: colleague, fromShiftId, toPerson: me });
+    await suite.db.insert(rosterVersions).values({
+      periodStart: "2026-01-01",
+      periodEnd: "2026-12-31",
+    });
+    const res = await send(
+      mountApp(),
+      "POST",
+      `/management-api/me/schedule/swaps/${swapId}/accept`,
+      {
+        cookie: await cookieFor(me),
+      },
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.shift_unavailable" } });
+  });
+
   it("403s (swap.not_permitted) accepting a swap offered to SOMEONE ELSE", async () => {
     const myShift = await insertShift(me, "2026-05-10T09:00:00Z", "2026-05-10T17:00:00Z");
     const swapId = await insertSwap({ requestedBy: me, fromShiftId: myShift, toPerson: colleague });
