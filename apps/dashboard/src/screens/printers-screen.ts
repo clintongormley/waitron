@@ -4082,12 +4082,14 @@ export class PrintersScreen extends LitElement {
     ];
   }
 
+  get #jobsUnread() {
+    return this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
+  }
+
   #renderJobsSection(linkRefusal: string | null): TemplateResult {
-    const unread = this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
     return html`<section>
-      ${unread && this.refreshErrorKey !== null ? this.#savedPrinterRefusals.render(linkRefusal, t("action.close")) : nothing}
       ${this.#unreadTable(
-        unread,
+        this.#jobsUnread,
         (errorMessage) =>
           html`<div class="printer-tab-help">${printQueueIntro()}</div>
             ${renderMoveResult(this.moveResult)}
@@ -5216,7 +5218,15 @@ export class PrintersScreen extends LitElement {
         dialogOpen
           ? nothing
           : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError ? html`<p class="error" role="alert">${this.#bluetoothRefusal(pageError)}</p>` : nothing}
-            ${this.#renderRefreshError()}`
+            ${this.#renderRefreshError()}
+            ${
+              queueLinkRefusal && this.#jobsUnread && this.refreshErrorKey !== null
+                ? this.#savedPrinterRefusals.render(
+                    t("printers.link_unavailable"),
+                    t("action.close"),
+                  )
+                : nothing
+            }`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}
       ${this.#preview.render(

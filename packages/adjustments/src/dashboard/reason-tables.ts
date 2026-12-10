@@ -193,7 +193,6 @@ export function reasonTable({
   searching,
   reorder,
   add,
-  refusal,
   remove,
   open,
   busy,
@@ -203,7 +202,6 @@ export function reasonTable({
   searching: boolean;
   reorder: ReorderController;
   add: TemplateResult;
-  refusal: TemplateResult | typeof nothing;
   remove: (reason: AdjustmentReason, opener: HTMLElement) => void;
   open: (reason: AdjustmentReason, opener: HTMLElement) => void;
   busy: boolean;
@@ -253,7 +251,6 @@ export function reasonTable({
       <h2>${heading}</h2>
       ${add}
     </header>
-    ${refusal}
     ${
       rows.length
         ? html`<div

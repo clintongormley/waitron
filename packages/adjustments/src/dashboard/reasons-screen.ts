@@ -321,6 +321,9 @@ export class AdjustmentReasonsScreen extends LitElement {
   readonly #savedLinkRefusal = new ListRefusalActions(this, "table", () => {
     this.savedLinkUnavailable = false;
   });
+  readonly #refusalResize = new ResizeObserver(([entry]) => {
+    if (entry?.target instanceof HTMLElement) this.#positionRefusal(entry.target);
+  });
   @state() private editor?: Editor;
   @state() private draft?: Draft;
   readonly #reasonFeedback = new FormFeedback(this);
@@ -471,6 +474,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#refusalResize.disconnect();
     this.#closingReason = undefined;
     this.#limitGeneration++;
     this.#limitScope?.dispose();
@@ -1437,6 +1441,25 @@ export class AdjustmentReasonsScreen extends LitElement {
     ></wt-input>`;
   }
 
+  #positionRefusal(lists: HTMLElement): void {
+    const heading =
+      lists.querySelector('[data-kind="void"] thead') ??
+      lists.querySelector('[data-kind="void"] header');
+    if (!heading) return;
+    const offset = heading.getBoundingClientRect().bottom - lists.getBoundingClientRect().top;
+    lists.style.setProperty("--wt-floating-refusal-offset", `${Math.ceil(offset)}px`);
+  }
+
+  override updated(): void {
+    const lists = this.renderRoot.querySelector<HTMLElement>(".reason-lists");
+    if (!lists || !this.savedLinkUnavailable) {
+      this.#refusalResize.disconnect();
+      return;
+    }
+    this.#positionRefusal(lists);
+    this.#refusalResize.observe(lists);
+  }
+
   override render() {
     // A read's failure never replaces an action's; a read's recovery clears only its own.
     const alert = this.actionError ?? this.loadError;
@@ -1446,25 +1469,24 @@ export class AdjustmentReasonsScreen extends LitElement {
       <div class="toolbar">${this.#renderSearch()}</div>
       ${
         this.reasons
-          ? KINDS.map((kind) =>
-              reasonTable({
-                kind,
-                rows: this.#shown(kind),
-                searching: this.#searching,
-                reorder: this.#reorder[kind],
-                add: this.#renderAdd(kind),
-                refusal:
-                  kind === "void"
-                    ? this.#savedLinkRefusal.render(
-                        this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
-                        t("adjustments.close_notice"),
-                      )
-                    : nothing,
-                remove: (reason, opener) => this.#openDelete(reason, opener),
-                open: (reason, opener) => void this.#openSaved(reason, opener),
-                busy: this.busy,
-              }),
-            )
+          ? html`<div class="reason-lists">
+              ${this.#savedLinkRefusal.render(
+                this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
+                t("adjustments.close_notice"),
+              )}
+              ${KINDS.map((kind) =>
+                reasonTable({
+                  kind,
+                  rows: this.#shown(kind),
+                  searching: this.#searching,
+                  reorder: this.#reorder[kind],
+                  add: this.#renderAdd(kind),
+                  remove: (reason, opener) => this.#openDelete(reason, opener),
+                  open: (reason, opener) => void this.#openSaved(reason, opener),
+                  busy: this.busy,
+                }),
+              )}
+            </div>`
           : nothing
       }
       ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;

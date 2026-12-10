@@ -560,11 +560,11 @@ describe("the reasons list", () => {
       .toBe("This reason is no longer available.");
     const root = el.shadowRoot!;
     const panel = root.querySelector('wt-banner[variant="floating-dismissible"]')!;
-    const add = root.querySelector('[data-test="add-void"]')!;
+    const headings = root.querySelector('[data-kind="void"] thead')!;
     expect(getComputedStyle(panel).position).toBe("absolute");
-    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      add.getBoundingClientRect().bottom,
-    );
+    await expect
+      .poll(() => panel.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(headings.getBoundingClientRect().bottom);
     expect(location.pathname).toBe("/adjustment-reasons");
     expect(modal(el)).toBeNull();
     expect(rowKeys(el)).toContain("e");
