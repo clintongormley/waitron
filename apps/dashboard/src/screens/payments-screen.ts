@@ -7,6 +7,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   DialogEntryHistory,
+  ListRefusalActions,
   ChangeObserver,
   UrlStateController,
   encodePathSegment,
@@ -229,6 +230,7 @@ export class PaymentsScreen extends LitElement {
     titleRowStyles,
     cardProviderNeededStyles,
     readerListStyles,
+    ListRefusalActions.styles,
     readerUsedByStyles,
     switchHintStyles,
     dashboardReadNoticeStyles,
@@ -246,11 +248,6 @@ export class PaymentsScreen extends LitElement {
       h2 {
         font-size: var(--wt-font-size-md);
       }
-      .readers-empty-hint {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-md);
-      }
       .banner {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
@@ -264,13 +261,6 @@ export class PaymentsScreen extends LitElement {
       }
       dashboard-other-card-machines {
         margin-top: var(--wt-space-5);
-      }
-      .reader-tools {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        margin-block: var(--wt-space-3);
-        flex-wrap: wrap;
       }
       dd {
         margin: 0;
@@ -2597,6 +2587,10 @@ export class PaymentsScreen extends LitElement {
     `;
   }
 
+  readonly #readerRefusals = new ListRefusalActions(this, '[data-test="readers-section"]', () => {
+    if (this.errorKey === "payments.linked_reader_missing") this.#showError(null);
+  });
+
   #renderReaders(): TemplateResult {
     const readerConnection = isUnreachableReadError(this.readersLoadError?.error);
     const secondaryConnection = this.machinesUnreachable || this.settingsUnreachable;
@@ -2604,8 +2598,14 @@ export class PaymentsScreen extends LitElement {
       (readerConnection || secondaryConnection) && this.#readErrorShown === "unreachable"
         ? null
         : this.errorKey;
-    const errorText =
-      error === "payments.linked_reader_missing" ? t(error) : error && codeMessage(error);
+    const missing = error === "payments.linked_reader_missing";
+    const errorText = !missing && error && codeMessage(error);
+    const needsProvider = this.#needsCardProvider();
+    const refusal = this.#readerRefusals.render(
+      missing ? t("payments.linked_reader_missing") : null,
+      t("action.close"),
+      needsProvider ? undefined : "row-refusal",
+    );
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2633,7 +2633,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
-      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable()}
+      ${needsProvider ? html`${refusal}${cardProviderNeeded()}` : this.#renderReaderTable(refusal)}
       <dashboard-other-card-machines
         .api=${this.api}
         .onConnectionFailure=${(failed: boolean) => {
@@ -2683,7 +2683,7 @@ export class PaymentsScreen extends LitElement {
     `;
   }
 
-  #renderReaderTable(): TemplateResult {
+  #renderReaderTable(refusal: TemplateResult | typeof nothing): TemplateResult {
     const { columns, phoneRow } = this.#readerList();
     return html`<section data-test="readers-section">
       <wt-data-table
@@ -2736,7 +2736,7 @@ export class PaymentsScreen extends LitElement {
                 ${t("payments.readers_empty_hint")}
               </p>`
             : nothing
-        }</wt-data-table
+        }${refusal}</wt-data-table
       >
       ${readerListNote(this.readers ?? [])}
     </section>`;

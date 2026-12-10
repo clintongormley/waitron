@@ -354,7 +354,13 @@ describe("a path naming one list", () => {
     await expect.poll(() => location.pathname).toBe("/options/list/o1");
     expect(form.open).toBe(true);
     expect(form.shadowRoot!.querySelector("dashboard-option-label-form")?.open).toBe(false);
-    expect(form.shadowRoot!.querySelector('wt-notice[duration="0"]')?.checkVisibility()).toBe(true);
+    const refusal = () =>
+      form.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
+    await expect.poll(() => refusal()?.checkVisibility()).toBe(true);
+    expect(refusal()).toHaveProperty("message", "This option is no longer available.");
+    await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);
+    await expect.poll(refusal).toBeNull();
+    expect(form.open).toBe(true);
   });
 
   it("returns quietly to the list when Forward names an option removed from the draft", async () => {

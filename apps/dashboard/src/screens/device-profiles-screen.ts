@@ -937,7 +937,8 @@ export class DeviceProfilesScreen extends LitElement {
   });
 
   get #listRefusal(): string | null {
-    return this.#listErrorOwner === null ? this.errorKey : null;
+    if (this.#listErrorOwner === "address") return t("device_profiles.link_unavailable");
+    return this.#listErrorOwner === null && this.errorKey ? codeMessage(this.errorKey) : null;
   }
   /** The live reads' latest failure until they recover. Opening the editor clears the screen's
    * message, and this is put back so the form still says why its lists may be stale or empty. */
@@ -2355,7 +2356,13 @@ export class DeviceProfilesScreen extends LitElement {
     return html`
       <div class="list-heading">
         <h1 class="title">${t("device_profiles.title")}</h1>
-        <wt-button variant="primary" data-test="create" @click=${() => void this.#address.openAdd()}
+        <wt-button
+          variant="primary"
+          data-test="create"
+          @click=${() => {
+            this.#listRefusals.clear();
+            void this.#address.openAdd();
+          }}
           >${t("device_profiles.create")}</wt-button
         >
       </div>
@@ -2375,11 +2382,7 @@ export class DeviceProfilesScreen extends LitElement {
         tillCapabilityOrder: TILL_CAPABILITY_ORDER,
         loading: !this.#profilesRead,
         search: this.listSearch,
-        refusal: this.#listRefusals.render(
-          this.#listRefusal ? codeMessage(this.#listRefusal) : "",
-          t("action.close"),
-          "row-refusal",
-        ),
+        refusal: this.#listRefusals.render(this.#listRefusal, t("action.close"), "row-refusal"),
         onSearch: (value) => {
           if (value !== this.listSearch) this.#listRefusals.clear();
           this.listSearch = value;

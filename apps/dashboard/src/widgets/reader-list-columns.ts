@@ -56,6 +56,18 @@ export const readerListStyles = css`
   .first-read-notice.inline[data-first-read-failed] {
     margin-block-end: var(--wt-space-3);
   }
+  .readers-empty-hint {
+    margin: 0;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+  }
+  .reader-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-3);
+    margin-block: var(--wt-space-3);
+    flex-wrap: wrap;
+  }
   wt-data-table::part(reader-muted) {
     color: var(--wt-color-text-muted);
   }

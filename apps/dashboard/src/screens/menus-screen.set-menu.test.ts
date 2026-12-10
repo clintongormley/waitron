@@ -247,11 +247,15 @@ it.each([
   await mount(address, client);
   await expect.element(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   expect(location.pathname).toBe(list);
-  expect(page.getByRole("alert").element().textContent?.trim()).toBe(
+  const refusal = page.getByRole("alert").element();
+  expect(refusal.matches('wt-banner[variant="floating-dismissible"]')).toBe(true);
+  expect(refusal).toHaveProperty(
+    "message",
     heading === "Menus"
       ? "This menu is not available in this list."
       : "This set menu is not available in this list.",
   );
+  expect(refusal.closest("wt-data-table")).toBeTruthy();
   expect(client.readSetMenu).not.toHaveBeenCalled();
 });
 

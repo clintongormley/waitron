@@ -843,6 +843,9 @@ export class PrintersScreen extends LitElement {
   #agentTarget: string | null = null;
   #agentWrite?: Promise<void>;
   @state() private agentUnavailable = false;
+  readonly #agentRefusals = new ListRefusalActions(this, "#agents-table", () => {
+    this.agentUnavailable = false;
+  });
 
   blocksNavigation(): Promise<void> | undefined {
     return this.#agentWrite;
@@ -2282,6 +2285,7 @@ export class PrintersScreen extends LitElement {
   }
 
   #bluetoothRefusal(code: string | null): string | null {
+    if (code === "printers.link_unavailable") return t(code);
     return code === "printer.bluetooth_command_busy"
       ? codeMessage(code, undefined, this.#bluetoothBusyParams)
       : refusal(code);
@@ -2593,6 +2597,7 @@ export class PrintersScreen extends LitElement {
   #renderAgentsSection(): TemplateResult {
     const rows = printAgentRows(this.agents, this.printers, this.pagePrinters, this.discovered);
     const unread = rows.length === 0 && this.#queries.failing("listAgents");
+    const add = this.#renderAddAgent(rows.length === 0 ? "empty-action" : "toolbar-end");
     return html`<section>
       ${printAgentsIntro()} ${unread ? this.#renderAddAgent() : nothing}
       ${this.#unreadTable(unread, (errorMessage) =>
@@ -2601,10 +2606,13 @@ export class PrintersScreen extends LitElement {
           this.#agentColumns(),
           this.loading,
           errorMessage,
-          unread
-            ? nothing
-            : this.#renderAddAgent(rows.length === 0 ? "empty-action" : "toolbar-end"),
+          unread ? nothing : add,
           (agent, opener) => this.#openAgentEditor(agent, opener),
+          this.#agentRefusals.render(
+            this.agentUnavailable ? t("printers.agent_unavailable") : null,
+            t("action.close"),
+            "row-refusal",
+          ),
         ),
       )}
     </section>`;
@@ -5146,10 +5154,8 @@ export class PrintersScreen extends LitElement {
     }
     this.printers = this.printers.filter((p) => p.id !== id);
     this.pagePrinters = this.pagePrinters.filter((p) => p.id !== id);
-    if (refuse && open && !ours) {
-      if (byAddress) this.errorKey = "printer.not_found";
-      else this.listRefusalKey = "printer.not_found";
-    }
+    if (refuse && open && !ours)
+      this.listRefusalKey = byAddress ? "printers.link_unavailable" : "printer.not_found";
   }
 
   #renderEquipmentLabel(): TemplateResult | typeof nothing {
@@ -5224,7 +5230,7 @@ export class PrintersScreen extends LitElement {
       ${
         dialogOpen
           ? nothing
-          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError || this.agentUnavailable ? html`<p class="error" role="alert">${pageError ? this.#bluetoothRefusal(pageError) : t("printers.agent_unavailable")}</p>` : nothing}
+          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError ? html`<p class="error" role="alert">${this.#bluetoothRefusal(pageError)}</p>` : nothing}
             ${this.#renderRefreshError()}`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}

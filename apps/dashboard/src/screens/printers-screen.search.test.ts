@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor, type WtInput } from "@waitron/ui";
 import { fill, setLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   kitchenAgent,
@@ -197,12 +196,16 @@ it.each([[[]], [[{ ...kitchenAgent, active: false }]]])(
         url === "/management-api/print-agents" ? Promise.resolve(Response.json(agents)) : undefined,
     });
     const root = printerScreen(app).shadowRoot!;
-    await expect
-      .poll(() => root.querySelector(".error[role=alert]")?.textContent)
-      .toContain("This print agent is no longer available.");
+    const refusal = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '#agents-table wt-banner[variant="floating-dismissible"]',
+      );
+    await expect.poll(() => refusal()?.message).toBe("This print agent is no longer available.");
     expect(location.pathname).toBe("/printers/view/agents");
     expect(location.search).toBe("?keep=yes");
     expect(root.querySelector("[data-test=edit-agent-modal]")).toBeNull();
+    refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    await expect.poll(refusal).toBeNull();
   },
 );
 
@@ -397,12 +400,16 @@ it.each(["edit-cancel", "calibration-save", "calibration-escape"] as const)(
 it("a missing saved printer keeps the not-found refusal", async () => {
   const { app } = await mountPrinterApp({ path: path("missing") });
   const root = printerScreen(app).shadowRoot!;
-  await expect
-    .poll(() => root.querySelector("[role=alert]")?.textContent)
-    .toContain(codeMessage("printer.not_found"));
+  const refusal = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '#printers-table wt-banner[variant="floating-dismissible"]',
+    );
+  await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
   expect(location.pathname).toBe("/printers/view/printers");
   expect(root.querySelector("[data-test=printer-details-modal]")).toHaveProperty("open", false);
   expect(root.querySelector("[data-test=printer-setting-unavailable]")).toBeNull();
+  refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await expect.poll(refusal).toBeNull();
 });
 
 it("the drawer guidance opens an operable Edit from Delete in printer details", async () => {

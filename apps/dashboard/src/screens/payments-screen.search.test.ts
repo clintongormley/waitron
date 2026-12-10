@@ -157,7 +157,14 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   );
   await expect.poll(() => location.pathname).toBe("/payments");
   expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
-  expect(screen.shadowRoot!.textContent).toContain("That card reader was not found");
+  const refusal = () =>
+    screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      'wt-banner[variant="floating-dismissible"]',
+    );
+  await expect.poll(() => refusal()?.message).toBe("This card reader is no longer available.");
+  expect(refusal()!.closest("wt-data-table")).toBeTruthy();
+  refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await expect.poll(refusal).toBeNull();
 });
 it("live reads retain the linked draft and disappearance clears its address", async () => {
   let rows = [reader];

@@ -201,6 +201,7 @@ export function printAgentsTable(
   errorMessage: string,
   add: TemplateResult | typeof nothing,
   openAgent: (agent: PrintAgentRow, opener: HTMLElement) => void,
+  refusal: TemplateResult | typeof nothing,
 ): TemplateResult {
   return html`<wt-data-table
     id="agents-table"
@@ -236,7 +237,7 @@ export function printAgentsTable(
     .loadingMessage=${t("printers.table_loading")}
     .emptyMessage=${t("printers.no_agents")}
     .errorMessage=${errorMessage}
-    >${add}</wt-data-table
+    >${add}${refusal}</wt-data-table
   >`;
 }
 

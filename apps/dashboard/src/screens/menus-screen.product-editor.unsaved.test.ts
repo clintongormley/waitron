@@ -357,12 +357,16 @@ it("opens the small variant editor at its Structure address and clears only a mi
   await expect.poll(() => location.pathname).toBe(photoAddress);
   expect(menu.editor()?.open).toBe(true);
   expect(form()?.open).toBe(false);
-  expect(
+  const refusal = () =>
     menu
       .editor()
-      ?.shadowRoot?.querySelector('[data-test="variant-unavailable"]')
-      ?.textContent?.trim(),
-  ).toBe(t("editor.variant_unavailable"));
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      );
+  await expect.poll(() => refusal()?.message).toBe(t("editor.variant_unavailable"));
+  await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);
+  await expect.poll(refusal).toBeNull();
+  expect(menu.editor()?.open).toBe(true);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => menu.editor()?.open).toBe(false);

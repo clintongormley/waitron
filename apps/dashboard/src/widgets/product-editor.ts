@@ -240,6 +240,7 @@ export class ProductEditor extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    ...ProductVariantSelection.styles,
     rowActivateStyles,
     takeawayVatScheduleStyles,
     classificationFieldStyles,
@@ -426,7 +427,7 @@ export class ProductEditor extends LitElement {
     action: "edit" | "open",
   ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
-  readonly #variantSelection = new ProductVariantSelection();
+  readonly #variantSelection = new ProductVariantSelection(this);
   @state() private variantOpen = false;
   /** Which variant the variant window is editing, or null while it is adding a new one. */
   @state() private variantIndex: number | null = null;
@@ -1029,6 +1030,7 @@ export class ProductEditor extends LitElement {
   }
 
   private openVariant(index: number | null, via: "row" | "menu"): void {
+    this.#variantSelection.reset();
     const body = this.shadowRoot?.querySelector("wt-modal")?.shadowRoot?.querySelector(".body");
     this.#variantReturn = {
       index,

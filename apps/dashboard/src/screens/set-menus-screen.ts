@@ -12,6 +12,7 @@ import { tableNoMatches, type DashboardPermissionContinuation } from "@waitron/d
 import { formatMoney } from "@waitron/shared";
 import {
   baseStyles,
+  ListRefusalActions,
   ContentLanguageController,
   currentContentLanguages,
   navigationGuardFor,
@@ -52,6 +53,7 @@ export class SetMenusScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     menuListStyles,
+    ListRefusalActions.styles,
     menuEditorHeadingStyles,
     menuOnlineStyles,
     css`
@@ -99,6 +101,9 @@ export class SetMenusScreen extends LitElement {
   readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private loadError: { error: unknown } | null = null;
   @state() private unavailableMenu = false;
+  readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="set-menus"]', () => {
+    this.unavailableMenu = false;
+  });
   @state() private layout: ListLayout = "wide";
   @state() private creating = false;
   @state() private copying: MenuSummary | null = null;
@@ -327,7 +332,6 @@ export class SetMenusScreen extends LitElement {
         ${loaded && this.rows.length ? this.#add() : nothing}
       </div>
       ${this.#renderLoadState()}
-      ${this.unavailableMenu ? html`<p class="error" role="alert">${t("set_menus.unavailable")}</p>` : nothing}
       ${
         loaded
           ? html`<div class="list">
@@ -361,7 +365,7 @@ export class SetMenusScreen extends LitElement {
                 .rowLinkDraggable=${false}
                 .rowClick=${(menu: DashboardMenuSummary) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: DashboardMenuSummary) => `${t("menus.open")}: ${menu.name}`}
-                >${this.rows.length ? nothing : this.#add("empty-action")}</wt-data-table
+                >${this.rows.length ? nothing : this.#add("empty-action")}${this.#menuLinkRefusals.render(this.unavailableMenu ? t("set_menus.unavailable") : null, t("action.close"), "row-refusal")}</wt-data-table
               >
             </div>`
           : nothing

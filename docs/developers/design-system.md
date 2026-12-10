@@ -676,9 +676,8 @@ What each element sends, and what its code does not show at a glance:
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. Add its styles to the host and render the message at the list boundary,
   using `row-refusal` for `wt-data-table` to keep its headings clear. It handles Close and list menu, search,
-  filter, sort and selection changes. Pass a predicate as the optional fourth constructor argument
-  to keep the message through events such as the table’s initial query. Call `clear()` from
-  separate toolbar controls. Pass
+  filter, sort and selection changes. Close is handled at the panel so a parent editor does not
+  receive it. Call `clear()` from separate toolbar controls. Pass
   `false` as the fourth argument to `render` when the message already appeared in an alert.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the

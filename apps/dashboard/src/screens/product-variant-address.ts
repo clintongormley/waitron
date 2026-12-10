@@ -1,6 +1,5 @@
-import type { UrlStateController } from "@waitron/ui";
-import { html, nothing } from "lit";
-import "@waitron/ui/src/components/wt-notice.js";
+import { css, type LitElement } from "lit";
+import { ListRefusalActions, type UrlStateController } from "@waitron/ui";
 import type { ProductEditorVariant } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { ChildEditorAddress, childNavigationScopes } from "./child-editor-address.js";
@@ -25,7 +24,25 @@ export function variantNavigationScopes(
 }
 
 export class ProductVariantSelection {
+  static readonly styles = [
+    ListRefusalActions.styles,
+    css`
+      .list-refusal {
+        --wt-floating-refusal-position: relative;
+      }
+    `,
+  ];
+
   #missing = false;
+  readonly #refusals: ListRefusalActions;
+
+  constructor(host: LitElement) {
+    this.#refusals = new ListRefusalActions(host, '[data-group="variants"]', () => {
+      if (!this.#missing) return;
+      this.reset();
+      host.requestUpdate();
+    });
+  }
 
   reset(): void {
     this.#missing = false;
@@ -41,10 +58,9 @@ export class ProductVariantSelection {
   }
 
   notice() {
-    return this.#missing
-      ? html`<wt-notice duration="0" data-test="variant-unavailable">
-          ${t("editor.variant_unavailable")}
-        </wt-notice>`
-      : nothing;
+    return this.#refusals.render(
+      this.#missing ? t("editor.variant_unavailable") : null,
+      t("action.close"),
+    );
   }
 }
