@@ -86,13 +86,15 @@ it("opens a saved provider from its address even when the list hides it, and cle
   expect(location.pathname).toBe("/modules/view/card-providers/state/enabled");
 });
 
-it("clears an unavailable provider address with a notice over the list", async () => {
+it("clears an unavailable provider address with the floating refusal over the list", async () => {
   history.replaceState(null, "", "/modules/provider/missing/view/card-providers/state/all");
   const el = await mount();
   expect(location.pathname).toBe("/modules/view/card-providers/state/all");
-  expect(el.shadowRoot!.querySelector("wt-notice")?.textContent?.trim()).toBe(
-    "This card provider’s settings are unavailable.",
-  );
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      'wt-banner[variant="floating-dismissible"]',
+    )?.message,
+  ).toBe("This card provider’s settings are no longer available.");
   expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
 });
 

@@ -544,8 +544,20 @@ describe("the reasons list", () => {
     const el = await mount(fakeApi({ listReasons, liveData }));
     await expect.poll(() => alert(el)).toBe(t("adjustments.load_error"));
     expect(location.pathname).toBe("/adjustment-reasons/reason/missing");
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      ),
+    ).toBeNull();
     liveData.invalidate([{ type: "adjustment_reasons" }]);
-    await expect.poll(() => alert(el)).toBe(codeMessage("adjustment_reason.not_found"));
+    await expect
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-banner[variant="floating-dismissible"]',
+          )?.message,
+      )
+      .toBe("This reason is no longer available.");
     expect(location.pathname).toBe("/adjustment-reasons");
     expect(modal(el)).toBeNull();
     expect(rowKeys(el)).toContain("e");
@@ -2217,7 +2229,14 @@ describe("deleting a reason", () => {
         expect(field(el, "name").value).toBe("Complaint");
       } else {
         deliver();
-        await expect.poll(() => alert(el)).toBe(codeMessage("adjustment_reason.not_found"));
+        await expect
+          .poll(
+            () =>
+              el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+                'wt-banner[variant="floating-dismissible"]',
+              )?.message,
+          )
+          .toBe("This reason is no longer available.");
         expect(location.pathname).toBe("/adjustment-reasons");
         expect(rowKeys(el)).not.toContain("c");
         expect(modal(el)).toBeNull();

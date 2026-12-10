@@ -11,6 +11,8 @@ import {
 const en = {
   "nav.adjustment_reasons": "Cancellations and discounts",
   "adjustments.title": "Cancellations and discounts",
+  "adjustments.link_unavailable": "This reason is no longer available.",
+  "adjustments.close_notice": "Close",
   "adjustments.intro": "The reasons staff choose when they cancel or discount an item.",
   "adjustments.empty": "No reasons yet.",
   "adjustments.column.name": "Name",
@@ -205,6 +207,8 @@ const en = {
 const es: Record<keyof typeof en, string> = {
   "nav.adjustment_reasons": "Cancelaciones y descuentos",
   "adjustments.title": "Cancelaciones y descuentos",
+  "adjustments.link_unavailable": "Este motivo ya no está disponible.",
+  "adjustments.close_notice": "Cerrar",
   "adjustments.intro":
     "Los motivos que elige el personal al cancelar un artículo o hacerle un descuento.",
   "adjustments.empty": "Todavía no hay motivos.",

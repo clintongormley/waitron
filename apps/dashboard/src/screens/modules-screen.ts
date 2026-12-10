@@ -5,6 +5,7 @@ import {
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  ListRefusalActions,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -26,7 +27,6 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { firstReadNotice, firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -55,6 +55,7 @@ export const CARD_PROVIDERS_FROM_READERS_PATH = `${CARD_PROVIDERS_PATH}/return-t
 @customElement("dashboard-modules-screen")
 export class ModulesScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
@@ -123,6 +124,13 @@ export class ModulesScreen extends LitElement {
   @state() private busy = false;
   @state() private editor?: ModuleRow;
   @state() private providerLinkUnavailable = false;
+  readonly #savedLinkRefusal = new ListRefusalActions(
+    this,
+    'wt-data-table[viewKey="waitron.modules.table"]',
+    () => {
+      this.providerLinkUnavailable = false;
+    },
+  );
   @state() private switching?: ModuleRow;
   @state() private switchError = "";
   @state() private readerNames: string[] = [];
@@ -227,6 +235,7 @@ export class ModulesScreen extends LitElement {
     }
   }
   #filters(category: string, filter: string): void {
+    this.#savedLinkRefusal.clear();
     this.category = category;
     this.filter = filter;
     this.#url.write({ dashboard: "modules", view: category, state: filter });
@@ -555,7 +564,6 @@ export class ModulesScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#filters(this.category, event.detail.value)}
         ></wt-combobox>
       </div>
-      ${this.providerLinkUnavailable ? html`<wt-notice duration="0">${text("modules.provider_link_unavailable")}</wt-notice>` : nothing}
       ${this.disconnectError ? html`<p class="error" role="alert">${codeMessage(this.disconnectError)}</p>` : nothing}
       ${readError ? dashboardReadNotice(readError.error, () => this.#load()) : nothing}
       ${
@@ -587,7 +595,12 @@ export class ModulesScreen extends LitElement {
               .rowActivation=${(row: ModuleRow) => (this.#hasPanel(row) ? "click" : "none")}
               .rowClickLabel=${(row: ModuleRow) => `${text("modules.configure")}: ${this.#name(row)}`}
               .wrapToFit=${true}
-            ></wt-data-table>`
+              >${this.#savedLinkRefusal.render(
+                this.providerLinkUnavailable ? text("modules.provider_link_unavailable") : null,
+                t("action.close"),
+                "row-refusal",
+              )}</wt-data-table
+            >`
           : nothing
       }
       ${

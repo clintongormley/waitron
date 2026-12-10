@@ -1,4 +1,5 @@
 import {
+  ListRefusalActions,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -17,7 +18,6 @@ import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -45,6 +45,7 @@ const areas: PermissionArea[] = ["sales", "reports", "people", "venue"];
 @customElement("dashboard-access-roles-screen")
 export class AccessRolesScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -108,6 +109,13 @@ export class AccessRolesScreen extends LitElement {
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
   @property({ attribute: false }) address = new AccessRoleAddress(this.#url);
   @state() private linkUnavailable = false;
+  readonly #savedLinkRefusal = new ListRefusalActions(
+    this,
+    'wt-data-table[viewKey="waitron.access-roles.table"]',
+    () => {
+      this.linkUnavailable = false;
+    },
+  );
   @state() private roles: AccessRole[] = [];
   @state() private loaded = false;
   @state() private loadError = false;
@@ -769,7 +777,6 @@ export class AccessRolesScreen extends LitElement {
               </div>
             </div>
             ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
-            ${this.linkUnavailable ? html`<wt-notice duration="0">${codeMessage("role.not_found")}</wt-notice>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
               searchable
@@ -794,7 +801,12 @@ export class AccessRolesScreen extends LitElement {
               .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role)}`}
               .loading=${!this.loaded && !this.loadError}
               emptyMessage=${t("access_roles.empty")}
-            ></wt-data-table>`
+              >${this.#savedLinkRefusal.render(
+                this.linkUnavailable ? codeMessage("role.not_found") : null,
+                t("action.close"),
+                "row-refusal",
+              )}</wt-data-table
+            >`
     }
     ${this.#renderDeleteConfirmation()} ${this.#renderConfirmation()}`;
   }

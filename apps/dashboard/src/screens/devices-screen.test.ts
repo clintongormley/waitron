@@ -1658,8 +1658,13 @@ describe("the Edit dialog", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/devices"));
     expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
     await expect
-      .poll(() => q(el, "[data-test=page-error]")?.textContent)
-      .toContain("No se encontró ese dispositivo");
+      .poll(
+        () =>
+          devicesTable(el).querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-banner[variant="floating-dismissible"]',
+          )?.message,
+      )
+      .toBe("Este dispositivo ya no está disponible.");
   });
 
   it("keeps a linked draft through live reads and clears its address when the device goes", async () => {

@@ -586,7 +586,10 @@ export class DevicesScreen extends LitElement {
   });
 
   get #listRefusal(): string | null {
-    return this.#readErrorShown || this.errorKey !== "device.not_found" ? null : this.errorKey;
+    if (this.#readErrorShown) return null;
+    if (this.errorKey === "devices.linked_device_missing")
+      return t("devices.linked_device_missing");
+    return this.errorKey === "device.not_found" ? codeMessage(this.errorKey) : null;
   }
 
   @state() private editing: DeviceRow | null = null;
@@ -1856,7 +1859,7 @@ export class DevicesScreen extends LitElement {
           void this.#url.write({ "devices-profile": null }, true);
       }}
       >${this.#listRefusals.render(
-        this.#listRefusal ? codeMessage(this.#listRefusal) : "",
+        this.#listRefusal,
         t("action.close"),
         "row-refusal",
       )}</wt-data-table
@@ -2429,7 +2432,7 @@ export class DevicesScreen extends LitElement {
       ${
         this.errorKey && !this.#listRefusal
           ? html`<p class="error" role="alert" data-test="page-error">
-              ${this.errorKey === "devices.linked_device_missing" ? t("devices.linked_device_missing") : codeMessage(this.errorKey)}
+              ${codeMessage(this.errorKey)}
             </p>`
           : nothing
       }

@@ -31,7 +31,7 @@ registerCatalogue({
     "modules.configured": "Configured",
     "modules.needs_setup": "Needs setup",
     "modules.configure": "Configure",
-    "modules.provider_link_unavailable": "This card provider’s settings are unavailable.",
+    "modules.provider_link_unavailable": "This card provider’s settings are no longer available.",
     "modules.turn_on": "Turn on",
     "modules.turn_off": "Turn off",
     "modules.off_explanation":
@@ -74,7 +74,7 @@ registerCatalogue({
     "modules.needs_setup": "Necesita configuración",
     "modules.configure": "Configurar",
     "modules.provider_link_unavailable":
-      "La configuración de este proveedor de tarjetas no está disponible.",
+      "La configuración de este proveedor de tarjetas ya no está disponible.",
     "modules.turn_on": "Activar",
     "modules.turn_off": "Desactivar",
     "modules.off_explanation":

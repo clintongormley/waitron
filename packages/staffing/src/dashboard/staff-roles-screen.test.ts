@@ -266,6 +266,10 @@ const dialogLines = () =>
   [...deleteDialog()!.shadowRoot!.querySelectorAll("li")].map((line) => line.textContent!.trim());
 const alertText = (test: string) =>
   el.shadowRoot!.querySelector(`[data-test=${test}]`)?.textContent?.trim() ?? "";
+const savedLinkRefusal = () =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    'wt-banner[variant="floating-dismissible"]',
+  )?.message;
 const GONE = "That staff role could not be found. It may have been deleted";
 const roleName = () =>
   dialog()?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="name"]');
@@ -324,10 +328,10 @@ describe("saved staff role links", () => {
     );
     expect(table()!.errorMessage).not.toBe("");
     expect(location.pathname).toBe("/staff-roles/role/role-w");
-    expect(alertText("action-alert")).toBe("");
+    expect(savedLinkRefusal()).toBeUndefined();
     canRead = true;
     liveData.invalidate([{ type: "staff_roles" }]);
-    await expect.poll(() => alertText("action-alert")).toContain(GONE);
+    await expect.poll(savedLinkRefusal).toBe("This staff role is no longer available.");
     expect(location.pathname).toBe("/staff-roles");
     expect(dialog().open).toBe(false);
     liveData.clear();
@@ -415,7 +419,7 @@ describe("saved staff role links", () => {
       { readOnly: true },
     );
     expect(location.pathname).toBe("/staff-roles");
-    expect(alertText("action-alert")).toContain("Waiter");
+    expect(savedLinkRefusal()).toBe("Your access does not allow you to edit Waiter.");
     expect(dialog()).toBeNull();
     expect(row(waiter.id).querySelector("a.row-activate")).toBeNull();
   });

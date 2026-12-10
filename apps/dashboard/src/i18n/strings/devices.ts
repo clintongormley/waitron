@@ -13,7 +13,7 @@ export const catalanDevices = {
   "devices.row_prints_to": "imprimeix a {printers}",
   "devices.row_no_reader": "sense lector de targetes",
   "devices.edit_title": "Edita {name}",
-  "devices.linked_device_missing": "No s’ha trobat aquest dispositiu",
+  "devices.linked_device_missing": "Aquest dispositiu ja no està disponible.",
   "devices.linked_profile": "Perfil enllaçat",
   "devices.column_last_seen": "Última connexió",
   "devices.column_battery": "Bateria",
@@ -302,7 +302,7 @@ export const catalanDevices = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDevices = {
-  "devices.linked_device_missing": "No s’ha trobat este dispositiu",
+  "devices.linked_device_missing": "Este dispositiu ja no està disponible.",
   "device_profiles.one_holder": "{names} fa servir este perfil.",
   "device_profiles.holders": "{names} fan servir este perfil.",
   "device_profiles.open_devices": "Obri estos dispositius",

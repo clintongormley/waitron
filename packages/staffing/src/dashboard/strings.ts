@@ -149,6 +149,8 @@ const en = {
 
   "nav.staff_roles": "Staff roles",
   "staffing.role.title": "Staff roles",
+  "staffing.role.link_unavailable": "This staff role is no longer available.",
+  "staffing.role.close_notice": "Close",
   "staffing.role.intro": "The jobs your staff do, who can do each, and where.",
   "staffing.role.new": "Add staff role",
   "staffing.role.empty": "No staff roles yet.",
@@ -425,6 +427,8 @@ const es: Record<keyof typeof en, string> = {
 
   "nav.staff_roles": "Roles de personal",
   "staffing.role.title": "Roles de personal",
+  "staffing.role.link_unavailable": "Este rol de personal ya no está disponible.",
+  "staffing.role.close_notice": "Cerrar",
   "staffing.role.intro": "Los puestos de tu personal, quién puede cubrir cada uno y dónde.",
   "staffing.role.new": "Añadir rol de personal",
   "staffing.role.empty": "Todavía no hay roles de personal.",

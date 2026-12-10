@@ -972,7 +972,7 @@ describe("dashboard Orders", () => {
     expect(detail.orderId).toBe(ROW.id);
   });
 
-  it("A1844 shows a list notice for a missing order and clears only the order address", async () => {
+  it("A1844 shows the floating refusal for a missing order and clears only the order address", async () => {
     history.replaceState(null, "", "/orders/order/missing/status/paid/q/gin%20");
     const api = stubApi({
       getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
@@ -981,9 +981,11 @@ describe("dashboard Orders", () => {
     await expect.poll(() => location.pathname).toBe("/orders/status/paid/q/gin%20");
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
     expect(detail.orderId).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
-      "This order is not available",
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      )?.message,
+    ).toBe("This order is no longer available.");
     expect(vi.mocked(api.listOrdersPage).mock.lastCall?.[0]).toMatchObject({
       status: "paid",
       q: "gin ",
@@ -992,7 +994,11 @@ describe("dashboard Orders", () => {
     await table.updateComplete;
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
     await expect.poll(() => detail.orderId).toBe(ROW.id);
-    expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      ),
+    ).toBeNull();
   });
 
   it("A1844 returns from an unavailable row without adding a copy of the list", async () => {
@@ -1019,8 +1025,13 @@ describe("dashboard Orders", () => {
     await table.updateComplete;
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
     await expect
-      .poll(() => el.shadowRoot!.querySelector("wt-notice")?.textContent)
-      .toContain("This order is not available");
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-banner[variant="floating-dismissible"]',
+          )?.message,
+      )
+      .toBe("This order is no longer available.");
     await expect.poll(() => guard.position.index).toBe(0);
     expect(location.pathname).toBe("/orders");
     expect(detail.orderId).toBeNull();

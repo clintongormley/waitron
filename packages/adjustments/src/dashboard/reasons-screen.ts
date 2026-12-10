@@ -12,6 +12,7 @@ import {
 } from "@waitron/shared";
 import {
   DialogEntryHistory,
+  ListRefusalActions,
   navigationGuardFor,
   UrlStateController,
   baseStyles,
@@ -166,6 +167,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    ListRefusalActions.styles,
     ReorderController.styles,
     ReorderController.tableStyles,
     rowActivateStyles,
@@ -182,17 +184,6 @@ export class AdjustmentReasonsScreen extends LitElement {
       .intro {
         margin-top: 0;
         color: var(--wt-color-text-muted);
-      }
-      .toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-block: var(--wt-space-3);
-      }
-      .toolbar wt-input[name="search"] {
-        flex: 1 1 auto;
       }
       .alert,
       .required,
@@ -298,7 +289,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     const reason = this.reasons.find((row) => row.id === id);
     if (reason) this.#open({ reason });
     else if (!this.loadError) {
-      this.actionError = codeMessage("adjustment_reason.not_found");
+      this.savedLinkUnavailable = true;
       void this.reasonUrl.write({ reason: null }, true);
     }
   }
@@ -326,6 +317,10 @@ export class AdjustmentReasonsScreen extends LitElement {
   @state() private search = "";
   @state() private loadError?: string;
   @state() private actionError?: string;
+  @state() private savedLinkUnavailable = false;
+  readonly #savedLinkRefusal = new ListRefusalActions(this, "table", () => {
+    this.savedLinkUnavailable = false;
+  });
   @state() private editor?: Editor;
   @state() private draft?: Draft;
   readonly #reasonFeedback = new FormFeedback(this);
@@ -611,6 +606,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #saveOrder(): void {
+    this.#savedLinkRefusal.clear();
     const ids = this.reasons!.map((reason) => reason.id);
     const generation = this.#moveGeneration;
     this.actionError = undefined;
@@ -640,6 +636,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #open(editor: Editor, opener?: HTMLElement): void {
+    this.#savedLinkRefusal.clear();
     if (this.deleting) this.#closeDelete();
     this.#reasonScope?.dispose();
     this.#reasonScope = undefined;
@@ -848,6 +845,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #openDelete(reason: AdjustmentReason, opener: HTMLElement): void {
+    this.#savedLinkRefusal.clear();
     this.actionError = undefined;
     this.#closeDelete();
     this.#deletion = {};
@@ -1432,7 +1430,10 @@ export class AdjustmentReasonsScreen extends LitElement {
       label=${t("adjustments.search")}
       placeholder=${t("adjustments.search")}
       .value=${this.search}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => (this.search = event.detail.value)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        this.#savedLinkRefusal.clear();
+        this.search = event.detail.value;
+      }}
     ></wt-input>`;
   }
 
@@ -1443,6 +1444,10 @@ export class AdjustmentReasonsScreen extends LitElement {
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
       <div class="toolbar">${this.#renderSearch()}</div>
+      ${this.#savedLinkRefusal.render(
+        this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
+        t("adjustments.close_notice"),
+      )}
       ${
         this.reasons
           ? KINDS.map((kind) =>
