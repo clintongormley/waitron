@@ -1,9 +1,13 @@
 import "@waitron/ui/src/components/wt-input.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { FirstReadView } from "../state/first-read.js";
-import { setMenuDishKey, type LastOrders } from "../state/last-orders.js";
+import type { LastOrders } from "../state/last-orders.js";
 import type { OfferedMenu } from "../state/ended-menus.js";
-import { LastOrdersRedraw, sectionMenuItemIds } from "./last-orders-tiles.js";
+import {
+  LastOrdersRedraw,
+  sectionMenuItemIds,
+  visibleSetMenuDishKeys,
+} from "./last-orders-tiles.js";
 import {
   dishLastOrdersWords,
   endedPeriodWords,
@@ -68,12 +72,7 @@ import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct } from "./product-pick.js";
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
-import {
-  memoAllowedSetMenus,
-  setMenuChoice,
-  setMenuCourseOffers,
-  withOwnDeclarations,
-} from "./set-menu-filter.js";
+import { memoAllowedSetMenus, setMenuChoice, withOwnDeclarations } from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -165,6 +164,7 @@ export class TillMenuBrowser extends LitElement {
   /** Keeps the head in view while the tiles scroll under it. */
   @property({ type: Boolean, reflect: true, attribute: "pinned-head" }) pinnedHead = false;
   @property({ type: Boolean }) locked = false;
+  @property({ attribute: false }) openRoundFor?: (pick: MenuPick) => void;
 
   /** This menu's offers as till products. */
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -433,6 +433,8 @@ export class TillMenuBrowser extends LitElement {
   }
 
   #pick(product: TillProduct): void {
+    if (this.openRoundFor && hasSomethingToSell(product))
+      return this.openRoundFor((menu) => menu.#pick(product));
     this.notFound = false;
     pickProduct(
       product,
@@ -457,6 +459,8 @@ export class TillMenuBrowser extends LitElement {
         ? setMenuChoice(pick, this.filters, this.ownSetMenuOffer)
         : withOwnDeclarations(confirmed.product, pick.setMenuId, this.ownSetMenuOffer);
     if (product === undefined) return;
+    if (this.openRoundFor && hasSomethingToSell(product))
+      return this.openRoundFor((menu) => menu.#pickSetMenu(pick, confirmed));
     if (!hasSomethingToSell(product) || this.store.editsLocked) return;
     if (confirmed === undefined && needsModifierPicker(product)) {
       this.#pickerSetMenu = pick;
@@ -737,20 +741,6 @@ export class TillMenuBrowser extends LitElement {
     );
   }
 
-  /** The dishes a set menu folder draws, for each set menu the menu shown lists or holds in its
-   * Set menus folder. */
-  #setMenuDishKeys(): string[] {
-    const members = this.menu?.structure.members ?? [];
-    return [
-      ...this.setMenuCopies.filter(({ copy }) => listsSetMenu(members, copy.menuId)),
-      ...this.#heldMenuFolders(),
-    ].flatMap(({ copy, versionId }) =>
-      setMenuCourseOffers(copy)
-        .flat()
-        .map((offer) => setMenuDishKey(versionId, offer.id)),
-    );
-  }
-
   #setMenuCopy(menuId: string): OrderingCopy | undefined {
     return this.setMenuCopies.find(({ copy }) => copy.menuId === menuId);
   }
@@ -791,7 +781,7 @@ export class TillMenuBrowser extends LitElement {
               .copy=${row.copy}
               .versionId=${row.versionId}
               .courseNames=${this.setMenuCourses}
-              .busy=${this.store.editsLocked}
+              .busy=${this.locked || (this.store.editsLocked && this.openRoundFor === undefined)}
               .choiceOf=${choiceOf}
               .lastOrders=${this.lastOrders}
               @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#tap(event, () => this.#pickSetMenu(event.detail))}
@@ -923,7 +913,11 @@ export class TillMenuBrowser extends LitElement {
               ${lastOrdersLine(
                 this.lastOrders,
                 this.products,
-                this.#setMenuDishKeys(),
+                visibleSetMenuDishKeys(
+                  menu?.structure.members ?? [],
+                  this.setMenuCopies,
+                  this.#heldMenuFolders(),
+                ),
                 this.menu?.held,
               )}
               ${path}
@@ -991,6 +985,8 @@ export class TillMenuBrowser extends LitElement {
     `;
   }
 }
+
+export type MenuPick = (menu: TillMenuBrowser) => void;
 
 declare global {
   interface HTMLElementTagNameMap {

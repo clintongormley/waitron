@@ -835,15 +835,17 @@ lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se a
 
 ## Tomar un pedido en un móvil {#phone-order}
 
-En una ventana de menos de 800 píxeles de ancho, toca **Carta**, abajo en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha
-enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
+En una ventana de menos de 800 píxeles de ancho, toca **Carta**, abajo en **Pedido**, para abrir la
+carta sobre el pedido. Una cuenta vacía se abre en **Carta**. Si tiene platos, se abre en **Pedido**,
+tanto si ya los has enviado como si siguen en la cesta.
 
 En **Carta**, un número sobre un plato indica cuántos hay de él entre tus platos nuevos. El botón
 **Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suben la cuenta, como **Pedido 5
 nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
-cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden del
+cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Si la mesa está pagada
+por completo y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
 plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
 lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
@@ -983,9 +985,10 @@ el nombre de la cuenta, lo que queda por pagar, lo que se pagó de más, por eje
 más**, o **Pagada ✓** (**Pago aplazado** si se cerró como pago aplazado), y una línea como **Ana tiene un
 pedido sin enviar: 3 artículos** por cada persona con platos sin enviar en esa cuenta. Cuando otra
 cuenta tiene platos tuyos sin enviar, el selector lo indica, como **✎ Cuenta 2 sin enviar**, y la
-lista marca esa cuenta con **✎ Sin enviar**. Elige una fila para poner esa cuenta en pantalla. Una cuenta pagada también se abre, para que puedas ponerle
-nombre o, si tiene ticket, imprimir una copia, pero no admite platos nuevos. **+ Cuenta nueva** está
-siempre al final de la lista: abre una cuenta nueva y vacía en la mesa y la pone en pantalla.
+lista marca esa cuenta con **✎ Sin enviar**. Elige una fila para poner esa cuenta en pantalla. En el
+móvil, se abre la **Carta** si la cuenta está vacía y el **Pedido** si tiene platos. Puedes poner
+nombre a una cuenta pagada e imprimir una copia si tiene ticket. Los platos nuevos van en otra
+cuenta. Elige **+ Cuenta nueva**, al final de la lista, para abrir otra cuenta en la mesa.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
@@ -1001,8 +1004,7 @@ Toca el nombre de la mesa para abrir su menú. Arriba puedes ver los
 comensales, el importe pendiente, las cuentas, la hora a la que se sentaron y los avisos activos. Puedes consultar
 **Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar
 **Cuenta pedida**. Usa **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para cambiar
-dónde se sienta el grupo. **Cerrar mesa** está al final. En una pantalla baja, desplázate por el
-panel hasta encontrarlo.
+dónde se sienta el grupo. **Cerrar mesa** está al final del panel.
 
 **Alergias**, **Comensales** y **Poner nombre a los clientes** abren un editor. Pulsa el nombre
 de la mesa en la parte superior para volver a la misma cuenta. Usa **Atrás** en la parte superior
@@ -1045,7 +1047,11 @@ aparecen bajo **Tus cambios no se han guardado.**, con **Descartar cambios** y *
 pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **Pagada**. Deja la
 cuenta abierta para ver los platos que envía otra caja.
 
-Debajo del pedido, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
+Si la mesa está pagada por completo y no quedan platos por enviar, elige **Cerrar mesa** al pie del
+pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
+toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
+
+En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
 cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
 **Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los
@@ -1590,8 +1596,6 @@ Si la caja ofrece **Comprobar pagos con tarjeta / acceder**, elígelo para compr
 Si la mesa está en una zona con **Cobrar antes de enviar** activado, añade la ronda y elige **Cobrar y enviar**.
 Si vuelves atrás desde Cobrar, la ronda se queda en la cuenta. La cocina recibe los platos al cobrar
 la cuenta. Si un cliente paga solo algunos artículos, la cocina recibe solo esos platos.
-
-Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa** cuando se vayan los clientes.
 
 ## Cobra toda la cuenta o una parte {#pay-window}
 

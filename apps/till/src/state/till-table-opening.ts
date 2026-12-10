@@ -16,6 +16,7 @@ import type { StationChoices } from "../screens/station-choices.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import type { TableAddress, TillNavigation } from "../till-navigation.js";
 import { writeWithClosedZone, type LateSendPrompt } from "../widgets/late-send-prompts.js";
+import type { MenuPick } from "../widgets/menu-browser.js";
 import { owing } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import { placeDraftLines, type DraftPlacement } from "./draft-place.js";
@@ -39,6 +40,7 @@ import type { OrderLine, WorkingOrderStore } from "./working-order.js";
 
 interface TillTableOpeningHost {
   api(): TillApi;
+  updated(): Promise<unknown>;
   isConnected(): boolean;
   deviceMode(): boolean;
   formFactor(): FormFactor | undefined;
@@ -121,6 +123,27 @@ interface TillTableOpeningHost {
 
 export class TillTableOpening {
   constructor(private readonly host: TillTableOpeningHost) {}
+
+  nextRoundPick(pick?: MenuPick) {
+    if (pick === undefined) return;
+    const visit = this.host.orderVisit();
+    const session = this.host.operatorSession();
+    return async (id: string) => {
+      await this.host.updated();
+      const order = this.host.navigation().tableScreen();
+      await order?.updateComplete;
+      const menu = order?.shadowRoot?.querySelector("till-menu-browser");
+      if (
+        menu &&
+        !menu.locked &&
+        this.host.activeTabId() === id &&
+        this.host.orderScreenShown() &&
+        this.host.orderVisit() === visit &&
+        this.host.operatorSession() === session
+      )
+        pick(menu);
+    };
+  }
 
   get retryMenuRead(): (() => void) | undefined {
     return this.#openingMenuRead?.retry;
@@ -263,7 +286,10 @@ export class TillTableOpening {
     await this.openTableFromEvent({ tableId, seated: true, billId }, address);
   }
 
-  async writeTableAddress(address: TableAddress | null | undefined): Promise<void> {
+  async writeTableAddress(
+    address: TableAddress | null | undefined,
+    menuAfterSwitch = false,
+  ): Promise<void> {
     const tableId = this.host.activeTableId();
     const billId = this.host.activeTabId();
     this.endTableOpening();
@@ -279,6 +305,7 @@ export class TillTableOpening {
           visit === this.host.orderVisit() &&
           this.host.orderScreenShown() &&
           this.host.activeTabId() === billId,
+        menuAfterSwitch,
       );
   }
 

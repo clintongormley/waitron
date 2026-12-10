@@ -31,6 +31,7 @@ export interface OrderFoot {
   readonly onMenu: () => void;
   readonly onPay?: () => void;
   readonly onSend: () => void;
+  readonly onFinish?: () => void;
 }
 
 /** For the shadow root `renderOrderFoot` draws into. */
@@ -201,22 +202,31 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             ></wt-button
           >`
     }${
-      foot.sendCount === null
-        ? nothing
-        : html`<wt-button
+      foot.onFinish !== undefined
+        ? html`<wt-button
             class="send"
-            data-foot="send"
-            data-draft-action="send-all"
-            variant=${sendOff && !foot.sendLoading ? "secondary" : "primary"}
-            .loading=${foot.sendLoading === true}
-            .disabled=${busy || sendOff}
-            @click=${run(foot.onSend, sendOff)}
-            >${
-              foot.sendCount === 0
-                ? t("action.send")
-                : t("table.foot_send").replace("{n}", String(foot.sendCount))
-            }</wt-button
+            data-foot="finish"
+            variant="primary"
+            .disabled=${busy}
+            @click=${run(foot.onFinish)}
+            >${t("table.finish")}</wt-button
           >`
+        : foot.sendCount === null
+          ? nothing
+          : html`<wt-button
+              class="send"
+              data-foot="send"
+              data-draft-action="send-all"
+              variant=${sendOff && !foot.sendLoading ? "secondary" : "primary"}
+              .loading=${foot.sendLoading === true}
+              .disabled=${busy || sendOff}
+              @click=${run(foot.onSend, sendOff)}
+              >${
+                foot.sendCount === 0
+                  ? t("action.send")
+                  : t("table.foot_send").replace("{n}", String(foot.sendCount))
+              }</wt-button
+            >`
     }${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }

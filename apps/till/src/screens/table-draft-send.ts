@@ -132,7 +132,18 @@ export interface TableDraftSendHost {
 }
 
 export class TableDraftSend {
+  #lastSend?: { partyId: string; revision: number };
+
   constructor(private readonly host: TableDraftSendHost) {}
+
+  ordersBeforeLastSend(orders: CurrentOrders | null): boolean {
+    const sent = this.#lastSend;
+    return (
+      sent !== undefined &&
+      sent.partyId === this.host.orderParty?.id &&
+      (orders === null || orders.revision < sent.revision)
+    );
+  }
 
   async #recoverDraftTargets(sync: DraftSync, live: () => boolean): Promise<boolean> {
     if (
@@ -672,6 +683,11 @@ export class TableDraftSend {
     }
     this.host.notePartyRevision(party.id, submitted.revision);
     if (!live()) return;
+    if (
+      this.host.orderParty?.id === party.id &&
+      (this.#lastSend?.partyId !== party.id || submitted.revision > this.#lastSend.revision)
+    )
+      this.#lastSend = { partyId: party.id, revision: submitted.revision };
     sync.submitted(submitted.draft, sent, submitted.edit);
     if (submitted.invoice !== undefined) {
       this.host.setResult(submitted.invoice);

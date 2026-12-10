@@ -476,11 +476,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   time.
   [Detail](backlog/till.md#a1980-a-tables-bill-on-the-phone-menus-units-headings-and-one-selection).
 
-- **A1981. A table opens on its order, and a paid table offers Finish table (owner, 2026-12-09).**
-  The menu comes first only while a bill is empty; a table paid in full shows Finish table in place
-  of the greyed-out Send.
-  [Detail](backlog/till.md#a1981-a-table-opens-on-its-order-and-a-paid-table-offers-finish-table).
-
 - **A1983. No PIN digit or dish tap is lost (owner, 2026-12-09).** PIN digits and dish taps go
   missing on the owner's phone. Not reproduced in a browser, apart from dishes tapped while the
   Counter's order is locked; one browser lead and the checks on that phone remain.

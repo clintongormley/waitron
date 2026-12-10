@@ -919,6 +919,15 @@ export class TillMenuOffers {
       : NO_ORDERING_COPIES;
   }
 
+  readonly nextRoundMenu = (id: string | undefined) => {
+    const bill = this.host.partyBills().find(({ workingOrderId }) => workingOrderId === id);
+    return {
+      state: bill?.setMenus,
+      copies: this.tableOffers.ordering(bill),
+      ownOffer: this.tableOffers.ownSetMenuLookup(bill),
+    };
+  };
+
   tableSetMenuLookup(billId = this.host.activeTabId()): SetMenuOfferLookup {
     return this.tableOffers.setMenuLookup(
       this.host.partyBills().find((bill) => bill.workingOrderId === billId),

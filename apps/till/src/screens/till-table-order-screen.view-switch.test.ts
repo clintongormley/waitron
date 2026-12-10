@@ -387,7 +387,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(shownView(el)).toBe("menu");
   });
 
-  it("a bill switch shows Menu", async () => {
+  it("a bill switch opens dishes on Order and an empty bill on Menu", async () => {
     const { el, host } = await mount({ lines: [storedDish] });
     await resizeTestWindow(390);
     host.style.width = "390px";
@@ -396,8 +396,22 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(shownView(el)).toBe("order");
 
     el.orderId = "wo-5";
+    el.lines = [{ ...storedDish, id: "second-dish" }];
+    await el.updateComplete;
+    expect.soft(shownView(el)).toBe("order");
+
+    el.orderId = "wo-6";
+    el.lines = [];
     await el.updateComplete;
     expect(shownView(el)).toBe("menu");
+  });
+
+  it("keeps Order when a later read recovers an empty bill whose opening read failed", async () => {
+    const { el } = await mount({ billLinesState: "failed" });
+    expect.soft(shownView(el)).toBe("order");
+    el.billLinesState = "ready";
+    await el.updateComplete;
+    expect(shownView(el)).toBe("order");
   });
 
   it("at the width and above, the opening view changes nothing", async () => {

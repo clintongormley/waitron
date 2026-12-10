@@ -783,15 +783,17 @@ read. Table actions wait for a fresh read.
 
 ## Take an order on a phone {#phone-order}
 
-In a window narrower than 800 pixels, tap **Menu** at the bottom of **Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the
-bill on screen, then on **Order**.
+In a window narrower than 800 pixels, tap **Menu** at the bottom of **Order** to bring the menu up
+over the order. An empty bill opens on **Menu**. A bill with dishes opens on **Order**, whether you
+have sent them or they are still in your basket.
 
 On **Menu**, a number on a dish says how many of it are among your new dishes. The **Order** button
 at the bottom says how many new dishes you have and how much they add to the bill, such as **Order 5
 new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
-with the number of dishes it will send, such as **Send 5**. Each course heading over your new dishes
+with the number of dishes it will send, such as **Send 5**. Once the table is paid in full and there
+are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
 shows when they go to the kitchen. Dishes marked **sends now** go when you send. A held course waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
 hold the mains. In the Spanish demo, Drinks go straight to their station and you can serve them
@@ -920,10 +922,10 @@ from the bottom. The teal check marks the bill you have open. Each row shows the
 name, what it still owes, how much it was paid over its total, such as **€5.00 overpaid**, or
 **Paid ✓** (**Deferred payment** for a bill closed as a deferred payment), and a line such as **Ana has an unsent order: 3 items** for each person with dishes on that bill not yet sent. When another bill holds dishes you have not
 sent, the switcher says so, such as **✎ Bill 2 unsent**, and the list marks that bill **✎ Unsent**.
-Choose a row to put that bill on screen. A paid
-bill opens too, so you can name it or, when it has a receipt, print a copy, but it takes no new
-dishes. **+ New bill** is always last in the list: it starts a new, empty bill at the table and puts
-it on screen.
+Choose a row to put that bill on screen. On a phone, you start on **Menu** for an empty bill and
+**Order** for a bill with dishes. You can name a paid bill and print a copy when it has a receipt.
+New dishes go on a separate bill. Choose **+ New bill**, last in the list, to start another bill at
+the table.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
@@ -937,7 +939,7 @@ Tap the table name to open the table menu. At the top you can see the guests,
 amount due, bills, seating time and any current warnings. You can check **Allergies**,
 change **Guests** or **Name the party**, and turn **Bill requested** on or off. Use **Move to another
 table**, **Join tables** or **Split the table** to change where the party sits. **Finish table** is at
-the bottom. On a short screen, scroll the sheet down to reach it.
+the bottom of the sheet.
 
 **Allergies**, **Guests** and **Name the party** open an editor. Tap the table name at the top to
 return to the same bill. Use **Back** at the top of **Move to another table**, **Join tables** or
@@ -978,7 +980,11 @@ have not been saved.**, with **Discard changes** and **Update the order**. A bil
 till stays on your screen, marked **Paid**. Keep the bill open to see dishes another till sends
 to it.
 
-Below the order, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
+When the table is paid in full and there are no dishes to send, choose **Finish table** below the
+order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
+a wide till. The till opens an empty bill for the round.
+
+Otherwise, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
 including dishes not yet sent. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
@@ -1492,8 +1498,6 @@ If the till offers **Check card payments / sign in**, choose it to check the cha
 For a table in a zone with **Pay before sending** on, add the round and choose **Pay and send**.
 The round stays on the bill if you go back from Pay. The kitchen gets the dishes when the bill is
 paid. If a guest pays for specific items, the kitchen gets just those dishes.
-
-For another round at the same seat, choose **+ New bill**. Use **Finish table** when the guests leave.
 
 ## Take a whole or part payment {#pay-window}
 

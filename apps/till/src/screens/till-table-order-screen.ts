@@ -4,6 +4,7 @@ import {
   type SentLinePending,
 } from "./till-table-order-sent-dishes.js";
 import { setMenuNameOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import {
   billDiscountsViews,
   discountFoot,
@@ -143,6 +144,7 @@ import "@waitron/ui/src/components/wt-selecting-header.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
 import "../widgets/menu-browser.js";
+import type { MenuPick } from "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -294,7 +296,7 @@ import {
   sameSources,
   sameSplitInputs,
 } from "./table-order-sources.js";
-import { renderOrderFoot } from "../widgets/order-foot.js";
+import { openingTablePane, paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
 import {
@@ -309,6 +311,7 @@ import {
   billOrderTotals,
   draftBillDue,
   retryBillBalance,
+  TabPayStore,
 } from "./bill-money-notice.js";
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
@@ -495,26 +498,6 @@ export interface ChangeLineDetail {
   saleLine?: SaleLine;
 }
 
-/**
- * The tab's total ({@link openBillTotal}) and line count, fed to the embedded `tender-pay`. A tab's
- * lines are never priced from the live menu, which is why they are not loaded into a normal store.
- */
-class TabPayStore extends WorkingOrderStore {
-  readonly #total: Decimal;
-  readonly #count: number;
-  constructor(total: Decimal, count: number) {
-    super();
-    this.#total = total;
-    this.#count = count;
-  }
-  override get total(): Decimal {
-    return this.#total;
-  }
-  override get lineCount(): number {
-    return this.#count;
-  }
-}
-
 type ActionStep =
   "closed" | "pick" | "move-dishes" | "move-dishes-table" | "split-table" | "split-table-pick";
 
@@ -625,6 +608,9 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) groups: OrderGroup[] = [];
   @property({ attribute: false }) currentOrders: CurrentOrders | null = null;
   @property({ type: Boolean }) currentOrdersUnread = false;
+  @property({ type: Boolean }) ordersBeforeLastSend = false;
+  @property({ attribute: false }) billLinesState: "ready" | "pending" | "failed" = "ready";
+  @property({ type: Boolean }) billDraftReady = true;
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
   @property({ attribute: false }) printProblems: PrintProblem[] = [];
   #unprintedLineIds = new Set<string>();
@@ -1118,6 +1104,7 @@ export class TillTableOrderScreen extends LitElement {
   @state() private payUnsentFor: { billId: string | undefined } | null = null;
 
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = [];
+  @property({ attribute: false }) nextRoundMenu?: TillMenuOffers["nextRoundMenu"];
   @property({ attribute: false }) ownSetMenuOffer?: OwnSetMenuOffers;
   get #setMenus(): BillSetMenuState | undefined {
     return this.bills.find((bill) => bill.workingOrderId === this.orderId)?.setMenus;
@@ -1720,26 +1707,28 @@ export class TillTableOrderScreen extends LitElement {
     }
     this.#tidyMovePicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
-    if (changed.has("orderId") && changed.get("orderId") !== undefined) {
+    const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
+    if (switched) {
       this.#opening.cancel();
       this.#closeActions();
       this.fireGroupPending = null;
       this.servePending = null;
-      this.view = "menu";
+      if (this.wide) this.view = "menu";
       this.#viewScroll.reset();
       this.#orderBeforeWide = false;
     }
-    // A bill switch is left on Menu: the app moves `orderId` before it reads the new bill's lines.
     const opened = this.hasUpdated ? changed.get("loading") === true : true;
+    if (opened || switched) this.#openingPaneDue = !this.wide;
     if (opened && !this.loading) {
       // A table opened in short landscape needs its bill controls in reach first.
       if (this.activeTableId === undefined || !this.#shortWideHandheld()) this.#opening.opened();
-      if (!this.wide) {
-        const opensOnOrder =
-          this.lines.length > 0 || (this.embedded && this.activeTableId === undefined);
-        this.view = opensOnOrder ? "order" : "menu";
-        this.#clearTopDue = opensOnOrder;
-      }
+    }
+    if (!this.loading && !this.wide && this.#openingPaneDue) {
+      const pane = openingTablePane(this, this.#shownBill, this.#draftStore);
+      this.#openingPaneDue = pane === undefined;
+      this.view = pane ?? "order";
+      this.#clearTopDue = pane === "order";
+      this.#reportOpeningMenu = !opened && pane === "menu";
     }
     // The app re-points this screen at whichever party holds the table, so a window opened for the
     // old party would otherwise save to the new one. A screen drawn afresh counts its first party as
@@ -1801,6 +1790,10 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override updated(): void {
+    if (this.#reportOpeningMenu) {
+      this.#reportOpeningMenu = false;
+      this.#dispatch("table-pane", { pane: "menu", push: false });
+    }
     this.#placeOrderPanels();
     this.#refocusMenu();
     this.#refocusAfterPrintChoice();
@@ -2136,14 +2129,21 @@ export class TillTableOrderScreen extends LitElement {
       ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
       : shownMenu(this.menus, this.selectedMenuId);
     const hasMenuBox = this.menus.some((each) => each.orderable);
-    if (menu === undefined && this.setMenuCopies.length === 0 && !hasMenuBox) return html``;
+    const paid =
+      this.wide && this.orderingAllowed && this.#shownBill?.status === "settled"
+        ? paidTableFoot(this, store)
+        : undefined;
+    const next = paid && this.nextRoundMenu?.(paid.emptyBillId);
+    const copies = next?.copies ?? this.setMenuCopies;
+    if (menu === undefined && copies.length === 0 && !hasMenuBox) return html``;
     return html`<till-menu-browser
       .hasMenuBox=${hasMenuBox}
-      .locked=${store.sending || store.editsLocked || !this.orderingAllowed}
+      .locked=${store.sending || !this.orderingAllowed || (paid === undefined ? store.editsLocked : this.newBillBusy)}
+      .openRoundFor=${paid === undefined ? undefined : (pick: MenuPick) => this.#openNextRound(paid.emptyBillId, pick)}
       .menu=${menu}
-      .setMenuBill=${this.#setMenus}
-      .setMenuCopies=${this.setMenuCopies}
-      .ownSetMenuOffer=${this.ownSetMenuOffer}
+      .setMenuBill=${next === undefined ? this.#setMenus : next.state}
+      .setMenuCopies=${copies}
+      .ownSetMenuOffer=${next?.ownOffer ?? this.ownSetMenuOffer}
       .setMenuCourses=${this.#menuCourseNames}
       .filters=${this.selectedFilters}
       .products=${this.#browserProducts(this.products, menu?.id ?? "", this.selectedFilters)}
@@ -2347,12 +2347,9 @@ export class TillTableOrderScreen extends LitElement {
       <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 
-  /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay
-   * shows and the foot, which give way to the selection foot while selecting, and to the bin while a
-   * new dish is dragged. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult {
-    const pays = this.#footPays();
-    const hasFoot = draft !== null || pays;
+    const paid = paidTableFoot(this, draft);
+    const hasFoot = draft !== null || paid !== undefined || this.#footPays();
     const docked = hasFoot || this.servedUndoPending;
     const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
@@ -2371,7 +2368,7 @@ export class TillTableOrderScreen extends LitElement {
             ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
             : draft !== null && this.#selecting.active
               ? this.#selectionFoot(draft)
-              : html`${this.#payUnsent()} ${this.#foot(draft, pays, sendHelp)}`
+              : html`${this.#payUnsent()} ${this.#foot(draft, sendHelp, paid)}`
       }
     </div>`;
   }
@@ -2426,49 +2423,43 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
-    const payAndSend = this.tablePayFirst && store !== null && store.lineCount > 0;
-    const selecting =
-      payAndSend &&
-      !this.#showingSetMenuBill &&
-      store.lines.some((line) => this.#selected.has(line));
-    return renderOrderFoot({
+  #foot(
+    store: WorkingOrderStore | null,
+    sendHelp: boolean,
+    paid: ReturnType<typeof paidTableFoot>,
+  ) {
+    return tableOrderFoot(this, store, {
+      finish: paid !== undefined,
+      pays: this.#footPays(),
       help: sendHelp ? this.#sendHelp() : undefined,
-      menu: store !== null && !this.wide && !selecting,
-      extraAction: selecting ? this.#payFirstRemoveButton(store) : nothing,
-      payAndSend,
-      payAmount:
-        !selecting && (payAndSend ? this.#payOffered() : pays)
-          ? (this.#draftBillDue(store) ?? this.#payEstimate(store))
-          : null,
-      payAmountPending: this.#payQuoteOut(store),
-      payPrimary: !this.#billHasUnsent(),
-      payUnavailable: !payAndSend && this.#payQuiet("sheet"),
-      payDisabled:
-        this.busy ||
-        (payAndSend &&
-          (!this.takesPayment ||
-            this.#draftActionsBusy(store) ||
-            !store.lines.every((line) => this.#draftSendable(line)))),
-      sendCount:
-        store === null || this.tablePayFirst
-          ? null
-          : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
-      sendDisabled: store !== null && this.#sendAllDisabled(store),
-      sendLoading: store !== null && this.#sendLoading(store),
-      onMenu: () => this.#requestPane("menu"),
+      selected: (line) => !this.#showingSetMenuBill && this.#selected.has(line),
+      remove: (draft) => this.#payFirstRemoveButton(draft),
+      payOffered: () => this.#payOffered(),
+      payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
+      payAmountPending: () => this.#payQuoteOut(store),
+      payPrimary: () => !this.#billHasUnsent(),
+      payUnavailable: () => this.#payQuiet("sheet"),
+      draftActionsBusy: (draft) => this.#draftActionsBusy(draft),
+      sendable: (line) => this.#draftSendable(line),
+      sendDisabled: (draft) => this.#sendAllDisabled(draft),
+      sendLoading: (draft) => this.#sendLoading(draft),
+      onMenu: () => {
+        if (paid === undefined || this.#shownBill?.status !== "settled") this.#requestPane("menu");
+        else this.#openNextRound(paid.emptyBillId);
+      },
+      onFinish: () => this.#dispatch("finish-table", {}),
       onPay: () => {
-        if (payAndSend) {
-          this.#submitArrangement(store, false);
-          return;
-        }
         if (this.#payQuoteOut(store)) this.#draftPreview.askAgain();
         this.openPay();
       },
-      onSend: () => {
-        if (store !== null) this.#submitArrangement(store, false);
-      },
+      onSend: () => store !== null && this.#submitArrangement(store, false),
     });
+  }
+
+  #openNextRound(billId: string | undefined, pick?: MenuPick): void {
+    const detail = { menu: pick === undefined, pick };
+    if (billId === undefined) this.#dispatch("new-bill", detail);
+    else this.#dispatch("switch-bill", { workingOrderId: billId, ...detail });
   }
 
   /** The bill has unsent dishes and the box has not priced them (`#payPending`). */
@@ -2901,6 +2892,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   showHistoryPane(pane: "order" | "menu"): Promise<void> {
+    this.#openingPaneDue = false;
     if (this.wide) return Promise.resolve();
     return pane === "order" ? this.#showOrder(undefined, false) : this.#showMenu(false);
   }
@@ -2918,6 +2910,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #showOrder(above?: number, report = true): Promise<void> {
+    this.#openingPaneDue = false;
     if (this.view === "order") return Promise.resolve();
     return this.#viewScroll.showOrder(
       () => {
@@ -2930,6 +2923,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #clearTopDue = false;
+  #openingPaneDue = false;
+  #reportOpeningMenu = false;
 
   /** In short landscape, scrolling to the dishes can hide the bill and allergy controls. */
   #shortWideHandheld(): boolean {
@@ -2944,6 +2939,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #showMenu(report = true): Promise<void> {
+    this.#openingPaneDue = false;
     if (this.view === "menu") return Promise.resolve();
     return this.#viewScroll.showMenu(() => {
       this.view = "menu";

@@ -233,6 +233,7 @@ export class TillNavigation {
     billId: string,
     address: TableAddress | null | undefined,
     current: () => boolean,
+    menuAfterSwitch = false,
   ): Promise<void> {
     await this.host.updateComplete;
     const screen = this.tableScreen();
@@ -250,9 +251,13 @@ export class TillNavigation {
       return;
     }
     const pane =
-      (this.screen.handheld() ? (address?.pane ?? screen?.historyPane) : undefined) ?? "order";
+      (this.screen.handheld() && !menuAfterSwitch
+        ? (address?.pane ?? screen?.historyPane)
+        : undefined) ?? "order";
     this.#openTable(tableId, billId, pane, address !== undefined);
-    if (address != null) await screen?.showHistoryPane(pane);
+    if (menuAfterSwitch && this.screen.handheld()) this.setPane("menu", false);
+    if (address != null || menuAfterSwitch)
+      await screen?.showHistoryPane(menuAfterSwitch ? "menu" : pane);
   }
 
   changePane(event: CustomEvent<{ pane: TablePane; push: boolean }>): void {
