@@ -260,6 +260,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.served_dishes_paid": 409,
   "bill.receipt_not_reducible": 409,
   "invoice_correction.chain_unsound": 409,
+  "sale.correction_amount_invalid": 409,
   "bill.left_unpaid": 409,
   "bill.not_issued": 409,
   "bill.unserved_dishes": 409,

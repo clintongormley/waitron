@@ -59,7 +59,6 @@ export function mountInvoiceCorrectionApi(
       "sale.not_found": 404,
       "invoice_correction.not_found": 404,
       "submission.id_reused": 409,
-      "sale.correction_amount_invalid": 409,
       "sale.correction_scope_invalid": 400,
       "sale.correction_history_unusable": 409,
       "sale.correction_not_admitted": 409,

@@ -183,7 +183,8 @@ export function freeItemsLeft(free: readonly ShareHolder[]): ShareHolder[] {
   return free.filter(({ line, cancelled }) => line.quantity - cancelled > 0);
 }
 
-function readStored(tx: Transaction, billId: string): Promise<Stored[]> {
+/** The bill's stored lines in line order. */
+export function readStored(tx: Transaction, billId: string): Promise<Stored[]> {
   return tx
     .select()
     .from(workingOrderLines)

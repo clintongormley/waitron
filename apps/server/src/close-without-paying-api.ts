@@ -1,6 +1,5 @@
 import type { Hono } from "hono";
 import { withIssuanceTransaction } from "@waitron/core";
-import { withTransaction } from "@waitron/db";
 import type { Override, PinThrottle } from "@waitron/identity";
 import { readRawJsonBody } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
@@ -24,6 +23,7 @@ import {
   requireTabParam,
 } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
+import { requireEconomicWrite } from "./trading-admission.js";
 import { checkZones } from "./zone-access.js";
 
 function parseClose(body: Record<string, unknown>): CloseWithoutPayingRequest {
@@ -51,10 +51,11 @@ export function mountCloseWithoutPayingApi(
       const session = await requireSession(deps, c, { action: "take-orders", passive: true });
       const cfg = requestCfg(deps.cfg, session);
       const billId = requireTabParam(c.req.param("id")).toLowerCase();
-      // One transaction, though it takes the write lock: the figures must all be of one moment.
-      const { view } = await withTransaction(deps.db, async (tx) => {
-        await checkZones(tx, session, [{ orderId: billId }]);
-        return prepareCloseWithoutPaying(tx, deps, cfg, billId, session.personId);
+      // The figures must all be of one moment.
+      const { view } = await deps.db.withWriteLock(async () => {
+        await checkZones(deps.db, session, [{ orderId: billId }]);
+        await requireEconomicWrite(deps.db, cfg, deps.admission);
+        return prepareCloseWithoutPaying(deps.db, deps, cfg, billId, session.personId);
       });
       return c.json(view);
     }),

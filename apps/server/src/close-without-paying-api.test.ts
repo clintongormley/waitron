@@ -205,20 +205,32 @@ it("shows Served, Sent and Held and writes nothing", async () => {
 });
 
 it("answers the cancel ending when nothing was served, money paid or not", async () => {
+  const neither = await signedInHolding();
   const bill = await seated();
   await sendDishes(bill, [{ name: "Soup" }]);
   await sendDishes(bill, [{ name: "Burger" }], "hold");
   await print(bill);
-  const cancel = {
+  const filesNothing = {
     ending: "cancel",
     served: group("0.00"),
-    sent: group("6.00", ["Soup", "6.00"]),
-    held: group("12.00", ["Burger", "12.00"]),
+    correctedReceiptPrints: false,
+    needs: ["sale.void"],
     refusal: null,
   };
-  expect(await read(bill)).toMatchObject({ ...cancel, paid: "0.00", unpaid: "0.00" });
+  const cancel = {
+    ...filesNothing,
+    sent: group("6.00", ["Soup", "6.00"]),
+    held: group("12.00", ["Burger", "12.00"]),
+  };
+  expect(await read(bill, neither)).toMatchObject({ ...cancel, paid: "0.00", unpaid: "0.00" });
   await payCash(bill, "5.00");
-  expect(await read(bill)).toMatchObject({ ...cancel, paid: "5.00", unpaid: "-5.00" });
+  expect(await read(bill, neither)).toMatchObject({ ...cancel, paid: "5.00", unpaid: "-5.00" });
+
+  const spread = await seated("takeaway");
+  await sendDishes(spread, [{ name: "Burger" }, { name: "Red wine bottle" }]);
+  await compSpecLine(spec, spread.tabId, (await rowNamed(spread, "Red wine bottle")).id);
+  await print(spread);
+  expect(await read(spread, neither)).toMatchObject(filesNothing);
 });
 
 describe("what was paid", () => {
@@ -266,7 +278,7 @@ describe("what was paid", () => {
   });
 });
 
-describe("guards the read shares with the close", () => {
+describe("the read's guards", () => {
   const set = (bill: CloseBill, values: Partial<typeof workingOrders.$inferInsert>) =>
     inTx(venue, (tx) =>
       tx.update(workingOrders).set(values).where(eq(workingOrders.id, bill.tabId)),
@@ -516,8 +528,12 @@ describe("closing it", () => {
     ...more,
   });
 
-  /** Every row but the sign-in's own, which each request may stamp. */
-  const bookRows = () => ({ ...everyRow(), till_sessions: [] });
+  /** Every row but the sign-in's own and the device's last-seen time, which each request may stamp. */
+  const bookRows = () => {
+    const rows = everyRow();
+    const devices = rows.devices!.map((device) => ({ ...(device as object), last_seen_at: null }));
+    return { ...rows, till_sessions: [], devices };
+  };
 
   async function refuses(bill: CloseBill, body: object, refusal: object, as = cookie) {
     const before = bookRows();
@@ -733,14 +749,21 @@ describe("closing it", () => {
       ["sale.rectify", "sale.void"],
     ] as const)
       await refuses(bill, await ask(waiter, await approver(held)), lacking(missing), waiter);
+    const stale = { shown: "stale" };
+    const rectifies = await ask(waiter, await approver("sale.rectify"));
+    await refuses(bill, { ...rectifies, ...stale }, lacking("sale.void"), waiter);
 
     const failures = vi.spyOn(pinThrottle, "recordFailure");
     onTestFinished(() => failures.mockRestore());
-    for (const as of [waiter, voider]) {
+    for (const [as, more] of [
+      [waiter, {}],
+      [waiter, stale],
+      [voider, {}],
+    ] as const) {
       failures.mockClear();
       await refuses(
         bill,
-        await ask(as, { ...both, pin: "0000" }),
+        { ...(await ask(as, { ...both, pin: "0000" })), ...more },
         { status: 401, code: "pin.invalid" },
         as,
       );
@@ -759,6 +782,12 @@ describe("closing it", () => {
     await print(second);
     await closed(second, { as: voider, override: rectifier });
     expect(await departureOf(second)).toMatchObject([{ authorizedBy: rectifier.personId }]);
+
+    const voids = await approver("sale.void");
+    const third = await soupServed();
+    await print(third);
+    await closed(third, { as: await signedInHolding("sale.rectify"), override: voids });
+    expect(await departureOf(third)).toMatchObject([{ authorizedBy: voids.personId }]);
 
     const kept = await seated();
     await sendDaily(kept, "Sirloin");
@@ -960,6 +989,15 @@ describe("closing it", () => {
     });
   });
 
+  it("writes nothing while the venue's time zone is not ready", async () => {
+    const bill = await soupServed(["Soup"]);
+    await print(bill);
+    const body = await requestFor(bill);
+    admission.requireRestart();
+    onTestFinished(() => admission.admit());
+    await refuses(bill, body, { code: "venue.time_zone_not_ready" });
+  });
+
   it("files nothing on a damaged chain", async () => {
     const bill = await soupServed();
     const saleId = await print(bill);
@@ -1058,6 +1096,26 @@ describe("closing it", () => {
         },
       ]);
       expect(await paid(again.bill, 800)).toMatchObject({ kind: "F2", total: "8.00" });
+    });
+
+    it("credits a full invoice for what is left of it, keeping its customer and what was paid", async () => {
+      const bill = await soupServed();
+      await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
+      await payCash(bill, "2.00");
+      await print(bill);
+      const { filed } = await closed(bill);
+
+      const again = await reopened(bill);
+      expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
+      expect(again.credit).toMatchObject([
+        {
+          kind: "R4",
+          correctionKind: "I",
+          total: "-6.00",
+          corrects: [{ number: filed[0]!.number }],
+        },
+      ]);
+      expect(await paid(again.bill, 400)).toMatchObject({ kind: "F1", total: "6.00" });
     });
 
     it("charges the whole of a part-served set menu", async () => {
