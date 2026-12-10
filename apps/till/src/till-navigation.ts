@@ -19,6 +19,7 @@ import {
   backTarget,
   historyStepAt,
   isPayChild,
+  opensOverPay,
   PAY_CHILD_FROM,
   isRefundPhase,
   noFoundDocument,
@@ -574,7 +575,7 @@ export class TillNavigation {
         step.retiredParent < pay.index - 1 &&
         previous?.epoch === pay.epoch &&
         previous.pathname === location.pathname) ||
-      ((phase === "share" || phase === "split" || isPayChild(phase)) &&
+      (opensOverPay(phase) &&
         step?.retiredParent !== undefined &&
         (location.pathname === from ||
           (phase === "items" &&
@@ -583,7 +584,7 @@ export class TillNavigation {
       (pay !== undefined &&
         next?.epoch === pay.epoch &&
         next.parent === pay.index &&
-        isPayChild(next.payment) &&
+        opensOverPay(next.payment) &&
         location.pathname === parent + next.payment)
     );
   }
@@ -866,7 +867,7 @@ export class TillNavigation {
         child = ancestor;
       }
       if (
-        isPayChild(phase) &&
+        opensOverPay(phase) &&
         position.index > pay.index &&
         step.parent === pay.index &&
         pay.phase !== "receipt"

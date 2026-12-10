@@ -63,6 +63,12 @@ export function isPayChild(phase: string | null | undefined): phase is PayChildS
     phase === "refund-acknowledgment"
   );
 }
+/** Whether Pay opens this step over its first one: Split equally, a guest's share or a child. */
+export function opensOverPay(
+  phase: string | null | undefined,
+): phase is "split" | "share" | PayChildStep {
+  return phase === "split" || phase === "share" || isPayChild(phase);
+}
 /** The only steps each of these Pay children opens from. */
 export const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   items: ["pay"],

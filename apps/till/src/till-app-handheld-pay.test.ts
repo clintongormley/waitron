@@ -436,6 +436,43 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "till-split-equally")).toBeNull();
   });
 
+  it.each(["share", "split"] as const)(
+    "browser Forward past a left %s stays put, and Back still leads out of Pay",
+    async (left) => {
+      const { el } = await mountApp(onPhone());
+      const order = await openPhoneTable(el);
+      const billPath = location.pathname;
+      await pressPaySheet(el, order);
+      await choosePayWay(el, "share");
+      if (left === "share") await splitAmong(el, 3);
+      const here = left === "share" ? "split" : "pay";
+      const shown = () => inDialog(el, "till-split-equally") !== null;
+      history.back();
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/${here}`);
+      await expect.poll(shown).toBe(left === "share");
+
+      const arrived = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      history.forward();
+      await arrived;
+      await flush(el);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/${here}`);
+      expect(shown()).toBe(left === "share");
+
+      if (left === "share") {
+        history.back();
+        await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+        await expect.poll(shown).toBe(false);
+      }
+      history.back();
+      // The number of guests typed in Split equally is asked about.
+      if (left === "share") await discardUnsavedLeave(el);
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(billPath);
+    },
+  );
+
   it("browser Back returns from Cash to the same guest's share", async () => {
     const { el } = await mountApp(onPhone());
     await pressPaySheet(el, await openPhoneTable(el));
