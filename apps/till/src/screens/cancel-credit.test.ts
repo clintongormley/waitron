@@ -283,6 +283,24 @@ describe("CancelCredit paying after a reopen", () => {
     expect(host.cancelCrediting).toBeNull();
   });
 
+  it("shows the reopened bill and opens no Pay when its payments already cover it", async () => {
+    const { host, continuePayment } = await reopenToPay((host) => {
+      const paid = { ...reopened, status: "settled" } as PartyBill;
+      host.loadPartyBills = vi.fn(async () => ({
+        read: 1,
+        partyId: "p1",
+        bills: [printed, paid],
+      }));
+    });
+    expect(host.loadTabLines).toHaveBeenCalled();
+    expect([host.activeTabId, host.cancelCrediting, host.errorKey]).toEqual([
+      "w2",
+      null,
+      undefined,
+    ]);
+    expect(continuePayment).not.toHaveBeenCalled();
+  });
+
   it("does not touch the pay panel once the person has left the party", async () => {
     const { host, continuePayment } = await reopenToPay((_host, _credit, leave) => leave());
     expect(host.closePayForBill).not.toHaveBeenCalled();

@@ -5053,8 +5053,20 @@ export class TillApp extends LitElement {
     this.findBillBusy = true;
     this.errorKey = undefined;
     try {
-      const row = await api.getFindBill(workingOrderId, { signal: controller.signal });
+      const showPaid = async () => {
+        const result = await this.api.getFiledTicket(workingOrderId, { receiptPreview: true });
+        if (!current()) return;
+        this.result = result;
+        this.#showTicket(workingOrderId, false);
+      };
+      const read = api.getFindBill(workingOrderId, { signal: controller.signal });
+      // A reopened bill its payments already cover is settled, with nothing to hand over: not found.
+      const row = await read.catch((error: unknown) => {
+        if (reopened && isOrderGone(error)) return null;
+        throw error;
+      });
       if (!current()) return;
+      if (row === null) return await showPaid();
       const pending = this.#unansweredWholePayments.get(row.workingOrderId);
       const presentedWithoutCounter =
         !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
@@ -5097,13 +5109,7 @@ export class TillApp extends LitElement {
         this.errorKey = "held.stale";
         return;
       }
-      if (row.state === "paid-not-handed-over") {
-        const result = await this.api.getFiledTicket(row.workingOrderId, { receiptPreview: true });
-        if (!current()) return;
-        this.result = result;
-        this.#showTicket(row.workingOrderId, false);
-        return;
-      }
+      if (row.state === "paid-not-handed-over") return await showPaid();
       if (
         row.orderStatus === "placed" &&
         !this.#paymentSent(row.workingOrderId) &&

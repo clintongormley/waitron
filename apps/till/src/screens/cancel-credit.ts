@@ -202,7 +202,8 @@ export class CancelCredit {
     if (!current()) return;
     const { bills } = await this.host.loadPartyBills();
     if (!current()) return;
-    if (!bills?.some((bill) => bill.workingOrderId === billId)) {
+    const reopened = bills?.find((bill) => bill.workingOrderId === billId);
+    if (reopened === undefined) {
       this.host.errorKey = "table.reread_failed";
       return this.close();
     }
@@ -219,7 +220,8 @@ export class CancelCredit {
       if (bills === null && !this.host.hasLeftParty(open.partyId, sent))
         this.host.errorKey = "table.reread_failed";
     } else if (!linesRead || !balanceRead) this.host.errorKey = "table.reread_failed";
-    else if (open.paymentWay !== undefined) await this.continuePayment(billId, open.paymentWay);
+    else if (open.paymentWay !== undefined && reopened.status !== "settled")
+      await this.continuePayment(billId, open.paymentWay);
   }
 
   /** Mark served in a split's not-served list: the dishes are served, then the split is sent

@@ -14,6 +14,7 @@ import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { readBillEditState } from "./bill-editing.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
@@ -67,14 +68,16 @@ export interface ReopenedBill extends SplitAfterPrint {
   party: { id: string; revision: number };
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
   lineCopies: Map<string, string>;
+  /** Unserved dishes were stopped. */
+  stopped: boolean;
 }
 
 /**
  * Credit a table's printed ticket in full and put copies of its dishes on a new open bill of the
  * same party, so each guest's dishes can be moved to their own bill and printed; the copies leave
  * out the dishes `stopUnserved` stops that the kitchen had not started, and those Close without
- * paying took off. Refuses in the order the till offers the fix: the bill's state, then its money,
- * then its unserved dishes.
+ * paying took off. A new bill its payments then cover is issued ({@link issueIfCovered}). Refuses in
+ * the order the till offers the fix: the bill's state, then its money, then its unserved dishes.
  */
 export async function splitAfterPrint(
   deps: TillSaleDeps,
@@ -84,11 +87,25 @@ export async function splitAfterPrint(
   stop = KEEP_UNSERVED,
 ): Promise<SplitAfterPrint> {
   return withIssuanceTransaction(deps.db, async (tx) => {
-    const { billId, correctiveNumber } = await reopenToSplitIn(tx, deps, cfg, id, operator, {
-      stop,
-    });
-    return { billId, correctiveNumber };
+    const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop });
+    await issueIfCovered(tx, deps, cfg, reopened, operator.personId);
+    return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
   });
+}
+
+/**
+ * Issues and settles the reopened bill when dishes were stopped and its payments cover the rest
+ * exactly. `moneyMoved`: that money was taken before the dishes came off, so a discount that no
+ * longer holds, which a printed bill gives no way to remove, must not refuse the reopening.
+ */
+async function issueIfCovered(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  { billId, stopped }: ReopenedBill,
+  personId: string,
+): Promise<void> {
+  if (stopped) await issueIfFullyPaid(tx, deps, cfg, billId, personId, { moneyMoved: true });
 }
 
 /** How a bill is reopened: `read` is the bill as the caller has read it in this transaction, when
@@ -156,6 +173,7 @@ export async function reopenToSplitIn(
     correctiveNumber: await readInvoiceNumber(tx, correctiveId),
     party: { id: partyId, revision },
     lineCopies: opened.lineCopies,
+    stopped: unserved.length > 0,
   };
 }
 
@@ -203,6 +221,7 @@ export async function reopenOnto(
     { kitchenBefore: null },
     { partyId: reopened.party.id },
   );
+  await issueIfCovered(tx, deps, cfg, reopened, operator.personId);
   return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
 }
 
