@@ -158,6 +158,8 @@ held until the adviser answers Q8. Where the company can pay afterwards instead,
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
 arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with everything still owed.
+(2026-12-10, A1986: for a printed bill the box can now do otherwise; see the note of that date under
+[Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
 Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is piece 5, giving back the part of a booking's payment the meal did not use. Fiscal: the owner lands it.
 
@@ -1327,6 +1329,15 @@ receipt still goes through afterwards, at the receipt's whole amount. **Nothing
 was served**, which cancels the receipt rather than correcting it, still refuses both
 (`fiscal.original_refused`, `fiscal.original_unanswered`, `packages/fiscal-verifactu/src/backend.ts`'s
 `recordVoid`).)
+
+_2026-12-10 (A1986, pull request 1a-i): the box can close a table's printed bill whose guests left
+without paying (`/api/bills/:id/close-without-paying`; no till screen uses it yet). The owner, 9
+December: "If a dish is served then it should be billed". One corrective takes the charged dishes
+nobody was served off the receipt, and the rest is recorded unpaid. A set menu with any dish served
+stays at its whole price, and a receipt that spreads its amounts across VAT rates is refused when
+charged dishes must come off it (both the lane watcher's choices, lane C `questions.md`, 9 December
+23:07 and 10 December 01:32). **Reopen bill** afterwards leaves off the dishes whose charge came off,
+started or not, with their part of any amount given off._
 
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 
