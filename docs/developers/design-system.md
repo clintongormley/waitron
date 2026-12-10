@@ -1643,6 +1643,11 @@ exported by `@waitron/ui`) share this conversion. Keep the conversion in the bro
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
 
+For a quantity followed by a name, pass the formatted amount and name to `formatQuantityName`
+from `@waitron/shared`. For a kitchen screen, `quantityText` gives you the screen’s decimal
+mark, removes trailing zeros and includes the saved unit where applicable. For example,
+`formatQuantityName("0,25 kg", "Queso")` gives `0,25 kg × Queso`.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes

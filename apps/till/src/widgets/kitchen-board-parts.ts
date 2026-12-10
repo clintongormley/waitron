@@ -23,7 +23,7 @@ import { nutritionIcons } from "./nutrition-icons.js";
 import { quantityText } from "./dish-format.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { extraAmount } from "./queue-crossrefs.js";
+import { queueExtraLabel } from "./queue-crossrefs.js";
 
 registerIcons({
   "column-open": "M2 5.4 3.4 4 8 8.6 12.6 4 14 5.4 8 11.4Z",
@@ -419,7 +419,7 @@ export function dishModifiers(item: DishLines, prefix: string): TemplateResult |
     ${modifiers.map(
       (modifier, i) =>
         html`<span class="modifier"
-          >${`+ ${modifier.name}${extraAmount(modifier)}`}${extraNutrition(
+          >${`+ ${queueExtraLabel(modifier)}`}${extraNutrition(
             modifier,
             `item-modifier-allergens-${item.id}-${i}`,
             `item-modifier-diet-${item.id}-${i}`,

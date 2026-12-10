@@ -1981,7 +1981,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
       ]),
     );
     const withRef = itemOf(el, "with").querySelector("[data-crossref]")!;
-    expect(withRef.textContent).toContain("with CHIPS x2 from Fryer");
+    expect(withRef.textContent).toContain("with 2 × CHIPS from Fryer");
     expect(await namedIcons(withRef.querySelector(".extra-allergens")!)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
     ]);
@@ -2009,7 +2009,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
         ]),
       );
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-        "con CHIPS x2 de Fryer",
+        "con 2 × CHIPS de Fryer",
       );
       expect(itemOf(el, "none").querySelector("[data-crossref]")!.textContent).toContain(
         "para AGUA, sin preparación",
@@ -2023,7 +2023,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
     const el = await mountAll(
       onCard([portion("p1"), portion("f1", { name: "Fish" }), portion("p2")]),
     );
-    expect(names(el)).toEqual(["2× Burger", "1× Fish"]);
+    expect(names(el)).toEqual(["2 × Burger", "1 × Fish"]);
     expect(inBoard(el).querySelectorAll("[data-item]")).toHaveLength(2);
   });
 
@@ -2047,12 +2047,12 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
         portion("p3", { modifiers: cheese(1) }),
       ]),
     );
-    expect(names(el)).toEqual(["2× Burger", "1× Burger"]);
+    expect(names(el)).toEqual(["2 × Burger", "1 × Burger"]);
     expect(
       [...inBoard(el).querySelectorAll<HTMLElement>("[data-item] .modifier")].map((modifier) =>
         modifier.textContent!.trim(),
       ),
-    ).toEqual(["+ Cheese", "+ Cheese x2"]);
+    ).toEqual(["+ Cheese", "+ 2 × Cheese"]);
   });
 
   it("draws portions sent a millisecond apart as one row", async () => {
@@ -2062,12 +2062,12 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
         portion("p2", { queuedAt: new Date(Date.parse(minutesAgo(1)) + 1).toISOString() }),
       ]),
     );
-    expect(names(el)).toEqual(["2× Burger"]);
+    expect(names(el)).toEqual(["2 × Burger"]);
   });
 
   it("draws a forgotten portion apart from a fresh one, and marks only the forgotten", async () => {
     const el = await mountAll(onCard([portion("p1"), portion("p2", { queuedAt: minutesAgo(20) })]));
-    expect(names(el)).toEqual(["1× Burger", "1× Burger"]);
+    expect(names(el)).toEqual(["1 × Burger", "1 × Burger"]);
     expect(inBoard(el).querySelectorAll("[data-forgotten]")).toHaveLength(1);
     expect(itemOf(el, "p2").querySelector("[data-forgotten]")).not.toBeNull();
   });
@@ -2086,7 +2086,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
         ],
       }),
     );
-    expect(names(el)).toEqual(["2× Burger"]);
+    expect(names(el)).toEqual(["2 × Burger"]);
   });
 });
 

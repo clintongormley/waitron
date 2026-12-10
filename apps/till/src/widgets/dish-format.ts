@@ -1,6 +1,7 @@
 import {
   compareDecimal,
   decimal,
+  formatQuantityName,
   resolveEnabledContentText,
   resolveSnapshotText,
 } from "@waitron/shared";
@@ -58,7 +59,7 @@ export function countedNameText(n: string | null, name: string): string {
 }
 
 export function dishQuantityText(name: string, quantity: string): string {
-  return `${quantityText(quantity)} × ${name}`;
+  return formatQuantityName(quantityText(quantity), name);
 }
 
 export function countedExtraText(name: string, quantity: string): string {
@@ -89,8 +90,6 @@ export function serveListed(
   return dishes.map((dish) => ({ lineId: dish.lineId, quantity: trimQuantity(dish.quantity) }));
 }
 
-/** "0.5 kg Pulpo"; a line counted in Each, or whose unit has no word, shows no unit:
- * "2× Croqueta". */
 export function dishLine(
   line: {
     quantity: string;
@@ -100,10 +99,12 @@ export function dishLine(
   name: string,
 ): string {
   const unit = line.soldInEach ? "" : unitText(line.unitName);
-  return `${withUnit(line.quantity, unit)}${unit === "" ? "×" : ""} ${name}`;
+  return unit === ""
+    ? formatQuantityName(withUnit(line.quantity, unit), name)
+    : `${withUnit(line.quantity, unit)} ${name}`;
 }
 
-/** A measured extra shows its amount and unit, as {@link dishLine} does; a counted one its count. */
+/** A measured extra shows its amount and unit, before its name; a counted one shows its count. */
 export function extraLine(extra: {
   name: string;
   quantity: string;
@@ -112,8 +113,8 @@ export function extraLine(extra: {
   perDish: number;
 }): string {
   if (extra.unitName !== null && !extra.soldInEach)
-    return `${extra.name} ${quantityText(extra.quantity, extra.unitName)}`;
-  return extra.perDish > 1 ? `${extra.name} x${extra.perDish}` : extra.name;
+    return formatQuantityName(quantityText(extra.quantity, extra.unitName), extra.name);
+  return extra.perDish > 1 ? formatQuantityName(String(extra.perDish), extra.name) : extra.name;
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

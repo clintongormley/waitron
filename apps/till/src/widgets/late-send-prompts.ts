@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { formatQuantityName } from "@waitron/shared";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { LateSend } from "../api/drafts-api.js";
 import {
@@ -59,7 +60,9 @@ function lateSendDish(line: OrderLine, purpose: LateSendPurpose): LateSendDish {
     ...(purpose === "extras" && line.extras !== undefined
       ? {
           extras: line.extras.map((extra) =>
-            extra.quantity > 1 ? `${extra.name} x${extra.quantity}` : extra.name,
+            extra.quantity > 1
+              ? formatQuantityName(String(extra.quantity), extra.name)
+              : extra.name,
           ),
         }
       : {}),

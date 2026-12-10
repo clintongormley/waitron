@@ -1,21 +1,22 @@
 import { html, nothing } from "lit";
 import type { TemplateResult } from "lit";
-import { formatDecimalInput } from "@waitron/ui";
+import { formatQuantityName } from "@waitron/shared";
 import type { QueueCrossRef } from "../api/kitchen-api.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { extraNutrition } from "./diet-badges.js";
-import { snapshotDescriptionFor } from "./dish-format.js";
+import { quantityText } from "./dish-format.js";
 
-/** An extra's amount per dish with the kitchen ticket's digits in the screen's decimal mark:
- *  " 150 g", " 0.250 kg" (" 0,250 kg" in Spanish), " x2", or nothing for one. */
-export function extraAmount(extra: {
+export function queueExtraLabel(extra: {
+  name: string;
   perDish?: number;
   amount?: string;
   unitName?: Record<string, string>;
 }): string {
   if (extra.amount !== undefined && extra.unitName !== undefined)
-    return ` ${formatDecimalInput(extra.amount.replace(/\.0+$/, ""), currentLocale())} ${snapshotDescriptionFor(extra.unitName, "")}`;
-  return extra.perDish !== undefined && extra.perDish > 1 ? ` x${extra.perDish}` : "";
+    return formatQuantityName(quantityText(extra.amount, extra.unitName), extra.name);
+  return extra.perDish !== undefined && extra.perDish > 1
+    ? formatQuantityName(String(extra.perDish), extra.name)
+    : extra.name;
 }
 
 export function queueCrossRefs(
@@ -25,7 +26,7 @@ export function queueCrossRefs(
   if (!item.crossRefs?.length) return nothing;
   return html`<span class=${`${surface}-crossrefs`}
     >${item.crossRefs.map((ref, i) => {
-      const name = `${ref.name}${extraAmount(ref)}`;
+      const name = queueExtraLabel(ref);
       const key =
         ref.kind === "with"
           ? "station.crossref_with"

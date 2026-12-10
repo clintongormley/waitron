@@ -211,9 +211,9 @@ describe("kitchen instructions on station work", () => {
       expect(rows).toHaveLength(1);
       const dishes = [...rows[0]!.querySelectorAll<HTMLElement>("[data-notice-dish]")];
       expect(dishes.map((row) => row.querySelector(".notice-line")!.textContent!.trim())).toEqual([
-        "1× Burger",
-        "2× Croquetas",
-        "1× Flan",
+        "1 × Burger",
+        "2 × Croquetas",
+        "1 × Flan",
       ]);
       expect(rows[0]!.querySelectorAll(".notice-line")).toHaveLength(3);
       expect(dishes[0]!.textContent).toContain("No onions");
@@ -227,7 +227,7 @@ describe("kitchen instructions on station work", () => {
       ]);
       expect(rows[0]!.querySelectorAll(".notice-started")).toHaveLength(2);
       const button = rows[0]!.querySelector("wt-button")!;
-      for (const name of ["1× Burger", "2× Croquetas", "1× Flan"])
+      for (const name of ["1 × Burger", "2 × Croquetas", "1 × Flan"])
         expect(button.getAttribute("aria-label")).toContain(name);
 
       const body = rows[0]!.querySelector<HTMLElement>(".notice-body")!.getBoundingClientRect();

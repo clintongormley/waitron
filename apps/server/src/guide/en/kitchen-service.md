@@ -22,6 +22,9 @@ prep station or choose **Nowhere** to send its work to the kitchen as usual. Ite
 device to its chosen station are made here, without a ticket or kitchen-screen entry. Set each
 device separately, even when they share a profile.
 
+In **Make now**, read a counted extra per portion. If **2 × Lime** appears under
+**2 × Croquette**, you need four limes in all.
+
 ## Retry a counter send after a lost reply {#counter-send-retry}
 
 If the till cannot confirm a counter send, retry with the basket unchanged. When the first send
@@ -345,8 +348,8 @@ locks.
 
 ## Identical dishes share a row {#identical-dishes}
 
-An order of 2 × Burger reaches the station as two dishes. While they are identical, the station
-screen and the pass show them as one row of 2. Tap or move the station row to act on both dishes.
+When two burgers reach the station and are still identical, you see one row labelled **2 × Burger**
+on the station screen and at the pass. Tap or move the station row to act on both dishes.
 Dishes with different extras, notes or stages appear on separate rows.
 
 Set **Identical dishes on a station ticket** to print one line of 2 or two lines of 1. That setting

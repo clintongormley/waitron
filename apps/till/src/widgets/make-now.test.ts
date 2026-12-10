@@ -32,7 +32,7 @@ describe("till-make-now", () => {
   it("shows a persistent staff instruction until Done", async () => {
     const { el } = await mountWidget<TillMakeNow>("till-make-now", { items: [item] });
     expect(el.shadowRoot!.textContent).toContain("Make now");
-    expect(el.shadowRoot!.textContent).toContain("2× Lager");
+    expect(el.shadowRoot!.textContent).toContain("2 × Lager");
     expect(el.shadowRoot!.textContent).toContain("Size: Large");
     expect(el.shadowRoot!.textContent).not.toContain("Glass size");
     expect(el.shadowRoot!.textContent).toContain("+ Lime");
@@ -44,8 +44,8 @@ describe("till-make-now", () => {
   });
 
   for (const [locale, dish, ham] of [
-    ["es-ES", "0,375 kg Pulpo", "+ Ham 0,125 rac"],
-    ["en-GB", "0.375 kg Pulpo", "+ Ham 0.125 srv"],
+    ["es-ES", "0,375 kg Pulpo", "+ 0,125 rac × Ham"],
+    ["en-GB", "0.375 kg Pulpo", "+ 0.125 srv × Ham"],
   ] as const)
     it(`writes a dish and its extras with the ${locale} screen's decimal mark`, async () => {
       const prior = currentLocale();
@@ -80,7 +80,7 @@ describe("till-make-now", () => {
           span.textContent!.trim(),
         );
         expect(el.shadowRoot!.querySelector("strong")!.textContent).toBe(dish);
-        expect(details).toEqual([ham, "+ Lima x2"]);
+        expect(details).toEqual([ham, "+ 2 × Lima"]);
       } finally {
         setContentLanguages(priorLanguages);
         setLocale(prior);

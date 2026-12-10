@@ -99,11 +99,11 @@ describe("A773 pass board widget: dishes", () => {
     expect(subText.textContent).not.toContain("Customer large");
     expect(
       [...subText.querySelectorAll(".modifier")].map((modifier) => modifier.textContent!.trim()),
-    ).toEqual(["+ Leche avena", "+ Sirope x2"]);
+    ).toEqual(["+ Leche avena", "+ 2 × Sirope"]);
     expect(item.innerHTML.indexOf("Cortado")).toBeLessThan(item.innerHTML.indexOf("Kitchen large"));
   });
 
-  it("draws a measured extra with its amount and unit, as the paper ticket prints it", async () => {
+  it("draws a measured extra with its trimmed amount and unit", async () => {
     const el = await inProgress([
       passItem({
         id: "toast",
@@ -121,7 +121,7 @@ describe("A773 pass board widget: dishes", () => {
       [...itemOf(el, "toast").querySelectorAll(".modifier")].map((modifier) =>
         modifier.textContent!.trim(),
       ),
-    ).toEqual(["+ Jamón 150 gr", "+ Queso 0.250 kg"]);
+    ).toEqual(["+ 150 gr × Jamón", "+ 0.25 kg × Queso"]);
   });
 
   it("names a measured extra made at another station with its amount and unit", async () => {
@@ -140,7 +140,7 @@ describe("A773 pass board widget: dishes", () => {
       }),
     ]);
     expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-      "with JAMÓN 0.250 kg from Fryer",
+      "with 0.25 kg × JAMÓN from Fryer",
     );
   });
 
@@ -244,7 +244,7 @@ describe("A773 pass board widget: dishes", () => {
       passItem({ id: "plain" }),
     ]);
     const withRef = itemOf(el, "with").querySelector("[data-crossref]")!;
-    expect(withRef.textContent).toContain("with CHIPS x2 from Fryer");
+    expect(withRef.textContent).toContain("with 2 × CHIPS from Fryer");
     expect(await namedIcons(withRef.querySelector(".extra-allergens")!)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
     ]);
@@ -278,11 +278,11 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "toast").querySelector(".modifier")!.textContent!.trim()).toBe(
-        "+ Jamón 150 g",
+        "+ 150 g × Jamón",
       );
     });
 
-    it("draws a fractional measured extra with paper's digits in the Spanish decimal mark", async () => {
+    it("draws a fractional measured extra without trailing zeros in the Spanish decimal mark", async () => {
       const el = await inProgress([
         passItem({
           id: "toast",
@@ -290,7 +290,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "toast").querySelector(".modifier")!.textContent!.trim()).toBe(
-        "+ Queso 0,250 kg",
+        "+ 0,25 kg × Queso",
       );
     });
 
@@ -310,7 +310,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-        fill(t("station.crossref_with"), { name: "QUESO 0,250 kg", station: "Fryer" }),
+        fill(t("station.crossref_with"), { name: "0,25 kg × QUESO", station: "Fryer" }),
       );
     });
 
@@ -323,7 +323,7 @@ describe("A773 pass board widget: dishes", () => {
         passItem({ id: "none", crossRefs: [{ kind: "for", name: "AGUA", stationName: null }] }),
       ]);
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-        "con CHIPS x2 de Fryer",
+        "con 2 × CHIPS de Fryer",
       );
       expect(itemOf(el, "none").querySelector("[data-crossref]")!.textContent).toContain(
         "para AGUA, sin preparación",
@@ -333,7 +333,7 @@ describe("A773 pass board widget: dishes", () => {
 
   it("draws identical portions as one row with their count", async () => {
     const el = await inProgress([portion("p1"), portion("f1", { name: "Fish" }), portion("p2")]);
-    expect(names(el)).toEqual(["2× Burger", "1× Fish"]);
+    expect(names(el)).toEqual(["2 × Burger", "1 × Fish"]);
     expect(el.shadowRoot!.querySelectorAll("[data-item]")).toHaveLength(2);
   });
 
@@ -351,7 +351,7 @@ describe("A773 pass board widget: dishes", () => {
       portion("p1"),
       portion("p2", { queuedAt: minutesAgo(20), band: "fresh" }),
     ]);
-    expect(names(el)).toEqual(["1× Burger", "1× Burger"]);
+    expect(names(el)).toEqual(["1 × Burger", "1 × Burger"]);
     expect(el.shadowRoot!.querySelectorAll("[data-forgotten]")).toHaveLength(1);
     expect(itemOf(el, "p2").querySelector("[data-forgotten]")).not.toBeNull();
   });
@@ -366,7 +366,7 @@ describe("A773 pass board widget: dishes", () => {
     ["its station closed", {}, { stationClosed: true }],
   ])("draws a portion with %s apart from an otherwise identical one", async (_, first, second) => {
     const el = await inProgress([portion("p1", first), portion("p2", { ...first, ...second })]);
-    expect(names(el)).toEqual(["1× Burger", "1× Burger"]);
+    expect(names(el)).toEqual(["1 × Burger", "1 × Burger"]);
   });
 
   it("draws the same dish in another course apart", async () => {
@@ -377,7 +377,7 @@ describe("A773 pass board widget: dishes", () => {
       }),
       portion("main", { name: "Chips" }),
     ]);
-    expect(names(el)).toEqual(["1× Chips", "1× Chips"]);
+    expect(names(el)).toEqual(["1 × Chips", "1 × Chips"]);
   });
 
   it("draws the same dish from two bills on one group card apart", async () => {
@@ -413,7 +413,7 @@ describe("A773 pass board widget: dishes", () => {
         ],
       }),
     );
-    expect(names(el)).toEqual(["1× Chips", "1× Chips"]);
+    expect(names(el)).toEqual(["1 × Chips", "1 × Chips"]);
   });
 
   it("draws each dish's left edge in its kitchen state's colour, held and dimmed dishes included", async () => {
@@ -706,7 +706,7 @@ describe("A773 pass board widget: dishes", () => {
           modifiers: [{ name: "BUTTER" }],
         }),
       ]);
-      expect(names(el)).toEqual(["1× Pan"]);
+      expect(names(el)).toEqual(["1 × Pan"]);
       expect(itemOf(el, "bread").querySelector(".item-modifiers")!.textContent).toContain(
         "+ BUTTER",
       );
@@ -749,7 +749,7 @@ describe("A773 pass board widget: dishes", () => {
         soldInEach: false,
       }),
     ]);
-    expect(names(el)).toEqual(["2× Croqueta", "0.5 kg Pulpo", "200 g Almendras"]);
+    expect(names(el)).toEqual(["2 × Croqueta", "0.5 kg Pulpo", "200 g Almendras"]);
   });
 
   it("draws no allergy marker and no kitchen note on a card without them", async () => {
