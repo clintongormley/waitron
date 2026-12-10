@@ -610,8 +610,14 @@ export async function discountSpecLine(
   );
 }
 
-/** Cancels the bill's sent line once the kitchen has started it, keeping its charge. */
-export async function cancelSpecLineKeepingCharge(spec: SpecVenue, billId: string, id: string) {
+/** Cancels the bill's sent line, or `quantity` of it, once the kitchen has started it, keeping its
+ * charge. */
+export async function cancelSpecLineKeepingCharge(
+  spec: SpecVenue,
+  billId: string,
+  id: string,
+  quantity?: string,
+) {
   const { venue } = spec;
   await inTx(venue, async (tx) => {
     const [ticket] = await tx
@@ -620,7 +626,7 @@ export async function cancelSpecLineKeepingCharge(spec: SpecVenue, billId: strin
       .where(eq(ticketItems.workingOrderLineId, id));
     await advanceTicketItem(tx, ticket!.id, "preparing");
     const [row] = (await specRows(spec, billId)).filter((line) => line.id === id);
-    const { target, lineId, body } = await observedCancelItem(tx, billId, row!.lineNo);
+    const { target, lineId, body } = await observedCancelItem(tx, billId, row!.lineNo, quantity);
     await cancelItem(
       tx,
       venue.cfg,

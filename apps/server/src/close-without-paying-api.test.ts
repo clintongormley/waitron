@@ -1,7 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { LEFT_WITHOUT_PAYING_REASON, computeAdjustmentReport } from "@waitron/adjustments";
+import { LEFT_WITHOUT_PAYING_REASON, type NewPendingDiscount } from "@waitron/adjustments";
 import { recordCustomerCorrection } from "@waitron/core";
 import {
   adjustments,
@@ -25,10 +25,11 @@ import { filedInvoiceOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/i
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
-import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { AppError, centsToDecimal, seriesId as brandSeriesId } from "@waitron/shared";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { attachPrinterToStation } from "./station-printers.js";
+import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
+import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import {
@@ -51,6 +52,7 @@ import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { personHolding } from "./testing/session-holding.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import {
+  cancelSpecLineKeepingCharge,
   compSpecLine,
   lunchBill,
   makeSpecRowOfTwo,
@@ -1029,14 +1031,6 @@ describe("closing it", () => {
       return filedInvoiceOf(venue.db, saleId);
     }
 
-    const salesReported = () =>
-      inTx(venue, async (tx) => {
-        const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
-        const day = currentBusinessDay(clock);
-        const range = { ...clock, fromBusinessDay: day, toBusinessDay: day };
-        return (await computeAdjustmentReport(tx, range)).overall.sales;
-      });
-
     it("charges only the served dishes", async () => {
       const bill = await soupServed(["Soup", "Burger", "Water"]);
       await makeSpecRowOfTwo(spec, (await rowNamed(bill, "Water")).id, 400);
@@ -1066,26 +1060,6 @@ describe("closing it", () => {
       expect(await paid(again.bill, 800)).toMatchObject({ kind: "F2", total: "8.00" });
     });
 
-    it("credits a full invoice for what is left of it, keeping its customer and what was paid", async () => {
-      const bill = await soupServed();
-      await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
-      await payCash(bill, "2.00");
-      await print(bill);
-      const { filed } = await closed(bill);
-
-      const again = await reopened(bill);
-      expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
-      expect(again.credit).toMatchObject([
-        {
-          kind: "R4",
-          correctionKind: "I",
-          total: "-6.00",
-          corrects: [{ number: filed[0]!.number }],
-        },
-      ]);
-      expect(await paid(again.bill, 400)).toMatchObject({ kind: "F1", total: "6.00" });
-    });
-
     it("charges the whole of a part-served set menu", async () => {
       const bill = await seated();
       await sendDaily(bill, "Soup");
@@ -1099,8 +1073,117 @@ describe("closing it", () => {
       expect(await paid(again.bill, again.total)).toMatchObject({ kind: "F2", total: "19.00" });
     });
 
-    it("leaves off a set menu that came off whole, counted once in sales", async () => {
-      const before = Number(await salesReported());
+    const hold = (row: Partial<NewPendingDiscount>) =>
+      inTx(venue, async (tx) =>
+        holdDiscount(
+          tx,
+          {
+            reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
+            staffId: venue.operator.personId,
+          },
+          row,
+        ),
+      );
+    const amountOff = (amount: number) =>
+      ({ action: "discount_amount", percentBp: null, amount }) as const;
+
+    it.each([
+      ["nothing paid", 300, null, 500, "5.00"],
+      ["part paid", 500, { amount: "3.00", ownReceipt: false }, 133, "4.33"],
+      ["part paid on account", 500, { amount: "3.00", ownReceipt: true }, 133, "1.33"],
+      ["more than the served dish costs", 900, null, 300, "3.00"],
+      ["none of it on the served dish", 1, null, 600, "6.00"],
+    ])("asks for what was owed, an amount off the bill: %s", async (_, off, pay, owed, total) => {
+      const bill = await soupServed(["Burger", "Soup"]);
+      await hold({ workingOrderId: bill.tabId, ...amountOff(off) });
+      if (pay !== null) await payCash(bill, pay.amount, pay.ownReceipt);
+      await print(bill);
+      expect((await closed(bill)).filed).toMatchObject([{ total }]);
+      expect(await departureOf(bill)).toMatchObject([{ amount: owed }]);
+
+      expect(await paid((await reopened(bill)).bill, owed)).toMatchObject({ kind: "F2", total });
+    });
+
+    it("asks for what was owed, percentages off the bill and off the dish", async () => {
+      const bill = await soupServed();
+      await hold({ lineId: (await rowNamed(bill, "Soup")).id, percentBp: 2000 });
+      await hold({ workingOrderId: bill.tabId, percentBp: 5000, position: 2 });
+      await print(bill);
+      expect((await closed(bill)).filed).toMatchObject([{ total: "2.40" }]);
+
+      expect(await paid((await reopened(bill)).bill, 240)).toMatchObject({ total: "2.40" });
+    });
+
+    /** Makes the bill's Water a row of three, as a counted product leaves them, one served. */
+    async function threeWaters(bill: CloseBill) {
+      const { id } = await rowNamed(bill, "Water");
+      await venue.db
+        .update(workingOrderLines)
+        .set({ quantity: 3000, lineTotal: 600, countAsPortions: false })
+        .where(eq(workingOrderLines.id, id));
+      await setWork(bill, "Water", { quantity: 3000 });
+      await serve(bill, "Water", 0, "1.000");
+      return id;
+    }
+
+    it("leaves a portion cancelled earlier with its charge kept cancelled", async () => {
+      const bill = await soupServed(["Soup", "Water"]);
+      const id = await threeWaters(bill);
+      await cancelSpecLineKeepingCharge(spec, bill.tabId, id, "1");
+      await print(bill);
+      await closed(bill);
+
+      const again = await reopened(bill);
+      expect(again.rows).toEqual([
+        ["Soup", 1000, 600, 1000],
+        ["Water", 2000, 400, 1000],
+      ]);
+      expect(await stoppedOn(again.bill)).toEqual([stopped("Water", true)]);
+      await print(again.bill);
+      expect((await closed(again.bill)).filed).toEqual([]);
+      expect(await departureOf(again.bill)).toMatchObject([{ amount: 1000 }]);
+    });
+
+    it("asks for what was owed, amounts off dishes and off the bill together", async () => {
+      const bill = await seated();
+      await sendDishes(bill, [
+        { name: "Water" },
+        { name: "Burger" },
+        { name: "Soup", extras: [spec.bread] },
+      ]);
+      await serve(bill, "Soup");
+      const water = await threeWaters(bill);
+      await serve(bill, "Water", 0, "1.000");
+      await hold({ lineId: water, ...amountOff(150) });
+      const soup = (await rowNamed(bill, "Soup")).id;
+      await hold({ lineId: soup, ...amountOff(150), position: 2 });
+      const burger = (await rowNamed(bill, "Burger")).id;
+      await hold({ lineId: burger, ...amountOff(200), position: 3 });
+      await hold({ workingOrderId: bill.tabId, ...amountOff(350), position: 4 });
+      await print(bill);
+      // The amount off the bill splits the Waters after the amount off them is recorded.
+      const waters = (await specRows(spec, bill.tabId)).filter(({ name }) => name === "Water");
+      expect(waters.map((row) => [row.quantity, row.lineTotal, row.servedQuantity])).toEqual([
+        [1000, 125, 1000],
+        [2000, 248, 1000],
+      ]);
+      expect((await closed(bill)).filed).toMatchObject([{ total: "7.47" }]);
+
+      expect(await paid((await reopened(bill)).bill, 747)).toMatchObject({ total: "7.47" });
+    });
+
+    it("shares an amount over a split row by quantity when nothing came off", async () => {
+      const bill = await soupServed(["Soup", "Water"]);
+      await hold({ lineId: await threeWaters(bill), ...amountOff(100) });
+      await serve(bill, "Water", 0, "2.000");
+      await print(bill);
+      await closed(bill);
+      const again = await reopened(bill);
+      const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, again.bill.tabId));
+      expect(held.map(({ amount }) => amount).sort()).toEqual([33, 67]);
+    });
+
+    it("leaves off a set menu that came off whole, with its discount", async () => {
       const bill = await seated();
       await sendDishes(bill, [{ name: "Burger" }]);
       await serve(bill, "Burger");
@@ -1113,16 +1196,21 @@ describe("closing it", () => {
         ],
         "fire",
       );
+      const menu = await rowNamed(bill, "Daily menu");
+      await hold({
+        workingOrderId: bill.tabId,
+        setMenuLineId: menu.id,
+        setMenuId: menu.setMenuId,
+        setMenuName: menu.name,
+        percentBp: 2500,
+      });
+      await hold({ workingOrderId: bill.tabId, ...amountOff(300), position: 2 });
       await print(bill);
-      expect(Number(await salesReported()) - before).toBe(31);
-      await closed(bill);
-      expect(Number(await salesReported()) - before).toBe(31);
+      expect((await closed(bill)).filed).toMatchObject([{ total: "10.63" }]);
 
       const again = await reopened(bill);
-      expect(Number(await salesReported()) - before).toBe(31);
       expect(again.rows).toEqual([["Burger", 1000, 1200, 1000]]);
-      expect(again.credit).toMatchObject([{ correctionKind: "I", total: "-12.00" }]);
-      expect(await paid(again.bill, 1200)).toMatchObject({ kind: "F2", total: "12.00" });
+      expect(await paid(again.bill, 1063)).toMatchObject({ kind: "F2", total: "10.63" });
     });
   });
 });

@@ -189,12 +189,12 @@ const LINE_UNCHANGED = sql`(${adjustments.reasonId} = ${LEFT_WITHOUT_PAYING_REAS
       where unchanged.id = ${adjustments.lineId}
         and unchanged.quantity = ${adjustments.lineQuantity}))`;
 
-/** The dishes whose charge Close without paying took off the printed bill `billId`, and how much of
- * each. */
+/** The dishes whose charge Close without paying took off the printed bill `billId`: how much of each,
+ * by line id. */
 export async function dishesOffPrintedBill(
   tx: Transaction,
   billId: string,
-): Promise<{ lineId: string; quantity: number }[]> {
+): Promise<Map<string, number>> {
   const rows = await tx
     .select({ lineId: adjustments.lineId, quantity: adjustments.quantity })
     .from(adjustments)
@@ -205,7 +205,7 @@ export async function dishesOffPrintedBill(
         LINE_UNCHANGED,
       ),
     );
-  return rows.map(({ lineId, quantity }) => ({ lineId: lineId!, quantity: quantity! }));
+  return new Map(rows.map(({ lineId, quantity }) => [lineId!, quantity!]));
 }
 
 function emptyTally(): AdjustmentTally {

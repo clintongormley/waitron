@@ -129,8 +129,8 @@ export async function reopenToSplitIn(
   options: ReopenOptions = {},
 ): Promise<ReopenedBill> {
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, options);
-  const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
   const closedOff = await dishesOffPrintedBill(tx, id);
+  const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id, closedOff);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
   const correctiveId = await creditWholeInvoice(
     tx,
@@ -321,7 +321,7 @@ async function takeOffCopies(
   opened: { billId: string; lineCopies: Map<string, string> },
   unserved: readonly UnservedBillDish[],
   started: ReadonlyMap<string, readonly string[]>,
-  closedOff: readonly { lineId: string; quantity: number }[],
+  closedOff: ReadonlyMap<string, number>,
   operatorId: string,
 ): Promise<void> {
   const takeOff = async (lineId: string, quantity: number | null) => {
@@ -376,15 +376,7 @@ async function takeOffCopies(
     );
   }
   for (const { lineId, quantity } of stopped) await takeOff(lineId, stringToThousandths(quantity));
-  if (closedOff.length === 0) return;
-  // The close's own, which would count what is left of a part-served line as cancelled.
-  await tx.delete(lineServiceCancellations).where(
-    inArray(
-      lineServiceCancellations.lineId,
-      closedOff.map(({ lineId }) => opened.lineCopies.get(lineId)!),
-    ),
-  );
-  for (const { lineId, quantity } of closedOff) await takeOff(lineId, quantity);
+  for (const [lineId, quantity] of closedOff) await takeOff(lineId, quantity);
 }
 
 /**
@@ -422,6 +414,7 @@ async function openSplitBill(
   fromBillId: string,
   partyId: string,
   invoiceId: SaleId,
+  closedOff: ReadonlyMap<string, number>,
 ): Promise<{ billId: string; billNumber: number; lineCopies: Map<string, string> }> {
   const [from] = await tx
     .select({
@@ -454,7 +447,7 @@ async function openSplitBill(
         : { invoiceType: "F1", ...recipient, invoiceDelivery: from!.invoiceDelivery }),
     })
     .where(eq(workingOrders.id, billId));
-  const lineCopies = await copyBillDishes(tx, fromBillId, billId);
+  const lineCopies = await copyBillDishes(tx, fromBillId, billId, closedOff);
   return { billId, billNumber: billNumber!, lineCopies };
 }
 
@@ -462,12 +455,15 @@ async function openSplitBill(
  * Copies every line of `fromBillId` onto `toBillId`, which holds none, at its list price, with
  * whether its set menus were proven cheapest, holds the printed bill's comps and discounts on the
  * copies again ({@link giveDiscountsAgain}), and answers each line's copy by the original's id.
- * Kitchen state, print links and sale links stay with the originals.
+ * Kitchen state, print links and sale links stay with the originals. The dishes
+ * Close without paying took off (`closedOff`, the quantity of each by line id) are copied too, for
+ * the caller to take off, but not their service cancellations.
  */
 export async function copyBillDishes(
   tx: Transaction,
   fromBillId: string,
   toBillId: string,
+  closedOff: ReadonlyMap<string, number> = new Map(),
 ): Promise<Map<string, string>> {
   const rows = await tx
     .select()
@@ -514,7 +510,7 @@ export async function copyBillDishes(
   );
   await carryBillSetMenuCopies(tx, fromBillId, toBillId);
   await carryOrderedPeriods(tx, fromBillId, toBillId);
-  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf);
+  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf, closedOff);
   const [from] = await tx
     .select({ setMenusExact: workingOrders.setMenusExact })
     .from(workingOrders)
@@ -531,10 +527,13 @@ export async function copyBillDishes(
   await insertInChunks(
     tx,
     lineServiceCancellations,
-    cancellations.map(({ cancellation }) => ({
-      ...cancellation,
-      lineId: copyOf.get(cancellation.lineId)!,
-    })),
+    cancellations.flatMap(({ cancellation }) => {
+      // The close's are in the same row as the line's earlier ones.
+      const quantity = cancellation.quantity - (closedOff.get(cancellation.lineId) ?? 0);
+      return quantity === 0
+        ? []
+        : [{ ...cancellation, quantity, lineId: copyOf.get(cancellation.lineId)! }];
+    }),
   );
   await copyAllergyWorkingTicks(
     tx,
