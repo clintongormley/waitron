@@ -266,6 +266,30 @@ describe("course editor links", () => {
     await expect.poll(notice).toBe("This browser could not connect to Waitron.");
   });
 
+  it.each(["reorder", "timing"] as const)(
+    "dismisses an earlier saved-link notice when staff change the course %s",
+    async (action) => {
+      history.replaceState(null, "", "/courses/names/missing");
+      const { el, api } = await mount();
+      const root = list(el).shadowRoot!;
+      const notice = () => root.querySelector('wt-banner[variant="floating-dismissible"]');
+      await expect.poll(notice).not.toBeNull();
+      if (action === "reorder") {
+        root
+          .querySelector('[data-test="drag-c1"]')!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        await expect.poll(() => vi.mocked(api.moveCourse).mock.calls).toEqual([["c1", 1]]);
+      } else {
+        await page.getByRole("combobox", { name: /when ordered at a table.*mains/i }).click();
+        await page.getByRole("option", { name: "Fire now, any time" }).click();
+        await expect
+          .poll(() => vi.mocked(api.updateCourse).mock.calls)
+          .toEqual([["c2", { heldUntilFired: false, fireAnyTime: true }]]);
+      }
+      await expect.poll(notice).toBeNull();
+    },
+  );
+
   it.each(["ca-ES", "ca-ES-valencia"])(
     "closes Names in %s when edit permission goes away",
     async (locale) => {

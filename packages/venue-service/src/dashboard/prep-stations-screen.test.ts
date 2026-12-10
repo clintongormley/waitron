@@ -2121,11 +2121,14 @@ describe("a link naming a station", () => {
     liveData.invalidate([{ type: "kitchen_stations", id: "bar" }]);
     await expect.poll(() => stationEditor(el)).toBeNull();
     expect(location.pathname).toBe("/prep-stations/view/stations");
-    expect(
+    const notice = () =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
         '[slot="row-refusal"] wt-banner',
-      )?.message,
-    ).toBe("This station is no longer available.");
+      );
+    expect(notice()?.message).toBe("This station is no longer available.");
+    await page.elementLocator(q(el, '[data-test="new-station"]')!).click();
+    await expect.poll(() => q(el, 'wt-input[name="stationName"]')).not.toBeNull();
+    expect(notice()).toBeNull();
   });
 
   it("opens that station's editor once the stations have loaded", async () => {

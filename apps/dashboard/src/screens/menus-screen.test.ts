@@ -3889,6 +3889,22 @@ it("clears a missing-section notice when navigation opens a different section ed
   expect(notice()).toBeNull();
 });
 
+it.each(["search", "Select"])(
+  "clears a missing-section notice when staff use %s",
+  async (action) => {
+    const el = await mount(api(), `${LUNCH_PATH}/edit-section/gone`);
+    await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+    const notice = () => q(el, '[slot="row-refusal"] wt-banner');
+    expect(notice()).not.toBeNull();
+    if (action === "search") {
+      type(q(el, 'wt-input[name="structure-search"]')!, "Drinks");
+    } else {
+      await userEvent.click(q(el, '[data-test="select"]')!);
+    }
+    await expect.poll(notice).toBeNull();
+  },
+);
+
 it("opens a copied section editor once the Structure retry loads it", async () => {
   const fixture = api();
   const client = api({

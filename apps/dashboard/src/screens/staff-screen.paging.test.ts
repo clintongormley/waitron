@@ -158,33 +158,38 @@ it.each([
   },
 );
 
-it("keeps the unavailable person notice when the first paging query arrives", async () => {
-  const original = location.href;
-  const originalState = history.state;
-  onTestFinished(() => history.replaceState(originalState, "", original));
-  history.replaceState(null, "", "/staff/person/Missing");
-  const roles = deferred<typeof accessRoleChoices>();
-  const listStaffPage = vi.fn().mockResolvedValue(result());
-  const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
-    api: {
-      listAccessRoles: () => roles.promise,
-      listStaffPage,
-      listStaff: vi.fn().mockResolvedValue([]),
-    } as unknown as DashboardApi,
-  });
-  await expect.poll(() => location.pathname).toBe("/staff");
-  const banner = () =>
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      '[slot="row-refusal"] wt-banner',
-    );
-  expect(banner()?.message).toBe("This person is no longer available.");
-  roles.resolve(accessRoleChoices);
-  await expect.poll(() => listStaffPage).toHaveBeenCalledOnce();
-  await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
-  expect(banner()?.message).toBe("This person is no longer available.");
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect.poll(banner).toBeNull();
-});
+it.each(["Close", "search", "paging"])(
+  "keeps the unavailable person notice until %s",
+  async (action) => {
+    const original = location.href;
+    const originalState = history.state;
+    onTestFinished(() => history.replaceState(originalState, "", original));
+    history.replaceState(null, "", "/staff/person/Missing");
+    const roles = deferred<typeof accessRoleChoices>();
+    const listStaffPage = vi.fn().mockResolvedValue(result());
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      api: {
+        listAccessRoles: () => roles.promise,
+        listStaffPage,
+        listStaff: vi.fn().mockResolvedValue([]),
+      } as unknown as DashboardApi,
+    });
+    await expect.poll(() => location.pathname).toBe("/staff");
+    const banner = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[slot="row-refusal"] wt-banner',
+      );
+    expect(banner()?.message).toBe("This person is no longer available.");
+    roles.resolve(accessRoleChoices);
+    await expect.poll(() => listStaffPage).toHaveBeenCalledOnce();
+    await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
+    expect(banner()?.message).toBe("This person is no longer available.");
+    if (action === "Close") await page.getByRole("button", { name: "Close", exact: true }).click();
+    else if (action === "search") search(el, "Ada");
+    else await page.getByRole("button", { name: "Next page" }).click();
+    await expect.poll(banner).toBeNull();
+  },
+);
 
 it("retries a failed address lookup without losing its person or page", async () => {
   const original = location.href;

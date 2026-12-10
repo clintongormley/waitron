@@ -308,7 +308,6 @@ export class CourseList extends LitElement {
   }
 
   #showError(code: string | null, fromRead = false): void {
-    if (code !== null && !fromRead) this.addressRefusal = null;
     this.errorKey = code;
     this.#readErrorShown = fromRead;
   }
@@ -369,6 +368,7 @@ export class CourseList extends LitElement {
   }
 
   #saveMove(id: string, to: number): void {
+    this.addressRefusal = null;
     this.#showError(null);
     this.#movesOut += 1;
     this.#writes.move(
@@ -502,6 +502,7 @@ export class CourseList extends LitElement {
 
   #saveTiming(course: Course, value: string): void {
     if (this.readOnly || timingValue(course) === value || this.timingPending.has(course.id)) return;
+    this.addressRefusal = null;
     this.timingPending = new Map(this.timingPending).set(course.id, value);
     this.#showError(null);
     this.#writes.run(SCOPE, async () => {
