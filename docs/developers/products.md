@@ -321,8 +321,8 @@ that string from the department's `operation_description` column through
 `apps/server/src/sale-operation-description.ts`, or, when the department has no usable
 description, the installed fiscal module's default (`venueFields.defaults.operationDescription`,
 Veri\*Factu's “Venta en establecimiento”); with neither, the sale is refused with
-`department.operation_description_required`. A corrective filed from a correction
-(`fileCorrectionIn`), a whole-bill credit (`creditWholeInvoice`), and the credit and full invoice
+`department.operation_description_required`. A corrective for part of an invoice
+(`filePartialCorrective`), a whole-bill credit (`creditWholeInvoice`), and the credit and full invoice
 that make a receipt a full invoice (`apps/server/src/full-invoice-reissue-api.ts`), and the credit
 and new full invoice of a full invoice reissued by Change customer (`apps/server/src/customer-reissue.ts`), instead repeat
 the description filed for the invoice they stand against: a receipt's full invoice once it has
@@ -352,7 +352,7 @@ Where each one surfaces:
 | The floor's informational chip for a held dish that cannot be added anew ("Unavailable: Steak") | the staff names, resolved server-side | `readPartySignals`, `apps/server/src/table-signals.ts` |
 | Till screens showing an options ANSWER | the reader each one names at the call site, kitchen or staff; the settled ticket instead shows the server's receipt preview | `optionAnswers`, `apps/till/src/widgets/option-snapshot.ts` |
 | Top-sellers report | the product's frozen staff name, with each variant's own frozen staff name on a row nested under it | `packages/reporting/src/top-sellers.ts` |
-| An adjustment record's `line_name` | the line's frozen staff names through `staffPresentationName`: the product and any relative variant joined in parentheses | `recordAdjustment`, `packages/adjustments/src/record.ts`, given it by `applyAdjustment`, `apps/server/src/adjustments-apply.ts` |
+| An adjustment record's `line_name` | the line's frozen staff names through `staffPresentationName`: the product and any relative variant joined in parentheses | `recordAdjustment`, `packages/adjustments/src/record.ts` |
 
 Two of those rows are worth reading twice.
 

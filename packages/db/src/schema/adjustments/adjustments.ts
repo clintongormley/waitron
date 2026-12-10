@@ -54,7 +54,8 @@ export const adjustments = table(
     lineListUnitPrice: money("line_list_unit_price"),
     creditedTo: id("credited_to"),
     // No foreign key: the configuration import deletes every reason; `reason_name` and
-    // `policy_snapshot` keep the history, and this id only groups rows.
+    // `policy_snapshot` keep the history. This id groups rows, and `LEFT_WITHOUT_PAYING_REASON`'s
+    // marks the dishes Close without paying took off.
     reasonId: id("reason_id"),
     reasonName: label("reason_name"),
     policySnapshot: json<AdjustmentPolicySnapshot>("policy_snapshot"),

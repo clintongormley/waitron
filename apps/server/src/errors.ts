@@ -937,8 +937,8 @@ declare module "@waitron/shared" {
      * or placed. */
     "copied_bill.not_marked": { workingOrderId: string };
     /** A bill copied from the old box is refused a new payment, Pay for items, Print bill, Left
-     * unpaid, Close as paid later, Reopen bill, cancelling, and dishes moved onto or off it, until
-     * it is answered; a card payment already under way still completes. */
+     * unpaid, Close without paying, Close as paid later, Reopen bill, cancelling, and dishes moved
+     * onto or off it, until it is answered; a card payment already under way still completes. */
     "copied_bill.unanswered": { workingOrderId: string };
     /**
      * The bill would come to less than its payments on account with their own receipts.
@@ -984,9 +984,6 @@ declare module "@waitron/shared" {
     "bill.last_bill": { workingOrderId: string };
     /** An order named a bill that is not the party's: a bill of another party, or of none. */
     "bill.other_party": { workingOrderId: string };
-    /**
-     * Reopen bill and Move dishes to another table require a bill in a table party.
-     */
     "bill.pay_before_send": Record<string, never>;
     "bill.pay_or_remove_before_move": Record<string, never>;
     "bill.not_at_table": { workingOrderId: string };
@@ -1000,7 +997,7 @@ declare module "@waitron/shared" {
     /** Reopen bill refuses a bill its party left without paying, once that party has closed, when
      * the request names no table or counter to reopen it at. */
     "bill.left_unpaid": { workingOrderId: string };
-    /** Reopen bill found no ticket on the bill to credit. */
+    /** Reopen bill or Close without paying found no ticket on the bill. */
     "bill.not_issued": { workingOrderId: string };
     /**
      * Reopen bill found dishes neither served in full nor taken off service, printed with Print

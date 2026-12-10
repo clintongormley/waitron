@@ -214,6 +214,8 @@ Open:
 
 Asesor Q28 was decided by the owner
 without the asesor (2026-10-01): the full simplified invoice is issued when a bill is left unpaid.
+(2026-12-10, A1986: for a printed bill the box can now take the unserved dishes off the receipt; see
+the note of that date in [fiscal.md](fiscal.md).)
 Open:
 
 - **A dish never sent, on hold, or waiting for the pass and not fully served blocks the

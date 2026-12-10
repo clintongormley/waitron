@@ -1333,9 +1333,11 @@ was served**, which cancels the receipt rather than correcting it, still refuses
 _2026-12-10 (A1986, pull request 1a-i): the box can close a table's printed bill whose guests left
 without paying (`/api/bills/:id/close-without-paying`; no till screen uses it yet). The owner, 9
 December: "If a dish is served then it should be billed". One corrective takes the charged dishes
-nobody was served off the receipt, and the rest is recorded unpaid. A set menu with any dish served
-stays at its whole price, and a receipt that spreads its amounts across VAT rates is refused when
-charged dishes must come off it (both the lane watcher's choices, lane C `questions.md`, 9 December
+nobody was served off the receipt, and what the served dishes still owe is recorded unpaid; served
+dishes worth 0.00 with nothing paid settle the invoice instead. When the payments cover the served
+dishes, the close is refused. A set menu with any dish served stays at its whole price, and the close
+is refused when charged dishes must come off a receipt that spreads its amounts across VAT rates, or
+one whose payment on account leaves no room for the correction (both the lane watcher's choices, lane C `questions.md`, 9 December
 23:07 and 10 December 01:32). **Reopen bill** afterwards leaves off the dishes whose charge came off,
 started or not, with their part of any amount given off._
 
