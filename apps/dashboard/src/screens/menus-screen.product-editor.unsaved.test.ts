@@ -217,7 +217,14 @@ it.each([
         ? `${productAddress}/edit-variant/half`
         : productAddress;
   const menu = await openMenu({ getProductEditor: read }, "light", target, mode !== "denied");
-  await expect.element(page.getByText(codeMessage(code), { exact: true })).toBeVisible();
+  const banner = () =>
+    menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>('[slot="row-refusal"] wt-banner');
+  const message =
+    mode === "missing" || mode === "inactive"
+      ? "This product is no longer available."
+      : codeMessage(code);
+  await expect.poll(() => banner()?.message).toBe(message);
+  await expect.element(page.getByText(message, { exact: true })).toBeVisible();
   await expect.poll(() => location.pathname).toBe(address);
   expect(menu.editor()?.open).toBeFalsy();
   expect(read).toHaveBeenCalledTimes(mode === "missing" || mode === "denied" ? 0 : 1);

@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -40,6 +41,7 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
 export class VenueDepartmentsShell extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     css`
       :host {
         display: block;
@@ -70,6 +72,9 @@ export class VenueDepartmentsShell extends LitElement {
   @state() private loadError = "";
   @state() private actionError = "";
   @state() private missing?: "department" | "zone";
+  readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
+    this.missing = undefined;
+  });
   readonly #publishSaved = (answer: VenueServiceModel): void => {
     this.model = { ...this.model, ...answer };
     this.dispatchEvent(
@@ -465,6 +470,7 @@ export class VenueDepartmentsShell extends LitElement {
       this.#editorOrigin = { kind: "zone", id: zone.id, row: !!event.detail.opener };
   }
   async #openDescription(event: CustomEvent<{ departmentId: string }>) {
+    this.#listRefusals.clear();
     event.stopPropagation();
     const generation = this.#generation;
     const id = event.detail.departmentId;
@@ -563,7 +569,17 @@ export class VenueDepartmentsShell extends LitElement {
         @edit-zone=${this.#openZone}
         @edit-description=${this.#openDescription}
       >
-        ${this.missing ? html`<p slot="item-notice" role="status">${t(this.missing === "department" ? "venue.department_not_found" : "venue.zone_not_found")}</p>` : nothing}
+        ${this.#listRefusals.render(
+          this.missing
+            ? t(
+                this.missing === "department"
+                  ? "venue.department_link_unavailable"
+                  : "venue.zone_not_found",
+              )
+            : null,
+          t("venue.close_notice"),
+          "row-refusal",
+        )}
       </departments-list>
       ${
         department

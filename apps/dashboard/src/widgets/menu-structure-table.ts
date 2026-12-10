@@ -1720,6 +1720,7 @@ export class MenuStructureTable extends LitElement {
           this.#send("wt-selection-change", { selected: event.detail.selected });
         }}
         @wt-expand-change=${this.#expandChange}
+        ><slot name="row-refusal" slot="row-refusal"></slot
         ><slot name="toolbar-start" slot="toolbar-start"></slot
         ><slot name="toolbar-search" slot="toolbar-search"></slot>${
           empty

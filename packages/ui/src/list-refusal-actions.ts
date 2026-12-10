@@ -24,6 +24,7 @@ export class ListRefusalActions implements ReactiveController {
     private readonly host: ReactiveControllerHost & HTMLElement,
     private readonly list: string,
     readonly clear: () => void,
+    private readonly ignoreAction?: (event: Event) => boolean,
   ) {
     host.addController(this);
   }
@@ -37,6 +38,7 @@ export class ListRefusalActions implements ReactiveController {
   }
 
   readonly #onAction = (event: Event): void => {
+    if (this.ignoreAction?.(event)) return;
     if (
       event.type === "wt-row-actions-toggle" &&
       !(event as CustomEvent<{ open: boolean }>).detail.open

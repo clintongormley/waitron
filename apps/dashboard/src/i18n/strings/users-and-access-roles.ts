@@ -119,6 +119,7 @@ export const catalanUsersAndAccessRoles = {
   "permission.node.manage": "Gestiona els servidors",
   "permission.node.manage.help":
     "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
+  "staff.address_unavailable": "Aquesta persona ja no està disponible.",
   "staff.title": "Usuaris",
   "staff.add_user": "Afegeix un usuari",
   "staff.field_display_name": "Nom visible",
@@ -219,6 +220,7 @@ export const catalanUsersAndAccessRoles = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianUsersAndAccessRoles = {
+  "staff.address_unavailable": "Esta persona ja no està disponible.",
   "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",
   "access_roles.name_required": "Introduïx un nom per al rol.",

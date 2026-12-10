@@ -161,6 +161,7 @@ export class StationTable extends LitElement {
               )
       }
       emptyMessage=${t("prep.stations_empty")}
+      ><slot name="row-refusal" slot="row-refusal"></slot
     ></wt-data-table>`;
   }
 }

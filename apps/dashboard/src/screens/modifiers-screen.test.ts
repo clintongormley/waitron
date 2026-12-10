@@ -415,8 +415,11 @@ describe("a path naming one list", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/options"));
     expect(optionForm(el).open).toBe(false);
     expect(push).not.toHaveBeenCalled();
-    const notice = page.getByText("This list is not available in this library.", { exact: true });
-    expect(notice.query()?.checkVisibility()).toBe(true);
+    const banner = table(el, "option-lists").querySelector('[slot="row-refusal"] wt-banner') as
+      HTMLElementTagNameMap["wt-banner"] | null;
+    expect(banner?.message).toBe("This options list is no longer available.");
+    const notice = page.getByText("This options list is no longer available.", { exact: true });
+    await expect.element(notice).toBeVisible();
     await page.getByRole("button", { name: "Add options list", exact: true }).click();
     expect(notice.query()).toBeNull();
   });

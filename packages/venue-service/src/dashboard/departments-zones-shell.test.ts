@@ -453,9 +453,10 @@ it("an editor losing its department returns to the list with the refusal", async
   editor.dispatchEvent(new CustomEvent("gone", { detail: { departmentId: "d1" } }));
   await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
-  expect(shell.shadowRoot!.querySelector("[role=status]")?.textContent?.trim()).toBe(
-    "This department no longer exists.",
+  const notice = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    '[slot="row-refusal"] wt-banner[variant="floating-dismissible"][role="alert"]',
   );
+  expect(notice?.message).toBe("This department is no longer available.");
 });
 it("navigationScopes is [] for another offered tab of the open department and undefined for another department, a zone or receipt", async () => {
   const at = (path: string) => new URL(path, location.origin);

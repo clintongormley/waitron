@@ -21,7 +21,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
-import "@waitron/ui/src/components/wt-notice.js";
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import "../widgets/option-list-form.js";
 import "../widgets/extra-list-form.js";
 import type {
@@ -71,6 +71,7 @@ type Target = { kind: Kind; id: string; name: string; active: boolean };
 @customElement("dashboard-modifiers-screen")
 export class ModifiersScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -139,6 +140,13 @@ export class ModifiersScreen extends LitElement {
     );
   }
   @state() private unavailableList = false;
+  readonly #listRefusals = new ListRefusalActions(
+    this,
+    'wt-data-table[data-test="extra-lists"], wt-data-table[data-test="option-lists"]',
+    () => {
+      this.unavailableList = false;
+    },
+  );
   @state() private extraLists: ExtraListRow[] = [];
   @state() private optionLists: OptionListRow[] = [];
   @state() private products: Product[] = [];
@@ -759,7 +767,12 @@ export class ModifiersScreen extends LitElement {
       .rowClick=${(list: ModifierList) => this.#openList(list.id)}
       .rowClickLabel=${(list: ModifierList) => `${t("action.edit")}: ${list.name}`}
       .emptyMessage=${t(`${kind}.empty`)}
-    ></wt-data-table>`;
+      >${this.#listRefusals.render(
+        this.unavailableList ? t(`${kind}.address_unavailable`) : null,
+        t("action.close"),
+        "row-refusal",
+      )}</wt-data-table
+    >`;
   }
   override render() {
     const editing = this.editing;
@@ -781,7 +794,6 @@ export class ModifiersScreen extends LitElement {
       <p class="description">
         ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
       </p>
-      ${this.unavailableList ? html`<wt-notice duration="0">${t("modifiers.list_unavailable")}</wt-notice>` : nothing}
       ${
         this.loadError
           ? html`<p class="error" role="alert" data-test="load-error">${t(`${kind}.load_error`)}</p>

@@ -64,6 +64,7 @@ import { foldName } from "@waitron/menu/src/name-uniqueness.js";
 import { menuSectionColourUsers } from "../widgets/menu-colour-choices.js";
 import { memberName } from "../widgets/member-names.js";
 import "../widgets/menu-structure-table.js";
+import { MenuStructureRefusal } from "../widgets/menu-structure-refusal.js";
 import { sectionIdsWithin, type StructureAddAction } from "../widgets/menu-structure-table.js";
 import "../widgets/section-add-products.js";
 import "../widgets/device-home-preview.js";
@@ -257,6 +258,7 @@ function placesOf(structure: MenuStructure | null, listId: string): MenuStructur
 export class MenusScreen extends LitElement {
   @property({ attribute: false }) reportLateSave?: (name: string) => void;
   static override styles = [
+    MenuStructureRefusal.styles,
     baseStyles,
     menuOnlineStyles,
     pageTitleStyles,
@@ -581,6 +583,7 @@ export class MenusScreen extends LitElement {
   @state() private homeLoadError = false;
   @state() private addingShortcut = false;
 
+  readonly #structureRefusal = new MenuStructureRefusal(this);
   readonly #productEditor = new MenuStructureProductEditor(this, {
     api: () => this.api,
     address: () => this.#structureAddress,
@@ -590,8 +593,12 @@ export class MenusScreen extends LitElement {
     categories: () => this.categories,
     settings: () => this.menuSettings,
     languages: () => this.contentLanguages,
+    showAddressError: (code) => this.#structureRefusal.productUnavailable(code),
     showError: (message) => {
-      if (message === null) this.memberError = null;
+      if (message === null) {
+        this.memberError = null;
+        this.#structureRefusal.clear();
+      }
       this.structureWriteError = message;
     },
     reportRefusal: (name, error) => this.#reportRefused(name, error),
@@ -922,7 +929,9 @@ export class MenusScreen extends LitElement {
       table === this.#structurePriceTable()
     ) {
       this.#filterClashes = false;
-      table.chooseFilter("price", ["clashes"], { remember: false });
+      this.#structureRefusal.withTemporaryFilter(() =>
+        table.chooseFilter("price", ["clashes"], { remember: false }),
+      );
     }
   }
 
@@ -1232,12 +1241,11 @@ export class MenusScreen extends LitElement {
         : (draft.structure?.nodes ?? null),
       this.canEditProducts,
     );
-    const editor = this.#structureAddress.restore(draft, (key) => {
-      this.memberError = t(
-        key === "edit-section" ? "menus.section_unavailable" : "menus.include_unavailable",
-      );
-    });
+    const editor = this.#structureAddress.restore(draft, (key) =>
+      this.#structureRefusal.folderMissing(key),
+    );
     if (editor === undefined) return;
+    if (editor) this.#structureRefusal.clear();
     this.editingSection =
       editor?.key === "edit-section"
         ? (this.sections.find((section) => section.id === editor.id) ?? null)
@@ -1263,6 +1271,7 @@ export class MenusScreen extends LitElement {
   #select(menuId: string | null): void {
     if (menuId === this.menuId) return;
     this.#productEditor.close(false);
+    this.#structureRefusal.clear();
     this.#menuFormGeneration++;
     this.menuForm = null;
     this.#menuReads.release();
@@ -1557,6 +1566,7 @@ export class MenusScreen extends LitElement {
   }
 
   #edit(path: string[]): void {
+    this.#structureRefusal.clear();
     this.path = path;
     this.memberError = null;
     this.structureWriteError = null;
@@ -2380,6 +2390,7 @@ export class MenusScreen extends LitElement {
         @wt-include-edit=${(event: CustomEvent<{ path: string[]; memberId: string }>) => {
           event.stopPropagation();
           const { path, memberId } = event.detail;
+          this.#structureRefusal.clear();
           const placement = draft.includePlacement(memberId);
           if (!placement) return;
           const clicked = [...path, memberId];
@@ -2424,6 +2435,7 @@ export class MenusScreen extends LitElement {
         ) => {
           event.stopPropagation();
           this.#returnFocusTo(event.detail.path, false, event.detail.swatch === true);
+          this.#structureRefusal.clear();
           const id = event.detail.sectionId;
           if (draft.hasSavedSection(id))
             void this.#structureAddress
@@ -2444,6 +2456,7 @@ export class MenusScreen extends LitElement {
           ?disabled=${busy}
           @click=${() => {
             if (this.busy || this.#structureSave.saving) return;
+            this.#structureRefusal.clear();
             this.structureSelected = [];
             this.structureSelecting = !this.structureSelecting;
           }}
@@ -2460,10 +2473,11 @@ export class MenusScreen extends LitElement {
           .value=${this.structureSearch}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
+            this.#structureRefusal.clear();
             this.structureSearch = event.detail.value;
           }}
         ></wt-input>
-        ${this.#renderSelectionBar()}
+        ${this.#renderSelectionBar()} ${this.#structureRefusal.render()}
       </dashboard-menu-structure-table>`;
   }
 

@@ -3,6 +3,7 @@ import { applyTokens, NavigationGuard, navigationGuardFor } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { VenueServiceApi, VenueServiceView } from "./client.js";
 import "./venue-departments-shell.js";
+import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 const initialUrl = location.href;
 const hosts: HTMLElement[] = [];
@@ -152,8 +153,14 @@ it.each(["en", "es"] as const)(
     setLocale(locale);
     const shell = await mount("/venue-operations/department/gone");
     expect(shell.shadowRoot!.querySelector("department-page")).toBeNull();
-    expect(shell.shadowRoot!.querySelector("[role=status]")!.textContent!.trim()).toBe(
-      locale === "en" ? "This department no longer exists." : "Este departamento ya no existe.",
+    expect(
+      shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[slot="row-refusal"] wt-banner',
+      )?.message,
+    ).toBe(
+      locale === "en"
+        ? "This department is no longer available."
+        : VENUE_SERVICE_STRINGS.es["venue.department_link_unavailable"],
     );
     expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
     expect(location.pathname).toBe("/venue-operations");
@@ -177,7 +184,11 @@ it("a zone outside this department keeps the list visible without opening an unr
   expect(shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
   expect(location.pathname).toBe("/venue-operations");
-  expect(shell.shadowRoot!.textContent).toContain("This zone is no longer in this department.");
+  expect(
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    )?.message,
+  ).toBe("This zone is no longer in this department.");
 });
 
 it.each(["Back", "Close"] as const)("returns to the row link after %s", async (action) => {
@@ -225,7 +236,11 @@ it("Close from a zone reached through a department tab returns to the list entry
 it("a zone address without a zone returns to the list quietly", async () => {
   const shell = await mount("/venue-operations/department/d1/view/zones");
   await expect.poll(() => location.pathname).toBe("/venue-operations");
-  expect(shell.shadowRoot!.querySelector("[role=status]")).toBeNull();
+  expect(
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    ),
+  ).toBeNull();
 });
 
 it("Close and a live removal of the same editor return to the list once", async () => {
@@ -243,8 +258,10 @@ it("Close and a live removal of the same editor return to the list once", async 
   next.departments[0]!.active = false;
   shell.model = next;
   await expect.poll(() => location.pathname).toBe("/venue-operations");
-  expect(shell.shadowRoot!.querySelector("[role=status]")!.textContent).toContain(
-    "This department no longer exists.",
-  );
+  expect(
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    )?.message,
+  ).toContain("This department is no longer available.");
   expect(back).toHaveBeenCalledTimes(1);
 });

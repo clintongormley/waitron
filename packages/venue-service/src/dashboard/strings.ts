@@ -378,6 +378,7 @@ const en = {
   "prep.disabled_no_replacement": "Disabled: no replacement, the till asks",
   "prep.fallback_loop": "This replacement would create a loop. Choose another station.",
   "prep.time_zone_unreadable": "The venue's time zone or day cutover cannot be read.",
+  "prep.station_link_unavailable": "This station is no longer available.",
   "prep.station_not_found": "This station could not be found.",
   "prep.no_preparation": "No preparation",
   "prep.disabled": "Disabled",
@@ -623,6 +624,8 @@ const en = {
   "venue.tab_transfers": "Tab transfers",
   "venue.transfers_load_error": "Tab transfers could not be loaded.",
   "venue.enable_department_settings": "This department has been deleted.",
+  "venue.close_notice": "Close",
+  "venue.department_link_unavailable": "This department is no longer available.",
   "venue.department_not_found": "This department no longer exists.",
   "venue.zone_not_found": "This zone is no longer in this department.",
   "venue.open": "Open",
@@ -1493,6 +1496,7 @@ const es: Record<keyof typeof en, string> = {
   "prep.disabled_no_replacement": "Deshabilitada: sin sustituta, el TPV pregunta",
   "prep.fallback_loop": "Esta sustituta crearía un bucle. Elige otra estación.",
   "prep.time_zone_unreadable": "No se puede leer la zona horaria o el corte del día del local.",
+  "prep.station_link_unavailable": "Esta estación ya no está disponible.",
   "prep.station_not_found": "No se encontró esta estación.",
   "prep.no_preparation": "Sin preparación",
   "prep.disabled": "Deshabilitadas",
@@ -1744,6 +1748,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.tab_transfers": "Traslados de cuentas",
   "venue.transfers_load_error": "No se pudieron cargar los traslados de cuentas.",
   "venue.enable_department_settings": "Este departamento se ha eliminado.",
+  "venue.close_notice": "Cerrar",
+  "venue.department_link_unavailable": "Este departamento ya no está disponible.",
   "venue.department_not_found": "Este departamento ya no existe.",
   "venue.zone_not_found": "Esta zona ya no está en este departamento.",
   "venue.open": "Abrir",
@@ -2254,6 +2260,10 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "prep.station_link_unavailable": "Aquesta estació ja no està disponible.",
+  "venue.close_notice": "Tanca",
+  "venue.department_link_unavailable": "Aquest departament ja no està disponible.",
+  "venue.zone_not_found": "Aquesta zona ja no és en aquest departament.",
   "venue.estimated_margin": "Marge estimat",
   "venue.estimated_margin_hint":
     "El que queda del preu sense IVA després de descomptar els ingredients i la preparació, inclòs el temps del personal. Serveix per valorar el que dones de franc.",
@@ -2266,6 +2276,13 @@ const ca = {
   "prep.save": "Desa",
 } satisfies Partial<Record<keyof typeof en, string>>;
 
-export const VENUE_SERVICE_STRINGS = { en, es, "ca-ES": ca };
+const valencian = {
+  "prep.station_link_unavailable": "Esta estació ja no està disponible.",
+  "venue.close_notice": "Tanca",
+  "venue.department_link_unavailable": "Este departament ja no està disponible.",
+  "venue.zone_not_found": "Esta zona ja no està en este departament.",
+} satisfies Partial<Record<keyof typeof en, string>>;
+
+export const VENUE_SERVICE_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencian };
 registerCatalogue(VENUE_SERVICE_STRINGS);
 export const t = makeT<keyof typeof en>();

@@ -1060,9 +1060,15 @@ it("keeps a copied address through a failed read and reports a language that is 
   expect(location.pathname).toBe(path);
   q(el, "[data-test=retry]")!.click();
   await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
-  expect(q(el, "wt-notice")?.textContent?.trim()).toBe(
-    "Las traducciones de este idioma no están disponibles.",
-  );
+  const banner = () =>
+    el.shadowRoot!.querySelector('[slot="row-refusal"] wt-banner') as
+      HTMLElementTagNameMap["wt-banner"] | null;
+  expect(banner()?.message).toBe("Este idioma ya no está disponible.");
+  await page
+    .elementLocator(banner()!)
+    .getByRole("button", { name: t("action.close") })
+    .click();
+  await expect.poll(banner).toBeNull();
   expect(translations(el).open).toBe(false);
 });
 

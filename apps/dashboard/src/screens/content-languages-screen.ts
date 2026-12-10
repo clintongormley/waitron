@@ -23,7 +23,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-notice.js";
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import type { TranslationLanguageRules } from "../api/translations-api.js";
 import type {
   ContentSuggestionRead,
@@ -56,6 +56,7 @@ const languageHref = (code: string, allNames: boolean) =>
 export class ContentLanguagesScreen extends LitElement {
   static override styles = [
     FirstListRead.styles,
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -179,6 +180,13 @@ export class ContentLanguagesScreen extends LitElement {
   );
   @state() private translating = false;
   @state() private languageLinkUnavailable = false;
+  readonly #listRefusals = new ListRefusalActions(
+    this,
+    'wt-data-table[data-test="languages"]',
+    () => {
+      this.languageLinkUnavailable = false;
+    },
+  );
   @state() private translationLanguage = "";
   @state() private opener: HTMLElement | null = null;
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
@@ -299,6 +307,7 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #openAddress(code: string, allNames: boolean, opener: HTMLElement): void {
+    this.#listRefusals.clear();
     this.opener = opener;
     void this.#languageEntry.writeStep(
       code,
@@ -410,7 +419,12 @@ export class ContentLanguagesScreen extends LitElement {
         .rowClick=${(code: string, opener: HTMLElement) => this.#openAddress(code, true, opener)}
         .rowClickLabel=${(code: string) => `${t("content_languages.edit_all")}: ${contentName(code)}`}
         .rowCellParts=${() => "language-cell"}
-      ></wt-data-table>
+        >${this.#listRefusals.render(
+          this.languageLinkUnavailable ? t("content_languages.link_unavailable") : null,
+          t("action.close"),
+          "row-refusal",
+        )}</wt-data-table
+      >
       ${
         this.gapsFailed
           ? html`
@@ -582,11 +596,6 @@ export class ContentLanguagesScreen extends LitElement {
           }
         </p>
       </dashboard-content-suggestions-bar>
-      ${
-        this.languageLinkUnavailable
-          ? html`<wt-notice duration="0">${t("content_languages.link_unavailable")}</wt-notice>`
-          : nothing
-      }
       ${
         this.loadFailed
           ? html`<p role="alert">${t("content_languages.load_error")}</p>

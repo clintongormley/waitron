@@ -23,12 +23,13 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
+import { ANY_TIME, timingOptions, timingPatch, timingValue } from "./course-timing.js";
 import { courseDeleteCopy } from "./course-delete-copy.js";
 import { courseSettingsStyles } from "./course-settings.styles.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
-import type { Course, CourseTimingPatch } from "../api/kitchen-api.js";
+import type { Course } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
@@ -70,45 +71,6 @@ interface Deleting {
 function namesTheName(error: unknown): boolean {
   const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
   return codeOf(error) === "course.name_taken" || field === "name";
-}
-
-const FIRE_NOW = "fire-now";
-const ANY_TIME = "any-time";
-const OFF = "off";
-const WARNING_MINUTES = [0, 5, 10, 15, 20, 30];
-
-function timingValue(course: Course): string {
-  if (course.heldUntilFired) return String(course.warnMinutes ?? OFF);
-  return course.fireAnyTime ? ANY_TIME : FIRE_NOW;
-}
-
-function timingPatch(value: string): CourseTimingPatch {
-  if (value === FIRE_NOW || value === ANY_TIME)
-    return { heldUntilFired: false, fireAnyTime: value === ANY_TIME };
-  return {
-    heldUntilFired: true,
-    fireAnyTime: false,
-    warnMinutes: value === OFF ? null : Number(value),
-  };
-}
-
-function timingOptions(savedMinutes: number | null) {
-  const minutes =
-    savedMinutes !== null && !WARNING_MINUTES.includes(savedMinutes)
-      ? [...WARNING_MINUTES, savedMinutes].sort((a, b) => a - b)
-      : WARNING_MINUTES;
-  const group = t("courses.hold_group");
-  return [
-    { value: ANY_TIME, label: t("courses.fire_any_time") },
-    { value: FIRE_NOW, label: t("courses.fire_now") },
-    ...minutes.map((n) => ({
-      value: String(n),
-      label:
-        n === 0 ? t("courses.warn_at_once") : t("courses.warn_after").replace("{n}", String(n)),
-      group,
-    })),
-    { value: OFF, label: t("courses.no_warning"), group },
-  ];
 }
 
 @customElement("dashboard-course-list")
@@ -202,7 +164,9 @@ export class CourseList extends LitElement {
   #deletingWaiters: (() => void)[] = [];
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
+  @state() private addressRefusal: CourseAddressError | null = null;
   readonly #listRefusals = new ListRefusalActions(this, ".table-wrap", () => {
+    this.addressRefusal = null;
     if (this.#listRefusal) this.#showError(null);
   });
 
@@ -299,6 +263,7 @@ export class CourseList extends LitElement {
     }
     if (!target) return;
     if (allowed) {
+      this.addressRefusal = null;
       if (target.window === "course" && this.edit?.id !== allowed.id)
         void this.#open(allowed.id, allowed.name);
       if (target.window === "names" && !this.editingNames) this.editingNames = allowed;
@@ -306,9 +271,8 @@ export class CourseList extends LitElement {
       const code: CourseAddressError = this.readOnly
         ? "courses.address_forbidden"
         : "course.not_found";
-      this.dispatchEvent(
-        new CustomEvent("course-address-unavailable", { detail: { target, code } }),
-      );
+      this.addressRefusal = code;
+      this.dispatchEvent(new CustomEvent("course-address-unavailable", { detail: { target } }));
     }
   }
 
@@ -404,6 +368,7 @@ export class CourseList extends LitElement {
   }
 
   #saveMove(id: string, to: number): void {
+    this.addressRefusal = null;
     this.#showError(null);
     this.#movesOut += 1;
     this.#writes.move(
@@ -434,6 +399,7 @@ export class CourseList extends LitElement {
 
   /** Reads `edit` when clicked: leaving a blank new row to press this has already dropped it. */
   async #add(): Promise<void> {
+    this.#listRefusals.clear();
     const target = this.address?.target;
     if (target?.window === "course") await this.address?.clear(target);
     if (this.edit?.id === NEW) return this.#focus('wt-input[name="course-name"]');
@@ -536,6 +502,7 @@ export class CourseList extends LitElement {
 
   #saveTiming(course: Course, value: string): void {
     if (this.readOnly || timingValue(course) === value || this.timingPending.has(course.id)) return;
+    this.addressRefusal = null;
     this.timingPending = new Map(this.timingPending).set(course.id, value);
     this.#showError(null);
     this.#writes.run(SCOPE, async () => {
@@ -939,7 +906,16 @@ export class CourseList extends LitElement {
     const adding = this.edit?.id === NEW ? this.edit : null;
     const names = this.editingNames;
     return html`${this.readOnly ? nothing : this.#reorder.liveRegion()}
-    ${this.#listRefusals.render(this.#listRefusal ? codeMessage(this.#listRefusal) : "", t("action.close"))}
+    ${this.#listRefusals.render(
+      this.addressRefusal
+        ? t(
+            this.addressRefusal === "course.not_found"
+              ? "courses.address_unavailable"
+              : this.addressRefusal,
+          )
+        : this.#listRefusal && codeMessage(this.#listRefusal),
+      t("action.close"),
+    )}
     ${
       this.courses.length === 0 && adding === null
         ? html`<p class="empty" data-test="empty">${t("kitchen.no_courses")}</p>`

@@ -6,16 +6,14 @@ import {
   UrlStateController,
 } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import type { DashboardApi } from "../api/client.js";
 import { t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import "../widgets/course-list.js";
 import type { CourseList } from "../widgets/course-list.js";
 import { dashboardPath } from "../navigation.js";
-import { CoursesAddress, type CourseAddressError, type CourseTarget } from "./courses-address.js";
+import { CoursesAddress, type CourseTarget } from "./courses-address.js";
 
 @customElement("dashboard-courses-screen")
 export class CoursesScreen extends LitElement {
@@ -79,9 +77,7 @@ export class CoursesScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) readOnly = false;
   @query("dashboard-course-list") private list!: CourseList;
-  @state() private addressError: CourseAddressError | null = null;
   readonly #addressChanged = () => {
-    if (this.address.target) this.addressError = null;
     this.requestUpdate();
     this.list?.requestUpdate();
   };
@@ -89,8 +85,7 @@ export class CoursesScreen extends LitElement {
   readonly #url = new UrlStateController(this, this.#addressChanged, dashboardPath);
   @property({ attribute: false }) address = new CoursesAddress(this.#url, this.#addressChanged);
 
-  async #unavailable({ detail }: CustomEvent<{ target: CourseTarget; code: CourseAddressError }>) {
-    this.addressError = detail.code;
+  async #unavailable({ detail }: CustomEvent<{ target: CourseTarget }>) {
     await this.list.updateComplete;
     await this.address.clear(detail.target);
   }
@@ -118,17 +113,6 @@ export class CoursesScreen extends LitElement {
         }
         <p class="description">${t("courses.description")}</p>
       </div>
-      ${
-        this.addressError
-          ? html`<wt-notice duration="0"
-              >${
-                this.addressError === "course.not_found"
-                  ? codeMessage(this.addressError)
-                  : t(this.addressError)
-              }</wt-notice
-            >`
-          : nothing
-      }
       <div class="card">
         <dashboard-course-list
           .api=${this.api}

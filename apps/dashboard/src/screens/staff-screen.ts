@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -41,6 +42,7 @@ export class StaffScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     firstReadNoticeStyles,
+    ListRefusalActions.styles,
     css`
       :host {
         display: block;
@@ -118,6 +120,15 @@ export class StaffScreen extends LitElement {
   @state() private editOpener: HTMLElement | null = null;
   @state() private editOpen = false;
   @state() private addressFailure: { code: string; retryId?: string } | null = null;
+  readonly #listRefusals = new ListRefusalActions(
+    this,
+    "dashboard-staff-list",
+    () => {
+      if (this.addressFailure?.retryId === undefined) this.addressFailure = null;
+    },
+    // The table reports queries on setup and when columns arrive, even without user input.
+    (event) => event.type === "wt-query-change",
+  );
   #addressId: string | null = null;
   #addressRead?: object;
   #opening?: { person: PersonSummary; opener: HTMLElement | null };
@@ -581,6 +592,7 @@ export class StaffScreen extends LitElement {
       variant="primary"
       data-test="add"
       @click=${(event: Event) => {
+        this.#listRefusals.clear();
         this.#addOpener = event.currentTarget as HTMLElement;
         this.#openForm();
       }}
@@ -648,6 +660,7 @@ export class StaffScreen extends LitElement {
         }}
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
+          this.#listRefusals.clear();
           if (this.#pages.query !== this.#shownQuery) void this.#pages.reload();
           else this.#pages.move(event.detail.page);
         }}
@@ -672,25 +685,32 @@ export class StaffScreen extends LitElement {
           placeholder=${t("staff.search")}
           clear-label=${t("search.clear")}
           .value=${this.search}
-          @wt-change=${(event: CustomEvent<{ value: string }>) =>
-            (this.search = event.detail.value)}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            this.#listRefusals.clear();
+            this.search = event.detail.value;
+          }}
         ></wt-input>
         ${
-          addressFailure && (!sameReadFailure || (retryAddress && firstPageError === null))
+          addressFailure && retryAddress && (!sameReadFailure || firstPageError === null)
             ? html`<div slot="toolbar-bottom">
-                ${
-                  retryAddress
-                    ? firstReadNotice(
-                        { failed: codeMessage(addressFailure.code) },
-                        readStateCopy(currentLocale()),
-                        retryAddress,
-                        true,
-                      )
-                    : html`<p class="error" role="alert">${codeMessage(addressFailure.code)}</p>`
-                }
+                ${firstReadNotice(
+                  { failed: codeMessage(addressFailure.code) },
+                  readStateCopy(currentLocale()),
+                  retryAddress,
+                  true,
+                )}
               </div>`
             : nothing
         }
+        ${this.#listRefusals.render(
+          addressFailure && !retryAddress && !sameReadFailure
+            ? addressFailure.code === "person.not_found"
+              ? t("staff.address_unavailable")
+              : codeMessage(addressFailure.code)
+            : null,
+          t("action.close"),
+          "row-refusal",
+        )}
       </dashboard-staff-list>
       ${
         this.errorKey &&
