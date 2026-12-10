@@ -555,10 +555,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Negative amounts
 
-- **Rule:** the true minus sign, never a hyphen: `−€4.50` / `−4,50 €`, produced by `formatMoney`.
-  `formatMoney` still writes a hyphen (`-€71.50`) until lane E's A1913 changes it. Printed paper
-  keeps its plain hyphen (see Money).
-- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-negative-sign.md`).
+- **Rule:** on screens and in email, the true minus sign, never a hyphen: `−€4.50` / `−4,50 €`,
+  produced by `formatMoney`. Printed paper keeps its plain hyphen (see Money).
+- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-negative-sign.md`);
+  built in #5617, 8 Dec 2026, "Land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1800-e-a1913-land-minus.md`).
 
 ### Percentages and VAT rates
 
