@@ -162,6 +162,8 @@ After:
   stopped it.", "Press Try again to ask with a new number.", **Try again** (same name, new number;
   if the window has shut meanwhile, it goes to `d2`) and **Start over**. It must not say which
   happened: the server folds them together on purpose.
+  _2026-12-10, A1851: the **Try again** button follows the reason directly under the
+  [5 December refusal rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)._
 - **F22:** `device.join_full`, `device.join_rate_limited` and `device.join_stale` stop falling
   through to "Something went wrong" and read, without saying which: "The box can't take this
   request right now. Wait a few minutes, then try again."

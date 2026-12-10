@@ -870,6 +870,37 @@ describe("devMode auto-accept", () => {
   });
 });
 
+describe("POST /api/device/join/withdraw", () => {
+  it.each([null, "waitron_device=broken"])(
+    "requires a parsed device cookie (%s)",
+    async (cookie) => {
+      const venue = await setupVenue(suite.db);
+      const app = mountApp(venue.cfg);
+      const res = await send(app, "POST", "/api/device/join/withdraw", {
+        cookie,
+        body: { joinId: randomUUID() },
+      });
+      expect(res.status).toBe(401);
+    },
+  );
+
+  it("leaves a fresh ask waiting when an older screen sends its id with the new cookie", async () => {
+    const venue = await setupVenue(suite.db);
+    const mode = createPairingMode();
+    mode.open();
+    const app = mountApp(venue.cfg, undefined, mode);
+    const first = await send(app, "POST", "/api/device/join", { body: { name: "First" } });
+    const { joinId } = await first.json();
+    const second = await send(app, "POST", "/api/device/join", { body: { name: "Second" } });
+    const cookie = deviceCookieFrom(second);
+    const res = await send(app, "POST", "/api/device/join/withdraw", { cookie, body: { joinId } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ended" });
+    const pending = await send(app, "GET", "/api/device/join/status", { cookie });
+    expect(await pending.json()).toEqual({ status: "pending" });
+  });
+});
+
 describe("GET /api/device/join/status", () => {
   it("is pending, then approved once accepted, on the SAME cookie", async () => {
     const venue = await setupVenue(suite.db);
@@ -941,8 +972,6 @@ describe("GET /api/device/join/status", () => {
     expect(denied.status).toBe(200);
     expect(await denied.json()).toEqual({ status: "not_approved" });
 
-    // A well-formed cookie naming no request and no device folds into the SAME answer — denied,
-    // lapsed and never-existed are one recovery.
     const stranger = await send(app, "GET", "/api/device/join/status", {
       cookie: `${DEVICE_COOKIE}=${randomUUID()}.not-the-token`,
     });
@@ -4503,6 +4532,7 @@ describe("while a save refused for a full disk stands", () => {
   /** Written out here, never imported, so a route opened by mistake in `device-api.ts` fails the sweep. */
   const EXPECTED_OPEN = new Set([
     "POST /api/device/join",
+    "POST /api/device/join/withdraw",
     "PUT /api/device/zones",
     "PUT /api/device/equipment",
     "POST /api/device/active-profile",

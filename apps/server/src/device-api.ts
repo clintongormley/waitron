@@ -67,6 +67,7 @@ import {
   createJoinRequest,
   provenDisabledDevice,
   readJoinStatus,
+  withdrawDeviceJoin,
 } from "./join-requests.js";
 import type { PairingMode } from "./pairing-mode.js";
 import { createEnrolRateLimiter, type EnrolRateLimiter } from "./enrol-rate-limit.js";
@@ -171,6 +172,7 @@ function deviceClockOf(value: string | undefined): number | undefined {
 /** The device's own housekeeping: none is a sale, an order, a kitchen send or a clock-in. */
 const DEVICE_OPEN_WHILE_DISK_FULL: ReadonlySet<string> = new Set([
   "POST /api/device/join",
+  "POST /api/device/join/withdraw",
   "PUT /api/device/zones",
   "PUT /api/device/equipment",
   "POST /api/device/active-profile",
@@ -269,8 +271,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
   );
 
   // ── Am I in yet? (the joiner's own cookie) ─────────────────────────────────────────────────────────
-  // Pending, approved and not_approved are the only three answers, and the last folds denied, lapsed
-  // and never-existed together: the joiner's recovery is to knock again in every case.
   app.get("/api/device/join/status", (c) =>
     run(c, log, async () => {
       const parsed = parseDeviceCookie(readDeviceCookie(c));
@@ -283,6 +283,19 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         deps.pairingMode,
       );
       return c.json({ status }, 200);
+    }),
+  );
+
+  app.post("/api/device/join/withdraw", (c) =>
+    run(c, log, async () => {
+      const cookie = parseDeviceCookie(readDeviceCookie(c));
+      if (cookie === null) throw new AppError("device.unauthorized", {});
+      const body = await readJsonBody<{ joinId?: unknown }>(c);
+      const joinId = requireBodyUuid(body.joinId, "joinId");
+      if (joinId !== cookie.id) return c.json({ status: "ended" as const });
+      return c.json({
+        status: await withdrawDeviceJoin(deps.db, deps.cfg, cookie, deps.pairingMode),
+      });
     }),
   );
 

@@ -4,6 +4,7 @@ import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 import type { ReadOptions } from "../api/till-request.js";
+import { t } from "../i18n/t.js";
 
 type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
@@ -58,7 +59,27 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await flush(el);
     await knock(el);
     expect(el.shadowRoot!.querySelector("[data-number]")).not.toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
     await expectNoA11yViolations(host);
+  });
+
+  it("focuses the ended heading and Start over keeps the name", async () => {
+    const { el, host } = await mountWidget<TillEnrolScreen>(
+      "till-enrol-screen",
+      {
+        api: stubApi({ joinStatus: async () => ({ status: "not_approved" }) }),
+      },
+      theme,
+    );
+    await knock(el);
+    const root = el.shadowRoot!;
+    await expect
+      .poll(() => root.activeElement?.textContent?.trim(), { timeout: 4_000 })
+      .toBe("This request has ended");
+    await expectNoA11yViolations(host);
+    root.querySelector<HTMLElement>("[data-start-over]")!.click();
+    await flush(el);
+    expect(root.querySelector("wt-input")?.value).toBe("Front counter");
   });
 
   it("has no violations while waiting for the dashboard", async () => {
@@ -118,7 +139,9 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
     await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
+      t("form.fix_fields"),
+    );
     await expectNoA11yViolations(host);
   });
 });

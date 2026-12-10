@@ -210,8 +210,8 @@ describe("till-device-chooser", () => {
     // Both form actions share one row, with Cancel immediately before the primary action.
     const cancel = dialog.querySelector<HTMLElement>("[data-setup-cancel]")!;
     const submit = join.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!;
-    expect(cancel.assignedSlot?.getAttribute("slot")).toBe("cancel");
-    expect(submit.assignedSlot?.parentElement?.classList.contains("primary")).toBe(true);
+    expect(cancel.getBoundingClientRect().right).toBeLessThan(submit.getBoundingClientRect().left);
+    expect(cancel.getBoundingClientRect().top).toBe(submit.getBoundingClientRect().top);
     cancel.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();

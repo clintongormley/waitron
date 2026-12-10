@@ -399,6 +399,45 @@ export async function challengeFor(
   return { choices };
 }
 
+async function approvedDeviceWithToken(
+  tx: Transaction,
+  id: string,
+  token: string,
+): Promise<boolean> {
+  const [accepted] = await tx
+    .select({ tokenHash: devices.tokenHash })
+    .from(devices)
+    .where(and(eq(devices.id, id), eq(devices.active, true)));
+  return accepted !== undefined && deviceTokenMatches(token, accepted.tokenHash);
+}
+
+export function withdrawDeviceJoin(
+  db: Database,
+  cfg: TradingContext,
+  { id, token }: { id: string; token: string },
+  window: Pick<PairingMode, "dropClaim">,
+): Promise<"ended" | "approved"> {
+  return withTransaction(db, async (tx) => {
+    const [withdrawn] = await tx
+      .delete(joinRequests)
+      .where(
+        and(
+          ownedBy(cfg),
+          eq(joinRequests.id, id),
+          eq(joinRequests.kind, "device"),
+          eq(joinRequests.tokenHash, hashDeviceToken(token)),
+        ),
+      )
+      .returning({ id: joinRequests.id });
+    if (withdrawn !== undefined) {
+      // Drop the check in this write turn, before a replacement can claim the same id.
+      window.dropClaim(id);
+      return "ended";
+    }
+    return (await approvedDeviceWithToken(tx, id, token)) ? "approved" : "ended";
+  });
+}
+
 type JoinStatus = "pending" | "approved" | "not_approved";
 
 /** A pending request whose token does not verify is `not_approved`; it never falls through to an
@@ -437,8 +476,7 @@ async function pendingStatus(
  *
  * The id is carried THROUGH accept — an accepted request becomes a `devices` row with the same id and
  * the same token hash — so one selector answers both questions and the joiner's cookie is set once, at
- * join, and never re-issued. Denied, lapsed and never-existed all fold into `not_approved`: the
- * joiner's recovery is identical in every case.
+ * join, and never re-issued. `not_approved` tells the device it can ask again.
  */
 export async function readJoinStatus(
   db: Database,
@@ -453,13 +491,7 @@ export async function readJoinStatus(
     dropped = await discardLapsedRequests(tx, cfg, window);
     const pending = await pendingStatus(tx, cfg, joinId, token, true);
     if (pending !== undefined) return pending;
-    const [accepted] = await tx
-      .select({ tokenHash: devices.tokenHash })
-      .from(devices)
-      .where(and(eq(devices.id, joinId), eq(devices.active, true)));
-    return accepted !== undefined && deviceTokenMatches(token, accepted.tokenHash)
-      ? "approved"
-      : "not_approved";
+    return (await approvedDeviceWithToken(tx, joinId, token)) ? "approved" : "not_approved";
   });
   for (const id of dropped) window.dropClaim(id);
   return status;

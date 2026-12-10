@@ -1424,10 +1424,8 @@ declare module "@waitron/shared" {
      */
     "device.join_revoked": Record<string, never>;
     /**
-     * No pending join request with that id — never existed, already accepted or denied, or lapsed.
-     * The admin's recovery is the same in each case, and the joiner must knock again. Not one code
-     * for all on the device accept route: there a well-formed id naming no pending request, which
-     * this login holds no live claim on, answers `join_request.unclaimed` instead.
+     * The id names no pending join request. A device accept for a missing UUID with no live claim
+     * answers `join_request.unclaimed`.
      */
     "join_request.not_found": Record<string, never>;
     /**
