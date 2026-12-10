@@ -31,8 +31,8 @@ function latestWindow(): OrderWindow | undefined {
 }
 
 /** Back or Forward pressed while a window, sheet or action menu is open over a table's order,
- * whichever component draws it, asks the latest one to close and goes nowhere else. The till's own
- * history moves go through `go`, which no window stops. */
+ * drawn by the order screen or by the app, asks the latest one to close and goes nowhere else. The
+ * till's own history moves go through `go`, which no window stops. */
 export class OrderWindowBack {
   #ownMove = false;
   #asked?: OrderWindow;

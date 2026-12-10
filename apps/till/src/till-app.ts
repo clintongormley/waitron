@@ -6442,7 +6442,7 @@ export class TillApp extends LitElement {
       cancelApproval: (event) => {
         event.stopPropagation();
         const now = this.cancellingItem;
-        if (now?.id === open.id && now.approval === open.approval && !now.busy)
+        if (now?.id === open.id && now.approval === open.approval)
           this.cancellingItem = { ...now, approval: undefined };
       },
       showing: () => this.cancellingItem?.id === open.id,

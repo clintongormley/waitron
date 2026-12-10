@@ -1,7 +1,15 @@
 import type { PartyAllergyRead } from "@waitron/module";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, lineNoteBox, pageAt, resetPage } from "./widgets/test-helpers.js";
+import {
+  adjustmentStubs,
+  cancellationStubs,
+  cancelReason,
+  cleanupWidgets,
+  lineNoteBox,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   allergyView,
@@ -18,10 +26,11 @@ import {
   resetAllergyFixture,
   server,
   shell,
+  till,
 } from "../test/allergy-app-fixture.js";
 import { doneness } from "../test/dish-options.js";
 import { openSentDetails } from "../test/open-sent-row.js";
-import { tabBill, tabLine } from "../test/party-app-fixture.js";
+import { saleResult, tabBill, tabLine } from "../test/party-app-fixture.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import {
   openDraftLine,
@@ -392,6 +401,258 @@ describe("till-app: Back on a phone's order while a window the app draws is open
     await expect.poll(overpaid).toBeNull();
     await expectOnOrder(order);
     await backReachesTheMenu(el, order);
+  });
+});
+
+describe("till-app: Back on a phone's order while a manager's PIN is being checked", () => {
+  type Answer = { accept: () => void; refuse: (error: unknown) => void };
+  type Asked = {
+    el: TillApp;
+    order: TillTableOrderScreen;
+    /** Each request sent with a manager's PIN, and how to answer it. */
+    pins: string[];
+    answers: Answer[];
+    sheet: () => Element | null;
+    /** Asks for the PIN again from the sheet, once its window is closed. */
+    askAgain: () => Promise<void>;
+    /** Answers what the sheet asks before it closes. */
+    discard: () => Promise<void>;
+    completed: () => Promise<void>;
+  };
+  const managers = [{ personId: "m-1", displayName: "Marta" }];
+  const pinWindow = (el: TillApp) =>
+    el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+  const pinButton = (el: TillApp, selector: string) =>
+    pinWindow(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+
+  function approvals(accepted: unknown) {
+    const pins: string[] = [];
+    const answers: Answer[] = [];
+    const send = (pin: string) =>
+      new Promise((resolve, reject) => {
+        pins.push(pin);
+        answers.push({ accept: () => resolve(accepted), refuse: reject });
+      });
+    return { pins, answers, send };
+  }
+
+  /** With the unsent Steak's save answered: a save answered later changes the order under the
+   * sheet, which then refuses to send. */
+  async function savedOrderOnPhone(overrides: Record<string, unknown>) {
+    const shown = await orderOnPhone(overrides);
+    await expect.poll(() => server.saveDraft.mock.settledResults.at(-1)?.type).toBe("fulfilled");
+    await flush(shown.el);
+    return shown;
+  }
+
+  async function cancelASentDish(): Promise<Asked> {
+    const { pins, answers, send } = approvals({ revision: 4 });
+    const { el, order } = await savedOrderOnPhone({
+      ...sentWine,
+      ...cancellationStubs(),
+      ...adjustmentStubs(),
+      previewAdjustment: vi.fn().mockResolvedValue({
+        reduction: "1.00",
+        nominalValue: "1.00",
+        needsApproval: { by: "served", permission: "adjustment.approve" },
+        billTotal: { before: "8.50", after: "7.50" },
+        lines: [],
+      }),
+      listApprovers: vi.fn().mockResolvedValue(managers),
+      cancelItem: vi.fn((_party, _line, body: { approver: { pin: string } }) =>
+        send(body.approver.pin),
+      ),
+    });
+    const sent = order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+    await openSentDetails(sent, "line-1");
+    await userEvent.click(sent.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-void]")!);
+    const sheet = () => el.shadowRoot!.querySelector("till-cancel-sheet");
+    const tap = async (selector: string) => {
+      const control = () => sheet()?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
+      await expect.poll(control).not.toBeNull();
+      await userEvent.click(control()!);
+    };
+    await tap('[data-answer="cancel.started_no_charge"]');
+    const askAgain = () => tap(`[data-reason="${cancelReason.id}"]`);
+    await askAgain();
+    const completed = async () => {
+      await expect.poll(sheet).toBeNull();
+      expect(pinWindow(el)).toBeNull();
+      await expectOnOrder(order);
+    };
+    return { el, order, pins, answers, sheet, askAgain, discard: async () => {}, completed };
+  }
+
+  async function finishTheTable(): Promise<Asked> {
+    const { pins, answers, send } = approvals({ state: "closed" });
+    const paid: UnservedDish = {
+      ...unservedSteak,
+      context: {
+        billStatus: "settled",
+        stage: "not_started",
+        components: [
+          {
+            id: "kitchen-1",
+            lineId: unservedSteak.lineId,
+            state: "queued",
+            firedAt: null,
+            requestedAt: null,
+            stationId: "station-0",
+            quantity: "1.000",
+            kitchenQuantity: "1.000",
+            servedQuantity: "0.000",
+            cancelledQuantity: "0.000",
+          },
+        ],
+      },
+    };
+    const { el, order } = await savedOrderOnPhone({
+      ...adjustmentStubs(),
+      finishTable: vi.fn(
+        async (
+          _party,
+          _revision,
+          _edits,
+          command?: { cancellations?: unknown; approver?: { pin: string } },
+        ) => {
+          if (command?.approver) return send(command.approver.pin);
+          throw command?.cancellations
+            ? { code: "authorization.not_permitted" }
+            : { code: "party.unserved_dishes", dishes: [paid] };
+        },
+      ),
+      getCancellation: vi.fn().mockResolvedValue({
+        ...paid,
+        revision: 3,
+        saleId: "sale-1",
+        refundValue: { quantity: "1.000", gross: "5.00" },
+      }),
+      getRefundableTenders: vi.fn().mockResolvedValue([
+        {
+          tenderId: "cash-1",
+          method: "cash",
+          manual: false,
+          last4: null,
+          appliedRemaining: "5.00",
+          tipRemaining: "0.00",
+          pendingRefundId: null,
+        },
+      ]),
+      getTill: vi.fn().mockResolvedValue({
+        ...till("pos"),
+        capabilities: ["print-receipt", "take-cash"],
+      }),
+      listRefundAuthorizers: vi.fn().mockResolvedValue(managers),
+      getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
+    });
+    const menuSheet = await openSheet(el, order);
+    await userEvent.click(menuSheet.querySelector<HTMLElement>("[data-finish-table]")!);
+    const sheet = () => el.shadowRoot!.querySelector("till-finish-table-dialog");
+    await expect.poll(sheet).not.toBeNull();
+    const reason = () => sheet()!.shadowRoot!.querySelector('wt-combobox[name="reason"]');
+    await expect.poll(reason).not.toBeNull();
+    emit(reason()!, "wt-change", { value: cancelReason.id });
+    await flush(el);
+    const askAgain = () =>
+      userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
+    await askAgain();
+    const discard = async () => {
+      await expect.poll(() => unsavedQuestion(el).open).toBe(true);
+      emit(unsavedQuestion(el), "wt-unsaved-choice", { decision: "discard" });
+    };
+    const completed = async () => {
+      await expect.poll(() => order.isConnected).toBe(false);
+      expect(sheet()).toBeNull();
+      expect(pinWindow(el)).toBeNull();
+    };
+    return { el, order, pins, answers, sheet, askAgain, discard, completed };
+  }
+
+  async function typePin({ el, pins }: Asked, pin: string): Promise<void> {
+    const sent = pins.length;
+    await expect.poll(() => pinWindow(el)).not.toBeNull();
+    await flush(el);
+    const manager = pinButton(el, '[data-person="m-1"]');
+    if (manager) await userEvent.click(manager);
+    await flush(el);
+    const pad = pinWindow(el)!.shadowRoot!.querySelector("till-numeric-pad")!.shadowRoot!;
+    for (const digit of pin)
+      await userEvent.click(pad.querySelector<HTMLElement>(`[data-key="${digit}"]`)!);
+    await flush(el);
+    await userEvent.click(pinButton(el, ".authorize")!);
+    await expect.poll(() => pins.length).toBe(sent + 1);
+    await flush(el);
+  }
+
+  /** Presses Back and waits for the PIN window's own close, which follows its hiding. */
+  async function backClosesPinWindow({ el, order, sheet }: Asked): Promise<void> {
+    const closed = new Promise((resolve) =>
+      el.shadowRoot!.addEventListener("override-cancel", resolve, { capture: true, once: true }),
+    );
+    await pressBack(el);
+    await closed;
+    await flush(el);
+    expect(sheet()).not.toBeNull();
+    expect(pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false).toBe(false);
+    await expectOnOrder(order);
+  }
+
+  describe.each([
+    ["cancelling a sent dish", cancelASentDish],
+    ["Finish table", finishTheTable],
+  ] as const)("%s", (_name, ask) => {
+    it("says on the sheet that the PIN was refused, and a second PIN completes it", async () => {
+      const asked = await ask();
+      const { el, pins, answers, askAgain, completed } = asked;
+      await typePin(asked, "11");
+      await backClosesPinWindow(asked);
+
+      answers[0]!.refuse({ code: "pin.invalid" });
+      await expect.element(page.getByText("Wrong PIN, try again")).toBeVisible();
+      expect(pinWindow(el)).toBeNull();
+
+      await askAgain();
+      await typePin(asked, "77");
+      answers[1]!.accept();
+      await completed();
+      expect(pins).toEqual(["11", "77"]);
+    });
+
+    it("after a refusal, Back closes the PIN window asked for again, then the sheet", async () => {
+      const asked = await ask();
+      const { el, order, pins, answers, sheet, askAgain, discard } = asked;
+      await typePin(asked, "11");
+      await backClosesPinWindow(asked);
+      answers[0]!.refuse({ code: "pin.invalid" });
+      await expect.element(page.getByText("Wrong PIN, try again")).toBeVisible();
+
+      await askAgain();
+      await expect.poll(() => pinWindow(el)).not.toBeNull();
+      await backClosesPinWindow(asked);
+      expect(pinWindow(el)).toBeNull();
+
+      await pressBack(el);
+      await discard();
+      await expect.poll(sheet).toBeNull();
+      expect(pins).toEqual(["11"]);
+      await expectOnOrder(order);
+      await backReachesTheMenu(el, order);
+    });
+
+    it("completes it with one request when that PIN is accepted, a second Back changing nothing", async () => {
+      const asked = await ask();
+      const { el, order, pins, answers, sheet, completed } = asked;
+      await typePin(asked, "77");
+      await backClosesPinWindow(asked);
+
+      await pressBack(el);
+      await expectOnOrder(order);
+      expect(sheet()).not.toBeNull();
+
+      answers[0]!.accept();
+      await completed();
+      expect(pins).toEqual(["77"]);
+    });
   });
 });
 
