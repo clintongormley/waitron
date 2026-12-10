@@ -191,6 +191,7 @@ export class TillFindBillDialog extends LitElement {
   #pay(): void {
     const bill = this.selected;
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
+    this.shownReopenRefusal = null;
     if (this.#owes(bill)) {
       this.#emit("find-bill-open-pay", { workingOrderId: bill.workingOrderId });
       return;

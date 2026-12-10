@@ -190,6 +190,22 @@ describe("Find a bill's Reopen bill", () => {
     );
   });
 
+  it("drops a refused reopen's red line once Pay is pressed, so the payment's own line shows", async () => {
+    const el = await mount();
+    const line = () =>
+      root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+    el.reopen = { tables: floor, zones: [], refusal: "party.out_of_date" };
+    await el.updateComplete;
+    expect(line()).toBe(codeMessage("party.out_of_date"));
+
+    await press(el, "[data-pay]");
+    el.error = "find_bill.reader_unanswered";
+    el.cardUnanswered = true;
+    await el.updateComplete;
+
+    expect(line()).toBe(t("find_bill.reader_unanswered"));
+  });
+
   const hintUnder = async (el: TillFindBillDialog) => {
     const tiles = [...root(el).querySelectorAll<WtChoiceTile>(".actions wt-choice-tile")].filter(
       (each) => each.hint !== "",
