@@ -5,6 +5,7 @@ import {
   readVenue,
   withTransaction,
   type Database,
+  type OutgoingMailFailureCode,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -17,10 +18,15 @@ import {
   startInvoiceEmail,
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
-import { RESEND_REFUSALS } from "./invoice-delivery-status.js";
 import { composeInvoiceEmail, invoiceOutcome, type InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+
+/** Email refusals the queue does not resend by itself. */
+const RESEND_REFUSALS: ReadonlySet<OutgoingMailFailureCode> = new Set([
+  "mail.address_refused",
+  "mail.relay_allowance_exhausted",
+]);
 
 async function invoicePrintDeadline(db: Transaction, now: Date) {
   const [claims] = await db
