@@ -127,6 +127,11 @@ export const guestShareStyles = css`
   [data-guest-share-step][data-crowded] .share wt-choice-tile::part(label) {
     line-height: 1.2;
   }
+  /* On two lines, its letters' tails would touch the border. */
+  [data-guest-share-step][data-crowded] .share [data-guest-custom]::part(label) {
+    padding-block: calc(var(--wt-space-1) * 5 / 4);
+    line-height: 1.05;
+  }
   /* Upright, the share fills the body. Of any height to spare, a little stays under the last tile and
      the rest is halved above the amount and above the tips. */
   @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {

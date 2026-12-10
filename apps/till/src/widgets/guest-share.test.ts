@@ -579,6 +579,61 @@ describe("a guest's share on a phone", () => {
     });
   }
 
+  /** The space between the lowest ink of Custom amount's label and the tile's bottom border, and how
+   * many lines the label takes. A text rectangle ends at the font's descent, not at the ink's. */
+  function underCustomLabel(el: TillGuestBill) {
+    const button = inner(el, "[data-guest-custom]");
+    const label = button.querySelector('[part="label"]')!;
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(label);
+    const canvas = document.createElement("canvas").getContext("2d")!;
+    canvas.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    const lines = new Set<number>();
+    let ink = 0;
+    const words = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      const node = words.currentNode as Text;
+      for (const word of node.data.matchAll(/[^ \n]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const { top, bottom } = range.getBoundingClientRect();
+        const drawn = canvas.measureText(word[0]);
+        lines.add(Math.round(top));
+        ink = Math.max(ink, bottom - drawn.fontBoundingBoxDescent + drawn.actualBoundingBoxDescent);
+      }
+    }
+    const border = parseFloat(getComputedStyle(button).borderBlockEndWidth);
+    return {
+      clear: button.getBoundingClientRect().bottom - border - ink,
+      lines: lines.size,
+    };
+  }
+
+  it.each([
+    [360, 640],
+    [640, 360],
+  ] as const)(
+    "keeps Custom amount's words clear of its border at %i×%i, text scale 130",
+    async (width, height) => {
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const el = await mountAt([width, height], typed, { language: "es-ES" }, 130);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      for (const share of [typed, largest]) {
+        await setShare(el, share);
+        await measured();
+        await measured();
+        const { clear, lines } = underCustomLabel(el);
+        expect(lines).toBe(2);
+        expect(clear, `picked, share ${share.amount}`).toBeGreaterThanOrEqual(2);
+      }
+      await press(el, '[data-guest-tip="10"]');
+      await measured();
+      expect(inner(el, "[data-guest-custom]").getAttribute("aria-pressed")).not.toBe("true");
+      expect(underCustomLabel(el).clear, "not picked").toBeGreaterThanOrEqual(2);
+    },
+  );
+
   it("shares spare height out above the amount and above the tips at 360×640 with text at 130%", async () => {
     const face = await loadPhoneFont();
     onTestFinished(() => void document.fonts.delete(face));
