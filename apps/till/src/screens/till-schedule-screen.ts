@@ -599,13 +599,13 @@ export class TillScheduleScreen extends LitElement {
                 ${offered.map(
                   (swap) =>
                     html`<li class="swap" data-swap=${swap.id}>
-                      <div class="meta">
+                      <div>
                         ${this.#personName(swap.requestedByPersonId)}
-                        <div>${this.#swapShift(swap.fromShift)}</div>
+                        <div class="meta">${this.#swapShift(swap.fromShift)}</div>
                         ${
                           swap.toShiftId === null
                             ? nothing
-                            : html`<div>
+                            : html`<div class="meta">
                                 ${t("schedule.return_shift")}: ${this.#swapShift(swap.toShift)}
                               </div>`
                         }

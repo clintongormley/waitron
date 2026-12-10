@@ -73,6 +73,9 @@ export class ApprovalsScreen extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
+      .swap .muted {
+        font-size: var(--wt-font-size-sm);
+      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);

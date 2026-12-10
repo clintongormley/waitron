@@ -96,7 +96,9 @@ describe("approvals-screen", () => {
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
     const reject = row.querySelector("[data-test=reject-swap-sw1]")!.getBoundingClientRect();
     expect(reject.right).toBeLessThanOrEqual(390);
+    const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
     for (const part of parts) {
+      expect(parseFloat(getComputedStyle(part).fontSize)).toBeLessThan(namesSize);
       const range = document.createRange();
       range.selectNodeContents(part);
       const rects = [...range.getClientRects()];

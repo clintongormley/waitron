@@ -297,7 +297,7 @@ Si las fechas especiales tienen distintos inicios de jornada, usa la escala hora
 Antes de aprobar un cambio de turno, abre **Aprobaciones** en el panel y comprueba la fecha y el
 horario de cada turno de la solicitud. Si un turno termina al día siguiente, verás **(+1)** junto a
 la hora de fin.
-Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario**, en el terminal o
+Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario**, en la caja o
 en el panel. **Horario del turno no disponible** indica que el cuadrante de ese turno está pendiente
 de publicación o se ha sustituido.
 

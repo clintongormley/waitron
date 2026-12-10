@@ -186,6 +186,12 @@ describe("till-schedule-screen", () => {
     const offer = swapRows[0]!.textContent?.replace(/\s+/g, " ");
     expect(offer).toContain("Mon 7 Dec 22:00–02:00 (+1)");
     expect(offer).toContain("Mon 4 May 09:00–17:00");
+    const nameStyle = getComputedStyle(swapRows[0]!.firstElementChild!);
+    for (const part of swapRows[0]!.querySelectorAll(".shift-part")) {
+      const shiftStyle = getComputedStyle(part);
+      expect(parseFloat(shiftStyle.fontSize)).toBeLessThan(parseFloat(nameStyle.fontSize));
+      expect(shiftStyle.color).not.toBe(nameStyle.color);
+    }
   });
 
   it("keeps Accept available when the shift time is withheld and reloads after accepting", async () => {
