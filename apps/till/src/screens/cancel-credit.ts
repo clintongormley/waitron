@@ -11,7 +11,7 @@ import type { CounterError } from "../state/counter-error.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
-import { latestCorrectiveOf } from "../state/reopened-bill.js";
+import { creditedNotice, latestCorrectiveOf } from "../state/reopened-bill.js";
 import type { CancelCrediting, ReopenedPaymentWay } from "../state/till-app-types.js";
 import { CANCEL_MAY_HAVE_LANDED, type ReadBills } from "../till-app-helpers.js";
 import {
@@ -180,15 +180,20 @@ export class CancelCredit {
       await this.#payAfterReopen(open, sent, billId);
       return;
     }
-    this.#showCancelCredited(id, { filed: "corrective", corrective: correctiveNumber });
+    const done = { filed: "corrective", corrective: correctiveNumber } as const;
+    this.#showCancelCredited(id, done);
     if (this.host.hasLeftParty(open.partyId, sent)) return;
     const shown =
       this.host.activeTabId === open.workingOrderId && (await this.host.switchToBill(billId));
     await this.host.retakePartyFromFloor();
     if (this.host.hasLeftParty(open.partyId, sent)) return;
-    await this.host.loadPartyBills();
-    if (shown && !this.host.hasLeftParty(open.partyId, sent))
-      await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+    const { bills } = await this.host.loadPartyBills();
+    if (this.host.hasLeftParty(open.partyId, sent)) return;
+    if (bills?.some((bill) => bill.workingOrderId === billId && bill.status === "settled")) {
+      const paid = creditedNotice(bills, { to: billId, customer: open.customer ?? undefined });
+      this.#showCancelCredited(id, { ...done, paid });
+    }
+    if (shown) await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
   }
 
   async #payAfterReopen(open: CancelCrediting, sent: Sent, billId: string): Promise<void> {

@@ -2,6 +2,7 @@ import { render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
+import { fill, t } from "../i18n/t.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { CancelCredit, type CancelCreditHost } from "./cancel-credit.js";
 
@@ -77,7 +78,14 @@ function setUp(api: Partial<TillApi> = {}, partyBills: PartyBill[] = [printed]) 
   const leave = () => {
     left = true;
   };
-  return { host, credit, continuePayment, fire, leave };
+  /** The result the dialog shows, drawn as the till draws it. */
+  const result = async () => {
+    render(credit.render(), container);
+    const dialog = container.querySelector("till-cancel-credit-dialog")!;
+    await dialog.updateComplete;
+    return dialog.shadowRoot!.querySelector("[data-cancel-credit-done]")?.textContent;
+  };
+  return { host, credit, continuePayment, fire, leave, result };
 }
 
 const opened = (credit: CancelCredit, mode: "cancel" | "split") =>
@@ -158,6 +166,30 @@ describe("CancelCredit sending", () => {
     await vi.waitFor(() => expect(host.cancelCrediting?.done?.corrective).toBe("R-1"));
     expect(host.switchToBill).not.toHaveBeenCalled();
     expect(host.retakePartyFromFloor).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["still to pay", "open", null, () => t("split.done")],
+    ["already paid", "settled", null, () => fill(t("table.bill_credited"), { shown: "Bill 2" })],
+    [
+      "already paid, on a full invoice",
+      "settled",
+      "Acme SL",
+      () => fill(t("table.bill_credited_full"), { customer: "Acme SL", shown: "Bill 2" }),
+    ],
+  ] as const)("says where a reopened bill stands: %s", async (_, status, customer, words) => {
+    const splitAfterPrint = vi.fn(async () => ({ billId: "w2", correctiveNumber: "R-1" }));
+    const { host, credit, fire, result } = setUp({ splitAfterPrint } as Partial<TillApi>, [
+      { ...printed, latestCustomer: customer } as PartyBill,
+    ]);
+    const bill = { ...reopened, status, billNumber: 2, billName: null } as PartyBill;
+    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills: [printed, bill] }));
+    opened(credit, "split");
+
+    fire("cancel-credit-continue", { reason: "" });
+
+    await vi.waitFor(() => expect(host.loadBillBalance).toHaveBeenCalled());
+    expect(await result()).toBe(words());
   });
 });
 

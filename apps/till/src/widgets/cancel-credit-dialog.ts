@@ -11,6 +11,7 @@ import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, isTakePaymentRefusal, type DialogRefusal } from "../state/bill-payment.js";
+import { billNoticeText, type BillNotice } from "../state/reopened-bill.js";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { CancelFiled } from "../api/orders-api.js";
 import type { TillApi } from "../api/client.js";
@@ -29,11 +30,12 @@ export type CancelCreditMode = "cancel" | "split";
 
 /** A cancelled bill: what was filed for its receipt, and the corrective's number once a read of the
  * bills names it. `creditedElsewhere` is a split that found the bill already credited and no open
- * bill reopened from it. */
+ * bill reopened from it. `paid` names the reopened bill when its payments already cover it. */
 export interface CancelCreditDone {
   filed: CancelFiled;
   corrective: string | null;
   creditedElsewhere?: boolean;
+  paid?: BillNotice | null;
 }
 
 /** A dish `bill.served_dishes` names as served or charged. */
@@ -339,6 +341,8 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #doneText(done: CancelCreditDone): string {
+    const paid = billNoticeText(done.paid);
+    if (paid !== null) return paid;
     if (this.mode === "split" && done.creditedElsewhere)
       return t(
         this.customer === null ? "split.credited_elsewhere" : "split.credited_elsewhere_full",
