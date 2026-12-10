@@ -539,12 +539,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be
-  refactored". The Floor map, today’s layout edits and the Table Order split, move and draft
-  templates now have their own files. The Sent dish actions and Change dish window share a file of
-  their own. The dish options picker’s selection calculations and Tender Pay’s weighing, card and
-  Hold flows have their own files. Defer payment, Counter Place and Hold, invoice details and
-  receipt language each have their own file. Tables reads and the open table’s draft now have
-  separate files.
+  refactored". The Floor map, today’s layout edits and the Table Order draft templates have their
+  own files. Split a table and Move dishes each keep their selection, live re-reads and
+  confirmation code beside their panel templates. The Sent dish actions and Change dish window share a file. The dish
+  options picker’s selection calculations and Tender Pay’s weighing, card and Hold flows have their
+  own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have
+  their own file. Tables reads and the open table’s draft now have separate files.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
