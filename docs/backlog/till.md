@@ -1239,7 +1239,8 @@ their display numbers; removing or moving groups does not make their original nu
 again. `apps/server/src/order-group-numbers.test.ts` checks these operations and both group reads.
 `apps/till/src/widgets/sent-orders.test.ts` checks that a group at position 5 with display number 7
 is named Group 7 in its Fire button's accessible name. This replaces Task 4's position-derived-number observation; gaps in the
-visible numbers alone do not imply a numbering defect.
+visible numbers alone do not imply a numbering defect. The "· 1" and "· 2" that tell apart held
+groups of the same courses (A1980) are not these numbers: they follow firing order.
 
 ### Replacement order controls (A773)
 
