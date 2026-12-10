@@ -513,7 +513,10 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
       .not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => banner.matches(":focus-within"), { timeout: 2000 }).toBe(true);
-    await userEvent.keyboard("{Enter}");
+    await page
+      .elementLocator(banner)
+      .getByRole("button", { name: "Move the booking" })
+      .click({ timeout: 2000 });
     await expect.element(destination, { timeout: 2000 }).toBeVisible();
     await destination.click();
     const confirm = page

@@ -98,6 +98,10 @@ export const tillFloorScreenStyles = css`
     pointer-events: none;
   }
 
+  wt-banner[data-floor-refusal]::part(action) {
+    pointer-events: auto;
+  }
+
   .screen > wt-banner[data-floor-refusal] {
     inset-block-start: var(--wt-space-3);
     inset-inline: var(--wt-space-3);
