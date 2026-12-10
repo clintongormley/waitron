@@ -1,6 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCataloguePages = {
+  "courses.address_unavailable": "Aquest ordre de plat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per editar els ordres de plat.",
   "courses.description":
     "L’ordre en què se serveixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
@@ -44,7 +45,8 @@ export const catalanCataloguePages = {
   "modifiers.disable": "Desactiva",
   "modifiers.edit_list": "Edita la llista",
   "modifiers.edit_named": "{label}: {value}, edita",
-  "modifiers.list_unavailable": "Aquesta llista no està disponible en aquesta biblioteca.",
+  "extras.address_unavailable": "Aquesta llista d’extres ja no està disponible.",
+  "options.address_unavailable": "Aquesta llista d’opcions ja no està disponible.",
   "modifiers.name": "Nom",
   "modifiers.no_product_usage": "Cap producte no fa servir aquesta llista.",
   "modifiers.not_used": "Sense ús",
@@ -112,6 +114,7 @@ export const catalanCataloguePages = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCataloguePages = {
+  "courses.address_unavailable": "Este orde de plat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per a editar els ordres de plat.",
   "courses.description":
     "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
@@ -122,7 +125,8 @@ export const valencianCataloguePages = {
     "Productes que el client pot afegir a un plat, com ara una ració de creïlles o una dosi extra de café. Cada extra té la seua pròpia línia en el compte, amb preu i IVA. Per a oferir una tria gratuïta, com ara el punt de cocció, feu servir les",
   "modifiers.affected_products": "Productes que perden esta llista",
   "modifiers.delete_warning_intro": "Esta acció no es pot desfer.",
-  "modifiers.list_unavailable": "Esta llista no està disponible en esta biblioteca.",
+  "extras.address_unavailable": "Esta llista d’extres ja no està disponible.",
+  "options.address_unavailable": "Esta llista d’opcions ja no està disponible.",
   "modifiers.no_product_usage": "Cap producte fa servir esta llista.",
   "options.add": "Afig una llista d’opcions",
   "options.description":

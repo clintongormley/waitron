@@ -422,9 +422,13 @@ it.each(["department", "zone"] as const)(
       .poll(() => list.shadowRoot!.activeElement)
       .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
     expect(location.pathname).toBe("/venue-operations");
-    expect(shell.shadowRoot!.querySelector("[role=status]")!.textContent).toContain(
+    expect(
+      shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[slot="row-refusal"] wt-banner',
+      )?.message,
+    ).toContain(
       kind === "department"
-        ? "This department no longer exists."
+        ? "This department is no longer available."
         : "This zone is no longer in this department.",
     );
     expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);

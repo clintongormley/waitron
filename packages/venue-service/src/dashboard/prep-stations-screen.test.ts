@@ -2121,9 +2121,11 @@ describe("a link naming a station", () => {
     liveData.invalidate([{ type: "kitchen_stations", id: "bar" }]);
     await expect.poll(() => stationEditor(el)).toBeNull();
     expect(location.pathname).toBe("/prep-stations/view/stations");
-    expect(q(el, 'p[role="alert"]')?.textContent).toBe(
-      VENUE_SERVICE_STRINGS.en["prep.station_not_found"],
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[slot="row-refusal"] wt-banner',
+      )?.message,
+    ).toBe("This station is no longer available.");
   });
 
   it("opens that station's editor once the stations have loaded", async () => {
@@ -2147,9 +2149,11 @@ describe("a link naming a station", () => {
       const el = await mount(api({ load: vi.fn().mockResolvedValue(withDeletedGrill) }));
       await settleEditor(el);
       expect(stationEditor(el)).toBeNull();
-      expect(q(el, 'p[role="alert"]')?.textContent).toBe(
-        VENUE_SERVICE_STRINGS.en["prep.station_not_found"],
-      );
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          '[slot="row-refusal"] wt-banner',
+        )?.message,
+      ).toBe("This station is no longer available.");
       expect(location.pathname).toBe("/prep-stations/view/stations");
       expect(writtenPaths(replace)).toEqual(["/prep-stations/view/stations"]);
       expect(push).not.toHaveBeenCalled();

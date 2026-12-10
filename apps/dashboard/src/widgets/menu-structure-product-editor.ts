@@ -47,6 +47,7 @@ interface Effects {
   settings?(): MenuSettingsAnswer | null;
   languages(): ContentLanguages | null;
   showError(message: string | null): void;
+  showAddressError?(code: string): void;
   reportRefusal?(name: string, error: unknown): void;
   refreshProducts(
     product: ProductEditorValue,
@@ -79,7 +80,7 @@ export class MenuStructureProductEditor {
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
       readError: (error) => effects.showError(codeMessage(codeOf(error))),
-      unavailableFromAddress: (code) => effects.showError(codeMessage(code)),
+      unavailableFromAddress: (code) => this.#unavailable(code),
       draftParent: effects.draftParent,
       opened: (id, field) => {
         this.#focusTarget();
@@ -128,6 +129,11 @@ export class MenuStructureProductEditor {
     if (action === "open") return productAddress(id);
     const field = address.product?.field === "image" ? "?field=image" : "";
     return `${productAddress(parent)}/${variantEditor}/${encodePathSegment(id)}${field}`;
+  }
+
+  #unavailable(code: string): void {
+    if (this.effects.showAddressError) this.effects.showAddressError(code);
+    else this.effects.showError(codeMessage(code));
   }
 
   #background(): DashboardApi {
@@ -226,7 +232,7 @@ export class MenuStructureProductEditor {
         : known
           ? "menu_item.not_found"
           : "product.not_found";
-      this.effects.showError(codeMessage(code));
+      this.#unavailable(code);
       address?.clearMissing();
       return;
     }

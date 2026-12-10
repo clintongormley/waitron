@@ -5,7 +5,6 @@ import type { WtInput } from "@waitron/ui";
 import { textLines } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { catalanCataloguePages } from "../i18n/strings/catalogue-pages.js";
 import type { DashboardApi } from "../api/client.js";
@@ -234,13 +233,19 @@ describe("course editor links", () => {
   });
 
   it.each([
-    ["/courses/names/missing", false, () => codeMessage("course.not_found")],
-    ["/courses/course/c1", true, () => t("courses.address_forbidden")],
+    ["/courses/names/missing", false, (): string => "This course is no longer available."],
+    ["/courses/course/c1", true, (): string => t("courses.address_forbidden")],
   ] as const)("shows the list and a notice for %s", async (path, readOnly, message) => {
     history.replaceState(null, "", path);
     const { el } = await mount(readOnly);
     await expect.poll(() => location.pathname).toBe("/courses");
-    expect(q(el, "wt-notice")?.textContent?.trim()).toBe(message());
+    const banner = () =>
+      list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      );
+    await expect.poll(() => banner()?.message).toBe(message());
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.poll(banner).toBeNull();
     expect(nameField(el)).toBeNull();
   });
 
@@ -255,7 +260,9 @@ describe("course editor links", () => {
       el.readOnly = true;
       await expect.poll(() => location.pathname).toBe("/courses");
       expect(names()).toBeNull();
-      const notice = q(el, "wt-notice")?.textContent?.trim();
+      const notice = list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      )?.message;
       expect(notice).toBe(t("courses.address_forbidden"));
       expect(notice).not.toBe(en["courses.address_forbidden"]);
     },

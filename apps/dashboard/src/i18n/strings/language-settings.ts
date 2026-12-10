@@ -59,7 +59,7 @@ export const catalanLanguageSettings = {
   "content_languages.completeness": "Traduccions",
   "content_languages.edit_translations": "Edita les traduccions",
   "content_languages.edit_all": "Edita-ho tot",
-  "content_languages.link_unavailable": "Les traduccions d’aquest idioma no estan disponibles.",
+  "content_languages.link_unavailable": "Aquest idioma ja no està disponible.",
   "content_languages.names": "Noms",
   "content_languages.settings_hint": "Per oferir un altre idioma o canviar el principal, ves a",
   "content_languages.settings_link": "Ajustos del local → Idiomes",
@@ -215,7 +215,7 @@ export const valencianLanguageSettings = {
     "Els noms que veuen els clients en cada idioma que oferixes. Si un nom queda en blanc, es mostra en {main}, l’idioma principal.",
   "content_languages.remove_versions": "No es pot traure amb {languages} en ús.",
   "content_languages.add": "Afig un idioma",
-  "content_languages.link_unavailable": "Les traduccions d’este idioma no estan disponibles.",
+  "content_languages.link_unavailable": "Este idioma ja no està disponible.",
   "content_languages.settings_hint": "Per a oferir un altre idioma o canviar el principal, ves a",
   "content_gaps.area_warning_one":
     "A {area} és obligatori oferir {language}. Encara falta 1 nom en {language}. Els clients que trien {language} el veuran en {main}.",

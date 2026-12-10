@@ -65,6 +65,7 @@ import {
 } from "./routing-grid-model.js";
 import type { RoutingCellChange, RoutingPending, RoutingRefusal } from "./routing-grid.js";
 import { t } from "./strings.js";
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import "./station-table.js";
 import {
   refusalOf,
@@ -122,6 +123,7 @@ function screenDevices(devices: PrepStationsView["devices"], stationId: string) 
 @customElement("dashboard-prep-stations-screen")
 export class PrepStationsScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     routingPreviewStyles,
     pageTitleStyles,
@@ -221,6 +223,10 @@ export class PrepStationsScreen extends LitElement {
   );
   readonly #stationHistory = new DialogEntryHistory(this.#url, "station");
   #stationOpener?: HTMLElement;
+  @state() private stationLinkUnavailable = false;
+  readonly #stationRefusals = new ListRefusalActions(this, "prep-station-table", () => {
+    this.stationLinkUnavailable = false;
+  });
   #linkedStation: string | null = null;
   #addressStation: string | null = null;
   #addressDefault: "default" | null = null;
@@ -245,7 +251,7 @@ export class PrepStationsScreen extends LitElement {
       this.#editStation(station);
       this.#linkedEdit = this.stationEdit!.token;
     } else {
-      if (!this.stationEdit) this.#showError(t("prep.station_not_found"));
+      if (!this.stationEdit) this.stationLinkUnavailable = true;
       this.#clearStationAddress();
     }
   }
@@ -527,7 +533,7 @@ export class PrepStationsScreen extends LitElement {
             );
             if (listed && edit.unlisted) this.stationEdit = { ...edit, unlisted: false };
             if (!listed && !edit.unlisted) {
-              if (this.#linkedEdit === edit.token) this.#showError(t("prep.station_not_found"));
+              if (this.#linkedEdit === edit.token) this.stationLinkUnavailable = true;
               this.#closeStationEditor();
               this.stationEditBusy = false;
               this.#stationEditRun++;
@@ -733,6 +739,7 @@ export class PrepStationsScreen extends LitElement {
     this.#openStationEditor({ ...station, printerIds: this.#printersOf(station.id) });
   }
   #openStationEditor(station: StationEditorStation, inheritedPrinters = false) {
+    this.#stationRefusals.clear();
     this.stationEditBusy = false;
     this.stationEditRefusal = undefined;
     this.stationEdit = { token: {}, station, inheritedPrinters };
@@ -1357,7 +1364,12 @@ export class PrepStationsScreen extends LitElement {
                       return [station.id, status === nothing ? "" : status];
                     }),
                   )}
-                ></prep-station-table>
+                  >${this.#stationRefusals.render(
+                    this.stationLinkUnavailable ? t("prep.station_link_unavailable") : null,
+                    t("venue.close_notice"),
+                    "row-refusal",
+                  )}</prep-station-table
+                >
               </div>
               <div slot="routing">
                 ${

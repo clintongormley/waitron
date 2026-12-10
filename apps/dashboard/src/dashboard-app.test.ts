@@ -4153,7 +4153,11 @@ describe("dashboard-app", () => {
       await expect.poll(() => location.pathname).toBe("/staff");
       const staffRoot = staff(el)!.shadowRoot!;
       expect(staffRoot.querySelector("dashboard-person-edit")!.open).toBe(false);
-      expect(staffRoot.querySelector('[role="alert"]')?.textContent).toContain("No tienes permiso");
+      expect(
+        staffRoot.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          '[slot="row-refusal"] wt-banner',
+        )?.message,
+      ).toContain("No tienes permiso");
     });
 
     it("keeps a dirty Users editor on Back until you discard its changes", async () => {
@@ -11918,9 +11922,10 @@ describe("mounted public department dialogs", () => {
     ]);
     expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
     expect(
-      find(app, "venue-departments-shell")!.shadowRoot!.querySelector('[role="status"]')!
-        .textContent,
-    ).toBe("This department no longer exists.");
+      find(app, "venue-departments-shell")!.shadowRoot!.querySelector<
+        HTMLElementTagNameMap["wt-banner"]
+      >('[slot="row-refusal"] wt-banner')?.message,
+    ).toBe("This department is no longer available.");
   });
   it("the department dialog and Receipts tab need venue permission", async () => {
     const app = await mountDepartments("/venue-operations/department/d1", ["venue.view"]);
@@ -11985,10 +11990,10 @@ describe("mounted public department dialogs", () => {
     const app = await mountDepartments("/venue-operations/department/d2");
     await expect.poll(() => find(app, "venue-departments-shell")).not.toBeNull();
     expect(
-      find(app, "venue-departments-shell")!
-        .shadowRoot!.querySelector('[role="status"]')!
-        .textContent!.trim(),
-    ).toBe("This department no longer exists.");
+      find(app, "venue-departments-shell")!.shadowRoot!.querySelector<
+        HTMLElementTagNameMap["wt-banner"]
+      >('[slot="row-refusal"] wt-banner')?.message,
+    ).toBe("This department is no longer available.");
     await expect.poll(() => location.pathname).toBe("/venue-operations");
     expect(find(app, 'wt-input[name="name"]')).toBeNull();
     expect(find(app, "department-settings")).toBeNull();
@@ -12003,9 +12008,11 @@ describe("mounted public department dialogs", () => {
     const app = await mountDepartments("/venue-operations/department/gone?source=bookmark");
     await expect.poll(() => find(app, "venue-departments-shell")).not.toBeNull();
     const shell = find(app, "venue-departments-shell")!;
-    expect(shell.shadowRoot!.querySelector('[role="status"]')!.textContent!.trim()).toBe(
-      "This department no longer exists.",
-    );
+    expect(
+      shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[slot="row-refusal"] wt-banner',
+      )?.message,
+    ).toBe("This department is no longer available.");
     await expect.poll(() => location.pathname).toBe("/venue-operations");
     expect(location.search).toBe("?source=bookmark");
     expect(find(app, "department-settings")).toBeNull();

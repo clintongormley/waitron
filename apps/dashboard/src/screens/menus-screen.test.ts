@@ -3845,8 +3845,8 @@ it.each(["", "/edit-placement/included-wine"])("opens a moved section (%s)", asy
 });
 
 it.each([
-  ["s-missing", "en-GB", "This section is not available in this menu."],
-  ["wine-root", "es-ES", "Esta sección no está disponible en esta carta."],
+  ["s-missing", "en-GB", "This section is no longer available."],
+  ["wine-root", "es-ES", "Esta sección ya no está disponible."],
 ] as const)(
   "clears a section editor address outside this menu (%s, %s)",
   async (id, locale, notice) => {
@@ -3857,9 +3857,27 @@ it.each([
     const el = await mount(client, `${LUNCH_PATH}/edit-section/${id}`);
     await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
     expect(modal(el, "new-section").open).toBe(false);
-    expect(text(q(el, '[data-test="member-error"]'))).toBe(notice);
+    expect(
+      q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message,
+    ).toBe(notice);
   },
 );
+
+it("keeps a missing section notice when a saved link also opens the Clashes filter", async () => {
+  const path = `${LUNCH_PATH}/filter/clashes`;
+  const el = await mount(api(), `${path}/edit-section/gone`);
+  const table = () => structure(el)?.shadowRoot?.querySelector("wt-data-table");
+  await expect.poll(() => location.pathname).toBe(path);
+  await expect.poll(() => table()?.filterValues("price")).toEqual(["clashes"]);
+  const notice = () => q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner');
+  expect(notice()?.message).toBe(t("menus.section_unavailable"));
+  await page
+    .elementLocator(notice()!)
+    .getByRole("button", { name: t("action.close") })
+    .click();
+  await expect.poll(notice).toBeNull();
+  expect(modal(el, "new-section").open).toBe(false);
+});
 
 it("opens a copied section editor once the Structure retry loads it", async () => {
   const fixture = api();
@@ -3910,7 +3928,9 @@ it("clears the editor address in place when a live menu read removes its section
   expect(back).not.toHaveBeenCalled();
   await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
   expect(modal(el, "new-section").open).toBe(false);
-  expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.section_unavailable"));
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message).toBe(
+    t("menus.section_unavailable"),
+  );
 });
 
 it("opens a saved section from the last loaded Structure after a live read fails", async () => {
@@ -6566,7 +6586,9 @@ describe("an include's Edit dialog", () => {
     const el = await mount(api(), `${LUNCH_PATH}/edit-placement/missing`);
     await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
     expect(includeModal(el).open).toBe(false);
-    expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.include_unavailable"));
+    expect(
+      q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message,
+    ).toBe(t("menus.include_unavailable"));
   });
 
   it.each([false, true])(
@@ -6597,7 +6619,9 @@ describe("an include's Edit dialog", () => {
       } else {
         await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
         expect(includeModal(el).open).toBe(false);
-        expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.include_unavailable"));
+        expect(
+          q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message,
+        ).toBe(t("menus.include_unavailable"));
       }
       expect(back).not.toHaveBeenCalled();
     },

@@ -197,9 +197,11 @@ it("an accepted external department route recreates the form and its baseline", 
   await accepted;
   await shell.updateComplete;
   expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
-  expect(shell.shadowRoot!.querySelector("[role=status]")!.textContent).toContain(
-    "This department no longer exists.",
-  );
+  expect(
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    )?.message,
+  ).toContain("This department is no longer available.");
   await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
