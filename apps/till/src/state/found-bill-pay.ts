@@ -251,9 +251,12 @@ export class FoundBillPay {
     const ended = await answerReader(
       {
         ...answers,
-        cardOutcome: (id, submissionId, unknown) => {
-          answers.cardOutcome(id, submissionId, unknown);
-          if (unknown && current()) host.setWindowError("sale.unconfirmed");
+        cardOutcome: (id, submissionId, unanswered) => {
+          answers.cardOutcome(id, submissionId, unanswered);
+          if (unanswered && current())
+            host.setWindowError(
+              unanswered === "reader" ? "find_bill.reader_unanswered" : "sale.unconfirmed",
+            );
         },
       },
       billId,

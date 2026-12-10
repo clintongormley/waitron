@@ -350,7 +350,7 @@ it("Cancel payment asks the box to stop that submission, and a decline then says
   expect(pay(el)).toBe(shown);
 });
 
-it("a reader timeout marks the bill: reopened from Find a bill it reads as unconfirmed, and the next Charge resends the same submission", async () => {
+it("a reader timeout marks the bill: the window, also once reopened from Find a bill, says the card reader did not answer, and the next Charge resends the same submission", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
     () => receivedCard("reader"),
@@ -361,13 +361,13 @@ it("a reader timeout marks the bill: reopened from Find a bill it reads as uncon
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   await flush(el);
-  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
 
   await reopen(el);
 
-  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
   shown = await openPay(el);
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
@@ -568,6 +568,32 @@ const refusal =
   (code: string, status: number, params: Record<string, unknown> = {}) =>
   () =>
     json({ error: { code, params } }, status);
+
+it("a resend of a reader timeout that the box then leaves unanswered makes S/101 say the box did not answer", async () => {
+  const { el, posts } = await findBill([
+    () => readerAnswer("timeout"),
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+  ]);
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
+  expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
+  await flush(el);
+  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  emit(shown, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  await reopen(el);
+  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+});
 
 it("a reader send with no answer from the box marks the bill: Pay and the window say the payment is unconfirmed, and the next Charge resends the same submission", async () => {
   const { el, posts } = await findBill([
@@ -868,7 +894,7 @@ it("a reader timeout answered once another bill's window is open marks S/101, an
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
   await reopen(el);
-  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
 });
 
 it("Cash refused because the bill's invoice changed elsewhere keeps Pay open with that refusal and reads the bill again", async () => {
@@ -1236,7 +1262,7 @@ it("after Pay's reader timeout on S/101 and a card from the table's Pay window t
   await closeBillPay(el);
   const shown = await payFound(el, waiting);
   expect(offered(shown)).toEqual([true, false, false]);
-  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
 
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
 
@@ -1252,7 +1278,7 @@ it("after Pay's reader timeout on S/101 and a card from the table's Pay window t
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: waiting });
   await vi.waitFor(() => expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52"));
   await flush(el);
-  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
 });
 
 it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill offering only Charge on that bill", async () => {

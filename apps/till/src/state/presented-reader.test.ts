@@ -7,6 +7,7 @@ import {
   noteCardOutcome,
   type PresentedReaderHost,
   type ReaderAnswer,
+  unansweredCard,
 } from "./presented-reader.js";
 
 const balance = { workingOrderId: "wo-1", outstanding: "32.00" } as BillBalance;
@@ -75,7 +76,7 @@ describe("answerReader", () => {
     const ended = await answerReader(host, "wo-1", false, sending({ outcome: "timeout" }));
 
     expect(ended).toBeNull();
-    expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", true);
+    expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", "reader");
     expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith({ code: "card_timeout" });
   });
 
@@ -111,7 +112,7 @@ describe("answerReader", () => {
     );
 
     expect(ended).toBeNull();
-    expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", true);
+    expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", "box");
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith("sale.unconfirmed");
   });
 
@@ -142,7 +143,7 @@ describe("answerReader", () => {
       const ended = await answerReader(host, "wo-1", false, sending(refusal, true));
 
       expect(ended).toBeNull();
-      expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", true);
+      expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", "box");
       expect(host.refuse).toHaveBeenCalledExactlyOnceWith(said);
     },
   );
@@ -234,8 +235,8 @@ describe("answerReader", () => {
 describe("noteCardOutcome", () => {
   it("an answer to any submission clears a bill's unknown mark that carries a submission id", () => {
     const marks = new Map<string, CardOutcomeMark>([["wo-2", { fromWindow: true }]]);
-    noteCardOutcome(marks, "wo-1", "sub-1", true);
-    noteCardOutcome(marks, "wo-3", "sub-3", true);
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
+    noteCardOutcome(marks, "wo-3", "sub-3", "box");
 
     noteCardOutcome(marks, "wo-2", "sub-2", false);
     expect([...marks]).toEqual([
@@ -272,8 +273,46 @@ describe("noteCardOutcome", () => {
   it("Pay's card left unknown on a bill whose window card is unknown keeps the window's part", () => {
     const marks = new Map<string, CardOutcomeMark>([["wo-1", { fromWindow: true }]]);
 
-    noteCardOutcome(marks, "wo-1", "sub-1", true);
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
 
     expect([...marks]).toEqual([["wo-1", { submissionId: "sub-1", fromWindow: true }]]);
+  });
+});
+
+describe("unansweredCard", () => {
+  it.each([
+    [{ submissionId: "sub-1", readerSilent: true }, "find_bill.reader_unanswered"],
+    [{ submissionId: "sub-1" }, "sale.unconfirmed"],
+    [{ submissionId: "sub-1", fromWindow: true, windowReaderSilent: true }, "sale.unconfirmed"],
+    [
+      { submissionId: "sub-1", readerSilent: true, fromWindow: true },
+      "find_bill.reader_unanswered",
+    ],
+    [{ fromWindow: true, windowReaderSilent: true }, "find_bill.reader_unanswered"],
+    [{ fromWindow: true }, "sale.unconfirmed"],
+  ] satisfies [CardOutcomeMark, string][])("says for %j: %s", (mark, said) => {
+    expect(unansweredCard(mark)).toBe(said);
+  });
+
+  it("follows each part of the mark as Pay's card is left unanswered by the reader, then by the box, then answered", () => {
+    const marks = new Map<string, CardOutcomeMark>([
+      ["wo-1", { fromWindow: true, windowReaderSilent: true }],
+    ]);
+
+    noteCardOutcome(marks, "wo-1", "sub-1", "reader");
+    expect(marks.get("wo-1")).toEqual({
+      submissionId: "sub-1",
+      readerSilent: true,
+      fromWindow: true,
+      windowReaderSilent: true,
+    });
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
+    expect(marks.get("wo-1")).toEqual({
+      submissionId: "sub-1",
+      fromWindow: true,
+      windowReaderSilent: true,
+    });
+    noteCardOutcome(marks, "wo-1", "sub-1", false);
+    expect(marks.get("wo-1")).toEqual({ fromWindow: true, windowReaderSilent: true });
   });
 });

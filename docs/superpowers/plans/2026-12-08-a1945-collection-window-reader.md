@@ -270,7 +270,9 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
      - Refusals from cash and Other card machine show on Pay as `#counterRefusal` words
        (`:11602-11616`), not in the window.
      - Reopening a bill with an unanswered reader payment shows the window's "sale.unconfirmed"
-       line (`:5458-5475` also reads `#unknownCardOutcome`).
+       line (`:5458-5475` also reads `#unknownCardOutcome`). (Watcher, 10 Dec 03:57: where the box
+       says it was the card reader that did not answer, the line says the reader did not answer
+       instead, "find_bill.reader_unanswered".)
      - If this does not fit the 29 lines left, move more of `#onFindBillPay` into the new file;
        do not raise the cap without the watcher.
 
@@ -289,7 +291,8 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
        and Try again; there is no second POST.
      - **Cancel payment** posts `/payments/<submissionId>/cancel`; a declined answer then shows
        "No payment was taken."
-     - **Timeout** → close Pay, reopen the bill from Find a bill → "sale.unconfirmed"; the next
+     - **Timeout** → close Pay, reopen the bill from Find a bill → "find_bill.reader_unanswered"
+       (watcher, 10 Dec 03:57; "sale.unconfirmed" when the box itself did not answer); the next
        Charge resends the same `submissionId`.
      - **An answer after Pay closed** opens no Paid screen and shows nothing.
      - **An unanswered cash payment** (watcher, 22:47, change d): a found bill whose cash payment
