@@ -642,7 +642,7 @@ it("explains why the editor closed if the menu was removed elsewhere", async () 
   live.invalidate([{ type: "menus" }]);
   const notice = page.getByRole("alert");
   await expect.element(notice).toBeVisible();
-  expect(notice.element().textContent?.trim()).toBe("This menu is not available in this list.");
+  await expect.element(notice.getByText("This menu is not available in this list.")).toBeVisible();
   expect(location.pathname).toBe("/menus");
 });
 
@@ -659,7 +659,9 @@ it("returns to the list if the set menu being edited is deleted elsewhere", asyn
   await expect.element(page.getByText("No set menus yet.")).toBeVisible();
   const notice = page.getByRole("alert");
   await expect.element(notice).toBeVisible();
-  expect(notice.element().textContent?.trim()).toBe("This set menu is not available in this list.");
+  await expect
+    .element(notice.getByText("This set menu is not available in this list."))
+    .toBeVisible();
   expect(location.pathname).toBe("/set-menus");
   expect(request).not.toHaveBeenCalled();
 });

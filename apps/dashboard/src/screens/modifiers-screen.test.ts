@@ -348,6 +348,7 @@ describe("a path naming one list", () => {
   });
 
   it("clears a missing option and keeps its notice inside the list", async () => {
+    setLocale("en-GB");
     history.replaceState(null, "", "/options/list/o1/edit-option/gone");
     const el = await mount();
     const form = optionForm(el);
