@@ -208,6 +208,10 @@ export class TillGuestBill extends LitElement {
     content: ".custom",
     keys: "till-numeric-pad",
   });
+  readonly #shareFit = new PanelKeysFit(this, compactKeys(this), {
+    panel: "[data-guest-share-step]",
+    content: ".share",
+  });
 
   constructor() {
     super();
@@ -511,7 +515,8 @@ export class TillGuestBill extends LitElement {
     return html`<wt-full-screen-panel
       .bodyLabel=${bodyLabel[step]}
       ?data-guest-custom-step=${step === "custom"}
-      ?data-crowded=${step === "custom" && this.#fit.crowded}
+      ?data-guest-share-step=${step === "share"}
+      ?data-crowded=${(step === "custom" && this.#fit.crowded) || (step === "share" && this.#shareFit.crowded)}
     >
       <header slot="header">
         <div class="top">

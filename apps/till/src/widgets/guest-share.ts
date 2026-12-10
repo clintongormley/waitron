@@ -105,23 +105,46 @@ export const guestShareStyles = css`
       min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
     }
   }
-  /* Sideways, the share sits beside its tips, two and two, so that no tile needs scrolling to. */
+  /* Crowded (PanelKeysFit): the tiles still end under the foot. The venue's name goes, and the tiles
+     take the smallest height that can be tapped. */
+  [data-guest-share-step][data-crowded] .venue {
+    display: none;
+  }
+  [data-guest-share-step][data-crowded] .heading {
+    padding-block: calc(var(--wt-space-1) / 2);
+  }
+  [data-guest-share-step][data-crowded] :is(.share wt-amount-block, .share-tip) {
+    padding-block: 0;
+  }
+  [data-guest-share-step][data-crowded] .share .tips {
+    gap: var(--wt-space-1);
+    padding-block: calc(var(--wt-space-1) / 2);
+  }
+  [data-guest-share-step][data-crowded] .share wt-choice-tile::part(button) {
+    min-block-size: var(--wt-tap-min);
+    padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
+  }
+  [data-guest-share-step][data-crowded] .share wt-choice-tile::part(label) {
+    line-height: 1.2;
+  }
+  /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
+     Custom amount in a row of its own, so that its words keep room beside a typed tip. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .share {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
-    .share-tips {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-      padding-inline: var(--wt-space-4);
+    .share wt-choice-tile::part(button) {
+      padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
     }
-    .share-tips .tips {
-      display: contents;
+    .share [data-guest-tip]::part(button) {
+      flex-wrap: wrap;
+      align-content: center;
+      row-gap: 0;
     }
-    .share-tip {
-      grid-column: 1 / -1;
+    .share [data-guest-tip]::part(hint) {
+      flex-basis: 100%;
+      text-align: start;
     }
   }
 `;

@@ -433,8 +433,9 @@ describe("a guest's share on a phone", () => {
     [width, height]: readonly [number, number],
     share: Partial<GuestShare> = {},
     over: Partial<GuestBillView> = {},
+    scale = 100,
   ) {
-    await pageAt(width, height);
+    await pageAt(width, height, scale);
     onTestFinished(resetPage);
     const { el } = await mount(share, over);
     Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
@@ -495,6 +496,97 @@ describe("a guest's share on a phone", () => {
           .shadowRoot!.querySelectorAll("[data-key]"))
           expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
       });
+
+  /** Checks that each tile is inside the screen and above the foot without scrolling, at least 44 px
+   * tall, holds its words, and breaks no line inside a word. */
+  function expectWholeTiles(el: TillGuestBill, at: string) {
+    const tiles = [...root(el).querySelectorAll<HTMLElement>("wt-choice-tile")];
+    expect(tiles).toHaveLength(4);
+    for (const tile of tiles) {
+      const button = tile.shadowRoot!.querySelector("button")!;
+      const box = button.getBoundingClientRect();
+      const named = `${at}: ${tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()}`;
+      expect(box.height, named).toBeGreaterThanOrEqual(44);
+      expect(box.bottom, named).toBeLessThanOrEqual(footTop(el));
+      const { paddingInlineEnd, borderInlineEndWidth } = getComputedStyle(button);
+      const end = box.right - parseFloat(paddingInlineEnd) - parseFloat(borderInlineEndWidth);
+      for (const part of button.querySelectorAll('[part="label"], [part="hint"]')) {
+        const words = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          const node = words.currentNode as Text;
+          // A no-break space joins a figure to its sign, so the two count as one word.
+          for (const word of node.data.matchAll(/[^ \n]+/g)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
+            expect(lines.size, `${named}, "${word[0]}"`).toBe(1);
+            expect(range.getBoundingClientRect().right, named).toBeLessThanOrEqual(end + 0.5);
+          }
+        }
+      }
+    }
+  }
+  const plain = { amount: "24.44", opens: null };
+  const typed = { amount: "24.44", opens: { tip: "2.24" } };
+  const largest = { amount: "999.99", opens: { tip: "150.00" } };
+
+  for (const language of languages) {
+    it(`shows every tip above the foot in whole words on a phone held sideways in ${language}`, async () => {
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const el = await mountAt([640, 360], typed, { language });
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      for (const [width, height] of [
+        [640, 360],
+        [667, 375],
+        [740, 360],
+        [844, 390],
+      ] as const) {
+        await page.viewport(width, height);
+        for (const share of [plain, typed, largest]) {
+          await setShare(el, share);
+          await measured();
+          expectWholeTiles(el, `${width}×${height}, share ${share.amount}`);
+        }
+      }
+    });
+
+    it(`shows every tip above the foot at 360×640 with text at 130% in ${language}`, async () => {
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const el = await mountAt([360, 640], plain, { language }, 130);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      for (const share of [plain, typed, largest]) {
+        await setShare(el, share);
+        await measured();
+        await measured();
+        expectWholeTiles(el, `share ${share.amount}`);
+      }
+    });
+  }
+
+  it.each([
+    [640, 360, 100],
+    [360, 640, 130],
+  ] as const)(
+    "lines the tiles' words up and keeps them still as a tip is picked at %i×%i, text scale %i",
+    async (width, height, scale) => {
+      const el = await mountAt([width, height], plain, {}, scale);
+      await measured();
+      const inset = (tile: string) => {
+        const button = inner(el, tile);
+        const label = button.querySelector('[part="label"]')!;
+        return label.getBoundingClientRect().left - button.getBoundingClientRect().left;
+      };
+      const ten = inset('[data-guest-tip="10"]');
+      expect(inset("[data-guest-custom]")).toBeCloseTo(ten, 1);
+      await press(el, '[data-guest-tip="10"]');
+      await measured();
+      expect(inner(el, '[data-guest-tip="10"]').getAttribute("aria-pressed")).toBe("true");
+      expect(inset('[data-guest-tip="10"]')).toBeCloseTo(ten, 1);
+    },
+  );
 
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
