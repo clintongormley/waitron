@@ -136,8 +136,8 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
 In the wide table on the **Printers** tab, check **Last printed** to see when a printer last
-finished a job. Open **Customise columns** to add **Pending jobs**. On a phone, look for the
-waiting count under the printer's status.
+finished a job. Open **Customise columns** to add **Pending jobs**. On a phone, open the printer's
+details to see how many jobs are waiting.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
 power and connection, then use **Open drawer** if you still need it open. If no result was

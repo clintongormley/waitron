@@ -534,8 +534,8 @@ Para responder a esas preguntas necesitas hechos: qué quedó expuesto, de quié
 Esto es lo que el panel puede mostrarte.
 
 - En **Dispositivos**, pasa el puntero sobre la hora de **Visto por última vez** o tócala para ver la
-  fecha y la hora exactas de la última señal que recibió el servidor. En un móvil, la hora aparece
-  a la derecha de la fila. Anótalas antes de eliminar el dispositivo, ya que al eliminarlo su fila
+  fecha y la hora exactas de la última señal que el servidor recibió del dispositivo. En un móvil,
+  la hora aparece a la derecha de la fila. Anótalas antes de eliminar el dispositivo, ya que su fila
   desaparece de la lista.
 - Ninguna pantalla muestra quién inició sesión en qué dispositivo. La copia de los datos de cada
   persona sí lo hace: un administrador la descarga desde **Usuarios**, con **Descargar sus datos**

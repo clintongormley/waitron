@@ -149,7 +149,7 @@ impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
 En la tabla de la pestaña **Impresoras** en una pantalla ancha, consulta **Última impresión** para
 ver cuándo terminó el último trabajo. Abre **Personalizar columnas** y añade **Trabajos pendientes**.
-En un móvil, busca el número de trabajos en espera bajo el estado de la impresora.
+En un móvil, abre los detalles de la impresora para ver cuántos trabajos hay en espera.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba
 la alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si no se recibió
