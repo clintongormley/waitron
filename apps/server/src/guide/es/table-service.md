@@ -1623,8 +1623,8 @@ En un dispositivo que puede cobrar con tarjeta, la cuenta del cliente también o
 propina?**, con el 5, el 10 o el 15 % de la cuenta, o **Importe personalizado**, donde el cliente escribe el
 total que quiere pagar y la propina es lo que supera la cuenta. **Listo · devolver a su camarero** pasa a
 Cobrar, que muestra la cuenta y la propina. La propina se cobra con el pago con tarjeta que
-sigue. Un pago en efectivo cobra solo la cuenta, y **Dividir a partes iguales**, **Artículos** o
-**Una cantidad** quita la propina.
+sigue. Un pago en efectivo cobra solo la cuenta, y **Artículos** o **Una cantidad** quita la propina.
+Con **Dividir a partes iguales**, la propina se reparte entre los comensales.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
@@ -1642,7 +1642,10 @@ Si hay más de un idioma del ticket, Cobrar indica en cuál se imprimirá el tic
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos
 concretos o **Una cantidad** para aportar un importe. Para una parte igual en una mesa, indica el
-número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. Su
+número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. En un
+local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, gira antes la pantalla
+hacia cada comensal: ve su parte y puede dejar propina sobre ella. Si la mesa ya eligió una propina
+para toda la cuenta, la parte de ese comensal aparece elegida para que la deje o la cambie. Su
 pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
