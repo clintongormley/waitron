@@ -4775,9 +4775,9 @@ which restores nothing, took 442 s.
 
 **What it costs the shared cache.** On 2026-11-08 its entries competed with the `node-cache-*`
 entries (about 167 MB each) and `playwright-*` (about 279 MB). A whole-repository run on one Mac that
-day left 5.7 MB of result files, 0.74 MB after `zstd -3`, so a day adds a few MB at most for each Node
-version and set of inputs. That run and a second with nothing changed measured the benefit on the
-same Mac: ESLint 2 s against 60 s and Prettier 4 s against 85 s.
+day left 5.7 MB of result files, 0.74 MB after `zstd -3`. At most one set is
+kept a day for each Node version and combination of inputs. That run and a second with nothing
+changed measured the benefit on the same Mac: ESLint 2 s against 60 s and Prettier 4 s against 85 s.
 
 Guard: the "reuse lint results only on runs that are not full" case in
 `scripts/ci-workflow.test.mjs`, weaker than its name: it reads the workflow as text.
