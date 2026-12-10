@@ -45,6 +45,7 @@ const swap: PendingSwap = {
   toShiftId: null,
   status: "accepted",
   createdAt: "2026-03-02T00:00:00Z",
+  paused: false,
 };
 const absence: PendingAbsence = {
   id: "ab1",
@@ -132,6 +133,27 @@ describe("approvals-screen", () => {
     expect(row.textContent?.replace(/\s+/g, " ")).toContain(
       "Turno a cambio: mié 9 dic 00:00–13:15",
     );
+  });
+
+  it("explains why a paused swap cannot be decided and brings back both actions on publication", async () => {
+    const api = Object.assign(
+      stubApi({
+        listPendingSwaps: vi
+          .fn()
+          .mockResolvedValueOnce([{ ...swap, paused: true }])
+          .mockResolvedValue([swap]),
+      }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
+    expect(row.textContent).toContain(codeMessage("swap.shift_unavailable"));
+    expect(row.querySelectorAll("wt-button")).toHaveLength(0);
+
+    api.liveData.invalidate([{ type: "roster_versions", id: "new-rota" }]);
+    await vi.waitFor(() => expect(row.querySelectorAll("wt-button")).toHaveLength(2));
+    expect(row.textContent).not.toContain(codeMessage("swap.shift_unavailable"));
   });
 
   it("approves a swap → calls decideSwap and reloads both queues", async () => {

@@ -549,21 +549,29 @@ export class MyScheduleScreen extends LitElement {
         ? this.#personName(swap.requestedByPersonId)
         : this.#personName(swap.toPersonId);
     const acceptable =
-      swap.direction === "offered_to_me" && swap.status === "requested" && hasSwapShiftTimes(swap);
+      swap.direction === "offered_to_me" &&
+      swap.status === "requested" &&
+      !swap.paused &&
+      hasSwapShiftTimes(swap);
     return html`<li data-test=${`swap-${swap.id}`}>
       <div>
         ${other} ·
         <span class="meta"
           >${swapDirectionName(swap.direction)} · ${swapStatusName(swap.status)}</span
         >
-        <div class="meta">${this.#swapShift(swap.fromShift)}</div>
         ${
-          swap.toShiftId === null
-            ? nothing
-            : html`<div class="meta">
+          swap.fromShift || !swap.paused
+            ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
+            : nothing
+        }
+        ${
+          swap.toShiftId !== null && (swap.toShift || !swap.paused)
+            ? html`<div class="meta">
                 ${t("approvals.return_shift")}: ${this.#swapShift(swap.toShift)}
               </div>`
+            : nothing
         }
+        ${swap.paused ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>` : nothing}
       </div>
       ${
         acceptable

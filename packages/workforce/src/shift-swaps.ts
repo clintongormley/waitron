@@ -80,7 +80,10 @@ export async function acceptSwap(tx: Transaction, input: AcceptSwapInput): Promi
   if (row.swap.status !== "requested") {
     throw new AppError("swap.not_acceptable", { swapId: input.swapId });
   }
-  if (!row.fromAvailable || (row.swap.toShiftId !== null && !row.toAvailable)) {
+  if (
+    row.fromAvailability !== "available" ||
+    (row.swap.toShiftId !== null && row.toAvailability !== "available")
+  ) {
     throw new AppError("swap.shift_unavailable", {});
   }
   await tx.update(shiftSwaps).set({ status: "accepted" }).where(eq(shiftSwaps.id, input.swapId));
@@ -95,22 +98,24 @@ export interface DecideSwapInput {
 
 /** `accepted → approved | rejected`. Who may decide is the route's gate, not this verb's. */
 export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promise<void> {
-  const { rows: decided } = await tx.execute<{ id: string }>(sql`
-    update shift_swaps
-    set status = ${input.decision},
-        decided_by_person_id = ${input.decidedByPersonId},
-        decided_at = ${nowIso()}
-    where id = ${input.swapId} and status = 'accepted'
-    returning id`);
-  if (decided.length > 0) return;
-  const { rows } = await tx.execute<{ status: ShiftSwapStatus }>(sql`
-    select status from shift_swaps
-    where id = ${input.swapId}
-    limit 1`);
-  if (rows[0] === undefined) {
+  const [row] = await selectSwapShifts(tx).where(eq(shiftSwaps.id, input.swapId)).limit(1);
+  if (row === undefined) {
     throw new AppError("swap.not_found", { swapId: input.swapId });
   }
-  throw new AppError("swap.not_decidable", { swapId: input.swapId });
+  if (row.swap.status !== "accepted") {
+    throw new AppError("swap.not_decidable", { swapId: input.swapId });
+  }
+  if (swapIsPaused(row)) {
+    throw new AppError("swap.shift_unavailable", {});
+  }
+  await tx
+    .update(shiftSwaps)
+    .set({
+      status: input.decision,
+      decidedByPersonId: input.decidedByPersonId,
+      decidedAt: nowIso(),
+    })
+    .where(eq(shiftSwaps.id, input.swapId));
 }
 
 export type ShiftTiming = Pick<
@@ -128,6 +133,7 @@ export interface PendingSwapRow {
   createdAt: string;
   fromShift: ShiftTiming;
   toShift: ShiftTiming | null;
+  paused: boolean;
 }
 
 export function selectSwapShifts(tx: Transaction) {
@@ -158,10 +164,14 @@ export function selectSwapShifts(tx: Transaction) {
       },
       fromRosterStatus: rosterVersions.status,
       toRosterStatus: returnRoster.status,
-      fromAvailable: sql<boolean>`(${availableRoster(rosterVersions)})
-        and ${shifts.personId} = ${shiftSwaps.requestedByPersonId}`.mapWith(Boolean),
-      toAvailable: sql<boolean>`(${availableRoster(returnRoster)})
-        and ${returnShift.personId} = ${shiftSwaps.toPersonId}`.mapWith(Boolean),
+      fromAvailability: swapShiftAvailability(
+        rosterVersions,
+        sql`${shifts.personId} = ${shiftSwaps.requestedByPersonId}`,
+      ),
+      toAvailability: swapShiftAvailability(
+        returnRoster,
+        sql`${returnShift.personId} = ${shiftSwaps.toPersonId}`,
+      ),
     })
     .from(shiftSwaps)
     .innerJoin(shifts, eq(shifts.id, shiftSwaps.fromShiftId))
@@ -174,25 +184,48 @@ export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[
   const rows = await selectSwapShifts(tx)
     .where(eq(shiftSwaps.status, "accepted"))
     .orderBy(shiftSwaps.createdAt);
-  return rows.map(({ swap, fromShift, toShift }) => ({ ...swap, fromShift, toShift }));
+  return rows.map((row) => ({
+    ...row.swap,
+    fromShift: row.fromShift,
+    toShift: row.toShift,
+    paused: swapIsPaused(row),
+  }));
 }
 
-function availableRoster(roster: {
-  status: SQLWrapper;
-  periodStart: SQLWrapper;
-  periodEnd: SQLWrapper;
-}) {
-  return sql<boolean>`${roster.status} = 'published' and not exists (
+export function swapIsPaused(row: {
+  fromAvailability: SwapShiftAvailability;
+  toAvailability: SwapShiftAvailability;
+}): boolean {
+  return row.fromAvailability === "draft" || row.toAvailability === "draft";
+}
+
+type SwapShiftAvailability = "available" | "draft" | "unavailable";
+type RosterColumns = { status: SQLWrapper; periodStart: SQLWrapper; periodEnd: SQLWrapper };
+
+function hasDraftRoster(roster: RosterColumns) {
+  return sql`exists (
     select 1 from roster_versions as draft
     where draft.period_start = ${roster.periodStart}
       and draft.period_end = ${roster.periodEnd}
       and draft.status = 'draft'
-  )`.mapWith(Boolean);
+  )`;
+}
+
+function swapShiftAvailability(roster: RosterColumns, owned: SQL) {
+  return sql<SwapShiftAvailability>`case
+    when ${hasDraftRoster(roster)} then 'draft'
+    when ${roster.status} = 'published' and ${owned} then 'available'
+    else 'unavailable'
+  end`;
 }
 
 async function shiftForSwap(tx: Transaction, shiftId: string) {
   const [row] = await tx
-    .select({ personId: shifts.personId, available: availableRoster(rosterVersions) })
+    .select({
+      personId: shifts.personId,
+      available: sql<boolean>`${rosterVersions.status} = 'published'
+        and not ${hasDraftRoster(rosterVersions)}`.mapWith(Boolean),
+    })
     .from(shifts)
     .innerJoin(rosterVersions, eq(rosterVersions.id, shifts.rosterVersionId))
     .where(eq(shifts.id, shiftId));

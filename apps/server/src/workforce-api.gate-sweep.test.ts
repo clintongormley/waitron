@@ -8,7 +8,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
-import { absences, rosterVersions, shiftSwaps, shifts } from "@waitron/workforce";
+import { absences, rosterVersions, shiftSwaps, shifts, WorkforceBackend } from "@waitron/workforce";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import type { Logger } from "./logger.js";
@@ -118,10 +118,11 @@ async function send(
 }
 
 async function seedAcceptedSwap(personId: string): Promise<string> {
+  const versionId = await seedRosterWeek(suite.db, "2026-03-02");
   const [shift] = await suite.db
     .insert(shifts)
     .values({
-      rosterVersionId: await seedRosterWeek(suite.db, "2026-03-02"),
+      rosterVersionId: versionId,
       personId,
       startsAt: "2026-03-02T09:00:00Z",
       startsOffsetMinutes: 0,
@@ -138,6 +139,7 @@ async function seedAcceptedSwap(personId: string): Promise<string> {
       status: "accepted",
     })
     .returning({ id: shiftSwaps.id });
+  await withTransaction(suite.db, (tx) => new WorkforceBackend().publishRoster(tx, { versionId }));
   return swap!.id;
 }
 async function seedRequestedAbsence(personId: string): Promise<string> {

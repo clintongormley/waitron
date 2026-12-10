@@ -2923,6 +2923,7 @@ describe("TillApi", () => {
         status: "requested",
         createdAt: "2026-05-04T10:00:00Z",
         direction: "offered_to_me",
+        paused: false,
         fromShift: null,
         toShift: null,
       },

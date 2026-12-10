@@ -152,7 +152,7 @@ describe("planning warnings and publication", () => {
     });
     expect(el.shadowRoot!.textContent).toContain("1 swap request is open for this week");
     expect(el.shadowRoot!.textContent).toContain(
-      "Unaccepted offers pause while the rota is in draft.",
+      "Open swap requests pause while the rota is in draft.",
     );
   });
   it("previews a candidate's rest warning in the real picker and clears it without rules", async () => {

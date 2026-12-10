@@ -608,17 +608,26 @@ export class TillScheduleScreen extends LitElement {
                     html`<li class="swap" data-swap=${swap.id}>
                       <div>
                         ${this.#personName(swap.requestedByPersonId)}
-                        <div class="meta">${this.#swapShift(swap.fromShift)}</div>
                         ${
-                          swap.toShiftId === null
-                            ? nothing
-                            : html`<div class="meta">
+                          swap.fromShift || !swap.paused
+                            ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
+                            : nothing
+                        }
+                        ${
+                          swap.toShiftId !== null && (swap.toShift || !swap.paused)
+                            ? html`<div class="meta">
                                 ${t("schedule.return_shift")}: ${this.#swapShift(swap.toShift)}
                               </div>`
+                            : nothing
+                        }
+                        ${
+                          swap.paused
+                            ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>`
+                            : nothing
                         }
                       </div>
                       ${
-                        hasSwapShiftTimes(swap)
+                        !swap.paused && hasSwapShiftTimes(swap)
                           ? html`<wt-button
                               class="accept"
                               variant="primary"

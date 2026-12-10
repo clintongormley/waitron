@@ -211,22 +211,28 @@ export class ApprovalsScreen extends LitElement {
                               : nothing
                           }
                         </span>
-                        <span class="actions">
-                          <wt-button
-                            variant="primary"
-                            data-test=${`approve-swap-${s.id}`}
-                            ?disabled=${this.busy}
-                            @click=${() => void this.#decideSwap(s.id, "approved")}
-                            >${t("approvals.approve")}</wt-button
-                          >
-                          <wt-button
-                            variant="secondary"
-                            data-test=${`reject-swap-${s.id}`}
-                            ?disabled=${this.busy}
-                            @click=${() => void this.#decideSwap(s.id, "rejected")}
-                            >${t("approvals.reject")}</wt-button
-                          >
-                        </span>
+                        ${
+                          s.paused
+                            ? html`<span class="muted"
+                                >${codeMessage("swap.shift_unavailable")}</span
+                              >`
+                            : html`<span class="actions">
+                                <wt-button
+                                  variant="primary"
+                                  data-test=${`approve-swap-${s.id}`}
+                                  ?disabled=${this.busy}
+                                  @click=${() => void this.#decideSwap(s.id, "approved")}
+                                  >${t("approvals.approve")}</wt-button
+                                >
+                                <wt-button
+                                  variant="secondary"
+                                  data-test=${`reject-swap-${s.id}`}
+                                  ?disabled=${this.busy}
+                                  @click=${() => void this.#decideSwap(s.id, "rejected")}
+                                  >${t("approvals.reject")}</wt-button
+                                >
+                              </span>`
+                        }
                       </li>`,
                   )}
                 </ul>`

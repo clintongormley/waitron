@@ -41,6 +41,7 @@ const swaps: PendingSwap[] = [
     toShift: null,
     status: "accepted",
     createdAt: "2026-03-02T00:00:00Z",
+    paused: false,
   },
 ];
 const absences: PendingAbsence[] = [

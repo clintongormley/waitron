@@ -193,6 +193,7 @@ describe("listSwapsForPerson", () => {
       status: "requested",
       createdAt: "2026-03-02T10:00:00Z",
       direction: "offered_to_me",
+      paused: true,
       fromShift: null,
       toShift: null,
     });
@@ -233,7 +234,11 @@ describe("listSwapsForPerson", () => {
       (await run((tx) => listSwapsForPerson(tx, { personId }))).find((row) => row.id === id);
     expect(await read(me, pending)).toMatchObject({ fromShift: original, toShift: returning });
     const reassignedReturn = await insertShiftSwap(suite.db, { ...exchange, toPersonId: me });
-    expect(await read(me, reassignedReturn)).toMatchObject({ fromShift: original, toShift: null });
+    expect(await read(me, reassignedReturn)).toMatchObject({
+      fromShift: original,
+      toShift: null,
+      paused: false,
+    });
     const draft = await run((tx) => backend.copyPublishedToDraft(tx, { versionId }));
     const copiedShiftId = draft.shiftIds.get(fromShiftId)!;
     const newStart = "2026-12-07T17:00:00Z";
@@ -244,10 +249,15 @@ describe("listSwapsForPerson", () => {
       status: "rejected",
     });
     for (const personId of [me, other]) {
-      expect(await read(personId, pending)).toMatchObject({ fromShift: null, toShift: null });
+      expect(await read(personId, pending)).toMatchObject({
+        fromShift: null,
+        toShift: null,
+        paused: true,
+      });
       expect(await read(personId, decidedInDraft)).toMatchObject({
         fromShift: null,
         toShift: returning,
+        paused: false,
       });
     }
 

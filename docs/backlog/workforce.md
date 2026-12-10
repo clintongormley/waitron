@@ -306,9 +306,9 @@ migration (owner, 2026-10-13). No backwards conversion was added.
 ### A585. Pending swaps follow a copied draft
 
 Changing a published week moves pending offers to the draft shifts. On 10 December 2026, the
-owner chose to pause offers while the rota is in draft. You can accept an unchanged offer when
-both shifts are published again. Saving a different person or hours, or removing either shift,
-withdraws open offers for both people, including those waiting for approval. Copying the week leaves
+owner chose to pause offers while the rota is in draft. You can accept, approve or reject an
+unchanged offer when both shifts are published again. Saving a different person or hours, or
+removing either shift, withdraws open offers for both people, including those waiting for approval. Copying the week leaves
 already decided swaps on their published shifts. See the [A1990 plan](../superpowers/plans/2026-12-10-d-a1990-pause-shift-swaps.md).
 
 ### A585. A rota version and its business-day overflow

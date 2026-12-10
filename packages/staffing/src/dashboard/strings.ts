@@ -28,9 +28,9 @@ const en = {
   "staffing.rota.change_week": "Change this week",
   "staffing.rota.change_error": "Could not change this week: {reason}",
   "staffing.rota.open_swap_one":
-    "1 swap request is open for this week. Unaccepted offers pause while the rota is in draft.",
+    "1 swap request is open for this week. Open swap requests pause while the rota is in draft.",
   "staffing.rota.open_swaps":
-    "{count} swap requests are open for this week. Unaccepted offers pause while the rota is in draft.",
+    "{count} swap requests are open for this week. Open swap requests pause while the rota is in draft.",
 
   "staffing.rota.labour_count": "{count} labour warnings",
   "staffing.rota.labour_one": "1 labour warning",
@@ -299,9 +299,9 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.change_week": "Cambiar esta semana",
   "staffing.rota.change_error": "No se pudo cambiar esta semana: {reason}",
   "staffing.rota.open_swap_one":
-    "Hay 1 solicitud de cambio abierta para esta semana. Las ofertas sin aceptar se pausan mientras el cuadrante está en borrador.",
+    "Hay 1 solicitud de cambio abierta para esta semana. Las solicitudes de cambio abiertas se pausan mientras el cuadrante está en borrador.",
   "staffing.rota.open_swaps":
-    "Hay {count} solicitudes de cambio abiertas para esta semana. Las ofertas sin aceptar se pausan mientras el cuadrante está en borrador.",
+    "Hay {count} solicitudes de cambio abiertas para esta semana. Las solicitudes de cambio abiertas se pausan mientras el cuadrante está en borrador.",
 
   "staffing.rota.labour_count": "{count} avisos laborales",
   "staffing.rota.labour_one": "1 aviso laboral",

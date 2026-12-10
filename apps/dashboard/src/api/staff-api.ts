@@ -136,6 +136,7 @@ export interface PendingSwap {
   createdAt: string;
   fromShift: ShiftTiming;
   toShift: ShiftTiming | null;
+  paused: boolean;
 }
 
 export interface PendingAbsence {
@@ -181,6 +182,7 @@ export interface MySwap {
   status: "requested" | "accepted" | "approved" | "rejected";
   createdAt: string;
   direction: "offered_to_me" | "requested_by_me";
+  paused: boolean;
   fromShift: ShiftTiming | null;
   toShift: ShiftTiming | null;
 }

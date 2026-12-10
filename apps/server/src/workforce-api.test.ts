@@ -501,16 +501,17 @@ describe("mountWorkforceApi — publish", () => {
 });
 
 describe("mountWorkforceApi — swap + absence approvals", () => {
-  async function seedAcceptedSwap(): Promise<string> {
+  async function seedAcceptedSwap(paused = false): Promise<string> {
     return withTransaction(suite.db, async (tx) => {
+      const versionId = await seedRosterWeek(tx, "2026-03-16");
       const [shift] = await tx
         .insert(shifts)
         .values({
-          rosterVersionId: await seedRosterWeek(tx, "2026-03-02"),
+          rosterVersionId: versionId,
           personId,
-          startsAt: "2026-03-02T09:00:00Z",
+          startsAt: "2026-03-16T09:00:00Z",
           startsOffsetMinutes: 0,
-          endsAt: "2026-03-02T13:00:00Z",
+          endsAt: "2026-03-16T13:00:00Z",
           endsOffsetMinutes: 0,
         })
         .returning({ id: shifts.id });
@@ -523,6 +524,7 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
           status: "accepted",
         })
         .returning({ id: shiftSwaps.id });
+      if (!paused) await new WorkforceBackend().publishRoster(tx, { versionId });
       return swap!.id;
     });
   }
@@ -559,6 +561,20 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     // No longer pending.
     const list = await send(mountApp(), "GET", "/management-api/swaps");
     expect(((await list.json()) as { id: string }[]).map((r) => r.id)).not.toContain(swapId);
+  });
+
+  it("returns a paused row and maps its decision refusal to 409", async () => {
+    const swapId = await seedAcceptedSwap(true);
+    const app = mountApp();
+    const res = await send(app, "POST", `/management-api/swaps/${swapId}/decide`, {
+      body: { decision: "approved" },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.shift_unavailable" } });
+    const list = await send(app, "GET", "/management-api/swaps");
+    expect(await list.json()).toContainEqual(
+      expect.objectContaining({ id: swapId, status: "accepted", paused: true }),
+    );
   });
 
   it("404s a decide on an unknown swap (swap.not_found)", async () => {

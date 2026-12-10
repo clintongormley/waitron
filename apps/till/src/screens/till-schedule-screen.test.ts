@@ -40,6 +40,7 @@ const swaps: MySwap[] = [
     status: "requested",
     createdAt: "2026-05-01T10:00:00Z",
     direction: "offered_to_me",
+    paused: false,
   },
   {
     id: "sw-accepted",
@@ -52,6 +53,7 @@ const swaps: MySwap[] = [
     status: "accepted",
     createdAt: "2026-05-01T09:00:00Z",
     direction: "offered_to_me",
+    paused: false,
   },
   {
     id: "sw-mine",
@@ -64,6 +66,7 @@ const swaps: MySwap[] = [
     status: "requested",
     createdAt: "2026-05-02T09:00:00Z",
     direction: "requested_by_me",
+    paused: false,
   },
 ];
 
@@ -202,11 +205,13 @@ describe("till-schedule-screen", () => {
     const api = stubApi({
       listMySwaps: vi
         .fn()
-        .mockResolvedValueOnce([{ ...swaps[0], fromShift: null }])
+        .mockResolvedValueOnce([{ ...swaps[0], fromShift: null, paused: true }])
         .mockResolvedValue([swaps[0]]),
     });
     const { el } = await mount(api);
-    expect(root(el).querySelector(".swap")!.textContent).toContain("Shift time unavailable");
+    expect(root(el).querySelector(".swap")!.textContent).toContain(
+      "The rota for this shift is being changed.",
+    );
     expect(root(el).querySelector("wt-button.accept")).toBeNull();
     const parent = el.parentElement!;
     el.remove();

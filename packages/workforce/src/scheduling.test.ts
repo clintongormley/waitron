@@ -988,14 +988,17 @@ describe("copyPublishedToDraft", () => {
     await expect(
       run((tx) => acceptSwap(tx, { swapId: swaps.get("requested")!, acceptingPersonId: other })),
     ).rejects.toMatchObject({ code: "swap.shift_unavailable" });
-    await run((tx) =>
-      decideSwap(tx, {
-        swapId: swaps.get("accepted")!,
-        decision: "rejected",
-        decidedByPersonId: personId,
-      }),
-    );
+    const reject = () =>
+      run((tx) =>
+        decideSwap(tx, {
+          swapId: swaps.get("accepted")!,
+          decision: "rejected",
+          decidedByPersonId: personId,
+        }),
+      );
+    await expect(reject()).rejects.toMatchObject({ code: "swap.shift_unavailable" });
     await run((tx) => backend.publishRoster(tx, { versionId: copied.versionId }));
+    await reject();
     await run(async (tx) => {
       await acceptSwap(tx, { swapId: swaps.get("requested")!, acceptingPersonId: other });
       await decideSwap(tx, {
@@ -1011,6 +1014,34 @@ describe("copyPublishedToDraft", () => {
         )
       ).rows,
     ).toEqual([{ status: "approved" }]);
+  });
+
+  it("keeps an approved exchange when both draft copies of its shifts are deleted", async () => {
+    const { versionId, shiftId } = await publishedWeek();
+    const other = await seedPerson(suite.db, "Approved exchange worker");
+    const returnShiftId = await insertDraftShift(suite.db, {
+      personId: other,
+      rosterVersionId: versionId,
+    });
+    const swapId = await insertShiftSwap(suite.db, {
+      requestedByPersonId: personId,
+      fromShiftId: shiftId,
+      toPersonId: other,
+      toShiftId: returnShiftId,
+      status: "accepted",
+    });
+    await run(async (tx) => {
+      await decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: personId });
+      const draft = await backend.copyPublishedToDraft(tx, { versionId });
+      await backend.removeShift(tx, { shiftId: draft.shiftIds.get(returnShiftId)! });
+      await backend.removeShift(tx, { shiftId: draft.shiftIds.get(shiftId)! });
+    });
+    const { rows } = await suite.db.execute(
+      sql`select status, from_shift_id, to_shift_id from shift_swaps where id=${swapId}`,
+    );
+    expect(rows).toEqual([
+      { status: "approved", from_shift_id: shiftId, to_shift_id: returnShiftId },
+    ]);
   });
 
   it("retargets a return shift from this week even when the offered shift belongs to another week", async () => {

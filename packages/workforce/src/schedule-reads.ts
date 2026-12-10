@@ -4,7 +4,7 @@ import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
 import type { rosterVersionStatus } from "./schema/roster-versions.js";
 import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
 import { shiftLocalDate } from "./shift-local-date.js";
-import { selectSwapShifts, type ShiftTiming } from "./shift-swaps.js";
+import { selectSwapShifts, swapIsPaused, type ShiftTiming } from "./shift-swaps.js";
 
 // "A staff member sees only their own rows" is enforced by these `person_id` predicates and by the
 // route passing the session's person — never by the database.
@@ -38,6 +38,7 @@ export interface PersonSwapRow {
   status: ShiftSwapStatus;
   createdAt: string;
   direction: SwapDirection;
+  paused: boolean;
   fromShift: ShiftTiming | null;
   toShift: ShiftTiming | null;
 }
@@ -88,9 +89,9 @@ export async function listShiftsForPerson(
 function canShowSwapHours(
   status: (typeof rosterVersionStatus.enumValues)[number] | null,
   decided: boolean,
-  available: boolean | null,
+  available: boolean,
 ): boolean {
-  return decided ? status === "published" || status === "superseded" : available === true;
+  return decided ? status === "published" || status === "superseded" : available;
 }
 
 /** A self-swap, which nothing in the database refuses, reports `requested_by_me`. */
@@ -112,8 +113,13 @@ export async function listSwapsForPerson(
     return {
       ...swap,
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
-      fromShift: canShowSwapHours(fromRosterStatus, decided, row.fromAvailable) ? fromShift : null,
-      toShift: canShowSwapHours(toRosterStatus, decided, row.toAvailable) ? toShift : null,
+      paused: !decided && swapIsPaused(row),
+      fromShift: canShowSwapHours(fromRosterStatus, decided, row.fromAvailability === "available")
+        ? fromShift
+        : null,
+      toShift: canShowSwapHours(toRosterStatus, decided, row.toAvailability === "available")
+        ? toShift
+        : null,
     };
   });
 }

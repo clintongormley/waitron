@@ -155,10 +155,22 @@ describe("requestSwap", () => {
     await expect(accept()).rejects.toMatchObject({ code: "swap.shift_unavailable" });
     await run((tx) => backend.publishRoster(tx, { versionId: draft.versionId }));
     await accept();
-    expect((await run(listPendingSwaps)).find(({ id }) => id === swapId)).toMatchObject({
+    const pending = async () => (await run(listPendingSwaps)).find(({ id }) => id === swapId);
+    expect(await pending()).toMatchObject({
       status: "accepted",
       toShiftId: draft.shiftIds.get(toShiftId),
     });
+    const nextDraft = await run((tx) =>
+      backend.copyPublishedToDraft(tx, { versionId: draft.versionId }),
+    );
+    const approve = () =>
+      run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: requester }));
+    await expect(approve()).rejects.toMatchObject({ code: "swap.shift_unavailable" });
+    expect(await pending()).toMatchObject({ status: "accepted", paused: true });
+    await run((tx) => backend.publishRoster(tx, { versionId: nextDraft.versionId }));
+    expect(await pending()).toMatchObject({ status: "accepted", paused: false });
+    await approve();
+    expect(await pending()).toBeUndefined();
   });
 
   it("throws shift.not_found when the offered from_shift does not exist", async () => {
@@ -357,12 +369,9 @@ describe("acceptSwap", () => {
 });
 
 describe("decideSwap", () => {
-  async function acceptedSwap(): Promise<string> {
-    const requester = await seedPerson(suite.db, `req-${crypto.randomUUID()}`);
-    const toPerson = await seedPerson(suite.db, `to-${crypto.randomUUID()}`);
-    const fromShift = await insertDraftShift(suite.db, {
-      personId: requester,
-    });
+  async function acceptedSwap(period: string): Promise<string> {
+    const { requester, toPerson, fromShift, rosterVersionId } = await twoPeopleAndAShift(period);
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
     return insertShiftSwap(suite.db, {
       requestedByPersonId: requester,
       fromShiftId: fromShift,
@@ -372,7 +381,7 @@ describe("decideSwap", () => {
   }
 
   it("approves an accepted swap, stamping the decider and decided_at", async () => {
-    const swapId = await acceptedSwap();
+    const swapId = await acceptedSwap("2026-04-13");
     const decider = await seedPerson(suite.db, `mgr-${crypto.randomUUID()}`);
     await run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: decider }));
     const rows = await suite.db.execute<{
@@ -386,7 +395,7 @@ describe("decideSwap", () => {
   });
 
   it("rejects an accepted swap (decision 'rejected')", async () => {
-    const swapId = await acceptedSwap();
+    const swapId = await acceptedSwap("2026-04-20");
     await run((tx) => decideSwap(tx, { swapId, decision: "rejected", decidedByPersonId: null }));
     const rows = await suite.db.execute<{ status: string }>(
       sql`select status from shift_swaps where id = ${swapId}`,
@@ -426,7 +435,7 @@ describe("decideSwap", () => {
   });
 
   it("throws swap.not_decidable for an already-approved swap (terminal state)", async () => {
-    const swapId = await acceptedSwap();
+    const swapId = await acceptedSwap("2026-04-27");
     await run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: null }));
     const code = await codeOfRejection(() =>
       run((tx) => decideSwap(tx, { swapId, decision: "rejected", decidedByPersonId: null })),

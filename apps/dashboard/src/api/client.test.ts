@@ -1187,6 +1187,7 @@ describe("DashboardApi — approvals", () => {
         toShift: null,
         status: "accepted",
         createdAt: "2026-03-02T00:00:00Z",
+        paused: false,
       },
     ];
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(rows));
@@ -1336,6 +1337,7 @@ describe("DashboardApi — whoami + my schedule (staff self-service)", () => {
         status: "requested",
         createdAt: "2026-05-05T00:00:00Z",
         direction: "offered_to_me",
+        paused: false,
         fromShift: null,
         toShift: null,
       },

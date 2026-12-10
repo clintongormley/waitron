@@ -43,6 +43,7 @@ const offeredToMe: MySwap = {
   status: "requested",
   createdAt: "2026-05-01T10:00:00Z",
   direction: "offered_to_me",
+  paused: false,
 };
 const requestedByMe: MySwap = {
   id: "sw-mine",
@@ -55,6 +56,7 @@ const requestedByMe: MySwap = {
   status: "requested",
   createdAt: "2026-05-02T10:00:00Z",
   direction: "requested_by_me",
+  paused: false,
 };
 const absences: MyAbsence[] = [
   {
@@ -115,7 +117,7 @@ describe("scheduleWindow", () => {
 
 describe("my-schedule-screen", () => {
   it("shows both shifts, and updates a withheld offer when a new rota is published", async () => {
-    const withheld = { ...offeredToMe, toShift: null };
+    const withheld = { ...offeredToMe, toShift: null, paused: true };
     const api = Object.assign(
       stubApi({
         listMySwaps: vi.fn().mockResolvedValueOnce([withheld]).mockResolvedValue([offeredToMe]),
@@ -125,9 +127,7 @@ describe("my-schedule-screen", () => {
     const { el } = await mount(api);
     await flush(el);
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")!;
-    expect(row.textContent?.replace(/\s+/g, " ")).toContain(
-      "Turno a cambio: Horario del turno no disponible",
-    );
+    expect(row.textContent).toContain(codeMessage("swap.shift_unavailable"));
     expect(row.querySelector("[data-test=accept-sw-offered]")).toBeNull();
     api.liveData.invalidate([{ type: "roster_versions", id: "new-rota" }]);
     await vi.waitFor(() =>
