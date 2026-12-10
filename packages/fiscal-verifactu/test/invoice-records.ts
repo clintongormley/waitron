@@ -363,3 +363,32 @@ export async function stopRecord(db: Database, recordId: string): Promise<void> 
     .set({ estado: "detenido" })
     .where(eq(verifactuSubmissions.registroId, recordId));
 }
+
+/** Every record, oldest first, with what a corrective says of the invoices it corrects. */
+export async function filedRecords(db: Database) {
+  const rows = await db
+    .select()
+    .from(verifactuRecords)
+    .orderBy(sql`${verifactuRecords}.rowid`);
+  return rows.map((row) => {
+    const corrected = row.facturasRectificadas as {
+      IDFacturaRectificada: { NumSerieFactura: string }[];
+    } | null;
+    const replaced = row.importeRectificacion as {
+      BaseRectificada: string;
+      CuotaRectificada: string;
+    } | null;
+    return {
+      cancellation: row.tipoRegistro === "anulacion",
+      saleId: row.saleId,
+      kind: row.tipoFactura,
+      /** How a corrective corrects: by substitution (S) or by differences (I). */
+      method: row.tipoRectificativa,
+      total: row.importeTotal,
+      vat: row.cuotaTotal,
+      /** The figures a corrective by substitution takes the place of. */
+      replaced: replaced && { base: replaced.BaseRectificada, vat: replaced.CuotaRectificada },
+      corrects: corrected?.IDFacturaRectificada.map((invoice) => invoice.NumSerieFactura) ?? [],
+    };
+  });
+}

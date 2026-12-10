@@ -68,8 +68,9 @@ import {
   seedGivenAwayLine,
 } from "./testing/cancel-line.js";
 import { heldRow } from "./testing/held-row.js";
-import { issueOrderInvoice } from "./testing/issue-order.js";
+import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
+import { revisionOf as partyRevisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import {
@@ -694,6 +695,32 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       send: (app) => as(app, "POST", `/api/parties/${partyId}/unpaid-departure`, body),
       grows: ["departures", "records"],
     };
+  },
+  "a close without paying that takes a dish off a receipt": async () => {
+    const party = await seatedWith(venue, "Red wine bottle", "Seafood rice");
+    await serve(venue, party, party.tabId, "Seafood rice");
+    await printOrderForTest(
+      {
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+      },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    const path = `/api/bills/${party.tabId}/close-without-paying`;
+    const { shown } = (await as(venue.app, "GET", path)).json;
+    const body = {
+      submissionId: randomUUID(),
+      ending: "unpaid",
+      shown,
+      expectedPartyRevision: partyRevisionOf(venue, party.partyId),
+      expectedEdits: [await readBillEditState(venue.db, party.tabId)],
+      override: OVERRIDE(),
+    };
+    return { send: (app) => as(app, "POST", path, body), grows: ["departures", "records"] };
   },
   "a Print the bill of a full invoice sent by email": async () => {
     // A full invoice names the seller's address.

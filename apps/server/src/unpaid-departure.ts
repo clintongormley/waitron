@@ -6,6 +6,7 @@ import { and, inArray, isNull, eq, getTableColumns } from "drizzle-orm";
 import {
   lineServiceCancellations,
   nowIso,
+  orderGroups,
   ticketItems,
   unpaidDepartures,
   workingOrderLines,
@@ -170,7 +171,8 @@ export async function issueOwing(
 
 /**
  * Records the issued `bill` left unpaid for `owed`, or settles it when `due` is 0.00;
- * stops its kitchen work, and closes the party when nothing else keeps it open.
+ * stops its kitchen work, or with `stopEveryDish` every dish not served, and closes the party when
+ * nothing else keeps it open.
  */
 export async function leaveUnpaid(
   tx: Transaction,
@@ -191,6 +193,7 @@ export async function leaveUnpaid(
     authorizedBy: string;
     /** Names this request's attendance activity. */
     activityKey: string;
+    stopEveryDish?: true;
   },
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
   const { bill, saleId, due, partyId, expectedEdits, operatorId } = left;
@@ -208,7 +211,13 @@ export async function leaveUnpaid(
           deviceId: cfg.origin.deviceId,
         });
   if (decimalToCents(due) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
-  const stopped = await stopDepartureKitchen(tx, cfg, [billId], operatorId);
+  const stopped = await stopDepartureKitchen(
+    tx,
+    cfg,
+    [billId],
+    operatorId,
+    left.stopEveryDish === true,
+  );
   await captureKitchenActivity(
     tx,
     deps.attendance === undefined ? undefined : { recorder: deps.attendance, clock: deps.clock },
@@ -247,11 +256,14 @@ export async function leaveUnpaid(
   return { ...closed, departures };
 }
 
+/** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or
+ * with `everyDish` all of them, telling the kitchen of the held ones too. */
 async function stopDepartureKitchen(
   tx: Transaction,
   cfg: DeviceRequestConfig,
   billIds: string[],
   operatorId: string,
+  everyDish: boolean,
 ): Promise<{ kitchenBillIds: string[]; cancelledBillIds: string[] }> {
   const bills = await tx
     .select({ id: workingOrders.id })
@@ -278,7 +290,7 @@ async function stopDepartureKitchen(
   const rows = await tx
     .select()
     .from(workingOrderLines)
-    .where(inArray(workingOrderLines.workingOrderId, kitchenBillIds));
+    .where(inArray(workingOrderLines.workingOrderId, everyDish ? ids : kitchenBillIds));
   const dishes = rows.filter((line) => line.parentLineId === null);
   const priors = await tx
     .select()
@@ -299,24 +311,31 @@ async function stopDepartureKitchen(
       dish.servedQuantity -
       (priors.find((row) => row.lineId === dish.id)?.quantity ?? 0);
     return off > 0 &&
-      (work.get(dish.id) ?? []).some(
-        (item) => remote.has(item.workingOrderLineId) && item.firedAt !== null,
-      )
+      (everyDish ||
+        (work.get(dish.id) ?? []).some(
+          (item) => remote.has(item.workingOrderLineId) && item.firedAt !== null,
+        ))
       ? [{ dish, off }]
       : [];
   });
   const families = serviceCancellationFamilies(rows, taken, priors);
+  let hold: Parameters<typeof enqueueServiceCancellation>[6];
+  if (everyDish) {
+    const groupIds = taken.flatMap(({ dish }) => dish.groupId ?? []);
+    const groups = await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
+    hold = { groupOf: (dish) => groups.find((group) => group.id === dish.groupId) };
+  }
   const cancelledBillIds = [...new Set(taken.map(({ dish }) => dish.workingOrderId))];
   for (const billId of cancelledBillIds) {
     const selected = families.filter(({ dish }) => dish.workingOrderId === billId);
-    await enqueueServiceCancellation(tx, cfg, billId, selected, work);
+    await enqueueServiceCancellation(tx, cfg, billId, selected, work, undefined, hold);
     for (const family of selected)
       await writeServiceCancellations(
         tx,
         [family],
         operatorId,
         (work.get(family.dish.id) ?? []).some(
-          (item) => remote.has(item.workingOrderLineId) && isStarted(item.state),
+          (item) => (everyDish || remote.has(item.workingOrderLineId)) && isStarted(item.state),
         ),
       );
   }
