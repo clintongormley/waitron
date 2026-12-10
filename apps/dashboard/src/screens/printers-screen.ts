@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { createLabelComparator } from "@waitron/shared";
 import { keyed } from "lit/directives/keyed.js";
-import { ifDefined } from "lit/directives/if-defined.js";
 import {
   DialogEntryHistory,
   rowActionTail,
@@ -69,6 +68,7 @@ import {
   printAgentRows,
   printAgentsIntro,
   printAgentsStyles,
+  printAgentAddButton,
   printAgentsTable,
   type PrintAgentTableRow,
 } from "./print-agents-view.js";
@@ -137,6 +137,7 @@ import {
 import {
   movePrintoutColumn,
   printoutColumn,
+  printQueueIntro,
   printerQueueStyles,
   queueJobStatusSearch,
   renderMoveResult,
@@ -542,6 +543,8 @@ export class PrintersScreen extends LitElement {
       this.#printerGone(id, true);
       return;
     }
+    if ((printer || page) && this.listRefusalKey === "printers.link_unavailable")
+      this.#listRefusals.clear();
     const editor = this.#url.read("editor");
     const step = this.#url.read("step");
     const target =
@@ -1328,15 +1331,16 @@ export class PrintersScreen extends LitElement {
     this.agents = await this.api.listAgents();
   }
 
-  #openAgentModal(): void {
+  readonly #openAgentModal = (): void => {
     if (this.addingAgent) return;
+    this.#agentRefusals.clear();
     this.#agentEpoch++;
     this.errorKey = null;
     this.addingAgent = true;
     void this.#hold.start();
     void this.#scanAgents();
     this.#agentClock.start();
-  }
+  };
 
   #stopAgentModal(): void {
     if (!this.addingAgent) return;
@@ -2597,9 +2601,12 @@ export class PrintersScreen extends LitElement {
   #renderAgentsSection(): TemplateResult {
     const rows = printAgentRows(this.agents, this.printers, this.pagePrinters, this.discovered);
     const unread = rows.length === 0 && this.#queries.failing("listAgents");
-    const add = this.#renderAddAgent(rows.length === 0 ? "empty-action" : "toolbar-end");
+    const add = printAgentAddButton(
+      this.#openAgentModal,
+      rows.length === 0 ? "empty-action" : "toolbar-end",
+    );
     return html`<section>
-      ${printAgentsIntro()} ${unread ? this.#renderAddAgent() : nothing}
+      ${printAgentsIntro()} ${unread ? printAgentAddButton(this.#openAgentModal) : nothing}
       ${this.#unreadTable(unread, (errorMessage) =>
         printAgentsTable(
           rows,
@@ -3739,10 +3746,14 @@ export class PrintersScreen extends LitElement {
 
   @state() private listRefusalKey: string | null = null;
   #shownOutsideList: string | null = null;
-  readonly #listRefusals = new ListRefusalActions(this, "#printers-table", () => {
-    this.listRefusalKey = this.#shownOutsideList = null;
-    if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
-  });
+  readonly #listRefusals = new ListRefusalActions(
+    this,
+    '#printers-table, [data-test="jobs-table"]',
+    () => {
+      this.listRefusalKey = this.#shownOutsideList = null;
+      if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
+    },
+  );
 
   get #listRefusal(): string | null {
     const pages = this.#testPages;
@@ -3886,16 +3897,6 @@ export class PrintersScreen extends LitElement {
         >`,
       ])}
     </dashboard-row-actions>`;
-  }
-
-  #renderAddAgent(slot?: "empty-action" | "toolbar-end"): TemplateResult {
-    return html`<wt-button
-      slot=${ifDefined(slot)}
-      variant="secondary"
-      data-test="open-add-agent"
-      @click=${() => this.#openAgentModal()}
-      >${t("printers.add_agent")}</wt-button
-    >`;
   }
 
   #renderAddPrinter(): TemplateResult {
@@ -4081,24 +4082,16 @@ export class PrintersScreen extends LitElement {
     ];
   }
 
-  #renderJobsSection(): TemplateResult {
+  #renderJobsSection(linkRefusal: string | null): TemplateResult {
     const delivered = this.jobs.filter((job) => job.status === "done" || job.status === "unknown");
     const hasOlder = delivered.length >= 100;
+    const unread = this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
     return html`<section>
+      ${unread && this.refreshErrorKey !== null ? this.#listRefusals.render(linkRefusal, t("action.close")) : nothing}
       ${this.#unreadTable(
-        this.jobs.length === 0 && this.#queries.failing("listRecentJobs"),
+        unread,
         (errorMessage) =>
-          html`<div class="printer-tab-help">
-              <wt-help-tooltip
-                mode="help-mode"
-                data-test="queue-help"
-                aria-label=${fill("help.badge_label", { part: t("printers.jobs_title") })}
-                guide-href=${guideHref("printers.print-queue")}
-                guide-label=${t("help.guide_link")}
-                >${t("printers.queue_help")}</wt-help-tooltip
-              >
-              <p class="hint">${t("printers.jobs_limit")}</p>
-            </div>
+          html`<div class="printer-tab-help">${printQueueIntro()}</div>
             ${renderMoveResult(this.moveResult)}
             ${
               this.canManage
@@ -4160,7 +4153,8 @@ export class PrintersScreen extends LitElement {
                 .loadingMessage=${t("printers.table_loading")}
                 .emptyMessage=${t("printers.no_jobs")}
                 .errorMessage=${errorMessage}
-              ></wt-data-table>`,
+                >${this.#listRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
+              >`,
             )}`,
       )}
     </section>`;
@@ -5192,7 +5186,10 @@ export class PrintersScreen extends LitElement {
       () => (this.reprintSentTo = null),
     );
     const dialogOpen = this.#dialogShowsRefreshError || this.selectedPrinterId !== null;
-    const pageError = this.errorKey ?? (this.view === "printers" ? null : this.#listRefusal);
+    const queueLinkRefusal =
+      this.view === "queue" && this.#listRefusal === "printers.link_unavailable";
+    const pageError =
+      this.errorKey ?? (this.view === "printers" || queueLinkRefusal ? null : this.#listRefusal);
     const rows = printerListRows(
       this.printers,
       this.pagePrinters,
@@ -5217,13 +5214,15 @@ export class PrintersScreen extends LitElement {
           { key: "agents", label: t("printers.agents_tab") },
         ]}
         @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
-          if (this.view === "printers") this.#listRefusals.clear();
+          if (this.view === "printers" || queueLinkRefusal) this.#listRefusals.clear();
           else this.#shownOutsideList = this.#listRefusal;
           this.view = event.detail.value;
           this.#url.write({ dashboard: "printers", view: this.view, agent: null });
         }}
       >
-        <div slot="queue">${this.#renderJobsSection()}</div>
+        <div slot="queue">
+          ${this.#renderJobsSection(queueLinkRefusal ? t("printers.link_unavailable") : null)}
+        </div>
         <div slot="printers">${this.#renderPrintersSection(rows, dialogOpen)}</div>
         <div slot="agents">${this.#renderAgentsSection()}</div>
       </wt-tabs>

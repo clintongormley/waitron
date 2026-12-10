@@ -10,6 +10,7 @@ import {
 } from "@waitron/ui";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import { css, html, nothing, type TemplateResult } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import type {
   DiscoveredPrinter,
   PagePrinterRow,
@@ -192,6 +193,16 @@ export function printAgentColumns(
     },
     { key: "actions", label: t("printers.actions"), pinned: "end", cell: actions },
   ];
+}
+
+export function printAgentAddButton(open: () => void, slot?: "empty-action" | "toolbar-end") {
+  return html`<wt-button
+    slot=${ifDefined(slot)}
+    variant="secondary"
+    data-test="open-add-agent"
+    @click=${open}
+    >${t("printers.add_agent")}</wt-button
+  >`;
 }
 
 export function printAgentsTable(

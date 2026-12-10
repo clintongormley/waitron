@@ -204,7 +204,7 @@ it.each([[[]], [[{ ...kitchenAgent, active: false }]]])(
     expect(location.pathname).toBe("/printers/view/agents");
     expect(location.search).toBe("?keep=yes");
     expect(root.querySelector("[data-test=edit-agent-modal]")).toBeNull();
-    refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    await userEvent.click(root.querySelector<HTMLElement>('[data-test="open-add-agent"]')!);
     await expect.poll(refusal).toBeNull();
   },
 );
@@ -397,19 +397,41 @@ it.each(["edit-cancel", "calibration-save", "calibration-escape"] as const)(
   },
 );
 
-it("a missing saved printer keeps the not-found refusal", async () => {
-  const { app } = await mountPrinterApp({ path: path("missing") });
+it.each(["printers", "queue"])(
+  "a missing saved printer shows the refusal above the %s rows",
+  async (view) => {
+    const { app } = await mountPrinterApp({ path: `/printers/view/${view}/printer/missing` });
+    const root = printerScreen(app).shadowRoot!;
+    const table = view === "printers" ? "#printers-table" : '[data-test="jobs-table"]';
+    const refusal = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        `${table} wt-banner[variant="floating-dismissible"]`,
+      );
+    await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
+    expect(location.pathname).toBe(`/printers/view/${view}`);
+    expect(root.querySelector("[data-test=printer-details-modal]")).toHaveProperty("open", false);
+    expect(root.querySelector("[data-test=printer-setting-unavailable]")).toBeNull();
+    refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    await expect.poll(refusal).toBeNull();
+  },
+);
+
+it("keeps the saved printer refusal and Retry when the print queue read fails", async () => {
+  const { app } = await mountPrinterApp({
+    path: "/printers/view/queue/printer/missing",
+    respond: (url) =>
+      url === "/management-api/print-jobs?moveOffers=1"
+        ? Promise.resolve(Response.json({ code: "connection.failed" }, { status: 503 }))
+        : undefined,
+  });
   const root = printerScreen(app).shadowRoot!;
   const refusal = () =>
     root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      '#printers-table wt-banner[variant="floating-dismissible"]',
+      'wt-banner[variant="floating-dismissible"]',
     );
   await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
-  expect(location.pathname).toBe("/printers/view/printers");
-  expect(root.querySelector("[data-test=printer-details-modal]")).toHaveProperty("open", false);
-  expect(root.querySelector("[data-test=printer-setting-unavailable]")).toBeNull();
-  refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
-  await expect.poll(refusal).toBeNull();
+  await expect.element(page.getByRole("button", { name: "Refresh lists" })).toBeVisible();
+  expect(location.pathname).toBe("/printers/view/queue");
 });
 
 it("the drawer guidance opens an operable Edit from Delete in printer details", async () => {

@@ -1066,6 +1066,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   #openEditor(reader: ReaderRow, opener?: HTMLElement): void {
+    this.#readerRefusals.clear();
     this.#opener = opener ?? this.renderRoot.querySelector<HTMLElement>("h1") ?? undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
@@ -2193,6 +2194,7 @@ export class PaymentsScreen extends LitElement {
 
   #startAddReader(): void {
     if (this.providers === undefined || this.#listQueries.failing("listPaymentProviders")) return;
+    this.#readerRefusals.clear();
     const connected = this.providers.filter((provider) => provider.state === "connected");
     if (connected.length === 1) void this.#onAddReader(connected[0]!.providerId);
     else if (connected.length > 1) this.choosingProvider = true;

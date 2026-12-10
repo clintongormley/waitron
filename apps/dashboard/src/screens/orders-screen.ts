@@ -705,6 +705,7 @@ export class OrdersScreen extends LitElement {
         @wt-query-change=${this.#tableQuery}
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
+          this.#savedLinkRefusal.clear();
           this.#pages.move(event.detail.page);
         }}
         .rows=${rows}

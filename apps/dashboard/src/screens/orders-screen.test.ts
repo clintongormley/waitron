@@ -992,6 +992,11 @@ describe("dashboard Orders", () => {
     });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
+    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("[data-next-page]")!);
+    await expect
+      .poll(() => table.shadowRoot!.querySelector('.pagination [role="status"]')?.textContent)
+      .toContain("51");
+    expect(el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
     await expect.poll(() => detail.orderId).toBe(ROW.id);
     expect(

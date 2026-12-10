@@ -2,6 +2,7 @@ import { css, html, nothing } from "lit";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { PrintJobRow, PrintQueueMoveOffer } from "../api/printing-api.js";
 import { printJobLabel } from "../widgets/print-job-label.js";
+import { guideHref } from "../help-guide.js";
 import { jobStatusName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -14,7 +15,22 @@ import {
 } from "../widgets/printer-job-status.js";
 import "../widgets/status-dot.js";
 
+export function printQueueIntro() {
+  return html`<wt-help-tooltip
+      mode="help-mode"
+      data-test="queue-help"
+      aria-label=${fill("help.badge_label", { part: t("printers.jobs_title") })}
+      guide-href=${guideHref("printers.print-queue")}
+      guide-label=${t("help.guide_link")}
+      >${t("printers.queue_help")}</wt-help-tooltip
+    >
+    <p class="hint">${t("printers.jobs_limit")}</p>`;
+}
+
 export const printerQueueStyles = css`
+  .list-refusal:not([slot]) {
+    --wt-floating-refusal-position: relative;
+  }
   wt-data-table::part(job-reason) {
     max-width: calc(var(--wt-space-6) * 8);
     overflow-wrap: anywhere;

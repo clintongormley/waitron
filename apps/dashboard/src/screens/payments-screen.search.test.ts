@@ -166,6 +166,42 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await expect.poll(refusal).toBeNull();
 });
+it("keeps the connect-provider heading clear when a missing reader returns to an empty list", async () => {
+  const { app } = await mountReaderApp({
+    path: "/payments/reader/missing",
+    readers: [],
+    respond: (path) =>
+      path === "/management-api/payments/providers"
+        ? Promise.resolve(Response.json([]))
+        : undefined,
+  });
+  const root = readerScreen(app).shadowRoot!;
+  const refusal = () => root.querySelector('wt-banner[variant="floating-dismissible"]');
+  const heading = () => root.querySelector("#card-provider-needed-title");
+  await expect.poll(heading).toBeTruthy();
+  await expect.poll(refusal).toBeTruthy();
+  expect(refusal()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    heading()!.getBoundingClientRect().top,
+  );
+});
+
+it.each(["edit", "add"])(
+  "dismisses a saved reader refusal when staff choose %s",
+  async (action) => {
+    const { app } = await mountReaderApp({ path: "/payments/reader/missing" });
+    const root = readerScreen(app).shadowRoot!;
+    const refusal = () => root.querySelector('wt-banner[variant="floating-dismissible"]');
+    await expect.poll(refusal).toBeTruthy();
+    const control = () =>
+      action === "edit"
+        ? deep(root, '[data-test="edit-r1"]')
+        : deep(root, '[data-test="add-reader"]');
+    await expect.poll(control).toBeTruthy();
+    (control() as HTMLElement).click();
+    await expect.poll(refusal).toBeNull();
+  },
+);
+
 it("live reads retain the linked draft and disappearance clears its address", async () => {
   let rows = [reader];
   const { app, api } = await mountReaderApp({
