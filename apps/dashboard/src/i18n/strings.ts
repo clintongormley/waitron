@@ -3635,7 +3635,7 @@ export const en = {
   "device_profiles.open_devices": "Open these devices",
   "device_profiles.name": "Name",
   "device_profiles.where_serves": "Where it serves",
-  "device_profiles.setting_unavailable": "This profile does not offer that tab.",
+  "device_profiles.setting_unavailable": "This setting is unavailable for this profile.",
   "device_profiles.tab.general": "General",
   "device_profiles.tab.kitchen": "Kitchen screen",
   "device_profiles.tab.capabilities": "What it can do",
@@ -3749,10 +3749,10 @@ export const en = {
   "device_profiles.starting_screen_counter": "Counter",
   "device_profiles.starting_screen_default": "Default screen",
   "device_profiles.capabilities_help":
-    "This tab sets what staff can do on this till and which screen it opens first. It also sets the stations or zones for a kitchen screen on the till.",
+    "Choose what staff can do on this till and which screen it opens first. You can also choose the stations or zones for a kitchen screen on the till.",
   "device_profiles.capabilities_help_label": "Help with What it can do",
   "device_profiles.kitchen_help":
-    "This tab sets the board this device opens, which orders it shows and what staff can do from it. A Pass display is for watching only.",
+    "Choose the board this device opens, which orders it shows and what staff can do from it. A Pass display is for watching only.",
   "device_profiles.kitchen_help_label": "Help with Kitchen screen",
   "device_profiles.screen.show-schedule": "My schedule",
   "device_profiles.department_disabled_mark": "Deleted",
@@ -9058,7 +9058,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.open_devices": "Abrir estos dispositivos",
   "device_profiles.name": "Nombre",
   "device_profiles.where_serves": "Dónde atiende",
-  "device_profiles.setting_unavailable": "Este perfil no ofrece esa pestaña.",
+  "device_profiles.setting_unavailable": "Este ajuste no está disponible para este perfil.",
   "device_profiles.tab.general": "General",
   "device_profiles.tab.kitchen": "Pantalla de cocina",
   "device_profiles.tab.capabilities": "Qué puede hacer",
@@ -9174,10 +9174,10 @@ export const es: Record<StringKey, string> = {
   "device_profiles.starting_screen_counter": "Mostrador",
   "device_profiles.starting_screen_default": "Pantalla predeterminada",
   "device_profiles.capabilities_help":
-    "Esta pestaña define qué puede hacer el personal en esta caja y qué pantalla se abre primero. También define las estaciones o zonas de su pantalla de cocina.",
+    "Elige qué puede hacer el personal en esta caja y qué pantalla se abre primero. Elige también las estaciones o zonas de su pantalla de cocina.",
   "device_profiles.capabilities_help_label": "Ayuda sobre Qué puede hacer",
   "device_profiles.kitchen_help":
-    "Esta pestaña define qué pantalla abre este dispositivo, qué pedidos muestra y qué puede hacer el personal desde ella. La Pantalla de pase es solo de consulta.",
+    "Elige qué pantalla abre este dispositivo, qué pedidos muestra y qué puede hacer el personal desde ella. La Pantalla de pase es solo de consulta.",
   "device_profiles.kitchen_help_label": "Ayuda sobre Pantalla de cocina",
   "device_profiles.screen.show-schedule": "Mi horario",
   "device_profiles.department_disabled_mark": "Eliminado",

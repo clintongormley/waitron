@@ -162,7 +162,64 @@ async function saveState(el: DeviceProfilesScreen) {
 afterEach(cleanupWidgets);
 afterEach(() => setHelpMode(false));
 
-async function visibleHelp(root: ShadowRoot): Promise<number> {
+it("keeps independent phone sections and the profile draft across layout changes", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const { el, host } = await mountWidget<DeviceProfilesScreen>(
+    "dashboard-device-profiles-screen",
+    { api: stubApi() },
+    "light",
+  );
+  await flush(el);
+  await profileAction(el, "edit-p1");
+  await flush(el);
+  const root = el.shadowRoot!;
+  const headings = [...root.querySelectorAll("wt-disclosure[data-profile-section]")].map(
+    (section) => section.shadowRoot!.querySelector("button")!,
+  );
+  expect(headings).toHaveLength(5);
+  expect(headings.map((button) => button.getAttribute("aria-expanded"))).toEqual([
+    "true",
+    "false",
+    "false",
+    "false",
+    "false",
+  ]);
+  for (const button of headings) {
+    const { left, right } = button.getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(390);
+  }
+  headings[1]!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(headings[1]!.getAttribute("aria-expanded")).toBe("true");
+  expect(headings[0]!.getAttribute("aria-expanded")).toBe("true");
+
+  const name = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[data-test=profile-name]")!;
+  await userEvent.fill(name().shadowRoot!.querySelector("input")!, "Terrace counter");
+  await userEvent.click(headings[0]!);
+  expect(headings[0]!.getAttribute("aria-expanded")).toBe("false");
+  await userEvent.click(headings[0]!);
+  expect(name().value).toBe("Terrace counter");
+
+  await page.viewport(1280, 900);
+  await expect.poll(() => root.querySelector("wt-tabs")?.value).toBe("general");
+  await selectProfileTab(el, "equipment");
+  await page.viewport(390, 844);
+  await expect
+    .poll(() =>
+      root.querySelector('wt-disclosure[data-profile-section="equipment"]')?.hasAttribute("open"),
+    )
+    .toBe(true);
+  expect(root.querySelectorAll('[data-test="profile-name"]')).toHaveLength(1);
+  expect(name().value).toBe("Terrace counter");
+  expect(await saveState(el)).toEqual(["primary", false, false]);
+  await expectNoA11yViolations(host);
+});
+
+async function visibleHelp(root: ParentNode): Promise<number> {
   const badges = [
     ...root.querySelectorAll<HTMLElementTagNameMap["wt-help-tooltip"]>("wt-help-tooltip"),
   ];
@@ -442,8 +499,10 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     const link = nav.querySelector("a")!;
     expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(nav.textContent?.trim()).toBe(link.textContent?.trim());
+    const where = () => root.querySelector('wt-disclosure[data-profile-section="where"]');
+    await expect.poll(where).not.toBeNull();
     await selectProfileTab(el, "where");
-    expect(await visibleHelp(root)).toBe(2);
+    expect(await visibleHelp(where()!)).toBe(2);
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 
@@ -520,6 +579,14 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       await selectProfileTab(el, "equipment");
       expect(profilePrinterControl(el, "cash-drawer-printers-pr2")).not.toBeNull();
       await expectNoA11yViolations(host);
+      const equipment = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+        'wt-disclosure[data-profile-section="equipment"]',
+      );
+      if (width === 390) {
+        expect(equipment?.open).toBe(true);
+        await userEvent.click(equipment!.shadowRoot!.querySelector("button")!);
+        expect(equipment!.open).toBe(false);
+      }
       await rename(el, "Bar");
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
       await flush(el);
@@ -530,7 +597,17 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       expect(profilePrinterTable(el)?.shadowRoot?.activeElement).toBe(
         profilePrinterControl(el, "receipt-printers-pr1"),
       );
-      expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("equipment");
+      if (width === 390) {
+        expect(equipment!.open).toBe(true);
+        await userEvent.click(equipment!.shadowRoot!.querySelector("button")!);
+        expect(equipment!.open).toBe(true);
+        await userEvent.click(profilePrinterControl(el, "receipt-printers-pr1")!);
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("[data-test=receipt-printers-error]")).toBeNull();
+        expect(equipment!.open).toBe(true);
+      } else {
+        expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("equipment");
+      }
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
       await page.viewport(1280, 900);
@@ -580,10 +657,18 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await page.viewport(641, 900);
     expect(label.getBoundingClientRect().width).toBeLessThan(scroll.clientWidth / 3);
     await page.viewport(1440, 900);
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-tabs")?.value).toBe("equipment");
+    const wideTable = profilePrinterTable(el)!;
+    await wideTable.updateComplete;
+    const wideScroll = wideTable.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    const wideLabel = profilePrinterControl(el, "invoice-printers-pr-terrace")!
+      .closest("tr")!
+      .querySelector('th[scope="row"]')!;
+    text.selectNodeContents(wideLabel.querySelector('[part~="printer-assignment-name"]')!);
     expect(text.getClientRects()).toHaveLength(1);
-    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-    expect(nameDivider()).toBe("0px");
-    await vi.waitFor(() => expect(edgeCue()).toBe("none"));
+    expect(wideScroll.scrollWidth).toBe(wideScroll.clientWidth);
+    expect(getComputedStyle(wideLabel, "::before").borderInlineEndWidth).toBe("0px");
+    await vi.waitFor(() => expect(getComputedStyle(wideScroll).maskImage).toBe("none"));
   });
 
   it.each([390, 1280])(
@@ -641,6 +726,10 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       await profileAction(el, "edit-p2");
       await flush(el);
       await selectProfileTab(el, "kitchen");
+      const kitchenHeading = el.shadowRoot!.querySelector(
+        '[data-test="profile-kitchen"] .panel-subtitle',
+      )!;
+      expect(getComputedStyle(kitchenHeading).textTransform).toBe("uppercase");
       expect(
         el.shadowRoot!.querySelector("[data-test=profile-station-screen-station-s-off]"),
       ).toBeNull();

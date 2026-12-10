@@ -23,6 +23,7 @@ export class DeviceProfilesAddress {
   #linkedProfile: string | null = null;
   #addressProfile: string | null = null;
   #addressNew = false;
+  #writingView = false;
 
   constructor(
     host: LitElement,
@@ -52,7 +53,7 @@ export class DeviceProfilesAddress {
   }
 
   #restore(): void {
-    if (this.#url.read("dashboard") !== "device-profiles") return;
+    if (this.#writingView || this.#url.read("dashboard") !== "device-profiles") return;
     const before = this.#addressProfile;
     const wasNew = this.#addressNew;
     const editingId = this.editor.editedId();
@@ -96,7 +97,13 @@ export class DeviceProfilesAddress {
     }
     const url = new URL(guard.href);
     url.pathname = `${dashboardPath.basePath}/device-profiles/profile/${encodePathSegment(id)}/view/${tab}`;
-    guard.rewrite(url);
+    // The editor already selected this section before changing its address.
+    this.#writingView = true;
+    try {
+      guard.rewrite(url);
+    } finally {
+      this.#writingView = false;
+    }
   }
 
   /** A guarded write would ask the leave question whenever unsaved input is held. */

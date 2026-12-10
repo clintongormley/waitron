@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
@@ -16,6 +17,9 @@ afterEach(() => {
 it.each(["en-GB", "es-ES"])(
   "declarations equal mounted controls, labels and tabs in %s",
   async (locale) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1280, 900);
     expect(editor).toHaveProperty("profileSettingFields");
     const union = new Set<string>();
     for (const [formFactor, equipment] of [

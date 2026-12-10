@@ -127,7 +127,7 @@ export const catalanDevices = {
   "device_profiles.open_devices": "Obre aquests dispositius",
   "device_profiles.name": "Nom",
   "device_profiles.where_serves": "On dona servei",
-  "device_profiles.setting_unavailable": "Aquest perfil no té aquesta pestanya.",
+  "device_profiles.setting_unavailable": "Aquest ajust no està disponible per a aquest perfil.",
   "device_profiles.tab.general": "General",
   "device_profiles.tab.kitchen": "Pantalla de cuina",
   "device_profiles.tab.capabilities": "Què pot fer",
@@ -245,10 +245,10 @@ export const catalanDevices = {
   "device_profiles.starting_screen_counter": "Taulell",
   "device_profiles.starting_screen_default": "Pantalla predeterminada",
   "device_profiles.capabilities_help":
-    "Aquesta pestanya defineix què pot fer el personal en aquesta caixa i quina pantalla s’obre primer. També defineix les estacions o zones de la pantalla de cuina.",
+    "Tria què pot fer el personal en aquesta caixa i quina pantalla s’obre primer. Tria també les estacions o zones de la pantalla de cuina.",
   "device_profiles.capabilities_help_label": "Ajuda sobre Què pot fer",
   "device_profiles.kitchen_help":
-    "Aquesta pestanya defineix quina pantalla obre aquest dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passaplats és només de consulta.",
+    "Tria quina pantalla obre aquest dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passaplats és només de consulta.",
   "device_profiles.kitchen_help_label": "Ajuda sobre Pantalla de cuina",
   "device_profiles.screen.show-schedule": "El meu horari",
   "device_profiles.department_disabled_mark": "Eliminat",
@@ -360,13 +360,13 @@ export const valencianDevices = {
   "device_profiles.kind": "Tipus de dispositiu",
   "device_profiles.kind.pos": "Caixa, telèfon o tauleta",
   "device_profiles.kind.kds": "Pantalla de cuina",
-  "device_profiles.setting_unavailable": "Este perfil no té esta pestanya.",
+  "device_profiles.setting_unavailable": "Este ajust no està disponible per a este perfil.",
   "device_profiles.search": "Busca perfils",
   "device_profiles.save": "Guarda",
   "device_profiles.capabilities_help":
-    "Esta pestanya definix què pot fer el personal en esta caixa i quina pantalla s’obri primer. També definix les estacions o zones de la pantalla de cuina.",
+    "Tria què pot fer el personal en esta caixa i quina pantalla s’obri primer. Tria també les estacions o zones de la pantalla de cuina.",
   "device_profiles.kitchen_help":
-    "Esta pestanya definix quina pantalla obri este dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passaplats és només de consulta.",
+    "Tria quina pantalla obri este dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passaplats és només de consulta.",
   "device_profiles.capability.close-deferred": "Tanca comptes per a cobrar-los més avant",
   "device_profiles.capability.open-cash-drawer": "Obri el calaix de caixa",
   "device_profiles.capability.print-receipt": "Imprimix tiquets i comprovants de pagament",

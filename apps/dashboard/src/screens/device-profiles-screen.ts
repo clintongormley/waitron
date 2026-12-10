@@ -26,6 +26,13 @@ import {
   renderProfilePurpose,
 } from "../widgets/device-profile-purpose.js";
 import { DeviceProfilesAddress } from "./device-profiles-address.js";
+import {
+  profileEditorSectionStyles,
+  renderProfileEditorSections,
+  type EditorSection,
+  type EditorTab,
+} from "./device-profile-editor-sections.js";
+import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import { profileDeviceNames } from "../device-profile-used-by.js";
 import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
 import {
@@ -50,8 +57,6 @@ import {
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-tabs.js";
-import type { TabItem } from "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -369,7 +374,6 @@ const FIELDS = [
 type EditorField = (typeof FIELDS)[number];
 type FieldErrors = Partial<Record<EditorField, string>>;
 
-type EditorTab = "general" | "where" | "who" | "kitchen" | "capabilities" | "equipment";
 const FIELD_TAB: Record<EditorField, EditorTab> = {
   name: "general",
   inactivity: "general",
@@ -632,6 +636,7 @@ export class DeviceProfilesScreen extends LitElement {
     profilePurposeStyles,
     baseStyles,
     profileEquipmentStyles,
+    profileEditorSectionStyles,
     deviceProfilesListStyles,
     ListRefusalActions.styles,
     pageTitleStyles,
@@ -656,9 +661,6 @@ export class DeviceProfilesScreen extends LitElement {
         min-inline-size: var(--wt-tap-min);
         color: var(--wt-color-primary-text);
         text-decoration: underline;
-      }
-      wt-tabs > section {
-        --wt-field-max-width: var(--wt-form-max-width);
       }
       .list-heading {
         display: flex;
@@ -691,7 +693,7 @@ export class DeviceProfilesScreen extends LitElement {
         max-inline-size: 420px;
       }
       .till-capability-columns > div > [role="group"] > .panel-subtitle,
-      [slot="kitchen"] > [role="group"] > .panel-subtitle {
+      .profile-section.kitchen > [role="group"] > .panel-subtitle {
         color: var(--wt-color-text-muted);
         text-transform: uppercase;
         font-size: var(--wt-font-size-sm);
@@ -785,6 +787,13 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private mode: "list" | "purpose" | "editor" = "list";
   @state() private purpose: ProfilePurpose = "counter";
   @state() private editorTab: EditorTab = "general";
+  readonly #phone = matchMedia(DRAWER_BREAKPOINT);
+  @state() private editorOnPhone = this.#phone.matches;
+  readonly #openSections = new Set<EditorTab>(["general"]);
+  readonly #resizeEditor = () => {
+    this.editorOnPhone = this.#phone.matches;
+    if (this.editorOnPhone) this.#openSections.add(this.editorTab);
+  };
   @state() private targetUnavailable = false;
   readonly #address = new DeviceProfilesAddress(this, {
     editedId: () => (this.mode === "editor" ? this.editingId : null),
@@ -830,13 +839,45 @@ export class DeviceProfilesScreen extends LitElement {
 
   #changeEditorTab(tab: EditorTab): void {
     this.editorTab = tab;
+    if (this.editorOnPhone) this.#openSections.add(tab);
     if (this.editingId !== null) this.#address.changeTab(this.editingId, tab);
+  }
+
+  #toggleEditorSection(tab: EditorTab, open: boolean): void {
+    if (open) this.#changeEditorTab(tab);
+    else this.#openSections.delete(tab);
+    this.requestUpdate();
+  }
+
+  revealAddressedSection(): void {
+    if (this.editorOnPhone && this.mode === "editor" && this.editingId === this.#address.profile)
+      this.#selectTargetTab();
+  }
+
+  #editorSection(tab: EditorTab) {
+    return this.renderRoot.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+      `wt-disclosure[data-profile-section="${tab}"]`,
+    );
+  }
+
+  async #scrollToEditorSection(tab: EditorTab): Promise<void> {
+    await this.updateComplete;
+    const section = this.#editorSection(tab);
+    await section?.whenSettled();
+    if (this.editorTab === tab && section?.open && section.isConnected)
+      section.shadowRoot?.querySelector("button")?.scrollIntoView({ block: "start" });
   }
 
   #selectTargetTab(view = this.#address.view): void {
     const target = view ?? "general";
     this.targetUnavailable = !this.#editorTabs({}).some((tab) => tab.key === target);
-    if (!this.targetUnavailable) this.editorTab = target as EditorTab;
+    if (this.targetUnavailable) return;
+    this.editorTab = target as EditorTab;
+    this.#openSections.add(this.editorTab);
+    if (this.editorOnPhone && view !== null) {
+      this.requestUpdate();
+      void this.#scrollToEditorSection(this.editorTab);
+    }
   }
 
   #closeEditor(writeUrl = true): void {
@@ -1015,6 +1056,7 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#phone.removeEventListener("change", this.#resizeEditor);
     this.#clearDraft();
     this.mode = "list";
     this.#profilesRead = false;
@@ -1028,12 +1070,18 @@ export class DeviceProfilesScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#resizeEditor();
+    this.#phone.addEventListener("change", this.#resizeEditor);
     void this.#load();
     if (this.hasUpdated) this.#watchProfileUsage();
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("canManageDevices") || changed.has("api")) this.#watchProfileUsage();
+    if (this.editorOnPhone && this.mode === "editor") {
+      const errors = this.#errors();
+      for (const field of FIELDS) if (errors[field]) this.#openSections.add(this.#fieldTab(field));
+    }
   }
 
   #watchProfileUsage(): void {
@@ -1298,7 +1346,7 @@ export class DeviceProfilesScreen extends LitElement {
     return profileSettingTab(field, this.draftFormFactor);
   }
 
-  #editorTabs(errors: FieldErrors): TabItem[] {
+  #editorTabs(errors: FieldErrors): EditorSection[] {
     const tabs: { key: EditorTab; label: StringKey }[] = [
       { key: "general", label: "device_profiles.tab.general" },
       ...(this.#ordering()
@@ -1333,9 +1381,10 @@ export class DeviceProfilesScreen extends LitElement {
     await this.updateComplete;
     const field = FIELDS.find((name) => errors[name]);
     if (field === undefined) return;
-    this.#changeEditorTab(this.#fieldTab(field));
+    const tab = this.#fieldTab(field);
+    this.#changeEditorTab(tab);
     await this.updateComplete;
-    await this.renderRoot.querySelector("wt-tabs")?.updateComplete;
+    await (this.#editorSection(tab) ?? this.renderRoot.querySelector("wt-tabs"))?.updateComplete;
     const printers = PRINTER_LISTS.find(
       ({ defaultField, key }) =>
         defaultField === field || (field === "drawerList" && key === "cashDrawerPrinterIds"),
@@ -1450,6 +1499,8 @@ export class DeviceProfilesScreen extends LitElement {
     this.#openingId = null;
     this.editingId = null;
     this.editorTab = "general";
+    this.#openSections.clear();
+    this.#openSections.add("general");
     this.targetUnavailable = false;
     this.draftName = "";
     this.draftCapabilities = [];
@@ -2555,6 +2606,38 @@ export class DeviceProfilesScreen extends LitElement {
     ></wt-combobox>`;
   }
 
+  #renderGeneral(errors: FieldErrors): TemplateResult {
+    return html`
+      <wt-input
+        @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]"))}
+        class="field"
+        data-test="profile-name"
+        name="name"
+        required
+        label=${t("device_profiles.name")}
+        .value=${this.draftName}
+        .error=${errors.name ?? ""}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onName(e)}
+      ></wt-input>
+      ${renderProfileKind(this.draftFormFactor)}
+      ${
+        this.#ordering()
+          ? html`<wt-input
+              @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]"))}
+              class="field"
+              decimal-locale=${currentLocale()}
+              data-test="profile-inactivity"
+              name="inactivityTimeout"
+              label=${t("device_profiles.inactivity_timeout_label")}
+              .value=${this.invalidInactivityText ?? (this.draftInactivityMinutes == null ? "" : String(this.draftInactivityMinutes))}
+              .error=${errors.inactivity ?? ""}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onInactivity(e)}
+            ></wt-input>`
+          : nothing
+      }
+    `;
+  }
+
   #renderEditor(): TemplateResult {
     const errors = this.#errors();
     const ordering = this.#ordering();
@@ -2569,58 +2652,25 @@ export class DeviceProfilesScreen extends LitElement {
       <div class="editor" data-test="editor-form" data-editing-id=${this.editingId ?? nothing}>
         ${this.#profileBreadcrumb()}
         <h1 class="title">${this.#loaded?.name ?? t("device_profiles.add_title")}</h1>
-        <wt-tabs
-          label=${t("device_profiles.title")}
-          .items=${this.#editorTabs(errors)}
-          .value=${this.editorTab}
-          @wt-tab-change=${(event: CustomEvent<{ value: EditorTab }>) => {
-            this.#changeEditorTab(event.detail.value);
-          }}
-        >
-          <section slot="general">
-            <wt-input
-              @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]"))}
-              class="field"
-              data-test="profile-name"
-              name="name"
-              required
-              label=${t("device_profiles.name")}
-              .value=${this.draftName}
-              .error=${errors.name ?? ""}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onName(e)}
-            ></wt-input>
-            ${renderProfileKind(this.draftFormFactor)}
-            ${
-              ordering
-                ? html`<wt-input
-                    @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]"))}
-                    class="field"
-                    decimal-locale=${currentLocale()}
-                    data-test="profile-inactivity"
-                    name="inactivityTimeout"
-                    label=${t("device_profiles.inactivity_timeout_label")}
-                    .value=${this.invalidInactivityText ?? (this.draftInactivityMinutes == null ? "" : String(this.draftInactivityMinutes))}
-                    .error=${errors.inactivity ?? ""}
-                    @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onInactivity(e)}
-                  ></wt-input>`
-                : nothing
-            }
-          </section>
-          ${
-            ordering
-              ? html`<section slot="where">${this.#renderWhere(errors)}</section>
-                  <section slot="who">${this.#renderWho(errors)}</section>
-                  <section slot="capabilities">${this.#renderTillCapabilities(errors)}</section>`
-              : html`<section slot="kitchen">${this.#renderKitchenScreens(errors)}</section>`
-          }
-          ${
-            ordering
-              ? html`<section slot="equipment">
-                  ${this.#renderPrinterLists(errors)} ${this.#renderReaders(errors)}
-                </section>`
-              : nothing
-          }
-        </wt-tabs>
+        ${renderProfileEditorSections(
+          t("device_profiles.title"),
+          this.#editorTabs(errors),
+          {
+            general: this.#renderGeneral(errors),
+            ...(ordering
+              ? {
+                  where: this.#renderWhere(errors),
+                  who: this.#renderWho(errors),
+                  capabilities: this.#renderTillCapabilities(errors),
+                  equipment: html`${this.#renderPrinterLists(errors)} ${this.#renderReaders(errors)}`,
+                }
+              : { kitchen: this.#renderKitchenScreens(errors) }),
+          },
+          this.editorTab,
+          this.editorOnPhone ? this.#openSections : null,
+          (tab) => this.#changeEditorTab(tab),
+          (tab, open) => this.#toggleEditorSection(tab, open),
+        )}
         <wt-form-actions .error=${message}>
           <wt-button
             slot="cancel"

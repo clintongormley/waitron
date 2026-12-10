@@ -503,8 +503,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (`apps/till/src/widgets/bill-pay-dialog.ts`, `wholeAsPrinted`). Lane E (watcher, 2026-12-06).
 
 - **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Apply the
-  Printers tab’s first-column pin to the other wide shared tables. The phone tabs still need a
-  layout that exposes every tab without a hidden fade (F27). Give Device profiles, Menus and Set
+  Printers tab’s first-column pin to the other wide shared tables. Give Device profiles, Menus and Set
   menus one parent-link form. Finish the shared style changes and
   retire the unused `act-as-kds` profile flag. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
