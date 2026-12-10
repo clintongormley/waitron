@@ -61,6 +61,7 @@ export class OtherCardMachinesPanel extends LitElement {
     baseStyles,
     settingsCardStyles,
     FirstListRead.styles,
+    FirstListRead.insideCardStyles,
     emptyReadMessageStyles,
     dashboardReadNoticeStyles,
     css`
@@ -127,13 +128,6 @@ export class OtherCardMachinesPanel extends LitElement {
       /* The property drops the bar's chrome where style queries work; this keeps it unstuck everywhere. */
       .settings-card > wt-form-actions {
         position: static;
-      }
-      .settings-card .read-list-shapes {
-        border: 0;
-        padding: 0;
-      }
-      .settings-card .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
-        inset-block-start: 0;
       }
     `,
   ];

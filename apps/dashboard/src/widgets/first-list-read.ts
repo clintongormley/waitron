@@ -12,6 +12,17 @@ export class FirstListRead implements ReactiveController {
       inset-inline: var(--dashboard-first-read-notice-inset, 0);
     }
   `;
+  static readonly insideCardStyles = css`
+    .first-content-read > .read-list-shapes {
+      border: 0;
+      padding: 0;
+    }
+    .first-content-read
+      > .read-list-shapes
+      + .first-read-notice[data-stage="waiting"]:not(.inline) {
+      inset-block-start: 0;
+    }
+  `;
   #view: FirstReadView = "quiet";
   #stop?: () => void;
 

@@ -191,6 +191,7 @@ see [Primitives](design-system.md#primitives).
 
 - `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read.
   Venue settings and Email show one waiting notice at a time across their independently loading panels.
+  `FirstListRead.insideCardStyles` fits the shapes inside a card the screen already draws.
   Tables use their own `loading` property. For cells waiting in an otherwise usable table, use
   `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 

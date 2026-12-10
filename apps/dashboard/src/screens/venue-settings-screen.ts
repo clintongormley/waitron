@@ -41,7 +41,7 @@ export class VenueSettingsScreen extends LitElement {
     dashboardReadNoticeStyles,
     pageTitleStyles,
     css`
-      .panels[slot="venue"] {
+      .panels[slot="venue"] > [data-first-read-waiting] {
         --dashboard-first-read-notice-inset: calc(var(--wt-space-4) + 1px);
       }
       .panels > [data-first-read-waiting] ~ [data-first-read-waiting] {

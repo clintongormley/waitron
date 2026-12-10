@@ -22,6 +22,7 @@ import { guideHref } from "../help-guide.js";
 export class EmailSettingsPanel extends LitElement {
   static override styles = [
     FirstListRead.styles,
+    FirstListRead.insideCardStyles,
     dashboardReadNoticeStyles,
     baseStyles,
     css`
@@ -36,14 +37,6 @@ export class EmailSettingsPanel extends LitElement {
         background: var(--wt-color-surface);
         --wt-form-actions-surface: var(--wt-color-surface);
         padding: var(--wt-space-4);
-      }
-      .card .read-list-shapes {
-        padding: 0;
-        border: 0;
-        background: transparent;
-      }
-      .card .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
-        inset-block-start: 0;
       }
       h2 {
         margin-top: 0;
