@@ -47,6 +47,7 @@ import { alwaysNeedsApproval, reasonTable, reasonTableStyles } from "./reason-ta
 import { changesReasonAddress, reasonsPath } from "./reasons-address.js";
 import { MAX_REASON_NAME_LENGTH } from "../reason-limits.js";
 import { reasonDeleteCopy } from "./reason-delete-copy.js";
+import { reasonsScreenBaseStyles } from "./reasons-screen-styles.js";
 import { actionChoice, kindName, t, tf, type StringKey } from "./strings.js";
 
 /** What a Comp reason may offer, in the order the form and the request list them. */
@@ -172,48 +173,8 @@ export class AdjustmentReasonsScreen extends LitElement {
     ReorderController.tableStyles,
     rowActivateStyles,
     reasonTableStyles,
+    reasonsScreenBaseStyles,
     css`
-      :host {
-        display: block;
-        min-width: 0;
-        container-type: inline-size;
-      }
-      h1 {
-        margin-top: 0;
-      }
-      .intro {
-        margin-top: 0;
-        color: var(--wt-color-text-muted);
-      }
-      .alert,
-      .required,
-      .field-error {
-        color: var(--wt-color-danger);
-      }
-      .field-error {
-        margin: var(--wt-space-1) 0 0;
-        font-size: var(--wt-font-size-sm);
-      }
-      .form {
-        display: grid;
-        gap: var(--wt-space-4);
-      }
-      fieldset {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        display: grid;
-        gap: var(--wt-space-2);
-        min-width: 0;
-      }
-      legend {
-        padding: 0;
-        margin-bottom: var(--wt-space-2);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .required {
-        margin-inline-start: var(--wt-space-1);
-      }
       .choice {
         display: flex;
         align-items: center;
