@@ -7,7 +7,7 @@ import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import { BAND_RANK, formatMoney, formatRelativeDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { countOf } from "../widgets/count-text.js";
@@ -48,6 +48,9 @@ export class OverviewScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text-muted);
       }
+      h2:not([slot]) {
+        margin-block: var(--wt-space-4) var(--wt-space-2);
+      }
       .business-day {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text-muted);
@@ -61,7 +64,8 @@ export class OverviewScreen extends LitElement {
       .cards > wt-card {
         display: grid;
       }
-      .top-sellers {
+      .top-sellers,
+      .top-sellers + wt-card {
         margin-block-start: var(--wt-space-4);
       }
       .metric {
@@ -256,7 +260,7 @@ export class OverviewScreen extends LitElement {
 
   #renderOverdueBody(orders: OverdueOrder[]): TemplateResult {
     if (orders.length === 0) {
-      return html`<p class="muted" data-test="overdue-empty">${t("overview.overdue_none")}</p>`;
+      return emptyReadMessage(t("overview.overdue_none"));
     }
     const tableLabel = (order: OverdueOrder) =>
       order.counter

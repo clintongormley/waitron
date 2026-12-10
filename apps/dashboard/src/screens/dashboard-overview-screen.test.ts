@@ -330,6 +330,22 @@ describe("dashboard-overview-screen", () => {
     ).toBe(t("overview.empty_sellers"));
   });
 
+  it("leaves space around the department heading and between the last two reports", async () => {
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const departments = root.querySelector("[data-test=departments-empty]")!;
+    const heading = departments.previousElementSibling!.getBoundingClientRect();
+    const summary = root.querySelector(".cards")!.getBoundingClientRect();
+    const sellers = root.querySelector("[data-test=top-sellers]")!.getBoundingClientRect();
+    const overdue = root.querySelector("[data-test=overdue]")!.getBoundingClientRect();
+    expect.soft(heading.top - summary.bottom).toBeCloseTo(16);
+    expect.soft(departments.getBoundingClientRect().top - heading.bottom).toBeCloseTo(8);
+    expect(overdue.top - sellers.bottom).toBeCloseTo(16);
+  });
+
   it("shows the error banner when the load rejects", async () => {
     const api = stubApi({
       getSalesOverview: vi.fn().mockRejectedValue({ code: "server.internal" }),
@@ -364,7 +380,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     expect(root.querySelector("[data-test=overdue-count]")!.textContent).toContain(
       "2 orders overdue",
     );
-    expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
+    expect(root.querySelector("[data-test=overdue] [role=status]")).toBeNull();
 
     const card = root.querySelector("wt-card[data-test=overdue]")!;
     expect(card.querySelector("h2")?.textContent).toBe("Orders taking too long");
@@ -419,7 +435,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
       api: stubApi(),
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=overdue-empty]")!.textContent).toBe(
+    expect(el.shadowRoot!.querySelector("[data-test=overdue] [role=status]")!.textContent).toBe(
       "Ningún pedido con retraso",
     );
   });
@@ -453,7 +469,9 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     await flush(el);
     const root = el.shadowRoot!;
     expect(root.querySelector("[data-test=overdue-count]")).toBeNull();
-    expect(root.querySelector("[data-test=overdue-empty]")!.textContent).toBe(expected);
+    const message = root.querySelector("[data-test=overdue] [role=status]")!;
+    expect(message.textContent).toBe(expected);
+    expect(getComputedStyle(message).textAlign).toBe("center");
   });
 
   it("shows a calm zero-state when there are no overdue orders", async () => {
@@ -461,7 +479,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
     await flush(el);
     const root = el.shadowRoot!;
-    expect(root.querySelector("[data-test=overdue-empty]")).not.toBeNull();
+    expect(root.querySelector("[data-test=overdue] [role=status]")).not.toBeNull();
     expect(root.querySelector("[data-test=overdue-count]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-table]")).toBeNull();
   });
@@ -566,7 +584,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     // shows its OWN inline error note, distinct from "no overdue orders".
     expect(root.querySelector("[data-test=overdue-count]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-table]")).toBeNull();
-    expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
+    expect(root.querySelector("[data-test=overdue] [role=status]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
     expect((el as unknown as { overviewErrorKey: string | null }).overviewErrorKey).toBeNull();
     expect((el as unknown as { overdueErrorKey: string | null }).overdueErrorKey).toBe(
@@ -585,7 +603,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     // The overdue tile still renders its full list, even though the sales overview failed — and
     // carries no error note of its own, since ITS fetch succeeded.
     expect(overdueRows(root)).toHaveLength(2);
-    expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
+    expect(root.querySelector("[data-test=overdue] [role=status]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-error]")).toBeNull();
     // The sales-overview cards never got data to show — but the OVERALL screen doesn't crash and
     // the failure is surfaced via the TOP banner (the overview's own error).
@@ -621,10 +639,10 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
       const root = el.shadowRoot!;
-      expect(root.querySelector("[data-test=overdue-empty]")).not.toBeNull();
+      expect(root.querySelector("[data-test=overdue] [role=status]")).not.toBeNull();
       await vi.advanceTimersByTimeAsync(30_000);
       expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
-      expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
+      expect(root.querySelector("[data-test=overdue] [role=status]")).toBeNull();
     } finally {
       vi.useRealTimers();
     }
