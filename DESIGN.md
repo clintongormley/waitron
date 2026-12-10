@@ -470,9 +470,8 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 - **Rule:** the days, one short month and the year, both years when the range crosses New Year.
   English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. Produced by
-  `formatDateRange` in `packages/shared/src/date-time.ts`. Time off (Approvals, and My schedule
-  on the dashboard and the till) still writes the stored dates, such as `2026-12-07`, and special
-  days leave the year out.
+  `formatDateRange` in `packages/shared/src/date-time.ts`. A one-day range is written as a
+  Single day. Special days still leave the year out unless their dates fall in more than one year.
 - **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### Time range
