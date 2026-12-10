@@ -1051,7 +1051,7 @@ Si la mesa está pagada por completo y no quedan platos por enviar, elige **Cerr
 pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
-Mientras quede algo por pagar, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
+En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
 cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
 **Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los

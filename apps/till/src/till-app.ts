@@ -12910,6 +12910,7 @@ export class TillApp extends LitElement {
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#menuOffers.tableProductSelectable}
       .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
+      .nextRoundMenu=${this.#menuOffers.nextRoundMenu}
       .ownSetMenuOffer=${this.#menuOffers.ownTableSetMenuOffer}
       .activeTableId=${this.activeTableId}
       .loading=${this.tableOpening}
@@ -12924,6 +12925,7 @@ export class TillApp extends LitElement {
       .groups=${this.tabGroups}
       .serviceVisit=${this.#orderVisit}
       .currentOrders=${this.currentOrders}
+      .ordersBeforeLastSend=${this.#tableDraftSend.ordersBeforeLastSend(this.currentOrders)}
       .currentOrdersUnread=${this.currentOrdersUnread}
       .printProblems=${this.printProblems}
       .revision=${this.tabRevision}
@@ -13150,6 +13152,7 @@ export class TillApp extends LitElement {
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#menuOffers.tableProductSelectable}
           .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
+          .nextRoundMenu=${this.#menuOffers.nextRoundMenu}
           .ownSetMenuOffer=${this.#menuOffers.ownTableSetMenuOffer}
           .activeTableId=${this.activeTableId}
           .loading=${this.tableOpening}
@@ -13165,6 +13168,7 @@ export class TillApp extends LitElement {
           .groups=${this.tabGroups}
           .serviceVisit=${this.#orderVisit}
           .currentOrders=${this.currentOrders}
+          .ordersBeforeLastSend=${this.#tableDraftSend.ordersBeforeLastSend(this.currentOrders)}
           .currentOrdersUnread=${this.currentOrdersUnread}
           .printProblems=${this.printProblems}
           .revision=${this.tabRevision}

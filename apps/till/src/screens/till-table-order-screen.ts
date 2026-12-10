@@ -4,6 +4,7 @@ import {
   type SentLinePending,
 } from "./till-table-order-sent-dishes.js";
 import { setMenuNameOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import {
   billDiscountsViews,
   discountFoot,
@@ -607,6 +608,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) groups: OrderGroup[] = [];
   @property({ attribute: false }) currentOrders: CurrentOrders | null = null;
   @property({ type: Boolean }) currentOrdersUnread = false;
+  @property({ type: Boolean }) ordersBeforeLastSend = false;
   @property({ attribute: false }) billLinesState: "ready" | "pending" | "failed" = "ready";
   @property({ type: Boolean }) billDraftReady = true;
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
@@ -1102,6 +1104,7 @@ export class TillTableOrderScreen extends LitElement {
   @state() private payUnsentFor: { billId: string | undefined } | null = null;
 
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = [];
+  @property({ attribute: false }) nextRoundMenu?: TillMenuOffers["nextRoundMenu"];
   @property({ attribute: false }) ownSetMenuOffer?: OwnSetMenuOffers;
   get #setMenus(): BillSetMenuState | undefined {
     return this.bills.find((bill) => bill.workingOrderId === this.orderId)?.setMenus;
@@ -2126,17 +2129,21 @@ export class TillTableOrderScreen extends LitElement {
       ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
       : shownMenu(this.menus, this.selectedMenuId);
     const hasMenuBox = this.menus.some((each) => each.orderable);
-    if (menu === undefined && this.setMenuCopies.length === 0 && !hasMenuBox) return html``;
     const paid =
-      this.wide && this.#shownBill?.status === "settled" ? paidTableFoot(this, store) : undefined;
+      this.wide && this.orderingAllowed && this.#shownBill?.status === "settled"
+        ? paidTableFoot(this, store)
+        : undefined;
+    const next = paid && this.nextRoundMenu?.(paid.emptyBillId);
+    const copies = next?.copies ?? this.setMenuCopies;
+    if (menu === undefined && copies.length === 0 && !hasMenuBox) return html``;
     return html`<till-menu-browser
       .hasMenuBox=${hasMenuBox}
       .locked=${store.sending || !this.orderingAllowed || (paid === undefined ? store.editsLocked : this.newBillBusy)}
       .openRoundFor=${paid === undefined ? undefined : (pick: MenuPick) => this.#openNextRound(paid.emptyBillId, pick)}
       .menu=${menu}
-      .setMenuBill=${this.#setMenus}
-      .setMenuCopies=${this.setMenuCopies}
-      .ownSetMenuOffer=${this.ownSetMenuOffer}
+      .setMenuBill=${next === undefined ? this.#setMenus : next.state}
+      .setMenuCopies=${copies}
+      .ownSetMenuOffer=${next?.ownOffer ?? this.ownSetMenuOffer}
       .setMenuCourses=${this.#menuCourseNames}
       .filters=${this.selectedFilters}
       .products=${this.#browserProducts(this.products, menu?.id ?? "", this.selectedFilters)}

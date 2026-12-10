@@ -42,7 +42,7 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
     !screen.billDraftReady ||
     screen.currentOrders === null ||
     // Send empties the draft before its stored dishes reach Current orders.
-    screen.currentOrders.revision < screen.party.revision ||
+    screen.ordersBeforeLastSend ||
     screen.currentOrdersUnread ||
     (draft?.lineCount ?? 0) > 0 ||
     screen.otherDrafts.some((saved) => saved.lines.length > 0) ||

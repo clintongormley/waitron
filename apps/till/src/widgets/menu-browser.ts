@@ -796,7 +796,7 @@ export class TillMenuBrowser extends LitElement {
               .copy=${row.copy}
               .versionId=${row.versionId}
               .courseNames=${this.setMenuCourses}
-              .busy=${this.store.editsLocked}
+              .busy=${this.locked || (this.store.editsLocked && this.openRoundFor === undefined)}
               .choiceOf=${choiceOf}
               .lastOrders=${this.lastOrders}
               @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#tap(event, () => this.#pickSetMenu(event.detail))}

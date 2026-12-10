@@ -2,6 +2,7 @@ import { waitForTableExit } from "../test/open-test-table.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { loadedAs } from "../test/page-load.js";
+import { special } from "../test/set-menu-widgets.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -2730,6 +2731,7 @@ describe("A797 the view a handheld opens a table on", () => {
         smallScreen: which !== "on a narrow till",
         createPartyBill: newBill,
         finishTable,
+        requestBill: vi.fn().mockResolvedValue({ revision: 8 }),
         getPartyBills: vi.fn(async () =>
           which !== "new" || newBill.mock.calls.length > 0 ? [paid, other] : [paid],
         ),
@@ -2748,6 +2750,11 @@ describe("A797 the view a handheld opens a table on", () => {
       const foot = (name: string) =>
         order.shadowRoot!.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${name}"]`);
       expect(foot("finish")?.checkVisibility() ?? false).toBe(which !== "still owing");
+      if (which === "existing") {
+        emit(order, "request-bill", { requested: true });
+        await expect.poll(() => order.party?.revision).toBe(8);
+        expect(foot("finish")?.checkVisibility()).toBe(true);
+      }
       await userEvent.click(foot("menu")!);
 
       const billId = which === "still owing" ? "wo-4" : "wo-5";
@@ -2789,9 +2796,11 @@ describe("A797 the view a handheld opens a table on", () => {
     },
   );
 
-  it.each([false, true])(
-    "A1981 takes the first wide-menu tap on an editable bill (reuse: %s)",
-    async (reuse) => {
+  it.each(["new", "reuse", "set menu"] as const)(
+    "A1981 takes the first wide-menu tap on an editable bill (%s)",
+    async (which) => {
+      const reuse = which === "reuse";
+      const setMenu = which === "set menu";
       await page.viewport(1280, 844);
       try {
         const create = vi.fn().mockResolvedValue({ billId: "wo-5", revision: 5 });
@@ -2802,8 +2811,20 @@ describe("A797 the view a handheld opens a table on", () => {
           hasPayments: true,
         });
         const empty = partyBillOf("v1", "wo-5", 2);
+        const offers = menu("v1");
+        if (setMenu) {
+          offers.setMenus = [
+            { ...special, versionIds: ["v1"], orderable: true, newestOnSale: true },
+          ];
+          offers.menus[0]!.structure!.members.push({
+            kind: "set_menu",
+            menuId: special.menuId,
+            name: special.name,
+          });
+        }
         const { el } = await mountApp({
           createPartyBill: create,
+          listZoneOffers: vi.fn().mockResolvedValue(offers),
           getPartyBills: vi.fn(async () =>
             reuse || create.mock.calls.length > 0 ? [paid, empty] : [paid],
           ),
@@ -2818,13 +2839,21 @@ describe("A797 the view a handheld opens a table on", () => {
         expect(order.wide).toBe(true);
         const ready = order.shadowRoot!.querySelector("till-menu-browser")!;
         expect.soft(ready.locked).toBe(false);
-        await userEvent.click(
-          ready.shadowRoot!.querySelector<HTMLElement>("[data-menu-content] wt-button")!,
-        );
+        if (setMenu) {
+          const tile = page.getByRole("button", { name: /Special menu/ });
+          expect(tile.elements()).toHaveLength(1);
+          await tile.click({ timeout: 2000 });
+          await page.getByRole("button", { name: /Sirloin/ }).click({ timeout: 2000 });
+        } else {
+          await userEvent.click(
+            ready.shadowRoot!.querySelector<HTMLElement>("[data-menu-content] wt-button")!,
+          );
+        }
         await expect.poll(() => order.orderId).toBe("wo-5");
         await expect
           .poll(() => order.draftStore?.lines.map(({ product }) => product.name))
-          .toEqual(["Beer"]);
+          .toEqual([setMenu ? "Sirloin" : "Beer"]);
+        if (setMenu) expect(order.draftStore?.lines[0]?.setMenuId).toBe(special.menuId);
         expect(order.shadowRoot!.querySelector('[data-foot="finish"]')).toBeNull();
         expect(order.shadowRoot!.querySelector('[data-foot="send"]')?.textContent?.trim()).toBe(
           "Send 1",

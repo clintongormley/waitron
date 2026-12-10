@@ -984,7 +984,7 @@ When the table is paid in full and there are no dishes to send, choose **Finish 
 order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
 a wide till. The till opens an empty bill for the round.
 
-While a table still owes, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
+Otherwise, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
 including dishes not yet sent. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
