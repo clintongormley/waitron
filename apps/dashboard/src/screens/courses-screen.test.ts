@@ -249,6 +249,23 @@ describe("course editor links", () => {
     expect(nameField(el)).toBeNull();
   });
 
+  it("shows a failed reorder in place of the earlier saved-link notice", async () => {
+    history.replaceState(null, "", "/courses/names/missing");
+    const api = stubApi();
+    vi.mocked(api.moveCourse).mockRejectedValueOnce({ code: "connection.failed" });
+    const { el } = await mount(false, api);
+    const root = list(el).shadowRoot!;
+    const notice = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      )?.message;
+    await expect.poll(notice).toBe("This course is no longer available.");
+    root
+      .querySelector('[data-test="drag-c1"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await expect.poll(notice).toBe("This browser could not connect to Waitron.");
+  });
+
   it.each(["ca-ES", "ca-ES-valencia"])(
     "closes Names in %s when edit permission goes away",
     async (locale) => {

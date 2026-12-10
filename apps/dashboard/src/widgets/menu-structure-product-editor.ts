@@ -80,7 +80,7 @@ export class MenuStructureProductEditor {
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
       readError: (error) => effects.showError(codeMessage(codeOf(error))),
-      unavailableFromAddress: (code) => this.#unavailable(code),
+      unavailableFromAddress: effects.showAddressError,
       draftParent: effects.draftParent,
       opened: (id, field) => {
         this.#focusTarget();
@@ -129,11 +129,6 @@ export class MenuStructureProductEditor {
     if (action === "open") return productAddress(id);
     const field = address.product?.field === "image" ? "?field=image" : "";
     return `${productAddress(parent)}/${variantEditor}/${encodePathSegment(id)}${field}`;
-  }
-
-  #unavailable(code: string): void {
-    if (this.effects.showAddressError) this.effects.showAddressError(code);
-    else this.effects.showError(codeMessage(code));
   }
 
   #background(): DashboardApi {
@@ -232,7 +227,7 @@ export class MenuStructureProductEditor {
         : known
           ? "menu_item.not_found"
           : "product.not_found";
-      this.#unavailable(code);
+      this.effects.showAddressError?.(code);
       address?.clearMissing();
       return;
     }

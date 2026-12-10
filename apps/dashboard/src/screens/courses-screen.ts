@@ -13,7 +13,7 @@ import { t } from "../i18n/t.js";
 import "../widgets/course-list.js";
 import type { CourseList } from "../widgets/course-list.js";
 import { dashboardPath } from "../navigation.js";
-import { CoursesAddress, type CourseAddressError, type CourseTarget } from "./courses-address.js";
+import { CoursesAddress, type CourseTarget } from "./courses-address.js";
 
 @customElement("dashboard-courses-screen")
 export class CoursesScreen extends LitElement {
@@ -85,7 +85,7 @@ export class CoursesScreen extends LitElement {
   readonly #url = new UrlStateController(this, this.#addressChanged, dashboardPath);
   @property({ attribute: false }) address = new CoursesAddress(this.#url, this.#addressChanged);
 
-  async #unavailable({ detail }: CustomEvent<{ target: CourseTarget; code: CourseAddressError }>) {
+  async #unavailable({ detail }: CustomEvent<{ target: CourseTarget }>) {
     await this.list.updateComplete;
     await this.address.clear(detail.target);
   }

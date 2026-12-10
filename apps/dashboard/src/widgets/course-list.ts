@@ -272,9 +272,7 @@ export class CourseList extends LitElement {
         ? "courses.address_forbidden"
         : "course.not_found";
       this.addressRefusal = code;
-      this.dispatchEvent(
-        new CustomEvent("course-address-unavailable", { detail: { target, code } }),
-      );
+      this.dispatchEvent(new CustomEvent("course-address-unavailable", { detail: { target } }));
     }
   }
 
@@ -310,6 +308,7 @@ export class CourseList extends LitElement {
   }
 
   #showError(code: string | null, fromRead = false): void {
+    if (code !== null && !fromRead) this.addressRefusal = null;
     this.errorKey = code;
     this.#readErrorShown = fromRead;
   }

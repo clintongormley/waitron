@@ -3845,8 +3845,8 @@ it.each(["", "/edit-placement/included-wine"])("opens a moved section (%s)", asy
 });
 
 it.each([
-  ["s-missing", "en-GB", "This section is no longer available."],
-  ["wine-root", "es-ES", "Esta sección ya no está disponible."],
+  ["s-missing", "en-GB", "This section is not available in this menu."],
+  ["wine-root", "es-ES", "Esta sección no está disponible en esta carta."],
 ] as const)(
   "clears a section editor address outside this menu (%s, %s)",
   async (id, locale, notice) => {
