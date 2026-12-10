@@ -972,11 +972,10 @@ describe("dashboard Orders", () => {
     expect(detail.orderId).toBe(ROW.id);
   });
 
-  it("A1844 shows the floating refusal for a missing order and clears only the order address", async () => {
+  it.each(["page", "open"])("clears a missing order refusal on %s", async (action) => {
     history.replaceState(null, "", "/orders/order/missing/status/paid/q/gin%20");
-    const api = stubApi({
-      getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
-    });
+    const api = stubApi();
+    vi.mocked(api.getOrder).mockRejectedValueOnce({ code: "working_order.not_found" });
     const { el } = await loaded(api);
     await expect.poll(() => location.pathname).toBe("/orders/status/paid/q/gin%20");
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
@@ -992,13 +991,16 @@ describe("dashboard Orders", () => {
     });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("[data-next-page]")!);
-    await expect
-      .poll(() => table.shadowRoot!.querySelector('.pagination [role="status"]')?.textContent)
-      .toContain("51");
-    expect(el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
-    table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
-    await expect.poll(() => detail.orderId).toBe(ROW.id);
+    if (action === "page") {
+      await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("[data-next-page]")!);
+      await expect
+        .poll(() => table.shadowRoot!.querySelector('.pagination [role="status"]')?.textContent)
+        .toContain("51");
+    } else {
+      history.replaceState(null, "", `/orders/order/${ROW.id}/status/paid/q/gin%20`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await expect.poll(() => detail.orderId).toBe(ROW.id);
+    }
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
         'wt-banner[variant="floating-dismissible"]',

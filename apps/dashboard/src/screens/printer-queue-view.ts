@@ -27,6 +27,31 @@ export function printQueueIntro() {
     <p class="hint">${t("printers.jobs_limit")}</p>`;
 }
 
+export function printQueuePagination(
+  jobs: readonly PrintJobRow[],
+  page: number,
+  change: (page: number) => void,
+) {
+  const hasOlder =
+    jobs.filter(({ status }) => status === "done" || status === "unknown").length >= 100;
+  return hasOlder || page > 0
+    ? html`<wt-button
+          data-test="newer-print-jobs"
+          data-history-page
+          ?disabled=${page === 0}
+          @click=${() => change(page - 1)}
+          >${t("printers.newer_jobs")}</wt-button
+        >
+        <wt-button
+          data-test="older-print-jobs"
+          data-history-page
+          ?disabled=${!hasOlder}
+          @click=${() => change(page + 1)}
+          >${t("printers.older_jobs")}</wt-button
+        >`
+    : nothing;
+}
+
 export const printerQueueStyles = css`
   wt-data-table::part(job-reason) {
     max-width: calc(var(--wt-space-6) * 8);

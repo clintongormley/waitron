@@ -411,7 +411,16 @@ it.each(["printers", "queue"])(
     expect(location.pathname).toBe(`/printers/view/${view}`);
     expect(root.querySelector("[data-test=printer-details-modal]")).toHaveProperty("open", false);
     expect(root.querySelector("[data-test=printer-setting-unavailable]")).toBeNull();
-    refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    if (view === "printers") {
+      await navigationGuardFor(window)!.write("/printers/view/printers/printer/p1");
+      const details = root.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "[data-test=printer-details-modal]",
+      )!;
+      await expect.poll(() => details.open).toBe(true);
+      await details.requestClose("cancel");
+    } else {
+      refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    }
     await expect.poll(refusal).toBeNull();
   },
 );

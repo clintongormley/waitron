@@ -677,9 +677,9 @@ What each element sends, and what its code does not show at a glance:
   message. Add its styles to the host and render the message at the list boundary,
   using `row-refusal` for `wt-data-table` to keep its headings clear. Pass `{ inPage: true }` as the
   third argument to place the panel in the page or at the top of an open editor. It keeps the rose
-  outline, scrolls with the content and leaves 12 px underneath. The controller handles Close and
-  list menu, search, filter, sort and selection changes. Close keeps the parent editor open.
-  Call `clear()` from separate toolbar controls. Pass
+  outline, comes into view when it opens, scrolls with the content and leaves 12 px underneath.
+  The controller handles Close and list menu, search, filter, sort and selection changes. Close
+  keeps the parent editor open. Call `clear()` from separate toolbar controls. Pass
   `false` as the fourth argument to `render` when the message already appeared in an alert.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the

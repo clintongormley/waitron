@@ -7391,17 +7391,21 @@ it("keeps the current Print Queue after an older page fails and clears the warni
     .mockRejectedValueOnce({ code: "server.internal" })
     .mockReturnValueOnce(olderPage)
     .mockResolvedValueOnce(delivered);
+  history.replaceState(null, "", "/printers/view/queue/printer/missing");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({ listRecentJobs }),
   });
   await flush(el);
-  await selectTab(el, "queue");
+  const refusal = page.getByText(t("printers.link_unavailable"), { exact: true });
+  await expect.element(refusal).toBeVisible();
+  expect(location.pathname).toBe("/printers/view/queue");
   const olderJobs = q(el, "[data-test=older-print-jobs]");
   expect(olderJobs).not.toBeNull();
   olderJobs!.click();
   await vi.waitFor(() =>
     expect(text(el, "[data-test=printer-refresh-error]")).toContain(codeMessage("server.internal")),
   );
+  await expect.element(refusal).not.toBeInTheDocument();
   expect(q(el, "[data-test=resend-job-recent-0]")).not.toBeNull();
   expect(q(el, "[data-test=resend-job-older]")).toBeNull();
 
@@ -12050,6 +12054,9 @@ describe("Print test page in a printer's row menu", () => {
     await selectTab(el, "queue");
     reject({ code: "printer.not_found" });
     await flush(el);
+    expect(text(el, "p.error[role=alert]")).toBe(codeMessage("printer.not_found"));
+    const jobsTable = q(el, "[data-test=jobs-table]")!;
+    await userEvent.fill(tableSearchInput(jobsTable.shadowRoot!), "Kitchen");
     expect(text(el, "p.error[role=alert]")).toBe(codeMessage("printer.not_found"));
 
     await selectTab(el, "printers");

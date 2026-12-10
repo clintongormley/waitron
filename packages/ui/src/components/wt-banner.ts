@@ -95,6 +95,10 @@ export class WtBanner extends LitElement {
       this.#frame = requestAnimationFrame(() => {
         this.#frame = 0;
         this.shown = true;
+        if (this.hasAttribute("in-page"))
+          void this.updateComplete.then(() => {
+            if (this.isConnected) this.scrollIntoView({ block: "nearest" });
+          });
       });
     });
   }

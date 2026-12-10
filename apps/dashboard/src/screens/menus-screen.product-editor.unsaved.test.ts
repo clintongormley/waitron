@@ -372,6 +372,24 @@ it("opens the small variant editor at its Structure address and clears only a mi
   await expect.poll(() => menu.editor()?.open).toBe(false);
 });
 
+it("shows a missing variant link within view of the scrolled parent editor", async () => {
+  await page.viewport(390, 600);
+  const menu = await openMenu(menuProductApi(), "light", productAddress);
+  const editor = menu.editor()!;
+  const modal = editor.shadowRoot!.querySelector("wt-modal")!;
+  const body = modal.shadowRoot!.querySelector(".body")!;
+  body.scrollTop = body.scrollHeight;
+  expect(body.scrollTop).toBeGreaterThan(0);
+  history.replaceState(null, "", `${productAddress}/edit-variant/missing`);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const refusal = () => editor.shadowRoot!.querySelector("wt-banner[in-page]");
+  await expect.poll(refusal).not.toBeNull();
+  await expect
+    .poll(() => refusal()!.getBoundingClientRect().top)
+    .toBeGreaterThanOrEqual(body.getBoundingClientRect().top);
+  expect(editor.open).toBe(true);
+});
+
 it("opens a variant at its own address, goes Back to the photo editor, and returns focus to the photo", async () => {
   await page.viewport(1440, 900);
   const variant = menuProductVariant;

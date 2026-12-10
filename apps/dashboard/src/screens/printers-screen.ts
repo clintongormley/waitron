@@ -138,6 +138,7 @@ import {
   movePrintoutColumn,
   printoutColumn,
   printQueueIntro,
+  printQueuePagination,
   printerQueueStyles,
   queueJobStatusSearch,
   renderMoveResult,
@@ -543,8 +544,7 @@ export class PrintersScreen extends LitElement {
       this.#printerGone(id, true);
       return;
     }
-    if ((printer || page) && this.listRefusalKey === "printers.link_unavailable")
-      this.#listRefusals.clear();
+    if (printer || page) this.#savedPrinterRefusals.clear();
     const editor = this.#url.read("editor");
     const step = this.#url.read("step");
     const target =
@@ -1287,6 +1287,7 @@ export class PrintersScreen extends LitElement {
 
   async #showCompletedJobs(page: number): Promise<void> {
     if (this.readingCompletedJobs) return;
+    this.#savedPrinterRefusals.clear();
     const focused = this.shadowRoot?.activeElement as HTMLElement | null | undefined;
     this.readingCompletedJobs = true;
     try {
@@ -3746,14 +3747,13 @@ export class PrintersScreen extends LitElement {
 
   @state() private listRefusalKey: string | null = null;
   #shownOutsideList: string | null = null;
-  readonly #listRefusals = new ListRefusalActions(
-    this,
-    '#printers-table, [data-test="jobs-table"]',
-    () => {
-      this.listRefusalKey = this.#shownOutsideList = null;
-      if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
-    },
-  );
+  readonly #listRefusals = new ListRefusalActions(this, "#printers-table", () => {
+    this.listRefusalKey = this.#shownOutsideList = null;
+    if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
+  });
+  readonly #savedPrinterRefusals = new ListRefusalActions(this, '[data-test="jobs-table"]', () => {
+    if (this.listRefusalKey === "printers.link_unavailable") this.listRefusalKey = null;
+  });
 
   get #listRefusal(): string | null {
     const pages = this.#testPages;
@@ -4083,11 +4083,9 @@ export class PrintersScreen extends LitElement {
   }
 
   #renderJobsSection(linkRefusal: string | null): TemplateResult {
-    const delivered = this.jobs.filter((job) => job.status === "done" || job.status === "unknown");
-    const hasOlder = delivered.length >= 100;
     const unread = this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
     return html`<section>
-      ${unread && this.refreshErrorKey !== null ? this.#listRefusals.render(linkRefusal, t("action.close"), { inPage: true }) : nothing}
+      ${unread && this.refreshErrorKey !== null ? this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), { inPage: true }) : nothing}
       ${this.#unreadTable(
         unread,
         (errorMessage) =>
@@ -4096,29 +4094,17 @@ export class PrintersScreen extends LitElement {
             ${
               this.canManage
                 ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
+                    this.#savedPrinterRefusals.clear();
                     this.moveResult = null;
                     this.moveOffer = offer;
                   })
                 : nothing
             }
-            ${
-              hasOlder || this.completedJobsPage > 0
-                ? html`<wt-button
-                      data-test="newer-print-jobs"
-                      data-history-page
-                      ?disabled=${this.completedJobsPage === 0}
-                      @click=${() => void this.#showCompletedJobs(this.completedJobsPage - 1)}
-                      >${t("printers.newer_jobs")}</wt-button
-                    >
-                    <wt-button
-                      data-test="older-print-jobs"
-                      data-history-page
-                      ?disabled=${!hasOlder}
-                      @click=${() => void this.#showCompletedJobs(this.completedJobsPage + 1)}
-                      >${t("printers.older_jobs")}</wt-button
-                    >`
-                : nothing
-            }
+            ${printQueuePagination(
+              this.jobs,
+              this.completedJobsPage,
+              (page) => void this.#showCompletedJobs(page),
+            )}
             ${keyed(
               this.queuePrinter,
               html` <wt-data-table
@@ -4153,7 +4139,7 @@ export class PrintersScreen extends LitElement {
                 .loadingMessage=${t("printers.table_loading")}
                 .emptyMessage=${t("printers.no_jobs")}
                 .errorMessage=${errorMessage}
-                >${this.#listRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
+                >${this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
               >`,
             )}`,
       )}
