@@ -411,7 +411,7 @@ export class OrderDetailDialog extends LitElement {
     const invoiceNumber = detail.row.invoiceNumber;
     const delivery = !!status && invoiceNumber !== null;
     const retryId = status?.actions.retryOriginal?.medium === "email" ? status.current?.id : null;
-    const buttons = [
+    return [
       delivery && status.actions.print
         ? html`<wt-button
             variant="secondary"
@@ -455,10 +455,7 @@ export class OrderDetailDialog extends LitElement {
             >${t("orders.print_document.title_dialog")}</wt-button
           >`
         : null,
-    ].filter((button) => button !== null);
-    return buttons.length === 0
-      ? nothing
-      : html`<wt-form-actions slot="footer">${buttons}</wt-form-actions>`;
+    ];
   }
 
   #nutrition(nutrition: OrderDetailDto["lines"][number]["sentNutrition"]) {
@@ -590,10 +587,21 @@ export class OrderDetailDialog extends LitElement {
                 }
                 ${detail.deliveries ? this.#renderDeliveries(detail.deliveries, detail.invoicePdfDownloads) : nothing}
                 ${this.refusal === null ? nothing : html`<p role="alert" data-test="delivery-refused">${this.refusal}</p>`}
-                ${this.#renderActions(detail)}
               `
             : nothing
-        } </wt-dialog
+        }
+        <wt-form-actions slot="footer">
+          <wt-button
+            slot="cancel"
+            variant="secondary"
+            @click=${(event: Event) =>
+              void (event.currentTarget as HTMLElement)
+                .closest("wt-dialog")
+                ?.requestClose("cancel")}
+            >${t("action.close")}</wt-button
+          >
+          ${detail ? this.#renderActions(detail) : nothing}
+        </wt-form-actions> </wt-dialog
       >${
         this.mayExport
           ? html`<dashboard-invoice-email-dialog

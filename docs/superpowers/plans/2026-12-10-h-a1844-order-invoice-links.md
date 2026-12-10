@@ -23,7 +23,7 @@ following the inline-target precedent for `wt-relative-time` in the design syste
 `tax-office-screen.ts` preview address, list, filters and missing-item notice. Use `calendarDateKey`
 from `@waitron/shared` for the issue day.
 
-Design rule change: invoice numbers within Order details are inline links in the existing text.
+Design rule change: none. Applies the 4 December real-links rule with the existing link style.
 
 1. Start with the existing departed and part-credited case in `apps/server/src/orders-api.test.ts`.
    Assert separate stored sale IDs and issue days, including an issue time whose UTC and venue days

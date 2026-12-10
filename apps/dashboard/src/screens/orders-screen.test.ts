@@ -805,6 +805,19 @@ describe("dashboard Orders", () => {
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
 
+  it("returns to the filtered Orders list when Close is pressed", async () => {
+    history.replaceState(null, "", `/orders/order/${ROW.id}/status/paid/q/gin%20`);
+    const { el } = await loaded();
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    const dialog = detail
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("dialog")!;
+    await expect.poll(() => dialog.open).toBe(true);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.poll(() => location.pathname).toBe("/orders/status/paid/q/gin%20");
+    expect(dialog.open).toBe(false);
+  });
+
   it("A1844 commits a pending Table filter before opening and keeps an unfinished date", async () => {
     history.replaceState(null, "", "/orders/dates/any");
     const { el, api } = await loaded();
@@ -844,8 +857,8 @@ describe("dashboard Orders", () => {
     const address = `/orders/order/${ROW.id}`;
     expect(location.pathname).toBe(address);
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
-    await expect.poll(() => detail.shadowRoot!.querySelector("wt-button")).not.toBeNull();
-    const open = () => userEvent.click(detail.shadowRoot!.querySelector<HTMLElement>("wt-button")!);
+    const print = page.getByRole("button", { name: "Print…", exact: true });
+    const open = () => print.click();
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     const native = (host: HTMLElement) =>
       host.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
@@ -1021,9 +1034,7 @@ describe("dashboard Orders", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
-    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
-    await vi.waitFor(() => expect(detail.shadowRoot!.querySelector("wt-button")).not.toBeNull());
-    detail.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    await page.getByRole("button", { name: "Print…", exact: true }).click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")?.row?.id).toBe(ROW.id),
     );
@@ -1135,7 +1146,7 @@ describe("dashboard Orders", () => {
       [...opened.shadowRoot!.querySelectorAll("wt-form-actions wt-button")].map((button) =>
         button.textContent?.trim(),
       ),
-    ).toEqual(["Print…"]);
+    ).toEqual(["Close", "Print…"]);
     opened.shadowRoot!.querySelector<HTMLElement>("[data-test=print-invoice]")!.click();
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     await vi.waitFor(() => expect(picker.row?.id).toBe(ROW.id));
@@ -1286,7 +1297,12 @@ describe("dashboard Orders", () => {
 
   it.each([
     ["a full invoice's Print a copy", "F1", "[data-test=print-invoice]", "choose"],
-    ["a simplified invoice's Reprint receipt", "F2", "wt-form-actions wt-button", "receipt"],
+    [
+      "a simplified invoice's Reprint receipt",
+      "F2",
+      "wt-form-actions wt-button:not([slot])",
+      "receipt",
+    ],
   ] as const)(
     "opens %s from the detail after a refresh took the bill off the list",
     async (_name, type, button, mode) => {
