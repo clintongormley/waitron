@@ -5641,12 +5641,11 @@ export class TillApp extends LitElement {
     collectionBill: () => this.collectionBill,
     send: (...args) => this.#sendWholePayment(...args),
     paid: (billId, result, invoiced, paid) => {
-      this.shadowRoot!.querySelector("till-find-bill-dialog")?.closeSaved();
-      this.foundSlip = null;
+      this.#closeFoundPaid();
       this.result = result;
-      this.findingBill = false;
       this.#showTicket(billId, !invoiced, { ...paid, found: true });
     },
+    paidLate: (billId) => this.#wholePaidLate(billId),
     rereadInvoice: (billId) => void this.#rereadFoundInvoice(billId),
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
     refreshAfterWrite: (session) => {
@@ -5683,6 +5682,21 @@ export class TillApp extends LitElement {
       void this.#onFindBillOpen(billId);
     },
   });
+
+  #closeFoundPaid(): void {
+    this.shadowRoot!.querySelector("till-find-bill-dialog")?.closeSaved();
+    this.foundSlip = null;
+    this.findingBill = false;
+  }
+
+  /** Shows no Paid: the payment's sender may have signed out, and another person signed in. */
+  #wholePaidLate(billId: string): void {
+    if (this.findingBill && this.collectionBill?.workingOrderId === billId) {
+      this.#closePresented();
+      this.#closeFoundPaid();
+    }
+    this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
+  }
 
   /** Pay's card on the bill may have been charged, which leaves only the reader. */
   #readerOnly(billId: string | undefined): boolean {
@@ -9743,8 +9757,10 @@ export class TillApp extends LitElement {
         visit !== this.#orderVisit ||
         api !== this.api ||
         id !== this.activeTabId
-      )
+      ) {
+        this.#wholePaidLate(id);
         return false;
+      }
       this.result = result;
       this.#showTicket(id, !payment.invoiced, settlementForTicket("table", result));
       paid = true;

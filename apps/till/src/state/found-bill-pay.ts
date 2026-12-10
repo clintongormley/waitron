@@ -76,6 +76,7 @@ export interface FoundBillPayHost {
   collectionBill(): BillLookupRow | null;
   send(api: TillApi, billId: string, payment: WholePayment): Promise<TillSaleResult>;
   paid(billId: string, result: TillSaleResult, invoiced: boolean, paid: SettlementDocument): void;
+  paidLate(billId: string): void;
   rereadInvoice(billId: string): void;
   copiedRefused(error: unknown, billId: string): boolean;
   refreshAfterWrite(session: number): void;
@@ -197,7 +198,7 @@ export class FoundBillPay {
         host.unanswered.set(workingOrderId, payment);
         const result = await host.send(api, workingOrderId, payment);
         if (host.unanswered.get(workingOrderId) === payment) host.unanswered.delete(workingOrderId);
-        if (!current()) return;
+        if (!current()) return host.paidLate(workingOrderId);
         if (payId !== undefined) host.closePay(payId);
         ended = { end: "paid", ticket: result };
         host.paid(workingOrderId, result, payment.invoiced, settlementForTicket("counter", result));

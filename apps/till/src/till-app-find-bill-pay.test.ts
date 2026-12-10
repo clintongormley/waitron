@@ -1188,11 +1188,8 @@ it("cash from Pay whose first send is still out after a sign-out and sign-in is 
   await vi.waitFor(() => expect(redLine(windowOf(el)!)).toBe(t("sale.unconfirmed")));
 });
 
-it("a whole payment from the table whose first send is still out after a sign-out and sign-in is not yet said in Find a bill to have had no answer, and is once it fails", async () => {
-  let fail!: (error: Error) => void;
-  const collectOrder = vi.fn(() => new Promise<never>((_, reject) => (fail = reject)));
-  const { el, api } = await findWaiting([], { collectOrder });
-  await closeWindow(el);
+/** Cash for the whole of S/101, sent from table 4. */
+async function payWholeAtTable(el: TillApp, api: TillApi): Promise<void> {
   vi.mocked(api.getTablesState).mockResolvedValue([heldTable({ openingBillId: "wo-52" })]);
   vi.mocked(api.getPartyBills).mockResolvedValue([printedAtTable]);
   emit(shell(el), "screen-select", { screen: "floor" });
@@ -1201,6 +1198,14 @@ it("a whole payment from the table whose first send is still out after a sign-ou
   await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-52"));
   await flush(el);
   emit(tableOrder(el), "pay-tab", { method: "cash", amount: "52.00" });
+}
+
+it("a whole payment from the table whose first send is still out after a sign-out and sign-in is not yet said in Find a bill to have had no answer, and is once it fails", async () => {
+  let fail!: (error: Error) => void;
+  const collectOrder = vi.fn(() => new Promise<never>((_, reject) => (fail = reject)));
+  const { el, api } = await findWaiting([], { collectOrder });
+  await closeWindow(el);
+  await payWholeAtTable(el, api);
   await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
 
   await signInAgain(el);
@@ -1213,6 +1218,102 @@ it("a whole payment from the table whose first send is still out after a sign-ou
 
   fail(new TypeError("Failed to fetch"));
   await vi.waitFor(() => expect(redLine(windowOf(el)!)).toBe(t("sale.unconfirmed")));
+});
+
+const otherBill = { ...found, workingOrderId: "wo-53", invoiceNumber: "S/102", saleId: "s-102" };
+
+/** Ana's cash for S/101, sent from Pay over Find a bill's window or from its table, is still out
+ * when she signs out and Luis signs in. `goThrough` sends the box's answer that it was taken. */
+async function cashOutAsAnotherSignsIn(source: "Find a bill" | "the table") {
+  let goThrough!: () => void;
+  const listBills = vi.fn().mockResolvedValue(listPage([waiting], 1));
+  const collectOrder = vi.fn(
+    () =>
+      new Promise<ReturnType<typeof invoiceOf>>(
+        (done) => (goThrough = () => done(invoiceOf("52.00"))),
+      ),
+  );
+  const { el, api } = await findWaiting([], {
+    listBills,
+    collectOrder,
+    getFindBill: vi.fn(async (id: string) => (id === "wo-53" ? otherBill : waiting)),
+  });
+  if (source === "Find a bill")
+    emit(await openPay(el), "presented-pay", { method: "cash", tendered: "60.00" });
+  else {
+    await closeWindow(el);
+    await payWholeAtTable(el, api);
+  }
+  await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
+  await signInAgain(el);
+  return { el, api, listBills, goThrough: () => goThrough() };
+}
+
+it.each([
+  ["Find a bill", "its window"],
+  ["Find a bill", "Pay over its window"],
+  ["the table", "its window"],
+  ["the table", "Pay over its window"],
+] as const)(
+  "cash for S/101 from %s that goes through once another person has %s open closes it, shows no Paid and reads the page's lists again, and one Back then leaves the page",
+  async (source, shown) => {
+    const { el, listBills, goThrough } = await cashOutAsAnotherSignsIn(source);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    await reopen(el);
+    if (shown === "Pay over its window") expect((await openPay(el)).confirmation).toBeDefined();
+    await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-52"]));
+    listBills.mockResolvedValue(listPage([], 0));
+
+    goThrough();
+
+    await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+    expect(pay(el)).toBeNull();
+    await vi.waitFor(() => expect(openBills(el)).toEqual([]));
+    expect(ticket(el)).toBeNull();
+
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
+  },
+);
+
+it("cash for S/101 that goes through once another person has Pay open over S/102's window leaves both open and reads the page's lists again", async () => {
+  const { el, listBills, goThrough } = await cashOutAsAnotherSignsIn("Find a bill");
+  const shown = await payFound(el, otherBill);
+  await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-52"]));
+  listBills.mockResolvedValue(listPage([otherBill], 1));
+
+  goThrough();
+
+  await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-53"]));
+  await flush(el);
+  expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-53");
+  expect(pay(el)).toBe(shown);
+  expect(ticket(el)).toBeNull();
+});
+
+it("cash for S/101 from Find a bill that goes through once another person has Pay open at another table leaves that Pay open", async () => {
+  const { el, api, goThrough } = await cashOutAsAnotherSignsIn("Find a bill");
+  const party = { id: "v5", openingBillId: "wo-60", tableIds: ["t5"] };
+  vi.mocked(api.getTablesState).mockResolvedValue([{ ...heldTable(party), id: "t5", label: "5" }]);
+  vi.mocked(api.getPartyBills).mockResolvedValue([
+    { ...printedAtTable, workingOrderId: "wo-60", partyId: "v5", invoiceNumber: "S/110" },
+  ]);
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await flush(el);
+  emit(floor(el), "open-table", { tableId: "t5", seated: true });
+  await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-60"));
+  await flush(el);
+  emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-60" });
+  await vi.waitFor(() => expect(pay(el)).not.toBeNull());
+  const shown = pay(el)!;
+  await vi.waitFor(() => expect(shown.busy).toBe(true));
+
+  goThrough();
+
+  await vi.waitFor(() => expect(shown.busy).toBe(false));
+  await flush(el);
+  expect(pay(el)).toBe(shown);
 });
 
 it("Defer payment and Reopen bill are greyed once the reader does not answer, and usable again once it declines", async () => {
