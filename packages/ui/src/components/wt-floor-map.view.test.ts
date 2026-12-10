@@ -190,7 +190,7 @@ it("pages from the background only at fit, with enough travel towards an offered
   const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
   applyTokens(outside);
   el.style.setProperty("--wt-tap-min", "44px");
-  el.style.setProperty("--wt-duration-move", "900ms");
+  el.style.setProperty("--wt-duration-page", "900ms");
   el.reducedMotion = false;
   el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
   const pages = vi.fn();
@@ -238,7 +238,7 @@ it("pages from the background only at fit, with enough travel towards an offered
     "translateX(505px)",
     "none",
   ]);
-  expect(effect.getTiming()).toMatchObject({ duration: 900, easing: "ease-out" });
+  expect(effect.getTiming()).toMatchObject({ duration: (900 * 505) / 600, easing: "ease-out" });
 });
 
 it.each([

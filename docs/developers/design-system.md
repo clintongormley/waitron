@@ -306,7 +306,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 inside it), `--wt-camera-height`, `--wt-camera-bracket-size`, `--wt-camera-bracket-line`,
 `--wt-camera-bracket-inset-block` and `--wt-camera-bracket-inset-inline` (`wt-qr-scanner`),
 `--wt-price-field-width`, `--wt-opacity-disabled`, `--wt-opacity-hover`, `--wt-duration-fade`,
-`--wt-duration-move`, `--wt-duration-disclosure`, `--wt-duration-pulse-slow`,
+`--wt-duration-page`, `--wt-duration-move`, `--wt-duration-disclosure`, `--wt-duration-pulse-slow`,
 `--wt-duration-pulse-fast`,
 `--wt-field-height`, `--wt-field-line-width`, `--wt-field-line-width-active`,
 `--wt-dropdown-row-height`, `--wt-letter-spacing-caps|wide`,
@@ -925,9 +925,36 @@ off-screen table took focus.
 `swipeZones` names the rooms either side; with one, a swipe across empty space on the fitted map
 and a button arrow on that side both send `wt-floor-map-page` (`detail.direction` -1 or 1). The
 listener cancels it to take the page, then changes `fitKey`, and the next room slides in from that
-side unless motion is reduced. The arrows (part `page-hint`, `--wt-tap-min` square) show while
-zoomed too; they are hidden unless the page shows `::part(page-hint)`, as the till does at phone
-width. `copy.pagePrevious` and `copy.pageNext` name them, `{zone}` standing for the room.
+side unless motion is reduced, while the room drawn on the other side of the new `swipeZones` (the
+room left behind) slides off. A whole width takes `--wt-duration-page`; a shorter slide, after a
+swipe or back from one too short to page, takes its share of it. A listener whose page replaces the
+map with something else calls `slideAway(direction, done)` instead of changing `fitKey`: the room
+slides off from where the swipe left it, the room named on that side slides in, and `done` runs once
+it is off, at once under reduced motion and never if a new `fitKey` or the map's removal cuts it short. If
+`done` leaves the map and its `fitKey` as they were, the room is back at rest on the next frame. A touch on a
+sliding map holds it where it shows, and a drag moves it on from there: let go past `--wt-tap-min`,
+it pages towards a room it is bringing in, or else slides back to rest. A touch let go without such a
+drag lets the slide carry on where it was going, so a held `slideAway` still runs `done`; one dragged
+back to rest never does. A hold on a table also lets the slide carry on, and the table moves only
+once the map has stopped. A page the map did not start itself, whether on a newly drawn map or by a
+key, calls `slideIn(direction)` before the map renders its new `fitKey`, so the room slides in from
+that side. A `slideAway` made while a slide runs, or while a touch holds one, starts from where the
+map shows; a `slideIn` made then brings the next room in a whole width from there, or two widths
+during a `slideAway` the same way, so the room or name it follows leaves from where it showed. The
+arrows stand still while the rooms slide, and one tapped then pages from where the map shows too.
+`slideBack(direction)` answers a page the other way during a `slideAway`: it slides the room back to
+rest, `done` never runs, and it returns true; otherwise it does nothing and returns false.
+`slidingAway` is the `direction` of a `slideAway` under way, else 0: the till reads it so that a key or
+arrow the same way opens the page after the one being opened. The till calls `slideAway` from a map to All zones or to a zone its `swipeZones` gives no tables, such as one
+shown as a list, and `slideIn` on every other page that opens a map. All zones and a list do not slide
+themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
+Between All zones and a zone shown as a list nothing slides. The arrows (part `page-hint`,
+`--wt-tap-min` square) show while zoomed too; they are hidden unless the page shows
+`::part(page-hint)`, as the till does at phone width. `copy.pagePrevious` and `copy.pageNext` name
+them, `{zone}` standing for the room. A page without a map draws the same arrows with
+`renderPageArrows` and `pageArrowStyles` from `packages/ui/src/components/floor-map-paging.ts`, as the
+till's All zones page does at phone width, at the two ends of its paging dots line above the bottom
+bar (`floorZoneDots` in `apps/till/src/screens/floor-zone-paging.ts`), outside the list that scrolls.
 Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
 fitted view then draws the room lower or smaller, only when a table would
 reach into the space the element and its margins take there. It reads the element's size, not its

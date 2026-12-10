@@ -36,12 +36,15 @@ import {
   type OverviewRoom,
 } from "./floor-overview.js";
 import {
+  ALL_ZONES_KEY,
+  AllZonesPaging,
   floorAcceptsPaging,
   floorPagingDirection,
   floorZoneDots,
   floorZonePagingStyles,
   swipeRooms,
-  wrappedRoom,
+  zoneCycle,
+  ZonePageSlide,
 } from "./floor-zone-paging.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
@@ -324,6 +327,7 @@ export class TillFloorScreen extends LitElement {
       (id) => this.tables.find((table) => table.id === id)?.party?.id,
       (tableId, restoreFocus, draft) => this.#showDetails(tableId, restoreFocus, draft),
     );
+    new AllZonesPaging(this, (direction) => this.#pageZone(direction));
   }
 
   override connectedCallback(): void {
@@ -722,20 +726,14 @@ export class TillFloorScreen extends LitElement {
   }
 
   #pagingRooms(): ZoneTab[] {
-    if (!this.#zone || this.collectionStation || this.#showAllZones || this.firstRead !== undefined)
-      return [];
-    return this.#zone.tabs.filter(({ key }) =>
-      seatsGuests(this.zones.find(({ id }) => id === key)),
-    );
+    if (!this.#zone || this.collectionStation || this.firstRead !== undefined) return [];
+    return zoneCycle(this.#zone.tabs, this.zones, this.useFloorFooter && !!this.setAllZones);
   }
 
+  readonly #zoneSlide = new ZonePageSlide(this, (key) => this.#selectZone(key));
   #pageZone(direction: -1 | 1): boolean {
-    const rooms = this.#pagingRooms();
-    const at = rooms.findIndex(({ key }) => key === this.#zone.activeKey);
-    const next = wrappedRoom(rooms, at, direction);
-    if (at < 0 || !next) return false;
-    this.#selectZone(next.key);
-    return true;
+    const shown = this.#showAllZones ? ALL_ZONES_KEY : this.#zone.activeKey;
+    return this.#zoneSlide.page(this.#pagingRooms(), shown, direction);
   }
 
   readonly #onPageKey = (event: KeyboardEvent): void => {
@@ -996,7 +994,9 @@ export class TillFloorScreen extends LitElement {
     );
   }
   pagingDots() {
-    return floorZoneDots(this.#pagingRooms(), this.#zone?.activeKey);
+    return floorZoneDots(this.#pagingRooms(), this.#zone?.activeKey, this.#showAllZones, (to) =>
+      this.#pageZone(to),
+    );
   }
 
   otherZoneLine(openCounter = this.openCounterFromCue ?? this.#openCounterFloor) {
@@ -1090,6 +1090,7 @@ export class TillFloorScreen extends LitElement {
         ?data-floor-footer=${this.useFloorFooter}
         ?data-floor-offline=${offline}
         ?data-floor-list=${view === "list"}
+        ?data-all-zones-paging=${this.#showAllZones}
         tabindex="-1"
         aria-label=${t("floor.title")}
       >

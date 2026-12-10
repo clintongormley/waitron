@@ -24,6 +24,17 @@ export function reachedDragThreshold(dx: number, dy: number, threshold = SLOP_PX
   return Math.hypot(dx, dy) >= threshold;
 }
 
+export const isSideways = (across: number, down: number): boolean =>
+  Math.abs(across) > Math.abs(down);
+
+/** Which way a pan over `surface` pages: 1 (next) for one to the left, -1 (previous) for one to the
+ * right, and 0 unless it goes further than `--wt-tap-min` and further across than down. */
+export function pageDirection(surface: Element, across: number, down: number): -1 | 0 | 1 {
+  const minimum = parseFloat(getComputedStyle(surface).getPropertyValue("--wt-tap-min"));
+  if (isSideways(across, down) && Math.abs(across) > minimum) return across < 0 ? 1 : -1;
+  return 0;
+}
+
 /** Client px; `target` is the `composedPath()[0]` of the pointerdown. */
 export interface GesturePoint {
   target: EventTarget | null;
@@ -39,6 +50,11 @@ export interface PanTravel {
 }
 
 export interface GestureHandlers {
+  /** A first pointer went down, so a gesture starts; sent before any other handler. */
+  press?(at: GesturePoint): void;
+  /** Every pointer of the gesture lifted or cancelled, or a new press reused one of its pointer ids;
+   * sent after its last other handler, and never by `disconnect()`. */
+  end?(): void;
   tap?(at: GesturePoint): void;
   /** The second of two taps within DOUBLE_TAP_MS and DOUBLE_TAP_PX; sent instead of a second tap. */
   doubleTap?(at: GesturePoint): void;
@@ -125,6 +141,7 @@ export class Gestures {
       this.#pointers.clear();
       this.#extras.clear();
       this.#end();
+      this.#handlers.end?.();
     }
     const spot = { x: e.clientX, y: e.clientY };
     if (this.#state === "idle") {
@@ -138,6 +155,7 @@ export class Gestures {
       for (const type of WINDOW_EVENTS) window.addEventListener(type, this.#onWindow);
       this.#cancelHold = startHoldTimer(this.#onHold);
       const point = this.#point(spot);
+      this.#handlers.press?.(point);
       this.#canDrag = this.#handlers.canDrag?.(point) === true;
       if (this.#earlyLift()) this.#handlers.holdStart?.(point);
       return;
@@ -348,7 +366,9 @@ export class Gestures {
   };
 
   #endIfLifted(): void {
-    if (this.#pointers.size === 0 && this.#extras.size === 0) this.#end();
+    if (this.#pointers.size > 0 || this.#extras.size > 0) return;
+    this.#end();
+    this.#handlers.end?.();
   }
 
   #end(): void {

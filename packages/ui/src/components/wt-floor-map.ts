@@ -4,7 +4,13 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { groupStep } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
-import { type GesturePoint, type PanTravel, Gestures } from "../gestures.js";
+import {
+  type GesturePoint,
+  type PanTravel,
+  Gestures,
+  isSideways,
+  pageDirection,
+} from "../gestures.js";
 import {
   type FloorMapCue,
   type FloorMapFill,
@@ -28,7 +34,14 @@ import {
 } from "./floor-map-labels.js";
 import { type Fit, FloorMapCorner } from "../floor-map-corner.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
-import { type PageArrowCopy, renderPageArrows } from "./floor-map-paging.js";
+import {
+  askToPage,
+  type PageArrowCopy,
+  renderPageArrows,
+  renderSwipePreview,
+} from "./floor-map-paging.js";
+import { PageSlide } from "./floor-map-slide.js";
+import { wheelMove } from "./floor-map-wheel.js";
 import {
   captionOf,
   type GroupCaption,
@@ -143,8 +156,6 @@ interface Travel {
 
 const MAX_FIT_SCALE = 120 / NEW_TABLE_SIZE;
 const MAX_ZOOM = 4;
-const WHEEL_DOUBLING = 100;
-const WHEEL_LINE_PX = 16;
 
 interface Group {
   key: string;
@@ -240,14 +251,6 @@ const centreOf = (box: PlanRect, view: View, dx = 0, dy = 0): { x: number; y: nu
   y: view.y + (box.y + dy + box.height / 2) * view.scale,
 });
 
-/** A wheel's delta in px; `page` is the host's size along the delta's axis. */
-const wheelPx = (delta: number, mode: number, page: number): number =>
-  mode === WheelEvent.DOM_DELTA_LINE
-    ? delta * WHEEL_LINE_PX
-    : mode === WheelEvent.DOM_DELTA_PAGE
-      ? delta * page
-      : delta;
-
 const tableOf = (target: EventTarget | null): HTMLElement | null =>
   (target as Element | null)?.closest<HTMLElement>("[part=table]") ?? null;
 
@@ -309,7 +312,9 @@ export class WtFloorMap extends LitElement {
   #swipeX = 0;
   #swipePreview = 0;
   #enterFrom = 0;
-  #slide?: Animation;
+  /** Where a drag moves the map from: where a press held a slide, or rest. */
+  #swipeFrom = 0;
+  readonly #slide = new PageSlide(this, () => this.renderRoot.querySelector(".map-content")!);
 
   #view: View | null = null;
 
@@ -392,10 +397,13 @@ export class WtFloorMap extends LitElement {
     super.connectedCallback();
     this.#observer.observe(this);
     this.#gestures = new Gestures(this, {
+      press: () => (this.#swipeFrom = this.#holdSlide()),
+      end: this.#carryOn,
       canDrag: (at) => this.canDrag && !this.tableActionsDisabled && idOf(at.target) !== null,
       tap: this.#onTap,
       doubleTap: this.#onDoubleTap,
       holdStart: (at) => {
+        this.#carryOn();
         this.#held = tableOf(at.target);
         this.#held?.setAttribute("data-held", "");
         this.#travel = null;
@@ -416,12 +424,12 @@ export class WtFloorMap extends LitElement {
         else this.#sendDrop(drag);
       },
       cancel: () => {
-        this.#moveSwipe(0);
+        if (!this.#slide.active) this.#moveSwipe(0);
         this.#endDrag();
       },
       pan: (travel) => {
         if (this.#touched) this.#moveView(1, 0, 0, travel.dx, travel.dy);
-        else if (!this.#still()) this.#moveSwipe(this.#swipeTravel(travel));
+        else if (!this.#still() && !this.#slide.running) this.#moveSwipe(this.#swipeTravel(travel));
       },
       panEnd: this.#onPanEnd,
       pinch: ({ ratio, x, y, dx, dy }) => {
@@ -437,7 +445,7 @@ export class WtFloorMap extends LitElement {
     this.#gestures!.disconnect();
     this.#gestures = null;
     this.#moveSwipe(0);
-    this.#slide?.cancel();
+    this.#slide.cancel();
     this.#enterFrom = 0;
     this.#endDrag();
     cancelAnimationFrame(this.#refitFrame);
@@ -506,7 +514,7 @@ export class WtFloorMap extends LitElement {
     const id = this.#held?.dataset["tableId"];
     const members = id === undefined ? undefined : this.#groupOf.get(id)?.members;
     const first = members?.find((m) => m.id === id);
-    if (first === undefined) return;
+    if (first === undefined || this.#slide.running) return;
     const squares = this.#travelled(dx, dy);
     if (squares === null || !this.canDrag || this.tableActionsDisabled) return;
     // The whole group stays on the grid, as the server holds it when the move lands.
@@ -680,10 +688,12 @@ export class WtFloorMap extends LitElement {
     this.requestUpdate();
   }
 
+  /** Where a sideways drag off the tables leaves the map, never towards a side with no room. */
   #swipeTravel({ target, travelX, travelY }: PanTravel): number {
-    if (this.#touched || tableOf(target) || Math.abs(travelX) <= Math.abs(travelY)) return 0;
-    if (!(travelX < 0 ? this.swipeZones?.next : this.swipeZones?.previous)) return 0;
-    return Math.max(-this.clientWidth, Math.min(this.clientWidth, travelX));
+    const from = this.#swipeFrom;
+    if (this.#touched || tableOf(target) || !isSideways(travelX, travelY)) return from;
+    const x = Math.max(-this.clientWidth, Math.min(this.clientWidth, from + travelX));
+    return (x < 0 ? this.swipeZones?.next : this.swipeZones?.previous) ? x : 0;
   }
 
   #moveSwipe(x: number, preview = -Math.sign(x)): void {
@@ -697,103 +707,97 @@ export class WtFloorMap extends LitElement {
     content.style.transform = x === 0 ? "" : `translateX(${x}px)`;
   }
 
-  #renderSwipePreview(): TemplateResult | typeof nothing {
-    const direction = this.#swipePreview;
-    if (direction === 0) return nothing;
-    const room = direction < 0 ? this.swipeZones?.previous : this.swipeZones?.next;
-    if (!room) return nothing;
-    return html`<div
-      data-swipe-preview
-      ?data-preview-previous=${direction < 0}
-      inert
-      aria-hidden="true"
-    >
-      ${
-        room.tables.length === 0
-          ? html`<p>${room.name}</p>`
-          : html`<wt-floor-map
-              .tables=${room.tables}
-              .copy=${this.copy}
-              .compact=${this.compact}
-              .reducedMotion=${true}
-              .corner=${this.corner}
-              exportparts="name,name-probe,job"
-            ></wt-floor-map>`
-      }
-    </div>`;
-  }
-
   #still(): boolean {
     return this.reducedMotion ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  #slideFrom(offset: number): Animation | undefined {
-    if (this.#still()) return;
-    this.#slide?.cancel();
-    this.#slide = this.renderRoot
-      .querySelector(".map-content")
-      ?.animate([{ transform: `translateX(${offset}px)` }, { transform: "none" }], {
-        duration: parseFloat(getComputedStyle(this).getPropertyValue("--wt-duration-move")) || 0,
-        easing: "ease-out",
-      });
-    return this.#slide;
+  /** Slides the map from `offset` px to `to`, the preview on `preview`'s side moving with it, then
+   * calls `done`; a cancelled slide never calls it. */
+  #slideFrom(offset: number, preview: number, to = 0, done?: () => void): void {
+    if (this.#still()) {
+      this.#slide.cancel();
+      this.#moveSwipe(0);
+      done?.();
+      return;
+    }
+    this.#swipeFrom = to;
+    this.#moveSwipe(0, preview);
+    this.#slide.run(offset, { to, preview, done }, (x) => this.#moveSwipe(x));
   }
 
-  readonly #onPanEnd = (travel: PanTravel): void => {
-    const x = this.#swipeTravel(travel);
-    const minimum = parseFloat(getComputedStyle(this).getPropertyValue("--wt-tap-min"));
-    if (x !== 0 && Math.abs(x) > minimum) {
-      if (this.#page(x < 0 ? 1 : -1, this.#swipeX)) {
-        this.#moveSwipe(0);
-        return;
-      }
-    }
-    const offset = this.#swipeX;
-    if (offset === 0) return;
-    this.#moveSwipe(0, this.#swipePreview);
-    const slide = this.#slideFrom(offset);
-    if (slide) slide.onfinish = () => this.#moveSwipe(0);
-    else this.#moveSwipe(0);
+  /** Slides this room off, away from `direction`'s side, from where a swipe left it, as the room on
+   * `direction`'s side slides in, and calls `done` once it is off: for a page that replaces the map. */
+  slideAway(direction: -1 | 1, done: () => void): void {
+    this.#enterFrom = 0;
+    this.#slideFrom(this.#holdSlide(), direction, -direction * this.clientWidth, done);
+  }
+
+  /** The side of the room a `slideAway` under way brings in, even while a touch holds it; 0 for none. */
+  get slidingAway(): number {
+    return this.#slide.awayTo;
+  }
+
+  /** Slides a room `slideAway` is taking the other way back to rest, its `done` never called; false for none. */
+  slideBack(direction: -1 | 1): boolean {
+    if (this.#slide.awayTo !== -direction) return false;
+    this.#enterFrom = 0;
+    this.#slideFrom(this.#holdSlide(), this.#swipePreview);
+    return true;
+  }
+
+  /** The next room slides in from `direction`'s side unless a page here already set where from. */
+  slideIn(direction: -1 | 1): void {
+    if (this.#enterFrom === 0) this.#enterFrom = this.#slide.entry(direction) + this.#holdSlide();
+  }
+
+  /** Stops a running slide where it shows; where the map shows. */
+  #holdSlide(): number {
+    const shown = this.#slide.hold();
+    if (shown !== null) this.#moveSwipe(shown, this.#swipePreview);
+    return this.#swipeX;
+  }
+
+  readonly #carryOn = (): void => {
+    const held = this.#slide.takeHeld();
+    if (held) this.#slideFrom(this.#swipeX, held.preview, held.to, held.done);
   };
 
-  /** True when a listener took the page, so the next room slides in from `direction`'s side, `from` px along. */
-  #page(direction: -1 | 1, from: number): boolean {
-    const paged = !this.dispatchEvent(
-      new CustomEvent("wt-floor-map-page", {
-        detail: { direction },
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
-    if (paged) this.#enterFrom = direction * this.clientWidth + from;
+  /** Pages towards the room a drag brings in; a held slide it barely moved carries on at its end. */
+  readonly #onPanEnd = (travel: PanTravel): void => {
+    if (this.#slide.running) return;
+    const x = this.#swipeTravel(travel);
+    // `#swipeTravel` took only a sideways drag, and at its edge the map moves less than the finger.
+    const direction = pageDirection(this, x - this.#swipeFrom, 0);
+    if (direction === 0 && this.#slide.holding) return;
+    this.#slide.cancel();
+    const paged = direction !== 0 && x * direction < 0 && this.#page(direction);
+    // `slideAway` clears it, and slides on from where the swipe left the room.
+    if (paged && this.#enterFrom !== 0) this.#moveSwipe(0);
+    if (!paged && this.#swipeX !== 0) this.#slideFrom(this.#swipeX, this.#swipePreview);
+  };
+
+  /** True when a listener took the page, so the next room slides in on `direction`'s side of where the map shows. */
+  #page(direction: -1 | 1): boolean {
+    this.#enterFrom = this.#slide.entry(direction) + this.#holdSlide();
+    const paged = askToPage(this, direction);
+    if (!paged) this.#enterFrom = 0;
     return paged;
   }
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (!changed.has("fitKey")) return;
-    this.#moveSwipe(0);
-    if (this.#enterFrom !== 0) this.#slideFrom(this.#enterFrom);
+    const from = this.#enterFrom;
     this.#enterFrom = 0;
+    this.#slide.cancel();
+    if (from !== 0) this.#slideFrom(from, this.#swipePreview);
+    else this.#moveSwipe(0);
   }
 
   readonly #onWheel = (e: WheelEvent): void => {
-    if (!e.ctrlKey && !this.#touched && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return;
+    const move = wheelMove(e, this, this.#touched);
+    if (move === null) return;
     e.preventDefault();
-    const deltaX = wheelPx(e.deltaX, e.deltaMode, this.clientWidth);
-    const deltaY = wheelPx(e.deltaY, e.deltaMode, this.clientHeight);
-    if (!e.ctrlKey) {
-      this.#moveView(1, 0, 0, -deltaX, -deltaY);
-      return;
-    }
-    const box = this.getBoundingClientRect();
-    this.#moveView(
-      2 ** (-deltaY / WHEEL_DOUBLING),
-      e.clientX - box.left,
-      e.clientY - box.top,
-      0,
-      0,
-    );
+    this.#moveView(...move);
   };
 
   /** Enter or Space on a focused table; a pointer's own click is left to the gesture. */
@@ -889,8 +893,6 @@ export class WtFloorMap extends LitElement {
 
   /** Never stopped: the till's idle logout listens for pointerdown at its host. */
   readonly #onPointerDown = (): void => {
-    this.#slide?.cancel();
-    if (this.#swipeX === 0) this.#moveSwipe(0);
     this.#swallowContextMenu = false;
     this.#pinchBox = null;
   };
@@ -907,6 +909,8 @@ export class WtFloorMap extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("fitKey") && this.#enterFrom !== 0 && !this.#still())
+      this.#swipePreview = -Math.sign(this.#enterFrom);
     if (changed.has("tables") || changed.has("compact") || changed.has("placeholders")) {
       const placements =
         this.placeholders.length === 0
@@ -1012,13 +1016,13 @@ export class WtFloorMap extends LitElement {
         <div class="plan" role="group" aria-label=${{ ...DEFAULT_COPY, ...this.copy }.label}>
           ${view === null ? nothing : this.#renderGroups(view, still)}
         </div>
-        ${this.#renderSwipePreview()}
+        ${renderSwipePreview(this.#swipePreview, this.swipeZones, this)}
         <div class="drag-bin" ?hidden=${this.#drag?.canUseBin !== true}>
           <slot name="drag-bin"></slot>
         </div>
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
-        ${renderPageArrows(this.swipeZones, this.copy, (direction) => this.#page(direction, 0))}
-      </div>`;
+      </div>
+      ${renderPageArrows(this.swipeZones, this.copy, (direction) => this.#page(direction) || this.#carryOn())}`;
   }
 
   // Enlarging a tightly spaced row could route a tap to the neighbouring stool.

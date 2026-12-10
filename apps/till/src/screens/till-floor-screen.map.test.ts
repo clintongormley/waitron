@@ -185,7 +185,10 @@ it("slides a fitted background with travel, pages in chooser order and goes roun
   expect((entrance.effect as KeyframeEffect).getKeyframes()[0]?.transform).toBe(
     `translateX(${map.clientWidth - 80}px)`,
   );
-  expect(preview()).toBeNull();
+  expect(preview()?.tables.map(({ id }) => id)).toEqual(["t1"]);
+  expect(preview()!.closest("[data-preview-previous]")).toBeTruthy();
+  await entrance.finished;
+  await vi.waitFor(() => expect(preview()).toBeNull());
   expect(el.shadowRoot!.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
   expect(
     el.shadowRoot!.querySelector("[data-zone-dot][data-current]")?.nextElementSibling,
