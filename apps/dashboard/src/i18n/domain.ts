@@ -5,12 +5,7 @@ import {
   allergenLabel as sharedAllergenLabel,
   allergenName as sharedAllergenName,
 } from "@waitron/shared";
-import {
-  currentLocale,
-  pickLocale,
-  resolveNameTable,
-  type NameTable,
-} from "@waitron/dashboard-kit";
+import { currentLocale, resolveNameTable, type NameTable } from "@waitron/dashboard-kit";
 import type { AccessRole } from "../api/staff-api.js";
 import type { PersonRole } from "../api/account-api.js";
 import { printerDetail, type PrinterPaper } from "@waitron/ui";
