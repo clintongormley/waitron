@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -64,6 +65,7 @@ function comparableReceipt(value: DepartmentReceiptWrite): DepartmentReceiptWrit
 @customElement("dashboard-department-receipt-editor")
 export class DepartmentReceiptEditor extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     paperStyles,
@@ -721,6 +723,10 @@ export class DepartmentReceiptEditor extends LitElement {
       >
     </wt-form-actions>`;
   }
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => !!this.department && !this.model && !this.readError,
+  );
   override render() {
     this.#marked = false;
     if (!this.department) return nothing;
@@ -892,7 +898,9 @@ export class DepartmentReceiptEditor extends LitElement {
               ${paperStrut(columnsFor("80mm"))}
             </section>
           </div>`
-        : nothing
+        : this.readError
+          ? nothing
+          : this.#firstRead.render()
     }
     ${this.externalActions ? nothing : this.renderFooter()}`;
   }

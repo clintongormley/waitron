@@ -295,7 +295,6 @@ export const en = {
   "zone_repair.business_date": "Business date",
   "zone_repair.reload": "Reload",
   "zone_repair.load_failed": "The current status could not be loaded.",
-  "zone_repair.loading": "Checking the time zone…",
   "zone_repair.check_status": "Check status",
   "zone_repair.preview_load_failed": "The preview could not be loaded.",
   "zone_repair.guide": "Time zone guide",
@@ -1069,7 +1068,6 @@ export const en = {
     "The invoice operation description is missing or invalid. Correct it on the Details tab, then save again.",
 
   "content_languages.title": "Translations",
-  "content_languages.loading": "Loading languages…",
   "content_languages.load_error": "Languages could not be loaded.",
   "content_languages.retry": "Try again",
   "content_languages.help":
@@ -1609,7 +1607,6 @@ export const en = {
   "venue_details.bank_account_not_saved": "The bank-account change was not confirmed.",
   "venue_details.bank_account_changed": "The bank account changed in another session.",
   "venue_details.unset": "Not set",
-  "venue_details.loading": "Loading venue details…",
   "venue_details.required": "Enter a value.",
   "venue_details.length": "Use at most 200 characters.",
   "venue_details.cutover": "Enter a time from 00:00 to 23:59.",
@@ -1635,7 +1632,6 @@ export const en = {
   "venue_details.archive_deadline": "Scheduled archive backup",
   "venue_details.cloud_deadline": "Scheduled cloud snapshot",
   "venue_details.no_deadline": "None scheduled",
-  "venue_details.preview_loading": "Loading the clock preview…",
   "venue_details.retry_preview": "Retry clock preview",
   "venue_details.clock_warning":
     "Opening hours, special dates, bookings and day overrides keep their times and dates. Past reports and recorded working hours do not change. The next backup keeps its time; later backups and account emails follow the new clock.",
@@ -1654,7 +1650,6 @@ export const en = {
   "venue_settings.card.business_day": "Business day",
   "venue_settings.card.defaults": "New products",
   "venue_settings.takeaway_vat_note": "Each new product starts with this rate.",
-  "venue_settings.loading": "Loading…",
   "venue_details.business_intro": "Invoices and tax records carry these details.",
   "venue_details.business_help":
     "Change the legal name only after registering it with the tax agency. Invoices already issued keep their details.",
@@ -5650,7 +5645,6 @@ export const es: Record<StringKey, string> = {
   "zone_repair.business_date": "Jornada",
   "zone_repair.reload": "Recargar",
   "zone_repair.load_failed": "No se ha podido consultar el estado actual.",
-  "zone_repair.loading": "Comprobando la zona horaria…",
   "zone_repair.check_status": "Consultar estado",
   "zone_repair.preview_load_failed": "No se ha podido cargar la vista previa.",
   "zone_repair.guide": "Guía de la zona horaria",
@@ -6444,7 +6438,6 @@ export const es: Record<StringKey, string> = {
     "La descripción de la operación falta o no es válida. Corrígela en la pestaña Datos y vuelve a guardar.",
 
   "content_languages.title": "Traducciones",
-  "content_languages.loading": "Cargando los idiomas…",
   "content_languages.load_error": "No se pudieron cargar los idiomas.",
   "content_languages.retry": "Reintentar",
   "content_languages.help":
@@ -6938,7 +6931,6 @@ export const es: Record<StringKey, string> = {
   "venue_details.bank_account_not_saved": "No se ha confirmado el cambio de cuenta bancaria.",
   "venue_details.bank_account_changed": "La cuenta bancaria ha cambiado en otra sesión.",
   "venue_details.unset": "Sin definir",
-  "venue_details.loading": "Cargando los datos del local…",
   "venue_details.required": "Introduce un valor.",
   "venue_details.length": "Usa como máximo 200 caracteres.",
   "venue_details.cutover": "Introduce una hora entre 00:00 y 23:59.",
@@ -6964,7 +6956,6 @@ export const es: Record<StringKey, string> = {
   "venue_details.archive_deadline": "Copia de archivo programada",
   "venue_details.cloud_deadline": "Copia en la nube programada",
   "venue_details.no_deadline": "Ninguna programada",
-  "venue_details.preview_loading": "Cargando la vista previa del reloj…",
   "venue_details.retry_preview": "Reintentar la vista previa del reloj",
   "venue_details.clock_warning":
     "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas. Los informes anteriores y las horas de trabajo registradas no cambian. La próxima copia de seguridad conserva su hora. Las siguientes copias y los correos de cuenta siguen la nueva hora.",
@@ -6983,7 +6974,6 @@ export const es: Record<StringKey, string> = {
   "venue_settings.card.business_day": "Día de trabajo",
   "venue_settings.card.defaults": "Productos nuevos",
   "venue_settings.takeaway_vat_note": "Cada producto nuevo empieza con este tipo.",
-  "venue_settings.loading": "Cargando…",
   "venue_details.business_intro": "Estos datos figuran en las facturas y los registros fiscales.",
   "venue_details.business_help":
     "Cambia la razón social solo después de inscribirla en la Agencia Tributaria. Las facturas ya emitidas conservan sus datos.",

@@ -1,8 +1,15 @@
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
-import { QueryController, type LiveData } from "@waitron/dashboard-kit";
+import { currentLocale, QueryController, type LiveData } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { VenueServiceApi, VenueServiceView } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
@@ -15,10 +22,14 @@ const operationSnapshots = new WeakMap<LiveData, OperationSnapshot>();
 export class VenueOperationsLoader extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeBaseStyles,
     css`
       :host {
         display: block;
         min-width: 0;
+      }
+      h2 {
+        margin: 0 0 var(--wt-space-4);
       }
       [role="alert"] {
         color: var(--wt-color-danger);
@@ -29,6 +40,8 @@ export class VenueOperationsLoader extends LitElement {
   @property({ attribute: false }) api!: VenueServiceApi;
   @state() private model?: VenueServiceView;
   @state() private loadError = "";
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   #loaded = false;
   #snapshot: OperationSnapshot = {};
   #watchingApi?: VenueServiceApi;
@@ -45,6 +58,7 @@ export class VenueOperationsLoader extends LitElement {
   }
   override disconnectedCallback() {
     this.#watchingApi = undefined;
+    this.#clearFirstRead();
     super.disconnectedCallback();
   }
   protected override willUpdate() {
@@ -52,6 +66,14 @@ export class VenueOperationsLoader extends LitElement {
       this.#watchingApi = this.api;
       void this.#load();
     }
+    if (this.isConnected && this.api && !this.model && !this.loadError) {
+      this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
+    } else this.#clearFirstRead();
+  }
+  #clearFirstRead() {
+    this.#stopFirstRead?.();
+    this.#stopFirstRead = undefined;
+    this.firstRead = "quiet";
   }
   async #load() {
     const data = this.api.liveData;
@@ -100,6 +122,24 @@ export class VenueOperationsLoader extends LitElement {
     return this.shadowRoot?.querySelector("venue-departments-shell")?.navigationScopes(destination);
   }
   override render() {
-    return html`${this.loadError ? html`<p role="alert">${this.loadError}</p>` : nothing}${this.model ? html`<venue-departments-shell .renderPanel=${this.renderPanel} .api=${this.api} .model=${this.model} @model-change=${this.#modelChange}></venue-departments-shell>` : nothing}`;
+    return html`
+      ${this.model ? nothing : html`<h2>${t("nav.departments_zones")}</h2>`}
+      ${this.loadError ? html`<p role="alert">${this.loadError}</p>` : nothing}
+      ${
+        this.model
+          ? html`<venue-departments-shell
+              .renderPanel=${this.renderPanel}
+              .api=${this.api}
+              .model=${this.model}
+              @model-change=${this.#modelChange}
+            ></venue-departments-shell>`
+          : this.loadError
+            ? nothing
+            : html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
+                ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+                ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+              </div>`
+      }
+    `;
   }
 }

@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -20,6 +21,7 @@ import { guideHref } from "../help-guide.js";
 @customElement("dashboard-email-settings-panel")
 export class EmailSettingsPanel extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     css`
@@ -196,6 +198,7 @@ export class EmailSettingsPanel extends LitElement {
       if (current()) this.cloudBusy = false;
     }
   }
+  readonly #firstRead = new FirstListRead(this, () => !this.view && !this.readError);
   override render(): TemplateResult {
     const view = this.view;
     const emailSummary =
@@ -229,7 +232,9 @@ export class EmailSettingsPanel extends LitElement {
                   : nothing
               }
             </div>`
-          : nothing
+          : this.readError
+            ? nothing
+            : this.#firstRead.render()
       }
       ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${

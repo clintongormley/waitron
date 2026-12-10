@@ -122,11 +122,35 @@ describe("bookings-screen", () => {
     expect(bookingStatusName("cancelled", "en-GB")).toBe("Cancelled");
   });
 
-  it("shows the empty prompt when there are no bookings for the day", async () => {
-    const api = stubApi({ listBookings: vi.fn().mockResolvedValue([]) });
+  it("keeps Add while the list loads and shows a framed empty answer once the day is known", async ({
+    onTestFinished,
+  }) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    let finish!: (bookings: Booking[]) => void;
+    const pending = new Promise<Booking[]>((resolve) => {
+      finish = resolve;
+    });
+    const api = stubApi({ listBookings: vi.fn().mockReturnValue(pending) });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    const root = el.shadowRoot!;
+    try {
+      expect(root.textContent).not.toContain("No bookings for this day.");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(root.querySelector(".list wt-placeholder")).not.toBeNull();
+      expect(root.querySelector("[data-test=add-booking]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+      finish([]);
+    }
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=no-bookings]")).not.toBeNull();
+    expect(root.querySelector(".list .empty-read-message")?.textContent?.trim()).toBe(
+      "No bookings for this day.",
+    );
+    expect(root.querySelector("wt-placeholder")).toBeNull();
+    expect(root.querySelectorAll("[data-test=add-booking]")).toHaveLength(1);
   });
 
   it("reloads for the newly picked day when the date changes", async () => {

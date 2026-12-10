@@ -67,6 +67,28 @@ describe("email-screen", () => {
     setLocale("es");
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Correo"));
   });
+  it("shows delivery-failure loading shapes only until the box says there is no feed", async () => {
+    const client = api({ mode: "smtp", count: 0, messages: [] });
+    let answer!: (value: null) => void;
+    vi.mocked(client.getEmailFailures).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    try {
+      await expect
+        .poll(() => q(el, "[data-test=email-failures-loading] wt-placeholder")?.checkVisibility())
+        .toBe(true);
+      expect(q(el, "[data-test=smtp]")).not.toBeNull();
+    } finally {
+      answer(null);
+    }
+    await expect.poll(() => q(el, "[data-test=email-failures-loading]")).toBeNull();
+  });
   it("shows when Waitron Cloud sends account email", async () => {
     const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
     expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(

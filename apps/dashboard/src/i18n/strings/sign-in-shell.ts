@@ -158,7 +158,6 @@ export const catalanSignInAndShell = {
   "alerts.go_to": "Ves a {screen}",
   "alerts.toast_many": "{count} avisos nous",
   "content_languages.load_error": "No s’han pogut carregar els idiomes.",
-  "content_languages.loading": "S’estan carregant els idiomes…",
   "content_languages.retry": "Torna-ho a provar",
   "demo_bar.navigation": "Navegació de demostració",
   "demo_bar.dashboard": "Tauler",

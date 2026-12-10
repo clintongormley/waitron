@@ -11,7 +11,16 @@ import {
   type DraftScope,
   type LeaveCoordinator,
 } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { layerPaint, layerZonePaint, stepSpan } from "../day-paint.js";
 import { holidayDateName } from "../holiday-naming.js";
@@ -244,6 +253,8 @@ const columnLabel = (date: LocalDate) =>
 export class SpecialDayPainter extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
+    firstReadNoticeBaseStyles,
     periodColourStyles,
     paintRowStyles,
     painterZonePickerStyles,
@@ -316,10 +327,6 @@ export class SpecialDayPainter extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .empty {
-        padding: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-      }
       .error {
         color: var(--wt-color-danger);
       }
@@ -390,6 +397,8 @@ export class SpecialDayPainter extends LitElement {
   private signatures = new WeakMap<Model, string>();
   @state() private draft: Draft = blank([]);
   @state() private loading = false;
+  @state() private firstRead: FirstReadView = "quiet";
+  private stopFirstRead?: () => void;
   @state() private loadFailed = false;
   private readonly feedback = new FormFeedback(this);
   @state() private refused?: Refused;
@@ -449,6 +458,7 @@ export class SpecialDayPainter extends LitElement {
     this.requestUpdate();
   }
   override disconnectedCallback() {
+    this.clearFirstRead();
     this.scope?.dispose();
     this.scope = undefined;
     this.coordinator = undefined;
@@ -489,6 +499,15 @@ export class SpecialDayPainter extends LitElement {
       scope.commit(copyDraft(this.baseline));
     }
     if (this.open) this.readSeason();
+    if (this.isConnected && this.open && this.loading) {
+      this.stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
+    } else this.clearFirstRead();
+  }
+
+  private clearFirstRead() {
+    this.stopFirstRead?.();
+    this.stopFirstRead = undefined;
+    this.firstRead = "quiet";
   }
 
   private seedKey(): string {
@@ -1490,7 +1509,7 @@ export class SpecialDayPainter extends LitElement {
     const noDates =
       this.loading || this.loadFailed
         ? nothing
-        : html`<p class="empty" data-test="no-dates">${t("special.no_dates")}</p>`;
+        : html`<wt-card data-test="no-dates">${emptyReadMessage(t("special.no_dates"))}</wt-card>`;
     if (!department)
       return html`${notices}${
         empty
@@ -1643,7 +1662,17 @@ export class SpecialDayPainter extends LitElement {
       .filter(Boolean)
       .join(" · ");
     return html`<section class="panel" data-test="panel">
-      ${this.loading ? html`<p data-test="loading" role="status">${t("special.loading")}</p>` : nothing}
+      ${
+        this.loading
+          ? html`<div
+              data-test="loading"
+              class=${this.firstRead === "quiet" ? "" : "first-content-read"}
+            >
+              ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+              ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+            </div>`
+          : nothing
+      }
       <wt-disclosure
         .heading=${summary || t("special.edit")}
         ?data-missing-name=${missingName}

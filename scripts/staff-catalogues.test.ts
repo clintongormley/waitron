@@ -1343,7 +1343,6 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "alerts.go_to",
     "alerts.toast_many",
     "content_languages.load_error",
-    "content_languages.loading",
     "content_languages.retry",
     "demo_printer.title",
     "disk_stop.description",

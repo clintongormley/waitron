@@ -4,6 +4,14 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -68,6 +76,8 @@ export class BookingsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    emptyReadMessageStyles,
+    firstReadNoticeBaseStyles,
     css`
       :host {
         display: block;
@@ -185,6 +195,9 @@ export class BookingsScreen extends LitElement {
   );
 
   @state() private bookings: Booking[] = [];
+  @state() private bookingsDate?: string;
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   @state() private tables: DashboardTable[] = [];
   @state() private date = today();
   @state() private formOpen = false;
@@ -211,6 +224,17 @@ export class BookingsScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#init();
+  }
+
+  override disconnectedCallback(): void {
+    this.#clearFirstRead();
+    super.disconnectedCallback();
+  }
+
+  #clearFirstRead(): void {
+    this.#stopFirstRead?.();
+    this.#stopFirstRead = undefined;
+    this.firstRead = "quiet";
   }
 
   #showError(code: string | null, fromRead = false): void {
@@ -287,24 +311,33 @@ export class BookingsScreen extends LitElement {
 
   async #observeBookings(): Promise<void> {
     const date = this.date;
+    this.#clearFirstRead();
+    const stop =
+      date !== this.bookingsDate ? watchFirstRead((stage) => (this.firstRead = stage)) : undefined;
+    this.#stopFirstRead = stop;
     let initial = true;
-    await this.#queries.watch(
-      "bookings",
-      {
-        key: `bookings:${date}`,
-        dependencies: QUERY_DEPENDENCIES.bookings.map((type) => ({ type })),
-        refreshMs: 60_000,
-        quietWhileConnected: true,
-        read: () => {
-          const api = initial ? this.api : (this.api.background ?? this.api);
-          initial = false;
-          return api.listBookings(date);
+    await this.#queries
+      .watch(
+        "bookings",
+        {
+          key: `bookings:${date}`,
+          dependencies: QUERY_DEPENDENCIES.bookings.map((type) => ({ type })),
+          refreshMs: 60_000,
+          quietWhileConnected: true,
+          read: () => {
+            const api = initial ? this.api : (this.api.background ?? this.api);
+            initial = false;
+            return api.listBookings(date);
+          },
         },
-      },
-      (value) => {
-        this.bookings = value;
-      },
-    );
+        (value) => {
+          this.bookings = value;
+          this.bookingsDate = date;
+        },
+      )
+      .finally(() => {
+        if (stop && this.#stopFirstRead === stop) this.#clearFirstRead();
+      });
   }
 
   #onDateChange(event: CustomEvent<{ value: string }>): void {
@@ -657,7 +690,8 @@ export class BookingsScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const ordered = this.#ordered();
+    const answered = this.bookingsDate === this.date;
+    const ordered = answered ? this.#ordered() : [];
     return html`
       <div class="header">
         <h1 class="title">${t("booking.title")}</h1>
@@ -675,11 +709,22 @@ export class BookingsScreen extends LitElement {
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
       ></wt-input>
 
-      ${
-        ordered.length > 0
-          ? html`<div class="list">${ordered.map((b) => this.#renderRow(b))}</div>`
-          : html`<p class="prompt" data-test="no-bookings">${t("booking.empty")}</p>`
-      }
+      <div class="list">
+        ${
+          answered
+            ? ordered.length > 0
+              ? ordered.map((b) => this.#renderRow(b))
+              : html`<wt-card data-test="no-bookings"
+                  >${emptyReadMessage(t("booking.empty"))}</wt-card
+                >`
+            : this.#stopFirstRead
+              ? html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
+                  ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+                  ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+                </div>`
+              : nothing
+        }
+      </div>
       ${this.errorKey ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>` : nothing}
 
       <dashboard-booking-form

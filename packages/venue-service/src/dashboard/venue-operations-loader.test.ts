@@ -149,6 +149,40 @@ async function invalidate(liveData: LiveData, request: ReturnType<typeof vi.fn>)
   liveData.invalidate([{ type: "departments", id: "d1" }]);
   await expect.poll(() => reads(request)).toBeGreaterThan(count);
 }
+it("shows the departments heading above first-read shapes until the list arrives", async () => {
+  history.replaceState(null, "", "/venue-operations");
+  setLocale("en");
+  let finish!: (value: VenueServiceView) => void;
+  const pending = new Promise<VenueServiceView>((resolve) => {
+    finish = resolve;
+  });
+  const loader = document.createElement("a10-venue-operations-loader") as VenueOperationsLoader;
+  const request = vi.fn(async (path: string) =>
+    path === "/management-api/venue-service" ? pending : [],
+  );
+  loader.api = new VenueServiceApi(request as DashboardRequest);
+  hosts.push(loader);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    document.body.append(loader);
+    await loader.updateComplete;
+    await vi.advanceTimersByTimeAsync(300);
+    const heading = loader.shadowRoot!.querySelector("h2");
+    const shape = loader.shadowRoot!.querySelector("wt-placeholder");
+    expect(heading?.textContent?.trim()).toBe("Departments and zones");
+    expect(shape).not.toBeNull();
+    expect(
+      heading!.compareDocumentPosition(shape!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+    finish(model());
+  }
+  await expect
+    .poll(() => loader.shadowRoot!.querySelector("venue-departments-shell"))
+    .not.toBeNull();
+  expect(loader.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+});
 it("the initial read opens the department list actively and later live reads are passive", async () => {
   const { shell, request, value, liveData } = await mount();
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();

@@ -1258,7 +1258,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
   My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
   show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
-  Convert the remaining first reads and empty lists by area.
+  Venue settings, department receipt settings, Appearance, Email, Departments and zones, the
+  special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
+  sentence after the selected day has loaded. Convert the remaining first reads and empty lists by
+  area.
   Card readers, the Venue tab, Translations and the Menus editor each use one retry for reads
   that lose the box connection together. A1915 tracks the remaining shared delete previews and
   Till reads. Access roles, the Floor plan editor and Box status still need retry controls.

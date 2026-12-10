@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -28,6 +29,7 @@ const displayAddress = (address: TestEmailAddress): string =>
 @customElement("dashboard-email-screen")
 export class EmailScreen extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -144,7 +146,7 @@ export class EmailScreen extends LitElement {
     },
   );
   @state() private failureError?: string;
-  @state() private failures: EmailFailures | null = null;
+  @state() private failures?: EmailFailures | null;
   @state() private resumeRequest?: symbol;
   @state() private resumeFeedback?: "resumed" | "failed";
   @state() private retryDraft?: { id: string; recipient: string };
@@ -186,7 +188,7 @@ export class EmailScreen extends LitElement {
 
   #watchFailures(): void {
     this.#failureQueries.release("getEmailFailures");
-    this.failures = null;
+    this.failures = undefined;
     this.failureError = undefined;
     this.retryDraft = this.retryError = undefined;
     this.retryBusy = undefined;
@@ -465,7 +467,11 @@ export class EmailScreen extends LitElement {
     const feed = failed ? null : this.failures;
     const pause = feed?.pause;
     const feedback = this.resumeFeedback;
-    if (!failed && !feed && !feedback) return nothing;
+    if (!failed && !feed && !feedback) {
+      return this.failures === undefined
+        ? this.#failuresRead.render("email-failures-loading", !!this.inbox || !!this.errorKey)
+        : nothing;
+    }
     return html`<section>
       <h2>${t("email.failures.title")}</h2>
       ${
@@ -512,6 +518,11 @@ export class EmailScreen extends LitElement {
     </section>`;
   }
 
+  readonly #firstRead = new FirstListRead(this, () => !this.inbox && !this.errorKey);
+  readonly #failuresRead = new FirstListRead(
+    this,
+    () => this.canReadCaptured && this.failures === undefined && !this.failureError,
+  );
   override render(): TemplateResult {
     return html`
       <h1>${t("email.title")}</h1>
@@ -526,7 +537,9 @@ export class EmailScreen extends LitElement {
             ? html`<p class="status" data-test=${this.inbox.mode}>
                 ${t(`email.${this.inbox.mode}`)}
               </p>`
-            : nothing
+            : this.errorKey
+              ? nothing
+              : this.#firstRead.render("email-inbox-loading")
       }
       ${this.#renderFailures()}
       ${
