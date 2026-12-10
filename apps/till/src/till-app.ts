@@ -2336,7 +2336,7 @@ export class TillApp extends LitElement {
   @state() private billGone: BillNotice | null = null;
   /** Parties whose + New bill this till has sent and not yet had answered. */
   @state() private newBillsOut: ReadonlySet<string> = new Set();
-  /** The open tab's lines at their locked add-time prices; a tab does not re-price. */
+  /** The tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
   @state() private tabRevision = 0;
   #linesRead: GuestBillLinesRead | null = null;
@@ -2698,6 +2698,7 @@ export class TillApp extends LitElement {
       this.#loadPartyBills(undefined, follow, passive, false, retain),
     readItemsSource: (bill) => readItemsSource(this.api, bill),
     readLines: () => this.#loadTabLines(),
+    linesSettled: () => this.#linesRead?.settled === true,
     readBalance: () => this.#loadBillBalance(),
     rereadAmounts: (bill, visit, withLines) =>
       this.#rereadAmounts(bill, visit, undefined, withLines),
@@ -7394,9 +7395,9 @@ export class TillApp extends LitElement {
       if (read < this.#tabLinesCurrent || billId !== this.activeTabId || isCurrent?.() === false)
         return;
       this.#tabLinesCurrent = read;
-      this.tabLines = tab.lines;
-      this.tabRevision = tab.revision;
-      this.#linesRead = { billId, receiptTradingName: tab.receiptTradingName };
+      const { receiptTradingName, settled } = tab;
+      ({ lines: this.tabLines, revision: this.tabRevision } = tab);
+      this.#linesRead = { billId, receiptTradingName, settled };
       this.#refreshOpenPayLines(billId);
     } catch {
       if (isCurrent === undefined && read === this.#tabLinesRead && billId === this.activeTabId)
@@ -7435,9 +7436,9 @@ export class TillApp extends LitElement {
       );
       if (read === this.#tabLinesCurrent) {
         readLines = true;
-        this.tabLines = tab.lines;
-        this.tabRevision = tab.revision;
-        this.#linesRead = { billId, receiptTradingName: tab.receiptTradingName };
+        const { receiptTradingName, settled } = tab;
+        ({ lines: this.tabLines, revision: this.tabRevision } = tab);
+        this.#linesRead = { billId, receiptTradingName, settled };
         this.#refreshOpenPayLines(billId);
       }
     } catch {
@@ -9314,6 +9315,9 @@ export class TillApp extends LitElement {
       },
       get permissions() {
         return app.permissions;
+      },
+      get tabLinesSettled() {
+        return app.#linesRead?.settled === true;
       },
       get tabLines() {
         return app.tabLines;
@@ -12898,6 +12902,7 @@ export class TillApp extends LitElement {
       .retryMenuRead=${this.#tableOpener.retryMenuRead}
       embedded
       .lines=${this.tabLines}
+      .linesRead=${this.#linesRead}
       .groups=${this.tabGroups}
       .serviceVisit=${this.#orderVisit}
       .currentOrders=${this.currentOrders}
@@ -13136,6 +13141,7 @@ export class TillApp extends LitElement {
           .backLabelKey=${this.activeTabKey === "counter" ? "tab.counter" : "tab.floor"}
           slot="drill"
           .lines=${this.tabLines}
+          .linesRead=${this.#linesRead}
           .groups=${this.tabGroups}
           .serviceVisit=${this.#orderVisit}
           .currentOrders=${this.currentOrders}

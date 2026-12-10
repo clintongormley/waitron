@@ -42,8 +42,8 @@ export async function readCounterLines(
   signal?: AbortSignal,
 ): Promise<StoredLines | null> {
   try {
-    const { lines, revision } = await api.getTabLines(orderId, { signal });
-    return { orderId, revision, lines };
+    const { lines, revision, settled } = await api.getTabLines(orderId, { signal });
+    return settled ? null : { orderId, revision, lines };
   } catch {
     return null;
   }

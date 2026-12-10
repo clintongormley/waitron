@@ -414,17 +414,19 @@ export interface PassReleaseAsk {
 export interface PassReleaseResult {
   releasedTicketItemIds: string[];
 }
-/** `GET /api/working-orders/:id/lines`: an open tab's lines. */
+/** `GET /api/working-orders/:id/lines`: an open, presented or paid bill's lines. */
 export interface TabLines {
   lines: TabLine[];
   revision: number;
   /** The trading name a receipt issued now for this bill would print above the legal name; null
    * when it would print none. */
   receiptTradingName: string | null;
+  /** The bill is paid. */
+  settled?: true;
 }
 /**
- * One line of a bill: an open one from `GET /api/working-orders/:id/lines`, an open or presented
- * one from `GET /api/parties/:id/split-sources`. A tab does NOT re-price:
+ * One line of a bill: an open, presented or paid one from `GET /api/working-orders/:id/lines`, an
+ * open or presented one from `GET /api/parties/:id/split-sources`. A tab does NOT re-price:
  * `unitPriceGross` is the gross unit price LOCKED at add-time.
  */
 export interface TabLine {

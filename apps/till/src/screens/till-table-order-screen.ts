@@ -21,6 +21,7 @@ import {
   tableSetMenuBill,
   type TableSetMenuBill,
 } from "../state/table-set-menu-bill.js";
+import { linesCurrent, savedSetMenuBill, type SavedSetMenuBill } from "../state/bill-lines.js";
 import { tableSetMenuRows, tableSetMenuSwitch } from "./table-set-menu-views.js";
 import {
   focusSheetOverCovered,
@@ -187,6 +188,7 @@ import {
   unsentLines,
 } from "../state/foot-amounts.js";
 import { lineTotal } from "../widgets/price-was.js";
+import { sentFallbackRows } from "../widgets/sent-row-prices.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 import {
   AllergyTabStop,
@@ -586,6 +588,7 @@ export class TillTableOrderScreen extends LitElement {
 
   /** The APP owns and reloads them. */
   @property({ attribute: false }) lines: TabLine[] = [];
+  @property({ attribute: false }) linesRead?: Parameters<typeof linesCurrent>[1]["linesRead"];
   /** ALL sellable products across the zone's menus: a tab may span several menus, and every line must
    * still render its name whatever menu is shown. */
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -1148,7 +1151,7 @@ export class TillTableOrderScreen extends LitElement {
   /** Pay shows no amount while {@link #risePriced} is false on an open bill the box can price: the
    * till's own figure could be wrong, and Pay is quiet while unsent dishes wait (`#payQuiet`). */
   #payPending = false;
-  #savedSetMenuBill?: { bill: PartyBill; lines: readonly TabLine[] };
+  #savedSetMenuBill?: SavedSetMenuBill;
   readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
 
   get #menuCourseNames() {
@@ -1180,9 +1183,7 @@ export class TillTableOrderScreen extends LitElement {
           })
         : undefined,
     );
-    if (bill === undefined || this.loading) this.#savedSetMenuBill = undefined;
-    else if (bill.revision === this.revision) this.#savedSetMenuBill = { bill, lines: this.lines };
-    const saved = this.#savedSetMenuBill;
+    const saved = (this.#savedSetMenuBill = savedSetMenuBill(this.#savedSetMenuBill, bill, this));
     const quote = this.#draftPreview.quote;
     this.#risePriced = !priced || quote !== undefined;
     this.#payPending = !this.#risePriced && this.api !== undefined && bill?.status === "open";
@@ -1225,7 +1226,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#menuCourseNames,
       this.#adjustable() ? this.#compMenu : undefined,
       !this.orderingAllowed ||
-        this.#shownBill?.revision !== this.revision ||
+        !linesCurrent(this.#shownBill, this) ||
         !!store?.editsLocked ||
         !!store?.sending ||
         this.busy ||
@@ -2606,20 +2607,18 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #sentFallback(): TemplateResult | typeof nothing {
-    const { groups } = this.#dishGroupsFor({ ...this.#dishSources(), setMenus: undefined });
+    const groups = sentFallbackRows(
+      this.#dishGroupsFor({ ...this.#dishSources(), setMenus: undefined }).groups,
+      this.#setMenuDisplay,
+      this.#setMenus,
+    );
     if (groups.length === 0) return nothing;
-    const waiting =
-      this.tablePayFirst &&
-      groups.some(({ members }) =>
-        members.some(
-          (line) => line.groupId === null && line.sentAt === null && line.state === null,
-        ),
-      );
+    const waiting = this.tablePayFirst && groups.some(({ unsent }) => unsent);
     // Bill lines lack partial serving quantities, so this fallback offers no actions.
     return html`<section class="sent-fallback" data-sent-fallback>
       <h2>${t(waiting ? "table.saved_dishes" : "table.sent_title")}</h2>
       <ul>
-        ${groups.map(({ members, extras }) => {
+        ${groups.map(({ members, extras, price }) => {
           const { 0: dish, length: count } = members;
           const lineNos = new Set(members.map((member) => member.lineNo));
           const ids = dishAndExtraLineIds(
@@ -2628,10 +2627,10 @@ export class TillTableOrderScreen extends LitElement {
             extras,
           );
           return html`<li data-sent-fallback-line=${dish!.id}>
-            ${this.#sentFallbackLine(dish!, count)}
+            ${this.#sentFallbackLine(dish!, count, price)}
             ${discountsUnder(this.#discounts(), ids.dish, true, ids.unclaimed)}
             <ul>
-              ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}${discountsUnder(this.#discounts(), ids.extras[at]!, true)}</li>`)}
+              ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count, price && nothing)}${discountsUnder(this.#discounts(), ids.extras[at]!, true)}</li>`)}
             </ul>
           </li>`;
         })}
@@ -2641,7 +2640,7 @@ export class TillTableOrderScreen extends LitElement {
 
   /** `count` identical portions' line, shown once with its price multiplied; a dish's quantity is
    * multiplied too, while an extra keeps its count per portion (A803 design §3.1). */
-  #sentFallbackLine(line: TabLine, count = 1): TemplateResult {
+  #sentFallbackLine(line: TabLine, count: number, price?: unknown): TemplateResult {
     const times = (value: Decimal) => multiplyDecimal(value, decimal(String(count)));
     const quantity = decimal(line.quantity);
     return html`<div class="sent-fallback-row">
@@ -2651,7 +2650,7 @@ export class TillTableOrderScreen extends LitElement {
         ${this.#isChild(line) ? nothing : this.#sentCourse(line.courseId, line.course)}
       </span>
       <span class="sent-fallback-price" data-sent-fallback-price
-        >${lineTotal(times(listedGross(line)), times(this.#lineGross(line)))}</span
+        >${price ?? lineTotal(times(listedGross(line)), times(this.#lineGross(line)))}</span
       >
     </div>`;
   }
@@ -3418,8 +3417,9 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #chargeable(): boolean {
-    const shown = this.#shownBill;
-    return this.paymentConfirmation !== undefined || shown === undefined || owing(shown);
+    if (this.paymentConfirmation !== undefined) return true;
+    if (this.#shownBill !== undefined) return owing(this.#shownBill);
+    return !this.linesRead?.settled || this.linesRead.billId !== this.orderId;
   }
 
   #payOffered(): boolean {

@@ -1792,8 +1792,8 @@ describe("A803 LOOK F2: the foot of a bill that is not open", () => {
     );
   });
 
-  it("offers no Pay on a paid bill whose lines are refused", async () => {
-    const getTabLines = vi.fn().mockRejectedValue({ code: "tab.not_open" });
+  it("offers no Pay on a paid bill whose lines cannot be read", async () => {
+    const getTabLines = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const { el } = await mountApp({
       getPartyBills: vi
         .fn()

@@ -641,7 +641,6 @@ export class TillTableSplit {
       if (!live()) return;
       paidUnseen = !leftWhole && read === null;
       const remaining = read?.find((bill) => bill.workingOrderId === shown);
-      // A bill just left paid counts as gone: `GET lines` refuses it, so its list would be empty.
       if (leftWhole || (remaining !== undefined && !owing(remaining))) {
         this.host.setBillGone(null);
         const next = billToShow(

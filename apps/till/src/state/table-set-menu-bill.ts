@@ -72,15 +72,18 @@ export function setMenuOrder(menus: readonly TillZoneMenu[]): string[] {
   return [...new Set(menus.flatMap(({ structure }) => menuMembers(structure.members)))];
 }
 
+/** With `savedLines` unknown (`null`) it prices the bill and its unsent dishes but lists no set menu,
+ * since every sent dish would read as still to order. */
 export function tableSetMenuBill(
   bill: Pick<PartyBill, "total" | "setMenus">,
-  lines: readonly TabLine[],
+  savedLines: readonly TabLine[] | null,
   draft: readonly OrderLine[],
   quote: DraftPreview | undefined,
   order: readonly string[],
   nameOf: (line: TabLine) => string,
 ): TableSetMenuBill {
   const grouping = bill.setMenus;
+  const lines = savedLines ?? [];
   const byId = new Map(lines.map((line) => [line.id, line]));
   const extras = new Map<number, TabLine[]>();
   for (const line of lines) {
@@ -298,7 +301,7 @@ export function tableSetMenuBill(
       (firstDish.get(a.key) ?? Infinity) - (firstDish.get(b.key) ?? Infinity),
   );
   return {
-    menus,
+    menus: savedLines === null ? [] : menus,
     other: [...other.values()],
     total,
     savedTotal: bill.total,

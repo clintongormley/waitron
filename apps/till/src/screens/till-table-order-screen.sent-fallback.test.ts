@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
+import { bill as setMenus } from "../../test/set-menu-widgets.js";
 import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -274,4 +276,72 @@ it("A803 portion grouping: the sent rows show identical portions as one row", as
       `${words(node, ".row-qty")} ${words(node, ".row-name")}`,
     ]),
   ).toEqual([["burger-1", "2 Burger"]]);
+});
+
+it("prices dishes as Courses does on a bill whose set menus are known, and leaves the menus' charges to Bill", async () => {
+  const placed = (lineId: string, setMenuLineId: string, place: number) => ({
+    ...setMenus.dishes[0]!,
+    lineId,
+    setMenuLineId,
+    place,
+  });
+  const charge = ({ lineId, lineNo }: (typeof setMenus.setMenus)[number]) =>
+    portion(lineId, lineNo, {
+      name: "Menu",
+      productId: "menu",
+      unitPriceGross: "14.00",
+      sentAt: null,
+      firedAt: null,
+      state: null,
+    });
+  const { el } = await mount({
+    tablePayFirst: true,
+    party: switcherParty,
+    bills: [
+      partyBill("wo-4", 1, "60.50", {
+        setMenus: {
+          ...setMenus,
+          dishes: [
+            placed("soup", "daily-1", 0),
+            placed("squid", "daily-2", 0),
+            placed("sirloin-1", "daily-1", 1),
+            placed("sirloin-2", "daily-2", 1),
+          ],
+        },
+      }),
+    ],
+    lines: [
+      ...setMenus.setMenus.map(charge),
+      portion("soup", 4, { name: "Soup", productId: "soup", unitPriceGross: "0.00" }),
+      portion("squid", 5, { name: "Squid", productId: "squid", unitPriceGross: "0.00" }),
+      portionCheese("squid-cheese", 5),
+      portion("sirloin-1", 6, { name: "Sirloin", productId: "sirloin", unitPriceGross: "5.00" }),
+      portion("sirloin-2", 7, { name: "Sirloin", productId: "sirloin", unitPriceGross: "5.00" }),
+      portion("burger-1", 8),
+      portionCheese("burger-cheese", 8),
+    ],
+    linesRead: { billId: "wo-4" },
+    currentOrders: null,
+  });
+  expect(fallbackRows(el)).toEqual([
+    ["soup", "Soup ×1 in menu"],
+    ["squid", "Squid ×1 +€1.00 Cheese ×1"],
+    ["sirloin-1", "Sirloin ×2 +€10.00"],
+    ["burger-1", "Burger ×1 €10.50 Cheese ×1"],
+  ]);
+  expect(el.shadowRoot!.querySelector("[data-sent-fallback] h2")!.textContent).toBe(
+    t("table.sent_title"),
+  );
+
+  for (const none of [undefined, { ...setMenus, setMenus: [], dishes: [] }]) {
+    el.bills = [{ ...el.bills[0]!, setMenus: none }];
+    await el.updateComplete;
+    expect(fallbackRows(el)).toEqual([
+      ["daily-1", "Menu ×3 €42.00"],
+      ["soup", "Soup ×1 €0.00"],
+      ["squid", "Squid ×1 €0.00 Cheese ×1 €1.00"],
+      ["sirloin-1", "Sirloin ×2 €10.00"],
+      ["burger-1", "Burger ×1 €9.50 Cheese ×1 €1.00"],
+    ]);
+  }
 });

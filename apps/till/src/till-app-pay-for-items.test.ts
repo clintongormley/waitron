@@ -735,10 +735,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
       getBillBalance: vi.fn(async () =>
         paidAlready ? balanceOf({ status: "settled", outstanding: "0.00" }) : balanceOf(),
       ),
-      getTabLines: vi.fn(async () => {
-        if (paidAlready) throw { code: "tab.not_open" };
-        return { lines: bill120, revision: 1 };
-      }),
+      getTabLines: vi.fn(async () => ({
+        lines: bill120,
+        revision: 1,
+        ...(paidAlready ? { settled: true } : {}),
+      })),
       printPaymentSlip,
     });
     await chooseItems(el, [4, 5]);
@@ -794,14 +795,75 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(screen()?.backToTable).toBe("Back to 4");
   });
 
+  it.each([false, true])(
+    "Pay Bill 2 shows it paid, not Pay at nothing, when another till pays it as its lines are read (part paid before: %s)",
+    async (hasPayments) => {
+      let paid = false;
+      let paysBill2 = false;
+      let bill2Paid = false;
+      const { el } = await mountApp({
+        getPartyBills: vi.fn(async () => [
+          paid ? billOf({ status: "settled", outstanding: "0.00" }) : billOf(),
+          billOf({
+            workingOrderId: "wo-5",
+            billNumber: 2,
+            hasPayments: hasPayments || bill2Paid,
+            ...(bill2Paid ? { status: "settled", outstanding: "0.00" } : { outstanding: "20.00" }),
+          }),
+        ]),
+        getBillBalance: vi.fn(async (id: string) =>
+          id === "wo-5"
+            ? balanceOf({
+                workingOrderId: id,
+                ...(bill2Paid
+                  ? { status: "settled", received: "120.00", outstanding: "0.00" }
+                  : { received: "100.00", outstanding: "20.00" }),
+              })
+            : paid
+              ? balanceOf({ status: "settled", outstanding: "0.00" })
+              : balanceOf(),
+        ),
+        getTabLines: vi.fn(async (id: string) => {
+          if (id === "wo-5") bill2Paid ||= paysBill2;
+          const settled = id === "wo-5" ? bill2Paid : paid;
+          return { lines: bill120, revision: 1, ...(settled ? { settled: true } : {}) };
+        }),
+        previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
+        payForItems: vi.fn(async () => {
+          paid = true;
+          return paidOnWo9();
+        }),
+      });
+      await chooseItems(el, [4, 5]);
+      await takeCash(el, { tendered: "50" });
+      const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
+      await expect.poll(() => screen()?.next).toBe("Pay Bill 2");
+      paysBill2 = true;
+      screen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+      await expect.poll(() => bill2Paid).toBe(true);
+      await flush(el, 20);
+
+      expect(dialog(el)).toBeNull();
+      expect(tableOrder(el).orderId).toBe("wo-5");
+      expect(tableOrder(el).bills.find((bill) => bill.workingOrderId === "wo-5")?.status).toBe(
+        "settled",
+      );
+      expect(tableOrder(el).billBalance?.status).toBe("settled");
+      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    },
+  );
+
   it.each([
     ["choose dishes", "[data-pay-next]", "items"],
     ["pay the rest", "[data-pay-rest]", "whole"],
     ["return to the reopened bill if settled elsewhere", "[data-pay-next]", null],
-  ] as const)("after retrying the reopened bill, can %s", async (_action, button, way) => {
+    ["return to the reopened bill if settled as its lines are read", "[data-pay-rest]", null],
+  ] as const)("after retrying the reopened bill, can %s", async (action, button, way) => {
     let paid = false;
     let refuse = true;
     let settledElsewhere = false;
+    let settlesOnLinesRead = false;
     const source = balanceOf({ workingOrderId: "wo-5", total: "108.00", outstanding: "108.00" });
     const printReceipt = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
@@ -830,10 +892,12 @@ describe("till-app: Pay for items on a bill of their own", () => {
         return settledElsewhere ? { ...source, status: "settled", outstanding: "0.00" } : source;
       }),
       getTabLines: vi.fn(async (id: string) => {
-        if (id === "wo-5" && settledElsewhere) throw { code: "tab.not_open" };
+        if (id !== "wo-5") return { lines: bill120, revision: 1 };
+        settledElsewhere ||= settlesOnLinesRead;
         return {
-          lines: id === "wo-5" ? bill120.filter((dish) => dish !== tarta) : bill120,
+          lines: bill120.filter((dish) => dish !== tarta),
           revision: 1,
+          ...(settledElsewhere ? { settled: true } : {}),
         };
       }),
       previewItemPayment: vi
@@ -857,11 +921,18 @@ describe("till-app: Pay for items on a bill of their own", () => {
     refuse = false;
     screen()!.querySelector<HTMLElement>("[data-items-paid-retry]")!.click();
     await expect.poll(() => screen()?.shadowRoot!.querySelector(button) ?? null).not.toBeNull();
-    settledElsewhere = way === null;
+    settlesOnLinesRead = action.endsWith("as its lines are read");
+    settledElsewhere = way === null && !settlesOnLinesRead;
     screen()!.shadowRoot!.querySelector<HTMLElement>(button)!.click();
     await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
-    if (way === null) expect(dialog(el)).toBeNull();
-    else await expect.poll(() => dialog(el)?.way).toBe(way);
+    if (way === null) {
+      await expect
+        .poll(() => tableOrder(el).bills.find((bill) => bill.workingOrderId === "wo-5")?.status)
+        .toBe("settled");
+      await flush(el, 10);
+      expect(dialog(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    } else await expect.poll(() => dialog(el)?.way).toBe(way);
     expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
   });
 

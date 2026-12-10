@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { askCounterDeadEnds } from "./counter-round.js";
+import { askCounterDeadEnds, readCounterLines } from "./counter-round.js";
 import { WorkingOrderStore } from "./working-order.js";
 
 function dish(id: string, name: string): TillProduct {
@@ -127,4 +127,18 @@ it("discards a routing answer for the previous opening of the same order", async
   await expect(result).resolves.toBe(false);
   expect(open).not.toHaveBeenCalled();
   expect(store.lines.map(({ product }) => product.name)).toEqual(["Bread", "Pie"]);
+});
+
+it("answers an order's lines at their revision, and none once the order is paid", async () => {
+  const api = new TillApi();
+  const read = vi.spyOn(api, "getTabLines");
+  const answer = { lines: [], revision: 7, receiptTradingName: null };
+  read.mockResolvedValueOnce(answer);
+  expect(await readCounterLines(api, "order")).toEqual({
+    orderId: "order",
+    revision: 7,
+    lines: [],
+  });
+  read.mockResolvedValueOnce({ ...answer, settled: true });
+  expect(await readCounterLines(api, "order")).toBeNull();
 });

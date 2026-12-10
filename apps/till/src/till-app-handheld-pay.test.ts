@@ -1659,6 +1659,38 @@ describe("payment choices on an issued table bill", () => {
     },
   );
 
+  it("shows the reopened bill paid, with no Pay, when another till pays it as its dishes are read", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay();
+    const readLines = vi.mocked(api.getTabLines).getMockImplementation()!;
+    const paidElsewhere = {
+      ...successor,
+      status: "settled" as const,
+      outstanding: "0.00",
+      hasPayments: true,
+    };
+    vi.mocked(api.getTabLines).mockImplementation(async (id, options) => {
+      const listed = await readLines(id, options);
+      if (id !== "wo-5") return listed;
+      vi.mocked(api.getPartyBills).mockResolvedValue([cancelled, paidElsewhere]);
+      return { ...listed, settled: true };
+    });
+    await choosePayWay(el, "share");
+    await expect.poll(() => reopenDialog(el)).not.toBeNull();
+    await reopenDialog(el)!.updateComplete;
+    reopenDialog(el)!
+      .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
+      .click();
+    await expect.poll(() => reopenDialog(el)).toBeNull();
+    await flush(el, 20);
+
+    expect(dialog(el)).toBeNull();
+    expect(tableOrder(el).orderId).toBe("wo-5");
+    expect(tableOrder(el).bills).toEqual([cancelled, paidElsewhere]);
+    expect(el.shadowRoot!.querySelector('p.error[role="alert"]')).toBeNull();
+    expect(splitAfterPrint).toHaveBeenCalledOnce();
+    expect(sent()).toEqual([]);
+  });
+
   it.each([false, true])(
     "takes An amount on the reopened bill with Part payment selected (lost reply: %s)",
     async (lostReply) => {

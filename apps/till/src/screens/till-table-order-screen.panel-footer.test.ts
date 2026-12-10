@@ -389,8 +389,7 @@ describe("A803 no tab panel", () => {
     ).toBeTruthy();
   });
 
-  // The till reads no lines for a bill that is not open (`tab.not_open`), so the bills read is
-  // all it has of this bill's total.
+  // After a failed lines read, the bills read is all the till has of this bill's total.
   it.each([
     ["presented", { status: "placed", outstanding: "7.80" }, "€7.80"],
     ["paid", { status: "settled", outstanding: "0.00" }, null],

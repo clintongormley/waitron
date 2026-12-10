@@ -213,12 +213,13 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
   };
 }
 
-/** What the app last read of a bill's lines: the bill they belong to and its receipt's trading name,
- * or that the read failed. */
+/** What the app last read of a bill's lines: the bill they belong to, its receipt's trading name and
+ * whether it was paid by then, or that the read failed. */
 export interface GuestBillLinesRead {
   billId: string;
   receiptTradingName: string | null;
   failed?: true;
+  settled?: true;
 }
 
 export interface GuestBillFacts {

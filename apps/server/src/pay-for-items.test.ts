@@ -443,6 +443,43 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
       expect(await billsNaming(billId)).toEqual([]);
     },
   );
+
+  it("refuses a bill already paid, to preview and to pay, moving nothing", async () => {
+    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    const picks = [{ lineId: await lineOf(billId, "hake") }];
+    await takeBillPayment(
+      deps(),
+      v.cfg,
+      billId,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "21.00",
+        applied: "21.00",
+        tip: "0.00",
+      },
+      v.operator,
+    );
+    expect(await statusOf(billId)).toBe("settled");
+    const refusal = { code: "bill.paid", params: { workingOrderId: billId } };
+
+    await expect(
+      previewPayForItems(deps(), v.cfg, billId, { picks, method: "card" }, v.operator, null),
+    ).rejects.toMatchObject(refusal);
+    const req = await request(partyId, billId, picks, {
+      method: "card",
+      applied: "15.00",
+      tip: "0.00",
+    });
+    await expect(payForItems(deps(), v.cfg, billId, req, v.operator, null)).rejects.toMatchObject(
+      refusal,
+    );
+    expect(await billsNaming(billId)).toEqual([]);
+    expect(await lineTotals(billId)).toEqual(["6.00", "15.00"]);
+    expect(await paymentsOf(billId)).toHaveLength(1);
+  });
 });
 
 describe("A1515 pay for items: what the new bill keeps", () => {
