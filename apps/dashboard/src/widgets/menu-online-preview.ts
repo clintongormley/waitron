@@ -1,5 +1,6 @@
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { addMenuFont } from "@waitron/customer-menu";
 import { renderPrintMenu } from "@waitron/customer-menu/print";
 import { prepareMenuAppearance, staffMenuFontUrl } from "@waitron/customer-menu/appearance";
@@ -187,6 +188,7 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) waitingForSettings = false;
+  @property({ attribute: false }) settingsConnectionFailed = false;
   @property({ attribute: false }) previewHref = "";
   @property({ attribute: false }) openPreview?: (event: MouseEvent) => void;
   @property({ attribute: false }) savedStyleId?: string | null;
@@ -236,6 +238,10 @@ export class MenuOnlinePreview extends LitElement {
       this.print !== undefined &&
       (this.standaloneSet || this.paperBounds !== undefined || this.size === "paper")
     );
+  }
+
+  get connectionFailed(): boolean {
+    return isUnreachableReadError(this.readError?.error);
   }
 
   protected override willUpdate(changed: PropertyValues<this> & Map<string, unknown>): void {
@@ -567,6 +573,7 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   #page() {
+    if (this.settingsConnectionFailed && this.connectionFailed) return nothing;
     if (this.readError)
       return dashboardReadNotice(
         this.readError.error,

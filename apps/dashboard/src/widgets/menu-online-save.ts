@@ -431,6 +431,10 @@ export class MenuOnlineSave implements ReactiveController {
     return this.draft === null && !this.#loadError;
   }
 
+  get settingsConnectionFailed(): boolean {
+    return isUnreachableReadError(this.#loadError?.error);
+  }
+
   #changed(): void {
     this.#scope?.changed();
     this.host.requestUpdate();
@@ -827,6 +831,7 @@ export class MenuOnlineSave implements ReactiveController {
     cloud: CustomerMenuCloudStatus | null,
     cloudFailure: { error: unknown } | null,
     retryStatus: () => void,
+    retryPreviewConnection: () => void,
   ) {
     const { draft } = this;
     const saving = this.pendingWrite !== undefined;
@@ -843,7 +848,7 @@ export class MenuOnlineSave implements ReactiveController {
     const shareConnection =
       this.mode === "online" &&
       !unpublished &&
-      isUnreachableReadError(this.#loadError?.error) &&
+      this.settingsConnectionFailed &&
       isUnreachableReadError(cloudFailure?.error);
     const availability =
       this.mode === "online" && !shareConnection
@@ -907,6 +912,7 @@ export class MenuOnlineSave implements ReactiveController {
                   ? dashboardReadNotice(
                       this.#loadError.error,
                       () => {
+                        if (this.settingsConnectionFailed) retryPreviewConnection();
                         if (shareConnection) retryStatus();
                         if (this.#menuId) return this.#load(this.#menuId);
                       },
