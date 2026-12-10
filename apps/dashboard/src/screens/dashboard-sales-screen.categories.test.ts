@@ -301,8 +301,9 @@ describe("dashboard-sales-screen — category report", () => {
   it("reloads only when the focused category mode is committed with the keyboard", async () => {
     const api = stubApi();
     const el = await mount(api);
-    const atTimeOfSale = page.getByRole("radio", { name: t("sales.mode_at_time_of_sale") });
-    const current = page.getByRole("radio", { name: t("sales.mode_current") });
+    const bar = page.getByRole("radiogroup", { name: t("sales.categories_mode") });
+    const atTimeOfSale = bar.getByRole("radio", { name: t("sales.mode_at_time_of_sale") });
+    const current = bar.getByRole("radio", { name: t("sales.mode_current") });
     (atTimeOfSale.element() as HTMLElement).focus();
 
     await userEvent.keyboard("{ArrowRight}");

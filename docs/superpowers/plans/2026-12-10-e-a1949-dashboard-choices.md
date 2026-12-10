@@ -1,10 +1,10 @@
-# A1949 · Pick-one bar for Sales category names
+# A1949 · Pick-one bar for Sales categories
 
-**Finish line.** On Sales, managers choose the category names used at the time of sale or the current names from the shared pick-one bar. Pressing an arrow moves focus. Enter or Space commits the focused choice and reloads the category report.
+**Finish line.** On Sales, managers group sales by the categories recorded at the time of sale or by the current categories from the shared pick-one bar. Pressing an arrow moves focus. Enter or Space commits the focused choice and reloads the category report.
 
 **Current design**
 
-- Sales follows `2026-12-02-report-tables/option-report-A.png` and the one-of-each spec, Rounds 11–12 (approved 2 Dec). The category selector’s layout follows main. Lane P has no approved frame showing that selector. The watcher will confirm whether the next drawing is needed under DESIGN.md’s Screens with no approved drawing rule, approved 7 Dec.
+- Sales follows `2026-12-02-report-tables/option-report-A.png` and the one-of-each spec, Rounds 11–12 (approved 2 Dec). The category selector’s layout follows main. Lane P has no approved frame showing that selector. The watcher confirmed on 10 Dec at 00:42 that this cut uses the approved bar without a separate category selector drawing. Lane P reviews the before and after pictures.
 - The bar follows `2026-12-02-tabs-and-switches/option-pickone-A.png` and the one-of-each spec, Round 10 (approved 2 Dec). DESIGN.md’s Choosing one rule records the owner’s 8 Dec 14:37 decision.
 
 **Pieces used**
@@ -17,6 +17,6 @@
 2. In `apps/dashboard/src/screens/dashboard-sales-screen.ts`, render the two existing modes and translations with `wt-segmented-control`. Use its manual activation for the report request, as prescribed by the design-system guidance. Send its `wt-change` through the existing handler. This moves the report reload from the arrow press to the commit action. Keep the current mode when dates and extras change.
 3. Run the category, Sales and Sales accessibility Chromium test files, and `pnpm --filter @waitron/dashboard typecheck`. Take before/after pictures at 390 and desktop widths in English and Spanish, both themes. Check label fit at 390 in every Dashboard locale. Take any labels that do not fit to the watcher before changing wording. Lane P reviews the pictures before the owner sees them. Check the Sales guide copy against the visible wording and the backlog for a matching open entry.
 
-**Other queued choices.** The watcher will resolve Approval’s conditional fields and Special day’s Yes/No against the two design rules before those cuts. Till Pay and Adjust a dish have their own cut. Finish table moved to A1952. Device profile’s kitchen choice landed in #5525 and #5615.
+**Other queued choices.** The watcher ruled on 10 Dec at 00:42 that Approval uses the bar with each choice’s hint and fields underneath. Special day’s Every year uses a switch in its own cut and keeps the visible, announced refusal. Till Pay and Adjust a dish have their own cut. Finish table moved to A1952. Device profile’s kitchen choice landed in #5525 and #5615.
 
 Estimate 15–25 product lines added and 16–28 removed, 20–40 test lines added and 3–10 removed. Three hours to open the PR.
