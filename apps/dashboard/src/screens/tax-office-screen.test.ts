@@ -143,8 +143,15 @@ it("offers distinct Issued and Operation preset menus before showing custom date
   expect(operation?.getAttribute("heading")).toBe("Operation");
   expect(issued?.shadowRoot?.querySelector("wt-input")).toBeNull();
   expect(operation?.shadowRoot?.querySelector("wt-input")).toBeNull();
+  const subject = table(el);
+  await subject.updateComplete;
+  const filters = subject.shadowRoot!.querySelector(".filters-trigger")!;
+  const issuedBox = issued.shadowRoot!.querySelector("wt-row-actions")!.getBoundingClientRect();
+  expect(issuedBox.width).toBeGreaterThan(0);
+  expect(issuedBox.right).toBeLessThan(filters.getBoundingClientRect().left);
   await setFiltersOpen(el, true);
   const fieldset = el.shadowRoot!.querySelector('[slot="filters-start"]')!;
+  expect(fieldset.contains(operation)).toBe(true);
   const labels = [...fieldset.querySelectorAll("h3")].map((heading) => heading.textContent);
   expect(labels).toEqual(["Amount", "VAT rate", "Kind", "Operation"]);
   expect(operation.shadowRoot!.querySelector("wt-combobox")?.value).toBe("any");

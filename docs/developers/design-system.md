@@ -1079,8 +1079,8 @@ markup.
 
 `wt-data-table` draws a toolbar if `searchable` is set, it offers Filters, a column is `choosable` and
 the columns hold at least two movable ones (every column but the first and a `pinned: "end"` one), a
-tree has an `expandAllLabel`, or the screen supplies a `toolbar-start`, `toolbar-end` or
-`toolbar-search` control. The toolbar stays available while the table is empty, while a read is
+tree has an `expandAllLabel`, or the screen supplies a `toolbar-date`, `toolbar-start`,
+`toolbar-end` or `toolbar-search` control. The toolbar stays available while the table is empty, while a read is
 pending or refused, and when no rows match. Set `loading` for the table's waiting state and
 `readError` for a refusal with a retry. The empty message and `empty-action` appear below the
 toolbar when there are no rows.
@@ -1097,8 +1097,14 @@ rows' leading side; narrower, it opens as a full-screen popover, with Tab kept i
 breakpoint is fixed: [Filters sizing decision and test](../backlog/menu.md#filters-keeps-a-fixed-breakpoint).
 A press outside does not close it: its Close button, Escape inside it, or the Filters button do, and
 the first two return focus to the button.
-Toolbar controls follow their markup order at every width: Filters, `toolbar-start`, Expand all,
-`toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search` to fill
+Put the `wt-date-range-filter` that filters this table in `toolbar-date`. The date chip leads the
+toolbar, followed by Filters, `toolbar-start`, Expand all, `toolbar-end`, Search and Customise.
+Custom date fields open on their own row below the chip and Filters. At stacked-search widths,
+that row sits above Search and Customise.
+[`shared-table-date-filters.test.ts`](../../scripts/shared-table-date-filters.test.ts) checks
+for misplaced date chips in dashboard source files with a shared table and Filters panel.
+It reads markup and cannot tell which request a date changes.
+Put a screen-owned search field in `toolbar-search` to fill
 the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
 they fit. A slotted Search shares the Filters line when there is no column chooser. When a table

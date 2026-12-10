@@ -5072,7 +5072,8 @@ it("opens the Products table's Filters from the toolbar's start", async () => {
     const el = await mountBrowser();
     const table = await tableOf(el);
     const trigger = table.shadowRoot!.querySelector(".filters-trigger")!;
-    expect(table.shadowRoot!.querySelector(".table-toolbar")!.firstElementChild).toBe(trigger);
+    const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!;
+    expect([...toolbar.children].find((child) => child.getClientRects().length)).toBe(trigger);
     expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
       el.shadowRoot!.querySelector('wt-input[name="menu-search"]')!.getBoundingClientRect().left,
     );
