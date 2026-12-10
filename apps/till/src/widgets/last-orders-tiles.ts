@@ -1,6 +1,10 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { DocumentMember } from "@waitron/shared";
+import { setMenuDishKey } from "../state/last-orders.js";
+import type { OrderingCopy } from "../state/set-menus.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
+import { listsSetMenu } from "./menu-index.js";
+import { setMenuCourseOffers } from "./set-menu-filter.js";
 
 /** Every dish under a section, its inner sections' included. */
 export function sectionMenuItemIds(members: readonly DocumentMember[]): string[] {
@@ -10,6 +14,21 @@ export function sectionMenuItemIds(members: readonly DocumentMember[]): string[]
       : member.kind === "section"
         ? sectionMenuItemIds(member.members)
         : [],
+  );
+}
+
+export function visibleSetMenuDishKeys(
+  members: readonly DocumentMember[],
+  copies: readonly OrderingCopy[],
+  heldFolders: readonly OrderingCopy[],
+): string[] {
+  return [
+    ...copies.filter(({ copy }) => listsSetMenu(members, copy.menuId)),
+    ...heldFolders,
+  ].flatMap(({ copy, versionId }) =>
+    setMenuCourseOffers(copy)
+      .flat()
+      .map((offer) => setMenuDishKey(versionId, offer.id)),
   );
 }
 
