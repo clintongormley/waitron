@@ -227,9 +227,9 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
   test("the editor with every field", async () => {
     const el = await screen(theme);
     await press(el, "edit-c");
-    expect((deep(el, 'input[name="approval"][value="limits"]') as HTMLInputElement).checked).toBe(
-      true,
-    );
+    expect(
+      (deep(el, 'wt-segmented-control[name="approval"]') as HTMLElement & { value: string }).value,
+    ).toBe("limits");
     await expectNoA11yViolations(host);
   });
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, applyTokens, setContentLanguages } from "@waitron/ui";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, setLocale, type QueryController } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
 import type { AdjustmentReason, AdjustmentSettings, AdjustmentsApi } from "./client.js";
@@ -324,15 +325,12 @@ it.each(["30.00", "0.00"])(
     const { screen } = await mount(api);
     await open(screen);
     const always = maxAmount === "0.00";
-    const choose = (value: string) =>
-      screen
-        .shadowRoot!.querySelector<HTMLInputElement>(`input[name="approval"][value="${value}"]`)!
-        .click();
-    choose(always ? "limits" : "always");
+    const approval = screen.shadowRoot!.querySelector('wt-segmented-control[name="approval"]')!;
+    await chooseOption(approval, always ? "limits" : "always");
     await settle(screen);
     expect(unload()).toBe(true);
     if (always) await field(screen, "maxAmount", "30.00");
-    choose(always ? "always" : "limits");
+    await chooseOption(approval, always ? "always" : "limits");
     await settle(screen);
     if (!always) expect(value(screen, "maxAmount")).toBe("30.00");
     expect(unload()).toBe(false);

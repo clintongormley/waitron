@@ -239,13 +239,9 @@ export class AdjustmentReasonsScreen extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .approval-hint {
-        display: block;
-      }
       .reason-limits {
         display: grid;
         gap: var(--wt-space-3);
-        padding-inline-start: calc(var(--wt-space-6) + var(--wt-space-1));
       }
       .choice input {
         width: var(--wt-space-5);
@@ -1221,80 +1217,66 @@ export class AdjustmentReasonsScreen extends LitElement {
         </div>
         ${this.#fieldError(errors, "actions")}
       </fieldset>
-      <fieldset>
-        <legend>${t("adjustments.column.approval")}</legend>
-        ${(["always", "limits"] as const).map(
-          (approval) =>
-            html`<label class="choice">
-              <input
-                type="radio"
-                name="approval"
-                value=${approval}
-                aria-labelledby=${`approval-${approval}`}
-                aria-describedby=${approval === "always" ? "approval-hint" : nothing}
-                .checked=${live(draft.approval === approval)}
-                ?disabled=${this.busy}
-                @change=${() => this.#edit({ approval }, editor)}
-              />
-              <span
-                ><span id=${`approval-${approval}`}>${t(`adjustments.approval.${approval}`)}</span
-                >${
-                  approval === "always"
-                    ? html`<span class="hint approval-hint" id="approval-hint"
-                        >${t("adjustments.approval.always_hint")}</span
-                      >`
-                    : nothing
-                }</span
+      <wt-segmented-control
+        name="approval"
+        label=${t("adjustments.column.approval")}
+        .options=${(["always", "limits"] as const).map((value) => ({
+          value,
+          label: t(`adjustments.approval.${value}`),
+        }))}
+        .value=${draft.approval}
+        .hint=${t(`adjustments.approval.${draft.approval}_hint`)}
+        .disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ value: Draft["approval"] }>) => {
+          event.stopPropagation();
+          this.#edit({ approval: event.detail.value }, editor);
+        }}
+      ></wt-segmented-control>
+      ${
+        draft.approval === "limits"
+          ? html`<div class="reason-limits">
+              <wt-price-input
+                name="maxPercent"
+                decimal-locale=${currentLocale()}
+                unit="%"
+                fixed-unit
+                label=${t("adjustments.field.max_percent")}
+                placeholder=${t("adjustments.no_limit")}
+                .value=${percent.value}
+                .error=${percent.error}
+                .disabled=${this.busy}
+                @focusout=${() => this.#reasonFeedback.leaveNumber("maxPercent")}
+                @wt-change=${percent.change}
+                ><wt-help-tooltip
+                  slot="help"
+                  mode="help-mode"
+                  data-test="maxPercent-help"
+                  aria-label=${t("adjustments.field.max_percent_help_label")}
+                  >${t("adjustments.field.max_percent_hint")}</wt-help-tooltip
+                ></wt-price-input
               >
-            </label>`,
-        )}
-        ${
-          draft.approval === "limits"
-            ? html`<div class="reason-limits">
-                <wt-price-input
-                  name="maxPercent"
-                  decimal-locale=${currentLocale()}
-                  unit="%"
-                  fixed-unit
-                  label=${t("adjustments.field.max_percent")}
-                  placeholder=${t("adjustments.no_limit")}
-                  .value=${percent.value}
-                  .error=${percent.error}
-                  .disabled=${this.busy}
-                  @focusout=${() => this.#reasonFeedback.leaveNumber("maxPercent")}
-                  @wt-change=${percent.change}
-                  ><wt-help-tooltip
-                    slot="help"
-                    mode="help-mode"
-                    data-test="maxPercent-help"
-                    aria-label=${t("adjustments.field.max_percent_help_label")}
-                    >${t("adjustments.field.max_percent_hint")}</wt-help-tooltip
-                  ></wt-price-input
-                >
-                <wt-price-input
-                  name="maxAmount"
-                  fixed-unit
-                  locale=${currentLocale()}
-                  label=${t("adjustments.field.max_amount")}
-                  placeholder=${t("adjustments.no_limit")}
-                  .value=${money.value}
-                  .error=${money.error}
-                  .disabled=${this.busy}
-                  @focusout=${() => this.#reasonFeedback.leaveNumber("maxAmount")}
-                  @wt-change=${money.change}
-                  ><wt-help-tooltip
-                    slot="help"
-                    mode="help-mode"
-                    data-test="maxAmount-help"
-                    aria-label=${t("adjustments.field.max_amount_help_label")}
-                    >${t("adjustments.field.max_amount_hint")}</wt-help-tooltip
-                  ></wt-price-input
-                >
-                <p class="hint">${t("adjustments.approval.limits_hint")}</p>
-              </div>`
-            : nothing
-        }
-      </fieldset>`;
+              <wt-price-input
+                name="maxAmount"
+                fixed-unit
+                locale=${currentLocale()}
+                label=${t("adjustments.field.max_amount")}
+                placeholder=${t("adjustments.no_limit")}
+                .value=${money.value}
+                .error=${money.error}
+                .disabled=${this.busy}
+                @focusout=${() => this.#reasonFeedback.leaveNumber("maxAmount")}
+                @wt-change=${money.change}
+                ><wt-help-tooltip
+                  slot="help"
+                  mode="help-mode"
+                  data-test="maxAmount-help"
+                  aria-label=${t("adjustments.field.max_amount_help_label")}
+                  >${t("adjustments.field.max_amount_hint")}</wt-help-tooltip
+                ></wt-price-input
+              >
+            </div>`
+          : nothing
+      }`;
   }
 
   #reasonForm(errors: FieldErrors) {

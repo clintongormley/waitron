@@ -47,7 +47,8 @@ sitio en la lista. Haz clic con el botón derecho en su nombre o en **Editar** y
 En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en
 **Cuándo necesita aprobación** para que el personal que no puede aprobar descuentos necesite el
 PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de descuento empiezan en **Siempre**.
-Para permitir descuentos hasta un límite sin aprobación, elige **Solo al superar estos límites**.
+Para permitir descuentos hasta un límite sin aprobación, elige **Solo al superar estos límites** y
+fija un porcentaje máximo por artículo, un importe máximo por cuenta o ambos.
 En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
 **Comida de personal** empieza con un límite del 50 % por artículo.
 

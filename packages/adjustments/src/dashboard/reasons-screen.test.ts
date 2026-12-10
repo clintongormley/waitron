@@ -220,13 +220,6 @@ function actionBox(el: AdjustmentReasonsScreen, action: string): HTMLInputElemen
   )!;
 }
 
-async function chooseApproval(el: AdjustmentReasonsScreen, value: "always" | "limits") {
-  el.shadowRoot!.querySelector<HTMLInputElement>(
-    `input[name="approval"][value="${value}"]`,
-  )!.click();
-  await settle(el);
-}
-
 async function clearActions(el: AdjustmentReasonsScreen) {
   for (const action of ["comp", "discount_percent", "discount_amount"])
     await toggleAction(el, action);
@@ -1160,13 +1153,31 @@ describe("the editor", () => {
     const el = await mount(api);
     await press(el, "add-comp");
     expect(field(el, "kind").value).toBe("comp");
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
-      true,
-    );
-    expect(el.shadowRoot!.querySelector("#approval-hint")?.textContent).toBe(
-      "Staff who can't approve discounts need an approver's PIN every time.",
-    );
+    const approval = el.shadowRoot!.querySelector<Named>('wt-segmented-control[name="approval"]');
+    expect(approval, "shared Approval bar").not.toBeNull();
+    const group = approval!.shadowRoot!.querySelector('[role="radiogroup"]')!;
+    const hintText = () =>
+      approval!.shadowRoot!.getElementById(group.getAttribute("aria-describedby")!)?.textContent;
+    expect(group.getAttribute("aria-label")).toBe("When it needs approval");
+    const choices = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
+    expect(choices.map((button) => [button.value, button.textContent?.trim()])).toEqual([
+      ["always", "Always"],
+      ["limits", "Only past these limits"],
+    ]);
+    const [alwaysChoice, limitsChoice] = choices;
+    expect(approval!.value).toBe("always");
+    expect(hintText()).toBe("Staff who can't approve discounts need an approver's PIN every time.");
     expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
+
+    limitsChoice!.click();
+    await settle(el);
+    expect(hintText()).toBe(
+      "Leave a limit blank for none. The limit for all discounts on a bill applies too.",
+    );
+    expect(field(el, "maxPercent")).toBeVisible();
+    expect(field(el, "maxAmount")).toBeVisible();
+    alwaysChoice!.click();
+    await settle(el);
     expect(
       ["comp", "discount_percent", "discount_amount"].map(
         (action) => actionBox(el, action).checked,
@@ -1186,11 +1197,8 @@ describe("the editor", () => {
     });
     const el = await mount(api);
     await press(el, "edit-d");
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
-      true,
-    );
-    el.shadowRoot!.querySelector<HTMLInputElement>('input[value="limits"]')!.click();
-    await settle(el);
+    expect(field(el, "approval").value).toBe("always");
+    await choose(el, "approval", "limits");
     expect(field(el, "maxAmount").value).toBe("");
     await type(el, "maxPercent", "0");
     await type(el, "maxAmount", "0");
@@ -1469,9 +1477,7 @@ describe("the editor", () => {
     await choose(el, "kind", "void");
     await choose(el, "kind", "comp");
     expect(actionBox(el, "comp").checked).toBe(false);
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
-      true,
-    );
+    expect(field(el, "approval").value).toBe("always");
     expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
     await press(el, "save-editor");
     expect(api.updateReason).not.toHaveBeenCalled();
@@ -1484,7 +1490,7 @@ describe("the editor", () => {
     await press(el, "edit-e");
     await choose(el, "kind", "comp");
     await toggleAction(el, "discount_amount");
-    await chooseApproval(el, "limits");
+    await choose(el, "approval", "limits");
     await type(el, "maxAmount", "12");
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledTimes(1);
@@ -1619,7 +1625,7 @@ describe("the editor", () => {
     await press(el, "add-comp");
     expect(modal(el)!.getAttribute("heading")).toBe("Add discount reason");
     await type(el, "name", "Birthday");
-    await chooseApproval(el, "limits");
+    await choose(el, "approval", "limits");
     await toggleAction(el, "discount_percent");
     await toggleAction(el, "discount_amount");
     await press(el, "save-editor");
@@ -1653,7 +1659,7 @@ describe("the editor", () => {
     const api = fakeApi();
     const el = await mount(api);
     await press(el, "add-comp");
-    await chooseApproval(el, "limits");
+    await choose(el, "approval", "limits");
     await type(el, "maxPercent", "150");
     await type(el, "maxAmount", "12.345");
     await clearActions(el);
@@ -1986,7 +1992,7 @@ describe("the editor's messages", () => {
   it("says nothing and keeps Save working before the first press, even with a field wrong", async () => {
     const el = await mount(fakeApi());
     await press(el, "add-comp");
-    await chooseApproval(el, "limits");
+    await choose(el, "approval", "limits");
     await type(el, "maxPercent", "150");
     for (const key of ["name", "actions", "maxPercent"]) expect(besideField(el, key), key).toBe("");
     expect(await bottom(el)).toBe("");
@@ -2034,7 +2040,7 @@ describe("the editor's messages", () => {
     expect(actionBox(el, "comp").getAttribute("aria-invalid")).toBe("false");
     expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(false);
-    await chooseApproval(el, "limits");
+    await choose(el, "approval", "limits");
     await type(el, "maxPercent", "150");
     expect(besideField(el, "maxPercent")).toBe(
       "Enter a percentage above 0 and up to 100, with at most two decimals.",
@@ -3013,7 +3019,7 @@ describe("permission-based limits", () => {
     const api = fakeApi();
     const el = await mount(api);
     await press(el, "edit-c");
-    await chooseApproval(el, "always");
+    await choose(el, "approval", "always");
     expect(button(el, "save-editor").disabled).toBe(false);
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledWith("c", {
