@@ -84,6 +84,7 @@ export const guestShareStyles = css`
   /* On two lines, its letters' tails would come too close to the border. */
   .share [data-guest-custom]::part(label) {
     padding-block: calc(var(--wt-space-1) * 5 / 4);
+    line-height: 1.05;
   }
   /* Compact (PanelKeysFit) gives up space, never a size of type. A phone held sideways keeps the
      full space. */
@@ -127,11 +128,8 @@ export const guestShareStyles = css`
     min-block-size: var(--wt-tap-min);
     padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
   }
-  [data-guest-share-step][data-crowded] .share wt-choice-tile::part(label) {
+  [data-guest-share-step][data-crowded] .share [data-guest-tip]::part(label) {
     line-height: 1.2;
-  }
-  [data-guest-share-step][data-crowded] .share [data-guest-custom]::part(label) {
-    line-height: 1.05;
   }
   /* Upright, the share fills the body. Of any height to spare, a little stays under the last tile and
      the rest is halved above the amount and above the tips. */

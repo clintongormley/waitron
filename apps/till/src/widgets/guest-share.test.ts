@@ -608,10 +608,12 @@ describe("a guest's share on a phone", () => {
 
   it("leaves the venue's name out at 360×760 with text at 130% where a long table name would put a tip under the foot", async () => {
     await usePhoneFont();
-    const over = { language: "es-ES", table: "Terrace beside the old fountain, under the vine" };
+    const table =
+      "Terrace beside the old fountain, under the vine, by the garden gate and the well";
+    const over = { language: "es-ES", table };
     const el = await mountAt([360, 760], typed, over, 130);
     await fitted();
-    expectWholeTiles(el, over.table);
+    expectWholeTiles(el, table);
     expect(panel(el).hasAttribute("data-crowded")).toBe(true);
     expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
   });
