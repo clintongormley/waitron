@@ -1592,6 +1592,7 @@ it.each([
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result).toEqual(
       receipt,
     );
+    await flush(el);
     expect(api.markCollected).toHaveBeenCalledTimes(attempts);
   },
 );
