@@ -78,6 +78,7 @@ export class TillGuestBill extends LitElement {
         block-size: 100%;
       }
       header {
+        min-inline-size: 0;
         background: var(--wt-color-bg);
       }
       .top {

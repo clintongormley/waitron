@@ -135,6 +135,23 @@ describe("a guest's share", () => {
     expect(text(el, "[data-guest-when]")).toBe("Table 4 · Guest 1 of 3");
   });
 
+  it.each([
+    [844, 390],
+    [390, 844],
+  ])("wraps a long table name with no spaces inside its line at %i x %i", async (width, height) => {
+    await pageAt(width, height);
+    onTestFinished(resetPage);
+    const table = "T".repeat(60);
+    const { el } = await mount({}, { table });
+    const line = document.createRange();
+    line.selectNodeContents(root(el).querySelector("[data-guest-when]")!);
+    const words = line.getBoundingClientRect();
+    const tips = root(el).querySelector(".share-tips")!.getBoundingClientRect();
+    expect(words.width).toBeGreaterThan(0);
+    expect(words.right).toBeLessThanOrEqual(width > height ? tips.left : width);
+    expect(text(el, "[data-guest-when]")).toBe(`Table ${table} · Guest 1 of 3 · bill €73.30`);
+  });
+
   it("shows the tiles with no amounts and Done off while the share is unknown, then the amounts", async () => {
     const { el, heard } = await mount({ amount: null });
     expect(root(el).querySelector("wt-amount-block wt-placeholder")).not.toBeNull();

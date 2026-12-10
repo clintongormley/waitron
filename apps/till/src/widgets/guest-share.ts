@@ -10,6 +10,7 @@ import type { GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, customGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { COMPACT_KEYS } from "./compact-keys.js";
+import { dotPartStyles, dotParts } from "./dot-parts.js";
 
 /** One guest's share of a bill split equally. */
 export interface GuestShare {
@@ -61,6 +62,7 @@ export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
 }
 
 export const guestShareStyles = css`
+  ${dotPartStyles}
   h2.share-heading {
     font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
   }
@@ -131,20 +133,18 @@ export function guestShareHeading(
   language: string,
 ): TemplateResult {
   // While the bill's total is unknown, its part of the line is left out.
-  const line = labels.shareLine
+  const parts = labels.shareLine
     .split(" · ")
-    .filter((part) => view.total !== null || !part.includes("{amount}"))
-    .join(" · ");
+    .filter((part) => view.total !== null || !part.includes("{amount}"));
+  const words = {
+    table: view.table,
+    guest: String(guest),
+    guests: String(guests),
+    amount: view.total === null ? "" : formatMoney(view.total, language),
+  };
   return html`<p class="venue" data-guest-venue>${view.venueName}</p>
     <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
-    <p class="when" data-guest-when>
-      ${fill(line, {
-        table: view.table,
-        guest: String(guest),
-        guests: String(guests),
-        amount: view.total === null ? "" : formatMoney(view.total, language),
-      })}
-    </p>`;
+    <p class="when" data-guest-when>${dotParts(parts.map((part) => fill(part, words)))}</p>`;
 }
 
 /** The share, large, over its tips. `heading` is drawn above it on a phone held sideways. */
