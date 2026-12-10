@@ -12,3 +12,6 @@
 5. **Checks and pictures.** Run each changed behavior red then green. `request.test.ts` owns the connection, deadline, HTTP and unknown cases. Menus and Servers refresh cases check retained rows, the icon and recovery. Change Menus’ old no-rows assertion and Payments’ generic-prefix assertions with their new behavior. `wt-delete-dialog.test.ts` checks panel Retry, Cancel and footer priority. In 2c replace the guard’s counts with direct retry detection, including keyed labels. Exempt action and empty retries by control. Restore the old Hours and menu-preview copies in `mktemp -d` and require both failures. Open before/after pictures in both themes at 390 px and desktop. Use Users, Menus and Other card machines for 2a.
 
 **Handoff and size.** Claude reviewed the original plan on 9 Dec. The watcher cleared it at 22:59 and cleared this split at 23:22 and the Users pager and Products changes at 23:45. Each cut updates A1799 and affected shared-piece and EN/ES guides, with Lane P pictures and a `Design rule change:` line in the pull request. Allow three hours per pull request.
+
+10 December 2026: after the owner asked for one Card readers panel, the watcher moved that retry
+from 2b into 2a (#5693).

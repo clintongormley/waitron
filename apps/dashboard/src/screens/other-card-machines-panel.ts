@@ -141,7 +141,7 @@ export class OtherCardMachinesPanel extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   /** Undefined while it is not known whether SumUp is connected. */
   @property({ attribute: false }) sumUpConnected?: boolean;
-  @property({ attribute: false }) connectionNoticeShared = false;
+  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
   @state() private draft?: Row[];
   @state() private saving = false;
   @state() private refusals: Record<string, string> = {};
@@ -162,7 +162,7 @@ export class OtherCardMachinesPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = { error };
+      this.#setReadError({ error });
     },
   );
 
@@ -177,6 +177,11 @@ export class OtherCardMachinesPanel extends LitElement {
       .catch(() => {});
   };
 
+  #setReadError(failure: { error: unknown } | null): void {
+    this.readError = failure;
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error));
+  }
+
   retryConnectionRead(): Promise<void> | undefined {
     if (isUnreachableReadError(this.readError?.error)) return this.#watch();
   }
@@ -189,7 +194,7 @@ export class OtherCardMachinesPanel extends LitElement {
     this.saving = false;
     this.#feedback.reset();
     this.refusals = {};
-    this.readError = null;
+    this.#setReadError(null);
     this.saveError = "";
     super.disconnectedCallback();
   }
@@ -202,7 +207,7 @@ export class OtherCardMachinesPanel extends LitElement {
   #received(view: OtherCardMachinesView): void {
     const latest = this.#take(view);
     if (latest !== view) return;
-    this.readError = null;
+    this.#setReadError(null);
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
     else if (
       sameRows(
@@ -432,8 +437,7 @@ export class OtherCardMachinesPanel extends LitElement {
       </h2>
       <p class="muted">${t("other_card_machines.intro")}</p>`;
     const notice =
-      this.readError &&
-      !(this.connectionNoticeShared && isUnreachableReadError(this.readError.error))
+      this.readError && !(this.onConnectionFailure && isUnreachableReadError(this.readError.error))
         ? dashboardReadNotice(
             this.readError.error,
             this.#watch,

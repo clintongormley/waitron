@@ -38,7 +38,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   /** Said when a save is refused because the settings changed after they were read. */
   protected abstract readonly conflictKey: StringKey;
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) connectionNoticeShared = false;
+  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
   @state() protected draft?: boolean;
   @state() protected latest?: PaymentSettingsView;
   @state() private saving = false;
@@ -51,7 +51,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = { error };
+      this.#setReadError({ error });
     },
   );
 
@@ -66,6 +66,11 @@ export abstract class PaymentSwitchPanel extends LitElement {
       .catch(() => {});
   }
 
+  #setReadError(failure: { error: unknown } | null): void {
+    this.readError = failure;
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error));
+  }
+
   retryConnectionRead(): Promise<void> | undefined {
     if (isUnreachableReadError(this.readError?.error)) return this.#watch();
   }
@@ -76,7 +81,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this.#scope = undefined;
     this.latest = this.draft = undefined;
     this.saving = false;
-    this.readError = null;
+    this.#setReadError(null);
     this.saveError = "";
     super.disconnectedCallback();
   }
@@ -84,7 +89,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   #received(view: PaymentSettingsView): void {
     if (this.latest !== undefined && view.revision < this.latest.revision) return;
     this.latest = view;
-    this.readError = null;
+    this.#setReadError(null);
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
   }
 
@@ -159,7 +164,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   /** Nothing unless the latest read failed: then what failed, and a control that reads again. */
   protected renderReadError() {
     return this.readError &&
-      !(this.connectionNoticeShared && isUnreachableReadError(this.readError.error))
+      !(this.onConnectionFailure && isUnreachableReadError(this.readError.error))
       ? html`<div data-test="read-error">
           ${dashboardReadNotice(this.readError.error, () => this.#watch())}
         </div>`

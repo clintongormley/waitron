@@ -94,6 +94,10 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
 import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
 import { pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
@@ -227,6 +231,7 @@ export class PaymentsScreen extends LitElement {
     readerListStyles,
     readerUsedByStyles,
     switchHintStyles,
+    dashboardReadNoticeStyles,
     pageToastStyles,
     css`
       :host {
@@ -443,7 +448,7 @@ export class PaymentsScreen extends LitElement {
       id === null ||
       this.readers === undefined ||
       this.busy ||
-      this.readersLoadError !== null
+      this.#readerQueries.failing("listReaders")
     )
       return;
     this.#linkedReader = null;
@@ -480,6 +485,8 @@ export class PaymentsScreen extends LitElement {
   @state() private errorKey: string | null = null;
   #readErrorShown: ListReadFailure = null;
   #retryingReaderConnection = false;
+  @state() private machinesUnreachable = false;
+  @state() private settingsUnreachable = false;
   @state() private retainingPartial = false;
   @state() private confirmingPartial: StuckBillPaymentRow | null = null;
   @state() private billPayments: StuckBillPaymentRow[] = [];
@@ -535,8 +542,13 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      if (this.errorKey === null || this.#readErrorShown)
-        this.#showError(codeOf(error), isUnreachableReadError(error) ? "unreachable" : "refused");
+      const fromRead = isUnreachableReadError(error) ? "unreachable" : "refused";
+      if (
+        this.errorKey === null ||
+        this.#readErrorShown === "unreachable" ||
+        (this.#readErrorShown === "refused" && fromRead === "refused")
+      )
+        this.#showError(codeOf(error), fromRead);
     },
     () => {
       if (this.#readErrorShown) this.#showError(null);
@@ -775,13 +787,16 @@ export class PaymentsScreen extends LitElement {
     return key ? tRaw(key) : providerId;
   }
 
+  #retryReaders = () =>
+    this.#retryReaderReads(isUnreachableReadError(this.readersLoadError?.error));
+
   /** A read that finds no readers, while no provider is connected, puts the box in the table's
    * place, taking a focused Try again with it. */
-  #retryReaders = async (): Promise<void> => {
+  async #retryReaderReads(connection: boolean): Promise<void> {
     const table = this.renderRoot.querySelector("wt-data-table");
     const focused = table !== null && this.shadowRoot?.activeElement === table;
-    const connection = isUnreachableReadError(this.readersLoadError?.error);
-    this.#retryingReaderConnection = connection;
+    this.#retryingReaderConnection =
+      connection && isUnreachableReadError(this.readersLoadError?.error);
     if (!connection) this.readersLoadError = null;
     try {
       await Promise.all([
@@ -800,7 +815,7 @@ export class PaymentsScreen extends LitElement {
       this.renderRoot
         .querySelector<HTMLElement>("[data-test=card-provider-needed] [data-test=connect-provider]")
         ?.focus();
-  };
+  }
 
   async #load(): Promise<void> {
     if (this.#readErrorShown) this.#showError(null);
@@ -2583,8 +2598,12 @@ export class PaymentsScreen extends LitElement {
   }
 
   #renderReaders(): TemplateResult {
-    const connection = isUnreachableReadError(this.readersLoadError?.error);
-    const error = connection && this.#readErrorShown === "unreachable" ? null : this.errorKey;
+    const readerConnection = isUnreachableReadError(this.readersLoadError?.error);
+    const secondaryConnection = this.machinesUnreachable || this.settingsUnreachable;
+    const error =
+      (readerConnection || secondaryConnection) && this.#readErrorShown === "unreachable"
+        ? null
+        : this.errorKey;
     const errorText =
       error === "payments.linked_reader_missing" ? t(error) : error && codeMessage(error);
     return html`
@@ -2596,10 +2615,17 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${
+        !readerConnection && secondaryConnection
+          ? dashboardReadNotice({ code: "connection.failed" }, () => this.#retryReaderReads(true))
+          : nothing
+      }
+      ${
         this.onboardingIntent === "prepare"
           ? html`<dashboard-payments-settings
               .api=${this.api}
-              .connectionNoticeShared=${connection}
+              .onConnectionFailure=${(failed: boolean) => {
+                this.settingsUnreachable = failed;
+              }}
               @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
                 this.simulatedCardPayments = event.detail;
               }}
@@ -2610,7 +2636,9 @@ export class PaymentsScreen extends LitElement {
       ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable()}
       <dashboard-other-card-machines
         .api=${this.api}
-        .connectionNoticeShared=${connection}
+        .onConnectionFailure=${(failed: boolean) => {
+          this.machinesUnreachable = failed;
+        }}
         .sumUpConnected=${
           this.providers === undefined || this.#listQueries.failing("listPaymentProviders")
             ? undefined
