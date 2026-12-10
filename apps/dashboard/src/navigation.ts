@@ -11,6 +11,10 @@ export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
 }
 
+export function invoicePreviewAddress(from: string, to: string, saleId: string): string {
+  return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(saleId)}`;
+}
+
 export function devicesAddress(profileId: string | null, deviceId?: string): string {
   const list = profileId === null ? "/devices" : `/devices/profile/${encodePathSegment(profileId)}`;
   return deviceId === undefined ? list : `${list}/device/${encodePathSegment(deviceId)}`;

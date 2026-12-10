@@ -414,6 +414,10 @@ The exceptions:
   the cases in `apps/till/src/widgets/sent-row-unfold.test.ts` that call `expectStateRowTaps`.
 - `wt-relative-time`'s words are an inline button below `--wt-tap-min`, under criterion 2.5.8's
   exception for a target in a sentence.
+- A link inside a sentence or a line of details, such as an invoice number in Order details, is as
+  tall as its text and can be shorter than `--wt-tap-min`, under criterion 2.5.8's exception for a
+  target in a sentence. It uses `--wt-color-primary-text` and the focus outline from `baseStyles`.
+  [WCAG 2.2 criterion 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html#success-criterion-sc)
 - `wt-button size="sm"` is only `--wt-space-6` tall (its `min-width` stays `--wt-tap-min`);
   `size="lg"` is at least 1.4 × `--wt-tap-min` tall, and `shape="round"` exactly `--wt-tap-min`
   square.

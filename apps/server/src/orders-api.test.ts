@@ -269,8 +269,24 @@ describe("Orders routes", () => {
   });
 
   it("reads a departed, part credited, collected bill's parts", async () => {
-    const party = await departed(venue, "Red wine bottle");
-    await credit(venue, party.tabId, "2.00", "-2.20");
+    let party: Awaited<ReturnType<typeof departed>>;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-01-30T23:30:00Z"));
+      party = await departed(venue, "Red wine bottle");
+      vi.setSystemTime(new Date("2026-01-31T23:30:00Z"));
+      await credit(venue, party.tabId, "2.00", "-2.20");
+    } finally {
+      vi.useRealTimers();
+    }
+    const [original] = await venue.db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, party.tabId));
+    const [corrective] = await venue.db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, original!.id));
     const before = await get(venue.supervisorDashboard, `/${party.tabId}`);
     expect(before.status).toBe(200);
     const due = (before.json as { row: { stillOwed: string } }).row.stillOwed;
@@ -280,7 +296,10 @@ describe("Orders routes", () => {
     expect(answer.json).toMatchObject({
       row: { status: "paid" },
       lines: [{ creditedTo: venue.operatorId }],
-      invoices: [{ kind: "invoice" }, { kind: "corrective" }],
+      invoices: [
+        { kind: "invoice", saleId: original!.id, issueDay: "2026-01-31" },
+        { kind: "corrective", saleId: corrective!.id, issueDay: "2026-02-01" },
+      ],
       tenders: [{ method: "cash", amount: due }],
       party: { tables: [expect.stringMatching(/^Mesa /)] },
       departure: { reason: "Se marcharon sin pagar", recordedBy: "Sophia", authorizedBy: "Sophia" },

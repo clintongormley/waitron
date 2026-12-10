@@ -86,6 +86,12 @@ export interface OrderRefundDto {
   createdAt: string;
 }
 
+export interface OrderInvoiceReferenceDto {
+  number: string;
+  saleId: string;
+  issueDay: string;
+}
+
 export interface OrderDetailDto {
   row: OrderRowDto;
   lines: {
@@ -101,7 +107,7 @@ export interface OrderDetailDto {
   }[];
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
-  invoices: {
+  invoices: (OrderInvoiceReferenceDto & {
     kind: "invoice" | "corrective" | "replacement";
     invoiceType?: "F1" | "F2";
     recipient?: {
@@ -113,11 +119,10 @@ export interface OrderDetailDto {
       identifierCountryCode?: string;
     };
     taxpayerDomicile?: string;
-    number: string;
     issuedAt: string;
     total: string;
     rungBy: string | null;
-  }[];
+  })[];
   /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
    * another customer or invoiced again with the same customer's corrected details. */
   reissue: {
@@ -125,8 +130,8 @@ export interface OrderDetailDto {
     moved?: true;
     /** Set when the bill's full invoice was invoiced again to the same customer. */
     correctedDetails?: true;
-    invoice: { number: string; customer: string };
-    credit: { number: string; replacement: string | null };
+    invoice: OrderInvoiceReferenceDto & { customer: string };
+    credit: OrderInvoiceReferenceDto & { replacement: OrderInvoiceReferenceDto | null };
   } | null;
   tenders: { method: string; amount: string; tip: string; refunds?: OrderRefundDto[] }[];
   payments: {

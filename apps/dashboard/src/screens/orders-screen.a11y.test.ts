@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
@@ -58,6 +58,7 @@ afterEach(() => {
 
 for (const theme of ["light", "dark"] as const) {
   it(`has an accessible Orders table and dialogs in ${theme} theme`, async () => {
+    setLocale("en-GB");
     history.replaceState(null, "", "/orders");
     const { el, host } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api }, theme);
     await vi.waitFor(() =>
@@ -75,9 +76,7 @@ for (const theme of ["light", "dark"] as const) {
       ).toBe(true),
     );
     await expectNoA11yViolations(host);
-    const dialog = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
-    await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("wt-button")).not.toBeNull());
-    dialog.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    await page.getByRole("button", { name: "Print…", exact: true }).click();
     await vi.waitFor(() =>
       expect(
         el

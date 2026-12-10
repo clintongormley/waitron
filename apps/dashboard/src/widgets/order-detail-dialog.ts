@@ -16,7 +16,7 @@ import {
   toScale,
   type DietaryLabel,
 } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ChangeObserver, saveFile, baseStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -30,6 +30,7 @@ import type {
   OrderDeliveries,
   OrderDeliveryAttempt,
   OrderDetailDto,
+  OrderInvoiceReferenceDto,
   OrderRefundDto,
   OrderRowDto,
 } from "../api/orders-api.js";
@@ -38,6 +39,7 @@ import { holdReason } from "../i18n/a4-holds.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { invoicePreviewAddress } from "../navigation.js";
 
 import { quantity } from "../quantity.js";
 
@@ -150,18 +152,28 @@ const REISSUE_WORDS = {
   ],
 } as const satisfies Record<string, readonly [StringKey, StringKey]>;
 
-function reissueLine(reissue: NonNullable<OrderDetailDto["reissue"]>): string {
+function invoiceNumber(invoice: OrderInvoiceReferenceDto, canInspect: boolean) {
+  const { number, issueDay, saleId } = invoice;
+  return canInspect
+    ? html`<a href=${invoicePreviewAddress(issueDay, issueDay, saleId)}>${number}</a>`
+    : number;
+}
+
+function reissueLine(reissue: NonNullable<OrderDetailDto["reissue"]>, canInspect: boolean) {
   const [asFiled, replaced] =
     REISSUE_WORDS[
       reissue.moved ? "moved" : reissue.correctedDetails ? "correctedDetails" : "receipt"
     ];
   const { replacement } = reissue.credit;
-  return fill(replacement === null ? asFiled : replaced, {
-    invoice: reissue.invoice.number,
-    customer: reissue.invoice.customer,
-    credit: reissue.credit.number,
-    ...(replacement !== null && { replacement }),
-  });
+  const parts: Record<string, string | TemplateResult> = {
+    "{invoice}": invoiceNumber(reissue.invoice, canInspect),
+    "{customer}": reissue.invoice.customer,
+    "{credit}": invoiceNumber(reissue.credit, canInspect),
+    ...(replacement !== null && { "{replacement}": invoiceNumber(replacement, canInspect) }),
+  };
+  return t(replacement === null ? asFiled : replaced)
+    .split(/(\{\w+\})/)
+    .map((part) => (Object.hasOwn(parts, part) ? parts[part] : part));
 }
 
 /** Newest first, as the server lists attempts. At one time an attempt comes before a download, and
@@ -239,6 +251,9 @@ export class OrderDetailDialog extends LitElement {
       li {
         margin-block: var(--wt-space-2);
       }
+      a {
+        color: var(--wt-color-primary-text);
+      }
       [data-test="delivery-history"] {
         overflow-wrap: anywhere;
       }
@@ -250,6 +265,7 @@ export class OrderDetailDialog extends LitElement {
   @property({ attribute: false }) mayReprint: (row: OrderRowDto) => boolean = () => false;
   /** The session holds `report.export`, which the PDF download and email need. */
   @property({ attribute: false }) mayExport = false;
+  @property({ attribute: false }) canInspectInvoices = false;
   @state() private detail: OrderDetailDto | null = null;
   @state() private error: string | null = null;
   @state() private refusal: string | null = null;
@@ -395,7 +411,7 @@ export class OrderDetailDialog extends LitElement {
     const invoiceNumber = detail.row.invoiceNumber;
     const delivery = !!status && invoiceNumber !== null;
     const retryId = status?.actions.retryOriginal?.medium === "email" ? status.current?.id : null;
-    const buttons = [
+    return [
       delivery && status.actions.print
         ? html`<wt-button
             variant="secondary"
@@ -439,10 +455,7 @@ export class OrderDetailDialog extends LitElement {
             >${t("orders.print_document.title_dialog")}</wt-button
           >`
         : null,
-    ].filter((button) => button !== null);
-    return buttons.length === 0
-      ? nothing
-      : html`<wt-form-actions slot="footer">${buttons}</wt-form-actions>`;
+    ];
   }
 
   #nutrition(nutrition: OrderDetailDto["lines"][number]["sentNutrition"]) {
@@ -500,7 +513,8 @@ export class OrderDetailDialog extends LitElement {
                       (invoice) =>
                         html`<li>
                           ${invoice.kind === "corrective" ? t(detail.invoices.some((original) => original.kind === "invoice" && original.invoiceType === "F1") ? "orders.detail.corrective_invoice" : "orders.detail.corrective_receipt") : invoice.kind === "replacement" ? t("orders.detail.replacement") : invoice.invoiceType === "F1" ? t("orders.invoice_full") : t("orders.col.invoice")}
-                          ${invoice.number} · ${date(invoice.issuedAt)} ·
+                          ${invoiceNumber(invoice, this.canInspectInvoices)} ·
+                          ${date(invoice.issuedAt)} ·
                           ${money(invoice.total)}${invoice.rungBy === null ? nothing : html` · ${fill("orders.detail.rung_by", { name: invoice.rungBy })}`}${
                             invoice.invoiceType === "F1" && invoice.taxpayerDomicile !== undefined
                               ? html`<div>
@@ -525,7 +539,9 @@ export class OrderDetailDialog extends LitElement {
                     )}
                     ${
                       detail.reissue
-                        ? html`<li data-reissue>${reissueLine(detail.reissue)}</li>`
+                        ? html`<li data-reissue>
+                            ${reissueLine(detail.reissue, this.canInspectInvoices)}
+                          </li>`
                         : nothing
                     }
                   </ul>
@@ -571,10 +587,21 @@ export class OrderDetailDialog extends LitElement {
                 }
                 ${detail.deliveries ? this.#renderDeliveries(detail.deliveries, detail.invoicePdfDownloads) : nothing}
                 ${this.refusal === null ? nothing : html`<p role="alert" data-test="delivery-refused">${this.refusal}</p>`}
-                ${this.#renderActions(detail)}
               `
             : nothing
-        } </wt-dialog
+        }
+        <wt-form-actions slot="footer">
+          <wt-button
+            slot="cancel"
+            variant="secondary"
+            @click=${(event: Event) =>
+              void (event.currentTarget as HTMLElement)
+                .closest("wt-dialog")
+                ?.requestClose("cancel")}
+            >${t("action.close")}</wt-button
+          >
+          ${detail ? this.#renderActions(detail) : nothing}
+        </wt-form-actions> </wt-dialog
       >${
         this.mayExport
           ? html`<dashboard-invoice-email-dialog

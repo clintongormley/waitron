@@ -102,6 +102,7 @@ import { LiveConnection, LiveData, type DashboardRequest } from "@waitron/dashbo
 import type { WtToast } from "@waitron/ui";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
 import { DashboardApi } from "./api/client.js";
+import type { OrderDetailDto } from "./api/orders-api.js";
 import { type PersonSummary } from "./api/staff-api.js";
 import { type AlertsResponse, type AlertView } from "./api/servers-api.js";
 import { createSessionSignals } from "./session-signals.js";
@@ -12158,6 +12159,70 @@ it("signs out through the leave coordinator when the staff screen asks for an ad
 });
 
 const ordersScreen = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-orders-screen");
+
+it.each([false, true])(
+  "shows the invoice link in Order details only with invoice access (%s)",
+  async (canInspect) => {
+    const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
+    const saleId = "00000000-0000-4000-8000-000000000012";
+    history.replaceState(null, "", `/orders/order/${orderId}`);
+    const viewer = venueViewer(canInspect ? ["report.view", "invoice.inspect"] : ["report.view"]);
+    const api = stubApi({
+      getMe: vi.fn().mockResolvedValue(viewer),
+      getOrder: vi.fn().mockResolvedValue({
+        row: {
+          kind: "bill",
+          id: orderId,
+          at: "2026-09-30T12:00:00Z",
+          orderNumber: 12,
+          label: null,
+          partyId: null,
+          partyName: null,
+          tables: ["Table 5"],
+          counter: false,
+          saleId,
+          invoiceNumber: "A/12",
+          invoiceType: "F2",
+          correctives: [],
+          status: "paid",
+          credited: null,
+          total: "30.00",
+          stillOwed: null,
+          staff: [],
+          departedAt: null,
+        },
+        lines: [],
+        discounts: [],
+        invoices: [
+          {
+            kind: "invoice",
+            number: "A/12",
+            saleId,
+            issueDay: "2026-09-30",
+            issuedAt: "2026-09-30T12:30:00Z",
+            total: "30.00",
+            rungBy: null,
+          },
+        ],
+        reissue: null,
+        tenders: [],
+        payments: [],
+        party: null,
+        departure: null,
+        reprints: [],
+        deliveries: null,
+        invoicePdfDownloads: [],
+      } satisfies OrderDetailDto),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    const dialog = () =>
+      ordersScreen(el)?.shadowRoot?.querySelector("dashboard-order-detail-dialog");
+    await expect.poll(() => dialog()?.shadowRoot?.textContent).toContain("A/12");
+    expect(dialog()!.shadowRoot!.querySelector("a")?.getAttribute("href") ?? null).toBe(
+      canInspect ? `/invoices/from/2026-09-30/to/2026-09-30/invoice/${saleId}` : null,
+    );
+  },
+);
 
 it.each([false, true])(
   "passes the personal-data export permission to the Orders screen (%s)",

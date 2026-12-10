@@ -37,6 +37,7 @@ import { readOrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import "./errors.js";
 
 let venue: OrderVenue;
@@ -50,7 +51,7 @@ useVenueDb({
 });
 
 type Row = { id: string; [key: string]: unknown };
-async function rowOf(id: string): Promise<Row> {
+async function orderDetail(id: string) {
   const answer = await send(
     venue.orders,
     venue.supervisorDashboard,
@@ -58,8 +59,9 @@ async function rowOf(id: string): Promise<Row> {
     `/management-api/orders/${id}`,
   );
   expect(answer.status).toBe(200);
-  return (answer.json as { row: Row }).row;
+  return answer.json;
 }
+const rowOf = async (id: string) => (await orderDetail(id)).row as Row;
 async function list(
   query: string,
 ): Promise<{ rows: Row[]; total: number; from: string | null; to: string | null }> {
@@ -337,8 +339,12 @@ describe("a receipt made a full invoice", () => {
     const swap = await seedReissuedReceipt(venue, party.tabId, { refundBeer: true });
     const detail = await detailOf(party.tabId);
     expect(detail.reissue).toEqual({
-      invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
-      credit: { number: swap.credit.number, replacement: null },
+      invoice: {
+        ...swap.fullInvoice,
+        issuedAt: expect.any(String),
+        customer: REISSUE_CUSTOMER.legalName,
+      },
+      credit: { ...swap.credit, issuedAt: expect.any(String), replacement: null },
     });
     expect(detail.row).toMatchObject({
       total: "9.00",
@@ -356,7 +362,9 @@ describe("a receipt made a full invoice", () => {
 
   it("names the credit's replacement beside the credit", async () => {
     const party = await seatedWith(venue, "Small beer");
-    const swap = await seedReissuedReceipt(venue, party.tabId);
+    const clock = clockAtIso("2026-03-14T23:30:00.000Z");
+    const swap = await seedReissuedReceipt({ ...venue, clock }, party.tabId);
+    const issueDay = "2026-03-15";
     const replacement = await inTx(venue, async (tx) => {
       const id = await insertCorrective(tx, swap.credit.saleId, { replaces: true });
       const [row] = await tx
@@ -364,11 +372,11 @@ describe("a receipt made a full invoice", () => {
         .from(sales)
         .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
         .where(eq(sales.id, id));
-      return row!.number;
+      return { saleId: id, number: row!.number, issueDay };
     });
-    expect((await detailOf(party.tabId)).reissue).toEqual({
-      invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
-      credit: { number: swap.credit.number, replacement },
+    expect((await orderDetail(party.tabId)).reissue).toEqual({
+      invoice: { ...swap.fullInvoice, issueDay, customer: REISSUE_CUSTOMER.legalName },
+      credit: { ...swap.credit, issueDay, replacement },
     });
   });
 });

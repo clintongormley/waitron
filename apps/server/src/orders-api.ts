@@ -2,7 +2,7 @@ import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, asc, eq } from "drizzle-orm";
-import { AppError, isUuid, isValidEmail } from "@waitron/shared";
+import { AppError, calendarDateKey, isUuid, isValidEmail } from "@waitron/shared";
 import {
   isReceiptPrinter,
   printers,
@@ -37,7 +37,11 @@ import {
   type OrderListFilter,
   type OrderTableRequest,
 } from "./orders-list.js";
-import { orderInvoicePrinters, readOrderDetail } from "./orders-detail.js";
+import {
+  orderInvoicePrinters,
+  readOrderDetail,
+  type OrderInvoiceReference,
+} from "./orders-detail.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { reprintOrderReceipt } from "./orders-reprint.js";
@@ -260,9 +264,39 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
       const transport = await readEmailTransport();
       return c.json(
-        await scoped(sessionId, async (tx, scope, _clock, authority) => {
+        await scoped(sessionId, async (tx, scope, clock, authority) => {
           await expireInvoiceDeliveryClaims(tx);
-          return readOrderDetail(tx, id, scope, transport, holds(authority, "report.export"));
+          const detail = await readOrderDetail(
+            tx,
+            id,
+            scope,
+            transport,
+            holds(authority, "report.export"),
+          );
+          const reference = ({ number, saleId, issuedAt }: OrderInvoiceReference) => ({
+            number,
+            saleId,
+            issueDay: calendarDateKey(issuedAt, clock.timeZone),
+          });
+          const { reissue } = detail;
+          return {
+            ...detail,
+            invoices: detail.invoices.map((invoice) => ({ ...invoice, ...reference(invoice) })),
+            reissue:
+              reissue === null
+                ? null
+                : {
+                    ...reissue,
+                    invoice: { ...reference(reissue.invoice), customer: reissue.invoice.customer },
+                    credit: {
+                      ...reference(reissue.credit),
+                      replacement:
+                        reissue.credit.replacement === null
+                          ? null
+                          : reference(reissue.credit.replacement),
+                    },
+                  },
+          };
         }),
       );
     }),
