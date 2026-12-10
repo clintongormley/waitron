@@ -159,7 +159,7 @@ interface PairedPrinters {
   open: () => void;
 }
 
-function pairedPrinterSummary({ equipment, profile }: PairedPrinters): string {
+export function devicePrinters(equipment: readonly RoleEquipment[]) {
   const printers = new Map<string, string>();
   let allFromProfile = true;
   for (const { role, selection, resolved } of equipment) {
@@ -171,9 +171,14 @@ function pairedPrinterSummary({ equipment, profile }: PairedPrinters): string {
       allFromProfile &&= selection === "default";
     }
   }
-  if (printers.size === 0) return t("devices.paired_no_printer");
+  return { names: [...printers.values()], allFromProfile };
+}
+
+function pairedPrinterSummary({ equipment, profile }: PairedPrinters): string {
+  const { names, allFromProfile } = devicePrinters(equipment);
+  if (names.length === 0) return t("devices.paired_no_printer");
   return fill(allFromProfile ? "devices.paired_printers" : "devices.paired_printers_mixed", {
-    printers: conjunctionList([...printers.values()], currentLocale()),
+    printers: conjunctionList(names, currentLocale()),
     profile,
   });
 }

@@ -37,6 +37,7 @@ export const catalanPrinters = {
   "printers.list_kitchen_tickets": "Tiquets de cuina",
   "printers.list_full_invoices": "Factures completes (A4)",
   "printers.list_prints_nothing": "Encara res",
+  "printers.list_no_assignments": "Sense assignacions d’impressió",
   "printers.list_unreachable": "Sense connexió",
   "printers.list_failed": "No s’ha pogut imprimir",
   "printers.list_off": "Desactivada",

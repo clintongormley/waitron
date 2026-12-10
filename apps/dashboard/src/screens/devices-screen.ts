@@ -51,7 +51,14 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
-import { relativeTime } from "../widgets/relative-time.js";
+import {
+  batteryStaleAfter,
+  deviceBattery,
+  deviceListName,
+  deviceListProfile,
+  deviceLastSeen,
+  devicePhoneRow,
+} from "./devices-list-presentation.js";
 import "../widgets/row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import {
@@ -300,20 +307,8 @@ function inheritEquipment(valueLabel: string, trailing?: string): ComboboxOption
   return { value: "", label, valueLabel, inherited: true, trailing };
 }
 
-/** A battery report older than this is greyed and says when it was taken (add a device design
- * §6). */
-const BATTERY_STALE_MS = 10 * 60_000;
-
-/** A lightning bolt; U+FE0E asks for the text form, which takes the cell's colour, not an emoji. */
-const CHARGING_MARK = "\u26A1\uFE0E";
-
 /** A longer `setTimeout` delay overflows and fires at once. */
 const LONGEST_TIMER_MS = 2 ** 31 - 1;
-
-/** A report taken at `reportedAt` is stale once the time is strictly past this. */
-function batteryStaleAfter(reportedAt: string): number {
-  return Date.parse(reportedAt) + BATTERY_STALE_MS;
-}
 
 @customElement("dashboard-devices-screen")
 export class DevicesScreen extends LitElement {
@@ -356,6 +351,7 @@ export class DevicesScreen extends LitElement {
       wt-data-table::part(asked-at),
       wt-data-table::part(being-paired),
       wt-data-table::part(battery-stale),
+      wt-data-table::part(battery-updated),
       wt-data-table::part(profile-retired),
       wt-data-table::part(returning-hint) {
         color: var(--wt-color-text-muted);
@@ -369,6 +365,10 @@ export class DevicesScreen extends LitElement {
       wt-data-table::part(battery-reading),
       wt-data-table::part(last-seen) {
         white-space: nowrap;
+      }
+      wt-data-table[phone-rows]::part(phone-row-end) {
+        text-align: end;
+        text-wrap: wrap;
       }
       wt-data-table::part(waiting-name) {
         font-weight: var(--wt-font-weight-bold);
@@ -1230,44 +1230,6 @@ export class DevicesScreen extends LitElement {
     return this.deviceProfiles.find((p) => p.id === deviceProfileId)?.name ?? "";
   }
 
-  #lastSeen(iso: string | null): string {
-    if (iso === null) return t("devices.last_seen_never");
-    return formatRecentMinute(iso);
-  }
-
-  #battery(device: DeviceRow): TemplateResult {
-    const id = device.id;
-    if (device.batteryLevel === null)
-      return html`<span part="battery-reading" data-test=${`device-battery-${id}`}
-        ><span aria-hidden="true">—</span
-        ><span part="visually-hidden">${t("devices.battery_not_reported")}</span></span
-      >`;
-    const at = device.batteryReportedAt;
-    const stale = at !== null && this.now().getTime() > batteryStaleAfter(at);
-    return html`<span data-test=${`device-battery-${id}`} part=${stale ? "battery-stale" : nothing}
-      ><span part="battery-reading"
-        ><span data-test=${`device-battery-level-${id}`}>${device.batteryLevel}%</span>${
-          device.batteryCharging
-            ? html` <span aria-hidden="true" data-test=${`device-battery-mark-${id}`}
-                  >${CHARGING_MARK}</span
-                ><span part="visually-hidden" data-test=${`device-battery-charging-${id}`}>
-                  ${t("devices.battery_charging")}</span
-                >`
-            : nothing
-        }</span
-      >${
-        stale
-          ? html` <span part="battery-updated"
-              >${relativeTime(t("devices.battery_updated"), at, {
-                now: this.now,
-                timeZone: this.pairing?.timeZone ?? "",
-              })}</span
-            >`
-          : nothing
-      }</span
-    >`;
-  }
-
   // ── The Edit dialog ──────────────────────────────────────────────────────────────────────────────
 
   #openEdit(device: DeviceRow, opener?: HTMLElement): void {
@@ -1771,10 +1733,7 @@ export class DevicesScreen extends LitElement {
         label: t("devices.name"),
         sortValue: (d) => d.label,
         searchValue: (d) => d.label,
-        cell: (d) =>
-          html`<span data-test=${`device-row-${d.id}`}
-            ><span data-test=${`device-label-${d.id}`}>${d.label}</span></span
-          >`,
+        cell: deviceListName,
       },
       {
         key: "profile",
@@ -1797,14 +1756,7 @@ export class DevicesScreen extends LitElement {
         label: t("devices.device_profile"),
         sortValue: (d) =>
           d.profileRetired ? t("devices.profile_deleted") : this.#profileName(d.deviceProfileId),
-        cell: (d) =>
-          html`<span data-test=${`device-profile-${d.id}`}
-            >${
-              d.profileRetired
-                ? html`<span part="profile-retired">${t("devices.profile_deleted")}</span>`
-                : this.#profileName(d.deviceProfileId)
-            }</span
-          >`,
+        cell: (d) => deviceListProfile(d, this.#profileName(d.deviceProfileId)),
       },
       ...EQUIPMENT_COLUMNS.filter(
         (column) => column.role !== "card_terminal" || this.canManageReaders,
@@ -1831,17 +1783,14 @@ export class DevicesScreen extends LitElement {
         choosable: "shown",
         label: t("devices.column_battery"),
         sortValue: (d) => d.batteryLevel,
-        cell: (d) => this.#battery(d),
+        cell: (d) => deviceBattery(d, this.now, this.pairing?.timeZone).reading,
       },
       {
         key: "lastSeen",
         choosable: "shown",
         label: t("devices.column_last_seen"),
         sortValue: (d) => d.lastSeenAt,
-        cell: (d) =>
-          html`<span part="last-seen" data-test=${`device-last-seen-${d.id}`}
-            >${this.#lastSeen(d.lastSeenAt)}</span
-          >`,
+        cell: (d) => deviceLastSeen(d, this.now, this.pairing?.timeZone),
       },
       {
         key: "actions",
@@ -1881,6 +1830,14 @@ export class DevicesScreen extends LitElement {
       .loadingMessage=${t("device_profiles.scope_loading")}
       .rows=${this.profileFilterId === null ? this.devices : this.devices.filter((device) => device.active)}
       .columns=${columns}
+      .phoneRow=${(d: DeviceRow) =>
+        devicePhoneRow(
+          d,
+          this.deviceProfiles.find(({ id }) => id === d.deviceProfileId),
+          this.canManageReaders,
+          this.now,
+          this.pairing?.timeZone,
+        )}
       .rowKey=${(d: DeviceRow) => d.id}
       .rowHref=${(d: DeviceRow) => devicesAddress(this.profileFilterId, d.id)}
       .rowClick=${(d: DeviceRow, opener: HTMLElement) => {

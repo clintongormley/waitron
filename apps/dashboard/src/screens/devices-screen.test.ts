@@ -431,6 +431,13 @@ function timeSentence(sentence: Element | null): { text: string; at: string | nu
 const devicesTable = (el: DevicesScreen) =>
   q(el, "[data-test=devices-table]") as HTMLElementTagNameMap["wt-data-table"];
 
+async function wideDeviceTable(): Promise<void> {
+  const viewport = [innerWidth, innerHeight] as const;
+  if (viewport[0] === 1280 && viewport[1] === 900) return;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 900);
+}
+
 describe("devices-screen", () => {
   it("inherits the profile without device screen controls or a Shows column", async () => {
     const api = stubApi();
@@ -557,11 +564,12 @@ describe("devices-screen", () => {
   });
 
   it.each([
-    ["en-GB", "Today 14:30"],
-    ["es-ES", "Hoy 14:30"],
+    ["en-GB", "3 h ago"],
+    ["es-ES", "hace 3 h"],
   ])(
     "shows label, profile name, station and localized last-seen in %s",
     async (locale, expected) => {
+      await wideDeviceTable();
       const previous = currentLocale();
       setLocale(locale);
       vi.setSystemTime(new Date("2026-08-25T18:00:00.000Z"));
@@ -575,7 +583,7 @@ describe("devices-screen", () => {
         expect(deepText(el, "[data-test=device-profile-d1]")).toBe("Counter till");
         expect(dq(el.shadowRoot!, "[data-test=device-screen-d1-station]")).toBeNull();
         expect(dq(el.shadowRoot!, "[data-test=device-status-d1]")).toBeNull();
-        expect(deepText(el, "[data-test=device-last-seen-d1]")).toBe(expected);
+        await expect.element(page.getByText(expected, { exact: true })).toBeVisible();
       } finally {
         setLocale(previous);
         vi.useRealTimers();
@@ -584,6 +592,7 @@ describe("devices-screen", () => {
   );
 
   it("leaves a null profile empty, says a kitchen screen with no kitchen screen has none, and a null last-seen Never", async () => {
+    await wideDeviceTable();
     const api = stubApi();
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
     await flush(el);
@@ -596,6 +605,7 @@ describe("devices-screen", () => {
   });
 
   it("leaves the profile empty for a device whose profile is not in the loaded set, and follows a refresh", async () => {
+    await wideDeviceTable();
     const orphan: DeviceRow = { ...devices[0]!, id: "d9", deviceProfileId: "dp-gone" };
     const liveData = new LiveData();
     const api = Object.assign(stubApi({ listDevices: vi.fn().mockResolvedValue([orphan]) }), {
@@ -711,6 +721,71 @@ describe("the device table", () => {
     deviceProfileId: "dp1",
   };
 
+  it("shows device details and only supported equipment in phone rows", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    const locale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(locale);
+      await page.viewport(...viewport);
+    });
+    setLocale("en-GB");
+    await page.viewport(390, 844);
+    const now = new Date("2026-10-05T12:00:00Z");
+    const rows = [
+      { ...till, batteryLevel: 64, batteryCharging: true, lastSeenAt: "2026-10-05T11:58:00Z" },
+      { ...till, id: "bare", label: "Basic till", deviceProfileId: "basic" },
+      { ...devices[0]!, id: "display", deviceProfileId: "display" },
+      {
+        ...till,
+        id: "invoices",
+        label: "Office till",
+        equipment: [
+          {
+            role: "invoice",
+            selection: "default",
+            chosenId: null,
+            resolved: { id: "office", name: "Office A4", available: true },
+          },
+          {
+            role: "card_terminal",
+            selection: "item",
+            chosenId: "reader",
+            resolved: { id: "reader", name: "Office reader", available: true },
+          },
+        ],
+      },
+    ];
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+      now: () => now,
+      api: stubApi({
+        listDevices: vi.fn().mockResolvedValue(rows),
+        listDeviceProfiles: vi.fn().mockResolvedValue([
+          { ...deviceProfiles[0], capabilities: ["print-receipt", "integrated-card-payment"] },
+          { ...deviceProfiles[0], id: "basic", name: "Basic profile", capabilities: [] },
+          { ...deviceProfiles[0], id: "display", name: "Kitchen profile", capabilities: [] },
+        ]),
+      }),
+    });
+    await flush(el);
+    const root = devicesTable(el).shadowRoot!;
+    const row = (id: string) => root.querySelector(`tr[data-row-key="${id}"]`)!;
+    const detail = (id: string) => row(id).querySelector('[part="phone-row-detail"]')?.textContent;
+    expect(detail(till.id)?.trim()).toBe("Counter till · no printer · no card reader");
+    expect(detail("bare")?.trim()).toBe("Basic profile");
+    expect(detail("display")?.trim()).toBe("Kitchen profile · Kitchen screen");
+    await expect.element(page.getByText("2 min ago", { exact: true })).toBeVisible();
+    expect(deepText(el, "[data-test=device-battery-level-t1]")).toBe("64%");
+    expect(dq(el.shadowRoot!, "[data-test=device-battery-mark-t1]")).toBeVisible();
+    expect(row("display").querySelector('[data-test^="device-battery-"]')).toBeNull();
+    expect(row(till.id).querySelector("a[href]")?.getAttribute("href")).toBe("/devices/device/t1");
+    expectRowMenusOnScreen(devicesTable(el), 4, "dashboard-row-actions", false);
+    await expect
+      .poll(() => detail("invoices")?.trim())
+      .toBe("Counter till · prints to Office A4 · Office reader");
+    el.canManageReaders = false;
+    await expect.poll(() => detail("invoices")?.trim()).toBe("Counter till · prints to Office A4");
+  });
+
   it("keeps the saved columns and tools when a live update leaves a short list", async () => {
     const viewport: [number, number] = [innerWidth, innerHeight];
     await page.viewport(1280, 900);
@@ -764,7 +839,7 @@ describe("the device table", () => {
     expect(tableSearchInput(table().shadowRoot!)).toBeVisible();
   });
 
-  it("keeps the saved columns and chooser on a short phone list", async () => {
+  it("shows the short phone list with search and filters and restores saved columns on a wide screen", async () => {
     const viewport: [number, number] = [innerWidth, innerHeight];
     const key = "waitron.devices.table:columns";
     localStorage.setItem(key, JSON.stringify({ battery: false }));
@@ -780,15 +855,14 @@ describe("the device table", () => {
       .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
       .toBeVisible();
     expect(tableSearchInput(devicesTable(el).shadowRoot!)).toBeVisible();
-    await expect
-      .element(page.getByRole("columnheader", { name: t("devices.name"), exact: true }))
-      .toBeVisible();
+    const chooser = page.getByRole("button", { name: t("table.customise_columns") });
+    await expect.element(chooser).not.toBeInTheDocument();
+    await expect.element(page.getByText("Grill display")).toBeVisible();
+    await page.viewport(1280, 900);
+    await expect.element(chooser).toBeVisible();
     await expect
       .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
       .not.toBeInTheDocument();
-    await expect
-      .element(page.getByRole("button", { name: t("table.customise_columns") }))
-      .toBeVisible();
   });
 
   it("is a remembered table of name, profile, what it shows, battery and last seen, with its menu pinned last", async () => {
@@ -840,7 +914,9 @@ describe("the device table", () => {
     async function mountBattery(
       rows: DeviceRow[],
       overrides: Partial<DashboardApi> = {},
+      phone = false,
     ): Promise<DevicesScreen> {
+      if (!phone) await wideDeviceTable();
       const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
         api: stubApi({ listDevices: vi.fn().mockResolvedValue(rows), ...overrides }),
         now: () => NOW,
@@ -855,7 +931,7 @@ describe("the device table", () => {
 
     it("shows a charging device's level with a charging mark whose accessible text says so", async () => {
       const el = await mountBattery([reported("c", 82, true, 1)]);
-      expect(deepText(el, "[data-test=device-battery-level-c]")).toBe("82%");
+      expect(deepText(el, "[data-test=device-battery-level-c]")).toBe("82\u00a0%");
       const mark = dq(el.shadowRoot!, "[data-test=device-battery-mark-c]")!;
       expect(mark.getAttribute("aria-hidden")).toBe("true");
       const spoken = dq(el.shadowRoot!, "[data-test=device-battery-charging-c]")!;
@@ -863,13 +939,13 @@ describe("the device table", () => {
       // Read by a screen reader, drawn nowhere: the part's rule reaches the cell.
       expect(spoken.getBoundingClientRect().width).toBeLessThanOrEqual(1);
       expect(cell(el, "c").textContent!.replace(/\s+/g, " ").trim()).toBe(
-        `82% ${mark.textContent!.trim()} ${t("devices.battery_charging", "es-ES")}`,
+        `82 % ${mark.textContent!.trim()} ${t("devices.battery_charging", "es-ES")}`,
       );
     });
 
     it("shows the level alone when the device is not charging", async () => {
       const el = await mountBattery([reported("n", 82, false, 1)]);
-      expect(cell(el, "n").textContent!.trim()).toBe("82%");
+      expect(cell(el, "n").textContent!.trim()).toBe("82\u00a0%");
       expect(dq(el.shadowRoot!, "[data-test=device-battery-mark-n]")).toBeNull();
     });
 
@@ -881,52 +957,60 @@ describe("the device table", () => {
       );
     });
 
-    it.each([
-      { width: 390, locale: "en-GB", scrolling: "after scrolling sideways" },
-      { width: 390, locale: "es-ES", scrolling: "after scrolling sideways" },
-      { width: 1280, locale: "es-ES", scrolling: "without scrolling sideways" },
-    ] as const)(
-      "shows the whole missing Battery reading $scrolling at $width px in $locale",
-      async ({ width, locale }) => {
-        const [previousWidth, previousHeight] = [window.innerWidth, window.innerHeight];
-        const previousLocale = currentLocale();
-        const font = await loadPhoneFont();
-        try {
-          await page.viewport(width, 900);
-          setLocale(locale);
-          const el = await mountBattery([{ ...till, receiptPrinterId: null }]);
-          el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
-          const table = devicesTable(el).shadowRoot!;
-          const scroll = table.querySelector<HTMLElement>(".scroll")!;
-          const actions = table.querySelector('tbody td[data-pinned="end"]')!;
-          if (width === 390) {
-            scroll.scrollLeft = scroll.scrollWidth;
-            expect(scroll.scrollLeft).toBeGreaterThan(0);
-          } else expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-          const label = cell(el, till.id).querySelector('[aria-hidden="true"]')!;
-          expect(label.textContent!.trim()).toBe("—");
-          const text = document.createRange();
-          text.selectNodeContents(label);
-          const bounds = text.getBoundingClientRect();
-          expect(bounds.left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
-          expect(bounds.right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
-          expect(text.getClientRects()).toHaveLength(1);
-          text.selectNodeContents(dq(el.shadowRoot!, "[data-test=device-last-seen-t1]")!);
-          expect(text.getClientRects()).toHaveLength(1);
-        } finally {
-          document.fonts.delete(font);
-          setLocale(previousLocale);
-          await page.viewport(previousWidth, previousHeight);
-        }
-      },
-    );
+    it("keeps the missing Battery reading and Last seen inside the wide table", async () => {
+      const viewport = [innerWidth, innerHeight] as const;
+      const font = await loadPhoneFont();
+      onTestFinished(async () => {
+        document.fonts.delete(font);
+        await page.viewport(...viewport);
+      });
+      await page.viewport(1280, 900);
+      const el = await mountBattery([{ ...till, receiptPrinterId: null }]);
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      const table = devicesTable(el).shadowRoot!;
+      const scroll = table.querySelector<HTMLElement>(".scroll")!;
+      const actions = table.querySelector('tbody td[data-pinned="end"]')!;
+      expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+      const label = cell(el, till.id).querySelector('[aria-hidden="true"]')!;
+      expect(label.textContent!.trim()).toBe("—");
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const bounds = text.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
+      expect(bounds.right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
+      expect(text.getClientRects()).toHaveLength(1);
+      expect(dq(el.shadowRoot!, "[data-test=device-last-seen-t1]")).toBeVisible();
+    });
+
+    it.each([390, 320])("fits the Spanish battery age and menu at %i px", async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      onTestFinished(() => page.viewport(...viewport));
+      await page.viewport(width, 844);
+      const el = await mountBattery(
+        [
+          {
+            ...reported("old", 64, true, 11),
+            label: "Mostrador de terraza",
+            lastSeenAt: minutesAgo(2),
+          },
+        ],
+        {},
+        true,
+      );
+      const table = devicesTable(el);
+      const age = table.shadowRoot!.querySelector('[part="battery-updated"]')!;
+      expect(age.closest('[part="phone-row-detail"]')).toBeTruthy();
+      await expect.element(page.getByText("hace 11 min", { exact: true })).toBeVisible();
+      expect(deepText(el, "[data-test=device-battery-level-old]")).toBe("64\u00a0%");
+      expectRowMenusOnScreen(table, 1, "dashboard-row-actions", false);
+    });
 
     it("greys a report more than ten minutes old and says when it was taken", async () => {
       const el = await mountBattery([reported("old", 82, false, 11)]);
       const shown = cell(el, "old");
       expect(shown.getAttribute("part")).toBe("battery-stale");
       expect(timeSentence(shown)).toEqual({
-        text: `82% ${t("devices.battery_updated", "es-ES")}`,
+        text: `82 % ${t("devices.battery_updated", "es-ES")}`,
         at: minutesAgo(11),
       });
       const probe = document.createElement("span");
@@ -941,7 +1025,7 @@ describe("the device table", () => {
       try {
         for (const [locale, sentence, ago, exact] of [
           ["en-GB", "82% updated 11 min ago", "11 min ago", "5 Oct 2026 11:49"],
-          ["es-ES", "82% actualizado hace 11 min", "hace 11 min", "5 oct 2026 11:49"],
+          ["es-ES", "82 % actualizado hace 11 min", "hace 11 min", "5 oct 2026 11:49"],
         ] as const) {
           setLocale(locale);
           const el = await mountBattery([reported("old", 82, false, 11)]);
@@ -984,20 +1068,21 @@ describe("the device table", () => {
       const el = await mountBattery([reported("fresh", 82, false, 9)]);
       const shown = cell(el, "fresh");
       expect(shown.getAttribute("part")).toBeNull();
-      expect(shown.textContent!.trim()).toBe("82%");
+      expect(shown.textContent!.trim()).toBe("82\u00a0%");
     });
 
     it("leaves a report exactly ten minutes old as it is", async () => {
       const el = await mountBattery([reported("edge", 82, false, 10)]);
       const shown = cell(el, "edge");
       expect(shown.getAttribute("part")).toBeNull();
-      expect(shown.textContent!.trim()).toBe("82%");
+      expect(shown.textContent!.trim()).toBe("82\u00a0%");
     });
 
     describe("as time passes, with the list unchanged", () => {
       afterEach(() => vi.useRealTimers());
 
       async function mountWithClock(rows: DeviceRow[], clock: { at: Date }) {
+        await wideDeviceTable();
         // Only the timers: the table's animation frames keep running.
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const api = stubApi({ listDevices: vi.fn().mockResolvedValue(rows) });
@@ -1024,7 +1109,7 @@ describe("the device table", () => {
         const shown = cell(el, "ageing");
         expect(shown.getAttribute("part")).toBe("battery-stale");
         expect(timeSentence(shown)).toEqual({
-          text: `82% ${t("devices.battery_updated", "es-ES")}`,
+          text: `82 % ${t("devices.battery_updated", "es-ES")}`,
           at: minutesAgo(9),
         });
         expect(api.listDevices).toHaveBeenCalledTimes(1);
@@ -1121,6 +1206,7 @@ describe("the device table", () => {
   });
 
   it("says Profile deleted, muted, for a device whose profile the server reports retired, in English and Spanish", async () => {
+    await wideDeviceTable();
     const retired: DeviceRow = {
       ...devices[1]!,
       id: "d8",
@@ -1157,6 +1243,7 @@ describe("the device table", () => {
   });
 
   it("sorts a device whose profile is retired by the words its Profile cell shows", async () => {
+    await wideDeviceTable();
     const retired: DeviceRow = {
       ...devices[1]!,
       id: "d8",
@@ -1214,13 +1301,16 @@ describe("the device table", () => {
       await flush(el);
       const table = devicesTable(el);
       await table.updateComplete;
-      expectRowMenusOnScreen(table, 3, "dashboard-row-actions");
+      const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+      expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+      expectRowMenusOnScreen(table, 3, "dashboard-row-actions", false);
     } finally {
       await page.viewport(width, height);
     }
   });
 
   it("shows each device's resolved receipt, slip, drawer and reader names", async () => {
+    await wideDeviceTable();
     const equipped: DeviceRow = {
       ...devices[0]!,
       kind: "pos",
@@ -1261,6 +1351,7 @@ describe("the device table", () => {
   });
 
   it("draws no card reader column for a session that cannot manage readers", async () => {
+    await wideDeviceTable();
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       api: stubApi(),
       canManageReaders: false,
@@ -1429,6 +1520,7 @@ describe("the Edit dialog", () => {
   });
 
   it("kitchen rows leave every printer and drawer cell empty", async () => {
+    await wideDeviceTable();
     const el = await openEdit(editApi(), "k1");
     for (const key of ["receipt", "slip", "drawer", "invoice"]) {
       const cell = dq(el.shadowRoot!, `[data-test=device-${key}-k1]`)!;

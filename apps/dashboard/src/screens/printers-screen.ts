@@ -129,6 +129,7 @@ import {
   printerListStyles,
   printerListNotice,
   PRINTER_NOTICE_MS,
+  printerPhoneRow,
   printerStatusColumn,
   printerUses,
   type PrinterTableRow,
@@ -293,13 +294,6 @@ export class PrintersScreen extends LitElement {
       :host {
         display: block;
         container-type: inline-size;
-      }
-      wt-data-table::part(page-printer-test-page) {
-        display: block;
-        padding-inline-start: var(--wt-space-4);
-        font-size: var(--wt-font-size-sm);
-        max-width: calc(2 * var(--wt-cell-name-max-width));
-        white-space: normal;
       }
       .printer-filter {
         display: grid;
@@ -3800,6 +3794,14 @@ export class PrintersScreen extends LitElement {
             aria-label=${t("printers.list_title")}
             .rows=${ordered}
             .columns=${this.#printerColumns(rows)}
+            .phoneRow=${(row: PrinterTableRow) =>
+              printerPhoneRow(
+                row,
+                this.printerProfiles,
+                this.printerStations,
+                this.usageRead,
+                row.kind === "a4" ? this.#testPages.noteFor(row.row) : nothing,
+              )}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
             .rowHref=${(r: PrinterTableRow) =>
               `/printers/view/printers/printer/${encodePathSegment(printerRowId(r))}`}
