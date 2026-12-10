@@ -652,6 +652,7 @@ export class MyHoursPanel extends LitElement {
         .view=${this.view}
         .shifts=${this.shifts}
         .reading=${this.reading}
+        .showPeriodPlaceholder=${this.#hoursRead.view !== "quiet"}
         .blocked=${disabled || !this.inbox}
         .selectionBlocked=${disabled || !this.inbox}
         @hours-select=${this.#select}

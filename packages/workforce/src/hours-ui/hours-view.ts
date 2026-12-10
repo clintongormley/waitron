@@ -18,6 +18,7 @@ import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 
 type StringKey = keyof typeof hoursViewEnglish;
@@ -92,6 +93,12 @@ export class HoursView extends LitElement {
         margin-inline: auto;
         max-inline-size: var(--wt-form-max-width);
         background: var(--wt-color-bg);
+      }
+      .period-title-placeholder {
+        inline-size: 7em;
+        max-inline-size: 100%;
+        block-size: 1em;
+        margin-block: 0.2em;
       }
       .controls {
         display: grid;
@@ -223,6 +230,7 @@ export class HoursView extends LitElement {
   @property({ type: Boolean, attribute: "dashboard", reflect: true }) dashboard = false;
   @property({ type: Boolean }) selectionBlocked = false;
   @property({ type: Boolean }) reading = false;
+  @property({ attribute: false }) showPeriodPlaceholder = false;
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property() error = "";
@@ -384,7 +392,9 @@ export class HoursView extends LitElement {
                     ? this.selection.kind === "month"
                       ? formatMonthTitle(period.start.slice(0, 7), this.locale)
                       : weekLabel(this.locale, period)
-                    : nothing
+                    : this.showPeriodPlaceholder
+                      ? html`<wt-placeholder class="period-title-placeholder"></wt-placeholder>`
+                      : nothing
                 }</strong
               >`,
               candidates: periodTitles(this.locale),

@@ -17,6 +17,7 @@ const modules = import.meta.glob<typeof import("./my-hours-panel.js")>("./my-hou
 const locale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
+  vi.useRealTimers();
   setLocale(locale);
   vi.restoreAllMocks();
 });
@@ -836,6 +837,7 @@ it("month selections retire a held older summary", async () => {
   expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.workedMinutes).toBe(480);
 });
 it("keeps the first-read shapes when Month replaces a pending Week", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const month = deferred<unknown>();
   const { el, paths } = await mount({
     fetch: async (url) => {
@@ -846,15 +848,29 @@ it("keeps the first-read shapes when Month replaces a pending Week", async () =>
     },
   });
   const shape = () => el.shadowRoot!.querySelector("wt-placeholder");
+  const title = () => hoursRoot(el).querySelector(".fixed-title strong")!;
+  const titleShape = () => title().querySelector("wt-placeholder");
+  expect(titleShape()).toBeNull();
+  await vi.advanceTimersByTimeAsync(300);
+  vi.useRealTimers();
   await expect.poll(shape).not.toBeNull();
   await chooseOption(hoursRoot(el).querySelector('[name="hoursWindow"]')!, "month");
   await expect.poll(() => paths.some((path) => path.includes("kind=month"))).toBe(true);
   await el.updateComplete;
   expect(shape()).not.toBeNull();
-  month.resolve(hoursView({ selection: { kind: "month" } }));
+  expect(titleShape()?.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(titleShape()?.getBoundingClientRect().height).toBeGreaterThan(0);
+  month.resolve(
+    hoursView({
+      selection: { kind: "month" },
+      period: { start: "2026-01-01", end: "2026-02-01" },
+    }),
+  );
   await ready(el);
   expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.kind).toBe("month");
   expect(shape()).toBeNull();
+  expect(title().textContent?.trim()).toBe("January 2026");
+  expect(titleShape()).toBeNull();
 });
 it("uses only a current proposal for acceptance or reasoned disagreement", async () => {
   const current = inbox();
