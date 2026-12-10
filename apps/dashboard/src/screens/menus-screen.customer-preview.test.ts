@@ -310,6 +310,7 @@ describe("the customer menu Online preview", () => {
       await expect.element(retry.first()).toBeVisible();
       const settingsPanel = el.shadowRoot!.querySelector(".online-settings");
       const previewPanel = el.shadowRoot!.querySelector("dashboard-menu-online-preview")!;
+      await vi.waitFor(() => expect(previewPanel.connectionFailed).toBe(true));
       await previewPanel.updateComplete;
       expect(settingsPanel?.querySelector("[data-stage=unreachable]")).toBeTruthy();
       expect(retry.all()).toHaveLength(1);
