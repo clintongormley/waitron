@@ -184,6 +184,9 @@ describe("my-schedule-screen", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=accept-sw-offered]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=accept-sw-mine]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=swap-sw-mine]")!.textContent).toContain(
+      t("myschedule.shift_time_unavailable"),
+    );
   });
 
   it("accepts an offer with no return shift and reloads the lists", async () => {

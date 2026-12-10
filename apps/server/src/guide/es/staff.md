@@ -300,9 +300,10 @@ la hora de fin.
 Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario**, en la caja o
 en el panel. Mientras se edita cualquiera de las dos semanas, la solicitud muestra **El
 cuadrante de este turno se está modificando.** **Aceptar** en **Mi horario** y **Aprobar** y
-**Rechazar** en **Aprobaciones** vuelven cuando se publiquen los dos turnos sin cambios. Si gestionas el cuadrante y guardas un cambio de
-persona u horario en cualquiera de los turnos, o eliminas uno, la solicitud desaparece del horario
-de ambas personas. Esto también retira las solicitudes pendientes de aprobación.
+**Rechazar** en **Aprobaciones** vuelven cuando se publiquen los dos turnos sin cambios. Si
+gestionas el cuadrante y guardas un cambio de persona u horario en cualquiera de los turnos, o
+eliminas uno, la solicitud desaparece del horario de ambas personas. Esto también retira las
+solicitudes pendientes de aprobación.
 
 ## Horas y descansos {#hours}
 

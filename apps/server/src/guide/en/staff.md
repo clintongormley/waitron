@@ -281,9 +281,9 @@ shift in the request. A shift that ends the following day shows **(+1)** beside 
 You can see the same times before accepting an offer in **My schedule** on the till or dashboard.
 While either week is being edited, the offer says **The rota for this shift is being changed.**
 **Accept** in **My schedule** and **Approve** and **Reject** in **Approvals** return when both
-shifts are published unchanged. If you manage the rota and save a change to either shift’s person or hours, or delete
-either shift, the open swap disappears from both people’s schedules. This also withdraws offers
-waiting for a manager’s decision.
+shifts are published unchanged. If you manage the rota and save a change to either shift’s person
+or hours, or delete either shift, the open swap disappears from both people’s schedules. This
+also withdraws offers waiting for a manager’s decision.
 
 ## Hours and breaks {#hours}
 

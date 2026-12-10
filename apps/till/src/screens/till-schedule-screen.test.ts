@@ -201,23 +201,27 @@ describe("till-schedule-screen", () => {
     }
   });
 
-  it("hides Accept while the offered shift is unavailable and restores it on reopening", async () => {
-    const api = stubApi({
-      listMySwaps: vi
-        .fn()
-        .mockResolvedValueOnce([{ ...swaps[0], fromShift: null, paused: true }])
-        .mockResolvedValue([swaps[0]]),
-    });
-    const { el } = await mount(api);
-    expect(root(el).querySelector(".swap")!.textContent).toContain(
-      "The rota for this shift is being changed.",
-    );
-    expect(root(el).querySelector("wt-button.accept")).toBeNull();
-    const parent = el.parentElement!;
-    el.remove();
-    parent.append(el);
-    await vi.waitFor(() => expect(root(el).querySelector("wt-button.accept")).not.toBeNull());
-  });
+  it.each([
+    { paused: true, reason: "The rota for this shift is being changed." },
+    { paused: false, reason: "Shift time unavailable" },
+  ])(
+    "explains the unavailable offer (paused: $paused) and restores Accept on reopening",
+    async ({ paused, reason }) => {
+      const api = stubApi({
+        listMySwaps: vi
+          .fn()
+          .mockResolvedValueOnce([{ ...swaps[0], fromShift: null, paused }])
+          .mockResolvedValue([swaps[0]]),
+      });
+      const { el } = await mount(api);
+      expect(root(el).querySelector(".swap")!.textContent).toContain(reason);
+      expect(root(el).querySelector("wt-button.accept")).toBeNull();
+      const parent = el.parentElement!;
+      el.remove();
+      parent.append(el);
+      await vi.waitFor(() => expect(root(el).querySelector("wt-button.accept")).not.toBeNull());
+    },
+  );
 
   it.each([
     ["swap.shift_unavailable", [{ ...swaps[0], toShift: null }]],
