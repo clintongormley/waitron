@@ -31,8 +31,8 @@ export interface StationQueueItem {
   name: string;
   /** What is left to serve: the amount sent less the amount served, as a three-place decimal string, e.g. "2.000". */
   quantity: string;
-  /** For display: the line's saved unit word, then the unit's in the menu's other languages.
-   * Absent/null only on older payloads. */
+  /** For display: the line's saved unit word, then any that readStaffUnitNames
+   * (apps/server/src/staff-unit-names.ts) adds. */
   unitName?: Record<string, string> | null;
   unitPrecision?: number | null;
   /** Counted in Each, whose unit the kitchen screen leaves out; absent reads as not. */

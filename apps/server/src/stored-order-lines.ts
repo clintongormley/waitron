@@ -436,8 +436,8 @@ export interface TabLine {
   unitPrecision: number | null;
   /** Whether the dish was sold in counted portions. Extras carry false. */
   countsWholePortions: boolean;
-  /** A measured dish's unit, for display: its saved word, then the unit's in the menu's other
-   * languages. */
+  /** A measured dish's unit, for display: its saved word, then any that readStaffUnitNames
+   * (apps/server/src/staff-unit-names.ts) adds. */
   unitName?: Record<string, string>;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no

@@ -1,6 +1,6 @@
 # A773. Courses, groups and the pass — design
 
-> **2026-12-10, A1980:** "Joins Group N" now names the group's courses ("Joins Mains"); the number stays only where no course is known.
+> **2026-12-10, A1980:** "Joins Group N" now names the group's courses ("Joins Mains"); a heading whose dishes are of just those courses names them once, without "Joins". The number stays only where no course is known.
 
 > **2026-12-01:** §2's placement rules (the first-order and later-addition rules) are replaced by [Course timing: a held course waits until earlier courses are served](2026-12-01-course-timing-served-design.md).
 
