@@ -36,6 +36,9 @@ export class EmailScreen extends LitElement {
       dashboard-email-settings-panel[data-first-read-waiting] ~ * {
         --dashboard-first-read-notice-display: none;
       }
+      .first-content-read + .first-content-read {
+        margin-block-start: var(--wt-space-4);
+      }
       :host {
         display: block;
       }

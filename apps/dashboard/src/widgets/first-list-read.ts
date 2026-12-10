@@ -7,8 +7,9 @@ import { currentLocale } from "../i18n/t.js";
 export class FirstListRead implements ReactiveController {
   static readonly styles = css`
     ${readNotice.firstReadNoticeBaseStyles}
-    .first-read-notice[data-stage="waiting"] {
+    .first-content-read > .first-read-notice[data-stage="waiting"] {
       display: var(--dashboard-first-read-notice-display, flex);
+      inset-inline: var(--dashboard-first-read-notice-inset, 0);
     }
   `;
   #view: FirstReadView = "quiet";

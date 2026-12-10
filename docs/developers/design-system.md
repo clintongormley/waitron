@@ -474,7 +474,9 @@ feedback in the pending branch. The controller stops its timer when the predicat
 or the host disconnects. Read its `view` when pending cells share a table with rows that are
 already available. Use `wt-placeholder` in the cells and one shared waiting notice for that read.
 When two reads in the same view are pending, pass `false` as the second argument to `render`
-for the one whose shapes should remain while the other read shows the waiting notice. When a page
+for the one whose shapes should remain while the other read shows the waiting notice. Set
+`--dashboard-first-read-notice-inset` on a host or its ancestor to align the waiting notice
+with the content inside a framed placeholder. When a page
 assembles separate panels, their controllers can opt into `reflectWaiting`. The controller marks the
 host with `data-first-read-waiting` while its notice is ready. Set
 `--dashboard-first-read-notice-display: none` on later waiting panels to keep their shapes while the

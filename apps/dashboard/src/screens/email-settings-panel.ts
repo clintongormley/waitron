@@ -37,6 +37,14 @@ export class EmailSettingsPanel extends LitElement {
         --wt-form-actions-surface: var(--wt-color-surface);
         padding: var(--wt-space-4);
       }
+      .card .read-list-shapes {
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+      .card .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
+        inset-block-start: 0;
+      }
       h2 {
         margin-top: 0;
         font-size: var(--wt-font-size-lg);
