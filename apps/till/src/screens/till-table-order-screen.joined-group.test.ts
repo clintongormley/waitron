@@ -250,14 +250,17 @@ it.each([
 });
 
 it.each([
-  { groupId: "g3", name: "Mains · 2" },
+  { groupId: "g3", name: "Mains\u00a0·\u00a02" },
   { groupId: "g4", name: "Group 4" },
 ])("a held heading whose reminder is due reads $name alone", async ({ groupId, name }) => {
   const el = await reopened("g3", [held("g2", 2, "mains"), held("g3", 3, "mains"), held("g4", 4)], {
     groupId,
     dueAt: new Date(now - 60_000).toISOString(),
   });
-  expect(sentHeading(el, groupId)).toBe(name);
+  const title = q(el, "till-sent-orders").shadowRoot!.querySelector(
+    `[data-sent-section="${groupId}"] [data-section-title]`,
+  )!;
+  expect(title.textContent).toBe(name);
   expect(sentHeading(el, "g2")).toBe("Mains · 1 · Held");
 });
 
@@ -281,7 +284,7 @@ it.each([
     const line = q(el, "till-sent-orders").shadowRoot!.querySelector(
       '[data-group-reminder="waiting"] > span',
     )!;
-    expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
+    expect(line.textContent).toBe(
       `${name} · ${strings["table.reminder_at"].replace("{time}", clockTime(dueAt))}`,
     );
   },

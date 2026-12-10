@@ -744,10 +744,10 @@ export class TillSentOrders extends LitElement {
   }
   #sectionName(section: SentSection): string {
     const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;
-    return held === undefined ? this.#courseNames(section) : headingName(held);
+    return held ?? this.#courseNames(section);
   }
   #title(section: SentSection): TemplateResult {
-    const names = this.#sectionName(section);
+    const names = headingName(this.#sectionName(section));
     const { state, firedAt } = section.title;
     const waiting = this.#waitingForPayment(section);
     return html`${names === "" ? nothing : `${names}\u00a0· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
@@ -799,7 +799,7 @@ export class TillSentOrders extends LitElement {
                 data-group-drag=${id}
                 @contextmenu=${preventTouchContextMenu}
                 @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
-                >${fireInReminder ? this.#sectionName(section) || groupName(section.group!) : this.#title(section)}</span
+                >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
               >`
             : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
         }
