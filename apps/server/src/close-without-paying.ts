@@ -222,7 +222,8 @@ export interface CloseWithoutPayingView {
   /** The rights closing needs that the person lacks. */
   needs: CloseRight[];
   refusal: { code: CloseRefusal } | null;
-  /** Changes when anything above but `needs` and the line ids does, or the invoice's customer. */
+  /** Changes when anything above but `needs` and the line ids does, or the invoice's customer,
+   * or, with no receipt yet, the receipt's language. */
   shown: string;
 }
 
@@ -310,7 +311,7 @@ export async function prepareCloseWithoutPaying(
   const money = await readPaid(tx, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
-      ? await workOutWithNoReceipt(tx, deps, cfg, bill, operatorId, reading, money)
+      ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
       : await workOutOnReceipt(tx, deps, cfg, billId, issued, money);
   const figures = {
     ...worked.figures,
@@ -416,11 +417,9 @@ async function workOutOnReceipt(
 /** Takes the unserved dishes off the bill and, when a dish was served, writes its discounts. */
 async function workOutWithNoReceipt(
   tx: Transaction,
-  deps: CloseDeps,
   cfg: DeviceRequestConfig,
   { workingOrderId: billId, status }: FamilyBill,
   operatorId: string,
-  reading: TrustedReading,
   { paid }: Paid,
 ): Promise<Worked<CloseWithNoReceipt>> {
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
@@ -428,14 +427,7 @@ async function workOutWithNoReceipt(
     throw new AppError("working_order.not_open", { workingOrderId: billId });
   const before = new Set((await readStored(tx, billId)).map(({ id }) => id));
   const cancelSlip = await sendsCancelSlip(tx, unserved);
-  const taken = await takeUnservedDishesOff(
-    tx,
-    cfg,
-    billId,
-    unserved,
-    operatorId,
-    deps.attendance && { recorder: deps.attendance, at: reading.instant.toISOString() },
-  );
+  const taken = await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId);
   const dishes = taken.map((dish) => ({ ...dish, chargeKept: false, menuLineId: null }));
   const ending = (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
   if (ending === "unpaid") await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });

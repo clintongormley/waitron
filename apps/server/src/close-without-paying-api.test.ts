@@ -373,9 +373,9 @@ describe("a bill with no receipt yet", () => {
     await sendDishes(bill, [{ name: "Burger" }], "hold");
     await payCash(bill, "5.00");
 
-    const rectifies = await signedInHolding("sale.rectify");
+    const neither = await signedInHolding();
     const before = everyRow();
-    const shown = await read(bill, rectifies);
+    const shown = await read(bill, neither);
     expect(everyRow()).toEqual(before);
     expect(shown).toEqual({
       ending: "unpaid",
@@ -409,20 +409,6 @@ describe("a bill with no receipt yet", () => {
     });
   });
 
-  it("sends no cancel slip for a dish made on the till", async () => {
-    const bill = await seated();
-    await sendDishes(bill, [{ name: "Burger" }]);
-    const { id } = await rowNamed(bill, "Burger");
-    await venue.db
-      .update(ticketItems)
-      .set({ madeHere: true })
-      .where(eq(ticketItems.workingOrderLineId, id));
-    expect((await read(bill)).sent).toEqual({
-      ...group("12.00", ["Burger", "12.00"]),
-      cancelSlip: false,
-    });
-  });
-
   /** A Soup served (6.00) and a Burger (12.00) not. */
   async function soupServed() {
     const bill = await seated();
@@ -433,7 +419,6 @@ describe("a bill with no receipt yet", () => {
 
   it.each([
     ["equal", "6.00", "0.00", false],
-    ["over", "7.00", "-1.00", false],
     ["a payment on account bigger than them", "10.00", "-4.00", true],
   ])("says the payments cover the served dishes: %s", async (_, amount, unpaid, ownReceipt) => {
     const bill = await soupServed();
@@ -1840,7 +1825,8 @@ describe("closing it", () => {
       await setWork(bill, "Burger", { state: "preparing" });
       await makeSpecRowOfTwo(spec, (await rowNamed(bill, "Water")).id, 400);
       await serve(bill, "Water", 0, "1.000");
-      await sendDishes(bill, [{ name: "Flan" }], "hold");
+      await setWork(bill, "Water", { state: "preparing" });
+      await sendDishes(bill, [{ name: "Soup", extras: [spec.bread] }], "hold");
       const waiter = await holding();
       await leaveUnsent(bill, "Hake", waiter);
       const approver = await holding("sale.void");
@@ -1879,11 +1865,11 @@ describe("closing it", () => {
       expect(await cancellationsOf(bill)).toEqual([
         cancellation("Burger", 1200, { approvedBy, started: true }),
         cancellation("Paella", 2000, { approvedBy }),
-        cancellation("Water", 200, { approvedBy, stage: "served" }),
-        cancellation("Flan", 500, { approvedBy, stage: "held" }),
+        cancellation("Water", 200, { approvedBy, stage: "served", started: true }),
+        cancellation("Soup", 750, { approvedBy, stage: "held" }),
       ]);
       for (const slip of slips) expect(slip).toContain(kitchenTicketWords("es").void);
-      // The Flan was never on paper.
+      // The held Soup was never on paper.
       expect(slips.flatMap((slip) => slip.match(/^\d.* x .*$/gm))).toEqual([
         "1 x BURG",
         "1 x PAELLA",

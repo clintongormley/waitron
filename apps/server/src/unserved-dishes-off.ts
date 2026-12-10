@@ -3,7 +3,6 @@ import type { Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, stringToThousandths, type Decimal } from "@waitron/shared";
 import { familyAt, readRows, type Row } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
-import type { AttendanceRecorder } from "./attendance-capture.js";
 import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
 import type { UnservedBillDish } from "./meal-end.js";
 import type { TradingContext } from "./trading-context.js";
@@ -22,7 +21,8 @@ export interface DishTakenOff extends UnservedBillDish {
 /**
  * Takes `unserved`, all of the open bill's unserved dishes, off it, telling the kitchen; a line
  * served in part keeps that part. The dishes' amounts add up to what the bill's lines fell by, the
- * discounts it holds aside. The bill may be left below its payments on account.
+ * discounts it holds aside. The bill may be left below its payments on account. Records no
+ * staff activity: the close does when it places the bill.
  */
 export async function takeUnservedDishesOff(
   tx: Transaction,
@@ -30,7 +30,6 @@ export async function takeUnservedDishesOff(
   billId: string,
   unserved: readonly UnservedBillDish[],
   operatorId: string,
-  attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<DishTakenOff[]> {
   const work = await dishKitchenItems(
     tx,
@@ -64,7 +63,7 @@ export async function takeUnservedDishesOff(
             voidTargetOf(first!.line),
             first!.removed,
             operatorId,
-            attendance,
+            undefined,
             false,
             "VOID",
             options,
@@ -75,7 +74,7 @@ export async function takeUnservedDishesOff(
             billId,
             off.map(({ line }) => voidTargetOf(line)),
             operatorId,
-            attendance,
+            undefined,
             false,
             "VOID",
             options,
