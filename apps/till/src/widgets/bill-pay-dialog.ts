@@ -488,8 +488,8 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
-  /** Returning to Whole bill keeps a tip the waiter typed, as browser Back from Items does; leaving
-   * it drops one. */
+  /** Only a tip the waiter typed survives a change of way, and only to Whole bill, where it replaces
+   * the agreed one. */
   #chooseWay(way: PayWay): void {
     if (way !== this.chosenWay && (way !== "whole" || this.#guests.tipped))
       [this.cardTip, this.quietTip] = ["", false];

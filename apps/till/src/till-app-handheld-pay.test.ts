@@ -466,10 +466,75 @@ describe("till-app: paying a table from a handheld", () => {
         await expect.poll(shown).toBe(false);
       }
       history.back();
-      // The number of guests typed in Split equally is asked about.
+      // The number of guests chosen in Split equally is asked about.
       if (left === "share") await discardUnsavedLeave(el);
       await expect.poll(() => dialog(el)).toBeNull();
       expect(location.pathname).toBe(billPath);
+    },
+  );
+
+  it.each(["share", "items"] as const)(
+    "browser Forward from the receipt to a left %s asks before dropping a typed email address",
+    async (way) => {
+      const { el } = await mountApp(
+        onPhone({
+          takeBillPayment: vi.fn().mockResolvedValue(
+            takenOf(
+              {
+                method: "card",
+                entry: "reader",
+                applied: "120.00",
+                tendered: null,
+                change: null,
+              },
+              { received: "120.00", outstanding: "0.00", status: "settled" },
+              invoiceOf("120.00", "F2"),
+            ),
+          ),
+          getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+          getReceiptEmailDeliveries: vi.fn().mockResolvedValue({
+            current: null,
+            originalCompleted: false,
+            originalPrinterId: null,
+            history: [],
+            actions: {
+              print: null,
+              retryOriginal: null,
+              receiptInstead: null,
+              email: { designation: "original" },
+            },
+          }),
+        }),
+      );
+      const order = await openPhoneTable(el);
+      const billPath = location.pathname;
+      await pressPaySheet(el, order);
+      await choosePayWay(el, way);
+      await flush(el);
+      history.back();
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+      await choosePayMethod(el, "card");
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt`);
+      const receipt = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      const press = async (selector: string) => {
+        await expect.poll(() => receipt.shadowRoot!.querySelector(selector)).not.toBeNull();
+        receipt.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+        await flush(el);
+      };
+      await press("[data-paid-delivery]");
+      await press("[data-test=email-invoice]");
+      const form = () => receipt.shadowRoot!.querySelector("wt-invoice-email-dialog");
+      emit(form()!.shadowRoot!.querySelector("wt-input")!, "wt-change", {
+        value: "guest@example.com",
+      });
+      await flush(el);
+
+      history.forward();
+      await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt`);
+      expect(receipt.isConnected).toBe(true);
+      expect(form()).not.toBeNull();
     },
   );
 

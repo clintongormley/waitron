@@ -582,6 +582,7 @@ export class TillNavigation {
             location.pathname.startsWith(parent) &&
             isPayChild(location.pathname.slice(parent.length))))) ||
       (pay !== undefined &&
+        pay.phase !== "receipt" &&
         next?.epoch === pay.epoch &&
         next.parent === pay.index &&
         opensOverPay(next.payment) &&
