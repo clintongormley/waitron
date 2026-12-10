@@ -935,7 +935,7 @@ export class TillSentOrders extends LitElement {
       section.group,
       reminder,
       now,
-      () => this.#courseNames(section),
+      this.#sectionName(section),
       this.busy,
       (name, groupId) => this.#groupCommand(name, groupId),
     );

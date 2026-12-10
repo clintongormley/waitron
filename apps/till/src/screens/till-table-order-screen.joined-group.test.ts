@@ -2,7 +2,7 @@ import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import { en, es } from "../i18n/strings.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { clockTime, currentLocale, setLocale } from "../i18n/t.js";
 import type { Place } from "../state/draft-place.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
@@ -247,6 +247,32 @@ it.each([
   expect(sentHeading(el, groupId)).toBe(name);
   expect(sentHeading(el, "g2")).toBe("Mains · 1 · Held");
 });
+
+it.each([
+  { locale: "en", groupId: "g3" },
+  { locale: "es", groupId: "g3" },
+  { locale: "en", groupId: "g4" },
+] as const)(
+  "a reminder not yet due names held group $groupId as its heading does, in $locale",
+  async ({ locale, groupId }) => {
+    setLocale(locale);
+    const strings = locale === "en" ? en : es;
+    const dueAt = now + 5 * 60_000;
+    const el = await reopened(
+      "g3",
+      [held("g2", 2, "mains"), held("g3", 3, "mains"), held("g4", 4)],
+      { groupId, dueAt: new Date(dueAt).toISOString() },
+    );
+    const name = groupId === "g3" ? "Mains · 2" : strings["table.group_n"].replace("{n}", "4");
+    expect(sentHeading(el, groupId)).toBe(`${name} · ${strings["table.group_held"]}`);
+    const line = q(el, "till-sent-orders").shadowRoot!.querySelector(
+      '[data-group-reminder="waiting"] > span',
+    )!;
+    expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
+      `${name} · ${strings["table.reminder_at"].replace("{time}", clockTime(dueAt))}`,
+    );
+  },
+);
 
 /** The heading's words as its lines break, each line's spaces plain. */
 function drawnLines(words: Element): string[] {
