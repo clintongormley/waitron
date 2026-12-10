@@ -68,6 +68,7 @@ export function readyByStation(tables: readonly TableState[]): StationReady[] {
   return [...stations.values()];
 }
 
+/** Without a join separator, each member of a physical join contributes its own list entry. */
 export function groupTables<V>(
   tables: readonly TableState[],
   pick: (table: TableState) => { key: string; value: V } | null,
