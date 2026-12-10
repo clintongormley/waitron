@@ -3,7 +3,7 @@ import {
   stationAllowsChange,
   type SentLinePending,
 } from "./till-table-order-sent-dishes.js";
-import { setMenuNameOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import {
   billDiscountsViews,
@@ -71,19 +71,25 @@ import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { splitGuestsField, splitPickStep, splitTableStep } from "./till-table-order-split-panel.js";
+import {
+  NO_SPLIT_PICKS,
+  TableOrderSplitPanel,
+  type SplitSide,
+  type TableOrderSplitOptions,
+  type TakeOverAsked,
+} from "./till-table-order-split-panel.js";
 import {
   billTargetPicker,
   tableTargetPicker,
-  moveDishesStep,
+  TableOrderMoveDishes,
+  type DishDestination,
+  type TableOrderMoveOptions,
 } from "./till-table-order-move-panel.js";
 import { tableActionPanel } from "./table-action-panel.js";
 import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
-import { focusFirstInvalid } from "@waitron/ui";
-import { deepestFocus, hostsBetween, submitCountOnEnter } from "../widgets/count-row.js";
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
@@ -160,14 +166,11 @@ import {
   partyTablesLabel,
   partyTitle,
   seatedRead,
-  tablesLabel,
   type SeatedRead,
 } from "../widgets/table-targets.js";
 import {
   billLabel,
-  billLabelInText,
   billName,
-  billNumberLabel,
   canCloseRefundedZeroBill,
   emptyOpenBill,
   finishBlocker,
@@ -244,7 +247,6 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { detailsHeading, shownName as shownTableName } from "../state/floor-today.js";
 import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
@@ -254,32 +256,16 @@ import { billHasUnsent } from "../state/bill-unsent.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type SentRow } from "../state/sent-sections.js";
 import {
-  freePickRows,
   pickGroups,
-  pickRows,
-  pickedLineIds,
   sameBillPicks,
   samePicks,
-  tidyPicks,
   type PickGroups,
-  type PickRow,
   type Picks,
 } from "../state/portion-selection.js";
 import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
-import type { SplitTakeOverDetail, TillSplitPicker } from "../widgets/split-picker.js";
-import {
-  nothingStays,
-  rowsOf,
-  heldSelected,
-  splitSourcesFrom,
-  tidySplit,
-  toSelection,
-  type SplitPicks,
-  type SplitSelection,
-  type SplitSource,
-} from "../state/split-selection.js";
-import { parseGuestCount, sameGuestCount, type SplitGuestsDetail } from "../widgets/guest-count.js";
+import type { SplitPicks, SplitSelection } from "../state/split-selection.js";
+import { sameGuestCount, type SplitGuestsDetail } from "../widgets/guest-count.js";
 import {
   billActionRow,
   billActions,
@@ -288,14 +274,7 @@ import {
 } from "./table-bill-controls.js";
 import { dockSize } from "./table-order-footer-size.js";
 import { printProblem } from "./table-print-problem.js";
-import { splitQuestion, splitSummaryLines } from "./table-split-summary.js";
-import {
-  type DishSources,
-  type SplitInputs,
-  fallbackPortionKeys,
-  sameSources,
-  sameSplitInputs,
-} from "./table-order-sources.js";
+import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
 import { openingTablePane, paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
@@ -352,12 +331,6 @@ export interface TakeOverDraftDetail {
   prompt?: object;
 }
 
-/** A bill-less draft comes from the order screen, a bill's from Split a table's panel. */
-type TakeOverAsked = Pick<OtherDraft, "id" | "revision"> & {
-  ownerName: string | null;
-  billId?: string;
-};
-
 /** A dish the table's offers no longer hold has no name to show, so it reads as not offered. */
 function shownName(product: TillProduct): string {
   return lineProductName(product) || t("basket.not_offered");
@@ -371,8 +344,7 @@ function flagged(line: OrderLine): boolean {
 
 /** The table actions that name a table: Move guests, Join a table and Move this bill. */
 type TableVerb = "move" | "join" | "move-bill";
-type ActionVerb = TableVerb | "merge" | "move-dishes";
-type DishDestination = string | null | { toTableId: string; prompt: object };
+export type ActionVerb = TableVerb | "merge" | "move-dishes";
 
 export type MoveDishesDetail = {
   lineIds: string[];
@@ -416,8 +388,6 @@ export type SplitTableDetail = {
   partyRevision: number;
 };
 
-type SplitSide = "staying" | "leaving";
-
 /** The app's answer to a refused split: what was sent, and why. The panel reopens from `selection`,
  * with the message under `field`'s stepper, or above the buttons with no `field`. */
 export type SplitRefusal = {
@@ -448,8 +418,6 @@ function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {
     sameGuestCount(a.leaving, b.leaving)
   );
 }
-
-const NO_SPLIT_PICKS: SplitPicks = { whole: new Set(), picks: new Map() };
 
 function namesCustomer(bill: PartyBill): boolean {
   return (bill.recipient ?? null) !== null;
@@ -498,12 +466,8 @@ export interface ChangeLineDetail {
   saleLine?: SaleLine;
 }
 
-type ActionStep =
+export type ActionStep =
   "closed" | "pick" | "move-dishes" | "move-dishes-table" | "split-table" | "split-table-pick";
-
-/** What the foot says when a refusal's own sentence would claim the rows were read again and they
- * were not. */
-const splitRowsUnreadSentence = (): string => t("table.split_updated_elsewhere");
 
 export interface LinesIndex {
   lines: readonly TabLine[];
@@ -951,35 +915,149 @@ export class TillTableOrderScreen extends LitElement {
   @state() private splitTakeOverMessage: string | TemplateResult | null = null;
   /** Split was pressed with nothing left to stay, so the panel asks what to do. */
   @state() private splitAsking = false;
-  #splitPrompt?: object;
-  /** The rows last drawn, which a read's picks are carried over from. */
-  #splitDrawn?: SplitSource[];
-  /** The selected bills the app was last told of; null when it must be told whatever they are. */
-  #splitObserved: string | null = "";
-  /** The last read this panel saw answer: a later failed read keeps its rows. */
-  #splitAnswered?: SplitSources;
-  /** A refusal not yet weighed against what is open, which only a screen in the page can see. */
-  #splitRefusalDue: SplitRefusal | null = null;
-  /** A refusal the panel did not reopen for, until the app can be told. */
-  #splitDeclined?: SplitRefusal;
-  /** The count's control that held focus when the till went busy. */
-  #busyFocus?: HTMLElement;
-  /** Bills a read took away or changed, each stopping one press with its name as last drawn. */
-  #splitGone = new Map<string, string>();
-  #splitChanged = new Map<string, string>();
-  /** The stop on screen: no press says it again, so a read that moves its bill re-words it. */
-  #splitSaid?: { billId: string; name: string; text: string };
-  /** Outlives the panel, so a bill gone from a refused selection is still named when it reopens. */
-  #splitNames = new Map<string, string>();
-  #splitRows?: { inputs: SplitInputs; sources: SplitSource[] };
   @state() private moveDishesPicks: Picks = new Set();
   @state() private moveDishesTo: DishDestination | undefined = undefined;
-  /** The rows Move dishes last drew, which a re-read's picks are tidied from. */
-  #moveDishesDrawn?: DishSources & { rows: readonly PickRow[] };
-  #freePickRows = freePickRows();
   #dishGroups?: { sources: DishSources; groups: PickGroups };
-  /** {@link moveDishesTo} while it is offered, as unsaved work last counted it. */
-  #moveDishesCounted: DishDestination | undefined;
+  readonly #pickerOptions = TillTableOrderScreen.pickerOptions(this);
+  readonly #splitPanel = new TableOrderSplitPanel(this.#pickerOptions);
+  readonly #moveDishes = new TableOrderMoveDishes(this.#pickerOptions);
+
+  private static pickerOptions(
+    screen: TillTableOrderScreen,
+  ): TableOrderSplitOptions & TableOrderMoveOptions {
+    return {
+      host: screen,
+      get splitTableId() {
+        return screen.splitTableId;
+      },
+      set splitTableId(value) {
+        screen.splitTableId = value;
+      },
+      get splitPicks() {
+        return screen.splitPicks;
+      },
+      set splitPicks(value) {
+        screen.splitPicks = value;
+      },
+      get splitStaying() {
+        return screen.splitStaying;
+      },
+      set splitStaying(value) {
+        screen.splitStaying = value;
+      },
+      get splitLeaving() {
+        return screen.splitLeaving;
+      },
+      set splitLeaving(value) {
+        screen.splitLeaving = value;
+      },
+      get splitAttempted() {
+        return screen.splitAttempted;
+      },
+      set splitAttempted(value) {
+        screen.splitAttempted = value;
+      },
+      get splitCountRefusal() {
+        return screen.splitCountRefusal;
+      },
+      set splitCountRefusal(value) {
+        screen.splitCountRefusal = value;
+      },
+      get splitMessage() {
+        return screen.splitMessage;
+      },
+      set splitMessage(value) {
+        screen.splitMessage = value;
+      },
+      get splitTakeOverMessage() {
+        return screen.splitTakeOverMessage;
+      },
+      set splitTakeOverMessage(value) {
+        screen.splitTakeOverMessage = value;
+      },
+      get splitAsking() {
+        return screen.splitAsking;
+      },
+      set splitAsking(value) {
+        screen.splitAsking = value;
+      },
+      get actionStep() {
+        return screen.actionStep;
+      },
+      set actionStep(value) {
+        screen.actionStep = value;
+      },
+      get actionVerb() {
+        return screen.actionVerb;
+      },
+      set actionVerb(value) {
+        screen.actionVerb = value;
+      },
+      get relocationRefusal() {
+        return screen.relocationRefusal;
+      },
+      get takeOverPending() {
+        return screen.takeOverPending;
+      },
+      set takeOverPending(value) {
+        screen.takeOverPending = value;
+      },
+      get takeOverSent() {
+        return screen.takeOverSent;
+      },
+      get moveDishesPicks() {
+        return screen.moveDishesPicks;
+      },
+      set moveDishesPicks(value) {
+        screen.moveDishesPicks = value;
+      },
+      get moveDishesTo() {
+        return screen.moveDishesTo;
+      },
+      set moveDishesTo(value) {
+        screen.moveDishesTo = value;
+      },
+      actionsChanged: () => screen.#actionScope?.changed(),
+      actionControlCurrent: (event) => screen.#actionControlCurrent(event),
+      savedGuestCount: () => screen.#savedGuestCount(),
+      moveActionBaseline: () => screen.#moveActionBaseline(),
+      actionsHoldWork: () => screen.#actionsHoldWork(),
+      closeActions: () => screen.#closeActions(),
+      dispatch: (type, detail) => screen.#dispatch(type, detail),
+      setReopenedSplitBaseline: () => {
+        screen.#actionBaseline = {
+          ...screen.#actionPayload(),
+          whole: new Set(),
+          billPicks: new Map(),
+          staying: screen.#savedGuestCount(),
+          leaving: "",
+        };
+      },
+      focusStep: () => {
+        screen.#stepFocus = "step";
+      },
+      stepFocusPending: () => screen.#stepFocus !== undefined,
+      clearRelocation: () => {
+        screen.#relocationPrompt = null;
+        screen.relocationRefusal = "";
+      },
+      allergy: () => screen.#allergy()?.snapshot ?? null,
+      nameForLine: (line) => screen.#nameForLine(line),
+      waitingMark: (line) => screen.#waitingMark(line),
+      pickContents: (line, dishes, lines) => screen.#pickContents(line, dishes, lines),
+      money: (amount) => screen.#money(amount),
+      leavingActions: (choose) => screen.#leavingActions(choose),
+      prepareRelocation: (verb, table, proceed) => screen.#prepareRelocation(verb, table, proceed),
+      retireActions: () => screen.#retireActions(),
+      sendTableAction: (verb, table, prompt) => screen.#sendTableAction(verb, table, prompt),
+      shownBillLabel: () => screen.#shownBillLabel(),
+      dishSources: () => screen.#dishSources(),
+      dishGroupsFor: (sources) => screen.#dishGroupsFor(sources),
+      tableTargets: () => screen.#tableTargets(),
+      otherOpenBills: () => screen.#otherOpenBills(),
+      watchActions: () => screen.#watchActions(),
+    };
+  }
 
   readonly #actionId = {};
   #actionScope?: DraftScope<ActionDraft>;
@@ -1001,7 +1079,7 @@ export class TillTableOrderScreen extends LitElement {
     return {
       tableId: this.splitTableId,
       picks: new Set(this.moveDishesPicks),
-      moveTo: this.#moveDishesChosen(),
+      moveTo: this.#moveDishes.chosen(),
       whole: new Set(this.splitPicks.whole),
       billPicks: new Map(this.splitPicks.picks),
       staying: this.splitStaying,
@@ -1675,8 +1753,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#move.closeIfStale();
     if (this.takeOverSent !== null && this.takeOversAnswered !== this.takeOverSent) {
       this.#takeOverAnswered = this.takeOverPending ?? undefined;
-      if (this.#takeOverAnswered?.billId !== undefined)
-        this.splitTakeOverMessage = this.splitTakeOverRefusal;
+      if (this.#takeOverAnswered?.billId !== undefined) this.#splitPanel.takeOverReplied();
       this.takeOverSent = null;
       this.takeOverPending = null;
     }
@@ -1705,7 +1782,7 @@ export class TillTableOrderScreen extends LitElement {
       )
         this.#payStore = new TabPayStore(total, this.lines.length);
     }
-    this.#tidyMovePicks();
+    this.#moveDishes.tidyPicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
     const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
     if (switched) {
@@ -1734,7 +1811,7 @@ export class TillTableOrderScreen extends LitElement {
     // old party would otherwise save to the new one. A screen drawn afresh counts its first party as
     // a switch, which keeps a refusal the app still holds from reopening its window.
     const partySwitched = changed.has("party") && changed.get("party")?.id !== this.party?.id;
-    this.#followSplitPanel(changed.has("splitRefusal"), partySwitched);
+    this.#splitPanel.follow(changed.has("splitRefusal"), partySwitched);
     if (
       (changed as PropertyValues).get("actionStep") === "split-table-pick" &&
       this.actionStep !== "split-table-pick"
@@ -1743,9 +1820,9 @@ export class TillTableOrderScreen extends LitElement {
     this.#watchServe();
     this.#watchActions();
     this.#followStoredGuests();
-    this.#countMoveDestination();
+    this.#moveDishes.countDestination();
     if (changed.has("busy") && this.busy) this.#actionScope?.changed();
-    if (changed.has("busy")) this.#followBusyFocus();
+    if (changed.has("busy")) this.#splitPanel.followBusyFocus();
     this.#updateSetMenuDisplay();
     if (
       this.payUnsentFor !== null &&
@@ -1805,8 +1882,8 @@ export class TillTableOrderScreen extends LitElement {
       this.#clearTopDue = false;
       void this.#clearOrderTopOnceDrawn();
     }
-    this.#observeSplit();
-    this.#tellSplitDeclined();
+    this.#splitPanel.observe();
+    this.#splitPanel.tellDeclined();
     void this.#dropRemovedWeigher();
   }
 
@@ -2766,14 +2843,7 @@ export class TillTableOrderScreen extends LitElement {
     if (taken === undefined) return;
     await this.updateComplete;
     if (taken.billId !== undefined) {
-      await this.renderRoot
-        .querySelector<TillSplitPicker>("till-split-picker")
-        ?.focusBill(taken.billId);
-      // The refused line is at the foot, which the bill's row can leave below the window.
-      if (this.splitTakeOverMessage !== null)
-        this.renderRoot
-          .querySelector("[data-split-pick] wt-form-actions")
-          ?.scrollIntoView({ block: "nearest" });
+      await this.#splitPanel.focusTakeOverReply(taken.billId);
       return;
     }
     const still = this.otherDrafts.some((other) => other.id === taken.id);
@@ -2794,7 +2864,7 @@ export class TillTableOrderScreen extends LitElement {
         ? {}
         : {
             billId: other.billId,
-            ...(this.#splitPrompt === undefined ? {} : { prompt: this.#splitPrompt }),
+            ...(this.#splitPanel.prompt === undefined ? {} : { prompt: this.#splitPanel.prompt }),
           }),
     };
     this.#dispatch("take-over-draft", detail);
@@ -4139,7 +4209,7 @@ export class TillTableOrderScreen extends LitElement {
     this.actionStep = "closed";
     this.actionVerb = null;
     this.splitTableId = null;
-    this.#resetSplitPick();
+    this.#splitPanel.reset();
     this.moveDishesPicks = new Set();
     this.moveDishesTo = undefined;
   }
@@ -4210,9 +4280,7 @@ export class TillTableOrderScreen extends LitElement {
   #pickTable(table: TableState): void {
     if (this.actionStep === "move-dishes-table") {
       this.#prepareRelocation("move-dishes", table, (prompt) => {
-        this.moveDishesTo = { toTableId: table.id, prompt };
-        this.#backToDishes();
-        this.#actionScope?.changed();
+        this.#moveDishes.chooseTable(table, prompt);
       });
       return;
     }
@@ -4340,78 +4408,6 @@ export class TillTableOrderScreen extends LitElement {
     ></till-party-guests-dialog>`;
   }
 
-  #splitTableStep(): TemplateResult {
-    const party = this.party!;
-    return splitTableStep(
-      party.tableIds,
-      this.tables,
-      partyHeadingName(party, this.tables),
-      this.busy,
-      (id, event) => {
-        if (!this.#actionControlCurrent(event)) return;
-        this.splitTableId = id;
-        this.#openSplitPick(id);
-        this.#actionScope?.changed();
-      },
-    );
-  }
-
-  #openSplitPick(tableId: string): void {
-    this.#resetSplitPick();
-    this.splitStaying = this.#savedGuestCount();
-    this.#splitPrompt = {};
-    this.actionStep = "split-table-pick";
-    this.#moveActionBaseline();
-    this.#dispatch("split-table-open", { tableId, prompt: this.#splitPrompt });
-  }
-
-  #resetSplitPick(): void {
-    this.splitPicks = NO_SPLIT_PICKS;
-    this.splitStaying = "";
-    this.splitLeaving = "";
-    this.splitAttempted = false;
-    this.splitCountRefusal = null;
-    this.splitMessage = null;
-    this.splitTakeOverMessage = null;
-    this.splitAsking = false;
-    this.#splitPrompt = undefined;
-    this.#splitAnswered = undefined;
-    this.#splitRows = undefined;
-    this.#splitDrawn = undefined;
-    this.#splitObserved = "";
-    this.#splitGone.clear();
-    this.#splitChanged.clear();
-    this.#splitSaid = undefined;
-  }
-
-  /** A party on one table is never offered Split a table, so it has no panel to stay on. */
-  #splitPanelHolds(tableId: string | null): boolean {
-    const held = this.party?.tableIds ?? [];
-    return tableId !== null && held.length > 1 && held.includes(tableId);
-  }
-
-  #followSplitPanel(refusalChanged: boolean, partySwitched: boolean): void {
-    const onList = this.actionStep === "split-table";
-    const onTable = this.actionStep === "split-table-pick";
-    if (
-      ((onList || onTable) && partySwitched) ||
-      (onList && (this.party?.tableIds.length ?? 0) < 2) ||
-      (onTable && !this.#splitPanelHolds(this.splitTableId))
-    )
-      this.#closeActions();
-    if (refusalChanged) this.#splitRefusalDue = this.splitRefusal;
-    if (partySwitched) this.#splitRefusalDue = null;
-    if (this.isConnected) {
-      const refusal = this.#splitRefusalDue;
-      this.#splitRefusalDue = null;
-      if (refusal !== null && this.#splitPanelHolds(refusal.tableId)) {
-        if (this.#actionsHoldWork()) this.#splitDeclined = refusal;
-        else this.#reopenSplitPick(refusal);
-      }
-    }
-    this.#tidySplit();
-  }
-
   /** Read directly from the baseline, since a screen just put back has no scope to ask yet. A
    * question is checked anywhere in the till: replacing this step's scope would close one covering
    * it. */
@@ -4423,425 +4419,11 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #tellSplitDeclined(): void {
-    const refusal = this.#splitDeclined;
-    if (refusal === undefined) return;
-    this.#splitDeclined = undefined;
-    this.#dispatch("split-refusal-declined", { refusal } satisfies SplitRefusalDeclinedDetail);
-  }
-
-  /** Unsaved work is measured from a panel opened afresh, so what comes back is protected. */
-  #reopenSplitPick(refusal: SplitRefusal): void {
-    this.#closeActions();
-    this.actionStep = "split-table-pick";
-    this.splitTableId = refusal.tableId;
-    this.splitPicks = {
-      whole: new Set(refusal.selection.wholeBillIds),
-      picks: new Map(
-        refusal.selection.loose.map(({ billId, lineIds }) => [billId, new Set(lineIds)]),
-      ),
-    };
-    this.splitStaying = refusal.staying;
-    this.splitLeaving = refusal.leaving;
-    this.#splitPrompt = refusal.prompt;
-    if (refusal.field === undefined) this.splitMessage = refusal.message;
-    else this.splitCountRefusal = { field: refusal.field, message: refusal.message };
-    this.#actionBaseline = {
-      ...this.#actionPayload(),
-      whole: new Set(),
-      billPicks: new Map(),
-      staying: this.#savedGuestCount(),
-      leaving: "",
-    };
-    this.#splitObserved = null;
-    this.#stepFocus = "step";
-  }
-
-  /** A panel with no rows drawn yet may be holding a refused selection, so it is compared with the
-   * rows it is about to draw. */
-  #tidySplit(): void {
-    if (this.actionStep !== "split-table-pick") return;
-    const sources = this.#splitSources();
-    if (sources === undefined || sources === this.#splitDrawn) return;
-    const picks = this.splitPicks;
-    const before = new Map(
-      (this.#splitDrawn ?? sources).map((source) => [
-        source.bill.workingOrderId,
-        rowsOf(source, picks),
-      ]),
-    );
-    const { split, gone, changed } = tidySplit(before, sources, picks);
-    const lastDrawn = (id: string) =>
-      this.#splitNames.get(id) ?? billNumberLabel({ billNumber: null });
-    for (const id of gone) {
-      this.#splitGone.set(id, lastDrawn(id));
-      this.#splitChanged.delete(id);
-    }
-    for (const id of changed) this.#splitChanged.set(id, lastDrawn(id));
-    // A bill listed again has not left, yet it came back unticked, so it still stops one press. A
-    // bill comes back under a new number, so a sentence names what its row says now.
-    const listed = new Map(sources.map((source) => [source.bill.workingOrderId, source.bill]));
-    for (const [id, bill] of listed)
-      if (this.#splitGone.delete(id) || this.#splitChanged.has(id))
-        this.#splitChanged.set(id, billLabel(bill));
-    for (const [id, name] of this.#splitChanged)
-      if (!listed.has(id)) {
-        this.#splitChanged.delete(id);
-        this.#splitGone.set(id, name);
-      }
-    this.#followSplitSaid(listed);
-    const [held] = heldSelected(sources, split);
-    if (held !== undefined) this.splitMessage = null;
-    const active = (this.renderRoot as ShadowRoot).activeElement;
-    const onQuestion = active?.matches("[data-split-move-guests], [data-split-anyway]") === true;
-    const questionGoes = this.splitAsking && (held !== undefined || !nothingStays(sources, split));
-    if (questionGoes) this.#leaveSplitQuestion();
-    if (held !== undefined) {
-      if ((onQuestion || active?.matches("[data-split-confirm]")) && this.#stepFocus === undefined)
-        void this.#focusTakeOver(held.bill.workingOrderId);
-    } else if (questionGoes && onQuestion) void this.#focusOnceDrawn("[data-split-confirm]");
-    if (samePicks(split.whole, picks.whole) && sameBillPicks(split.picks, picks.picks)) return;
-    this.splitPicks = split;
-    this.#actionScope?.changed();
-  }
-
-  #splitHeld(sources = this.#splitSources()): SplitSource[] {
-    return sources === undefined ? [] : heldSelected(sources, this.splitPicks);
-  }
-
-  #splitTakenSentence(held: readonly SplitSource[]): string {
-    const names = held.map((source) => source.held!.ownerName);
-    if (names.includes(null)) return t("table.split_taken_unnamed");
-    return fill(t("table.split_taken"), {
-      who: conjunctionList([...new Set(names as string[])], currentLocale()),
-    });
-  }
-
-  /** Takes the next waiting stop, a gone bill before a changed one. */
-  #takeSplitStop(): string | null {
-    const [gone] = this.#splitGone;
-    if (gone !== undefined) {
-      this.#splitGone.delete(gone[0]);
-      return this.#saySplitStop(gone[0], gone[1], false);
-    }
-    const [changed] = this.#splitChanged;
-    if (changed === undefined) return null;
-    this.#splitChanged.delete(changed[0]);
-    if (this.#splitPrompt !== undefined)
-      this.#dispatch("split-table-stopped", { prompt: this.#splitPrompt, billId: changed[0] });
-    return this.#saySplitStop(changed[0], changed[1], true);
-  }
-
-  #saySplitStop(billId: string, name: string, listed: boolean): string {
-    const text = fill(t(listed ? "table.split_changed" : "table.split_bill_gone"), { bill: name });
-    this.#splitSaid = { billId, name, text };
-    return text;
-  }
-
-  #followSplitSaid(listed: ReadonlyMap<string, PartyBill>): void {
-    const said = this.#splitSaid;
-    if (said === undefined || this.splitMessage !== said.text) return;
-    const bill = listed.get(said.billId);
-    this.splitMessage = this.#saySplitStop(
-      said.billId,
-      bill === undefined ? said.name : billLabel(bill),
-      bill !== undefined,
-    );
-    // It says now what that stop would say, so no later press says it again.
-    if (bill === undefined) this.#splitGone.delete(said.billId);
-  }
-
-  /** Dispatched only in the page, so a change made while taken out is told once it is put back. */
-  #observeSplit(): void {
-    if (this.actionStep !== "split-table-pick" || !this.isConnected) return;
-    const billIds = [...this.splitPicks.whole, ...this.splitPicks.picks.keys()].sort();
-    const observed = billIds.join(" ");
-    if (observed === this.#splitObserved) return;
-    this.#splitObserved = observed;
-    if (this.#splitPrompt !== undefined)
-      this.#dispatch("split-table-observe", { prompt: this.#splitPrompt, billIds });
-  }
-
-  #leaveSplitQuestion(): void {
-    this.splitAsking = false;
-    this.relocationRefusal = "";
-    this.#relocationPrompt = null;
-    this.actionVerb = null;
-  }
-
-  async #focusOnceDrawn(selector: string): Promise<void> {
-    await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>(selector)?.focus();
-  }
-
-  /** Split can no longer take focus once a bill is held, so it goes to what the sentence asks for. */
-  async #focusTakeOver(billId: string): Promise<void> {
-    await this.updateComplete;
-    await this.renderRoot
-      .querySelector<TillSplitPicker>("till-split-picker")
-      ?.focusTakeOver(billId);
-  }
-
-  /** A disabled control drops focus to the page, where no key reaches the panel, and it stays there. */
-  #followBusyFocus(): void {
-    if (this.busy) {
-      const active = (this.renderRoot as ShadowRoot).activeElement;
-      this.#busyFocus = active?.matches("[data-split-pick] wt-count-row")
-        ? deepestFocus(active)
-        : undefined;
-      return;
-    }
-    const control = this.#busyFocus;
-    this.#busyFocus = undefined;
-    if (control !== undefined) void this.#refocusCount(control);
-  }
-
-  async #refocusCount(control: HTMLElement): Promise<void> {
-    await this.updateComplete;
-    for (const host of hostsBetween(control, this.renderRoot)) await host.updateComplete;
-    if (document.activeElement === document.body) control.focus();
-  }
-
-  #anyBillPaid(): boolean {
-    return this.bills.some((bill) => bill.status === "settled");
-  }
-
   /** The word the order screen gives a held dish, and the course it waits for when it has one. */
   #waitingMark(line: TabLine): string {
     if (line.waitsInHeldGroup !== true) return "";
     const held = t("table.group_held");
     return line.course === undefined ? held : `${held} · ${line.course.name}`;
-  }
-
-  /** The panel's rows, or undefined until a read has answered and the person is known: with no person,
-   * every draft would read as someone else's and hold its bill. */
-  #splitSources(): SplitSource[] | undefined {
-    if (this.splitRead !== null && this.splitRead !== "failed")
-      this.#splitAnswered = this.splitRead;
-    const read = this.#splitAnswered;
-    if (read === undefined || this.personId === "") return undefined;
-    const inputs: SplitInputs = {
-      read,
-      bills: this.bills,
-      drafts: this.partyDrafts,
-      personId: this.personId,
-      allergy: this.#allergy()?.snapshot ?? null,
-    };
-    if (this.#splitRows !== undefined && sameSplitInputs(this.#splitRows.inputs, inputs))
-      return this.#splitRows.sources;
-    const sources = splitSourcesFrom(read, this.bills, this.partyDrafts, this.personId, (lines) =>
-      fallbackPortionKeys({ lines, allergy: inputs.allergy, discounts: NO_DISCOUNTS }),
-    );
-    this.#splitRows = { inputs, sources };
-    return sources;
-  }
-
-  #splitCountError(text: string): string {
-    return this.splitAttempted && parseGuestCount(text) === undefined
-      ? t("seat.guest_count_invalid")
-      : "";
-  }
-
-  #splitGuestsField(side: SplitSide, table: string, text: string, set: (value: string) => void) {
-    const refused = this.splitCountRefusal?.field === side ? this.splitCountRefusal.message : "";
-    return splitGuestsField(
-      side,
-      table,
-      text,
-      this.busy,
-      this.#splitCountError(text) || refused,
-      (event, value) => {
-        event.stopPropagation();
-        if (!this.#actionControlCurrent(event)) return;
-        set(value);
-        if (refused !== "") this.splitCountRefusal = null;
-        this.#actionScope?.changed();
-      },
-    );
-  }
-
-  #splitSummaryLines(sources: readonly SplitSource[], leaving: string, kept: string) {
-    return splitSummaryLines(
-      sources,
-      leaving,
-      kept,
-      this.splitPicks,
-      () => this.#anyBillPaid(),
-      (amount) => this.#money(amount),
-    );
-  }
-
-  #splitPickStep(): TemplateResult {
-    const party = this.party!;
-    const row = this.tables.find((candidate) => candidate.id === this.splitTableId);
-    const leaving = row === undefined ? "" : shownTableName(row);
-    const kept = tablesLabel(
-      party.tableIds.filter((id) => id !== this.splitTableId),
-      this.tables,
-    );
-    const sources = this.#splitSources();
-    this.#splitDrawn = sources;
-    const placed = this.bills.flatMap(({ setMenus }) => setMenus?.dishes ?? []);
-    const lines = this.#splitAnswered?.bills.flatMap((bill) => bill.lines) ?? [];
-    if (sources !== undefined)
-      this.#splitNames = new Map(
-        sources.map((source) => [source.bill.workingOrderId, billLabel(source.bill)]),
-      );
-    const held = this.#splitHeld(sources);
-    const message =
-      held.length > 0
-        ? this.#splitTakenSentence(held)
-        : this.splitRowsUnread !== null && this.splitMessage === this.splitRowsUnread.message
-          ? splitRowsUnreadSentence()
-          : this.splitMessage;
-    // A take-over's answer reaches the drafts before its record is replaced; Split waits for both.
-    const holding = held.length > 0 || this.takeOverSent !== null;
-    const countsBad =
-      parseGuestCount(this.splitStaying) === undefined ||
-      parseGuestCount(this.splitLeaving) === undefined;
-    const readFailed = sources === undefined && this.splitRead === "failed";
-    const heading = {
-      title: t("table.action_split_table"),
-      subtitle: row === undefined ? "" : detailsHeading(row, null),
-      label: fill(t("table.split_pick_heading"), {
-        table: leaving,
-        party: partyHeadingName(party, this.tables),
-      }),
-    };
-    return splitPickStep({
-      heading,
-      leaving,
-      kept,
-      sources,
-      picks: this.splitPicks,
-      holding,
-      countsBad,
-      readFailed,
-      message,
-      takeOverMessage: this.splitTakeOverMessage,
-      relocationRefusal: this.relocationRefusal,
-      attempted: this.splitAttempted,
-      asking: this.splitAsking,
-      hasTable: row !== undefined,
-      busy: this.busy,
-      nameOf: (line) => this.#nameForLine(line),
-      markOf: (line) => this.#waitingMark(line),
-      contentsOf: (line) => this.#pickContents(line, placed, lines),
-      money: (amount) => this.#money(amount),
-      summary: (sources) => this.#splitSummaryLines(sources, leaving, kept),
-      stayingField: () =>
-        this.#splitGuestsField("staying", kept, this.splitStaying, (value) => {
-          this.splitStaying = value;
-        }),
-      leavingField: () =>
-        this.#splitGuestsField("leaving", leaving, this.splitLeaving, (value) => {
-          this.splitLeaving = value;
-        }),
-      question: (sources) => this.#splitQuestion(sources, leaving, kept),
-      onPicks: (event: CustomEvent<{ split: SplitPicks }>) => {
-        event.stopPropagation();
-        if (!this.#actionControlCurrent(event)) return;
-        this.splitPicks = event.detail.split;
-        if (this.splitAsking) this.#leaveSplitQuestion();
-        this.#actionScope?.changed();
-      },
-      onBillsGone: (event: Event) => {
-        event.stopPropagation();
-        this.renderRoot
-          .querySelector<HTMLElement>("[data-split-pick] [data-action-heading]")
-          ?.focus();
-      },
-      onTakeOver: (event: CustomEvent<SplitTakeOverDetail>) => {
-        event.stopPropagation();
-        if (!this.#actionControlCurrent(event)) return;
-        const { billId, draftId, revision, ownerName } = event.detail;
-        this.splitTakeOverMessage = null;
-        this.takeOverPending = { id: draftId, revision, ownerName, billId };
-      },
-      onCountKey: (event: KeyboardEvent) => {
-        if (!this.#actionControlCurrent(event)) return;
-        submitCountOnEnter(
-          event,
-          this.renderRoot.querySelector<HTMLElement>("[data-split-confirm]"),
-        );
-      },
-      onRefund: (event: CustomEvent<{ billId?: string; bill?: string }>) =>
-        this.#refundFromSplit(event),
-      onConfirmAnyway: (event) => void this.#confirmSplitPick(event, true),
-      onConfirm: (event) => void this.#confirmSplitPick(event),
-      onMoveGuests: (event) => this.#splitMoveGuests(event),
-    });
-  }
-
-  #splitQuestion(sources: readonly SplitSource[], leaving: string, kept: string): TemplateResult {
-    return splitQuestion(sources, leaving, kept, this.splitPicks, () => this.#anyBillPaid());
-  }
-
-  /** Refund for another bill leaves the panel, so it asks first, as any bill switch does. */
-  #refundFromSplit(event: CustomEvent<{ billId?: string; bill?: string }>): void {
-    const { billId, bill } = event.detail;
-    if (billId === undefined || billId === this.orderId) return;
-    event.stopPropagation();
-    if (!this.#actionControlCurrent(event)) return;
-    const sources = this.#splitSources();
-    if (sources?.some((source) => source.bill.workingOrderId === billId) === false) {
-      const name = bill ?? billNumberLabel({ billNumber: null });
-      this.#splitGone.delete(billId);
-      this.splitMessage = this.#saySplitStop(billId, name, false);
-      return;
-    }
-    this.#leavingActions(() => this.#dispatch("refund-excess", event.detail));
-  }
-
-  /** The party keeps its count and leaves all its tables, so the steppers play no part. */
-  #splitMoveGuests(event: Event): void {
-    if (!this.#actionControlCurrent(event)) return;
-    const table = this.tables.find((row) => row.id === this.splitTableId);
-    if (table === undefined) return;
-    this.#prepareRelocation("move", table, (prompt) => {
-      this.#retireActions();
-      this.#sendTableAction("move", table, prompt);
-    });
-  }
-
-  async #confirmSplitPick(event: Event, anyway = false): Promise<void> {
-    if (!this.#actionControlCurrent(event)) return;
-    const sources = this.#splitSources();
-    const tableId = this.splitTableId;
-    if (sources === undefined || tableId === null || this.#splitHeld(sources).length > 0) return;
-    this.splitAttempted = true;
-    this.splitCountRefusal = null;
-    this.splitMessage = null;
-    this.splitTakeOverMessage = null;
-    const staying = parseGuestCount(this.splitStaying);
-    const leaving = parseGuestCount(this.splitLeaving);
-    if (staying === undefined || leaving === undefined) {
-      await this.updateComplete;
-      const section = this.renderRoot.querySelector("[data-split-pick]");
-      if (section !== null) await focusFirstInvalid(section);
-      return;
-    }
-    const stop = this.#takeSplitStop();
-    if (stop !== null) {
-      this.splitMessage = stop;
-      return;
-    }
-    if (!anyway && nothingStays(sources, this.splitPicks)) {
-      this.splitAsking = true;
-      await this.#focusOnceDrawn("[data-split-move-guests]");
-      return;
-    }
-    const prompt = this.#splitPrompt;
-    const selection = toSelection(sources, this.splitPicks);
-    this.#retireActions();
-    this.#dispatch("split-table", {
-      tableId,
-      selection,
-      guestCounts: { staying: staying.guestCount, leaving: leaving.guestCount },
-      ...(prompt === undefined ? {} : { prompt }),
-      partyRevision: this.#splitAnswered!.partyRevision,
-    } satisfies SplitTableDetail);
-    this.#closeActions();
   }
 
   #pickBill(bill: PartyBill): void {
@@ -4854,12 +4436,12 @@ export class TillTableOrderScreen extends LitElement {
   readonly #beforeTableActionClose = async (reason: LeaveReason): Promise<boolean> => {
     if (this.busy) return false;
     if (this.actionStep === "move-dishes-table") {
-      this.#backToDishes();
+      this.#moveDishes.backToDishes();
       return false;
     }
     if (this.splitAsking) {
-      this.#leaveSplitQuestion();
-      void this.#focusOnceDrawn("[data-split-confirm]");
+      this.#splitPanel.leaveQuestion();
+      void this.#splitPanel.focusOnceDrawn("[data-split-confirm]");
       return false;
     }
     const opening = this.#actionOpening;
@@ -4883,7 +4465,7 @@ export class TillTableOrderScreen extends LitElement {
     this.relocationRefusal = "";
     if (step !== "split-table-pick") return true;
     this.splitTableId = null;
-    this.#resetSplitPick();
+    this.#splitPanel.reset();
     this.actionStep = "split-table";
     this.#moveActionBaseline();
     this.#actionScope?.changed();
@@ -4919,13 +4501,13 @@ export class TillTableOrderScreen extends LitElement {
       case "pick":
         return this.#targetPicker();
       case "move-dishes":
-        return this.#moveDishesStep();
+        return this.#moveDishes.step();
       case "move-dishes-table":
         return this.#tablePicker();
       case "split-table":
-        return this.#splitTableStep();
+        return this.#splitPanel.tableStep();
       case "split-table-pick":
-        return this.#splitPickStep();
+        return this.#splitPanel.pickStep();
     }
   }
 
@@ -5258,7 +4840,7 @@ export class TillTableOrderScreen extends LitElement {
               : "table.action_join",
       ),
       subtitle: moveDishes
-        ? this.#moveDishesSubtitle()
+        ? this.#moveDishes.subtitle()
         : moveBill
           ? (this.#shownBillLabel() ?? "")
           : this.party === null
@@ -5273,15 +4855,6 @@ export class TillTableOrderScreen extends LitElement {
       onCounter: () => this.#moveBillToCounter(),
       onPick: (picked) => this.#pickTable(picked),
     });
-  }
-
-  #moveDishesSubtitle(): string {
-    const bill = this.#shownBillLabel();
-    return bill === undefined
-      ? ""
-      : fill(t("table.move_dishes_heading"), {
-          bill: currentLocale() === "es-ES" ? billLabelInText(bill) : bill,
-        });
   }
 
   #tablePickerHeading(): string {
@@ -5317,43 +4890,6 @@ export class TillTableOrderScreen extends LitElement {
     return groups;
   }
 
-  #moveDishesRows(
-    picks: Picks = this.moveDishesPicks,
-    sources: DishSources = this.#dishSources(),
-  ): PickRow[] {
-    return pickRows(this.#dishGroupsFor(sources), picks);
-  }
-
-  #tidyMovePicks(): void {
-    const drawn = this.#moveDishesDrawn;
-    if (this.actionStep !== "move-dishes" || drawn === undefined || this.moveDishesPicks.size === 0)
-      return;
-    const sources = this.#dishSources();
-    if (sameSources(drawn, sources)) return;
-    const next = tidyPicks(drawn.rows, this.#dishGroupsFor(sources), this.moveDishesPicks);
-    if (samePicks(next, this.moveDishesPicks)) return;
-    this.moveDishesPicks = next;
-    this.#actionScope?.changed();
-  }
-
-  /** The chosen destination while it is still offered: a re-read can take a bill out of the party's
-   * bills or present it after it was chosen. */
-  #moveDishesChosen(): DishDestination | undefined {
-    const to = this.moveDishesTo;
-    if (to === null || to === undefined) return to;
-    if (typeof to === "object")
-      return this.#tableTargets().some((table) => table.id === to.toTableId) ? to : undefined;
-    return this.#otherOpenBills().some((bill) => bill.workingOrderId === to) ? to : undefined;
-  }
-
-  /** A re-read that stops or starts offering the chosen destination changes what is unsaved. */
-  #countMoveDestination(): void {
-    const chosen = this.#moveDishesChosen();
-    if (chosen === this.#moveDishesCounted) return;
-    this.#moveDishesCounted = chosen;
-    this.#actionScope?.changed();
-  }
-
   #pickContents(line: TabLine, dishes: readonly PlacedDish[], lines: readonly TabLine[]): string {
     const names = dishes
       .filter(({ setMenuLineId }) => setMenuLineId === line.id)
@@ -5364,111 +4900,6 @@ export class TillTableOrderScreen extends LitElement {
     return names.length > 0
       ? fill(t("table.move_dishes_includes"), { dishes: conjunctionList(names, currentLocale()) })
       : "";
-  }
-
-  #moveDishesStep(): TemplateResult {
-    const sources = this.#dishSources();
-    const rows = this.#moveDishesRows(this.moveDishesPicks, sources);
-    this.#moveDishesDrawn = { ...sources, rows };
-    const lineIds = pickedLineIds(rows, this.moveDishesPicks);
-    const chosen = this.#moveDishesChosen();
-    const canMove = lineIds.length > 0 && chosen !== undefined;
-    const bills = this.#otherOpenBills();
-    const inText = (bill: string) => (currentLocale() === "es-ES" ? billLabelInText(bill) : bill);
-    const toBill = bills.find((bill) => bill.workingOrderId === chosen);
-    const table =
-      chosen !== null && typeof chosen === "object"
-        ? this.tables.find((table) => table.id === chosen.toTableId)
-        : undefined;
-    const to =
-      table !== undefined
-        ? fill(t("table.move_dishes_table_destination"), { table: shownTableName(table) })
-        : toBill === undefined
-          ? t("table.move_dishes_new_destination")
-          : fill(t("table.move_dishes_destination"), { bill: inText(billNumberLabel(toBill)) });
-    const picksMenu = sources.setMenus?.setMenus.some(({ lineId }) =>
-      this.moveDishesPicks.has(lineId),
-    );
-    const count = picksMenu
-      ? countText(lineIds.length, "order_counts.items", "order_counts.items_one")
-      : countText(lineIds.length, "table.move_dishes_count", "table.move_dishes_count_one");
-    const heading = {
-      title: t("table.action_move_dishes"),
-      subtitle: this.#moveDishesSubtitle(),
-      label: t("table.move_dishes_how_many"),
-      showLabel: true,
-    };
-    return moveDishesStep({
-      rows,
-      picks: this.moveDishesPicks,
-      chosen,
-      canMove,
-      bills,
-      count,
-      to,
-      heading,
-      busy: this.busy,
-      nameOf: (line) => this.#nameForLine(line),
-      markOf: (line) => this.#waitingMark(line),
-      contentsOf: (line) => this.#pickContents(line, sources.setMenus?.dishes ?? [], sources.lines),
-      menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, (line) =>
-        this.#nameForLine(line),
-      ),
-      freeOf: this.#freePickRows(this.#dishGroupsFor(sources), sources.lines, sources.discounts),
-      money: (amount) => this.#money(amount),
-      hasTableTargets: () => this.#tableTargets().length > 0,
-      tableName: table === undefined ? undefined : shownTableName(table),
-      onDestination: (to, event) => {
-        if (!this.#actionControlCurrent(event)) return;
-        this.moveDishesTo = to;
-        this.#actionScope?.changed();
-      },
-      onPicks: (event: CustomEvent<{ picks: string[] }>) => {
-        event.stopPropagation();
-        if (!this.#actionControlCurrent(event)) return;
-        this.moveDishesPicks = new Set(event.detail.picks);
-        this.#actionScope?.changed();
-      },
-      onTable: (event: Event) => {
-        if (!this.#actionControlCurrent(event)) return;
-        this.actionStep = "move-dishes-table";
-        this.#stepFocus = "step";
-      },
-      onConfirm: (event) => this.#confirmMoveDishes(event),
-    });
-  }
-
-  #backToDishes(): void {
-    this.#relocationPrompt = null;
-    this.relocationRefusal = "";
-    this.actionStep = "move-dishes";
-    this.#stepFocus = "step";
-  }
-
-  #confirmMoveDishes(event: Event): void {
-    const button = event.currentTarget as HTMLElementTagNameMap["wt-button"];
-    if (!this.#actionControlCurrent(event) || button.disabled) return;
-    const lineIds = pickedLineIds(this.#moveDishesRows(), this.moveDishesPicks);
-    const destination = this.#moveDishesChosen();
-    if (lineIds.length === 0 || destination === undefined) return;
-    const rows = this.#moveDishesRows();
-    const picks = this.moveDishesPicks;
-    const toTable = destination !== null && typeof destination === "object";
-    this.#closeActions();
-    const review = () => {
-      if (!this.isConnected || this.actionStep !== "closed") return;
-      this.actionVerb = "move-dishes";
-      this.actionStep = "move-dishes";
-      this.moveDishesPicks = tidyPicks(rows, this.#dishGroupsFor(this.#dishSources()), picks);
-      this.moveDishesTo = toTable ? undefined : destination;
-      this.moveDishesTo = this.#moveDishesChosen();
-      this.#stepFocus = "step";
-      this.#watchActions();
-    };
-    const detail: MoveDishesDetail = toTable
-      ? { lineIds, toBillId: null, ...destination, review }
-      : { lineIds, toBillId: destination, review };
-    this.#dispatch("move-dishes", detail);
   }
 }
 
