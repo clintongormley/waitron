@@ -19,3 +19,5 @@ Managers can see which shifts they are deciding on in Approvals. Staff can see t
 - Repeat the eight Approvals pictures at 390 and 1440 px with full names and an absence, and capture both staff screens at those widths in both languages and themes, including a withheld row on each. At 390 px check that the date and the hours each occupy one line, and that both manager buttons fit. Lane P reviews the pictures before the owner considers the changes to all three screens. Take two new run-it reviews. The PR names the weekday, time range and `(+1)` rule for DESIGN.md.
 
 One PR, around 160 added product lines and 145 added test and fixture lines in total, plus the small guide and shared-piece entries. Most additions are the staff read and its three screen fixtures. No migration or new endpoint.
+
+On 10 Dec at 03:21 the watcher cleared withholding hours on open swaps when the offered or return shift is assigned to someone else. The same label and Accept action apply. Decided history and manager Approvals keep their existing hours. One rota test covers both sides.

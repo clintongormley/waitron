@@ -279,7 +279,9 @@ When special dates have different business-day starts, use the clock scale besid
 Before you approve a shift swap, open **Team → Approvals** and check the date and hours for each
 shift in the request. A shift that ends the following day shows **(+1)** beside the end time.
 You can see the same times before accepting an offer in **My schedule** on the till or dashboard.
-**Shift time unavailable** means the rota for that shift has yet to be published or has been replaced.
+You may see **Shift time unavailable** while a manager has that week open for editing, when the
+shift is on a rota that has yet to be published or has been replaced, or after the shift is assigned
+to someone else.
 
 ## Hours and breaks {#hours}
 

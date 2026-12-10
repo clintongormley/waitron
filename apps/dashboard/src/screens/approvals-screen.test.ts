@@ -74,14 +74,15 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe("approvals-screen", () => {
-  it("shows the offered shift whole and both actions in view at 390 px", async ({
+  it("shows the offered shift whole and both actions in view on a phone", async ({
     onTestFinished,
   }) => {
     const { innerWidth, innerHeight } = window;
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(390, 844);
     const api = stubApi();
-    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    host.style.paddingInline = "var(--wt-space-4)";
     await flush(el);
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(1);
@@ -94,16 +95,21 @@ describe("approvals-screen", () => {
     expect(row.textContent).not.toContain("Turno a cambio");
     const parts = [...row.querySelectorAll(".shift-part")];
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
-    const reject = row.querySelector("[data-test=reject-swap-sw1]")!.getBoundingClientRect();
-    expect(reject.right).toBeLessThanOrEqual(390);
     const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
-    for (const part of parts) {
-      expect(parseFloat(getComputedStyle(part).fontSize)).toBeLessThan(namesSize);
-      const range = document.createRange();
-      range.selectNodeContents(part);
-      const rects = [...range.getClientRects()];
-      expect(rects).toHaveLength(1);
-      expect(rects[0]!.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+    for (const width of [390, 320]) {
+      await page.viewport(width, 844);
+      const right = row.getBoundingClientRect().right;
+      expect(
+        row.querySelector("[data-test=reject-swap-sw1]")!.getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(right);
+      for (const part of parts) {
+        expect(parseFloat(getComputedStyle(part).fontSize)).toBeLessThan(namesSize);
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        const rects = [...range.getClientRects()];
+        expect(rects).toHaveLength(1);
+        expect(rects[0]!.right).toBeLessThanOrEqual(right);
+      }
     }
   });
 

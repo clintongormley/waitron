@@ -115,7 +115,7 @@ describe("scheduleWindow", () => {
 
 describe("my-schedule-screen", () => {
   it("shows both shifts, and updates a withheld offer when a new rota is published", async () => {
-    const withheld = { ...offeredToMe, fromShift: null };
+    const withheld = { ...offeredToMe, fromShift: null, toShift: null };
     const api = Object.assign(
       stubApi({
         listMySwaps: vi.fn().mockResolvedValueOnce([withheld]).mockResolvedValue([offeredToMe]),
@@ -125,14 +125,18 @@ describe("my-schedule-screen", () => {
     const { el } = await mount(api);
     await flush(el);
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")!;
-    expect(row.textContent).toContain("Horario del turno no disponible");
+    expect(row.textContent?.replace(/\s+/g, " ")).toContain(
+      "Horario del turno no disponible Turno a cambio: Horario del turno no disponible",
+    );
     const accept = row.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!;
     expect(accept.disabled).toBe(false);
     api.liveData.invalidate([{ type: "roster_versions", id: "new-rota" }]);
     await vi.waitFor(() =>
       expect(row.textContent?.replace(/\s+/g, " ")).toContain("lun 7 dic 22:00–02:00 (+1)"),
     );
-    expect(row.textContent?.replace(/\s+/g, " ")).toContain("lun 4 may 09:00–17:00");
+    expect(row.textContent?.replace(/\s+/g, " ")).toContain(
+      "Turno a cambio: lun 4 may 09:00–17:00",
+    );
   });
 
   it("registers as a custom element", () => {
@@ -150,6 +154,9 @@ describe("my-schedule-screen", () => {
     const text = el.shadowRoot!.textContent ?? "";
     expect(text).toContain("bar"); // the shift's role
     expect(text).toContain("Colleague"); // a colleague name resolved from the roster
+    expect(el.shadowRoot!.querySelector("[data-test=swap-sw-mine]")?.textContent).not.toContain(
+      "Turno a cambio",
+    );
     expect(text).toContain("Vacaciones"); // absence kind, es
     expect(text).toContain("Solicitada"); // absence status, es
     expect(el.shadowRoot!.querySelector("[data-test=absence-a1]")?.textContent).toContain(

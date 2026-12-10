@@ -1,6 +1,7 @@
 import { desc, eq, or, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
+import type { rosterVersionStatus } from "./schema/roster-versions.js";
 import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
 import { shiftLocalDate } from "./shift-local-date.js";
 import { selectSwapShifts, type ShiftTiming } from "./shift-swaps.js";
@@ -84,6 +85,16 @@ export async function listShiftsForPerson(
   }));
 }
 
+function canShowSwapHours(
+  status: (typeof rosterVersionStatus.enumValues)[number] | null,
+  decided: boolean,
+  stillAssigned: boolean,
+): boolean {
+  return decided
+    ? status === "published" || status === "superseded"
+    : status === "published" && stillAssigned;
+}
+
 /** A self-swap, which nothing in the database refuses, reports `requested_by_me`. */
 export async function listSwapsForPerson(
   tx: Transaction,
@@ -97,19 +108,22 @@ export async function listSwapsForPerson(
       ),
     )
     .orderBy(desc(shiftSwaps.createdAt));
-  return rows.map(({ swap, fromShift, toShift, fromRosterStatus, toRosterStatus }) => {
+  return rows.map((row) => {
+    const { swap, fromShift, toShift, fromRosterStatus, toRosterStatus } = row;
     const decided = swap.status === "approved" || swap.status === "rejected";
     return {
       ...swap,
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
-      fromShift:
-        fromRosterStatus === "published" || (decided && fromRosterStatus === "superseded")
-          ? fromShift
-          : null,
-      toShift:
-        toRosterStatus === "published" || (decided && toRosterStatus === "superseded")
-          ? toShift
-          : null,
+      fromShift: canShowSwapHours(
+        fromRosterStatus,
+        decided,
+        row.fromShiftPersonId === swap.requestedByPersonId,
+      )
+        ? fromShift
+        : null,
+      toShift: canShowSwapHours(toRosterStatus, decided, row.toShiftPersonId === swap.toPersonId)
+        ? toShift
+        : null,
     };
   });
 }

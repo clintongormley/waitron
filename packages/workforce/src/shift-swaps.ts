@@ -161,6 +161,8 @@ export function selectSwapShifts(tx: Transaction) {
       },
       fromRosterStatus: rosterVersions.status,
       toRosterStatus: returnRoster.status,
+      fromShiftPersonId: shifts.personId,
+      toShiftPersonId: returnShift.personId,
     })
     .from(shiftSwaps)
     .innerJoin(shifts, eq(shifts.id, shiftSwaps.fromShiftId))

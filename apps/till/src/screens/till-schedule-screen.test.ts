@@ -169,10 +169,14 @@ describe("till-schedule-screen", () => {
     const api = stubApi({
       listMySwaps: vi
         .fn()
-        .mockResolvedValue([{ ...swaps[0], id: "sw-x", requestedByPersonId: "ghost" }]),
+        .mockResolvedValue([
+          { ...swaps[0], id: "sw-x", requestedByPersonId: "ghost", toShiftId: null, toShift: null },
+        ]),
     });
     const { el } = await mount(api);
-    expect(root(el).textContent).toContain("ghost");
+    const row = root(el).querySelector(".swap");
+    expect(row?.textContent).toContain("ghost");
+    expect(row?.textContent).not.toContain("Return shift");
   });
 
   it("shows only swaps offered to me that are still requested, each with an Accept control", async () => {
@@ -185,7 +189,7 @@ describe("till-schedule-screen", () => {
     expect(root(el).textContent).toContain("Colega");
     const offer = swapRows[0]!.textContent?.replace(/\s+/g, " ");
     expect(offer).toContain("Mon 7 Dec 22:00–02:00 (+1)");
-    expect(offer).toContain("Mon 4 May 09:00–17:00");
+    expect(offer).toContain("Return shift: Mon 4 May 09:00–17:00");
     const nameStyle = getComputedStyle(swapRows[0]!.firstElementChild!);
     for (const part of swapRows[0]!.querySelectorAll(".shift-part")) {
       const shiftStyle = getComputedStyle(part);
@@ -196,10 +200,12 @@ describe("till-schedule-screen", () => {
 
   it("keeps Accept available when the shift time is withheld and reloads after accepting", async () => {
     const api = stubApi({
-      listMySwaps: vi.fn().mockResolvedValue([{ ...swaps[0], fromShift: null }]),
+      listMySwaps: vi.fn().mockResolvedValue([{ ...swaps[0], fromShift: null, toShift: null }]),
     });
     const { el } = await mount(api);
-    expect(root(el).querySelector(".swap")!.textContent).toContain("Shift time unavailable");
+    expect(root(el).querySelector(".swap")!.textContent?.replace(/\s+/g, " ")).toContain(
+      "Shift time unavailable Return shift: Shift time unavailable",
+    );
     const accept = root(el).querySelector<WtButton>("wt-button.accept")!;
     expect(accept.disabled).toBe(false);
     accept.click();

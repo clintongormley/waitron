@@ -298,8 +298,9 @@ Antes de aprobar un cambio de turno, abre **Aprobaciones** en el panel y comprue
 horario de cada turno de la solicitud. Si un turno termina al día siguiente, verás **(+1)** junto a
 la hora de fin.
 Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario**, en la caja o
-en el panel. **Horario del turno no disponible** indica que el cuadrante de ese turno está pendiente
-de publicación o se ha sustituido.
+en el panel. Puede aparecer **Horario del turno no disponible** mientras un responsable está editando
+esa semana, si el turno pertenece a un cuadrante pendiente de publicación o sustituido, o si se ha
+asignado a otra persona.
 
 ## Horas y descansos {#hours}
 

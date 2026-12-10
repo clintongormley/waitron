@@ -67,8 +67,7 @@ export class ApprovalsScreen extends LitElement {
         flex: 1 1 min-content;
       }
       .shift-part {
-        display: inline-block;
-        max-inline-size: 100%;
+        white-space: nowrap;
       }
       .muted {
         color: var(--wt-color-text-muted);
