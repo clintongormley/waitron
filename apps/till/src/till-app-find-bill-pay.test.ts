@@ -1238,7 +1238,7 @@ it.each([
   },
 );
 
-it("after Pay's reader timeout on S/101 and a card from the table's Pay window the reader did not answer, a declined resend of Pay's card gives Pay every way back while S/101 still reads as unconfirmed", async () => {
+it("after Pay's reader timeout on S/101 and a card from the table's Pay window the reader did not answer, a declined resend of Pay's card gives Pay every way back while S/101 still says the card reader did not answer", async () => {
   const takeBillPayment = vi.fn().mockResolvedValue(windowReaderTimeout);
   const { el, api, posts } = await payTimedOut(
     {

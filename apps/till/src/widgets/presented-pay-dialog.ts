@@ -395,7 +395,7 @@ export class TillPresentedPayDialog extends LitElement {
     return parts.join(" ");
   }
 
-  /** Pay offers only the reader and no newer refusal says why. */
+  /** Pay offers only the reader, and shows no refusal. */
   #saysUnconfirmed(): boolean {
     return this.readerOnly && this.shownRefusal === null;
   }

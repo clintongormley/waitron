@@ -64,7 +64,8 @@ the window). Each picture is in English and Spanish, light and dark, at 390 px; 
 | A payment sent with no answer | Pay's locked view with Confirm payment (`presented-pay-dialog.ts:587-638`) |
 | Paid (C4) | the Paid screen the window's Cash ends on today: `#showTicket(…, settlementForTicket("counter", …))` (`till-app.ts:6103`; `state/paid-settlement.ts:13-25`), with the reader's name as Pay passes it (`till-app.ts:11714-11717`) |
 
-No new shared piece, string or format. One shared piece gains a user: `otherCardPay` moves into
+No new shared piece, string or format. (Watcher, 10 Dec 03:57: one new string,
+`find_bill.reader_unanswered`.) One shared piece gains a user: `otherCardPay` moves into
 `till-presented-pay-dialog` (Task 3); its entry in `docs/developers/shared-pieces.md` and
 `design-system.md` gets the new user in the same PR.
 
@@ -407,6 +408,8 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
      plus Pay over the window at 1280 px (the window's cash screen docks today,
      `find-bill-dialog.ts:415`), for lane P's finish read.
    - The PR's `Design rule change:` line: none; it builds DESIGN.md's entry from #5635.
+     (Watcher, 9 Dec 20:28: the PR carries such lines, for the "only Charge" Pay and the 1280 px
+     placement.)
 
 ## 8. Dropped from the earlier plan
 
@@ -438,11 +441,13 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
 3. **Where Pay sits over the window on a wide till: accepted as recommended** (change f). The
    1280 px picture in Task 5 settles whether Pay uses the window's docking into the order column
    (`find-bill-dialog.ts:76-79`, `:415`) or the `panelInset` Pay takes from
-   `#payOrderPanePlacement` (`till-app.ts:7736`).
+   `#payOrderPanePlacement` (`till-app.ts:7736`). (Watcher, 9 Dec 20:28: Pay sits in the right-hand
+   panel; built with `panelInset`.)
 4. **Pay's Other card machine everywhere, not Find a bill only: dropped as a question** (change b).
    The redesign spec §7.9 already decides it (D2).
 
-Rule 4: no new refusal sentence. Pay's reader timeout words end with a next-step sentence
+Rule 4: no new refusal sentence (superseded by the watcher, 10 Dec 03:57:
+`find_bill.reader_unanswered`). Pay's reader timeout words end with a next-step sentence
 (`strings.ts:1147`). That sentence is left for A1958, as the watcher ruled at 18:19.
 
 ## 10. Tests, size, risk, landing

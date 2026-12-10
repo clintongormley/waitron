@@ -599,8 +599,9 @@ The default slot scrolls between them. Always set `body-label` so the area has a
 becomes a keyboard tab stop. For a modal, put the panel inside `wt-dialog full-screen`. The
 dialog's outer body clips its content, so the panel supplies the scrolling. Set the dialog's
 `aria-label` and put any heading or description in the panel itself. Send Back through
-`requestClose` to keep the dialog's leave check. In a wide till order, set `panelInset` on the
-dialog to the measured edge of the order column, in pixels; unset, a full-screen dialog uses
+`requestClose` to keep the dialog's leave check. On a wide till, set `panelInset` on the
+dialog to the order column's edge, in pixels, or to where that edge would be when no order is on
+show; unset, a full-screen dialog uses
 `--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet that slides up its own
 height from the bottom, white, with a line over its top and down its sides; its handle is `part="handle"`,
 so a sheet can take its touch gestures. The panel does not draw what is behind it: for the veil in

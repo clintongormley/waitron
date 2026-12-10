@@ -55,7 +55,7 @@ export interface CardOutcomeMark {
   windowReaderSilent?: true;
 }
 
-/** What Find a bill's window says of a marked bill: Pay's card first, as Pay shows it. */
+/** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */
 export function unansweredCard(mark: CardOutcomeMark): StringKey {
   const reader = mark.submissionId === undefined ? mark.windowReaderSilent : mark.readerSilent;
   return reader ? "find_bill.reader_unanswered" : "sale.unconfirmed";
