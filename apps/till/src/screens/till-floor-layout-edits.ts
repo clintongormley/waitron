@@ -126,7 +126,7 @@ interface AskingSeats {
 
 interface FloorLayoutEditsOptions {
   host: TillFloorScreen;
-  zone: () => { activeKey: string | undefined; visible: ZonedTable[] };
+  zone: () => { activeKey: string | undefined; view: string; visible: ZonedTable[] };
   openTable: (
     table: TableState,
     seat: { heading: string; withTableIds: string[] },
@@ -492,11 +492,18 @@ export class FloorLayoutEdits {
         return;
       case "take-off": {
         const context = this.#context(api);
+        const view = this.options.zone().view;
         this.#queueToday(table.zoneId, async () => {
           if (!this.#inContext(context, true)) return;
           await this.#settle(
             this.send(this.#revision(table.zoneId), (sent) => api.takeOffToday(table.id, sent)),
-            { withBookingTime: true },
+            {
+              withBookingTime: true,
+              offerRefusal: () =>
+                !this.#inContext(context) ||
+                this.options.zone().view !== view ||
+                !this.options.host.canChangeToday,
+            },
           );
         });
         return;

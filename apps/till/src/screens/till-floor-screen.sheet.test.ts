@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { deferred } from "../../test/clock-app.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -536,6 +537,25 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     );
     expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
     expect(root.activeElement).toBe(root.querySelector("section.screen"));
+  });
+
+  it("does not offer to move a booking from the previous operator's Take off", async () => {
+    const api = stubApi();
+    const pending = deferred<never>();
+    api.takeOffToday.mockReturnValueOnce(pending.promise);
+    const el = await mount([planned("t1", 2)], api);
+    const refreshes = countRefreshes(el);
+    await press(el, "t1", "take-off");
+    el.operatorSession++;
+    await el.updateComplete;
+    pending.reject({
+      code: "table.booked",
+      tableId: "t1",
+      time: "14:30",
+      moveBookingId: "booking-one",
+    });
+    await expect.poll(() => refreshes.count).toBe(1);
+    expect(el.shadowRoot!.querySelector('wt-banner[action-label="Move the booking"]')).toBeNull();
   });
 
   it("a refused action is said on the floor", async () => {
