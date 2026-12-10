@@ -312,22 +312,54 @@ function pairByPosition(stored: readonly Stored[], filed: readonly Filed[]): Map
 
 /** The filed rows the dish line `lineId` and its extras are valued from, the dish's first; none
  * where {@link refundValueIn} values none. */
-export function filedFamilyOf(
-  filing: BillFiling,
-  pairs: FilingPairs,
-  lineId: string,
-): { rowId: string; dish: boolean }[] | undefined {
+function filedRowsOf(filing: BillFiling, pairs: FilingPairs, lineId: string): Filed[] | undefined {
   const family = pairs.familyOf.get(lineId);
   if (family === undefined) return undefined;
   if (filing.bindings.has(lineId)) {
     if (byPortion(pairs, lineId, family) === undefined) return undefined;
     return portionShares(pairs, lineId)
-      .map(({ row }) => ({ rowId: row.id, dish: row.parentLineId === null }))
-      .sort((a, b) => Number(b.dish) - Number(a.dish));
+      .map(({ row }) => row)
+      .sort((a, b) => Number(b.parentLineId === null) - Number(a.parentLineId === null));
   }
   const rows = family.map((row) => pairs.atPosition.get(row.id));
-  if (rows.some((row) => row?.lineGross == null)) return undefined;
-  return rows.map((row, i) => ({ rowId: row!.id, dish: i === 0 }));
+  return rows.some((row) => row?.lineGross == null) ? undefined : (rows as Filed[]);
+}
+
+/** {@link filedRowsOf}, each row by its id and whether it is the dish's own. */
+export function filedFamilyOf(
+  filing: BillFiling,
+  pairs: FilingPairs,
+  lineId: string,
+): { rowId: string; dish: boolean }[] | undefined {
+  return filedRowsOf(filing, pairs, lineId)?.map((row) => ({
+    rowId: row.id,
+    dish: row.parentLineId === null,
+  }));
+}
+
+/** A dish line's share of one filed row, in cents. */
+export interface FiledShare {
+  rowId: string;
+  /** Its share of the row's `lineGross`, `setMenuPart` included. */
+  gross: number;
+  /** The part of `gross` that is a divided set menu's price. */
+  setMenuPart: number;
+}
+
+/** The dish line `lineId`'s share of each filed row it and its extras are valued from, the dish's
+ * first; none where {@link refundValueIn} values none. */
+export function filedSharesOf(
+  filing: BillFiling,
+  pairs: FilingPairs,
+  lineId: string,
+): FiledShare[] | undefined {
+  return filedRowsOf(filing, pairs, lineId)?.map((row) => {
+    const portions = pairs.portionsOf.get(row.id) ?? [lineId];
+    const share = (amount: number) =>
+      shareOfPortion(amount, portions.length, portions.indexOf(lineId));
+    const gross = share(row.lineGross!);
+    return { rowId: row.id, gross, setMenuPart: gross - share(soldAmount(row)!) };
+  });
 }
 
 /** An unbound line's family, each paired by position with a filed row no portion is linked to. */
