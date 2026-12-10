@@ -280,7 +280,6 @@ export class TableOrderMoveDishes {
   #freePickRows = freePickRows();
   /** The rows Move dishes last drew, which a re-read's picks are tidied from. */
   #moveDishesDrawn?: DishSources & { rows: readonly PickRow[] };
-  /** The selected destination while it is offered, as unsaved work last counted it. */
   #moveDishesCounted: DishDestination | undefined;
 
   subtitle(): string {
@@ -381,13 +380,13 @@ export class TableOrderMoveDishes {
       to,
       heading,
       busy: options.host.busy,
-      nameOf: options.nameForLine,
-      markOf: options.waitingMark,
+      nameOf: (line) => options.nameForLine(line),
+      markOf: (line) => options.waitingMark(line),
       contentsOf: (line) =>
         options.pickContents(line, sources.setMenus?.dishes ?? [], sources.lines),
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, options.nameForLine),
       freeOf: this.#freePickRows(options.dishGroupsFor(sources), sources.lines, sources.discounts),
-      money: options.money,
+      money: (amount) => options.money(amount),
       hasTableTargets: () => options.tableTargets().length > 0,
       tableName: table === undefined ? undefined : shownTableName(table),
       onDestination: (to, event) => {

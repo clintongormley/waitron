@@ -546,7 +546,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be
   refactored". The Floor map, today’s layout edits and the Table Order draft templates have their
-  own files. Split a table and Move dishes each keep their choices, live updates and confirmation
+  own files. Split a table and Move dishes each keep their live selection and confirmation code
   beside their panel templates. The Sent dish actions and Change dish window share a file. The dish
   options picker’s selection calculations and Tender Pay’s weighing, card and Hold flows have their
   own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have

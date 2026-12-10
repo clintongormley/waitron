@@ -467,6 +467,7 @@ export class TableOrderSplitPanel {
     });
   }
 
+  /** Takes the next waiting stop, a gone bill before a changed one. */
   #takeSplitStop(): string | null {
     const [gone] = this.#splitGone;
     if (gone !== undefined) {
@@ -503,6 +504,7 @@ export class TableOrderSplitPanel {
     if (bill === undefined) this.#splitGone.delete(said.billId);
   }
 
+  /** Dispatched only in the page, so a change made while taken out is told once it is put back. */
   observe(): void {
     const options = this.options;
     if (options.actionStep !== "split-table-pick" || !options.host.isConnected) return;
@@ -558,7 +560,6 @@ export class TableOrderSplitPanel {
     await this.options.host.renderRoot
       .querySelector<TillSplitPicker>("till-split-picker")
       ?.focusBill(billId);
-    // The bill's row can leave the refusal at the foot below the window.
     if (this.options.splitTakeOverMessage !== null)
       this.options.host.renderRoot
         .querySelector("[data-split-pick] wt-form-actions")
@@ -693,10 +694,10 @@ export class TableOrderSplitPanel {
       asking: options.splitAsking,
       hasTable: row !== undefined,
       busy: options.host.busy,
-      nameOf: options.nameForLine,
-      markOf: options.waitingMark,
+      nameOf: (line) => options.nameForLine(line),
+      markOf: (line) => options.waitingMark(line),
       contentsOf: (line) => options.pickContents(line, placed, lines),
-      money: options.money,
+      money: (amount) => options.money(amount),
       summary: (sources) => this.#splitSummaryLines(sources, leaving, kept),
       stayingField: () =>
         this.#splitGuestsField("staying", kept, options.splitStaying, (value) => {
