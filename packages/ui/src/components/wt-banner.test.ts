@@ -197,6 +197,24 @@ test("the floating refusal covers the top of the list without moving its rows", 
   expect(row.getBoundingClientRect().top).toBe(rowTop);
 });
 
+test("an in-page refusal leaves 12 px above it when revealed in scrolled content", async () => {
+  const scroller = await mount(`
+    <div style="height: 160px; width: 390px; overflow: auto">
+      <div style="height: 100px"></div>
+      <div style="height: 400px"></div>
+    </div>
+  `);
+  scroller.scrollTop = 250;
+  scroller.firstElementChild!.insertAdjacentHTML(
+    "afterend",
+    refusalMarkup.replace("<wt-banner ", "<wt-banner in-page "),
+  );
+  const el = scroller.querySelector("wt-banner")!;
+  expect(el.getBoundingClientRect().bottom).toBeLessThan(scroller.getBoundingClientRect().top);
+  await shown(el);
+  expect(el.getBoundingClientRect().top - scroller.getBoundingClientRect().top).toBe(12);
+});
+
 test("the floating refusal announces the failure and its Close button emits wt-close", async () => {
   const el = (await mount(refusalMarkup)) as WtBanner;
   host.style.position = "relative";

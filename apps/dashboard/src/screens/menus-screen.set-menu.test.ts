@@ -10,6 +10,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, MenuPreview, SetMenuDetails } from "../api/client.js";
 import type { MenuStructure, MenuSummary } from "../api/menu-api.js";
+import { setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import {
   cleanupWidgets,
@@ -246,7 +247,7 @@ it.each([
     "Set menus",
     "This set menu is not available in this list.",
   ],
-  ["/set-menus/menu/unknown", "/set-menus", "Set menus", "This menu is no longer available."],
+  ["/set-menus/menu/unknown", "/set-menus", "Set menus", "This set menu is no longer available."],
 ])("replaces an unavailable editor address (%s)", async (address, list, heading, message) => {
   const client = api();
   await mount(address, client);
@@ -257,6 +258,14 @@ it.each([
   expect(refusal).toHaveProperty("message", message);
   expect(refusal.closest("wt-data-table")).toBeTruthy();
   expect(client.readSetMenu).not.toHaveBeenCalled();
+});
+
+it("names the missing set menu in the Spanish saved-link notice", async () => {
+  setLocale("es");
+  await mount("/set-menus/menu/unknown");
+  await expect
+    .element(page.getByRole("alert").getByText(t("set_menus.link_unavailable")))
+    .toBeVisible();
 });
 
 it("clears the invalid set menu link notice when adding a set menu", async () => {
@@ -659,7 +668,7 @@ it("returns to the list if the set menu being edited is deleted elsewhere", asyn
   await expect.element(page.getByText("No set menus yet.")).toBeVisible();
   const notice = page.getByRole("alert");
   await expect.element(notice).toBeVisible();
-  await expect.element(notice.getByText("This menu is no longer available.")).toBeVisible();
+  await expect.element(notice.getByText("This set menu is no longer available.")).toBeVisible();
   expect(location.pathname).toBe("/set-menus");
   expect(request).not.toHaveBeenCalled();
 });

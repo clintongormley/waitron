@@ -42,6 +42,7 @@ export class WtBanner extends LitElement {
 
       :host([variant="floating-dismissible"][in-page]) {
         position: static;
+        scroll-margin-block-start: calc(var(--wt-tabs-sticky-height, 0px) + var(--wt-space-3));
       }
 
       :host([variant="floating-dismissible"][in-page]) .panel {

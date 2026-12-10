@@ -397,6 +397,10 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
   expect(es["sales.set_menus"]).toBe("Menús");
 });
 
+it("names the missing set menu in Spanish", () => {
+  expect(t("set_menus.link_unavailable", "es-ES")).toBe("Este menú cerrado ya no está disponible.");
+});
+
 it.each([
   ["en-GB", "Search"],
   ["es-ES", "Buscar"],
