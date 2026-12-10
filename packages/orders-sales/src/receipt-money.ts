@@ -19,7 +19,7 @@ function cached(
 export type MoneyPaper = "roll" | "a4";
 
 function paperText(value: string, paper: MoneyPaper): string {
-  // The roll's glyph table cannot draw U+2212. Intl uses it for Basque even before conversion.
+  // ICU builds can use either no-break space. The roll's glyph table cannot draw U+2212.
   return value.replace(/[\u{a0}\u{202f}]/gu, " ").replace(/[-−]/gu, paper === "a4" ? "−" : "-");
 }
 
