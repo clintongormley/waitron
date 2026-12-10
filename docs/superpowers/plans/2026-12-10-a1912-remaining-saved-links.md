@@ -1,0 +1,21 @@
+# A1912 remaining saved Dashboard links
+
+When a saved link cannot open, staff see the list or parent editor with one shared pale red notice and Close. Keep the existing address correction, Back, refusal wording and Retry. Leave request forms, failed reads, Invoices (#5690) and the paths in #5715 to their existing work. The finish line follows [saved addresses §4.3](../specs/2026-12-04-items-open-as-links-design.md#43-an-address-that-cannot-open) and the [floating panel plan](2026-12-08-a1912-floating-refusals.md#build-and-verification).
+
+## Current design
+
+- [DESIGN.md](../../../DESIGN.md#current-drawings) names Users `staff-*` (7 Dec), Appearance `f1`–`f10` (29 Nov), Languages and Translations `2`–`9` (§4, 28 Nov), Courses `list`, `open`, `phone` (§4, 28 Nov), and Extras and Options `modifiers-look-*` (§3, 28 Nov). Menu Structure keeps the menu editor frames `6`, `7`, `9` (24 Nov).
+- Venue service keeps Departments and zones (§3, 29 Nov), Prep stations `f1`–`f10` (§3, 29 Nov), and Periods `desktop-2130`, `desktop-1430`, `phone-390-2130` (1 Dec). Use the 4 Dec address spec and the owner's 8 Dec 10:41 saved-link choice recorded in the floating panel plan. The in-page placement in #5715 awaits the owner's answer.
+
+## Pieces used
+
+- Use `packages/ui/src/list-refusal-actions.ts`, `components/wt-banner.ts` and `components/wt-data-table.ts` for the notice, Close and placement below table headings. Forward `row-refusal` through existing list wrappers. Where a floating notice would cover a control, or the list is absent, reuse the in-page option when #5715 reaches `main`. Each PR must work on its own base.
+- Keep `apps/dashboard/src/screens/{staff-address,courses-address,menu-section-address}.ts`, `packages/ui/src/dialog-entry-history.ts` and each screen's existing address and Retry controls. Keep the existing titles, toolbars, empty states and field errors. The shared controller already tests Close and clearing on a list action. Screen tests cover which notice appears and how the address and editor respond.
+
+## Build and verification
+
+- [ ] Dashboard. In `apps/dashboard/src/screens/`, move the saved-link feedback in `staff-screen`, `appearance-screen`, `themes-card`, `content-languages-screen`, `courses-screen`, `modifiers-screen` and `menus-screen`. Forward the table slot in `widgets/{staff-list,course-list}.ts` where the wrapper owns the table. Use the existing `dashboard-app.test.ts` Users address cases and the existing `appearance-screen`, `content-languages-screen`, `courses-screen`, `modifiers-screen` and `menus-screen` test files. Pin missing links, preserved denial/Retry where distinguished, and a missing section or placement leaving its parent open. Keep live action errors separate at their existing destinations.
+- [ ] Venue service. In `packages/venue-service/src/dashboard/`, move link feedback in `venue-departments-shell`, `prep-stations-screen` and `periods-list`. Forward the table slot through `departments-list` and `station-table`. Use `venue-departments-shell.test.ts`, `prep-stations-screen.test.ts` and `periods-list.editing.test.ts` for a missing department, a zone in another department, an absent station after a successful read, and an absent or forbidden period. The Floor plan editor's full-window missing-zone state keeps its Close link and goes in the PR inventory.
+- [ ] In each changed browser suite, run the address case first and observe it fail on the missing shared panel. After the change, run the affected file and confirm the panel and original navigation assertions pass. Run `scripts/shared-refusal-lines.test.ts`. Reduce an existing allowance only if its selector disappears, and verify by reintroducing that selector in a disposable copy. Update `docs/backlog.md` for the paths done. Show Lane P before and after pictures for two screens, including a scrolled list, at 390 and 1440 px in both themes and English and Spanish. Get the owner's picture clearance before landing.
+
+Expect 300–420 changed product lines and 230–350 test lines, plus up to 25 lines of guard and backlog updates. Aim for one PR within three hours. If paths that need the in-page option must wait, open the independent table paths together and carry those paths into a second batch under this plan. Use `Design rule change: none` when every placement follows the existing rule.
