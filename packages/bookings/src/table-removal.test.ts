@@ -232,9 +232,24 @@ describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
     const t = await makeTable("Patio 1");
     const u = await makeTable("Patio 2");
     const kept = await makeTable("Patio 3");
-    await insertBooking({ tableId: t, date: "2026-09-18", time: "21:00:00", contact: "Eva" });
-    await insertBooking({ tableId: u, date: "2026-09-16", time: "13:00:00", contact: "Luis" });
-    await insertBooking({ tableId: t, date: "2026-09-16", time: "09:30:00", contact: "Ana" });
+    const last = await insertBooking({
+      tableId: t,
+      date: "2026-09-18",
+      time: "21:00:00",
+      contact: "Eva",
+    });
+    const second = await insertBooking({
+      tableId: u,
+      date: "2026-09-16",
+      time: "13:00:00",
+      contact: "Luis",
+    });
+    const first = await insertBooking({
+      tableId: t,
+      date: "2026-09-16",
+      time: "09:30:00",
+      contact: "Ana",
+    });
     await insertBooking({ tableId: t, date: "2026-09-15", contact: "Before" });
     await insertBooking({ tableId: t, date: "2026-09-19", contact: "After" });
     await insertBooking({ tableId: u, date: "2026-09-17", status: "cancelled", contact: "Gone" });
@@ -246,9 +261,9 @@ describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
     );
 
     expect(listed).toEqual([
-      { tableId: t, guestName: "Ana", date: "2026-09-16", time: "09:30" },
-      { tableId: u, guestName: "Luis", date: "2026-09-16", time: "13:00" },
-      { tableId: t, guestName: "Eva", date: "2026-09-18", time: "21:00" },
+      { id: first, tableId: t, guestName: "Ana", date: "2026-09-16", time: "09:30" },
+      { id: second, tableId: u, guestName: "Luis", date: "2026-09-16", time: "13:00" },
+      { id: last, tableId: t, guestName: "Eva", date: "2026-09-18", time: "21:00" },
     ]);
     expect(
       await inTx((tx) =>

@@ -2290,8 +2290,8 @@ Refund on a phone separates the details from the choice of payment. The result s
 back and returns to the receipt or Find a bill. Find a bill’s waiting strip still needs card
 refunds that have no open correction (PAY-3).
 The seating screen opens the order with its menu for a walk-in or a booking. **Other jobs** offers
-**Move the booking** when its table is still taken at the booking time. Floor 5g.2 (§9.6) still needs
-that action on the **Take off** refusal.
+**Move the booking** when its table is still taken at the booking time. **Take off** offers the
+same picker when a booking today keeps a table on the plan (§9.6).
 [Spec](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md)
 · [Build plan](../superpowers/plans/2026-11-26-till-handheld-redesign-pass-1.md).
 Pass 3's third part (27 November; §7.14): the working-time record stores daily approvals and

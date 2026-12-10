@@ -14,6 +14,6 @@ declare module "@waitron/shared" {
     "booking.table_off_layout": { field: "tableId"; layoutName: string };
     /** A table cannot be removed while a booking from the venue's today on is booked at it; `date`
      *  (`YYYY-MM-DD`) and `time` (`HH:MM`) are the earliest such booking's. */
-    "table.booked": { tableId: string; date?: string; time?: string };
+    "table.booked": { tableId: string; date?: string; time?: string; moveBookingId?: string };
   }
 }

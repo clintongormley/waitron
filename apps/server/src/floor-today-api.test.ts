@@ -1712,18 +1712,22 @@ describe("Update layout", () => {
     await finish(partyId);
   });
 
-  async function book(tableId: string, time: string) {
-    await inTx(v, async (tx) =>
-      tx.insert(bookings).values({
-        tableId,
-        bookingDate: "2026-10-12",
-        bookingTime: time,
-        partySize: 2,
-        contactName: "Taylor",
-        createdBy: await seedPerson(tx, { displayName: randomUUID() }),
-        status: "booked",
-      }),
+  async function book(tableId: string, time: string, date = "2026-10-12") {
+    const [row] = await inTx(v, async (tx) =>
+      tx
+        .insert(bookings)
+        .values({
+          tableId,
+          bookingDate: date,
+          bookingTime: time,
+          partySize: 2,
+          contactName: "Taylor",
+          createdBy: await seedPerson(tx, { displayName: randomUUID() }),
+          status: "booked",
+        })
+        .returning({ id: bookings.id }),
     );
+    return row!.id;
   }
 
   it("names a booking on another member when refusing to take off a joined group", async () => {
@@ -1732,7 +1736,7 @@ describe("Update layout", () => {
       v,
       today(live("one"), "merge", { targetId: live("three"), side: "right", seats: 8 }),
     );
-    await book(live("three"), "14:30:00");
+    const moveBookingId = await book(live("three"), "14:30:00");
     const revision = await zoneRevisionOf(v, d.zoneId);
 
     expect(await refusal(today(live("one"), "take-off"))).toEqual({
@@ -1740,13 +1744,44 @@ describe("Update layout", () => {
       body: {
         error: {
           code: "table.booked",
-          params: { tableId: live("three"), date: "2026-10-12", time: "14:30" },
+          params: { tableId: live("three"), date: "2026-10-12", time: "14:30", moveBookingId },
         },
       },
     });
     expect(await zoneRevisionOf(v, d.zoneId)).toBe(revision);
     expect(await floorToday(live("one"))).toMatchObject({ takenOff: false });
     expect(await floorToday(live("three"))).toMatchObject({ takenOff: false });
+  });
+
+  it("only offers to move the overnight booking once its local date starts", async () => {
+    const { d, live } = await ownersExample();
+    await inTx(v, (tx) =>
+      replaceMenuWeek(
+        tx,
+        d.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [{ periodId: d.dinnerPeriod, startsAt: "20:00", endsAt: "02:00" }],
+        })),
+        fixedAt,
+        1,
+      ),
+    );
+    const tableId = live("nine");
+    const date = "2026-10-13";
+    const moveBookingId = await book(tableId, "00:30:00", date);
+    const booking = { tableId, date, time: "00:30" };
+    fixedAt = new Date("2026-10-12T23:59:00+02:00");
+    await floorToday(tableId);
+    expect(await refusal(today(tableId, "take-off"))).toEqual({
+      status: 409,
+      body: { error: { code: "table.booked", params: booking } },
+    });
+    fixedAt = new Date("2026-10-13T00:01:00+02:00");
+    expect(await refusal(today(tableId, "take-off"))).toEqual({
+      status: 409,
+      body: { error: { code: "table.booked", params: { ...booking, moveBookingId } } },
+    });
   });
 
   it("still protects Lunch bookings when the planned layout changes during Lunch", async () => {

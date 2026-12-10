@@ -22,6 +22,7 @@ export interface FloorBookingMove {
   sourceId: string;
   targetId: string;
   time: string;
+  takeOff?: boolean;
 }
 
 export interface FloorAnnotator {
@@ -37,11 +38,13 @@ export interface FloorAnnotator {
       now: Date,
       tableId: string,
       time: string,
+      takeOffBookingId?: string,
     ): Promise<FloorMoveBooking | null>;
     destinationBookings(
       tx: Transaction,
       now: Date,
       tableIds: readonly string[],
+      fromMinute?: string,
     ): Promise<FloorDestinationBooking[]>;
     checkDestination(tx: Transaction, now: Date, tableId: string, time: string): Promise<void>;
     move(

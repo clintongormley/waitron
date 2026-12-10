@@ -8,13 +8,14 @@ import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
 import "../widgets/drag-bin.js";
 import "../widgets/floor-key.js";
+import type { BookingRefusal } from "../widgets/floor-move-booking.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { floorTableToken } from "./floor-table-indicators.js";
 
 interface FloorMapPanel {
   onMap: FloorMapTable[];
   notice: TemplateResult | typeof nothing;
-  refusal: string | null;
+  refusal: BookingRefusal | null;
   unplaced: TableState[];
   activeKey: string | undefined;
   showMap: boolean;
@@ -100,11 +101,19 @@ export function floorMapPanel({
   `;
 }
 
-export function floorBookingRefusal(message: string | null): TemplateResult | typeof nothing {
-  return message === null
+export function floorBookingRefusal(
+  refusal: BookingRefusal | null,
+): TemplateResult | typeof nothing {
+  return refusal === null
     ? nothing
-    : html`<wt-banner data-floor-refusal tone="error" variant="panel" danger-icon="warning"
-        ><span slot="message">${message}</span></wt-banner
+    : html`<wt-banner
+        data-floor-refusal
+        tone="error"
+        variant="panel"
+        danger-icon="warning"
+        action-label=${refusal.move === undefined ? "" : t("floor.move_booking")}
+        @wt-banner-action=${refusal.move}
+        ><span slot="message">${refusal.booking}</span></wt-banner
       >`;
 }
 

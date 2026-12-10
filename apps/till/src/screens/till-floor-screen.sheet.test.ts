@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commands } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -472,10 +472,67 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(map.getBoundingClientRect().toJSON()).toEqual(mapBounds);
     const banner = el.shadowRoot!.querySelector("wt-banner[data-floor-refusal]")!;
     expect(banner.getAttribute("tone")).toBe("error");
+    expect(banner.getAttribute("action-label")).toBe("");
     expect(banner.getAttribute("role")).toBe("status");
     const panel = banner.shadowRoot!.querySelector("[data-danger-title]");
     expect(panel).not.toBeNull();
     expect(banner.shadowRoot!.querySelector("[data-danger-icon]")).not.toBeNull();
+  });
+
+  it("moves the booking named by Take off and returns to Tables", async () => {
+    const api = {
+      ...stubApi(),
+      getMoveBooking: vi.fn(async () => ({
+        booking: { id: "booking-two", time: "21:30", name: "Garcia", partySize: 2 },
+        authorizers: [],
+        destinationBookings: [],
+      })),
+      moveBooking: vi.fn(async () => undefined),
+    };
+    api.takeOffToday.mockRejectedValueOnce({
+      code: "table.booked",
+      tableId: "t2",
+      time: "21:30",
+      moveBookingId: "booking-two",
+    });
+    const joined = { joinId: "pair", joinSeats: 8, zoneRevision: 7 };
+    const el = await mount(
+      [planned("t1", 2, joined), planned("t2", 4, joined), planned("t3", 20)],
+      api,
+    );
+    const destination = page.getByRole("button", { name: "3 Free", exact: true });
+    const root = el.shadowRoot!;
+    await press(el, "t1", "take-off");
+    const banner = root.querySelector("wt-banner[data-floor-refusal]")!;
+    banner.shadowRoot!.querySelector<HTMLElement>('[part="action"]')?.focus();
+    expect(banner.getAttribute("action-label")).toBe("Move the booking");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(destination, { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "1 Free", exact: true }))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => banner.matches(":focus-within"), { timeout: 2000 }).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.element(destination, { timeout: 2000 }).toBeVisible();
+    await destination.click();
+    const confirm = page
+      .elementLocator(root.querySelector("[data-booking-move]")!)
+      .getByRole("button", { name: "Move the booking", exact: true });
+    await expect.element(confirm, { timeout: 2000 }).toBeVisible();
+    await confirm.click();
+    await expect.poll(() => refusal(el)).toBeNull();
+    expect(api.getMoveBooking).toHaveBeenLastCalledWith("t2", "21:30", "t3", "booking-two");
+    expect(api.moveBooking).toHaveBeenCalledExactlyOnceWith(
+      "t2",
+      "booking-two",
+      "21:30",
+      "t3",
+      undefined,
+      true,
+    );
+    expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
+    expect(root.activeElement).toBe(root.querySelector("section.screen"));
   });
 
   it("a refused action is said on the floor", async () => {

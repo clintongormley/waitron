@@ -1434,7 +1434,8 @@ service.
 
 To clear space, hold a free table or joined group and drag it to **Take off**. You can also
 hold and release to choose **Take off** from its menu. A booking in the service keeps the table
-on the plan.
+on the plan. For a booking today, choose **Move the booking** in the message, pick another table,
+and confirm the move. You can then try **Take off** again.
 
 Tap the zone name, then **{zone} layout** and **Taken off** to see when each table or group came
 off the plan. Choose **Put back** beside the table or group to restore it. You can add a spare table

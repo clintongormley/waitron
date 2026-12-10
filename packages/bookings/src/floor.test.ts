@@ -368,6 +368,34 @@ describe("moving a due booking", () => {
     );
   });
 
+  it("matches the exact booking on its table, calendar date and minute for Take off", async () => {
+    await setupVenue();
+    const source = await makeTable("Source");
+    const target = await makeTable("Target");
+    const date = "2026-09-15";
+    const time = "20:00";
+    const id = await insertBooking({ tableId: source, date, time });
+    const tomorrow = await insertBooking({ tableId: source, date: "2026-09-16", time });
+    const cancelled = await insertBooking({ tableId: source, date, time, status: "cancelled" });
+    const read = (tableId: string, minute: string, bookingId: string) =>
+      withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.read(tx, MADRID_NOON, tableId, minute, bookingId),
+      );
+    expect(await read(source, time, id)).toEqual({ id, time, name: "Ana", partySize: 2 });
+    expect(await read(source, time, crypto.randomUUID())).toBeNull();
+    expect(await read(target, time, id)).toBeNull();
+    expect(await read(source, "20:01", id)).toBeNull();
+    expect(await read(source, time, tomorrow)).toBeNull();
+    expect(await read(source, time, cancelled)).toBeNull();
+    await insertBooking({ tableId: target, date, time: "19:45" });
+    await insertBooking({ tableId: target, date, time: "20:00:15" });
+    expect(
+      await withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(tx, MADRID_NOON, [target], time),
+      ),
+    ).toEqual([{ tableId: target, time, name: "Ana", partySize: 2 }]);
+  });
+
   it.each(["11:00", "20:00"])("does not move the %s booking when it is not due", async (time) => {
     await setupVenue();
     const sourceId = await makeTable("Source");

@@ -137,7 +137,7 @@ interface FloorLayoutEditsOptions {
   linkName: (linkId: string) => string;
   mergeName: (table: TableState) => string | null;
   refusalText: (refused: Refused, withBookingTime?: boolean) => string;
-  setRefusal: (refusal: string | null, bookedTakeOff?: boolean) => void;
+  setRefusal: (refusal: string | null, bookedTakeOff?: Refused) => void;
   clearRefusedZone: () => void;
   requestFloorRefresh: (detail?: FloorRefreshDetail) => void;
   openRename: (table: TableState) => void;
@@ -790,7 +790,7 @@ export class FloorLayoutEdits {
       if (offerRefusal?.(cause) !== true)
         this.options.setRefusal(
           this.options.refusalText(refused, withBookingTime),
-          withBookingTime && refused.code === "table.booked",
+          withBookingTime && refused.code === "table.booked" ? refused : undefined,
         );
       this.#forgetDrop(drop);
     }

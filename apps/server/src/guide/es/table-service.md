@@ -1521,7 +1521,9 @@ mesas para ese servicio. La distribución que prepares se conserva al empezar el
 
 Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y arrástralo a
 **Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si hay una
-reserva en ese servicio, la mesa se queda en el plano.
+reserva en ese servicio, la mesa se queda en el plano. Si la reserva es para hoy, elige
+**Mover la reserva** en el aviso, selecciona otra mesa y confirma el cambio. Después puedes
+volver a elegir **Quitar**.
 
 Toca el nombre de la zona y elige **Distribución de {zona}** y **Quitadas** para ver desde qué hora
 está fuera del plano cada mesa o grupo. Pulsa **Volver a poner** junto a la mesa o al grupo que
