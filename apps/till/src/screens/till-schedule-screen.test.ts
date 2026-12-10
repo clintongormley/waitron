@@ -61,8 +61,8 @@ const absences: MyAbsence[] = [
     id: "a1",
     personId: "me",
     kind: "holiday",
-    startsOn: "2026-06-01",
-    endsOn: "2026-06-03",
+    startsOn: "2026-12-28",
+    endsOn: "2027-01-03",
     status: "requested",
     note: null,
     createdAt: "2026-05-01T10:00:00Z",
@@ -187,7 +187,9 @@ describe("till-schedule-screen", () => {
     const { el } = await mount(stubApi());
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     expect(root(el).textContent).toContain(t("schedule.kind.holiday"));
-    expect(root(el).textContent).toContain("2026-06-01");
+    expect(root(el).querySelector('[data-absence="a1"]')?.textContent).toContain(
+      "28\u00a0Dec\u00a02026\u00a0– 3\u00a0Jan\u00a02027",
+    );
     expect(root(el).textContent).toContain(t("schedule.status.requested"));
   });
 

@@ -1,4 +1,4 @@
-import { formatTimeRange } from "@waitron/shared";
+import { formatDateRange, formatTimeRange } from "@waitron/shared";
 import { formatBusinessDate } from "@waitron/dashboard-kit";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -18,7 +18,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { wallClock } from "../date-utils.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import {
@@ -643,7 +643,7 @@ export class MyScheduleScreen extends LitElement {
                     html`<li data-test=${`absence-${absence.id}`}>
                       <span
                         >${absenceKindName(absence.kind)} ·
-                        ${absence.startsOn}–${absence.endsOn}</span
+                        ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
                       <span class="meta">${absenceStatusName(absence.status)}</span>
                     </li>`,

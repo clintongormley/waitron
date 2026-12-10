@@ -75,6 +75,9 @@ describe("approvals-screen", () => {
     const text = el.shadowRoot!.textContent ?? "";
     expect(text).toContain("Ana"); // requester name resolved
     expect(text).toContain("Vacaciones"); // absence kind, es
+    expect(el.shadowRoot!.querySelector("[data-test=absence-ab1]")?.textContent).toContain(
+      "2–4\u00a0mar\u00a02026",
+    );
   });
 
   it("approves a swap → calls decideSwap and reloads both queues", async () => {
