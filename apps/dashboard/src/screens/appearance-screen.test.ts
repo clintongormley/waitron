@@ -666,6 +666,17 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     return { el, scroll, ...stub };
   }
 
+  it("adding a theme clears the missing theme notice and opens the Look card's editor", async () => {
+    history.replaceState(null, "", "/appearance/theme/gone");
+    const { el } = await mountBoth();
+    await expect.poll(() => linkRefusal(el)?.message).toBe("This theme is no longer available.");
+    await userEvent.click(
+      themesCard(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=new-theme]")!,
+    );
+    await expect.poll(() => heading(el)).toBe("Add theme");
+    expect(linkRefusal(el)).toBeNull();
+  });
+
   it("a row's Edit and Add theme open the Look card's editor", async () => {
     const { el, scroll } = await mountBoth();
     await choose(el, "t-xmas", "edit");

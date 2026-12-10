@@ -1081,10 +1081,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #observeHead(): void {
     const head = tableHeading(this.renderRoot);
-    if (head === this.#observedHead) return;
-    this.#headObserver.disconnect();
-    if (head) this.#headObserver.observe(head);
-    this.#observedHead = head;
+    const observed = head?.closest("tbody") ?? head;
+    if (observed !== this.#observedHead) {
+      this.#headObserver.disconnect();
+      if (observed) this.#headObserver.observe(observed);
+      this.#observedHead = observed;
+    } else if (head === observed) return;
     padTableScrollForHeading(this.renderRoot);
   }
 

@@ -1126,6 +1126,20 @@ it.each(["new", "p1", "missing"])(
     expect(location.search).toBe("?keep=yes");
   },
 );
+it("shows the saved period refusal when there are no departments to list", async () => {
+  history.replaceState({}, "", "/periods/period/missing");
+  const data = { ...model(), departments: [] };
+  const el = document.createElement("periods-list");
+  el.api = new OpeningHoursApi(withPaintedIn((async () => data) as DashboardRequest));
+  applyTokens(el);
+  hosts.push(el);
+  document.body.append(el);
+  await expect.poll(() => location.pathname).toBe("/periods");
+  const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>("wt-banner");
+  expect(banner?.message).toBe("This period is no longer available.");
+  expect(banner).toBeVisible();
+});
+
 it.each(["/periods/period/p1", "/periods/view/new"])("a viewer cannot open %s", async (path) => {
   history.replaceState({}, "", path);
   const el = await mount(undefined, true);
