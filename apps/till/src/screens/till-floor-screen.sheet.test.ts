@@ -562,6 +562,31 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(el.shadowRoot!.querySelector('wt-banner[action-label="Move the booking"]')).toBeNull();
   });
 
+  it("keeps the Take off refusal text when staff switch to List before it arrives", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1024, 768);
+    const api = stubApi();
+    const pending = deferred<never>();
+    api.takeOffToday.mockReturnValueOnce(pending.promise);
+    const el = await mount([planned("t1", 2)], api);
+    const refreshes = countRefreshes(el);
+    await press(el, "t1", "take-off");
+    await page.getByRole("button", { name: "List", exact: true }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: "Map", exact: true }), { timeout: 2000 })
+      .toBeVisible();
+    pending.reject({
+      code: "table.booked",
+      tableId: "t1",
+      time: "14:30",
+      moveBookingId: "booking-one",
+    });
+    await expect.poll(() => refreshes.count).toBe(1);
+    expect(refusal(el)).toBe("1 has a booking at 14:30.");
+    expect(el.shadowRoot!.querySelector('wt-banner[action-label="Move the booking"]')).toBeNull();
+  });
+
   it("a refused action is said on the floor", async () => {
     const api = stubApi();
     api.takeOffToday.mockRejectedValueOnce({ code: "tab.already_open", status: 409 });

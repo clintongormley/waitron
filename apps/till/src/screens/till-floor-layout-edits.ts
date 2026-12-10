@@ -498,11 +498,20 @@ export class FloorLayoutEdits {
           await this.#settle(
             this.send(this.#revision(table.zoneId), (sent) => api.takeOffToday(table.id, sent)),
             {
-              withBookingTime: true,
-              offerRefusal: () =>
-                !this.#inContext(context) ||
-                this.options.zone().view !== view ||
-                !this.options.host.canChangeToday,
+              offerRefusal: (cause) => {
+                if (!this.#inContext(context, true)) return true;
+                const refused = (cause ?? {}) as Refused;
+                const canMoveBooking =
+                  refused.code === "table.booked" &&
+                  this.#inContext(context) &&
+                  this.options.zone().view === view &&
+                  this.options.host.canChangeToday;
+                this.options.setRefusal(
+                  this.options.refusalText(refused, true),
+                  canMoveBooking ? refused : undefined,
+                );
+                return true;
+              },
             },
           );
         });
@@ -778,12 +787,10 @@ export class FloorLayoutEdits {
       refresh,
       drop,
       offerRefusal,
-      withBookingTime,
     }: {
       refresh?: FloorRefreshDetail;
       drop?: PendingDrop;
       offerRefusal?: (cause: unknown) => boolean;
-      withBookingTime?: true;
     } = {},
   ): Promise<void> {
     try {
@@ -795,10 +802,7 @@ export class FloorLayoutEdits {
       if (drop !== undefined && !this.#dropCurrent(drop)) return;
       const refused = (cause ?? {}) as Refused;
       if (offerRefusal?.(cause) !== true)
-        this.options.setRefusal(
-          this.options.refusalText(refused, withBookingTime),
-          withBookingTime && refused.code === "table.booked" ? refused : undefined,
-        );
+        this.options.setRefusal(this.options.refusalText(refused));
       this.#forgetDrop(drop);
     }
     this.options.requestFloorRefresh(refresh);
