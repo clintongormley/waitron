@@ -35,8 +35,12 @@ export const quantityWidth = css`
   white-space: pre-line;
   overflow-wrap: anywhere;
 `;
-/** {@link quantityWidth} inside a row's button, hidden so its words stay out of the row's name. */
-export const quantitySizer = html`<span class="row-sizer" aria-hidden="true"></span>`;
+/** A row's quantity, with {@link quantityWidth} hidden beside it so its words stay out of the row's
+ * name. `unit` says whether `quantity` ends in a unit, which can be any text, digits included. */
+export const rowQuantity = (quantity: string, unit: boolean): TemplateResult =>
+  html`<span class="row-qty" ?data-unit=${unit}
+    >${quantity}<span class="row-sizer" aria-hidden="true"></span
+  ></span>`;
 export const quantitySizerStyles = css`
   .row-sizer {
     display: block;

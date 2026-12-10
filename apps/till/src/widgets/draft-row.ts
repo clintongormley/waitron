@@ -19,7 +19,7 @@ import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badg
 import { endedPeriodWords } from "./last-orders-line.js";
 import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { lineProductName, soldByTheUnit } from "./product-name.js";
+import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
   GRIP_WIDTH,
   OPEN_INSET,
@@ -34,9 +34,9 @@ import {
   rowLineBleed,
   rowMore,
   rowNote,
+  rowQuantity,
   rowTextStyles,
   quantityCell,
-  quantitySizer,
   quantitySizerStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
@@ -247,7 +247,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
         @click=${view.open}
         @contextmenu=${preventTouchContextMenu}
       >
-        <span class="row-qty">${quantity}${quantitySizer}</span>
+        ${rowQuantity(quantity, !isCounted(line) && unitName(line.product) !== "")}
         <span class="row-text"
           ><span class="row-name"
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}

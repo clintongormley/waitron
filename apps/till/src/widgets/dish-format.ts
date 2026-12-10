@@ -18,17 +18,26 @@ export function wholePortions(quantity: string | null | undefined): string | nul
 }
 
 export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
-  const unit = unitName == null ? "" : ` ${snapshotDescriptionFor(unitName, "")}`;
-  return `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit}`;
+  return withUnit(quantity, unitName == null ? "" : snapshotDescriptionFor(unitName, ""));
 }
 
-/** A sent dish's quantity: a measured one's with its unit, "250 ml"; a counted one's bare, "2". */
-export function sentQuantityText(
-  dish: { countsWholePortions?: boolean; unitName?: Record<string, string> },
-  quantity: string,
-): string {
-  return quantityText(quantity, dish.countsWholePortions === false ? dish.unitName : undefined);
+const withUnit = (quantity: string, unit: string) =>
+  `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit === "" ? "" : ` ${unit}`}`;
+
+interface SentUnit {
+  countsWholePortions?: boolean;
+  unitName?: Record<string, string>;
 }
+
+/** The unit a sent dish's quantity shows: a measured one's, "ml"; "" for a counted one. */
+export const sentUnitText = (dish: SentUnit): string =>
+  dish.countsWholePortions === false && dish.unitName !== undefined
+    ? snapshotDescriptionFor(dish.unitName, "")
+    : "";
+
+/** A sent dish's quantity: a measured one's with its unit, "250 ml"; a counted one's bare, "2". */
+export const sentQuantityText = (dish: SentUnit, quantity: string): string =>
+  withUnit(quantity, sentUnitText(dish));
 
 /** "{served} of {quantity} served", each with a measured dish's unit. */
 export function servedOfText(

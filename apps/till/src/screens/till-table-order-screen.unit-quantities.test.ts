@@ -15,6 +15,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 const LONG = "millilitres of a prepared drink";
+const DIGITS = "123456789";
 
 function sentWith(unit: string | undefined): CurrentOrders {
   const orders = current();
@@ -97,6 +98,8 @@ it.each([
   [390, LONG, undefined],
   [390, undefined, LONG],
   [1280, "rac", undefined],
+  [390, DIGITS, undefined],
+  [390, undefined, DIGITS],
   [1280, undefined, "ml"],
   [1280, LONG, undefined],
 ] as const)(
@@ -151,4 +154,11 @@ it("gives the sent rows their 28 px back once the new dish with a unit goes", as
 it.each([390, 1280])("at %i px keeps 28 px in an order without a unit", async (width) => {
   const { sent, fresh } = await nameStarts(width);
   for (const start of [...sent, ...fresh]) expect(start).toBeCloseTo(28, 1);
+});
+
+it("keeps 28 px when a measured dish was saved with no word for its unit", async () => {
+  const { el, sent, fresh } = await nameStarts(390, "");
+  for (const start of [...sent, ...fresh]) expect(start).toBeCloseTo(28, 1);
+  const button = q(el, "till-sent-orders").shadowRoot!.querySelector("[data-sent-row]")!;
+  expect(button.querySelector(".row-qty")!.textContent).toBe("1");
 });

@@ -6,13 +6,13 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, sentQuantityText, servedOfText } from "./dish-format.js";
+import { countedExtraText, sentQuantityText, sentUnitText, servedOfText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
-  quantitySizer,
   rowLineBleed,
   rowMore,
   rowNote,
+  rowQuantity,
   rowTextStyles,
 } from "./row-text.js";
 import "./fired-ago.js";
@@ -103,8 +103,8 @@ function cells(
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
 ) {
-  return html`<span class="row-qty">${sentQuantityText(dish, quantity)}${quantitySizer}</span
-    ><span class="row-text"
+  return html`${rowQuantity(sentQuantityText(dish, quantity), sentUnitText(dish) !== "")}<span
+      class="row-text"
       ><span class="row-name"
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
           >${dish.name}</span

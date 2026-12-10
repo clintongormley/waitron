@@ -2,7 +2,7 @@ import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
 import { afterEach, expect, it } from "vitest";
 import { RowQuantities } from "./row-quantities.js";
-import { quantityCell, quantitySizer, quantitySizerStyles } from "./row-text.js";
+import { quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
 
 class QuantityList extends LitElement {
   static override styles = [
@@ -31,7 +31,7 @@ class QuantityList extends LitElement {
   }
   override render() {
     return this.quantities.map(
-      (quantity) => html`<li><span class="row-qty">${quantity}${quantitySizer}</span></li>`,
+      (quantity) => html`<li>${rowQuantity(quantity, quantity.includes(" "))}</li>`,
     );
   }
   widths() {
@@ -84,11 +84,17 @@ it("sizes a list that stands in no screen to its own quantities", async () => {
   expect(counted).toBe(measured);
 });
 
-it.each([`1 12" tray`, "1 a\\b", "1 cook's cup"])(
-  "takes a unit of any characters: %s",
-  async (quantity) => {
-    const [counted, measured] = (await list(screen(), "1", quantity)).widths();
-    expect(counted).toBeGreaterThan(28);
-    expect(counted).toBe(measured);
-  },
-);
+it.each([
+  `1 12" tray`,
+  "1 a\\b",
+  "1 cook's cup",
+  "1 123456789",
+  "1 large\nglass",
+  "1 large\rglass",
+  "1 large\fglass",
+  "1 large\r\nglass",
+])("takes a unit of any characters: %j", async (quantity) => {
+  const [counted, measured] = (await list(screen(), "1", quantity)).widths();
+  expect(counted).toBeGreaterThan(28);
+  expect(counted).toBe(measured);
+});
