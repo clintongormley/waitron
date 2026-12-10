@@ -12166,12 +12166,9 @@ it.each([false, true])(
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
     const saleId = "00000000-0000-4000-8000-000000000012";
     history.replaceState(null, "", `/orders/order/${orderId}`);
+    const viewer = venueViewer(canInspect ? ["report.view", "invoice.inspect"] : ["report.view"]);
     const api = stubApi({
-      getMe: vi
-        .fn()
-        .mockResolvedValue(
-          venueViewer(canInspect ? ["report.view", "invoice.inspect"] : ["report.view"]),
-        ),
+      getMe: vi.fn().mockResolvedValue(viewer),
       getOrder: vi.fn().mockResolvedValue({
         row: {
           kind: "bill",

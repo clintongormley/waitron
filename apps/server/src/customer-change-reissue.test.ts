@@ -38,10 +38,10 @@ import {
   previewedSplit,
   seedFullInvoiceCorrection,
 } from "./testing/invoice-correction.js";
-import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { inTx, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 
@@ -55,7 +55,7 @@ vi.mock("@waitron/layouts", async (importOriginal) => {
 const SOLD_AT = "2026-11-20T12:00:00.000Z";
 const MOVED_AT = "2027-01-05T10:00:00.000Z";
 
-let venue: BillVenue;
+let venue: OrderVenue;
 let adminCookie: string;
 let officeId: string;
 /** A receipt printer the till's profile lists for full invoices; the till's own is not listed. */
@@ -84,7 +84,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionOrderVenue(db);
     await inTx(venue, async (tx) => {
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
       adminCookie = await fixture.adminTillCookie(tx, venue);
@@ -116,6 +116,8 @@ useVenueDb({
 
 const change = (saleId: string, body: Record<string, unknown>, app = later) =>
   send(app, adminCookie, "POST", `/api/transactions/${saleId}/customer-change`, body);
+const getOrder = (billId: string) =>
+  send(venue.orders, venue.adminDashboard, "GET", `/management-api/orders/${billId}`);
 
 const toLighthouse = () => ({
   submissionId: randomUUID(),
@@ -675,19 +677,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect((await change(saleId, toLighthouse())).status).toBe(200);
     const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
 
-    const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
-
-    expect(detail.reissue).toEqual({
+    expect((await getOrder(billId)).json.reissue).toEqual({
       moved: true,
       invoice: {
         saleId: invoiceSaleId,
-        issuedAt: MOVED_AT,
+        issueDay: "2027-01-05",
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: LIGHTHOUSE.legalName,
       },
       credit: {
         saleId: creditSaleId,
-        issuedAt: MOVED_AT,
+        issueDay: "2027-01-05",
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
         replacement: null,
       },
@@ -708,19 +708,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(answer.json).toMatchObject({ kind: "reissued" });
     const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
 
-    const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
-
-    expect(detail.reissue).toEqual({
+    expect((await getOrder(billId)).json.reissue).toEqual({
       correctedDetails: true,
       invoice: {
         saleId: invoiceSaleId,
-        issuedAt: MOVED_AT,
+        issueDay: "2027-01-05",
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: "Harbour Foods Ltd",
       },
       credit: {
         saleId: creditSaleId,
-        issuedAt: MOVED_AT,
+        issueDay: "2027-01-05",
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
         replacement: null,
       },

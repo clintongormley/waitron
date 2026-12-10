@@ -286,8 +286,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
               reissue === null
                 ? null
                 : {
-                    ...(reissue.moved && { moved: reissue.moved }),
-                    ...(reissue.correctedDetails && { correctedDetails: reissue.correctedDetails }),
+                    ...reissue,
                     invoice: { ...reference(reissue.invoice), customer: reissue.invoice.customer },
                     credit: {
                       ...reference(reissue.credit),
