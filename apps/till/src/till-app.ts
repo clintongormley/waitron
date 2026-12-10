@@ -5694,7 +5694,7 @@ export class TillApp extends LitElement {
   #foundWindowError(): FoundBillError | undefined {
     const id = this.collectionBill?.workingOrderId ?? "";
     if (this.findBillError !== undefined) return this.findBillError;
-    if (this.#unansweredWholePayments.has(id) && !this.findBillBusy) return "sale.unconfirmed";
+    if (this.#unansweredWholePayments.has(id) && !this.submitting) return "sale.unconfirmed";
     const card = this.#unknownCardOutcome.get(id);
     return card && unansweredCard(card);
   }
@@ -12684,7 +12684,8 @@ export class TillApp extends LitElement {
         (paying !== null &&
           (paying.refusal !== null || paying.taken !== null || paying.refunded !== null)) ||
         this.presentedPaying?.refusal != null ||
-        (this.findingBill && (this.findBillBusy || this.#foundWindowError() !== undefined)) ||
+        (this.findingBill &&
+          (this.findBillBusy || this.submitting || this.#foundWindowError() !== undefined)) ||
         this.billRefunding?.busy === true ||
         this.billRefunding?.refusal != null ||
         (this.givingBack !== null && this.givingBackHeld === this.givingBack) ||

@@ -13,6 +13,7 @@ import {
   flush,
   heldTable,
   invoiceOf,
+  lock,
   money,
   openTable,
   paymentOf,
@@ -1144,6 +1145,74 @@ it("a cash payment that got no answer leaves the window saying the box did not a
   await flush(el);
 
   expect(redLine(windowOf(el)!)).toBe(t("sale.unconfirmed"));
+});
+
+async function signInAgain(el: TillApp): Promise<void> {
+  emit(shell(el), "logout");
+  await flush(el);
+  emit(lock(el), "logged-in", {
+    personId: "p2",
+    displayName: "Luis",
+    permissions: ["payment.take"],
+  });
+  await flush(el);
+}
+
+it("cash from Pay whose first send is still out after a sign-out and sign-in is not yet said to have had no answer, and is once it fails", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => void vi.useRealTimers());
+  let fail!: (error: Error) => void;
+  const getDeviceEquipment = vi.fn().mockResolvedValue({ roles: [], notices: [] });
+  const { el, posts } = await findBill(
+    [() => new Promise<Response>((_, reject) => (fail = reject))],
+    {},
+    { getDeviceEquipment },
+  );
+  emit(await openPay(el), "presented-pay", { method: "cash", tendered: "60.00" });
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+
+  await signInAgain(el);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  await reopen(el);
+  await flush(el);
+  expect(windowOf(el)!.unconfirmed).toBe(true);
+  expect(redLine(windowOf(el)!)).toBe("");
+
+  getDeviceEquipment.mockResolvedValue({ roles: [], notices: [diskFullNotice] });
+  await pollDiskNotice(el);
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("wt-stop-screen")).toBeNull();
+
+  fail(new TypeError("Failed to fetch"));
+  await vi.waitFor(() => expect(redLine(windowOf(el)!)).toBe(t("sale.unconfirmed")));
+});
+
+it("a whole payment from the table whose first send is still out after a sign-out and sign-in is not yet said in Find a bill to have had no answer, and is once it fails", async () => {
+  let fail!: (error: Error) => void;
+  const collectOrder = vi.fn(() => new Promise<never>((_, reject) => (fail = reject)));
+  const { el, api } = await findWaiting([], { collectOrder });
+  await closeWindow(el);
+  vi.mocked(api.getTablesState).mockResolvedValue([heldTable({ openingBillId: "wo-52" })]);
+  vi.mocked(api.getPartyBills).mockResolvedValue([printedAtTable]);
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await flush(el);
+  emit(floor(el), "open-table", { tableId: "t4", seated: true });
+  await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-52"));
+  await flush(el);
+  emit(tableOrder(el), "pay-tab", { method: "cash", amount: "52.00" });
+  await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
+
+  await signInAgain(el);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  await reopen(el);
+  await flush(el);
+  expect(windowOf(el)!.unconfirmed).toBe(true);
+  expect(redLine(windowOf(el)!)).toBe("");
+
+  fail(new TypeError("Failed to fetch"));
+  await vi.waitFor(() => expect(redLine(windowOf(el)!)).toBe(t("sale.unconfirmed")));
 });
 
 it("Defer payment and Reopen bill are greyed once the reader does not answer, and usable again once it declines", async () => {
