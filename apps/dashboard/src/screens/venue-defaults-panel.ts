@@ -316,7 +316,9 @@ export class VenueDefaultsPanel extends LitElement {
       )
       .catch(() => {});
   }
-  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError);
+  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
+    reflectWaiting: true,
+  });
   override render() {
     const model = this.model;
     const editing = Boolean(this.draft);

@@ -33,6 +33,11 @@ export class EmailScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     css`
+      dashboard-email-settings-panel[data-first-read-waiting] ~ [data-test="email-inbox-loading"],
+      dashboard-email-settings-panel[data-first-read-waiting]
+        ~ [data-test="email-failures-loading"] {
+        --dashboard-first-read-notice-display: none;
+      }
       :host {
         display: block;
       }

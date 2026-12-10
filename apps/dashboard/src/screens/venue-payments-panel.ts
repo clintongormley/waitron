@@ -9,10 +9,10 @@ import { PaymentSwitchPanel, paymentSwitchStyles } from "./payment-switch-panel.
 @customElement("dashboard-venue-payments-panel")
 export class VenuePaymentsPanel extends PaymentSwitchPanel {
   static override styles = [
-    FirstListRead.styles,
     baseStyles,
     settingsCardStyles,
     paymentSwitchStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -30,7 +30,9 @@ export class VenuePaymentsPanel extends PaymentSwitchPanel {
   protected readonly field = "tipsEnabled";
   protected readonly conflictKey = "venue_settings.payments_refreshed";
 
-  readonly #firstRead = new FirstListRead(this, () => this.draft === undefined && !this.readError);
+  readonly #firstRead = new FirstListRead(this, () => this.draft === undefined && !this.readError, {
+    reflectWaiting: true,
+  });
   override render() {
     return html`${this.renderReadError()}
     ${

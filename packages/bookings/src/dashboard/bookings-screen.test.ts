@@ -122,12 +122,7 @@ describe("bookings-screen", () => {
     expect(bookingStatusName("cancelled", "en-GB")).toBe("Cancelled");
   });
 
-  it("keeps Add while the list loads and shows a framed empty answer once the day is known", async ({
-    onTestFinished,
-  }) => {
-    const previous = currentLocale();
-    onTestFinished(() => setLocale(previous));
-    setLocale("en-GB");
+  it("keeps Add while the list loads and shows a framed empty answer once the day is known", async () => {
     let finish!: (bookings: Booking[]) => void;
     const pending = new Promise<Booking[]>((resolve) => {
       finish = resolve;
@@ -137,7 +132,7 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     const root = el.shadowRoot!;
     try {
-      expect(root.textContent).not.toContain("No bookings for this day.");
+      expect(root.textContent).not.toContain(t("booking.empty"));
       await vi.advanceTimersByTimeAsync(300);
       expect(root.querySelector(".list wt-placeholder")).not.toBeNull();
       expect(root.querySelector("[data-test=add-booking]")).not.toBeNull();
@@ -147,28 +142,37 @@ describe("bookings-screen", () => {
     }
     await flush(el);
     expect(root.querySelector(".list .empty-read-message")?.textContent?.trim()).toBe(
-      "No bookings for this day.",
+      t("booking.empty"),
     );
     expect(root.querySelector("wt-placeholder")).toBeNull();
     expect(root.querySelectorAll("[data-test=add-booking]")).toHaveLength(1);
   });
 
-  it("reloads for the newly picked day when the date changes", async () => {
+  it("reads the newly picked day without showing the previous day’s rows", async () => {
     const api = stubApi();
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
+    vi.mocked(api.listBookings).mockReturnValueOnce(new Promise(() => {}));
     const picker = el.shadowRoot!.querySelector<HTMLElement>("[data-test=booking-date-picker]")!;
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-09-01" } }));
     await flush(el);
     expect(api.listBookings).toHaveBeenLastCalledWith("2026-09-01");
+    expect(el.shadowRoot!.querySelector("[data-test=row], [data-test=no-bookings]")).toBeNull();
   });
 
-  it("shows a localised error banner when the load fails", async () => {
+  it("keeps the localised failure for an unread day through Add and Cancel", async () => {
     const api = stubApi({ listBookings: vi.fn().mockRejectedValue({ code: "server.internal" }) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const alert = el.shadowRoot!.querySelector("[role=alert]")!;
     expect(alert.textContent).toContain(codeMessage("server.internal", "es-ES"));
+    await click(el, "add-booking");
+    expect(form(el).open).toBe(true);
+    await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+    await expect.poll(() => form(el).open).toBe(false);
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent ?? "").toContain(
+      codeMessage("server.internal", "es-ES"),
+    );
   });
 
   it("surfaces a table-load failure even when the bookings load succeeds", async () => {

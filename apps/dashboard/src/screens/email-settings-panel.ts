@@ -198,7 +198,9 @@ export class EmailSettingsPanel extends LitElement {
       if (current()) this.cloudBusy = false;
     }
   }
-  readonly #firstRead = new FirstListRead(this, () => !this.view && !this.readError);
+  readonly #firstRead = new FirstListRead(this, () => !this.view && !this.readError, {
+    reflectWaiting: true,
+  });
   override render(): TemplateResult {
     const view = this.view;
     const emailSummary =

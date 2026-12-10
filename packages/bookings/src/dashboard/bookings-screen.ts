@@ -142,9 +142,6 @@ export class BookingsScreen extends LitElement {
         gap: var(--wt-space-2);
         margin-top: var(--wt-space-2);
       }
-      .prompt {
-        color: var(--wt-color-text);
-      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
@@ -347,7 +344,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #openForm(): void {
-    this.#showError(null);
+    if (!this.#readErrorShown) this.#showError(null);
     this.tableRefusal = null;
     this.formRefusal = null;
     this.editingBooking = null;
@@ -369,7 +366,7 @@ export class BookingsScreen extends LitElement {
     if (this.busy) return;
     const write = this.shadowRoot!.querySelector("dashboard-booking-form")!.writeCompletion();
     this.busy = true;
-    this.#showError(null);
+    if (!this.#readErrorShown) this.#showError(null);
     this.tableRefusal = null;
     this.formRefusal = null;
     let written = false;

@@ -1460,7 +1460,7 @@ it("a failed first read offers Retry, and Retry draws the cards and clears the m
   const el = await mount(r.api);
   await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(q(el, "[data-test=saved-name]")).toBeNull();
-  expect(el.shadowRoot!.textContent).not.toContain("Loading venue details");
+  expect(q(el, "[data-test=loading]")).toBeNull();
   const retry = q(el, "[data-first-read-retry]")!;
   expect(text(retry)).toBe("Try again");
   expect(retry.getBoundingClientRect().width).toBeLessThan(el.getBoundingClientRect().width / 2);

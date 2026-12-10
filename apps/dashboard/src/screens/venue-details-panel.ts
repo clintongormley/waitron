@@ -856,7 +856,9 @@ export class VenueDetailsPanel extends LitElement {
       ${field("province")} ${field("timeZone")}
     </div>`;
   }
-  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError);
+  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
+    reflectWaiting: true,
+  });
   readonly #previewRead = new FirstListRead(
     this,
     () => !this.clockPreview && !this.clockError && this.#previewKey() !== "",

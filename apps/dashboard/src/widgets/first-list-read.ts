@@ -1,11 +1,16 @@
-import { html, nothing, type LitElement, type ReactiveController } from "lit";
+import { css, html, nothing, type LitElement, type ReactiveController } from "lit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import * as readNotice from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale } from "../i18n/t.js";
 
 export class FirstListRead implements ReactiveController {
-  static readonly styles = readNotice.firstReadNoticeBaseStyles;
+  static readonly styles = css`
+    ${readNotice.firstReadNoticeBaseStyles}
+    .first-read-notice[data-stage="waiting"] {
+      display: var(--dashboard-first-read-notice-display, flex);
+    }
+  `;
   #view: FirstReadView = "quiet";
   #stop?: () => void;
 
@@ -16,6 +21,7 @@ export class FirstListRead implements ReactiveController {
   constructor(
     private readonly host: LitElement,
     private readonly pending: () => boolean,
+    private readonly options?: { reflectWaiting: boolean },
   ) {
     host.addController(this);
   }
@@ -31,6 +37,8 @@ export class FirstListRead implements ReactiveController {
     }
     this.#stop ??= watchFirstRead((stage) => {
       this.#view = stage;
+      if (this.options?.reflectWaiting)
+        this.host.toggleAttribute("data-first-read-waiting", stage === "waiting");
       this.host.requestUpdate();
     });
   }
@@ -39,6 +47,7 @@ export class FirstListRead implements ReactiveController {
     this.#stop?.();
     this.#stop = undefined;
     this.#view = "quiet";
+    if (this.options?.reflectWaiting) this.host.removeAttribute("data-first-read-waiting");
   }
 
   render(testId = "loading", showNotice = true) {

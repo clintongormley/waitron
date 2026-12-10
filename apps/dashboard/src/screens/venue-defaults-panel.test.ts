@@ -109,13 +109,10 @@ it("announces the initial read and removes the status when the saved values arri
   r.api.getVenueDefaults.mockReturnValueOnce(pending.promise);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { el } = await mountWidget<Panel>("dashboard-venue-defaults-panel", { api: r.api });
-  try {
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(text(q(el, '[role="status"]'))).toBe("Still waiting for the box…");
-  } finally {
-    vi.useRealTimers();
-    pending.resolve(TAKEAWAY);
-  }
+  await vi.advanceTimersByTimeAsync(5000);
+  vi.useRealTimers();
+  expect(text(q(el, '[role="status"]'))).toBe("Still waiting for the box…");
+  pending.resolve(TAKEAWAY);
   await expect.poll(() => q(el, "[data-test=saved-defaultTakeawayVatRate]")).not.toBeNull();
   expect(q(el, '[role="status"]')).toBeNull();
 });

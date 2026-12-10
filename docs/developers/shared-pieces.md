@@ -193,6 +193,9 @@ see [Primitives](design-system.md#primitives).
 
 - `dashboardReadNotice` turns a rejected Dashboard read into the shared in-page panel. Pass the original error and the screen’s retry callback. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
 
+- Dashboard panels can use `FirstListRead` for timed shapes and a waiting notice. Venue settings and
+  Email show one waiting notice at a time across their independently loading panels. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
+
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. In a picker window whose choices have their own borderless layout, place an empty answer in a `wt-card`. [Source](../../packages/ui/src/empty-read-message.ts)
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,

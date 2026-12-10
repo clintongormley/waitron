@@ -162,20 +162,16 @@ it("shows the departments heading above first-read shapes until the list arrives
   );
   loader.api = new VenueServiceApi(request as DashboardRequest);
   hosts.push(loader);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  document.body.append(loader);
   try {
-    document.body.append(loader);
     await loader.updateComplete;
-    await vi.advanceTimersByTimeAsync(300);
-    const heading = loader.shadowRoot!.querySelector("h2");
-    const shape = loader.shadowRoot!.querySelector("wt-placeholder");
-    expect(heading?.textContent?.trim()).toBe("Departments and zones");
-    expect(shape).not.toBeNull();
-    expect(
-      heading!.compareDocumentPosition(shape!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(loader.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe(
+      "Departments and zones",
+    );
+    await expect
+      .poll(() => loader.shadowRoot!.querySelector("h2 ~ .first-content-read wt-placeholder"))
+      .toBeTruthy();
   } finally {
-    vi.useRealTimers();
     finish(model());
   }
   await expect
