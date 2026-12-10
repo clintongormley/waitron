@@ -20,7 +20,7 @@ export function refundReadNotice(
   return html`<div data-receipt-read-error>
     ${firstReadNotice(
       noAnswer ? "unreachable" : { failed: message },
-      { ...readStateCopy(currentLocale()), retry: t("server.try_again") },
+      readStateCopy(currentLocale()),
       retry ? readAgain : undefined,
       true,
     )}

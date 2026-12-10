@@ -9,6 +9,15 @@ const readStateSpanish = {
   unreachable: "No se puede conectar con el servidor.",
 };
 
+const readStateCatalan = {
+  waiting: "Esperant el servidor…",
+  retry: "Torna-ho a provar",
+  unreachable: "No es pot connectar amb el servidor.",
+};
+
 export function readStateCopy(locale: string) {
-  return locale.toLowerCase().split("-")[0] === "es" ? readStateSpanish : readStateEnglish;
+  const language = locale.toLowerCase().split("-")[0];
+  if (language === "es") return readStateSpanish;
+  if (language === "ca") return readStateCatalan;
+  return readStateEnglish;
 }

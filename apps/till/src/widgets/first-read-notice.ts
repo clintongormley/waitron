@@ -195,7 +195,7 @@ export function firstReadNotice(
   const action = view === "unreachable" && retry ? { whileWaiting: retry } : retry;
   return renderFirstReadNotice(
     typeof stage === "object" ? { failed: t(stage.failed) } : stage,
-    { ...readStateCopy(currentLocale()), retry: t("server.try_again") },
+    readStateCopy(currentLocale()),
     action,
     inline,
     retrying,

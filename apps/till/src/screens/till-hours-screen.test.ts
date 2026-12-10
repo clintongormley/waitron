@@ -37,6 +37,14 @@ it("the first read's Retry asks for the hours again", async () => {
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
   expect(refresh).toHaveBeenCalledOnce();
 });
+it.each(["ca-ES", "ca-ES-valencia"])("localises the first-read Retry in %s", async (locale) => {
+  const { el } = await mount({ view: null, reading: true, firstRead: "unreachable" });
+  setLocale(locale);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")?.textContent?.trim()).toBe(
+    "Torna-ho a provar",
+  );
+});
 it("disables a day while attendance is blocked and keeps Back available", async () => {
   const { el, host } = await mount({ blocked: true });
   const root = el.shadowRoot!;

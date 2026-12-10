@@ -1,0 +1,26 @@
+import { expect, it } from "vitest";
+import { readStateCopy } from "./read-state-strings.js";
+
+it.each(["ca-ES", "ca-ES-valencia", "CA-ES"])("uses Catalan read labels for %s", (locale) => {
+  expect(readStateCopy(locale)).toEqual({
+    waiting: "Esperant el servidor…",
+    retry: "Torna-ho a provar",
+    unreachable: "No es pot connectar amb el servidor.",
+  });
+});
+
+it.each(["es", "es-ES"])("uses Spanish read labels for %s", (locale) => {
+  expect(readStateCopy(locale)).toEqual({
+    waiting: "Esperando al servidor…",
+    retry: "Reintentar",
+    unreachable: "No se puede conectar con el servidor.",
+  });
+});
+
+it.each(["en-GB", "und"])("uses English read labels for %s", (locale) => {
+  expect(readStateCopy(locale)).toEqual({
+    waiting: "Still waiting for the box…",
+    retry: "Try again",
+    unreachable: "Can't reach the box.",
+  });
+});

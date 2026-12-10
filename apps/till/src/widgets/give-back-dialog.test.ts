@@ -287,6 +287,15 @@ describe("the choice", () => {
     await vi.waitFor(() => expect(choice(el, "dishes")).not.toBeNull());
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("localises the receipt-read Retry in %s", async (locale) => {
+    setLocale(locale);
+    const api = fakeGiveBackApi();
+    api.readGiveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { el } = await mount(api);
+    const retry = root(el).querySelector("[data-receipt-read-error] [data-first-read-retry]");
+    expect(retry?.textContent?.trim()).toBe("Torna-ho a provar");
+  });
+
   it("offers another receipt read after a generic unsuccessful reply", async () => {
     const api = fakeGiveBackApi();
     api.readGiveBack.mockRejectedValueOnce({ code: "server.internal", status: 500 });
