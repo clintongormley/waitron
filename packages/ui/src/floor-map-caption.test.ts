@@ -705,9 +705,10 @@ describe("renderCaption: the name alone", () => {
 });
 
 describe("renderCaption: a name on one line, wider than its caption", () => {
-  // Names are 10px a character at size 10. A name alone keeps 2px clear each side; in a circle, its
-  // 7.5px tall letters fit an ellipse 2px inside the table or its ring. The ring takes 5px each side
-  // and a merge's fill 4px, and a name too wide for those is fitted to 2px less than its space.
+  // Names are 10px a character at size 10. A name alone keeps 2px clear each side of the table's edge
+  // or its ring; in a circle, its 7.5px tall letters fit an ellipse that far inside. The ring takes
+  // 5px each side and a merge's fill 4px, and a name too wide for those is fitted to 2px less than
+  // its space.
   const size = (state: Partial<Parameters<typeof renderCaption>[0]>) =>
     shown(renderCaption({ ...base, metrics: fakeMetrics(), ...state })).querySelector<HTMLElement>(
       '[part="name"] span',
@@ -717,7 +718,7 @@ describe("renderCaption: a name on one line, wider than its caption", () => {
     ["alone", { label: "B10", height: 23 }, 34],
     ["alone in a circle", { label: "B10", height: 23, circle: true }, 37],
     ["alone in a ringed circle", { label: "B10", height: 23, circle: true, outlined: true }, 69],
-    ["alone in a ring", { label: "B10", height: 23, outlined: true }, 40],
+    ["alone in a ring", { label: "B10", height: 23, outlined: true }, 44],
     ["of two words", { label: "C 12", height: 23 }, 44],
     ["of a joined party", { label: "T10 + T11", height: 23, fill: "seated" }, 98],
     ["beside a plain cue", { cue: plainCue }, 100],

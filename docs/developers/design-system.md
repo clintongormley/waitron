@@ -877,9 +877,10 @@ joined box) beside the job line, cue or waiting ring it can show. Once any one d
 joined party with a narrower short name shows it; otherwise every one shows its full name. Rings,
 cues and job lines appearing during service do not change which form the room shows, but can make a
 name smaller: a name on one line that is still too wide is drawn smaller, down to 0.6 of its size,
-then cut. A name drawn alone on a table 2.4 times its text size tall can wrap onto two lines; one
-without a space wraps only if it is too wide for one line at 0.6 of its size. While a drag has shrunk the view, the
-room keeps its form until the map refits after the release.
+then cut. A name drawn alone can wrap onto two lines on a table at least 2.4 times its text size
+tall, unless the table is turned or has an allergy mark; one without a space wraps only if it is too
+wide for one line at 0.6 of its size. While a drag has shrunk the view, the room keeps its form until
+the map refits after the release.
 Tables sharing a `linkId` (one party at tables not pushed together) are drawn linked by a line, each
 with its own name in the room's form; the party's job line and cue are drawn on the first in number
 order only. Each one's spoken name gives its own name, and its short name where one is drawn, then the

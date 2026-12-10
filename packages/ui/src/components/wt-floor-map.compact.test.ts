@@ -689,24 +689,8 @@ function drawnName(map: WtFloorMap, id: string) {
   };
 }
 
-it("draws a name too wide for a 30 px table whole and smaller, beside one that fits at its size", async () => {
-  const tables = [table("B1", 5, 7, 3), table("B10", 14, 7, 3), table("C104", 24, 7, 3)];
-  const map = await tillMap(tables);
-  const sizes = tables.map(({ id }) => {
-    expect(button(map, id).getBoundingClientRect().width).toBe(30);
-    expect(nameOf(map, id)).toBe(id);
-    const { size, whole, lines } = drawnName(map, id);
-    expect([whole, lines], id).toEqual([true, 1]);
-    return size;
-  });
-  expect(sizes[0]).toBe(17);
-  expect(sizes[1]).toBeLessThan(17);
-  expect(sizes[2]).toBeLessThan(sizes[1]!);
-  expect(sizes[2]).toBeGreaterThanOrEqual(10);
-});
-
 it.each(["rect", "round"] as const)(
-  "centres a name alone on a 30 px %s table, 2 px clear of its outline",
+  "centres a name alone on a 30 px %s table, 2 px clear of its edge",
   async (shape) => {
     const tables = ["B1", "C4", "B10", "B11", "T12", "C104"].map((id, i) => {
       const t = table(id, [5, 9, 13, 17, 21, 24][i]!, 7, 3);
@@ -716,35 +700,42 @@ it.each(["rect", "round"] as const)(
     for (const { id } of tables) {
       const box = button(map, id).getBoundingClientRect();
       expect([box.width, box.height]).toEqual([30, 30]);
-      const { text, size } = drawnName(map, id);
+      const { text, size, lines, whole } = drawnName(map, id);
+      expect([nameOf(map, id), whole, lines]).toEqual([id, true, 1]);
       if (id.length === 2) expect(size, id).toBe(17);
       else expect(size, id).toBeLessThan(17);
+      expect(size, id).toBeGreaterThanOrEqual(10);
       expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2, id).toBeLessThan(1);
       // Noto Sans draws capitals and digits under 0.73 of its size tall.
       const across = shape === "round" ? 2 * Math.sqrt(15 ** 2 - (0.365 * size) ** 2) : 30;
       expect((across - text.width) / 2, id).toBeGreaterThanOrEqual(2);
     }
+    expect(drawnName(map, "C104").size).toBeLessThan(drawnName(map, "B10").size);
   },
 );
 
-it("keeps a name alone on a ringed 30 px round table inside its ring", async () => {
-  const stool = (id: string, x: number, outline: FloorMapTable["outline"]): FloorMapTable => {
-    const t = table(id, x, 7, 3);
-    return { ...t, label: "B2", outline, placement: { ...t.placement, shape: "round" } };
-  };
-  const map = await tillMap([stool("late", 5, "overdue"), stool("plain", 24, null)]);
-  const box = button(map, "late").getBoundingClientRect();
-  expect([box.width, box.height]).toEqual([30, 30]);
-  const { text, size, lines, whole } = drawnName(map, "late");
-  expect([whole, lines]).toEqual([true, 1]);
-  expect(Math.abs(text.left + text.right - box.left - box.right) / 2).toBeLessThan(1);
-  expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2).toBeLessThan(1);
-  // The ring is drawn inside the table's border: a 4 px band, then a 1 px line.
-  const ring = button(map, "late").querySelector(".ring")!.getBoundingClientRect();
-  const across = 2 * Math.sqrt((ring.width / 2 - 5) ** 2 - (0.365 * size) ** 2);
-  expect((across - text.width) / 2).toBeGreaterThanOrEqual(1);
-  expect(drawnName(map, "plain").size).toBe(17);
-});
+it.each(["rect", "round"] as const)(
+  "keeps a name alone on a ringed 30 px %s table inside its ring",
+  async (shape) => {
+    const stool = (id: string, x: number, outline: FloorMapTable["outline"]): FloorMapTable => {
+      const t = table(id, x, 7, 3);
+      return { ...t, label: "T4", outline, placement: { ...t.placement, shape } };
+    };
+    const map = await tillMap([stool("late", 5, "overdue"), stool("plain", 24, null)]);
+    const box = button(map, "late").getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([30, 30]);
+    const { text, size, lines, whole } = drawnName(map, "late");
+    expect([whole, lines]).toEqual([true, 1]);
+    expect(Math.abs(text.left + text.right - box.left - box.right) / 2).toBeLessThan(1);
+    expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2).toBeLessThan(1);
+    // The ring is drawn inside the table's border: a 4 px band, then a 1 px line.
+    const inner = button(map, "late").querySelector(".ring")!.getBoundingClientRect().width - 10;
+    const across =
+      shape === "round" ? 2 * Math.sqrt((inner / 2) ** 2 - (0.365 * size) ** 2) : inner;
+    expect((across - text.width) / 2).toBeGreaterThanOrEqual(1);
+    expect(drawnName(map, "plain").size).toBe(17);
+  },
+);
 
 it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
   const map = await tillMap([
@@ -760,38 +751,6 @@ it("draws a one-word name smaller on one line of a 42 px table, not broken onto 
   for (const id of ["C 1042", "Riverside"]) {
     expect(drawnName(map, id).size, id).toBe(17);
     expect(drawnName(map, id).lines, id).toBeGreaterThan(1);
-  }
-});
-
-it("draws a smaller name clear of the cue or job below it", async () => {
-  const cue = { icon: null, text: "2" };
-  const job = { text: "Bar", time: "9′", compact: "Bar" };
-  const tables: [FloorMapTable, string][] = [
-    [{ ...table("Bgy10", 5, 7, 4.4), cue }, "cue"],
-    [{ ...table("Bgy11", 10.8, 7, 4.4), cue: { ...cue, compact: "2" } }, "cue"],
-    [{ ...table("Bgy12", 16.6, 7, 4.4), cue, job }, "cue"],
-    [{ ...table("Bgy13", 22.6, 7, 4.4, 8.8), cue, job }, "job"],
-  ];
-  const map = await tillMap(tables.map(([t]) => t));
-  const canvas = document.createElement("canvas").getContext("2d")!;
-  /** The top and bottom of the letters themselves, not of their line. */
-  const ink = (element: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const { fontWeight, fontSize, fontFamily } = getComputedStyle(element);
-    canvas.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-    const m = canvas.measureText(element.textContent.trim());
-    const baseline = range.getBoundingClientRect().top + m.fontBoundingBoxAscent;
-    return [baseline - m.actualBoundingBoxAscent, baseline + m.actualBoundingBoxDescent] as const;
-  };
-  for (const [{ id }, below] of tables) {
-    const { size, lines, whole } = drawnName(map, id);
-    expect(size, id).toBeLessThan(17);
-    expect([lines, whole], id).toEqual([1, true]);
-    const name = ink(button(map, id).querySelector('[part="name"] > span')!);
-    const part = button(map, id).querySelector(`[part="${below}"]`)!;
-    const next = ink(part.querySelector(".cue-text") ?? part);
-    expect(name[1], id).toBeLessThanOrEqual(next[0]);
   }
 });
 

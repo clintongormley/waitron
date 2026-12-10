@@ -1,3 +1,4 @@
+import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 import type { FloorMapCue, FloorMapJob } from "../floor-map-fills.js";
 import { fakeCaptionMetrics } from "../test-helpers.js";
@@ -98,6 +99,20 @@ describe("the room's one name form, chosen from its tables at their busiest", ()
     // Inside the ring and the fill's inset the 110px name has the width less 2 × 9.
     expect(namesIn([joined(12.8), neighbour])).toEqual(["Terrace 4+5", "Bar 2"]);
     expect(namesIn([joined(12.7), neighbour])).toEqual(["T4+T5", "B2"]);
+  });
+
+  it("fits a ringed pair of round tables pushed together by their joined box, not as a circle", () => {
+    // Inside the ring and the fill's inset the 50px name has 68 - 2 × 9 = 50px.
+    const placement = { x: 0, y: 0, width: 3, height: 3, shape: "round", rotation: 0 } as const;
+    const [stool] = group("B1", "B1", placement, { placement, outline: "overdue" }).members;
+    const pair = {
+      ...group("B1+B2", "B1+B2", { width: 6.8, height: 3 }),
+      members: [stool!, stool!],
+    };
+    const host = document.createElement("div");
+    render(captionOf(pair, SCALE, undefined, metrics, false, false).caption!.content, host);
+    expect(host.querySelector('[part="name"]')!.textContent).toBe("B1+B2");
+    expect(host.querySelector('[part="name"] > span')).toBeNull();
   });
 
   it("judges a linked table whose party's job and cue are drawn elsewhere by its name alone", () => {

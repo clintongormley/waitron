@@ -507,9 +507,9 @@ refunded on arrival ([comparison](../superpowers/specs/2026-11-15-booking-fees-a
 ## A few table names are still cut on the till map's smallest tables
 
 Left open by A1991 (2026-12-10), which draws a name smaller until it fits, down to 0.6 of its size.
-On a 30 px table with 17 px text, a name of four or more characters is still cut while the table has
-a ring. On a table turned like a diamond, one of three or more is cut, and one of two while it has a
-ring. Pinching the map shows it whole.
+On a 30 px table with 17 px text, a name such as "C104" is still cut while the table has a ring, and a
+longer one such as "C1042" can be cut without one. On a table turned like a diamond, "B10" is cut, and
+"B2" while it has a ring. Pinching the map shows it whole.
 
 ## Bundle: Printer identity at enrolment
 
