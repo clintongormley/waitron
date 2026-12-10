@@ -5,7 +5,7 @@ import { readOrderRevision } from "../working-order-context.js";
 import { inTx, seatedWith, send } from "./bill-venue.js";
 import { RECIPIENT, type DeferredCloseKit } from "./deferred-close-fixture.js";
 import { correctCustomer } from "./customer-fix.js";
-import { adminTillCookie } from "./full-invoice-give-back.js";
+import { adminTillCookie, payPart, type Part } from "./full-invoice-give-back.js";
 import { setOrderInvoiceChoice } from "./order-writer-fixture.js";
 
 export const LIGHTHOUSE = {
@@ -33,14 +33,19 @@ export async function moveTo(t: DeferredCloseKit, saleId: string): Promise<strin
 /** A €12.00 full invoice to `RECIPIENT`, closed as a deferred payment, then moved by Change
  * customer to `LIGHTHOUSE`: a credit naming `RECIPIENT` and a new invoice naming `LIGHTHOUSE`.
  * With `correctedFirst`, the customer's details are corrected before the move; `correctionId` is
- * that correction's sale. */
-export async function movedDeferredInvoice(t: DeferredCloseKit, correctedFirst = false) {
+ * that correction's sale. With `part`, that part is paid before the close. */
+export async function movedDeferredInvoice(
+  t: DeferredCloseKit,
+  correctedFirst = false,
+  part?: Part,
+) {
   const party = await seatedWith(t.venue, "House salad");
   await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
     revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
     invoiceType: "F1",
     recipient: RECIPIENT,
   });
+  if (part !== undefined) await payPart(t.venue, party.tabId, part);
   await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
   const [sale] = await inTx(t.venue, (tx) =>
     tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, party.tabId)),

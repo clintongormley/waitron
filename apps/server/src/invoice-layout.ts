@@ -476,20 +476,6 @@ function paymentLines(facts: ReceiptFacts): Line[] {
   const money = (value: Decimal | string): string => formatMoney(value, locale);
   const deferred =
     facts.payment.deferred ?? (tender.method === "deferred" ? { account: null } : undefined);
-  if (deferred !== undefined) {
-    const { account } = deferred;
-    if (account === null) return [{ text: `${labels.deferredPayment}.` }];
-    const instruction = labels.transferInstruction.replace("{number}", () => band.invoiceNumber);
-    const iban = `${labels.iban}: ${formatIban(account.iban)}`;
-    return [
-      { text: `${labels.deferredPayment}. ${instruction}` },
-      {
-        text:
-          account.bankName === null ? iban : `${iban}   ${labels.bankName}: ${account.bankName}`,
-      },
-    ];
-  }
-
   const cardParts = (card: CardDetails | undefined, amount: Decimal): string[] => {
     if (card === undefined) return [`${labels.card} ${money(amount)}`];
     const entry = cardEntryLabel(card.entryMode, labels);
@@ -527,6 +513,28 @@ function paymentLines(facts: ReceiptFacts): Line[] {
     }
     for (const { amount, label } of given) refunds.push(`${label} ${money(negateDecimal(amount))}`);
   }
+  const listedOf = (): Line[] => [
+    ...paid.map((parts) => ({ text: parts.join(CONTACT_SEPARATOR) })),
+    ...refunds.map((text) => ({ text })),
+  ];
+  if (deferred !== undefined) {
+    const { account, owed: left } = deferred;
+    const shown: Line[] = [
+      ...listedOf(),
+      ...(left === undefined ? [] : [{ text: `${labels.owed} ${money(left)}`, bold: true }]),
+    ];
+    if (account === null) return [...shown, { text: `${labels.deferredPayment}.` }];
+    const instruction = labels.transferInstruction.replace("{number}", () => band.invoiceNumber);
+    const iban = `${labels.iban}: ${formatIban(account.iban)}`;
+    return [
+      ...shown,
+      { text: `${labels.deferredPayment}. ${instruction}` },
+      {
+        text:
+          account.bankName === null ? iban : `${iban}   ${labels.bankName}: ${account.bankName}`,
+      },
+    ];
+  }
   if (payments.length === 0 && tender.method === "cash") {
     paid.push([
       `${labels.cash} ${money(addDecimal(total, decimal(tender.change)))}`,
@@ -543,10 +551,7 @@ function paymentLines(facts: ReceiptFacts): Line[] {
         : [`${labels.tip} ${money(tender.tip)}`, `${labels.charged} ${money(tender.charged)}`]),
     ]);
   }
-  const listed = [
-    ...paid.map((parts) => ({ text: parts.join(CONTACT_SEPARATOR) })),
-    ...refunds.map((text) => ({ text })),
-  ];
+  const listed = listedOf();
   if (owed !== undefined) {
     return [...listed, { text: `${labels.owed} ${money(owed)}`, bold: true }];
   }

@@ -15,6 +15,7 @@ export const DEFERRED_PAYMENT_EXPORT_WORDS = {
     correctionsTotal: "Correctives total (EUR)",
     replacedBy: "Replaced by",
     reissuedAs: "Invoiced again as",
+    owed: "Owed (EUR)",
   },
   es: {
     sheet: "Pagos aplazados",
@@ -32,5 +33,6 @@ export const DEFERRED_PAYMENT_EXPORT_WORDS = {
     correctionsTotal: "Total rectificado (EUR)",
     replacedBy: "Sustituida por",
     reissuedAs: "Emitida de nuevo como",
+    owed: "Pendiente (EUR)",
   },
 } as const;

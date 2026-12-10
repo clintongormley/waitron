@@ -822,12 +822,7 @@ declare module "@waitron/shared" {
       | {
           workingOrderId: string;
           reason:
-            | "non_positive"
-            | "prior_payment"
-            | "prior_tender"
-            | "correction"
-            | "void"
-            | "final_without_deferral";
+            "non_positive" | "prior_tender" | "correction" | "void" | "final_without_deferral";
         }
       | {
           workingOrderId: string;

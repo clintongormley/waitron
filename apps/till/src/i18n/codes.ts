@@ -359,8 +359,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
   },
   "deferred_close.ineligible": {
-    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
-    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
+    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
+    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
   },
   "deferred_close.conflict": {
     en: "This bill's total or invoice changed since you opened this window.",
@@ -1209,8 +1209,8 @@ const CASH_TAKES: Record<string, { en: string; es: string }> = {
 const GENERIC = CODE_MESSAGES["server.internal"]!;
 
 const DEFERRED_TAKEN = {
-  en: "Someone has already taken a payment on this bill, closed it or cancelled it. The bill on screen now shows what happened.",
-  es: "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
+  en: "This bill has already been paid, closed or cancelled.",
+  es: "Esta cuenta ya se ha cobrado, cerrado o anulado.",
 };
 const DEFERRED_CORRECTED = {
   en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
@@ -1219,7 +1219,6 @@ const DEFERRED_CORRECTED = {
 
 /** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
 const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
-  prior_payment: DEFERRED_TAKEN,
   sold_by_old_box: {
     en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here.",
     es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros.",

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { balanceOf, billOf, paymentOf } from "../../test/bill-pay-app.js";
 import { billRow } from "../../test/find-bill-fixtures.js";
-import type { BillRefundView } from "../api/payments-api.js";
 import type { CloseDeferredResult } from "../api/deferred-close-types.js";
 import {
   type DeferredOfferInput,
@@ -12,7 +11,6 @@ import {
   deferredView,
   foundDeferredOffer,
   openedDeferred,
-  paymentsHoldMoney,
   sentClosure,
 } from "./deferred-close.js";
 
@@ -34,7 +32,7 @@ describe("deferredOffered", () => {
       [
         "the bill holds money",
         { bill: billOf({ hasPayments: true, holdsMoney: true }) },
-        { state: "hidden" },
+        { state: "offered" },
       ],
       [
         "the bill's payments were all given back in full",
@@ -62,7 +60,7 @@ describe("deferredGoneReason", () => {
       [
         "a payment settled it",
         billOf({ hasPayments: true, holdsMoney: true, status: "settled", outstanding: "0.00" }),
-        "prior_payment",
+        "final_without_deferral",
       ],
       ["a payment given back in full", billOf({ hasPayments: true }), undefined],
       ["settled with no payment", billOf({ status: "settled" }), "final_without_deferral"],
@@ -148,62 +146,6 @@ describe("deferredCloseRequest", () => {
   });
 });
 
-describe("paymentsHoldMoney", () => {
-  const refund = (over: Partial<BillRefundView>): BillRefundView => ({
-    id: "refund-1",
-    paymentId: "pay-1",
-    submissionId: "refund-sub-1",
-    appliedAmount: "10.00",
-    tipAmount: "0.00",
-    reason: "error",
-    state: "completed",
-    createdAt: "2026-09-30T20:05:00.000Z",
-    completedAt: "2026-09-30T20:05:00.000Z",
-    ...over,
-  });
-  const received = (refunds: BillRefundView[], tip = "0.00") =>
-    paymentOf({ applied: "10.00", tip, state: "received", refunds });
-
-  it("holds money as the server's close reads it: pending, or received and not all given back", () => {
-    const cases: [string, Parameters<typeof paymentsHoldMoney>[0], boolean][] = [
-      ["no payment", [], false],
-      ["a pending card", [paymentOf({ method: "card", state: "pending" })], true],
-      ["a received payment", [received([])], true],
-      ["a declined card", [paymentOf({ method: "card", state: "declined" })], false],
-      ["a failed card", [paymentOf({ method: "card", state: "failed" })], false],
-      ["given back in full", [received([refund({})])], false],
-      [
-        "given back in full over two refunds, tip included",
-        [
-          received(
-            [
-              refund({ appliedAmount: "6.00" }),
-              refund({ id: "refund-2", appliedAmount: "4.00", tipAmount: "1.00" }),
-            ],
-            "1.00",
-          ),
-        ],
-        false,
-      ],
-      ["given back in part", [received([refund({ appliedAmount: "5.00" })])], true],
-      ["its money given back but not its tip", [received([refund({})], "1.00")], true],
-      [
-        "a refund still pending",
-        [received([refund({ state: "pending", completedAt: null })])],
-        true,
-      ],
-      ["a refund that failed", [received([refund({ state: "failed", completedAt: null })])], true],
-      [
-        "one given back in full beside one still held",
-        [received([refund({})]), received([])],
-        true,
-      ],
-    ];
-    for (const [name, payments, expected] of cases)
-      expect([name, paymentsHoldMoney(payments)]).toEqual([name, expected]);
-  });
-});
-
 describe("counterDeferredOffered", () => {
   it("reads the Counter bill from the balance the Pay window read", () => {
     const counter = (over: Partial<Parameters<typeof counterDeferredOffered>[0]> = {}) =>
@@ -220,8 +162,8 @@ describe("counterDeferredOffered", () => {
       ["another bill's balance", counter({ billId: "wo-5" }), { state: "hidden" }],
       [
         "a payment holding money",
-        counter({ balance: balanceOf({ payments: [paymentOf({ state: "pending" })] }) }),
-        { state: "hidden" },
+        counter({ balance: balanceOf({ payments: [paymentOf({ state: "received" })] }) }),
+        { state: "offered" },
       ],
       [
         "a settled bill",
@@ -281,7 +223,7 @@ describe("foundDeferredOffer", () => {
             workingOrderId: "wo-4",
             invoiceNumber: "FS/160",
             collectionStatus: "left_without_paying",
-            stillOwed: "120.00",
+            stillOwed: "70.00",
           }),
           close,
           ...row,
@@ -292,15 +234,18 @@ describe("foundDeferredOffer", () => {
         ...over,
       });
     expect(found()).toEqual({
-      bill: { workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close },
+      bill: { workingOrderId: "wo-4", outstanding: "70.00", invoiceNumber: "FS/160", ...close },
       expectedEdit: edit,
     });
     expect(found({}, { collectionStatus: "waiting_for_payment" })).toEqual(found());
     expect(
       found({ edit: null }, { collectionStatus: null, orderStatus: "placed", invoiceNumber: null }),
-    ).toEqual({ bill: { workingOrderId: "wo-4", ...close }, expectedEdit: null });
+    ).toEqual({
+      bill: { workingOrderId: "wo-4", outstanding: "70.00", ...close },
+      expectedEdit: null,
+    });
     expect(found({ edit: null }, { invoiceNumber: null })).toEqual({
-      bill: { workingOrderId: "wo-4", ...close },
+      bill: { workingOrderId: "wo-4", outstanding: "70.00", ...close },
       expectedEdit: null,
     });
     const hidden: [string, ReturnType<typeof foundDeferredOffer>][] = [

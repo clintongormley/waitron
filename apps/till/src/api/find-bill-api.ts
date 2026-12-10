@@ -49,7 +49,7 @@ export type FoundBillClose = Pick<
 /** Find a bill's close as a deferred payment: what it repeats of the bill, and the edit state the
  * bill was read with, which every confirm sends. */
 export interface FoundDeferredOffer {
-  bill: FoundBillClose & Pick<PartyBill, "workingOrderId" | "invoiceNumber">;
+  bill: FoundBillClose & Pick<PartyBill, "workingOrderId" | "invoiceNumber" | "outstanding">;
   expectedEdit: BillEditExpected | null;
 }
 

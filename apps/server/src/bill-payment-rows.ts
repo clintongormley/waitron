@@ -235,22 +235,15 @@ export async function stillOwedOnIssuedBill(
 export function stillOwedOf(money: HeldMoney, workingOrderId: string, amountDue: Decimal): Decimal {
   return owedOf(amountDue, keptByIssuedBill(money, workingOrderId));
 }
-/**
- * Those of these bills that hold money: a pending payment, or received money not given back.
- * `besidesAdvances` leaves out the payments that paid an advance, whose money is on its own ticket.
- */
+/** Those of these bills that hold money: a pending payment, or received money not given back. */
 export async function billsHoldingMoney(
   tx: Transaction,
   workingOrderIds: readonly string[],
-  options: { besidesAdvances?: boolean } = {},
 ): Promise<Set<string>> {
-  const { held, advances } = await readHeld(tx, workingOrderIds);
-  const payments = held.filter(
-    ({ row }) => options.besidesAdvances !== true || !advances.payments.has(row.id),
-  );
+  const { held } = await readHeld(tx, workingOrderIds);
   return new Set(
     workingOrderIds.filter((workingOrderId) =>
-      holdsMoney(payments.filter(({ row }) => row.workingOrderId === workingOrderId)),
+      holdsMoney(held.filter(({ row }) => row.workingOrderId === workingOrderId)),
     ),
   );
 }
@@ -388,8 +381,8 @@ export async function readBillFigures(
 ): Promise<BillFigures> {
   const issued = await readOutstandingSaleForOrder(tx, id);
   if (issued !== undefined) {
-    const taken = sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
-    return { issued, meal: addDecimal(issued.amountDue, taken), due: issued.amountDue, advances };
+    const meal = addDecimal(issued.amountDue, advancesTakenOff(advances, id));
+    return { issued, meal, due: issued.amountDue, advances };
   }
   if (pricedMeal !== undefined) return unissuedFigures(id, advances, pricedMeal);
   const { total: meal, discounts } = await storedOrderFigures(tx, id);
@@ -401,8 +394,12 @@ export async function readBillFigures(
 /** The {@link BillFigures} of bill `id` before its invoice, `meal` its priced total and
  * `advances` the bill's. */
 function unissuedFigures(id: string, advances: BillAdvances, meal: Decimal): BillFigures {
-  const taken = sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
-  return { issued: undefined, meal, due: subtractDecimal(meal, taken), advances };
+  const due = subtractDecimal(meal, advancesTakenOff(advances, id));
+  return { issued: undefined, meal, due, advances };
+}
+/** What bill `id`'s advances take off its invoice; `advances` are the bill's. */
+export function advancesTakenOff(advances: BillAdvances, id: string): Decimal {
+  return sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
 }
 /**
  * When the bill's money already covers it, refuses as a payment that covers it is refused:

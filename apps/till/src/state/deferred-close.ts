@@ -1,8 +1,8 @@
-import { compareDecimal, decimal, addDecimal, subtractDecimal, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { FoundBillClose, FoundDeferredOffer } from "../api/find-bill-api.js";
 import type { BillRow } from "../api/find-bill-types.js";
-import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -17,36 +17,15 @@ export type DeferredOffer =
 
 export interface DeferredOfferInput {
   capabilities: readonly CapabilityFlag[];
-  bill: Pick<PartyBill, "workingOrderId" | "status" | "outstanding" | "holdsMoney">;
+  bill: Pick<PartyBill, "workingOrderId" | "status" | "outstanding">;
   /** A bill payment held or out, a card answer still unknown, or an unanswered whole payment. */
   paymentUnconfirmed: boolean;
-}
-
-/** Whether these payments hold money as the server's close reads them (`billsHoldingMoney` in
- * apps/server/src/bill-payment-rows.ts): a pending payment, or a received one whose money and tip its
- * completed refunds have not all given back. */
-export function paymentsHoldMoney(
-  payments: readonly Pick<BillPaymentView, "state" | "applied" | "tip" | "refunds">[],
-): boolean {
-  return payments.some((payment) => {
-    if (payment.state === "pending") return true;
-    if (payment.state !== "received") return false;
-    const given = payment.refunds
-      .filter((refund) => refund.state === "completed")
-      .flatMap((refund) => [decimal(refund.appliedAmount), decimal(refund.tipAmount)]);
-    const kept = subtractDecimal(
-      addDecimal(decimal(payment.applied), decimal(payment.tip)),
-      sumDecimals(given),
-    );
-    return compareDecimal(kept, decimal("0")) > 0;
-  });
 }
 
 export function deferredOffered(input: DeferredOfferInput): DeferredOffer {
   const { bill } = input;
   if (
     !input.capabilities.includes("close-deferred") ||
-    bill.holdsMoney === true ||
     (bill.status !== "open" && bill.status !== "placed") ||
     compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
   )
@@ -60,19 +39,14 @@ export function deferredOffered(input: DeferredOfferInput): DeferredOffer {
 export function counterDeferredOffered(input: {
   capabilities: readonly CapabilityFlag[];
   billId: string;
-  balance: Pick<BillBalance, "workingOrderId" | "status" | "outstanding" | "payments"> | null;
+  balance: Pick<BillBalance, "workingOrderId" | "status" | "outstanding"> | null;
   paymentUnconfirmed: boolean;
 }): DeferredOffer {
   const { balance, billId } = input;
   if (balance === null || balance.workingOrderId !== billId) return { state: "hidden" };
   return deferredOffered({
     capabilities: input.capabilities,
-    bill: {
-      workingOrderId: billId,
-      status: balance.status,
-      outstanding: balance.outstanding,
-      ...(paymentsHoldMoney(balance.payments) ? { holdsMoney: true as const } : {}),
-    },
+    bill: { workingOrderId: billId, status: balance.status, outstanding: balance.outstanding },
     paymentUnconfirmed: input.paymentUnconfirmed,
   });
 }
@@ -82,10 +56,9 @@ export function counterDeferredOffered(input: {
  * the till words (`codeMessage`); undefined when none of them fits.
  */
 export function deferredGoneReason(
-  bill: Pick<PartyBill, "status" | "outstanding" | "holdsMoney"> | undefined,
+  bill: Pick<PartyBill, "status" | "outstanding"> | undefined,
 ): string | undefined {
   if (bill === undefined) return undefined;
-  if (bill.holdsMoney === true) return "prior_payment";
   if (bill.status === "settled") return "final_without_deferral";
   if (bill.status === "abandoned") return "void";
   if (compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0) return "non_positive";
@@ -98,6 +71,7 @@ export type DeferredBill = Pick<
   | "workingOrderId"
   | "revision"
   | "total"
+  | "outstanding"
   | "invoiceType"
   | "recipient"
   | "invoiceNumber"
@@ -130,6 +104,7 @@ export function foundDeferredOffer(input: {
   return {
     bill: {
       workingOrderId: row.workingOrderId,
+      outstanding: row.stillOwed,
       ...(row.invoiceNumber === null ? {} : { invoiceNumber: row.invoiceNumber }),
       ...row.close,
     },
@@ -252,7 +227,7 @@ export function deferredView(open: DeferredClosing): DeferredCloseBill {
   const recipient = bill.invoiceType === "F1" ? bill.recipient : null;
   return {
     label: open.label,
-    total: bill.total,
+    total: bill.outstanding,
     customer:
       bill.latestCustomer !== undefined && bill.latestCustomerTaxId !== undefined
         ? { legalName: bill.latestCustomer, taxId: bill.latestCustomerTaxId }

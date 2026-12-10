@@ -1031,8 +1031,8 @@ it("A773 pass says the action failed and the screen refreshed when its card went
 it.each([
   [
     "deferred_close.ineligible",
-    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
-    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
+    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
+    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
   ],
   [
     "deferred_close.conflict",
@@ -1054,8 +1054,8 @@ it("words the merge refusal for invoice details that changed, in both languages"
 });
 
 const deferredTaken = [
-  "Someone has already taken a payment on this bill, closed it or cancelled it. The bill on screen now shows what happened.",
-  "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
+  "This bill has already been paid, closed or cancelled.",
+  "Esta cuenta ya se ha cobrado, cerrado o anulado.",
 ] as const;
 const deferredCorrected = [
   "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
@@ -1063,7 +1063,6 @@ const deferredCorrected = [
 ] as const;
 
 it.each([
-  ["prior_payment", ...deferredTaken],
   [
     "sold_by_old_box",
     "The old main box already invoiced a card payment for this bill before it returned its records here.",

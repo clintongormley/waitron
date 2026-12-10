@@ -323,7 +323,7 @@ describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invo
     const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
 
     expect(read.status).toBe(200);
-    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "7.00" } });
+    expect(read.json).toMatchObject({ invoiceNumber: null, close: { total: "12.00" } });
     const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "7.00" });
@@ -414,7 +414,7 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
       partyClosed: true,
       paid: "5.00",
       stillOwed: "7.00",
-      close: { total: "7.00" },
+      close: { total: "12.00" },
     });
     const closed = await closeDeferred(
       t,
@@ -449,7 +449,7 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
     });
   });
 
-  it("offers a part-paid bill for collection once its party has closed, with no close, which Defer payment refuses", async () => {
+  it("offers a part-paid bill for collection once its party has closed, with the close Defer payment takes", async () => {
     const t = await deferredCloseVenue(store.db);
     await allowCloseDeferred(t);
     const party = await leftUnpaidHolding(t, "part");
@@ -462,14 +462,10 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
       partyClosed: true,
       paid: "5.00",
       stillOwed: "7.00",
-      close: null,
+      close: { total: "12.00" },
     });
-    const refused = await closeDeferredAsRequested(t, party.tabId, "12.00", read.json.edit);
-    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "deferred_close.ineligible",
-      params: { reason: "prior_payment" },
-    });
+    const closed = await closeDeferredAsRequested(t, party.tabId, "12.00", read.json.edit);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
   });
 
   it("keeps collection from a printed part-paid bill whose guests are still seated, and from a left-unpaid bill a payment is still pending on", async () => {

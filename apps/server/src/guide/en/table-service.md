@@ -1743,7 +1743,8 @@ when the money the bill has already received covers the meal.
 Use this when the customer will pay the bill later, outside Waitron. Open **Pay** on the bill
 and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
-records no payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
+records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
+If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill** and choose **Defer payment** there.
 
@@ -1753,11 +1754,13 @@ to be paid later** in that profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**
-([how to set it](table-service.md#business-details)), they say only **Deferred payment**. If
-the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**.
+([how to set it](table-service.md#business-details)), they ask for no transfer and say
+**Deferred payment**. If the customer later asks for a full invoice, make the receipt a full
+invoice from **Find a bill**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.
+Its **Owed (EUR)** column is what was left to pay when the bill was closed.
 
 ## Practise with different devices in Demo {#demo-devices}
 

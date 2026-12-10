@@ -273,9 +273,10 @@ Remaining Stripe qualification and maintenance.
 - **Closing a bill as a deferred payment is final in Waitron** (owner, 2026-10-21 02:40, A275;
   the words "Deferred payment" / «Pago aplazado», owner, 2026-11-11). The invoice is issued at the
   meal and the table freed; there is no awaiting-payment balance, later money-received entry,
-  part payment, reversal, receivables ledger or unpaid-debt list. The amount shows separately in
+  later part payment, reversal, receivables ledger or unpaid-debt list. The amount shows separately in
   the day's close and in the accountant's export, and the accountant reconciles the bank outside
-  Waitron.
+  Waitron. Since A1972, part payments taken before the close stay on the invoice and only what is
+  left is deferred.
 
 - **A deferred-payment invoice tells the customer how to pay by bank transfer; no other invoice
   does** (owner, 2026-11-22, approving the design; on the change email: "with the email"). The A4 page and the till
@@ -289,6 +290,10 @@ Remaining Stripe qualification and maintenance.
   already did: only the newest version asks for the transfer, under its own number. A reprint of
   an original whose customer's details were corrected says the payment was deferred, with no bank
   details.
+  Since A1972, a deferred bill that already held part payments lists them, then **Remaining** with
+  the deferred line's own amount, before the transfer request. A cancelled or restated original of
+  one lists its payments, then «Pago aplazado», with no amount owed (P21 as read by the watcher,
+  2026-12-09 20:21).
 
 - **Silent-provider qualification, 2026-11-16:** two real Chromium Payments tabs over loopback
   HTTP/1.1 retained two live streams and two silent-provider reads; an unrelated authenticated

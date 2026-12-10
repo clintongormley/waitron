@@ -22,6 +22,7 @@ import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
+  type HeldMoney,
   type PaymentMoney,
   type PaymentRow,
   type BillFigures,
@@ -306,6 +307,23 @@ async function readyToIssue(
   };
 }
 
+/** The tenders a bill's invoice is settled with from its part payments, oldest first: one for each
+ * received payment still holding money, its tip included, the payments that paid an advance aside:
+ * an advance's money is on its own ticket. */
+export function partPaymentTenders({ held, advances }: HeldMoney): SettleSaleTender[] {
+  return held
+    .filter((payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment))
+    .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
+    .map(({ row, netApplied, netTip }) => ({
+      method: row.method,
+      amount: money(addDecimal(netApplied, netTip)),
+      tipAmount: money(netTip),
+      cashTendered: row.tendered === null ? null : centsToDecimal(row.tendered),
+      settledAt: new Date(row.receivedAt!),
+      billPaymentId: row.id,
+    }));
+}
+
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
  * after its payments were taken: the moment the last of those still holding money was accepted is
@@ -328,16 +346,7 @@ async function issueOrSettleWhenFullyPaid(
   const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);
   const paid = crediting || holding.some(({ netApplied }) => compareDecimal(netApplied, ZERO) > 0);
-  const tendersOfBill: SettleSaleTender[] = [...holding]
-    .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
-    .map(({ row, netApplied, netTip }) => ({
-      method: row.method,
-      amount: money(addDecimal(netApplied, netTip)),
-      tipAmount: money(netTip),
-      cashTendered: row.tendered === null ? null : centsToDecimal(row.tendered),
-      settledAt: new Date(row.receivedAt!),
-      billPaymentId: row.id,
-    }));
+  const tendersOfBill = partPaymentTenders({ held, advances: figures.advances });
 
   const lastReceipt = ownReceived
     .map((row) => row.receivedAt!)

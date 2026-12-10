@@ -1855,8 +1855,9 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. Abre **Cobrar** en
 la cuenta y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
-definitivamente. No registra ningún pago de la cuenta, ni ahora ni después, y la cuenta muestra
+definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
+Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es lo que aún se debe.
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta** y elegir **Aplazar el pago** allí.
 
@@ -1866,13 +1867,15 @@ responsable activa **Permite dejar una cuenta pendiente de pago** en ese perfil,
 dispositivo** del panel.
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
-factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
-Negocio** ([cómo indicarla](table-service.md#business-details)), dicen solo **Pago aplazado**.
+factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local → Negocio**
+([cómo indicarla](table-service.md#business-details)), no piden transferencia y dicen
+**Pago aplazado**.
 Si el cliente pide después una factura completa, pasa el ticket a factura completa desde **Buscar
 cuenta**.
 
 En **Ventas y recaudación** del panel, selecciona las jornadas que quieras y elige **Descargar
 para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas en esas jornadas.
+Su columna **Pendiente (EUR)** es lo que quedaba por pagar al cerrar la cuenta.
 
 ## Practicar con distintos dispositivos en Demostración {#demo-devices}
 

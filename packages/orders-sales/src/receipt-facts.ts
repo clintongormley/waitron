@@ -99,7 +99,13 @@ export interface ReceiptDocumentInput {
   testPage?: { printer: string };
   /** Set when the sale, one it replaces, or the receipt a full invoice was made from, was closed as
    * a deferred payment. */
-  deferredPayment?: { account: BankAccount | null };
+  deferredPayment?: DeferredPayment;
+}
+
+/** `owed` is the deferred line's own amount, set only when that sale also holds other payments. */
+export interface DeferredPayment {
+  account: BankAccount | null;
+  owed?: Decimal;
 }
 
 export const CONTACT_SEPARATOR = " · ";
@@ -216,7 +222,7 @@ export type ReceiptFacts = ReceiptFigures & {
     payments?: BillTenderLine[];
     tender: TenderBlock;
     owed?: Decimal;
-    deferred?: { account: BankAccount | null };
+    deferred?: DeferredPayment;
   };
   guests?: number;
   footerMessage?: string;

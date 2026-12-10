@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { unzipSync } from "fflate";
 import { row, sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
-import { describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { sales, withTransaction } from "@waitron/db";
 import { hashPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { receiptLabelsFor } from "@waitron/country-packs";
@@ -16,7 +16,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
-import { adminTillCookie } from "./testing/full-invoice-give-back.js";
+import { adminTillCookie, payPart } from "./testing/full-invoice-give-back.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { credit } from "./testing/order-venue.js";
 import {
   RECIPIENT,
@@ -114,6 +115,7 @@ describe("listDeferredPaymentInvoices", () => {
         correctionsTotal: "0.00",
         replacedBy: null,
         reissuedAs: null,
+        owed: "18.00",
       },
     ]);
     expect(await list(days.issued, days.issued)).toEqual([]);
@@ -210,7 +212,13 @@ describe("listDeferredPaymentInvoices", () => {
     });
     const sheet = await deferredSheet(await accountantDownload(day));
     const original = worksheetRows(sheet).find(([number]) => number === numberOf(sale!.id));
-    expect(original?.slice(9)).toEqual([numberOf(refund), "-1.21", numberOf(replacement), ""]);
+    expect(original?.slice(9)).toEqual([
+      numberOf(refund),
+      "-1.21",
+      numberOf(replacement),
+      "",
+      "18.00",
+    ]);
   });
 
   it("keeps a receipt made a full invoice as it was, naming the full invoice and then its replacement", async () => {
@@ -243,26 +251,29 @@ describe("listDeferredPaymentInvoices", () => {
       correctionsTotal: "0.00",
       replacedBy: null,
       reissuedAs: numberOf(swap.invoiceSaleId),
+      owed: "18.00",
     });
     const numbers = (await list(day, day)).map((row) => row.invoiceNumber);
     expect(numbers).not.toContain(numberOf(swap.creditSaleId));
     expect(numbers).not.toContain(numberOf(swap.invoiceSaleId));
     const sheet = await deferredSheet(await accountantDownload(day));
-    const { replacedBy, reissuedAs } = DEFERRED_PAYMENT_EXPORT_WORDS.es;
-    expect(row(sheet, 2).slice(11)).toEqual([replacedBy, reissuedAs]);
+    const { replacedBy, reissuedAs, owed } = DEFERRED_PAYMENT_EXPORT_WORDS.es;
+    expect(row(sheet, 2).slice(11)).toEqual([replacedBy, reissuedAs, owed]);
     expect(deferredPaymentsSheet([], "en").rows[1]!.slice(11)).toEqual([
       "Replaced by",
       "Invoiced again as",
+      "Owed (EUR)",
     ]);
     expect(deferredPaymentsSheet([], "es").rows[1]!.slice(11)).toEqual([
       "Sustituida por",
       "Emitida de nuevo como",
+      "Pendiente (EUR)",
     ]);
     expect(
       worksheetRows(sheet)
         .find(([number]) => number === numberOf(sale!.id))
         ?.slice(11),
-    ).toEqual(["", numberOf(swap.invoiceSaleId)]);
+    ).toEqual(["", numberOf(swap.invoiceSaleId), "18.00"]);
 
     const replacement = await inTx(t.venue, (tx) =>
       insertCorrective(tx, swap.invoiceSaleId, { replaces: true }),
@@ -394,7 +405,7 @@ describe("listDeferredPaymentInvoices", () => {
       worksheetRows(sheet)
         .find(([cell]) => cell === number)
         ?.slice(8),
-    ).toEqual(["12.00", "", "0.00", "", numberOf(moved.invoiceSaleId)]);
+    ).toEqual(["12.00", "", "0.00", "", numberOf(moved.invoiceSaleId), "12.00"]);
   });
 
   it("counts a refund of a moved invoice's new invoice on the moved invoice's row", async () => {
@@ -416,7 +427,31 @@ describe("listDeferredPaymentInvoices", () => {
       worksheetRows(sheet)
         .find(([cell]) => cell === number)
         ?.slice(8),
-    ).toEqual(["12.00", numberOf(refund), "-1.21", "", numberOf(moved.invoiceSaleId)]);
+    ).toEqual(["12.00", numberOf(refund), "-1.21", "", numberOf(moved.invoiceSaleId), "12.00"]);
+  });
+
+  it("gives a bill deferred after a tipped card part payment the deferred line's amount as owed, its tip left out", async () => {
+    await setTipsForTest(t.venue.db, true);
+    onTestFinished(() => setTipsForTest(t.venue.db, false));
+    const party = await seatedWith(t.venue, "House salad");
+    await payPart(t.venue, party.tabId, { reader: "5.00" }, { addedTip: "1.00", tip: "1.00" });
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+    const day = closedDay(party.tabId);
+    const [sale] = await inTx(t.venue, (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, party.tabId)),
+    );
+    const number = numberOf(sale!.id);
+
+    expect((await list(day, day)).find((row) => row.invoiceNumber === number)).toMatchObject({
+      total: "12.00",
+      owed: "7.00",
+    });
+    const sheet = await deferredSheet(await accountantDownload(day));
+    expect(
+      worksheetRows(sheet)
+        .find(([cell]) => cell === number)
+        ?.slice(8),
+    ).toEqual(["12.00", "", "0.00", "", "", "7.00"]);
   });
 });
 
@@ -474,6 +509,7 @@ it("includes signed credit amounts as numbers in the accountant attachment", asy
     "-1.10",
     "",
     "",
+    "18.00",
   ]);
   expect(sheet).toContain('<c r="K3" t="n" s="1"><v>-1.10</v></c>');
   expect(row(sheet, 4)).toEqual([]);

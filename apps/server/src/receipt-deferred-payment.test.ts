@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { sales } from "@waitron/db";
@@ -7,6 +7,8 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
 import { ibanGroups, saleId as brandSaleId } from "@waitron/shared";
 import { cashPayment, inTx, seatedWith } from "./testing/bill-venue.js";
+import { payPart, type Part } from "./testing/full-invoice-give-back.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import {
   deferredCloseVenue,
   RECIPIENT,
@@ -32,6 +34,7 @@ import {
   correctiveRecordsOf,
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { formatMoney } from "./receipt-money.js";
 import "./errors.js";
 
 const IBAN = "ES9121000418450200051332";
@@ -72,6 +75,14 @@ async function deferredSale(): Promise<typeof sales.$inferSelect> {
   const billId = await t.counterOrder("placed", true);
   await t.close(await t.requestFor(billId, "18.00", null));
   return saleOf(billId);
+}
+
+/** A House salad (€12.00) with `part` paid, then closed as a deferred payment. */
+async function partPaidDeferredSale(part: Part, extra?: Record<string, unknown>) {
+  const party = await seatedWith(t.venue, "House salad");
+  await payPart(t.venue, party.tabId, part, extra);
+  await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+  return saleOf(party.tabId);
 }
 
 const instruction = (number: string): string =>
@@ -212,6 +223,10 @@ describe("readDeferredPayment", () => {
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH t USING INDEX tenders_sale_idx/u));
     expect(steps.filter((step) => /^SCAN t\b/u.test(step))).toEqual([]);
     expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH paid USING (COVERING )?INDEX tenders_sale_idx/u),
+    );
+    expect(steps.filter((step) => /^SCAN paid\b/u.test(step))).toEqual([]);
+    expect(steps).toContainEqual(
       expect.stringMatching(/^SEARCH x USING (COVERING )?INDEX sale_reissues_invoice_key/u),
     );
     expect(steps.filter((step) => /^SCAN x\b/u.test(step))).toEqual([]);
@@ -254,6 +269,35 @@ describe("deferred-payment instructions on the documents", () => {
   const numberOf = async (saleId: string): Promise<string> =>
     (await inTx(t.venue, (tx) => readTransactionReceipt(t.venue.backend, tx, t.venue.cfg, saleId)))
       .invoiceNumber;
+  const a4Lines = async (saleId: string): Promise<string[]> => {
+    const document = await inTx(t.venue, (tx) =>
+      readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, saleId),
+    );
+    return layoutA4Invoice(document)
+      .flatMap((one) =>
+        one.elements.flatMap((element) => (element.kind === "text" ? [element.text] : [])),
+      )
+      .map((line) => flat([line]));
+  };
+  const cashFive = `${labels.cash} ${formatMoney("5.00", "es-ES")}`;
+  /** A cancelled or restated original's payments, then «Pago aplazado.», and nothing it owes. */
+  const expectPaymentsThenDeferredAlone = async (saleId: string): Promise<void> => {
+    const transfer = labels.transferInstruction.split("{number}")[0]!.trim();
+    const roll = (await receiptLines(saleId, "80mm")).map((line) => flat([line]));
+    expect(roll.indexOf(cashFive)).toBeGreaterThan(-1);
+    expect(roll.indexOf(labels.deferredPayment)).toBeGreaterThan(roll.indexOf(cashFive));
+    const page = await a4Lines(saleId);
+    const cash = page.indexOf(cashFive);
+    expect(cash).toBeGreaterThan(-1);
+    expect(page[cash + 1]).toBe(`${labels.deferredPayment}.`);
+    for (const lines of [roll, page]) {
+      expect(flat(lines)).not.toContain(labels.paid);
+      expect(flat(lines)).not.toContain(labels.owed);
+      expect(flat(lines)).not.toContain(labels.iban);
+      expect(flat(lines)).not.toContain(transfer);
+    }
+    expect(roll).not.toContain(labels.paymentMethodHeading);
+  };
 
   it("prints the heading, the instruction and the account on a 58 mm roll", async () => {
     await setAccount(IBAN, BANK);
@@ -352,6 +396,15 @@ describe("deferred-payment instructions on the documents", () => {
       expect(flat(lines)).not.toContain(transfer);
       expect(flat(lines)).not.toContain(labels.iban);
     }
+
+    const partPaid = await movedDeferredInvoice(t, false, { cash: "5.00" });
+    expect(flat(await receiptLines(partPaid.invoiceSaleId, "80mm"))).toContain(
+      `${labels.owed} ${formatMoney("7.00", "es-ES")}`,
+    );
+    for (const id of [partPaid.originalSaleId, partPaid.creditSaleId]) {
+      expect(flat(await receiptLines(id, "80mm"))).not.toContain(labels.owed);
+    }
+    await expectPaymentsThenDeferredAlone(partPaid.originalSaleId);
     const page = await inTx(t.venue, (tx) =>
       readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, moved.originalSaleId),
     );
@@ -368,6 +421,61 @@ describe("deferred-payment instructions on the documents", () => {
       element.kind === "text" ? [element.text] : [],
     );
     expect(flat(texts)).not.toContain(transfer);
+  });
+
+  it("prints a part-paid deferred original that a restatement replaced with its payment and «Pago aplazado.» alone", async () => {
+    await setAccount(IBAN, BANK);
+    const sale = await partPaidDeferredSale({ cash: "5.00" });
+    await inTx(t.venue, (tx) =>
+      insertCorrective(tx, sale.id, { total: "0.00", restates: sale.id, restatedTotal: "12.00" }),
+    );
+    await expectPaymentsThenDeferredAlone(sale.id);
+  });
+
+  it("prints a part-paid deferred A4 invoice's payment and what is still owed when the venue has no bank account", async () => {
+    await setAccount("", "");
+    onTestFinished(() => setAccount(IBAN, BANK));
+    const sale = await partPaidDeferredSale({ cash: "5.00" });
+    const page = await a4Lines(sale.id);
+    const owed = page.indexOf(`${labels.owed} ${formatMoney("7.00", "es-ES")}`);
+    expect(page[owed - 1]).toBe(cashFive);
+    expect(page[owed + 1]).toBe(`${labels.deferredPayment}.`);
+    expect(flat(page)).not.toContain(labels.paid);
+    expect(flat(page)).not.toContain(labels.iban);
+  });
+
+  it("lists a part payment, then what is still owed as the deferred line's amount, then the transfer", async () => {
+    await setAccount(IBAN, BANK);
+    const sale = await partPaidDeferredSale({ cash: "5.00" });
+    const lines = (await receiptLines(sale.id, "80mm")).map((line) => flat([line]));
+    const cash = lines.indexOf(`${labels.cash} ${formatMoney("5.00", "es-ES")}`);
+    const owed = lines.indexOf(`${labels.owed} ${formatMoney("7.00", "es-ES")}`);
+    const heading = lines.indexOf(labels.paymentMethodHeading);
+    expect(cash).toBeGreaterThan(-1);
+    expect(owed).toBeGreaterThan(cash);
+    expect(heading).toBeGreaterThan(owed);
+    expect(flat(lines.slice(heading + 1))).toContain(instruction(await numberOf(sale.id)));
+  });
+
+  it("leaves a card part payment's tip out of what is owed, on the roll and on A4", async () => {
+    await setAccount(IBAN, BANK);
+    await setTipsForTest(t.venue.db, true);
+    onTestFinished(() => setTipsForTest(t.venue.db, false));
+    const sale = await partPaidDeferredSale({ reader: "5.00" }, { addedTip: "1.00", tip: "1.00" });
+    const owed = `${labels.owed} ${formatMoney("7.00", "es-ES")}`;
+    expect(flat(await receiptLines(sale.id, "80mm"))).toContain(owed);
+
+    const page = await a4Lines(sale.id);
+    const number = await numberOf(sale.id);
+    const card = page.findIndex((line) =>
+      line.endsWith(`${labels.tip} ${formatMoney("1.00", "es-ES")}`),
+    );
+    expect(page[card]).toMatch(new RegExp(`^${labels.card}\\b`, "u"));
+    expect(page.indexOf(owed)).toBeGreaterThan(card);
+    expect(page.findIndex((line) => line.startsWith(instruction(number)))).toBeGreaterThan(
+      page.indexOf(owed),
+    );
+    expect(flat(page)).not.toContain(labels.paid);
   });
 
   it("shows the same lines in the till's on-screen receipt", async () => {
