@@ -95,6 +95,15 @@ changed, and only when the two share a code file. So a test `main` left alone, a
 in a package the branch did not change (even one that depends on a package the branch changed), and
 a test `main` added when the two share no code file are still found only by the next full run.
 
+**When both sides changed a file that has a size limit, also run the size check on the merged tree**
+(watcher, 10 December 2026): `pnpm exec vitest run scripts/product-file-size.test.ts` from the root of
+the third check's throwaway checkout. A failure sends the branch back, and its result goes in the same
+PR comment. The limits are in `scripts/product-file-size-limits.json`; a product TypeScript file not
+listed there has a limit of 1,000 lines. The four checks do not run this guard. #5667 (9 December 2026)
+passed them with `apps/till/src/till-app.ts` at 15,363 lines, exactly its limit on the branch; `main` had
+meanwhile cut the file to 14,792 and the limit to 14,797, so the merge came to 14,815 and the root guards
+failed on `main`.
+
 **When `main` moves again before the merge, the checks are redone only if the move could change
 their answer** (owner, 2026-11-16). `/land-branch` runs them without the shared landing lock and
 records the `main` they ran against (`CHECKED`); once it holds the lock it fetches again. If `main`
