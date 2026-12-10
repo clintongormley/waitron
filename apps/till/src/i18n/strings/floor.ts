@@ -33,6 +33,7 @@ export const catalanFloor = {
   "table.menu_guests": "{n} comensals",
   "table.name_label": "Nom",
   "table.name_too_long": "El nom no pot superar els 40 caràcters",
+  "table.no_other_tables": "No hi ha cap altra taula",
   "table.party_scope": "{name} ({tables})",
   "table.this_party": "Aquests comensals",
   "table.to_counter": "El taulell",

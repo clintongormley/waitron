@@ -329,7 +329,7 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | Staff label | Source wording | Use in Waitron |
 | --- | --- | --- |
 | Cereals que continguin gluten | «Cereals que continguin gluten i productes derivats» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | Same staff group name in both languages, without the guide’s reference to derivatives. |
-| Diòxid de sofre i sulfits | «Diòxid de sofre i sulfits en quantitats superiors a 10 mg/kg» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | Same staff group name in both languages. |
+| Diòxid de sofre i sulfits | «Diòxid de sofre i sulfits en quantitats superiors a 10 mg/kg» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | The shared staff group name omits the guide’s concentration threshold. |
 | Nous de macadàmia o d’Austràlia | Editorial wording carried from the kitchen ticket. | Valencian retains «Anous». |
 
 ### Producing and checking words

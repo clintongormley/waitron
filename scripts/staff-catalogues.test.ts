@@ -144,6 +144,7 @@ const tillSharedTableKeys = new Set([
   "table.menu_guests",
   "table.name_label",
   "table.name_too_long",
+  "table.no_other_tables",
   "table.party_scope",
   "table.this_party",
   "table.to_counter",

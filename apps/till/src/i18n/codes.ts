@@ -83,7 +83,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device_zones.invalid": {
     en: "Choose the zones this device shows and a starting zone from that list.",
     es: "Elige las zonas que muestra este dispositivo y una zona inicial de esa lista.",
-    "ca-ES": "La selecció de zones o la zona d’inici no és vàlida.",
+    "ca-ES": "La selecció de zones o la zona que s’obre primer no és vàlida.",
+    "ca-ES-valencia": "La selecció de zones o la zona que s’obri primer no és vàlida.",
   },
   "device_zones.changed": {
     en: "These zone choices changed.",
