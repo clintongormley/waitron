@@ -1245,6 +1245,7 @@ export class MenusScreen extends LitElement {
       this.#structureRefusal.folderMissing(key),
     );
     if (editor === undefined) return;
+    if (editor) this.#structureRefusal.clear();
     this.editingSection =
       editor?.key === "edit-section"
         ? (this.sections.find((section) => section.id === editor.id) ?? null)

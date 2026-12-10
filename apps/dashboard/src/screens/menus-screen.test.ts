@@ -3879,6 +3879,16 @@ it("keeps a missing section notice when a saved link also opens the Clashes filt
   expect(modal(el, "new-section").open).toBe(false);
 });
 
+it("clears a missing-section notice when navigation opens a different section editor", async () => {
+  const el = await mount(api(), `${LUNCH_PATH}/edit-section/gone`);
+  await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+  const notice = () => q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner');
+  expect(notice()?.message).toBe(t("menus.section_unavailable"));
+  await visit(el, `${LUNCH_PATH}/edit-section/s-beer`, "Lunch Menu");
+  await expect.poll(() => modal(el, "new-section").open).toBe(true);
+  expect(notice()).toBeNull();
+});
+
 it("opens a copied section editor once the Structure retry loads it", async () => {
   const fixture = api();
   const client = api({
