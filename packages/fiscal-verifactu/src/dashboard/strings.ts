@@ -40,8 +40,7 @@ const en = {
   "aeat_certificate.diagnosis.intro":
     "Opening this panel sends nothing to AEAT. Read again checks the chosen file without contacting AEAT. Run check sends AEAT one read-only request; it files nothing and installs nothing.",
   "aeat_certificate.diagnosis.busy": "Checking the certificate file…",
-  "aeat_certificate.diagnosis.unavailable":
-    "The result is unavailable. No remote cause has been established. Choose Read again for a new inspection.",
+  "aeat_certificate.diagnosis.unavailable": "Request unsuccessful, please try again.",
   "aeat_certificate.diagnosis.copy": "Copy evidence",
   "aeat_certificate.diagnosis.copied": "Evidence copied.",
   "aeat_certificate.diagnosis.copy_failed": "The browser could not copy the evidence.",
@@ -130,14 +129,10 @@ const en = {
   "aeat_certificate.dialog.save": "Save",
   "aeat_certificate.dialog.busy": "Checking with AEAT…",
   "aeat_certificate.refused.too_large": "This file is too large to be a certificate.",
-  "aeat_certificate.refused.unavailable":
-    "The box could not check this certificate. Try again, or Cancel to stop.",
-  "aeat_certificate.refused.unreadable":
-    "Waitron cannot read this file. Choose the .pfx or .p12 file.",
-  "aeat_certificate.refused.old_encryption":
-    "This file uses an old encryption. Export it again with current encryption.",
-  "aeat_certificate.refused.no_private_key":
-    "This file has no private key. Export it again with the private key.",
+  "aeat_certificate.refused.unavailable": "The box could not check this certificate.",
+  "aeat_certificate.refused.unreadable": "Waitron cannot read this certificate file.",
+  "aeat_certificate.refused.old_encryption": "This file uses an old encryption.",
+  "aeat_certificate.refused.no_private_key": "This file has no private key.",
   "aeat_certificate.refused.passphrase_wrong": "This passphrase does not open the file.",
   "aeat_certificate.refused.expired": "This certificate expired on {date}.",
   "aeat_certificate.refused.not_yet_valid": "This certificate is valid only from {date}.",
@@ -145,19 +140,18 @@ const en = {
   "aeat_certificate.refused.other_taxpayer":
     "This certificate is for tax ID {nif}, not {taxpayerNif}.",
   "aeat_certificate.refused.unreachable":
-    "Waitron could not reach AEAT. The current certificate is unchanged. Check the internet connection, then try again.",
+    "Waitron could not reach AEAT. The current certificate is unchanged.",
   "aeat_certificate.refused.closed":
-    "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged. Try again, or choose another certificate.",
+    "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged.",
   "aeat_certificate.refused.not_accepted":
-    "AEAT did not accept this certificate. The current certificate is unchanged. Choose another certificate, or Cancel to stop.",
+    "AEAT did not accept this certificate. The current certificate is unchanged.",
   "aeat_certificate.refused.aeat_refused":
-    "AEAT refused this certificate for {taxpayerNif} ({codigo}). The current certificate is unchanged. Choose another certificate, or Cancel to stop.",
+    "AEAT refused this certificate for {taxpayerNif} ({codigo}). The current certificate is unchanged.",
   "aeat_certificate.refused.aeat_fault":
     "AEAT answered with an error: {faultCode} {faultReason}. The current certificate is unchanged.",
   "aeat_certificate.refused.aeat_http":
-    "AEAT answered with HTTP error {status}. The current certificate is unchanged. Check the internet connection or choose another file. Select Save to check again, or Cancel to stop.",
-  "aeat_certificate.refused.check_failed":
-    "The check with AEAT failed for an unexpected reason. The current certificate is unchanged. Check the internet connection or choose another file. Select Save to check again, or Cancel to stop.",
+    "AEAT answered with HTTP error {status}. The current certificate is unchanged.",
+  "aeat_certificate.refused.check_failed": "Request unsuccessful, please try again.",
   "nav.fiscal_filing": "Fiscal filing",
   "fiscal_filing.title": "Fiscal filing",
   "fiscal_filing.intro":
@@ -285,9 +279,9 @@ const en = {
   "fiscal_filing.put_right.replace.confirm_full":
     "Waitron will issue a replacement corrective invoice for invoice {number} of {date}, total {total}, dated {today}.",
   "fiscal_filing.put_right.replace.undated":
-    "The box cannot date a replacement now, so nothing can be sent. Check the venue's time zone in Venue settings, then choose Refresh and open this case again.",
+    "The box cannot date a replacement now, so nothing can be sent.",
   "fiscal_filing.put_right.replace.undated_full":
-    "The box cannot date a replacement now, so nothing can be sent. Check the venue's time zone in Venue settings, then choose Refresh and open this case again.",
+    "The box cannot date a replacement now, so nothing can be sent.",
   "fiscal_filing.put_right.replace.order":
     "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
   "fiscal_filing.put_right.replace.day_differs":
@@ -314,7 +308,7 @@ const en = {
     "This is the credit that cancelled a receipt when it was made a full invoice. Once the tax agency holds both the receipt and the full invoice, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
   "fiscal_filing.put_right.none.reissued":
     "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
-  "fiscal_filing.refused.signed_out": "You are signed out. Sign in again, then send again.",
+  "fiscal_filing.refused.signed_out": "You are signed out.",
   "fiscal_filing.refused.admin":
     "Only an administrator can fix this. Sign in as one with the button below.",
   "fiscal_filing.refused.fresh_sign_in":
@@ -342,7 +336,7 @@ const en = {
   "fiscal_filing.refused.setup":
     "The box found a problem with its own invoicing setup, so nothing was sent. This is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.operation_date":
-    "The box refused this day: it cannot be after today, after the invoice's date, or more than twenty years ago. Choose another day, then send again.",
+    "The box refused this day: it cannot be after today, after the invoice's date, or more than twenty years ago.",
   "fiscal_filing.refused.replacement_not_first":
     "This invoice has already been replaced, so nothing was sent. The case stays open.",
   "fiscal_filing.refused.correction_unsupported":
@@ -459,7 +453,7 @@ const es: Record<AeatCertificateKey, string> = {
     "Abrir este panel no envía nada a la AEAT. Volver a leer comprueba el archivo elegido sin contactar con la AEAT. Comprobar envía una consulta de solo lectura a la AEAT; no registra facturas ni instala nada.",
   "aeat_certificate.diagnosis.busy": "Comprobando el archivo del certificado…",
   "aeat_certificate.diagnosis.unavailable":
-    "El resultado no está disponible. No se ha determinado ninguna causa remota. Elige Volver a leer para iniciar otra inspección.",
+    "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "aeat_certificate.diagnosis.copy": "Copiar datos observados",
   "aeat_certificate.diagnosis.copied": "Datos copiados.",
   "aeat_certificate.diagnosis.copy_failed": "El navegador no ha podido copiar los datos.",
@@ -551,14 +545,10 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.save": "Guardar",
   "aeat_certificate.dialog.busy": "Comprobando con la AEAT…",
   "aeat_certificate.refused.too_large": "Este archivo es demasiado grande para ser un certificado.",
-  "aeat_certificate.refused.unavailable":
-    "El servidor no pudo comprobar este certificado. Inténtalo de nuevo o pulsa Cancelar para detenerte.",
-  "aeat_certificate.refused.unreadable":
-    "Waitron no puede leer este archivo. Elige el archivo .pfx o .p12.",
-  "aeat_certificate.refused.old_encryption":
-    "Este archivo usa un cifrado antiguo. Vuelve a exportarlo con cifrado actual.",
-  "aeat_certificate.refused.no_private_key":
-    "Este archivo no tiene la clave privada. Vuelve a exportarlo con la clave privada.",
+  "aeat_certificate.refused.unavailable": "El servidor no pudo comprobar este certificado.",
+  "aeat_certificate.refused.unreadable": "Waitron no puede leer este archivo de certificado.",
+  "aeat_certificate.refused.old_encryption": "Este archivo usa un cifrado antiguo.",
+  "aeat_certificate.refused.no_private_key": "Este archivo no tiene la clave privada.",
   "aeat_certificate.refused.passphrase_wrong": "Esta contraseña no abre el archivo.",
   "aeat_certificate.refused.expired": "Este certificado caducó el {date}.",
   "aeat_certificate.refused.not_yet_valid": "Este certificado solo es válido desde el {date}.",
@@ -566,19 +556,18 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.other_taxpayer":
     "Este certificado es del NIF {nif}, no del {taxpayerNif}.",
   "aeat_certificate.refused.unreachable":
-    "Waitron no ha podido contactar con la AEAT. El certificado actual no cambia. Comprueba la conexión a internet y vuelve a intentarlo.",
+    "Waitron no ha podido contactar con la AEAT. El certificado actual no cambia.",
   "aeat_certificate.refused.closed":
-    "La AEAT ha cerrado la conexión, así que puede haber rechazado este certificado. El certificado actual no cambia. Vuelve a intentarlo o elige otro certificado.",
+    "La AEAT ha cerrado la conexión, así que puede haber rechazado este certificado. El certificado actual no cambia.",
   "aeat_certificate.refused.not_accepted":
-    "La AEAT no ha aceptado este certificado. El certificado actual no cambia. Elige otro certificado o pulsa Cancelar para parar.",
+    "La AEAT no ha aceptado este certificado. El certificado actual no cambia.",
   "aeat_certificate.refused.aeat_refused":
-    "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}). El certificado actual no cambia. Elige otro certificado o pulsa Cancelar para parar.",
+    "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}). El certificado actual no cambia.",
   "aeat_certificate.refused.aeat_fault":
     "La AEAT ha respondido con un error: {faultCode} {faultReason}. El certificado actual no cambia.",
   "aeat_certificate.refused.aeat_http":
-    "La AEAT ha respondido con el error HTTP {status}. El certificado actual no cambia. Comprueba la conexión a internet o elige otro archivo. Pulsa Guardar para repetir la comprobación o Cancelar para parar.",
-  "aeat_certificate.refused.check_failed":
-    "La comprobación con la AEAT ha fallado por un motivo inesperado. El certificado actual no cambia. Comprueba la conexión a internet o elige otro archivo. Pulsa Guardar para repetir la comprobación o Cancelar para parar.",
+    "La AEAT ha respondido con el error HTTP {status}. El certificado actual no cambia.",
+  "aeat_certificate.refused.check_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "nav.fiscal_filing": "Remisión a la AEAT",
   "fiscal_filing.title": "Remisión a la AEAT",
   "fiscal_filing.intro":
@@ -707,9 +696,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.confirm_full":
     "Waitron emitirá una factura rectificativa que sustituye a la factura {number} del {date}, con un total de {total}, con fecha {today}.",
   "fiscal_filing.put_right.replace.undated":
-    "El servidor no puede fechar un rectificativo ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
+    "El servidor no puede fechar un rectificativo ahora, así que no se puede enviar nada.",
   "fiscal_filing.put_right.replace.undated_full":
-    "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
+    "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada.",
   "fiscal_filing.put_right.replace.order":
     "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La factura rechazada se queda como está.",
   "fiscal_filing.put_right.replace.day_differs":
@@ -736,8 +725,7 @@ const es: Record<AeatCertificateKey, string> = {
     "Este es el abono que anuló un tique al pasarlo a factura completa. Cuando la Agencia Tributaria tenga el tique y la factura, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
   "fiscal_filing.put_right.none.reissued":
     "La Agencia Tributaria rechazó la factura {invoice}, hecha a partir del tique {receipt}. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.",
-  "fiscal_filing.refused.signed_out":
-    "Se ha cerrado tu sesión. Vuelve a iniciarla y envía de nuevo.",
+  "fiscal_filing.refused.signed_out": "Se ha cerrado tu sesión.",
   "fiscal_filing.refused.admin":
     "Solo un administrador puede corregirlo. Inicia sesión como administrador con el botón de abajo.",
   "fiscal_filing.refused.fresh_sign_in":
@@ -765,7 +753,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.setup":
     "El servidor ha encontrado un problema en su propia configuración de facturación, así que no se ha enviado nada. Es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.operation_date":
-    "El servidor ha rechazado este día: no puede ser posterior a hoy ni a la fecha de la factura, ni de hace más de veinte años. Elige otro día y envía de nuevo.",
+    "El servidor ha rechazado este día: no puede ser posterior a hoy ni a la fecha de la factura, ni de hace más de veinte años.",
   "fiscal_filing.refused.replacement_not_first":
     "Esta factura ya se ha sustituido, así que no se ha enviado nada. El caso sigue abierto.",
   "fiscal_filing.refused.correction_unsupported":
@@ -859,8 +847,8 @@ export const AEAT_CERTIFICATE_CODE_MESSAGES = {
     es: es["aeat_certificate.not_filing"],
   },
   "fiscal.certificate_request_invalid": {
-    en: "Waitron could not read this request. Choose the file again and try again.",
-    es: "Waitron no ha podido leer esta solicitud. Vuelve a elegir el archivo e inténtalo de nuevo.",
+    en: "Waitron could not read this request.",
+    es: "Waitron no ha podido leer esta solicitud.",
   },
 };
 

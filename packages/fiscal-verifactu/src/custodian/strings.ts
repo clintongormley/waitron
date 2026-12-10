@@ -89,8 +89,8 @@ const en = {
   stopReason: "Loss / uncertainty / dispute reference",
   saveIncident: "Save public history",
   close: "Close and clear",
-  refusal: "Check the selected input and the current original. Nothing was confirmed.",
-  unsupported: "Crypto is unavailable. Use this saved tool in a supported local browser.",
+  refusal: "Request unsuccessful, please try again.",
+  unsupported: "Crypto is unavailable.",
   paperLimit:
     "A receipt records a tool check. It cannot prove which physical sheet you used, sole custody or disposal. Close all tool sessions, open a clean recovery-only session and transcribe the actual printed sheet.",
   originalUnknown:
@@ -208,9 +208,8 @@ const es: typeof en = {
   stopReason: "Referencia de pérdida / duda / disputa",
   saveIncident: "Guardar historial público",
   close: "Cerrar y limpiar",
-  refusal: "Revisa la entrada seleccionada y el original vigente. No se confirmó nada.",
-  unsupported:
-    "Criptografía no disponible. Usa la herramienta guardada en un navegador local compatible.",
+  refusal: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  unsupported: "Criptografía no disponible.",
   paperLimit:
     "El comprobante registra una prueba de la herramienta. No demuestra qué hoja física usaste, custodia exclusiva ni destrucción. Cierra todas las sesiones, abre una sesión limpia solo de recuperación y transcribe la hoja impresa real.",
   originalUnknown:

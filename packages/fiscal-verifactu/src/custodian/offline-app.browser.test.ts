@@ -231,12 +231,9 @@ for (const theme of ["light", "dark"] as const)
     await click("Load setup request");
     await expect
       .element(
-        page.getByText(
-          "Check the selected input and the current original. Nothing was confirmed.",
-          {
-            exact: true,
-          },
-        ),
+        page.getByText("Request unsuccessful, please try again.", {
+          exact: true,
+        }),
       )
       .toBeVisible();
     await upload(el, "host-request", request);
@@ -307,12 +304,9 @@ for (const theme of ["light", "dark"] as const)
     enter("fingerprint");
     await expect
       .element(
-        page.getByText(
-          "Check the selected input and the current original. Nothing was confirmed.",
-          {
-            exact: true,
-          },
-        ),
+        page.getByText("Request unsuccessful, please try again.", {
+          exact: true,
+        }),
       )
       .toBeVisible();
     const paperInput = el.shadowRoot!.querySelector('wt-textarea[name="paper"]') as HTMLElement & {
@@ -346,12 +340,9 @@ for (const theme of ["light", "dark"] as const)
     enter("passphrase");
     await expect
       .element(
-        page.getByText(
-          "Check the selected input and the current original. Nothing was confirmed.",
-          {
-            exact: true,
-          },
-        ),
+        page.getByText("Request unsuccessful, please try again.", {
+          exact: true,
+        }),
       )
       .toBeVisible();
     await el.updateComplete;
@@ -452,9 +443,9 @@ it.each(["required", "invalid", "refused", "unsupported"] as const)(
     await userEvent.click(page.getByRole("button", { name: "ES", exact: true }));
     const expected =
       kind === "refused"
-        ? "Revisa la entrada seleccionada y el original vigente. No se confirmó nada."
+        ? "No se pudo completar la solicitud. Inténtalo de nuevo."
         : kind === "unsupported"
-          ? "Criptografía no disponible. Usa la herramienta guardada en un navegador local compatible."
+          ? "Criptografía no disponible."
           : "Corrige los campos marcados.";
     expect(actions().error).toBe(expected);
     if (kind === "required" || kind === "invalid") {

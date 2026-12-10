@@ -235,7 +235,7 @@ it("shows nothing of the clock until the key is entered, and refuses a wrong key
   }));
 
 it.each(["en-GB", "es-ES"] as const)(
-  "a wrong key typed says which master key to use (%s)",
+  "a wrong master key on the restore waiting page names the key expected for this backup (%s)",
   (locale) =>
     withPage(locale, async (page) => {
       const named = await mkdtemp(join(tmpdir(), "waitron-start-clock-page-named-"));
@@ -257,7 +257,10 @@ it.each(["en-GB", "es-ES"] as const)(
         const words = START_CLOCK_WAITING_WORDS[locale];
         await page.getByLabel(words.keyLabel).fill(other);
         await page.getByRole("button", { name: words.keyContinue }).click();
-        const wrongLine = words.wrongKey.replace("{keyName}", "2026-11-23 · QZJV");
+        const wrongLine =
+          locale === "en-GB"
+            ? "Wrong master key. The expected key is dated 2026-11-23 · QZJV."
+            : "Clave maestra incorrecta. La clave esperada es la del 2026-11-23 · QZJV.";
         const line = page.locator("#clock-key-error");
         await expect.poll(() => line.isVisible()).toBe(true);
         expect(await line.innerText()).toBe(wrongLine);

@@ -111,8 +111,7 @@ const emergencyClockCa: EmergencyClockWords = {
   bothWrong: "Cap de les dues hores és correcta",
   correctDevice: "Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
   compareAgain: "Torna-ho a comprovar",
-  deviceFailed:
-    "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu. Comprova’n la data i l’hora i torna a prémer El teu dispositiu té l’hora correcta.",
+  deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu.",
   deviceSynchronised:
     "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
   deviceLater:
@@ -120,7 +119,7 @@ const emergencyClockCa: EmergencyClockWords = {
   laterAfterSet:
     "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   later:
-    "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir. Prem Torna\u2011ho a comprovar.",
+    "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir.",
   inUse: "No es pot obrir el local per un error de Waitron.",
   staleTwice:
     "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert. Prem Torna\u2011ho a provar.",
@@ -138,8 +137,7 @@ export const emergencyClockValencia = {
   confirmWhy: `${internetCheckValencia} Comprova que les dues hores que es mostren són correctes i prem Confirma l’hora.`,
   serverTime: "Este servidor",
   correctDevice: "Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
-  deviceFailed:
-    "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu. Comprova’n la data i l’hora i torna a prémer El teu dispositiu té l’hora correcta.",
+  deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu.",
   deviceSynchronised:
     "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
   deviceLater:
@@ -165,8 +163,7 @@ export const emergencyClockWords = {
     bothWrong: "Both are wrong",
     correctDevice: "Set this device's clock to the right time, then press Check again.",
     compareAgain: "Check again",
-    deviceFailed:
-      "The box could not set its clock from this device. Check this device's date and time, then press Your device is correct again.",
+    deviceFailed: "The box could not set its clock from this device.",
     deviceSynchronised:
       "The box keeps its time over the internet, so its time is right. Correct the time on this device, then press Check again.",
     deviceLater:
@@ -174,7 +171,7 @@ export const emergencyClockWords = {
     laterAfterSet:
       "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
     later:
-      "The venue cannot start yet: this box's time is earlier than a time this venue has already used. Press Check again.",
+      "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
     inUse: "The venue cannot be started. This is a fault in Waitron.",
     staleTwice:
       "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started. Press Try again.",
@@ -198,8 +195,7 @@ export const emergencyClockWords = {
     bothWrong: "Las dos están mal",
     correctDevice: "Pon este dispositivo en la hora correcta y pulsa Volver a comprobar.",
     compareAgain: "Volver a comprobar",
-    deviceFailed:
-      "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba la fecha y la hora de este dispositivo y vuelve a pulsar Tu dispositivo tiene la hora correcta.",
+    deviceFailed: "El servidor no ha podido ponerse en hora con este dispositivo.",
     deviceSynchronised:
       "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y pulsa Volver a comprobar.",
     deviceLater:
@@ -207,7 +203,7 @@ export const emergencyClockWords = {
     laterAfterSet:
       "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
     later:
-      "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado. Pulsa Volver a comprobar.",
+      "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado.",
     inUse: "No se puede iniciar el local. Es un fallo de Waitron.",
     staleTwice:
       "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado. Pulsa Volver a intentarlo.",

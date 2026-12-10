@@ -240,9 +240,7 @@ it("a key that is not whole is not sent and the field says so", async () => {
   await click(screen, "inspect");
   await settled(screen);
   expect(calls).toEqual([]);
-  expect(keyInput(screen).shadowRoot!.textContent).toContain(
-    "Not a whole master key. Check it against the recovery pack.",
-  );
+  expect(keyInput(screen).shadowRoot!.textContent).toContain("Not a whole master key.");
   expect(
     (screen.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
   ).toBe("");
@@ -250,10 +248,10 @@ it("a key that is not whole is not sent and the field says so", async () => {
 
 const REFUSED_NAME = "2026-10-17 · K7QX";
 for (const [locale, line] of [
-  ["en", `Wrong master key. Use the one dated ${REFUSED_NAME}.`],
-  ["es", `Clave maestra incorrecta. Usa la del ${REFUSED_NAME}.`],
+  ["en", `Wrong master key. The expected key is dated ${REFUSED_NAME}.`],
+  ["es", `Clave maestra incorrecta. La clave esperada es la del ${REFUSED_NAME}.`],
 ] as const)
-  it(`a refused key shows 'Wrong master key. Use the one dated {name}.' with the name the box sent (${locale})`, async () => {
+  it(`a refused key shows 'Wrong master key. The expected key is dated {name}.' with the name the box sent (${locale})`, async () => {
     const { screen, calls } = await mount(async (body) => {
       if (body.recoveryKey === printedKey("replaced-key"))
         throw {
@@ -276,11 +274,8 @@ for (const [locale, line] of [
   });
 
 for (const [locale, line] of [
-  ["en", "The master key was refused. Enter the current master key and try again."],
-  [
-    "es",
-    "La clave maestra se ha rechazado. Introduce la clave maestra actual e inténtalo de nuevo.",
-  ],
+  ["en", "The master key was refused."],
+  ["es", "La clave maestra se ha rechazado."],
 ] as const)
   it(`a refusal that names no key says the master key was refused (${locale})`, async () => {
     const { screen } = await mount(async () => {
@@ -298,7 +293,7 @@ it("a key refused twice shows the wrong-key line both times", async () => {
   const { screen, calls } = await mount(async () => {
     throw { code: "promotion.break_glass_invalid", params: { keyName: REFUSED_NAME }, status: 401 };
   });
-  const line = `Wrong master key. Use the one dated ${REFUSED_NAME}.`;
+  const line = `Wrong master key. The expected key is dated ${REFUSED_NAME}.`;
   await key(screen, "first-key");
   await click(screen, "inspect");
   await vi.waitFor(() => expect(keyInput(screen).shadowRoot!.textContent).toContain(line));
@@ -414,7 +409,7 @@ it("does not disclose conflict data from a reply outside the public response con
   await click(screen, "inspect");
   await vi.waitFor(() =>
     expect(screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "The request could not be completed",
+      "Request unsuccessful, please try again.",
     ),
   );
   expect(screen.shadowRoot!.querySelector("[data-conflict]")).toBeNull();
@@ -832,7 +827,7 @@ it("refuses a selected allocation for another event before offering Switch", asy
   await compare(screen);
   await vi.waitFor(() =>
     expect(screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "The request could not be completed",
+      "Request unsuccessful, please try again.",
     ),
   );
   expect(screen.shadowRoot!.querySelector("[data-action=switch]")).toBeNull();
@@ -1149,7 +1144,7 @@ it.each(["status", "clock-challenge", "compare-clocks", "select", "preview-selec
     }
     await vi.waitFor(() =>
       expect(screen.shadowRoot!.querySelector("wt-form-actions")?.error).toContain(
-        "The request could not be completed",
+        "Request unsuccessful, please try again.",
       ),
     );
     expect(screen.shadowRoot!.querySelector("[data-action=switch]")).toBeNull();
@@ -1169,7 +1164,7 @@ it("refuses a committed result for another event without clearing the current ke
   await click(screen, "inspect");
   await vi.waitFor(() =>
     expect(screen.shadowRoot!.querySelector("wt-form-actions")?.error).toContain(
-      "The request could not be completed",
+      "Request unsuccessful, please try again.",
     ),
   );
   expect(screen.shadowRoot!.querySelector("[data-complete]")).toBeNull();
