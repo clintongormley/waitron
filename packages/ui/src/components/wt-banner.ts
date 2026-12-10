@@ -40,6 +40,14 @@ export class WtBanner extends LitElement {
         z-index: 4;
       }
 
+      :host([variant="floating-dismissible"][in-page]) {
+        position: static;
+      }
+
+      :host([variant="floating-dismissible"][in-page]) .panel {
+        box-shadow: none;
+      }
+
       .bar {
         display: flex;
         flex-wrap: wrap;

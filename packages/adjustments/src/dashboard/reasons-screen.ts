@@ -1447,6 +1447,7 @@ export class AdjustmentReasonsScreen extends LitElement {
       ${this.#savedLinkRefusal.render(
         this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
         t("adjustments.close_notice"),
+        { inPage: true },
       )}
       ${
         this.reasons

@@ -28,9 +28,6 @@ export function printQueueIntro() {
 }
 
 export const printerQueueStyles = css`
-  .list-refusal:not([slot]) {
-    --wt-floating-refusal-position: relative;
-  }
   wt-data-table::part(job-reason) {
     max-width: calc(var(--wt-space-6) * 8);
     overflow-wrap: anywhere;

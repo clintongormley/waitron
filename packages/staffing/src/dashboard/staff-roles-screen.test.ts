@@ -334,6 +334,10 @@ describe("saved staff role links", () => {
     await expect.poll(savedLinkRefusal).toBe("This staff role is no longer available.");
     expect(location.pathname).toBe("/staff-roles");
     expect(dialog().open).toBe(false);
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>('[data-test="new-staff-role"]')!,
+    );
+    await expect.poll(savedLinkRefusal).toBeUndefined();
     liveData.clear();
   });
 

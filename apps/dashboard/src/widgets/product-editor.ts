@@ -240,7 +240,7 @@ export class ProductEditor extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
-    ...ProductVariantSelection.styles,
+    ProductVariantSelection.styles,
     rowActivateStyles,
     takeawayVatScheduleStyles,
     classificationFieldStyles,
@@ -1602,7 +1602,6 @@ export class ProductEditor extends LitElement {
         <legend class="group-label has-help">
           ${t("editor.variants")}${this.help(t("editor.variants"), "help.products.variants", "products.variants")}
         </legend>
-        ${this.#variantSelection.notice()}
         ${
           variants.length
             ? html`<dashboard-variant-table
@@ -1899,6 +1898,7 @@ export class ProductEditor extends LitElement {
           }
         }}
       >
+        ${this.#variantSelection.notice()}
         <div class="form">
           <wt-card raised data-section="identity">
             ${

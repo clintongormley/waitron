@@ -96,6 +96,10 @@ it("clears an unavailable provider address with the floating refusal over the li
     )?.message,
   ).toBe("This card provider’s settings are no longer available.");
   expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  change(el, "category", "all");
+  await expect
+    .poll(() => el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]'))
+    .toBeNull();
 });
 
 it("shows module table loading shapes while its controls stay visible", async () => {

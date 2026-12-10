@@ -27,9 +27,6 @@ export function cardProviderNeeded(): TemplateResult {
 }
 
 export const cardProviderNeededStyles = css`
-  .list-refusal:not([slot]) {
-    --wt-floating-refusal-position: relative;
-  }
   .card-provider-needed {
     max-inline-size: 720px;
   }

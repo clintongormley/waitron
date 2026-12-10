@@ -57,9 +57,6 @@ export class OptionListForm extends LitElement {
       :host {
         display: block;
       }
-      .list-refusal {
-        --wt-floating-refusal-position: relative;
-      }
       .fields {
         display: grid;
         gap: var(--wt-space-4);
@@ -817,6 +814,11 @@ export class OptionListForm extends LitElement {
           this.#reportCancel();
         }}
       >
+        ${this.#optionRefusals.render(
+          this.unavailableOption ? t("options.edit_unavailable") : null,
+          t("action.close"),
+          { inPage: true },
+        )}
         <div
           ?inert=${this.busy}
           class="fields"
@@ -854,10 +856,6 @@ export class OptionListForm extends LitElement {
               }}
             ></wt-switch>
           </div>
-          ${this.#optionRefusals.render(
-            this.unavailableOption ? t("options.edit_unavailable") : null,
-            t("action.close"),
-          )}
           ${this.#labelsSection(errors, byLabel)}
         </div>
         <wt-form-actions slot="footer" .error=${bottom}

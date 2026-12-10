@@ -239,22 +239,22 @@ it("retries the set menu removal check before deleting it from the list", async 
 });
 
 it.each([
-  ["/menus/menu/daily/view/prices", "/menus", "Menus"],
-  ["/set-menus/menu/lunch", "/set-menus", "Set menus"],
-  ["/set-menus/menu/unknown", "/set-menus", "Set menus"],
-])("replaces an editor address for the wrong list (%s)", async (address, list, heading) => {
+  ["/menus/menu/daily/view/prices", "/menus", "Menus", "This menu is not available in this list."],
+  [
+    "/set-menus/menu/lunch",
+    "/set-menus",
+    "Set menus",
+    "This set menu is not available in this list.",
+  ],
+  ["/set-menus/menu/unknown", "/set-menus", "Set menus", "This menu is no longer available."],
+])("replaces an unavailable editor address (%s)", async (address, list, heading, message) => {
   const client = api();
   await mount(address, client);
   await expect.element(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   expect(location.pathname).toBe(list);
   const refusal = page.getByRole("alert").element();
   expect(refusal.matches('wt-banner[variant="floating-dismissible"]')).toBe(true);
-  expect(refusal).toHaveProperty(
-    "message",
-    heading === "Menus"
-      ? "This menu is not available in this list."
-      : "This set menu is not available in this list.",
-  );
+  expect(refusal).toHaveProperty("message", message);
   expect(refusal.closest("wt-data-table")).toBeTruthy();
   expect(client.readSetMenu).not.toHaveBeenCalled();
 });
@@ -642,7 +642,7 @@ it("explains why the editor closed if the menu was removed elsewhere", async () 
   live.invalidate([{ type: "menus" }]);
   const notice = page.getByRole("alert");
   await expect.element(notice).toBeVisible();
-  await expect.element(notice.getByText("This menu is not available in this list.")).toBeVisible();
+  await expect.element(notice.getByText("This menu is no longer available.")).toBeVisible();
   expect(location.pathname).toBe("/menus");
 });
 
@@ -659,9 +659,7 @@ it("returns to the list if the set menu being edited is deleted elsewhere", asyn
   await expect.element(page.getByText("No set menus yet.")).toBeVisible();
   const notice = page.getByRole("alert");
   await expect.element(notice).toBeVisible();
-  await expect
-    .element(notice.getByText("This set menu is not available in this list."))
-    .toBeVisible();
+  await expect.element(notice.getByText("This menu is no longer available.")).toBeVisible();
   expect(location.pathname).toBe("/set-menus");
   expect(request).not.toHaveBeenCalled();
 });

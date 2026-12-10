@@ -15,9 +15,6 @@ import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
 
 export const reasonTableStyles = css`
-  .list-refusal {
-    --wt-floating-refusal-position: relative;
-  }
   .toolbar {
     display: flex;
     flex-wrap: wrap;

@@ -567,6 +567,10 @@ describe("the reasons list", () => {
     expect(location.pathname).toBe("/adjustment-reasons");
     expect(modal(el)).toBeNull();
     expect(rowKeys(el)).toContain("e");
+    await press(el, "add-void");
+    await expect
+      .poll(() => root.querySelector('wt-banner[variant="floating-dismissible"]'))
+      .toBeNull();
   });
 
   it("opens a reason still listed after a failed background read", async () => {

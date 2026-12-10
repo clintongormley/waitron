@@ -2027,9 +2027,7 @@ describe("Products browser history", () => {
     onTestFinished(observeNavigation(window, () => accepted.push(location.pathname)));
     history.forward();
     await expect.poll(() => accepted).toEqual([childAddress, parent]);
-    expect(
-      editorRoot.querySelector('[data-group="variants"] wt-banner[variant="floating-dismissible"]'),
-    ).toBeNull();
+    expect(editorRoot.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
     expect(m.editor().currentValue.name).toBe("Edited Burger");
     expect(child()?.open).toBe(false);
     history.back();

@@ -388,6 +388,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     "nav.set_menus",
     "sales.set_menus",
     "set_menus.empty",
+    "set_menus.link_unavailable",
     "set_menus.search",
     "set_menus.unavailable",
   ]);

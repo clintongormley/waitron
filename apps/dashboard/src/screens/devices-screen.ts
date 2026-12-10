@@ -582,7 +582,7 @@ export class DevicesScreen extends LitElement {
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
   readonly #listRefusals = new ListRefusalActions(this, '[data-test="devices-table"]', () => {
-    if (this.#listRefusal) this.#showError(null);
+    if (!this.#restoringProfileFilter && this.#listRefusal) this.#showError(null);
   });
 
   get #listRefusal(): string | null {
@@ -595,6 +595,7 @@ export class DevicesScreen extends LitElement {
   @state() private editing: DeviceRow | null = null;
   @state() private profileFilterId: string | null = null;
   #appliedProfileFilter: string | null = null;
+  #restoringProfileFilter = false;
 
   #initialRead = false;
   #linkedDevice: string | null = null;
@@ -899,7 +900,15 @@ export class DevicesScreen extends LitElement {
     if (!this.isConnected || id === this.#appliedProfileFilter) return;
     this.#appliedProfileFilter = id;
     if (id === null) table.restoreFilter("profile");
-    else table.chooseFilter("profile", [id], { remember: false });
+    else {
+      // Loading an address can emit a filter event before its refusal has reached the screen.
+      this.#restoringProfileFilter = true;
+      try {
+        table.chooseFilter("profile", [id], { remember: false });
+      } finally {
+        this.#restoringProfileFilter = false;
+      }
+    }
     this.requestUpdate();
   }
 

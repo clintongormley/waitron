@@ -1,4 +1,4 @@
-import { css, type LitElement } from "lit";
+import { type LitElement } from "lit";
 import { ListRefusalActions, type UrlStateController } from "@waitron/ui";
 import type { ProductEditorVariant } from "../api/client.js";
 import { t } from "../i18n/t.js";
@@ -24,14 +24,7 @@ export function variantNavigationScopes(
 }
 
 export class ProductVariantSelection {
-  static readonly styles = [
-    ListRefusalActions.styles,
-    css`
-      .list-refusal {
-        --wt-floating-refusal-position: relative;
-      }
-    `,
-  ];
+  static readonly styles = ListRefusalActions.styles;
 
   #missing = false;
   readonly #refusals: ListRefusalActions;
@@ -61,6 +54,7 @@ export class ProductVariantSelection {
     return this.#refusals.render(
       this.#missing ? t("editor.variant_unavailable") : null,
       t("action.close"),
+      { inPage: true },
     );
   }
 }

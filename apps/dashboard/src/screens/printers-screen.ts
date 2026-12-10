@@ -4087,7 +4087,7 @@ export class PrintersScreen extends LitElement {
     const hasOlder = delivered.length >= 100;
     const unread = this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
     return html`<section>
-      ${unread && this.refreshErrorKey !== null ? this.#listRefusals.render(linkRefusal, t("action.close")) : nothing}
+      ${unread && this.refreshErrorKey !== null ? this.#listRefusals.render(linkRefusal, t("action.close"), { inPage: true }) : nothing}
       ${this.#unreadTable(
         unread,
         (errorMessage) =>

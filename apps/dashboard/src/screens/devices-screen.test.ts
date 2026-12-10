@@ -1667,6 +1667,24 @@ describe("the Edit dialog", () => {
       .toBe("Este dispositivo ya no está disponible.");
   });
 
+  it("shows a missing device after restoring the saved profile filter", async () => {
+    history.replaceState(null, "", "/devices");
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api: editApi() });
+    const table = devicesTable(el);
+    await expect.poll(() => table.rows).toHaveLength(2);
+    history.replaceState(null, "", "/devices/profile/dp1/device/missing");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
+    await expect.poll(() => table.filterValues("profile")).toEqual(["dp1"]);
+    const refusal = () =>
+      table.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      );
+    await expect.poll(() => refusal()?.message).toBe(t("devices.linked_device_missing"));
+    table.chooseFilter("profile", []);
+    await expect.poll(refusal).toBeNull();
+  });
+
   it("keeps a linked draft through live reads and clears its address when the device goes", async () => {
     history.replaceState(null, "", "/devices/device/t1");
     const liveData = new LiveData();

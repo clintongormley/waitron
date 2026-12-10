@@ -100,9 +100,10 @@ export class SetMenusScreen extends LitElement {
   @state() private loading = true;
   readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private loadError: { error: unknown } | null = null;
-  @state() private unavailableMenu = false;
+  @state() private unavailableMenu: "set_menus.unavailable" | "set_menus.link_unavailable" | null =
+    null;
   readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="set-menus"]', () => {
-    this.unavailableMenu = false;
+    this.unavailableMenu = null;
   });
   @state() private layout: ListLayout = "wide";
   @state() private creating = false;
@@ -175,7 +176,7 @@ export class SetMenusScreen extends LitElement {
     this.#print.show(this.customer ? this.menuId : null);
     if (this.menuId !== null) {
       this.creating = false;
-      this.unavailableMenu = false;
+      this.unavailableMenu = null;
     }
     this.#checkAddress();
   }
@@ -189,8 +190,10 @@ export class SetMenusScreen extends LitElement {
       !this.rows.some(({ id }) => id === this.menuId)
     ) {
       // This editor can no longer save, so correct the current address without a leave question.
+      this.unavailableMenu = this.menus.some(({ id, active }) => id === this.menuId && active)
+        ? "set_menus.unavailable"
+        : "set_menus.link_unavailable";
       this.menuId = null;
-      this.unavailableMenu = true;
       const guard = navigationGuardFor(window);
       if (guard) {
         const address = new URL(guard.href);
@@ -310,7 +313,7 @@ export class SetMenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${() => {
-        this.unavailableMenu = false;
+        this.unavailableMenu = null;
         this.creating = true;
       }}
       >${t("menus.add_set_menu")}</wt-button
@@ -365,7 +368,7 @@ export class SetMenusScreen extends LitElement {
                 .rowLinkDraggable=${false}
                 .rowClick=${(menu: DashboardMenuSummary) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: DashboardMenuSummary) => `${t("menus.open")}: ${menu.name}`}
-                >${this.rows.length ? nothing : this.#add("empty-action")}${this.#menuLinkRefusals.render(this.unavailableMenu ? t("set_menus.unavailable") : null, t("action.close"), "row-refusal")}</wt-data-table
+                >${this.rows.length ? nothing : this.#add("empty-action")}${this.#menuLinkRefusals.render(this.unavailableMenu ? t(this.unavailableMenu) : null, t("action.close"), "row-refusal")}</wt-data-table
               >
             </div>`
           : nothing

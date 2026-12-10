@@ -5515,7 +5515,9 @@ it("says a printer named in the address does not exist, once both lists are read
   await flush(el);
   expect(detailsOpen(el)).toBe(false);
   expect(location.pathname).toBe("/printers/view/printers");
-  expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+  await expect
+    .element(page.getByText(t("printers.link_unavailable"), { exact: true }))
+    .toBeVisible();
 });
 
 it("returns from Forward to a deleted printer without leaving two list entries", async () => {
@@ -5534,7 +5536,9 @@ it("returns from Forward to a deleted printer without leaving two list entries",
   await expect.poll(() => q(el, "[data-test=printer-row-p1]")).toBeNull();
 
   history.forward();
-  await expect.poll(() => text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+  await expect
+    .element(page.getByText(t("printers.link_unavailable"), { exact: true }))
+    .toBeVisible();
   await expect.poll(() => location.pathname).toBe("/printers/view/printers");
   expect(detailsOpen(el)).toBe(false);
   history.back();
@@ -5553,8 +5557,9 @@ it("closes the details of a printer deleted from another tab and says so", async
   await vi.waitFor(() => expect(detailsOpen(el)).toBe(false));
   await flush(el);
   expect(location.pathname).not.toContain("/printer/p1");
-  expect((el as unknown as { errorKey: string | null }).errorKey).toBe("printer.not_found");
-  expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+  await expect
+    .element(page.getByText(t("printers.link_unavailable"), { exact: true }))
+    .toBeVisible();
 });
 
 it("closing the details returns to the tab they were opened from", async () => {
@@ -6740,7 +6745,9 @@ it("clears unknown printer settings from the address and keeps unrelated query v
   );
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
   await flush(el);
-  expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+  await expect
+    .element(page.getByText(t("printers.link_unavailable"), { exact: true }))
+    .toBeVisible();
   expect(detailsOpen(el)).toBe(false);
   expect(location.pathname + location.search).toBe("/printers/view/printers?keep=1");
   expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull();

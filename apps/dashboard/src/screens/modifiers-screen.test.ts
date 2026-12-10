@@ -386,7 +386,7 @@ describe("a path naming one list", () => {
     await expect.poll(() => accepted).toHaveLength(2);
     expect(location.pathname).toBe("/options/list/o1");
     expect(child.open).toBe(false);
-    expect(root.querySelector("wt-notice")).toBeNull();
+    expect(root.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
     expect(root.querySelector('[data-label="l2"]')).toBeNull();
   });
 

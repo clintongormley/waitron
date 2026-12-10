@@ -1181,7 +1181,7 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
     table(el).querySelector<HTMLElementTagNameMap["wt-banner"]>(
       'wt-banner[variant="floating-dismissible"]',
     );
-  await expect.poll(() => refusal()?.message).toBe("Esta carta no está disponible en esta lista.");
+  await expect.poll(() => refusal()?.message).toBe("Esta carta ya no está disponible.");
   refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await expect.poll(refusal).toBeNull();
   cleanupWidgets();
