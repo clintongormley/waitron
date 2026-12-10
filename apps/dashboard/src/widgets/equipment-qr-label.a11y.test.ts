@@ -63,7 +63,14 @@ for (const locale of ["en", "es"] as const)
           expect(find<WtButton>("print-equipment-label").variant).toBe("primary"),
         );
       else await vi.waitFor(() => expect(find("print-label-on-this-computer")).not.toBeNull());
-      if (state === "read-failed") expect(actions.error).not.toBe("");
+      if (state === "read-failed") {
+        expect(
+          el
+            .shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
+            ?.textContent?.trim(),
+        ).toBeTruthy();
+        expect(actions.error).toBe("");
+      }
       if (state === "code" || state === "copied") {
         find<WtButton>("show-equipment-code").click();
         await el.updateComplete;

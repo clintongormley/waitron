@@ -1,3 +1,5 @@
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -68,7 +70,12 @@ function nextDate(date: string): string {
 
 @customElement("workforce-attendance-correction-dialog")
 export class AttendanceCorrectionDialog extends LitElement {
-  static override styles = [baseStyles, formMessageStyles, correctionDialogStyles];
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    correctionDialogStyles,
+    firstReadNoticeStyles,
+  ];
   @property({ type: Boolean }) open = false;
   @property() locale = "en-GB";
   @property({ type: Boolean, reflect: true }) dashboard = false;
@@ -80,6 +87,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
   @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
+  @property({ attribute: false }) receiptReadError?: { message: string; unreachable: boolean };
   @property() reasonRefusal = "";
   @property({ type: Boolean }) reasonOnly = false;
   @property() error = "";
@@ -433,8 +441,8 @@ export class AttendanceCorrectionDialog extends LitElement {
       }),
     );
   }
-  #retry(event: Event, command: boolean): void {
-    event.stopPropagation();
+  #retry(event: Event | null, command: boolean): void {
+    event?.stopPropagation();
     if (!this.isConnected || !this.open || this.busy) return;
     this.dispatchEvent(
       new CustomEvent(command ? "retry-attendance-command" : "retry-attendance", {
@@ -744,8 +752,18 @@ export class AttendanceCorrectionDialog extends LitElement {
       @click=${(event: Event) => void this.#save(event)}
       >${manager ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.ask_manager" : "attendance.save")}</wt-button
     >`;
+    const receiptFailed = this.recovery === "uncertain" && this.receiptReadError;
+    const receiptNotice = receiptFailed
+      ? firstReadNotice(
+          receiptFailed.unreachable ? "unreachable" : { failed: receiptFailed.message },
+          readStateCopy(this.locale),
+          () => this.#retry(null, false),
+          true,
+          this.busy,
+        )
+      : nothing;
     const retryRead =
-      this.recovery && (!fullScreen || worker || this.dashboard)
+      !receiptFailed && this.recovery && (!fullScreen || worker || this.dashboard)
         ? html`<wt-button
             slot=${fullScreen ? nothing : "secondary"}
             data-retry-read
@@ -802,7 +820,7 @@ export class AttendanceCorrectionDialog extends LitElement {
                 ></wt-top-bar>
               </section>
               <div class=${worker ? "fields worker-fields" : "fields manager-fields"}>
-                ${fields}
+                ${fields}${receiptNotice}
               </div>
               ${
                 worker
@@ -813,7 +831,7 @@ export class AttendanceCorrectionDialog extends LitElement {
               }
             </wt-full-screen-panel>`
           : html`<div class=${worker ? "fields worker-fields" : "fields"}>
-                ${fields}${this.dashboard ? nothing : actions}
+                ${fields}${receiptNotice}${this.dashboard ? nothing : actions}
               </div>
               ${this.dashboard ? actions : nothing}`
       }</wt-dialog

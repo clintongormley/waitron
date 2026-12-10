@@ -955,7 +955,7 @@ it("owns one recovery read at a time while an unknown receipt is being checked",
   const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await vi.waitFor(() => expect(editor.recovery).toBe("uncertain"));
   await vi.waitFor(() => expect(editor.busy).toBe(false));
-  await userEvent.click(editor.shadowRoot!.querySelector("[data-retry-read]")!);
+  await userEvent.click(editor.shadowRoot!.querySelector("[data-first-read-retry]")!);
   await vi.waitFor(() => expect(lookups).toBe(2));
   expect(editor.busy).toBe(true);
   held.resolve(null);
@@ -1068,7 +1068,7 @@ it("a successful summary read does not clear an inbox read failure", async () =>
     live: true,
     fetch: async (url) => {
       if (url.endsWith("/inbox")) {
-        if (failInbox) throw { code: "connection.lost" };
+        if (failInbox) throw { code: "connection.timed_out" };
         return inbox();
       }
       const q = new URL(url, location.origin).searchParams;
@@ -1080,7 +1080,13 @@ it("a successful summary read does not clear an inbox read failure", async () =>
   await ready(el);
   failInbox = true;
   liveData!.invalidate([{ type: "attendance_questions" }]);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull());
+  await expect
+    .poll(() =>
+      el
+        .shadowRoot!.querySelector("[data-read-error] [data-stage=unreachable] [role=alert]")
+        ?.textContent?.trim(),
+    )
+    .toBe("Can't reach the box.");
   await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-step="next"]')!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.date).toBe(

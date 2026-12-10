@@ -48,11 +48,9 @@ async function openVariants() {
 
 it("offers Try again when the products to add cannot be loaded", async () => {
   const { api } = await mountDishes();
-  api.listLibraryProducts.mockRejectedValueOnce(new Error("offline"));
+  api.listLibraryProducts.mockRejectedValueOnce({ code: "connection.timed_out" });
   await openAdd();
-  await expect
-    .element(choices().getByRole("alert"))
-    .toHaveTextContent("The products could not be loaded.");
+  await expect.element(choices().getByRole("alert")).toHaveTextContent("Can't reach the box.");
   expect(page.getByRole("checkbox", { name: "Wine" }).elements()).toHaveLength(0);
 
   await choices().getByRole("button", { name: "Try again" }).click();

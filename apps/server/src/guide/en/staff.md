@@ -299,6 +299,7 @@ Use the arrows beside the period to see earlier or later dates, and **Today** to
 week or month.
 Select a day to review it, then choose **Close** to return to the period.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
+If the page cannot load your hours, select **Try again**.
 
 On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. Pick the time to change
 or add, enter the right time and why it needs to change, and choose **Ask a manager**. Open

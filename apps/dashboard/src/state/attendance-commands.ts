@@ -41,6 +41,7 @@ export class AttendanceCommands<
   #busy = false;
   #actionError = "";
   #reasonRefusal = "";
+  #receiptReadError: { error: unknown } | null = null;
   #uncertain = false;
   #retry = false;
   #pending: C | null = null;
@@ -74,6 +75,9 @@ export class AttendanceCommands<
     this.#reasonRefusal = value;
     this.host.requestUpdate();
   }
+  get receiptReadError(): { error: unknown } | null {
+    return this.#receiptReadError;
+  }
   get uncertain(): boolean {
     return this.#uncertain;
   }
@@ -102,12 +106,14 @@ export class AttendanceCommands<
   hostDisconnected(): void {
     this.#endLifetime();
     this.#pending = null;
+    this.#receiptReadError = null;
     this.busy = false;
   }
 
   reset(): void {
     this.#endLifetime();
     this.#pending = null;
+    this.#receiptReadError = null;
     this.#uncertain = this.#retry = this.#busy = false;
     this.#actionError = this.#reasonRefusal = "";
     this.host.requestUpdate();
@@ -164,6 +170,7 @@ export class AttendanceCommands<
       return;
     const generation = this.screen.generation();
     this.busy = true;
+    this.#receiptReadError = null;
     this.actionError = this.reasonRefusal = "";
     this.#set(this.#uncertain, false);
     try {
@@ -198,18 +205,24 @@ export class AttendanceCommands<
 
   async #recover(command: C): Promise<void> {
     const generation = this.screen.generation();
+    let reading = true;
     try {
       const result = await this.screen
         .api()
         .background.command(command.commandId, { signal: this.#lifetime.signal });
+      reading = false;
       if (generation !== this.screen.generation()) return;
+      this.#receiptReadError = null;
       if (result) await this.#saved(result, command, generation);
       else {
         this.#set(false, true);
         await this.reread();
       }
-    } catch {
-      if (generation === this.screen.generation()) this.#set(true, false);
+    } catch (error) {
+      if (generation === this.screen.generation()) {
+        if (reading) this.#receiptReadError = { error };
+        this.#set(true, false);
+      }
     }
   }
 

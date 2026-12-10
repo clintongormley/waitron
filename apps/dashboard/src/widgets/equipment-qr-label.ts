@@ -14,11 +14,13 @@ import { codeOf } from "../i18n/codes.js";
 import { refusal, bottomMessage } from "../i18n/form-message.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 
 @customElement("dashboard-equipment-qr-label")
 export class EquipmentQrLabel extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     css`
       figure {
         margin: 0;
@@ -280,7 +282,6 @@ export class EquipmentQrLabel extends LitElement {
   }
 
   override render(): TemplateResult {
-    const error = this.printError ?? this.readError;
     return html`<wt-modal
       size="compact"
       data-test="equipment-label-modal"
@@ -317,23 +318,15 @@ export class EquipmentQrLabel extends LitElement {
             </p>`
           : nothing
       }
+      ${this.readError === null ? nothing : dashboardReadNotice(this.readError, () => this.#retryPrinters(), t("equipment.printers_load_failed"))}
       <wt-form-actions
         slot="footer"
         data-test="equipment-label-actions"
-        .error=${bottomMessage(refusal(error === null ? null : codeOf(error)))}
+        .error=${bottomMessage(refusal(this.printError === null ? null : codeOf(this.printError)))}
       >
         <wt-button slot="cancel" data-test="close-equipment-label" @click=${() => this.#close()}
           >${t("action.close")}</wt-button
         >
-        ${
-          this.readError === null
-            ? nothing
-            : html`<wt-button
-                data-test="retry-equipment-printers"
-                @click=${() => this.#retryPrinters()}
-                >${t("equipment.try_again")}</wt-button
-              >`
-        }
         ${this.#renderPrint()}
       </wt-form-actions>
     </wt-modal>`;

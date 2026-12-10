@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import {
   formatBusinessDate,
@@ -413,6 +414,7 @@ export class HoursApprovalQueue extends LitElement {
    */
   @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
   @property() readError = "";
+  @property({ type: Boolean }) readUnreachable = false;
   @property() actionError = "";
   #names = new Map<string, string>();
 
@@ -634,8 +636,8 @@ export class HoursApprovalQueue extends LitElement {
       ${
         this.readError
           ? firstReadNotice(
-              { failed: this.readError },
-              { waiting: "", retry: this.#t("attendance.retry_read") },
+              this.readUnreachable ? "unreachable" : { failed: this.readError },
+              readStateCopy(this.locale),
               () => this.#emit(null, "retry-attendance"),
               true,
               this.busy,

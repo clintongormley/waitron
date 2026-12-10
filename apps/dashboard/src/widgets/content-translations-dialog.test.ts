@@ -940,8 +940,9 @@ describe("staged translation dialog", () => {
   it("shows empty, unavailable and failed reads without enabling Save, with a retry", async () => {
     const read = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue(result([]));
     const { el } = await mount([], { getContentTranslationTargets: read });
-    expect(q(el, "[data-test=read-error]")).not.toBeNull();
-    await click(el, "retry");
+    const panel = q(el, "[data-test=read-error] [data-first-read-failed]");
+    expect(panel?.getAttribute("data-stage")).toBe("failed");
+    await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
     expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.disabled).toBe(true);
     cleanupWidgets();

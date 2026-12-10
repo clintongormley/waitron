@@ -370,7 +370,7 @@ describe("dashboard attendance corrections", () => {
     });
     await expect
       .poll(() => m.root.querySelector("[data-read-error]")?.textContent)
-      .toContain("connect");
+      .toContain("Can't reach the box.");
   });
   it("a manager's own day sends them to My hours and offers no self-proposals", async () => {
     const m = await mount({ own: true });
@@ -818,7 +818,7 @@ it("a failed lookup can be retried and does not keep announcing a load while sho
   const m = await mount({ lookupFailure: true });
   expect(m.root.textContent).not.toContain("Reading attendance");
   m.allowReads();
-  await click(m.root, "[data-retry-read]");
+  await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.textContent).toContain("Ana Worker");
   expect(m.root.querySelector("[data-read-error]")).toBeNull();
 });
@@ -856,7 +856,7 @@ it("a passive read's recovery clears its own failure and leaves a completed sele
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => m.root.querySelector("[data-read-error]")).not.toBeNull();
   m.allowReads();
-  await click(m.root, "[data-retry-read]");
+  await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
   expect(m.root.querySelector("[data-day]")).not.toBeNull();
 });
@@ -967,16 +967,21 @@ it("the proposal's own recovery controls check a lost command before explicitly 
   m.refuse("lost");
   m.receipt(null, true);
   await click(form.shadowRoot!, "[data-save]");
-  await expect.poll(() => form.shadowRoot!.querySelector("[data-retry-read]")).not.toBeNull();
+  const panel = () =>
+    form.shadowRoot!.querySelector("[data-first-read-failed][data-stage=unreachable]");
+  await expect
+    .poll(() => panel()?.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe("Can't reach the box.");
   await expect
     .poll(
       () =>
-        (form.shadowRoot!.querySelector("[data-retry-read]") as HTMLElement & { disabled: boolean })
-          .disabled,
+        panel()?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")
+          ?.loading,
     )
     .toBe(false);
+  expect(form.shadowRoot!.querySelector("[data-retry-command]")).toBeNull();
   m.receipt(null);
-  await click(form.shadowRoot!, "[data-retry-read]");
+  await click(form.shadowRoot!, "[data-first-read-retry]");
   await expect.poll(() => form.shadowRoot!.querySelector("[data-retry-command]")).not.toBeNull();
   const original = structuredClone(m.commands[0]);
   m.refuse(null);
@@ -991,7 +996,7 @@ it("a failed queue reread can be retried before choosing a date, and passive loo
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => m.root.querySelector("[data-read-error]")).not.toBeNull();
   m.allowReads();
-  await click(m.root, "[data-retry-read]");
+  await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
   expect(m.commands).toEqual([]);
   await details(m.root);
@@ -1104,13 +1109,13 @@ it("with live data, an approved request reads the period and the day once more, 
   expect([count("/hours?"), count("/day?")]).toEqual([hours + 1, days + 1]);
 });
 
-it("Retry read reads again a lookups read that failed after the page loaded", async () => {
+it("Try again reads a lookups read that failed after the page loaded", async () => {
   const m = await mount({ live: true });
   m.failLookups();
   m.liveData!.invalidate([{ type: "persons" }]);
   await expect.poll(() => m.root.querySelector("[data-read-error]")).not.toBeNull();
   m.allowReads();
-  await click(m.root, "[data-retry-read]");
+  await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
 });
 

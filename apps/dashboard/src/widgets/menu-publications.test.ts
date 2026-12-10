@@ -152,6 +152,16 @@ function dialog(el: MenuPublicationsPanel): HTMLElementTagNameMap["wt-dialog"] {
 function inShadow(el: MenuPublicationsPanel, testId: string): HTMLElement | null {
   return el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${testId}"]`);
 }
+function editionsPanel(el: MenuPublicationsPanel): Element | null {
+  return (
+    inShadow(el, "editions-error")?.querySelector("[data-first-read-failed]") ??
+    table(el)?.shadowRoot?.querySelector("[data-first-read-failed]") ??
+    null
+  );
+}
+function editionsRetry(el: MenuPublicationsPanel): HTMLElement | null {
+  return editionsPanel(el)?.querySelector("[data-first-read-retry]") ?? null;
+}
 
 async function openCancel(el: MenuPublicationsPanel, versionId = "v-lunch-2"): Promise<void> {
   rowMenu(el, versionId)!.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
@@ -373,8 +383,10 @@ describe("a menu's scheduled versions", () => {
     await flush(el);
     expect(api.cancelMenuPublication).toHaveBeenCalledTimes(1);
     expect(dialog(el).open).toBe(false);
-    expect(inShadow(el, "editions-error")?.textContent).toBe(codeMessage("connection.failed"));
-    expect(inShadow(el, "editions-retry")).not.toBeNull();
+    expect(editionsPanel(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
+    expect(editionsRetry(el)).not.toBeNull();
   });
 
   it("hands focus back to the row menu after Keep it, and to the heading after a cancel", async () => {
@@ -481,13 +493,15 @@ describe("a menu's scheduled versions", () => {
     inShadow(el, "cancel-confirm")!.click();
     await flush(el);
     await flush(el);
-    expect(inShadow(el, "editions-error")?.textContent).toBe(codeMessage("connection.failed"));
+    expect(editionsPanel(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
     live.invalidate([{ type: "menu_releases" }]);
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
     await flush(el);
     await flush(el);
-    expect(inShadow(el, "editions-error")).toBeNull();
-    expect(inShadow(el, "editions-retry")).toBeNull();
+    expect(editionsPanel(el)).toBeNull();
+    expect(editionsRetry(el)).toBeNull();
     expect(cell(el, "version-v-lunch-2")).toBe("Version 2");
   });
 
@@ -587,13 +601,15 @@ describe("a menu's scheduled versions", () => {
         .mockRejectedValueOnce({ code: "time_zone.unreadable", params: {} })
         .mockResolvedValue(empty ? { ...queue(), editions: [] } : queue());
       const el = await mount(stubApi({ getMenuPublications: read }));
-      expect(inShadow(el, "editions-error")?.textContent).toBe(codeMessage("time_zone.unreadable"));
-      inShadow(el, "editions-retry")!.click();
+      expect(editionsPanel(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        `The publications could not be loaded. ${codeMessage("time_zone.unreadable")}`,
+      );
+      editionsRetry(el)!.click();
       await flush(el);
       await flush(el);
       expect(read).toHaveBeenCalledTimes(2);
-      expect(inShadow(el, "editions-error")).toBeNull();
-      expect(inShadow(el, "editions-retry")).toBeNull();
+      expect(editionsPanel(el)).toBeNull();
+      expect(editionsRetry(el)).toBeNull();
       expect(cell(el, "version-v-lunch-2")).toBe(empty ? null : "Version 2");
     },
   );

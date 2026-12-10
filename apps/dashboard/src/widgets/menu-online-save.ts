@@ -1,4 +1,5 @@
-import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { dashboardReadNotice } from "./dashboard-read-notice.js";
+import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
@@ -353,7 +354,7 @@ export class MenuOnlineSave implements ReactiveController {
   #pickedStyle?: { id: string | null; appearance: CustomerMenuStyleAppearance };
   #scope?: DraftScope<boolean>;
   #refusal: unknown;
-  #loadFailed = false;
+  #loadError: { error: unknown } | null = null;
   #confirming = false;
   #publicUrl: string | undefined;
   #qr?: string | null;
@@ -427,7 +428,7 @@ export class MenuOnlineSave implements ReactiveController {
   }
 
   get loading(): boolean {
-    return this.draft === null && !this.#loadFailed;
+    return this.draft === null && !this.#loadError;
   }
 
   #changed(): void {
@@ -451,7 +452,7 @@ export class MenuOnlineSave implements ReactiveController {
     this.#pickedStyle = undefined;
     this.#confirming = false;
     this.#setPublicUrl(undefined);
-    this.#loadFailed = false;
+    this.#loadError = null;
     this.view = "preview";
     this.mode = this.printOnly ? "print" : "online";
     this.printSections = [];
@@ -461,7 +462,7 @@ export class MenuOnlineSave implements ReactiveController {
 
   async #load(menuId: string): Promise<void> {
     const generation = this.#generation;
-    this.#loadFailed = false;
+    this.#loadError = null;
     this.host.requestUpdate();
     try {
       const api = this.api();
@@ -469,9 +470,9 @@ export class MenuOnlineSave implements ReactiveController {
       if (generation !== this.#generation) return;
       this.#saved = { ...online, styleId, print };
       this.#restore();
-    } catch {
+    } catch (error) {
       if (generation !== this.#generation) return;
-      this.#loadFailed = true;
+      this.#loadError = { error };
       this.host.requestUpdate();
     }
   }
@@ -656,25 +657,24 @@ export class MenuOnlineSave implements ReactiveController {
 
   #availability(
     cloud: CustomerMenuCloudStatus | null,
-    failed: boolean,
+    failure: { error: unknown } | null,
     retry: () => void,
     unpublished: boolean,
     preview: TemplateResult,
   ) {
+    if (failure && !unpublished)
+      return dashboardReadNotice(failure.error, retry, t("customer_menu.status_failed"));
     const message = unpublished
       ? html`${t("customer_menu.unpublished")} ${preview}`
-      : failed
-        ? t("customer_menu.status_failed")
-        : cloud?.status === "ready" && this.#saved?.enabled === false
-          ? t("customer_menu.offline")
-          : this.#cloudNotice(cloud);
+      : cloud?.status === "ready" && this.#saved?.enabled === false
+        ? t("customer_menu.offline")
+        : this.#cloudNotice(cloud);
     return message !== nothing
       ? html`<div
           class=${unpublished ? "online-availability online-unpublished" : "online-availability"}
         >
           <wt-icon name="info" size="sm"></wt-icon>
-          <p role=${failed && !unpublished ? "alert" : nothing}>${message}</p>
-          ${failed && !unpublished ? html`<wt-button variant="secondary" @click=${retry}>${t("menus.retry")}</wt-button>` : nothing}
+          <p>${message}</p>
         </div>`
       : nothing;
   }
@@ -825,7 +825,7 @@ export class MenuOnlineSave implements ReactiveController {
     previewHref: string,
     openPreview: ((event: MouseEvent) => void) | undefined,
     cloud: CustomerMenuCloudStatus | null,
-    statusFailed: boolean,
+    cloudFailure: { error: unknown } | null,
     retryStatus: () => void,
   ) {
     const { draft } = this;
@@ -840,9 +840,14 @@ export class MenuOnlineSave implements ReactiveController {
     const preview = html`<a href=${previewHref} @click=${openPreview}
       >${t("customer_menu.go_to_preview")}</a
     >`;
+    const shareConnection =
+      this.mode === "online" &&
+      !unpublished &&
+      isUnreachableReadError(this.#loadError?.error) &&
+      isUnreachableReadError(cloudFailure?.error);
     const availability =
-      this.mode === "online"
-        ? this.#availability(cloud, statusFailed, retryStatus, unpublished, preview)
+      this.mode === "online" && !shareConnection
+        ? this.#availability(cloud, cloudFailure, retryStatus, unpublished, preview)
         : nothing;
     return html`<div class="online-settings">
       ${
@@ -898,16 +903,15 @@ export class MenuOnlineSave implements ReactiveController {
             </div>`
           : html`<div class="online-settings-status">
               ${
-                this.#loadFailed
-                  ? html`<p role="alert">${t("customer_menu.settings_load_error")}</p>
-                      <wt-button
-                        variant="secondary"
-                        @click=${() => {
-                          if (this.#menuId) void this.#load(this.#menuId);
-                        }}
-                      >
-                        ${t("menus.retry")}
-                      </wt-button>`
+                this.#loadError
+                  ? dashboardReadNotice(
+                      this.#loadError.error,
+                      () => {
+                        if (shareConnection) retryStatus();
+                        if (this.#menuId) return this.#load(this.#menuId);
+                      },
+                      t("customer_menu.settings_load_error"),
+                    )
                   : html`<p role="status">${t("customer_menu.settings_loading")}</p>`
               }
               ${availability}

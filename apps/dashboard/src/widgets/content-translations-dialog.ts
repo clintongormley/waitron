@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -59,7 +60,7 @@ export class ContentTranslationsDialog extends LitElement {
     new LocaleChangeController(this);
   }
   static override styles = [
-    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     css`
       :host {
@@ -142,7 +143,7 @@ export class ContentTranslationsDialog extends LitElement {
   @state() private busy = false;
   @state() private reading = false;
   @state() private attempted = false;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private actionError = "";
   @state() private refused: readonly Refusal[] = [];
   @state() private missing = "";
@@ -174,8 +175,8 @@ export class ContentTranslationsDialog extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.api?.liveData,
-    () => {
-      if (this.open) this.readError = t("content_gaps.load_error");
+    (error) => {
+      if (this.open) this.readError = { error };
     },
   );
   readonly #beforeClose = async (reason: LeaveReason) =>
@@ -217,7 +218,7 @@ export class ContentTranslationsDialog extends LitElement {
       this.busy = false;
       this.reading = false;
       this.attempted = false;
-      this.readError = "";
+      this.readError = null;
       this.actionError = "";
       this.refused = [];
       this.uncertain = null;
@@ -284,9 +285,8 @@ export class ContentTranslationsDialog extends LitElement {
       if (generation !== this.#generation || !this.open || !this.isConnected) return;
       this.#snapshot();
       await this.#watch(reader, generation);
-    } catch {
-      if (generation === this.#generation && this.open)
-        this.readError = t("content_gaps.load_error");
+    } catch (error) {
+      if (generation === this.#generation && this.open) this.readError = { error };
     } finally {
       if (generation === this.#generation) this.loading = false;
     }
@@ -352,7 +352,7 @@ export class ContentTranslationsDialog extends LitElement {
   #snapshot(): void {
     const reader = this.reader!;
     for (const id of this.#discardedSuggestions) reader.drafts.discardSuggestion(id);
-    this.readError = reader.readError ? t("content_gaps.load_error") : "";
+    this.readError = reader.readError === null ? null : { error: reader.readError };
     this.#notifyDraft();
     this.requestUpdate();
   }
@@ -887,14 +887,9 @@ export class ContentTranslationsDialog extends LitElement {
       }
       ${
         this.readError
-          ? html`<p role="alert" data-test="read-error">${this.readError}</p>
-              <wt-button
-                data-test="retry"
-                variant="secondary"
-                ?disabled=${this.reading}
-                @click=${() => void (reader ? this.#read(() => reader.refresh()) : this.#open())}
-                >${t("content_languages.retry")}</wt-button
-              >`
+          ? html`<div data-test="read-error">
+              ${dashboardReadNotice(this.readError.error, () => (reader ? this.#read(() => reader.refresh()) : this.#open()), t("content_gaps.load_error"))}
+            </div>`
           : nothing
       }
       ${

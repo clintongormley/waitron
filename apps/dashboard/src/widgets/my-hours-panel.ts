@@ -1,6 +1,16 @@
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "./dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
+import {
+  isUnreachableReadError,
+  QueryController,
+  type DashboardRequest,
+  type LiveData,
+} from "@waitron/dashboard-kit";
 import { formatBusinessDate, subscribeLocalDay } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
@@ -50,7 +60,7 @@ export class MyHoursPanel extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -106,14 +116,14 @@ export class MyHoursPanel extends LitElement {
   @state() private selection: HoursSelection = { kind: "week" };
   @state() private reading = false;
   readonly #hoursRead = new FirstListRead(this, () => this.active && this.reading && !this.view);
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private questionsOpen = false;
   @state() private editorOpen = false;
   @state() private editorChanges: AttendanceChange[] = [];
   @state() private editorDay?: AttendanceDayView;
   @state() private exportOptions: AttendanceExportOptions | null = null;
   @state() private exportOpen = false;
-  @state() private exportError = "";
+  @state() private exportError: { error: unknown } | null = null;
   #exportRead = 0;
   #hours?: HoursApi;
   #own?: OwnAttendanceApi;
@@ -134,7 +144,7 @@ export class MyHoursPanel extends LitElement {
     active: () => this.active,
     saved: () => this.#hours?.invalidate(),
   });
-  readonly #readErrors = new Map<string, string>();
+  readonly #readErrors = new Map<string, { error: unknown }>();
   readonly #reads = {
     inbox: this.#readController("inbox"),
     hours: this.#readController("hours"),
@@ -159,10 +169,9 @@ export class MyHoursPanel extends LitElement {
       this,
       () => this.liveData,
       (error) => {
-        const message = codeMessage(codeOf(error));
         const status = (error as { status?: number } | null)?.status;
         if (status === 401 || status === 403) this.#clear();
-        this.#readErrors.set(slot, message);
+        this.#readErrors.set(slot, { error });
         this.#showReadError();
       },
       () => {
@@ -172,9 +181,10 @@ export class MyHoursPanel extends LitElement {
     );
   }
   #showReadError(): void {
-    this.dayReadError = this.#readErrors.get("day") ?? "";
+    const day = this.#readErrors.get("day");
+    this.dayReadError = day ? codeMessage(codeOf(day.error)) : "";
     this.readError =
-      [...this.#readErrors].find(([slot]) => !this.dayDate || slot !== "day")?.[1] ?? "";
+      [...this.#readErrors].find(([slot]) => !this.dayDate || slot !== "day")?.[1] ?? null;
   }
   #release(slot: "inbox" | "hours" | "day"): void {
     this.#reads[slot].release(slot);
@@ -216,7 +226,7 @@ export class MyHoursPanel extends LitElement {
       request = this.request;
     this.exportOpen = false;
     this.exportOptions = null;
-    this.exportError = "";
+    this.exportError = null;
     if (!this.active || !this.personId || !request) return;
     try {
       const options = await new AttendanceExportApi(request).options();
@@ -229,7 +239,7 @@ export class MyHoursPanel extends LitElement {
         this.exportOptions = options;
     } catch (error) {
       if (this.isConnected && read === this.#exportRead && generation === this.#generation)
-        this.exportError = codeMessage(codeOf(error));
+        this.exportError = { error };
     }
   }
   #clear() {
@@ -237,7 +247,7 @@ export class MyHoursPanel extends LitElement {
     this.#exportRead++;
     this.exportOptions = null;
     this.exportOpen = false;
-    this.exportError = "";
+    this.exportError = null;
     this.#commands.reset();
     for (const slot of ["inbox", "hours", "day"] as const) this.#release(slot);
     this.inbox = null;
@@ -253,7 +263,7 @@ export class MyHoursPanel extends LitElement {
     this.editorOpen = false;
     this.editorChanges = [];
     this.editorDay = undefined;
-    this.readError = "";
+    this.readError = null;
   }
   get #blocked() {
     return this.#commands.blocked;
@@ -515,6 +525,7 @@ export class MyHoursPanel extends LitElement {
   }
   #questionDialog() {
     const locale = currentLocale();
+    const inboxError = this.#readErrors.get("inbox");
     return html`<wt-dialog
       data-questions-dialog
       .heading=${hoursText(locale, "attendance.questions")}
@@ -539,9 +550,10 @@ export class MyHoursPanel extends LitElement {
               .reading=${this.reading}
               .busy=${this.#commands.busy || this.editorOpen}
               .blocked=${this.#commands.pending}
-              .error=${this.#commands.actionError || (this.#commands.uncertain ? t("attendance.uncertain") : this.#commands.retry ? t("attendance.retry_response_message") : this.#readErrors.get("inbox") || this.dayReadError)}
+              .error=${this.#commands.actionError || (this.#commands.uncertain ? t("attendance.uncertain") : this.#commands.retry ? t("attendance.retry_response_message") : this.dayReadError)}
               .canRetry=${this.#commands.retry}
-              .canRetryRead=${this.#commands.uncertain || this.#readErrors.has("inbox")}
+              .canRetryRead=${this.#commands.uncertain}
+              .readError=${inboxError && !this.#commands.pending ? dashboardReadError(inboxError.error, t("attendance.questions_load_failed")) : undefined}
               @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
                 event.stopPropagation();
                 const prompt = this.inbox?.prompts.find(
@@ -608,6 +620,15 @@ export class MyHoursPanel extends LitElement {
   override render() {
     if (!this.active) return nothing;
     const disabled = this.#blocked || this.editorOpen;
+    const receiptError = this.#commands.receiptReadError;
+    const exportFailure =
+      this.exportError &&
+      !(
+        isUnreachableReadError(this.readError?.error) &&
+        isUnreachableReadError(this.exportError.error)
+      )
+        ? codeMessage(codeOf(this.exportError.error))
+        : "";
     const workerDay = this.editorChanges.length || this.#editorItem ? undefined : this.editorDay;
     return html`<div class="content">
       <div class="heading">
@@ -636,14 +657,9 @@ export class MyHoursPanel extends LitElement {
       ${this.inbox?.prompts.length ? this.#questionStrip(this.inbox.prompts) : nothing}
       ${
         this.readError
-          ? html` <p class="error" role="alert" data-read-error>${this.readError}</p>
-              <wt-button
-                data-refresh
-                variant="secondary"
-                .disabled=${this.#commands.busy || this.reading}
-                @click=${() => void this.#retryRead()}
-                >${t("attendance.retry_read")}</wt-button
-              >`
+          ? html`<div data-read-error>
+              ${dashboardReadNotice(this.readError.error, () => this.#retryRead(), t("attendance.own_hours_load_failed"), this.#commands.busy || this.reading)}
+            </div>`
           : nothing
       }
       <workforce-hours-view
@@ -664,13 +680,17 @@ export class MyHoursPanel extends LitElement {
       ${
         this.#commands.uncertain
           ? html`<p role="status">${t("attendance.uncertain")}</p>
-              <wt-button
-                data-retry-read
-                variant="secondary"
-                .disabled=${this.#commands.busy}
-                @click=${() => void this.#retryRead()}
-                >${hoursText(currentLocale(), "attendance.retry_read")}</wt-button
-              >`
+              ${
+                this.readError
+                  ? nothing
+                  : html`<wt-button
+                      data-retry-read
+                      variant="secondary"
+                      .disabled=${this.#commands.busy}
+                      @click=${() => void this.#retryRead()}
+                      >${hoursText(currentLocale(), "attendance.retry_read")}</wt-button
+                    >`
+              }`
           : nothing
       }
       ${
@@ -685,7 +705,7 @@ export class MyHoursPanel extends LitElement {
               >`
           : nothing
       }
-      ${this.exportError ? html`<p class="error" role="alert" data-export-error>${this.exportError}</p>` : nothing}
+      ${exportFailure ? html`<p class="error" role="alert" data-export-error>${exportFailure}</p>` : nothing}
       <dashboard-attendance-export-dialog
         .open=${this.exportOpen}
         .request=${this.request}
@@ -706,6 +726,7 @@ export class MyHoursPanel extends LitElement {
         .busy=${this.#commands.busy}
         .blocked=${this.#commands.pending || this.#stale}
         .recovery=${this.#commands.recovery}
+        .receiptReadError=${receiptError ? dashboardReadError(receiptError.error, t("attendance.receipt_load_failed")) : undefined}
         .reasonRefusal=${this.#commands.reasonRefusal}
         .error=${this.#commands.actionError || (this.#stale ? t(workerDay ? "attendance.request_stale" : "attendance.stale") : "")}
         @correction-save=${this.#save}

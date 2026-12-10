@@ -247,7 +247,7 @@ describe("the customer menu Online preview", () => {
         getSettings,
       );
       await expect
-        .element(page.getByText("Could not load the Online settings."), { timeout: 2000 })
+        .element(page.getByText("The Online settings could not be loaded."), { timeout: 2000 })
         .toBeVisible();
       await expect.element(page.getByRole("button", { name: "Roast pepper" })).toBeVisible();
       expect(customerPage(el)?.shadowRoot?.querySelector(".dish img")).toBeNull();
@@ -740,6 +740,7 @@ describe("the customer menu Online preview", () => {
       first.resolve(Response.json({ error: { code: "menu.not_found" } }, { status: 404 }));
       const retry = page.getByRole("button", { name: "Try again", exact: true });
       await expect.element(retry).toBeVisible();
+      expect(panel?.shadowRoot?.querySelector("[data-first-read-retry]")).not.toBeNull();
       await expectNoA11yViolations(host);
       await retry.click();
       await expect.element(page.getByText("This menu has never been published.")).toBeVisible();

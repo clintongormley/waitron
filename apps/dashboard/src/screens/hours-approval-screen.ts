@@ -1,3 +1,4 @@
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -102,7 +103,7 @@ export class HoursApprovalScreen extends LitElement {
   @state() private personId = "";
   @state() private date = "";
   @state() private view: AttendanceDayView | null = null;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   #api?: AttendanceApi;
   #generation = 0;
   #opening = 0;
@@ -127,10 +128,10 @@ export class HoursApprovalScreen extends LitElement {
     this,
     () => this.liveData,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.readError = { error };
     },
     () => {
-      this.readError = "";
+      this.readError = null;
     },
   );
   /** A day read's first failure is its opening's, which #edit reports; a later one leaves the open
@@ -163,7 +164,7 @@ export class HoursApprovalScreen extends LitElement {
     this.lookups = this.queue = this.view = null;
     this.#editor.reset();
     this.personId = "";
-    this.readError = "";
+    this.readError = null;
     await this.#watchAll();
   }
   async #watchAll(): Promise<void> {
@@ -318,6 +319,9 @@ export class HoursApprovalScreen extends LitElement {
     const commands = this.#commands;
     const editor = this.#editor;
     const disabled = this.#blocked || editor.open || !this.lookups;
+    const failed =
+      this.readError &&
+      dashboardReadError(this.readError.error, t("attendance.approvals_load_failed"));
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
       <div class="chooser">
@@ -344,7 +348,8 @@ export class HoursApprovalScreen extends LitElement {
         .reading=${(!this.lookups || !this.queue) && !this.readError}
         .busy=${commands.busy || editor.open}
         .recovery=${commands.recovery}
-        .readError=${this.readError}
+        .readError=${failed?.message ?? ""}
+        .readUnreachable=${failed?.unreachable ?? false}
         .actionError=${commands.actionError}
       ></workforce-hours-approval-queue>
     </div>`;

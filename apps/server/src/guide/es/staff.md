@@ -318,6 +318,7 @@ sección de personal. Si tienes preguntas pendientes, pulsa **Comprueba tus hora
 Usa las flechas junto al período para ver fechas anteriores o
 posteriores, y **Hoy** para volver a la semana o al mes actual. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
 el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
+Si el panel no puede cargar tus horas, pulsa **Reintentar**.
 
 En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. Elige
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa

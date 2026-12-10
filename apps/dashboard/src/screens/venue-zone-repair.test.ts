@@ -92,6 +92,43 @@ afterEach(() => {
 });
 
 describe("zone confirmation", () => {
+  it("retries a lost initial status read from the shared connection panel", async () => {
+    const getVenueZoneRepair = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.timed_out" })
+      .mockResolvedValue(status);
+    const { el } = await mountWidget<VenueZoneRepair>("dashboard-venue-zone-repair", {
+      api: { getVenueZoneRepair } as unknown as DashboardApi,
+      canConfigure: true,
+      admission: { state: "invalid" },
+    });
+    const panel = () => q(el, "[data-first-read-failed][data-stage=unreachable]");
+    await expect
+      .poll(() => panel()?.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe("Can't reach the box.");
+    await userEvent.click(panel().querySelector<WtButton>("[data-first-read-retry]")!);
+    await expect.poll(() => q(el, "[name=timeZone]")).not.toBeNull();
+    expect(panel()).toBeNull();
+    expect(getVenueZoneRepair).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries only the selected zone's failed preview from its warning panel", async () => {
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(status)
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce({ ...status, preview });
+    const { el } = await mount({ getVenueZoneRepair: read });
+    await change(el, "timeZone", "Europe/Madrid");
+    const panel = () => q(el, "[data-first-read-failed][data-stage=failed]");
+    await expect
+      .poll(() => panel()?.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe("The preview could not be loaded.");
+    await userEvent.click(panel().querySelector<WtButton>("[data-first-read-retry]")!);
+    await expect.poll(() => q(el, "[data-test=preview]")).not.toBeNull();
+    expect(panel()).toBeNull();
+    expect(read.mock.calls).toEqual([[], ["Europe/Madrid"], ["Europe/Madrid"]]);
+  });
   it("keeps the geographic suggestion unselected and Save quiet until edited", async () => {
     const { el, api } = await mount();
     expect(q<WtCombobox>(el, "[name=timeZone]").value).toBe("");
@@ -201,7 +238,7 @@ describe("zone confirmation", () => {
     await save(el);
     await expect.poll(() => q(el, "[data-test=load-error]")).not.toBeNull();
     expect(q<WtButton>(el, "[data-test=save]").disabled).toBe(true);
-    await userEvent.click(q(el, "[data-test=retry-status]"));
+    await userEvent.click(q(el, "[data-test=load-error] [data-first-read-retry]"));
     await expect.poll(() => q<WtButton>(el, "[data-test=save]")?.disabled).toBe(false);
     expect(api.confirmVenueZone).toHaveBeenCalledTimes(1);
   });

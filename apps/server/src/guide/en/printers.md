@@ -108,6 +108,8 @@ If **Portable printer** is on, choose **QR label…** in the printer's row menu 
 it. Staff scan it to pick the printer up. In Chrome on an Android phone, **NFC sticker…** writes a
 sticker they tap instead.
 
+If the list of printers fails to load, choose **Try again**. You can still print the label from this computer.
+
 ## Print queue {#print-queue}
 
 Open **Print queue** to see why a job is waiting. Filter by printer to see its jobs together. On a phone, scroll across the table to see dates. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth

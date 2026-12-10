@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -48,6 +49,7 @@ const sameSurcharge = (a: string | null, b: string | null) =>
 export class SetMenuDishes extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     titleRowStyles,
     css`
       :host {
@@ -77,7 +79,7 @@ export class SetMenuDishes extends LitElement {
   @state() private refusals = new Map<string, PriceRefusal>();
   @state() private savingPrices = false;
   @state() private actionError = "";
-  @state() private loadError = false;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private dialog: "add" | "copy" | Dish | null = null;
 
   showVariants(dish: Dish): void {
@@ -247,13 +249,13 @@ export class SetMenuDishes extends LitElement {
     try {
       const api = this.api.background ?? this.api;
       this.#saved({ details: await api.readSetMenu(this.details.id) });
-    } catch {
-      this.loadError = true;
+    } catch (error) {
+      this.loadError = { error };
     }
   }
 
   #saved(result: SetMenuDishesSaved): void {
-    this.loadError = false;
+    this.loadError = null;
     this.details = result.details;
     this.dispatchEvent(
       new CustomEvent("set-menu-dishes-saved", { detail: result, bubbles: true, composed: true }),
@@ -469,12 +471,11 @@ export class SetMenuDishes extends LitElement {
       ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
       ${
         this.loadError
-          ? html`<p role="alert">${t("menus.set_menu_load_error")}</p>
-              <wt-button
-                variant="secondary"
-                @click=${() => this.#writes.run(this.details.id, () => this.#refresh())}
-                >${t("menus.retry")}</wt-button
-              >`
+          ? dashboardReadNotice(
+              this.loadError.error,
+              () => this.#writes.run(this.details.id, () => this.#refresh()),
+              t("menus.set_menu_load_error"),
+            )
           : nothing
       }
       <wt-form-actions .error=${this.#priceMessage()}>

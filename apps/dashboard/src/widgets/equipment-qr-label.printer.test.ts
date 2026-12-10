@@ -49,6 +49,10 @@ const trigger = (el: EquipmentQrLabel) => q<WtRowActions>(el, "print-equipment-l
 const items = (el: EquipmentQrLabel) => [...trigger(el).querySelectorAll<WtButton>("wt-button")];
 const popup = (el: EquipmentQrLabel) =>
   trigger(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+const readPanel = (el: EquipmentQrLabel) =>
+  el.shadowRoot!.querySelector("[data-first-read-failed]");
+const retryPrinters = (el: EquipmentQrLabel) =>
+  readPanel(el)?.querySelector<WtButton>("[data-first-read-retry]") ?? null;
 const error = (el: EquipmentQrLabel) =>
   q<HTMLElementTagNameMap["wt-form-actions"]>(el, "equipment-label-actions").error;
 const choose = (el: EquipmentQrLabel, id: string) =>
@@ -145,7 +149,7 @@ it("a refused print says so and leaves the list to choose from again", async () 
   api.printEquipmentLabel.mockRejectedValueOnce(new Error("offline"));
   choose(el, OTHER);
   await vi.waitFor(() => expect(error(el)).toBeTruthy());
-  expect(q(el, "retry-equipment-printers")).toBeNull();
+  expect(retryPrinters(el)).toBeNull();
   choose(el, OTHER);
   await vi.waitFor(() => expect(api.printEquipmentLabel).toHaveBeenCalledTimes(2));
   await vi.waitFor(() =>
@@ -237,17 +241,29 @@ it("the label prints Waitron's typeface and Bold under a theme in Serif with Bol
     );
   }
 });
-it("a failed read of the printers says so, still offers this computer, and tries again", async () => {
-  const { el, api } = await mount("printer", new Error("offline"));
-  await listed(el);
-  expect(error(el)).toBeTruthy();
-  expect(items(el).map((each) => each.textContent!.trim())).toEqual(["This computer’s printer"]);
-  api.listPrinters.mockResolvedValue(active);
-  q<WtButton>(el, "retry-equipment-printers").click();
-  await vi.waitFor(() => expect(items(el)).toHaveLength(3));
-  expect(error(el)).toBe("");
-  expect(q(el, "retry-equipment-printers")).toBeNull();
-});
+it.each([
+  [new Error("offline"), "failed", "The printers could not be loaded."],
+  [
+    Object.assign(new Error("offline"), { code: "connection.timed_out" }),
+    "unreachable",
+    "Can't reach the box.",
+  ],
+] as const)(
+  "shows a failed printer read in the shared panel (%s)",
+  async (failure, stage, text) => {
+    const { el, api } = await mount("printer", failure);
+    await listed(el);
+    expect(readPanel(el)?.getAttribute("data-stage")).toBe(stage);
+    expect(readPanel(el)?.querySelector("[data-danger-icon]")).toBeTruthy();
+    expect(readPanel(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(text);
+    expect(error(el)).toBe("");
+    expect(items(el).map((each) => each.textContent!.trim())).toEqual(["This computer’s printer"]);
+    api.listPrinters.mockResolvedValue(active);
+    retryPrinters(el)!.click();
+    await vi.waitFor(() => expect(items(el)).toHaveLength(3));
+    expect(readPanel(el)).toBeNull();
+  },
+);
 it.each([
   ["keyboard", "list"],
   ["keyboard", "failure"],
@@ -267,7 +283,7 @@ it.each([
           reject = refuse;
         }),
     );
-    const retry = q<WtButton>(el, "retry-equipment-printers");
+    const retry = retryPrinters(el)!;
     if (press === "keyboard") {
       retry.focus();
       expect(el.shadowRoot!.activeElement).toBe(retry);
@@ -276,14 +292,14 @@ it.each([
     await el.updateComplete;
     expect(api.listPrinters).toHaveBeenCalledTimes(2);
     expect(q<WtButton>(el, "print-equipment-label").loading).toBe(true);
-    expect(q(el, "retry-equipment-printers")).toBeNull();
+    expect(retryPrinters(el)).toBeNull();
     const close = q<WtButton>(el, "close-equipment-label");
     expect(el.shadowRoot!.activeElement).toBe(close);
     if (answer === "list") resolve(active);
     else reject(new Error("offline"));
     await vi.waitFor(() => expect(items(el)).toHaveLength(answer === "list" ? 3 : 1));
     await trigger(el).updateComplete;
-    expect(q(el, "retry-equipment-printers") === null).toBe(answer === "list");
+    expect(retryPrinters(el) === null).toBe(answer === "list");
     expect(el.shadowRoot!.activeElement).toBe(close);
   },
 );

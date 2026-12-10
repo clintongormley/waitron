@@ -935,11 +935,9 @@ it("keeps the reason without sending menu-only staff to Cloud services", async (
 
 it("retries a failed sharing status read without losing the address draft", async () => {
   const cloud = vi.fn(async () => ({ status: "ready", origin: "https://cafe.example.test" }));
-  cloud.mockRejectedValueOnce(new Error("unavailable"));
+  cloud.mockRejectedValueOnce({ code: "connection.failed" });
   await open(undefined, { ...initial, enabled: true }, cloud);
-  await expect
-    .element(page.getByText("Could not check whether customers can open this menu."))
-    .toBeVisible();
+  await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
   await address().fill("dinner");
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Copy link" })).toBeVisible();
@@ -1418,4 +1416,22 @@ it("refuses to delete the tab's staged style and keeps it selected", async () =>
   await expect.element(styleDialog()).not.toBeInTheDocument();
   await saveButton().click();
   expect(save).toHaveBeenCalledExactlyOnceWith("menu", { ...initial, styleId: "terrace" });
+});
+
+it("uses one retry when Online settings and sharing status both lose the box connection", async () => {
+  const settings = vi.fn(async () => ({ ...initial, enabled: true }));
+  settings.mockRejectedValueOnce({ code: "connection.timed_out" });
+  const cloud = vi.fn(async () => ({ status: "ready", origin: "https://cafe.example.test" }));
+  cloud.mockRejectedValueOnce({ code: "connection.failed" });
+  const { app } = await open(undefined, settings, cloud);
+  const panels = () =>
+    app
+      .shadowRoot!.querySelector("dashboard-menus-screen")!
+      .shadowRoot!.querySelectorAll(".online-settings [data-stage=unreachable]");
+  await expect.poll(() => panels().length).toBe(1);
+  expect(panels().length).toBe(1);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  expect(settings).toHaveBeenCalledTimes(2);
+  expect(cloud).toHaveBeenCalledTimes(2);
 });

@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -47,7 +48,7 @@ export function dishRefusal(
 @customElement("dashboard-set-menu-dish-choices")
 export class SetMenuDishChoices extends LitElement {
   static override styles = [
-    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     css`
       .copy-action {
@@ -98,7 +99,7 @@ export class SetMenuDishChoices extends LitElement {
   @state() private draft: VariantChoice[] = [];
   @state() private loading = false;
   readonly #firstRead = new FirstListRead(this, () => this.loading);
-  @state() private loadError = false;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private saving = false;
   @state() private error = "";
   #scope?: DraftScope<VariantChoice[]>;
@@ -140,7 +141,7 @@ export class SetMenuDishChoices extends LitElement {
 
   async #loadProducts(): Promise<void> {
     this.loading = true;
-    this.loadError = false;
+    this.loadError = null;
     const api = this.api.background ?? this.api;
     try {
       const [products, categories] = await Promise.all([
@@ -149,8 +150,8 @@ export class SetMenuDishChoices extends LitElement {
       ]);
       this.products = products.filter(({ active }) => active);
       this.categories = categories;
-    } catch {
-      this.loadError = true;
+    } catch (error) {
+      this.loadError = { error };
     } finally {
       this.loading = false;
     }
@@ -372,10 +373,11 @@ export class SetMenuDishChoices extends LitElement {
   #addBody() {
     if (this.loading) return this.#firstRead.render();
     if (this.loadError)
-      return html`<p role="alert">${t("menus.set_menu_products_load_error")}</p>
-        <wt-button variant="secondary" @click=${() => void this.#loadProducts()}
-          >${t("menus.retry")}</wt-button
-        >`;
+      return dashboardReadNotice(
+        this.loadError.error,
+        () => this.#loadProducts(),
+        t("menus.set_menu_products_load_error"),
+      );
     const pickingVariants = this.selected.length > 0;
     return html`<div ?hidden=${pickingVariants}>
         <dashboard-section-add-products

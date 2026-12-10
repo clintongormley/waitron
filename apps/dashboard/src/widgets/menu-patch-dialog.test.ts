@@ -1126,8 +1126,10 @@ it("explains a failed read and reads again on Try again", async () => {
     .mockResolvedValueOnce(live());
   const el = await mount(stubApi({ getLiveMenu }));
   const error = el.shadowRoot!.querySelector('[data-test="read-error"]')!;
-  expect(error.textContent).toContain(codeMessage("server.internal"));
-  error.querySelector("wt-button")!.click();
+  expect(error.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "The live menu could not be loaded.",
+  );
+  error.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(treeLabels(el)).toContain("Soup"));
   expect(el.shadowRoot!.querySelector('[data-test="read-error"]')).toBeNull();
   expect(getLiveMenu).toHaveBeenCalledTimes(2);
@@ -1752,9 +1754,9 @@ it("explains a failed read of the menu's scheduled versions", async () => {
   const el = await mount(
     stubApi({ getMenuPublications: vi.fn().mockRejectedValue(new Error("unreachable")) }),
   );
-  expect(el.shadowRoot!.querySelector('[data-test="read-error"]')!.textContent).toContain(
-    codeMessage("server.internal"),
-  );
+  expect(
+    el.shadowRoot!.querySelector('[data-test="read-error"] [role="alert"]')?.textContent?.trim(),
+  ).toBe("The live menu could not be loaded.");
 });
 
 it("puts the live values back when its changes are discarded", async () => {

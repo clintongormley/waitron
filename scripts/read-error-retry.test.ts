@@ -14,16 +14,7 @@ const ROOT = join(import.meta.dirname, "..");
 const EXISTING: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/attendance-corrections-screen.ts": 1,
   "apps/dashboard/src/screens/venue-zone-repair.ts": 1,
-  "apps/dashboard/src/widgets/content-translations-dialog.ts": 1,
-  "apps/dashboard/src/widgets/equipment-qr-label.ts": 1,
-  "apps/dashboard/src/widgets/menu-customer-style-dialog.ts": 1,
-  "apps/dashboard/src/widgets/menu-online-preview.ts": 1,
-  "apps/dashboard/src/widgets/menu-online-save.ts": 1,
-  "apps/dashboard/src/widgets/menu-patch-dialog.ts": 1,
-  "apps/dashboard/src/widgets/menu-publications.ts": 1,
   "apps/dashboard/src/widgets/my-hours-panel.ts": 1,
-  "apps/dashboard/src/widgets/set-menu-dish-choices.ts": 1,
-  "apps/dashboard/src/widgets/set-menu-dishes.ts": 1,
   "packages/ui/src/components/wt-delete-dialog.ts": 1,
 };
 const readFailure =

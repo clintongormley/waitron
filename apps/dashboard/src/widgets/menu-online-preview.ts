@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { addMenuFont } from "@waitron/customer-menu";
 import { renderPrintMenu } from "@waitron/customer-menu/print";
@@ -41,7 +42,7 @@ function editionOf(status: MenuStatus): number | null {
 @customElement("dashboard-menu-online-preview")
 export class MenuOnlinePreview extends LitElement {
   static override styles = [
-    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     css`
       :host {
@@ -192,8 +193,8 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) draftAppearance?: ReturnType<typeof prepareMenuAppearance>;
 
   @state() private answer: CustomerMenuPreview | null = null;
-  @state() private failed = false;
-  readonly #firstRead = new FirstListRead(this, () => this.answer === null && !this.failed);
+  @state() private readError: { error: unknown } | null = null;
+  readonly #firstRead = new FirstListRead(this, () => this.answer === null && !this.readError);
   @state() private languages: string[] = [];
   @state() private language = "";
   @state() private size: PreviewSize = matchMedia("(max-width: 760px)").matches
@@ -440,7 +441,7 @@ export class MenuOnlinePreview extends LitElement {
   async reload(): Promise<void> {
     const request = ++this.#request;
     this.answer = null;
-    this.failed = false;
+    this.readError = null;
     if (!this.api || !this.menuId) return;
     try {
       const answer = await this.api.getCustomerPreview(
@@ -472,8 +473,8 @@ export class MenuOnlinePreview extends LitElement {
         this.languages = answer.menu.languages;
         this.language = answer.menu.language;
       } else this.languages = [];
-    } catch {
-      if (this.isConnected && request === this.#request) this.failed = true;
+    } catch (error) {
+      if (this.isConnected && request === this.#request) this.readError = { error };
     }
   }
 
@@ -566,11 +567,12 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   #page() {
-    if (this.failed)
-      return html`<p role="alert">${t("customer_menu.load_error")}</p>
-        <wt-button variant="secondary" @click=${() => void this.reload()}
-          >${t("menus.retry")}</wt-button
-        >`;
+    if (this.readError)
+      return dashboardReadNotice(
+        this.readError.error,
+        () => this.reload(),
+        t("customer_menu.load_error"),
+      );
     if (this.answer === null) return this.#firstRead.render();
     if (this.answer.state === "unpublished" && this.standaloneSet)
       return html`<div class="unpublished"><p>${t("customer_menu.set_unpublished")}</p></div>`;

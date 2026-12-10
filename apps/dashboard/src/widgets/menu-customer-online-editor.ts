@@ -27,7 +27,7 @@ export function renderCustomerOnlineEditor({
   online,
   busy = false,
   cloud = null,
-  cloudFailed = false,
+  cloudFailure = null,
   retryCloud = () => {},
 }: {
   api: DashboardApi;
@@ -40,7 +40,7 @@ export function renderCustomerOnlineEditor({
   online: MenuOnlineSave;
   busy?: boolean;
   cloud?: CustomerMenuCloudStatus | null;
-  cloudFailed?: boolean;
+  cloudFailure?: { error: unknown } | null;
   retryCloud?: () => void;
 }) {
   const standaloneSet = online.printOnly;
@@ -102,7 +102,7 @@ export function renderCustomerOnlineEditor({
               previewHref,
               openPreview,
               cloud,
-              cloudFailed,
+              cloudFailure,
               retryCloud,
             )
       }

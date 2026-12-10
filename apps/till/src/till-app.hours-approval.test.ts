@@ -855,7 +855,7 @@ it.each([
   { refusal: { code: "management.request_invalid" }, message: "The form could not be accepted." },
   { refusal: new Error("Server down"), message: "Could not read the hours to approve." },
 ])(
-  "shows a refused queue read ($message) above phone width and reads it again on Retry read",
+  "shows a refused queue read ($message) above phone width and reads it again on Try again",
   async ({ refusal, message }) => {
     await pageAt(1024, 768);
     try {
@@ -870,7 +870,7 @@ it.each([
         items: [],
         finishedDays: [{ ...other, times: [...times] }],
       });
-      await userEvent.click(buttonLabelled(f.el, "Retry read"));
+      await userEvent.click(buttonLabelled(f.el, "Try again"));
       await vi.waitFor(() =>
         expect(screen(f.el)!.shadowRoot!.textContent).toContain("Javier Torres"),
       );

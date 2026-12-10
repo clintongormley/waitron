@@ -1,3 +1,4 @@
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import {
   html,
   nothing,
@@ -198,6 +199,7 @@ export class ManagerDayEditor implements ReactiveController {
   dialog(backLabel: string, { handleRetries = false } = {}) {
     const commands = this.commands;
     const stale = this.stale;
+    const receiptError = commands.receiptReadError;
     return html`<workforce-attendance-correction-dialog
       dashboard
       .locale=${currentLocale()}
@@ -208,6 +210,7 @@ export class ManagerDayEditor implements ReactiveController {
       .busy=${commands.busy}
       .blocked=${commands.pending || stale}
       .recovery=${commands.recovery}
+      .receiptReadError=${receiptError ? dashboardReadError(receiptError.error, t("attendance.receipt_load_failed")) : undefined}
       .reasonRefusal=${commands.reasonRefusal}
       .error=${commands.actionError || (stale ? t("attendance.stale") : "")}
       @correction-save=${(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) =>

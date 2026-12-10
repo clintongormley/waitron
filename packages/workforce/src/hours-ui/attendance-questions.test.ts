@@ -524,14 +524,15 @@ describe("attendance questions before work", () => {
   it("keeps a failed inbox read visible with the retry offered inside the dashboard", async () => {
     const { el } = await mount({
       inDialog: true,
-      error: "Hours could not be read",
-      canRetryRead: true,
+      readError: { message: "The questions could not be loaded.", unreachable: false },
     });
     const reads = watch(el, "retry-attendance");
-    await userEvent.click(button(el, "[data-retry]"));
+    expect(
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+    ).toBe("The questions could not be loaded.");
+    await userEvent.click(button(el, "[data-first-read-retry]"));
     expect(reads).toHaveLength(1);
-    el.error = "";
-    el.canRetryRead = false;
+    el.readError = undefined;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-foot-button-bar")).toBeNull();
   });

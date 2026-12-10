@@ -123,9 +123,43 @@ it("offers export again after Refresh recovers from a refused Hours read", async
   await expect.poll(() => m.root.querySelector("workforce-hours-view")?.view).toBeFalsy();
   expect(m.root.querySelector("[data-export]")).toBeNull();
   m.data.forbidden = false;
-  await click(m.root, "[data-refresh]");
+  await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("workforce-hours-view")?.view).toBeTruthy();
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
+});
+it("shows one connection notice and re-reads both hours and export options", async () => {
+  setLocale("en-GB");
+  let offline = true;
+  const request = createRequest({
+    fetchImpl: async (path) => {
+      if (offline) throw new Error("offline");
+      if (path.includes("export-options"))
+        return Response.json({ available: true, canExportAll: false });
+      if (path.endsWith("/inbox"))
+        return Response.json({
+          personId: "p1",
+          revision: "r",
+          timeZone: "Europe/Madrid",
+          items: [],
+          prompts: [],
+        });
+      return Response.json(hoursView({ selection: { kind: "week" } }));
+    },
+  });
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-my-hours-panel"]>(
+    "dashboard-my-hours-panel",
+    { request, personId: "p1", active: true },
+  );
+  const root = el.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector("[data-read-error] [role=alert]")?.textContent?.trim())
+    .toBe("Can't reach the box.");
+  expect(root.querySelector("[data-export-error]")).toBeNull();
+  expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+  offline = false;
+  await click(root, "[data-first-read-retry]");
+  await expect.poll(() => root.querySelector("[data-export]")).toBeTruthy();
+  expect(root.querySelector("[data-read-error]")).toBeNull();
 });
 it.each(["inactive", "person", "disconnect"])("retires a held download after %s", async (kind) => {
   const m = await mount();

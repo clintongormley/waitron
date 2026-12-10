@@ -498,7 +498,7 @@ it("shows reading, refusal and retry lines and asks the app to read or send agai
   expect(root.querySelector("[role=alert]")?.textContent?.trim()).toBe(
     "Could not read the hours to approve.",
   );
-  await page.getByRole("button", { name: "Retry read", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   expect(refresh).toHaveBeenCalledOnce();
   el.busy = true;
   await el.updateComplete;
@@ -625,7 +625,8 @@ it("draws an uncertain answer and an unanswered one, each with its own retry", a
   el.readError = "Could not read the hours to approve.";
   await el.updateComplete;
   expect(root.querySelectorAll("[data-retry-read]")).toHaveLength(0);
-  expect(labels(root).filter((label) => label === "Retry read")).toHaveLength(1);
+  expect(labels(root).filter((label) => label === "Try again")).toHaveLength(1);
+  expect(labels(root)).not.toContain("Retry read");
 
   Object.assign(el, { readError: "", recovery: "retry" });
   await el.updateComplete;
