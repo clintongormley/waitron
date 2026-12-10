@@ -4057,7 +4057,7 @@ describe("till-app: moving a bill", () => {
     const getTablesState = vi.fn().mockResolvedValue([table4, table7, table9]);
     const { el } = await mountApp({ getTablesState });
     const order = await openPartyTable(el);
-    getTablesState.mockReturnValueOnce(poll.promise).mockResolvedValueOnce(movedFloor());
+    getTablesState.mockReturnValueOnce(poll.promise).mockResolvedValue(movedFloor());
 
     emit(order, "floor-refresh");
     await flush(el);
