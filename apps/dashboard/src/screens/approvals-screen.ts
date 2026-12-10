@@ -2,8 +2,9 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
@@ -215,7 +216,7 @@ export class ApprovalsScreen extends LitElement {
                       html`<li data-test=${`absence-${a.id}`}>
                         <span
                           >${this.#name(a.personId)} · ${absenceKindName(a.kind)} ·
-                          ${a.startsOn}–${a.endsOn}</span
+                          ${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
                         >
                         <span class="actions">
                           <wt-button

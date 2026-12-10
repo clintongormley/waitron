@@ -122,6 +122,9 @@ describe("my-schedule-screen", () => {
     expect(text).toContain("Colleague"); // a colleague name resolved from the roster
     expect(text).toContain("Vacaciones"); // absence kind, es
     expect(text).toContain("Solicitada"); // absence status, es
+    expect(el.shadowRoot!.querySelector("[data-test=absence-a1]")?.textContent).toContain(
+      "1–3\u00a0jun\u00a02026",
+    );
   });
 
   it("marks an upcoming shift that ends the following day", async () => {

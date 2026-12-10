@@ -1,4 +1,4 @@
-import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
+import { formatBusinessDate, formatDateRange, formatTimeRange } from "@waitron/shared";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
@@ -715,8 +715,8 @@ export class TillScheduleScreen extends LitElement {
                   (absence) =>
                     html`<li class="absence" data-absence=${absence.id}>
                       <span
-                        >${t(`schedule.kind.${absence.kind}`)} · ${absence.startsOn} –
-                        ${absence.endsOn}</span
+                        >${t(`schedule.kind.${absence.kind}`)} ·
+                        ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
                       <span class="meta">${t(`schedule.status.${absence.status}`)}</span>
                     </li>`,
