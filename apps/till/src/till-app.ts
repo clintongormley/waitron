@@ -38,14 +38,12 @@ import {
   draftRefusalError,
   isPartyOutOfDate,
   lineWriteError,
-  lostNothing,
   refusedBillIn,
   tableWarningError,
   tableWriteError,
-  takeOverRefusalError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
-import { STORED_WAY_CHANGED, BILL_LEFT_REFUSALS } from "./state/table-refusals.js";
+import { STORED_WAY_CHANGED } from "./state/table-refusals.js";
 import {
   APPROVER_REFUSALS,
   joinedAgreement,
@@ -94,11 +92,7 @@ import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
-import {
-  draftPlacementContext,
-  placeCarriedLines,
-  wireDraftPlacement,
-} from "./state/table-draft-placement.js";
+import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import { LeaveController, type DraftScope, type LeaveReason } from "@waitron/ui";
@@ -151,7 +145,6 @@ import { LocaleChangeController } from "./state/locale-controller.js";
 import { MakeNowController, watchMakeNow } from "./state/make-now-controller.js";
 import {
   BillDiscountsController,
-  NO_LONGER_APPLIES,
   type DiscountRemoval,
 } from "./state/bill-discounts-controller.js";
 import {
@@ -196,17 +189,15 @@ import { basketLinesOf } from "./state/held-order.js";
 import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
 import {
   DRAFT_REFUSALS,
-  DraftSync,
+  type DraftSync,
   TABLE_REQUEST_LIMIT_MS,
   asRefusal,
   limited,
   resendUnanswered,
   settledWithin,
-  type DraftRefused,
-  type DraftSaveOutcome,
   type RetainedDraftCandidate,
 } from "./state/draft-sync.js";
-import { fromDraftLine } from "./state/draft-lines.js";
+import { TillTableDraft } from "./state/till-table-draft.js";
 import "./screens/till-lock-screen.js";
 import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
@@ -462,7 +453,6 @@ import type {
   BillPayDetail,
   ChangeLineDetail,
   MealEndDeclinedDetail,
-  OtherDraft,
   TableRelocationOpenDetail,
   SplitRefusal,
   TakeOverDraftDetail,
@@ -502,7 +492,6 @@ import {
   type BarLocal,
   type BarTable,
   type HeldBill,
-  type ReleasedBill,
 } from "./state/bar-tables.js";
 import type { CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
@@ -627,7 +616,6 @@ import type {
   Drill,
   MealEndAnswer,
   MergeInvoiceAsk,
-  OpenedDraft,
   OwnBillsHold,
   PendingBillPayment,
   PendingReread,
@@ -1034,8 +1022,8 @@ export class TillApp extends LitElement {
     this.permissions = [];
     this.floorReturnZoneId = undefined;
     this.#endOperatorSession();
-    this.#dropDraft();
-    this.#dropLeavingDrafts();
+    this.#tableDraftFlow.drop();
+    this.#tableDraftFlow.dropLeaving();
     this.errorKey = "server.switched";
     this.#setScreen("lock");
     void this.#boot();
@@ -1171,14 +1159,14 @@ export class TillApp extends LitElement {
   };
 
   readonly #onDraftFocus = (): void => {
-    void this.#refreshBillDraft();
+    void this.#tableDraftFlow.refresh();
     void this.#rereadBillsOnTimer();
     void this.#rereadOpenTableOrder();
     void this.#tableAllergy.refresh();
   };
 
   readonly #onVisibility = (): void => {
-    void this.#refreshBillDraft();
+    void this.#tableDraftFlow.refresh();
     void this.#rereadBillsOnTimer();
     void this.#rereadOpenTableOrder();
     this.sessionActivity.reacquire();
@@ -1290,7 +1278,7 @@ export class TillApp extends LitElement {
     this.#tableOpener.stopOpeningMenuRead();
     this.#floorRead.reset();
     this.#tableSplit.endOffPage();
-    this.#draftSync?.drop();
+    this.#tableDraftFlow.dropOnDisconnect();
     this.#counterListRefresh.abandonListRefreshes();
     this.#contentLanguageGeneration++;
     clearTimeout(this.#contentLanguageTimer);
@@ -1300,9 +1288,7 @@ export class TillApp extends LitElement {
     document.removeEventListener("keydown", this.#onInteraction);
     document.removeEventListener("visibilitychange", this.#onVisibility);
     window.removeEventListener("focus", this.#onDraftFocus);
-    clearTimeout(this.#billDraftTimer);
-    this.#candidateScope?.dispose();
-    this.#candidateScope = undefined;
+    this.#tableDraftFlow.disconnect();
     window.removeEventListener(BUILD_CHANGED_EVENT, this.#onBuildChanged);
     window.removeEventListener("pagehide", this.#onPageHide);
     window.removeEventListener("pageshow", this.#resumeLive);
@@ -1619,7 +1605,8 @@ export class TillApp extends LitElement {
     if (orderId === undefined || (this.orderParty !== null && bill === null)) return null;
     const [session, visit] = [this.#operatorSession, this.#orderVisit];
     const current = () => session === this.#operatorSession && !this.#hasLeftOrder(orderId, visit);
-    const reread = () => this.#rereadAmounts(orderId, visit).then(() => this.#refreshBillDraft());
+    const reread = () =>
+      this.#rereadAmounts(orderId, visit).then(() => this.#tableDraftFlow.refresh());
     const expectedEdit = bill?.expectedEdits[0] ?? null;
     return { api: this.api, orderId, revision: this.tabRevision, expectedEdit, current, reread };
   }
@@ -1686,46 +1673,83 @@ export class TillApp extends LitElement {
   @state() private basketHeld = false;
   /** Whether a line was priced against an earlier version and its change was not confirmed. */
   @state() private basketStale = false;
-  #draftSync?: DraftSync;
-  /** Drafts left for another party's table, each settling once its save has answered. */
-  #leavingDrafts = new Map<DraftSync, Promise<void>>();
-  /** Left drafts whose save got no answer, by party. Each is shown again, and saved, only when its
-   * party opens for the person who made it; a sign-out sends that person's and drops the rest; a
-   * sign-in by someone else and a server switch drop them. */
-  #unsavedDrafts = new Map<string, DraftSync>();
-  /** D10: bills left for another table, in release order, each keeping its answer for the bar until
-   * a floor read started after its save answered (`savedBefore`) has been applied, or while its
-   * failed save sits in {@link #unsavedDrafts}. */
-  #released: ReleasedBill[] = [];
-  /** Each released draft's record, so a record does not keep its draft, store and client alive. */
-  readonly #releasedRecords = new WeakMap<DraftSync, ReleasedBill>();
-  readonly #draftCandidates = new Map<string, RetainedDraftCandidate>();
-  @state() private resolvingDraftCandidate: DraftSync | null = null;
-  #billDraftTimer?: ReturnType<typeof setTimeout>;
-  #billDraftReading?: DraftSync;
-  #billDraftReadDone?: Promise<void>;
-  readonly #candidateOwner = {};
-  #candidateScope?: DraftScope<string>;
-  #candidateObserved = "[]";
+  readonly #tableDraftFlow = this.#createTableDraft(this);
 
-  #syncCandidateProtection(): void {
-    if (!this.isConnected) return;
-    if (this.#candidateScope === undefined) {
-      this.#candidateScope = this.leave.coordinator.register({
-        id: this.#candidateOwner,
-        current: () => JSON.stringify([...this.#draftCandidates.keys()]),
-        snapshot: (value) => value,
-        equal: (a, b) => a === b,
-        restore: () => undefined,
-      });
-      this.#candidateScope.commit("[]");
-      this.#candidateObserved = "[]";
-    }
-    const current = JSON.stringify([...this.#draftCandidates.keys()]);
-    if (current !== this.#candidateObserved) {
-      this.#candidateObserved = current;
-      this.#candidateScope.changed();
-    }
+  #createTableDraft(app: TillApp): TillTableDraft {
+    return new TillTableDraft(FLOOR_POLL_LIMIT_MS, {
+      api: () => app.api,
+      operatorSession: () => app.#operatorSession,
+      sessionPersonId: () => app.#sessionPersonId,
+      orderVisit: () => app.#orderVisit,
+      isConnected: () => app.isConnected,
+      operatorName: () => app.operatorName,
+      formFactor: () => app.formFactor,
+      activeTableId: () => app.activeTableId,
+      activeTabId: () => app.activeTabId,
+      orderParty: () => app.orderParty,
+      partyBills: () => app.partyBills,
+      tableProducts: () => app.tableProducts,
+      tableZoneId: () => app.#tableZoneId,
+      tableMenuActive: () => app.#tableMenuActive(),
+      menuOffers: () => app.#menuOffers,
+      coordinator: () => app.leave.coordinator,
+      redraw: () => app.requestUpdate(),
+      get errorKey() {
+        return app.errorKey;
+      },
+      set errorKey(value) {
+        app.errorKey = value;
+      },
+      resetPartylessDraft: () => app.#resetPartylessDraft(),
+      clearUnlistedDraftStations: () => app.#clearUnlistedDraftStations(),
+      draftPlacementContext: (lines) => app.#draftPlacementContext(lines),
+      live: () => app.#live?.up === true,
+      pollWithoutDraft: () =>
+        app.#tableSplit.panel !== undefined ||
+        (app.billPaying?.surface === "table" && app.billPaying.billId === app.activeTabId),
+      rereadBillsOnTimer: () => app.#rereadBillsOnTimer(true),
+      rereadOpenTableOrder: () => app.#rereadOpenTableOrder(true),
+      splitOpen: () => app.#tableSplit.panel !== undefined,
+      draftReadBounds: (splitRead) => app.#tableSplit.draftReadBounds(splitRead),
+      observeSplitTakeover: (prompt, billId) => app.#tableSplit.observeAnew(prompt, billId),
+      clearTakeoverRefusal: () => (app.splitTakeOverRefusal = null),
+      refuseTakeover: (said, billId) => {
+        if (billId === undefined || app.#tableSplit.panel === undefined) app.errorKey = said;
+        else {
+          app.errorKey = undefined;
+          app.splitTakeOverRefusal = errorText(
+            said,
+            app.tableMenus,
+            app.tables,
+            undefined,
+            app.checkTimeOffered,
+            "panel",
+          );
+        }
+      },
+      takeoverAnswered: () => (app.takeOversAnswered += 1),
+      showSavedInvoice: (billId, invoice) => {
+        app.result = invoice;
+        app.#showTicket(billId, true, { surface: "table", cashChange: null });
+      },
+      recoverSettlingEdit: (billId, error, current) =>
+        app.#recoverSettlingEdit(billId, error, "table", current),
+      discountQuestionOpen: () => app.#billDiscounts.asking,
+      readBillsToFollow: () => app.#loadPartyBills(undefined, true, true),
+      ownBillsChanges: () => app.#ownBillsChanges,
+      leftBillRetained: (sync) => app.#leftBillDrafts.get(sync),
+      latestTablesRead: () => app.#floorRead.latestStarted,
+      refreshTables: () => app.#floorRead.refresh(),
+      holdingReload: (work) => app.#holdingReload(work),
+    });
+  }
+
+  get #draftSync(): DraftSync | undefined {
+    return this.#tableDraftFlow.sync;
+  }
+
+  get #draftReady(): boolean {
+    return this.#tableDraftFlow.ready;
   }
 
   /** Moved on by each sign-in, so a sign-out still saving its draft, or an older sign-in still
@@ -1782,9 +1806,7 @@ export class TillApp extends LitElement {
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
-  /** {@link #draftSync} has been read, so the screen may show it. */
-  #draftReady = false;
-  /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
+  /** The party whose groups have loaded into tabGroups. */
   #groupsReadFor: string | null = null;
 
   readonly #tableOpener = new TillTableOpening({
@@ -1815,7 +1837,7 @@ export class TillApp extends LitElement {
     menuOffers: () => this.#menuOffers,
     menuPoll: () => this.#menuPoll,
     stationChoices: () => this.#stationChoices,
-    draftCandidates: () => this.#draftCandidates,
+    draftCandidates: () => this.#tableDraftFlow.candidates,
     setActiveTabKey: (value) => (this.activeTabKey = value),
     setDrill: (value) => (this.drill = value),
     setTableOpening: (value) => (this.tableOpening = value),
@@ -1846,21 +1868,21 @@ export class TillApp extends LitElement {
     activeTab: () => this.#activeTab(),
     allowsFloorAction: (action) => this.#allowsFloorAction(action),
     clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
-    releaseDraft: (sync) => this.#releaseDraft(sync),
-    flushDraft: (leaving) => this.#flushDraft(leaving),
+    releaseDraft: (sync) => this.#tableDraftFlow.release(sync),
+    flushDraft: (leaving) => this.#tableDraftFlow.flush(leaving),
     floorDraftBill: (party) => this.#floorDraftBill(party),
     tableMenuActive: () => this.#tableMenuActive(),
     runFloorOrderAction: (action, tableId, current) =>
       this.#runFloorOrderAction(action, tableId, current),
     lateChangeShown: () => this.#lateChangeShown(),
     rememberFloorReturnZone: () => this.#rememberFloorReturnZone(),
-    savesOutFor: (partyId) => this.#savesOutFor(partyId),
+    savesOutFor: (partyId) => this.#tableDraftFlow.savesOutFor(partyId),
     loadPartyBills: (balance, follow) => this.#loadPartyBills(balance, follow),
     loadLinesAndBills: (balance, follow) => this.#loadLinesAndBills(balance, follow),
     loadTabLines: () => this.#loadTabLines(),
     loadBillBalance: () => this.#loadBillBalance(),
-    openDraft: (session) => this.#openDraft(session),
-    showDraft: (opened) => this.#showDraft(opened),
+    openDraft: (session) => this.#tableDraftFlow.open(session),
+    showDraft: (opened) => this.#tableDraftFlow.show(opened),
     followBillsRead: (answer, before, opening) => this.#followBillsRead(answer, before, opening),
     presentLateSend: (prompt) => this.#presentLateSend(prompt),
     chooseBill: (billId) => this.#chooseBill(billId),
@@ -1913,8 +1935,8 @@ export class TillApp extends LitElement {
     loadPartyBills: (...args) => this.#loadPartyBills(...args),
     loadLinesAndBills: (...args) => this.#loadLinesAndBills(...args),
     followBillsRead: (...args) => this.#followBillsRead(...args),
-    refreshBillDraft: (...args) => this.#refreshBillDraft(...args),
-    scheduleBillDraftRefresh: (...args) => this.#scheduleBillDraftRefresh(...args),
+    refreshBillDraft: (...args) => this.#tableDraftFlow.refresh(...args),
+    scheduleBillDraftRefresh: (...args) => this.#tableDraftFlow.scheduleRefresh(...args),
     chooseBill: (...args) => this.#chooseBill(...args),
     copiedBillRefused: (error, billId) => this.#copiedBills.refused(error, billId),
     askBillDiscounts: (error, request) => this.#billDiscounts.ask(error, request),
@@ -2070,7 +2092,6 @@ export class TillApp extends LitElement {
   #ownBillsStarted = 0;
   /** A refused save whose bills read was not made, or set aside, for this till's own change: it is
    * followed once no own change holds the window. */
-  #leftBillWaiting?: { sync: DraftSync; refusal: DraftRefused };
   /** Drafts dropped because their bill left the party ({@link #followBillsRead}), and whether their
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
@@ -2414,7 +2435,7 @@ export class TillApp extends LitElement {
     resend: (write, signal, live) => this.#resend(write, signal, live),
     reloadCounterOrder: (id, session, owner) => this.#reloadCounterOrder(id, session, owner),
     loadTabLines: () => this.#loadTabLines(),
-    refreshBillDraft: () => this.#refreshBillDraft(),
+    refreshBillDraft: () => this.#tableDraftFlow.refresh(),
     refreshAfterWrite: (list, message) => this.#refreshAfterWrite(list, message),
   });
   @state() private courses: TillCourse[] = [];
@@ -2633,7 +2654,7 @@ export class TillApp extends LitElement {
     closeBillPaying: () => this.#closeBillPaying(),
     openPresented: (...args) => this.#openPresented(...args),
     closePresented: (...args) => this.#closePresented(...args),
-    flushDraft: () => this.#flushDraft(),
+    flushDraft: () => this.#tableDraftFlow.flush(),
     loadPartyBills: () => this.#loadPartyBills(),
     onTableClosed: (...args) => this.#onTableClosed(...args),
     releaseCounterOrder: (...args) => this.#releaseCounterOrder(...args),
@@ -3002,12 +3023,12 @@ export class TillApp extends LitElement {
         this.leave.coordinator.isDirty(undefined, [
           this.#basketOwner,
           this.#partylessOwner,
-          this.#candidateOwner,
+          this.#tableDraftFlow.candidateOwner,
         ]),
       request: (proceed, signal) =>
         this.leave.coordinator.request({
           scopes: "all",
-          except: [this.#basketOwner, this.#partylessOwner, this.#candidateOwner],
+          except: [this.#basketOwner, this.#partylessOwner, this.#tableDraftFlow.candidateOwner],
           reason: "navigation",
           proceed,
           signal,
@@ -3021,8 +3042,8 @@ export class TillApp extends LitElement {
   ): void {
     const except =
       reason === "signout"
-        ? [this.#basketOwner, this.#candidateOwner]
-        : [this.#basketOwner, this.#partylessOwner, this.#candidateOwner];
+        ? [this.#basketOwner, this.#tableDraftFlow.candidateOwner]
+        : [this.#basketOwner, this.#partylessOwner, this.#tableDraftFlow.candidateOwner];
     if (!this.leave.coordinator.isDirty(undefined, except)) {
       void proceed();
       return;
@@ -3232,7 +3253,7 @@ export class TillApp extends LitElement {
     this.#heldOrderMove.closeStale();
     this.#tableAllergy.sync();
     this.#tableAllergy.closeStaleDialog();
-    this.#syncCandidateProtection();
+    this.#tableDraftFlow.syncCandidateProtection();
     this.#reconcileSavedDeviceZones();
     this.#reconcileProfileSetup();
     if (this.operatorName !== "" && !this.#loginPending) {
@@ -3290,7 +3311,7 @@ export class TillApp extends LitElement {
     if (changed.has("api")) {
       this.#menuOffers.forgetZoneOffers();
       if (changed.get("api") !== undefined && this.#draftSync !== undefined)
-        this.#resumeOrderDraft();
+        this.#tableDraftFlow.resume();
       this.#cancelFindBillRead();
       void this.#closeBillRefundAcknowledgment();
       this.#documentDelivery.resetRefundPrint();
@@ -3537,10 +3558,10 @@ export class TillApp extends LitElement {
           this.#makeNowLive = watchMakeNow(live, () => this.#refreshMakeNow());
           this.#billDraftLive = queuedLiveRefresh(live, {
             types: TILL_LIVE_TYPES.billDraft!,
-            beforeRun: () => this.#billDraftReadDone,
+            beforeRun: () => this.#tableDraftFlow.readDone,
             run: async () => {
               if (this.isConnected && this.#live === live)
-                await Promise.all([this.#refreshBillDraft(), this.#rereadBillsOnTimer()]);
+                await Promise.all([this.#tableDraftFlow.refresh(), this.#rereadBillsOnTimer()]);
             },
           });
           this.#tableOrderLive = queuedLiveRefresh(live, {
@@ -3704,7 +3725,7 @@ export class TillApp extends LitElement {
     this.#ownTime.clearClockAccessLost();
     this.#ownTime.clearClockedOut();
     this.#loginPending = true;
-    this.#dropOthersDrafts(personId);
+    this.#tableDraftFlow.dropOthers(personId);
     const signIn = ++this.#signIns;
     const session = this.#operatorSession;
     const api = this.api;
@@ -3839,7 +3860,7 @@ export class TillApp extends LitElement {
     this.operatorName = displayName;
     this.#loginPending = false;
     this.operatorPersonId = personId;
-    if (tableToResume === undefined) this.#resumeOrderDraft();
+    if (tableToResume === undefined) this.#tableDraftFlow.resume();
     if (switched) this.#deviceSettings.endProfileSwitch();
     this.permissions = permissions;
     this.#syncDepartmentTransfers();
@@ -5550,7 +5571,7 @@ export class TillApp extends LitElement {
       const refused = asRefusal(error);
       if (refused !== undefined && DRAFT_REFUSALS.has(refused.refused)) {
         this.errorKey = draftRefusalError(refused);
-        await this.#refreshBillDraft();
+        await this.#tableDraftFlow.refresh();
       } else await this.#onTableRefusal(error, live);
     } finally {
       this.#diningSwitching = false;
@@ -5630,7 +5651,7 @@ export class TillApp extends LitElement {
       if (
         (unanswered === undefined &&
           this.#draftSync !== undefined &&
-          !(await this.#flushDraft())) ||
+          !(await this.#tableDraftFlow.flush())) ||
         !current()
       )
         return;
@@ -7012,7 +7033,7 @@ export class TillApp extends LitElement {
     if (leftOrder || (wasLoadingOrder && !this.#orderScreenShown())) this.#orderVisit++;
     if (!wasShowingOrder && this.#tableMenuActive()) this.#shownOnVisit = this.#orderVisit;
     const session = this.#operatorSession;
-    const flushed = leftOrder ? this.#flushDraftForFloor() : Promise.resolve();
+    const flushed = leftOrder ? this.#tableDraftFlow.flushForFloor() : Promise.resolve();
     if (tab === "floor") {
       void flushed.then(async () => {
         if (session !== this.#operatorSession) return;
@@ -7066,8 +7087,7 @@ export class TillApp extends LitElement {
     isConnected: () => this.isConnected,
     routerOffline: () => this.router?.noBoxAnswering ?? false,
     redraw: () => this.requestUpdate(),
-    tablesAnswered: (number) =>
-      this.#forgetReleased((each) => (each.savedBefore ?? number) < number),
+    tablesAnswered: (number) => this.#tableDraftFlow.tablesAnswered(number),
     setTables: (tables) => (this.tables = tables),
     setZones: (zones) => (this.zones = zones),
     keepAnsweredTables: (tables) => {
@@ -7104,71 +7124,6 @@ export class TillApp extends LitElement {
       return;
     }
     await this.#tableOpener.openTableFromEvent(detail);
-  }
-
-  /** Takes the draft off the screen and lets its save answer in the background. Its own `onRefused`
-   * no longer speaks once it is not the shown draft, so the outcome is said here. */
-  #releaseDraft(sync: DraftSync): void {
-    this.#draftSync = undefined;
-    this.#draftReady = false;
-    this.requestUpdate();
-    if (sync.edit === null) {
-      sync.drop();
-      return;
-    }
-    const session = this.#operatorSession;
-    const ownEditWaiting = sync.ownEditWaiting;
-    const tableId = this.activeTableId;
-    if (tableId !== undefined) {
-      const record = {
-        personId: sync.personId,
-        bill: localBill({ partyId: sync.partyId, tableId, billId: sync.billId }, sync.store, sync),
-      };
-      this.#releasedRecords.set(sync, record);
-      this.#released.push(record);
-    }
-    this.#leavingDrafts.set(
-      sync,
-      sync.flush().then((saved) => {
-        if (!this.#leavingDrafts.delete(sync)) return;
-        if (saved === "failed" && session === this.#operatorSession)
-          this.#unsavedDrafts.set(sync.partyId, sync);
-        if (session === this.#operatorSession) this.#settleReleased(sync, saved);
-        sync.drop();
-        if (
-          session !== this.#operatorSession ||
-          saved === "saved" ||
-          lostNothing(saved, ownEditWaiting)
-        )
-          return;
-        if (saved === "failed") {
-          if (this.errorKey === undefined) this.errorKey = "table.draft_save_failed";
-        } else if (saved.refused !== "session.required") this.errorKey = draftRefusalError(saved);
-      }),
-    );
-  }
-
-  /** D10: a saved bill waits for a floor read started after now, a failed one stays while it is
-   * unsaved, and a refused one goes. */
-  #settleReleased(sync: DraftSync, saved: DraftSaveOutcome): void {
-    const record = this.#releasedRecords.get(sync);
-    if (record === undefined || !this.#released.includes(record) || saved === "failed") return;
-    if (saved === "saved") record.savedBefore = this.#floorRead.latestStarted;
-    else this.#forgetReleased((each) => each === record);
-    if (this.formFactor !== "till") void this.#floorRead.refresh();
-  }
-
-  #forgetReleased(gone: (record: ReleasedBill) => boolean): void {
-    const kept = this.#released.filter((each) => !gone(each));
-    if (kept.length === this.#released.length) return;
-    this.#released = kept;
-    this.requestUpdate();
-  }
-
-  async #savesOutFor(partyId: string | undefined): Promise<void> {
-    await Promise.all(
-      [...this.#leavingDrafts].filter(([sync]) => sync.partyId === partyId).map(([, out]) => out),
-    );
   }
 
   #canPayFromFloor(): boolean {
@@ -7246,7 +7201,7 @@ export class TillApp extends LitElement {
 
   /** A failed read, or no tab id, leaves an empty tab rather than blocking the operator. */
   async #loadTabLines(splitRead = false): Promise<boolean> {
-    await this.#followPartyDraft(splitRead);
+    await this.#tableDraftFlow.followParty(splitRead);
     const read = ++this.#tabLinesRead;
     this.#tabLinesLoad = read;
     this.#tabLinesCurrent = read;
@@ -7476,7 +7431,7 @@ export class TillApp extends LitElement {
     const held = this.orderParty;
     const older = floor !== null && floor.id === held?.id && floor.revision < held.revision;
     if (row !== undefined && !older) this.orderParty = floor;
-    void this.#followPartyDraft();
+    void this.#tableDraftFlow.followParty();
   }
 
   /** The draft the open order shows belongs to the bill on screen. It waits for the party's own
@@ -7500,7 +7455,7 @@ export class TillApp extends LitElement {
     const opening = this.openingTableId;
     const local: BarLocal = {
       held: this.#heldBill(),
-      released: this.#released.map((each) => each.bill),
+      released: this.#tableDraftFlow.releasedBills(),
       opening:
         opening === undefined
           ? undefined
@@ -7540,7 +7495,7 @@ export class TillApp extends LitElement {
   #floorDraftBill(party: TableParty): string | undefined {
     const held = this.#heldBill();
     return barBillToOpen(party, this.#sessionPersonId, [
-      ...this.#released.map(({ bill }) => bill),
+      ...this.#tableDraftFlow.releasedBills(),
       ...(held === null ? [] : [held]),
     ]);
   }
@@ -7568,11 +7523,7 @@ export class TillApp extends LitElement {
     const billId =
       party == null
         ? undefined
-        : barBillToOpen(
-            party,
-            this.#sessionPersonId,
-            this.#released.map((each) => each.bill),
-          );
+        : barBillToOpen(party, this.#sessionPersonId, this.#tableDraftFlow.releasedBills());
     this.#requestLeave(() =>
       this.#onOpenTable(
         new CustomEvent("open-table", {
@@ -7587,169 +7538,12 @@ export class TillApp extends LitElement {
     const held = this.#heldBill();
     if (party == null || held === null) return;
     const billId = barBillToOpen(party, this.#sessionPersonId, [
-      ...this.#released.map((each) => each.bill),
+      ...this.#tableDraftFlow.releasedBills(),
       held,
     ]);
     if (billId === undefined || billId === this.activeTabId) return;
     if (await this.#switchToBill(billId))
       await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
-  }
-
-  async #openDraft(session: number, splitRead = false): Promise<OpenedDraft> {
-    this.#dropDraft();
-    this.#resetPartylessDraft();
-    if (session !== this.#operatorSession) return undefined;
-    const party = this.orderParty;
-    const billId = this.activeTabId;
-    if (party === null || billId === undefined) return { sync: undefined, read: true };
-    const kept = this.#unsavedDrafts.get(party.id);
-    this.#unsavedDrafts.delete(party.id);
-    kept?.drop();
-    if (kept !== undefined) {
-      const record = this.#releasedRecords.get(kept);
-      this.#forgetReleased((each) => each === record);
-    }
-    const sync: DraftSync = new DraftSync({
-      api: this.api,
-      partyId: party.id,
-      billId,
-      personId: this.#sessionPersonId,
-      candidates: this.#draftCandidates,
-      rebuild: (lines) => {
-        const lookup = this.#menuOffers.tableSetMenuLookup(billId);
-        return lines.map((line) =>
-          fromDraftLine(
-            line,
-            this.#menuOffers.tableOffers.byId,
-            this.#menuOffers.tableOffers.versions,
-            lookup,
-          ),
-        );
-      },
-      onSaved: (snapshot) => {
-        if (sync !== this.#draftSync || !this.isConnected) return;
-        if (snapshot.invoice !== undefined) {
-          this.result = snapshot.invoice;
-          this.#showTicket(billId, true, { surface: "table", cashChange: null });
-        }
-        this.requestUpdate();
-      },
-      onSaveFailed: (error) => {
-        const current = () => sync === this.#draftSync && this.activeTabId === billId;
-        void this.#recoverSettlingEdit(billId, error, "table", current).then((asking) => {
-          const code = (error as { code?: unknown } | null)?.code;
-          if (!asking && current() && code === NO_LONGER_APPLIES) this.errorKey = { code };
-        });
-      },
-      onReplaced: () => {
-        if (sync !== this.#draftSync) return;
-        this.#menuOffers.markDraftRefreshDue();
-        this.#menuOffers.reconcileDraft();
-      },
-      onRefused: (code, ownerName) =>
-        this.#onDraftRefused(sync, {
-          refused: code,
-          ...(ownerName === undefined ? {} : { ownerName }),
-        }),
-      requestLimitMs: TABLE_REQUEST_LIMIT_MS,
-    });
-    wireDraftPlacement(sync.store, (lines) => this.#draftPlacementContext(lines));
-    this.#draftSync = sync;
-    this.#syncDraftBillStatus();
-    // Subscribed before any screen, so a line's mark is set before the draft is drawn.
-    sync.store.subscribe(() => {
-      if (sync === this.#draftSync) {
-        this.requestUpdate();
-        this.#menuOffers.markDraft(undefined, false);
-        if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
-      }
-    });
-    return { sync, read: await sync.load(this.#tableSplit.draftReadBounds(splitRead)) };
-  }
-
-  #syncDraftBillStatus(): void {
-    const sync = this.#draftSync;
-    const bill = this.partyBills.find(
-      (row) => row.partyId === sync?.partyId && row.workingOrderId === sync.billId,
-    );
-    if (sync !== undefined && bill !== undefined) sync.billStatus = bill.status;
-  }
-
-  #resumeOrderDraft(): void {
-    const session = this.#operatorSession;
-    const party = this.orderParty?.id;
-    if (![...this.#leavingDrafts.keys()].some((sync) => sync.partyId === party)) {
-      void this.#openDraft(session).then((opened) => this.#showDraft(opened));
-      return;
-    }
-    void this.#savesOutFor(party).then(async () => {
-      if (
-        session !== this.#operatorSession ||
-        this.orderParty?.id !== party ||
-        this.#draftSync !== undefined
-      )
-        return;
-      this.#showDraft(await this.#openDraft(session));
-    });
-  }
-
-  /** A draft that could not be read is not shown, so an empty one never stands in for it. A draft
-   * another open has since replaced is left alone. */
-  #showDraft(opened: OpenedDraft): void {
-    if (opened === undefined || opened.sync !== this.#draftSync) return;
-    this.#draftReady = opened.read;
-    if (opened.sync !== undefined) this.#scheduleBillDraftRefresh();
-    if (opened.read) this.#clearUnlistedDraftStations();
-    this.requestUpdate();
-    // Split a table's panel reads this in the background, and the next timed read tries again.
-    if (!opened.read && this.#tableSplit.panel === undefined)
-      this.errorKey = "table.draft_read_failed";
-    else if (opened.read) this.#menuOffers.reconcileDraft();
-  }
-
-  #dropOthersDrafts(personId: string): void {
-    if (this.#draftSync !== undefined && this.#draftSync.personId !== personId) this.#dropDraft();
-    this.#forgetReleased((each) => each.personId !== personId);
-    for (const sync of [...this.#leavingDrafts.keys()])
-      if (sync.personId !== personId) {
-        sync.drop();
-        this.#leavingDrafts.delete(sync);
-      }
-    for (const [party, sync] of [...this.#unsavedDrafts])
-      if (sync.personId !== personId) {
-        sync.drop();
-        this.#unsavedDrafts.delete(party);
-      }
-  }
-
-  #dropLeavingDrafts(): void {
-    for (const sync of [...this.#leavingDrafts.keys(), ...this.#unsavedDrafts.values()])
-      sync.drop();
-    this.#leavingDrafts.clear();
-    this.#unsavedDrafts.clear();
-    this.#forgetReleased(() => true);
-  }
-
-  #scheduleBillDraftRefresh(): void {
-    clearTimeout(this.#billDraftTimer);
-    this.#billDraftTimer = setTimeout(() => {
-      const refresh = this.#live?.up
-        ? Promise.resolve()
-        : Promise.all([
-            this.#refreshBillDraft(),
-            this.#rereadBillsOnTimer(true),
-            this.#rereadOpenTableOrder(true),
-          ]);
-      void refresh.finally(() => {
-        if (
-          this.isConnected &&
-          (this.#draftSync !== undefined ||
-            this.#tableSplit.panel !== undefined ||
-            (this.billPaying?.surface === "table" && this.billPaying.billId === this.activeTabId))
-        )
-          this.#scheduleBillDraftRefresh();
-      });
-    }, 15_000);
   }
 
   async #rereadOpenTableOrder(timed = false, printOnly = false): Promise<void> {
@@ -7836,7 +7630,7 @@ export class TillApp extends LitElement {
       if (!held) return;
       held = false;
       clearTimeout(lapse);
-      if (--this.#ownBillsChanges === 0) this.#followWaitingLeftBill();
+      if (--this.#ownBillsChanges === 0) this.#tableDraftFlow.followWaitingLeftBill();
     };
     const take = () => {
       if (held) return;
@@ -7850,294 +7644,6 @@ export class TillApp extends LitElement {
       await run({ take, release });
     } finally {
       release();
-    }
-  }
-
-  async #refreshBillDraft(splitRead = false): Promise<void> {
-    const sync = this.#draftSync;
-    if (
-      sync === undefined ||
-      this.#billDraftReading === sync ||
-      !this.#tableMenuActive() ||
-      this.operatorName === "" ||
-      document.hidden
-    )
-      return;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const before = sync.edit;
-    this.#billDraftReading = sync;
-    let complete!: () => void;
-    this.#billDraftReadDone = new Promise<void>((resolve) => {
-      complete = resolve;
-    });
-    try {
-      const loaded = await sync.load(
-        this.#tableSplit.draftReadBounds(splitRead) ?? { waitLimitMs: FLOOR_POLL_LIMIT_MS },
-      );
-      if (
-        !loaded ||
-        sync !== this.#draftSync ||
-        session !== this.#operatorSession ||
-        visit !== this.#orderVisit
-      )
-        return;
-      this.#draftReady = true;
-      const edit = sync.edit;
-      if (
-        sync.candidate !== null &&
-        edit?.editorId != null &&
-        edit.editorId !== sync.personId &&
-        (before?.editorId !== edit.editorId || before.editorVersion !== edit.editorVersion)
-      ) {
-        this.#onDraftRefused(sync, {
-          refused: "draft.taken_over",
-          ...(edit.editorName === null ? {} : { ownerName: edit.editorName }),
-        });
-      }
-      this.requestUpdate();
-    } finally {
-      if (this.#billDraftReading === sync) {
-        this.#billDraftReading = undefined;
-        this.#billDraftReadDone = undefined;
-      }
-      complete();
-    }
-  }
-
-  #dropDraft(): void {
-    clearTimeout(this.#billDraftTimer);
-    this.#draftSync?.drop();
-    this.#draftSync = undefined;
-    this.#draftReady = false;
-    this.requestUpdate();
-  }
-
-  /** At a point the person leaves the draft: an edit no save reached is said, unless the operator
-   * session has ended by the time the save answers, since the next person may have signed in. */
-  async #flushDraft(leaving = false): Promise<boolean> {
-    const sync = this.#draftSync;
-    if (sync === undefined) return true;
-    const session = this.#operatorSession;
-    const ownEditWaiting = sync.ownEditWaiting;
-    const saved = await sync.flush();
-    if (leaving && lostNothing(saved, ownEditWaiting)) return true;
-    if (
-      saved !== "saved" &&
-      (saved === "failed" ||
-        (saved.refused !== "session.required" && !this.#billLeft(sync, saved))) &&
-      session === this.#operatorSession &&
-      sync === this.#draftSync
-    )
-      this.errorKey = saved === "failed" ? "table.draft_save_failed" : this.#draftRefusal(saved);
-    return saved === "saved";
-  }
-
-  /** Relocation invalidates the old party's write scope; retain its candidate for review. */
-  async #followPartyDraft(splitRead = false): Promise<void> {
-    const sync = this.#draftSync;
-    if (
-      sync === undefined ||
-      (sync.partyId === this.orderParty?.id && sync.billId === this.activeTabId)
-    )
-      return;
-    const session = this.#operatorSession;
-    if (sync.partyId === this.orderParty?.id && this.#draftReady && !(await this.#flushDraft(true)))
-      return;
-    if (this.#draftSync !== sync) return;
-    const party = this.orderParty?.id;
-    await this.#savesOutFor(party);
-    if (this.#draftSync !== sync || this.orderParty?.id !== party) return;
-    this.#showDraft(await this.#openDraft(session, splitRead));
-  }
-
-  #onDraftRefused(sync: DraftSync, refusal: DraftRefused): void {
-    const saidElsewhere =
-      refusal.refused === "session.required" || refusal.refused === NO_LONGER_APPLIES;
-    if (sync !== this.#draftSync || saidElsewhere) return;
-    if (this.#billLeft(sync, refusal)) {
-      void this.#followLeftBill(sync, refusal);
-      return;
-    }
-    this.errorKey = draftRefusalError(refusal);
-    const zoneId = this.#tableZoneId;
-    if (refusal.refused === "product.not_sold_separately" && zoneId !== undefined)
-      void this.#menuOffers.reloadTableOffers(zoneId);
-  }
-
-  /** A refusal the Check the discount sheet asks about is said there alone. */
-  #draftRefusal(refusal: DraftRefused): CounterError | undefined {
-    const asked = refusal.refused === NO_LONGER_APPLIES && this.#billDiscounts.asking;
-    return asked ? this.errorKey : draftRefusalError(refusal);
-  }
-
-  #billLeft(sync: DraftSync, { refused }: DraftRefused): boolean {
-    return (
-      BILL_LEFT_REFUSALS.has(refused) &&
-      sync.billId === this.activeTabId &&
-      sync.partyId === this.orderParty?.id
-    );
-  }
-
-  /** The refusal may be the first sign that another till merged or moved the bill on screen: the
-   * bills read lets {@link #followBillsRead} move the screen and keep the unsaved lines for review.
-   * A read that still shows the bill, or fails, says the refusal instead; one set aside for this
-   * till's own change to the bills waits for that change to end. A draft the read drops whose lines
-   * could not be kept for review says the refusal too. */
-  async #followLeftBill(sync: DraftSync, refusal: DraftRefused): Promise<void> {
-    const { setAside } = await this.#loadPartyBills(undefined, true, true);
-    if (setAside !== undefined) {
-      this.#leftBillWaiting = { sync, refusal };
-      if (this.#ownBillsChanges === 0) this.#followWaitingLeftBill();
-      return;
-    }
-    if (
-      (sync === this.#draftSync && sync.billId === this.activeTabId) ||
-      this.#leftBillDrafts.get(sync) === false
-    )
-      this.errorKey = draftRefusalError(refusal);
-  }
-
-  #followWaitingLeftBill(): void {
-    const waiting = this.#leftBillWaiting;
-    this.#leftBillWaiting = undefined;
-    if (waiting === undefined) return;
-    if (waiting.sync !== this.#draftSync) {
-      // As when the own change's refusal handling read the bills itself and dropped this draft.
-      if (this.#leftBillDrafts.get(waiting.sync) === false)
-        this.errorKey = draftRefusalError(waiting.refusal);
-      return;
-    }
-    if (this.#billLeft(waiting.sync, waiting.refusal))
-      void this.#followLeftBill(waiting.sync, waiting.refusal);
-  }
-
-  #otherDrafts(shown: WorkingOrderStore | null): readonly OtherDraft[] {
-    const sync = this.#draftSync;
-    if (sync === undefined || shown !== sync.store) return [];
-    const bill = this.partyBills.find((row) => row.workingOrderId === sync.billId);
-    const copies = bill?.setMenuCopies;
-    const key = {
-      others: sync.others,
-      offers: this.tableProducts,
-      copies: copies?.length ? copies : undefined,
-    };
-    const cached = this.#otherDraftViews;
-    if (
-      cached !== undefined &&
-      cached.key.others === key.others &&
-      cached.key.offers === key.offers &&
-      cached.key.copies === key.copies
-    )
-      return cached.views;
-    const lookup = this.#menuOffers.tableOffers.setMenuLookup(bill);
-    const views = sync.others.map((other) => ({
-      id: other.id,
-      revision: other.revision,
-      ownerName: other.ownerName,
-      takenFromYou: other.takenOverFrom?.personId === sync.personId,
-      lines: other.lines.map((line) =>
-        fromDraftLine(line, this.#menuOffers.tableOffers.byId, undefined, lookup),
-      ),
-    }));
-    this.#otherDraftViews = { key, views };
-    return views;
-  }
-
-  #otherDraftViews?: {
-    key: { others: unknown; offers: unknown; copies: unknown };
-    views: readonly OtherDraft[];
-  };
-
-  async #onTakeOverDraft(event: Event): Promise<void> {
-    const { draftId, revision, billId, prompt } = (event as CustomEvent<TakeOverDraftDetail>)
-      .detail;
-    const sync = this.#draftSync;
-    this.splitTakeOverRefusal = null;
-    const refuse = (said: CounterError) => {
-      // Only the panel draws its own refusal, and it may have closed under the open dialog.
-      if (billId === undefined || this.#tableSplit.panel === undefined) this.errorKey = said;
-      else {
-        this.errorKey = undefined;
-        this.splitTakeOverRefusal = errorText(
-          said,
-          this.tableMenus,
-          this.tables,
-          undefined,
-          this.checkTimeOffered,
-          "panel",
-        );
-      }
-    };
-    try {
-      if (sync === undefined) {
-        refuse("table.error");
-        return;
-      }
-      this.errorKey = undefined;
-      const outcome =
-        billId === undefined || billId === sync.billId
-          ? await sync.takeOver(draftId, revision)
-          : await sync.takeOverOn(billId, draftId, revision);
-      if (sync !== this.#draftSync) return;
-      if (outcome === "taken" || (typeof outcome === "object" && "taken" in outcome)) {
-        if (billId !== undefined && prompt !== undefined)
-          this.#tableSplit.observeAnew(prompt, billId);
-        return;
-      }
-      if (outcome === "unsaved") refuse(this.errorKey ?? "table.error");
-      else if (outcome === "failed") refuse("table.error");
-      else refuse(takeOverRefusalError(outcome.refused));
-    } finally {
-      this.takeOversAnswered += 1;
-    }
-  }
-
-  async #onResolveDraftCandidate(
-    event: CustomEvent<{ candidate: RetainedDraftCandidate; apply: boolean }>,
-  ): Promise<void> {
-    const sync = this.#draftSync;
-    const { candidate, apply } = event.detail;
-    if (sync === undefined || sync.candidate !== candidate || this.resolvingDraftCandidate === sync)
-      return;
-    if (!apply) {
-      sync.resolveCandidate(null);
-      this.requestUpdate();
-      return;
-    }
-    const expected = sync.expectedEdit;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    this.resolvingDraftCandidate = sync;
-    try {
-      const read = await sync.load();
-      if (
-        session !== this.#operatorSession ||
-        visit !== this.#orderVisit ||
-        sync !== this.#draftSync ||
-        sync.candidate !== candidate
-      )
-        return;
-      if (!read) {
-        this.errorKey = "table.draft_recovery_failed";
-        return;
-      }
-      const current = sync.expectedEdit;
-      if (
-        expected === null ||
-        current === null ||
-        expected.billId !== current.billId ||
-        expected.editorVersion !== current.editorVersion ||
-        expected.draftId !== current.draftId ||
-        expected.draftRevision !== current.draftRevision
-      ) {
-        this.#onDraftRefused(sync, { refused: "draft.out_of_date" });
-        return;
-      }
-      sync.resolveCandidate(candidate.lines);
-    } finally {
-      if (this.resolvingDraftCandidate === sync) this.resolvingDraftCandidate = null;
-      this.requestUpdate();
     }
   }
 
@@ -8203,7 +7709,7 @@ export class TillApp extends LitElement {
         this.#settlement.billsRead(settlement, "ready");
         if (this.activeTabId !== undefined) this.#refreshOpenPayLines(this.activeTabId);
         this.#tableSplit.followSplitBills(bills);
-        this.#syncDraftBillStatus();
+        this.#tableDraftFlow.syncBillStatus();
         if (this.#draftSync?.store.lines.some((line) => line.setMenuId !== undefined)) {
           this.#menuOffers.reshowDraftOffers();
           this.#menuOffers.refreshDraftDeclarations();
@@ -8296,10 +7802,10 @@ export class TillApp extends LitElement {
       const shown = paidAfterSplit ? undefined : bills.find((bill) => bill.workingOrderId === next);
       this.billGone = noticeAfterGone(reopened, gone, bills, was, shown);
       if (sync !== undefined && sync.billId === gone) {
-        this.#dropDraft();
+        this.#tableDraftFlow.drop();
         this.#leftBillDrafts.set(
           sync,
-          next !== undefined && this.#carryCandidate(sync.personId, gone, next),
+          next !== undefined && this.#tableDraftFlow.carryCandidate(sync.personId, gone, next),
         );
       }
     }
@@ -8311,32 +7817,7 @@ export class TillApp extends LitElement {
       this.#draftSync?.billId === next
     )
       return;
-    this.#showDraft(await this.#openDraft(session, splitRead));
-  }
-
-  /** A vanished bill's lines join any existing review; only the waiter applies them. */
-  #carryCandidate(personId: string, from: string, to: string): boolean {
-    const fromKey = JSON.stringify([personId, from]);
-    const toKey = JSON.stringify([personId, to]);
-    const kept = this.#draftCandidates.get(fromKey);
-    if (kept === undefined) return false;
-    const destination = this.#draftCandidates.get(toKey);
-    const lines = structuredClone([...(destination?.lines ?? [])]);
-    const carried = structuredClone(kept.lines);
-    placeCarriedLines(
-      lines,
-      carried,
-      this.#draftPlacementContext([...lines, ...carried]),
-      destination !== undefined,
-    );
-    this.#draftCandidates.delete(fromKey);
-    this.#draftCandidates.set(toKey, {
-      ...(destination ?? kept),
-      lines,
-      billId: to,
-      base: { billId: to, editorVersion: 0, draftId: null, draftRevision: null },
-    });
-    return true;
+    this.#tableDraftFlow.show(await this.#tableDraftFlow.open(session, splitRead));
   }
 
   async #loadBillBalance(known?: BillBalance, background = false): Promise<boolean> {
@@ -9090,7 +8571,7 @@ export class TillApp extends LitElement {
       reloadOrder: (...args) => app.#reloadOrder(...args),
       reloadTables: (...args) => app.#reloadTables(...args),
       rememberOrderParty: (...args) => app.#rememberOrderParty(...args),
-      savesOutFor: (...args) => app.#savesOutFor(...args),
+      savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
       showTicket: (...args) => app.#showTicket(...args),
       get api() {
         return app.api;
@@ -9218,7 +8699,7 @@ export class TillApp extends LitElement {
         app.#onTableRefusal(...args),
       partyRequest: (...args) => app.#partyRequest(...args),
       payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
-      refreshBillDraft: (...args) => app.#refreshBillDraft(...args),
+      refreshBillDraft: (...args) => app.#tableDraftFlow.refresh(...args),
       rereadAmounts: (...args: Parameters<TableBillActionsHost["rereadAmounts"]>) =>
         app.#rereadAmounts(...args),
       resend: app.#resend.bind(app),
@@ -9358,7 +8839,7 @@ export class TillApp extends LitElement {
       payLinesOnScreen: () => app.#payLinesOnScreen(),
       sayDone: (words) => app.#sayDone(words),
       returnToFloor: () => app.#returnToFloor(),
-      draftRefusal: (refusal) => app.#draftRefusal(refusal),
+      draftRefusal: (refusal) => app.#tableDraftFlow.refusal(refusal),
       tableBillDining: (billId) => app.#tableBillDining(billId),
       rereadAmounts: (orderId, visit) => app.#rereadAmounts(orderId, visit),
       onPartyOutOfDate: (error, live) => app.#onPartyOutOfDate(error, live),
@@ -9374,7 +8855,7 @@ export class TillApp extends LitElement {
       noteBillParty: (party) => app.#noteBillParty(party),
       recoverSettlingEdit: (billId, error, surface, current, wording) =>
         app.#recoverSettlingEdit(billId, error, surface, current, wording),
-      refreshBillDraft: () => app.#refreshBillDraft(),
+      refreshBillDraft: () => app.#tableDraftFlow.refresh(),
       nextGroupsRead: () => ++app.#groupsRead,
       orderScreen: () =>
         app.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen"),
@@ -9533,7 +9014,7 @@ export class TillApp extends LitElement {
       billCompositionUnchanged: (composition) => app.#billCompositionUnchanged(composition),
       hasLeftParty: (partyId, sent) => app.#hasLeftParty(partyId, sent),
       onTableRefusal: (error, live) => app.#onTableRefusal(error, live),
-      refreshBillDraft: () => app.#refreshBillDraft(),
+      refreshBillDraft: () => app.#tableDraftFlow.refresh(),
       onTableClosed: (partyId, visit, sent) => app.#onTableClosed(partyId, visit, sent),
       rereadAmounts: (orderId, visit) => app.#rereadAmounts(orderId, visit),
       loadPartyBills: () => app.#loadPartyBills(),
@@ -9656,7 +9137,7 @@ export class TillApp extends LitElement {
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
       retakePartyFromFloor: () => app.#retakePartyFromFloor(),
-      refreshBillDraft: () => app.#refreshBillDraft(),
+      refreshBillDraft: () => app.#tableDraftFlow.refresh(),
     });
   }
 
@@ -9775,7 +9256,7 @@ export class TillApp extends LitElement {
       requestLeave: (proceed) => app.#requestLeave(proceed),
       openHistoricalReceipt: (row, cancellation, fill) =>
         app.#openHistoricalReceipt(row, cancellation, fill),
-      refreshBillDraft: () => app.#refreshBillDraft(),
+      refreshBillDraft: () => app.#tableDraftFlow.refresh(),
     });
   }
 
@@ -9865,7 +9346,7 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const visit = this.#orderVisit;
     const billId = this.activeTabId;
-    if (this.#draftReady && !(await this.#flushDraft(true))) return false;
+    if (this.#draftReady && !(await this.#tableDraftFlow.flush(true))) return false;
     return (
       session === this.#operatorSession && visit === this.#orderVisit && billId === this.activeTabId
     );
@@ -10062,7 +9543,7 @@ export class TillApp extends LitElement {
     this.#stopDepartmentTransfers();
     this.#resetPartylessDraft();
     this.leave.forceReset();
-    this.#candidateScope = undefined;
+    this.#tableDraftFlow.forgetCandidateScope();
     this.#partylessScope = undefined;
     this.#basketScope = undefined;
     this.#syncBasketDraft();
@@ -10172,7 +9653,7 @@ export class TillApp extends LitElement {
     let paid = false;
     try {
       if (
-        (unanswered === undefined && !(await this.#flushDraft())) ||
+        (unanswered === undefined && !(await this.#tableDraftFlow.flush())) ||
         visit !== this.#orderVisit ||
         session !== this.#operatorSession ||
         api !== this.api ||
@@ -10371,7 +9852,7 @@ export class TillApp extends LitElement {
     let unknown = false;
     try {
       if (
-        !(await this.#flushDraft()) ||
+        !(await this.#tableDraftFlow.flush()) ||
         left() ||
         !(await this.#partyKitchenNote.flush()) ||
         left()
@@ -10474,7 +9955,7 @@ export class TillApp extends LitElement {
     const id = this.activeTabId;
     const unconfirmed = id !== undefined && this.#billPaymentHeld(id);
     if (
-      (!unconfirmed && !(await this.#flushDraft())) ||
+      (!unconfirmed && !(await this.#tableDraftFlow.flush())) ||
       visit !== this.#orderVisit ||
       session !== this.#operatorSession ||
       api !== this.api ||
@@ -10884,7 +10365,7 @@ export class TillApp extends LitElement {
       this.#draftSync === undefined &&
       this.#tableSplit.panel === undefined
     )
-      this.#scheduleBillDraftRefresh();
+      this.#tableDraftFlow.scheduleRefresh();
     void this.#equipmentFlow.readForSheet(() => {
       const now = this.#billPayingNow(open.id);
       return now !== null && !now.busy && !this.#billPayLocked(now);
@@ -11223,7 +10704,7 @@ export class TillApp extends LitElement {
   #unsentOnScreen(billId: string): boolean {
     if (billId !== this.activeTabId) return false;
     const draft = this.tableOpening ? null : this.#tableDraft();
-    return billHasUnsent(draft, this.#otherDrafts(draft));
+    return billHasUnsent(draft, this.#tableDraftFlow.otherDrafts(draft));
   }
 
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
@@ -11286,7 +10767,7 @@ export class TillApp extends LitElement {
     const visit = this.#orderVisit;
     this.#quoteRead = request;
     const cash = request.asked.pay.method === "cash";
-    if (cash && open.surface === "table" && !(await this.#flushDraft())) {
+    if (cash && open.surface === "table" && !(await this.#tableDraftFlow.flush())) {
       const now = this.#billPayingNow(open.id);
       if (now !== null && this.#quoteRead === request)
         this.billPaying = { ...now, quote: unreadQuote(request), refusal: this.#saidInDialog() };
@@ -11347,7 +10828,7 @@ export class TillApp extends LitElement {
     this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
     try {
       // A dialog reopened on a held payment was opened without saving the New order.
-      if (open.surface === "table" && !(await this.#flushDraft())) {
+      if (open.surface === "table" && !(await this.#tableDraftFlow.flush())) {
         const now = this.#billPayingNow(open.id);
         if (now !== null) this.billPaying = { ...now, busy: false, refusal: this.#saidInDialog() };
         return;
@@ -12280,31 +11761,12 @@ export class TillApp extends LitElement {
       );
   }
 
-  readonly #floorDraftSaves = new Map<string, { session: number; done: Promise<boolean> }>();
-
-  readonly #pendingFloorDraft = (partyId: string): Promise<boolean> | undefined => {
-    const save = this.#floorDraftSaves.get(partyId);
-    return save?.session === this.#operatorSession ? save.done : undefined;
-  };
-
-  #flushDraftForFloor(): Promise<boolean> {
-    const sync = this.#draftSync;
-    const partyId = sync?.ownEditWaiting ? sync.partyId : undefined;
-    const done = this.#flushDraft(true).finally(() => {
-      if (partyId !== undefined && this.#floorDraftSaves.get(partyId)?.done === done)
-        this.#floorDraftSaves.delete(partyId);
-    });
-    if (partyId !== undefined)
-      this.#floorDraftSaves.set(partyId, { session: this.#operatorSession, done });
-    return done;
-  }
-
   #onBackToFloor(): void {
     if (!this.#inShell()) return;
     this.#orderVisit++;
     this.changeRefusal = null;
     const session = this.#operatorSession;
-    const flushed = this.#flushDraftForFloor();
+    const flushed = this.#tableDraftFlow.flushForFloor();
     this.#clearErrorKeepingLateChange();
     this.#navigation.popDrill();
     void flushed.then(() =>
@@ -12360,22 +11822,8 @@ export class TillApp extends LitElement {
     const signIns = this.#signIns;
     const session = this.#operatorSession;
     const api = this.api;
-    const sync = this.#draftSync;
-    const unsaved = [...this.#unsavedDrafts.values()];
-    this.#unsavedDrafts.clear();
-    this.#forgetReleased(() => true);
-    const own = unsaved.filter((each) => each.personId === this.#sessionPersonId);
-    for (const each of unsaved) if (!own.includes(each)) each.drop();
-    const leaving = [...this.#leavingDrafts.keys(), ...own];
-    if (sync !== undefined || leaving.length > 0) {
-      this.#draftSync = undefined;
-      this.#draftReady = false;
-      await this.#holdingReload(() =>
-        Promise.all([sync?.close(), ...leaving.map((each) => each.close())]),
-      );
-      sync?.drop();
-      for (const each of own) each.drop();
-    }
+    const closingDraft = this.#tableDraftFlow.closeForSignOut();
+    if (closingDraft !== undefined) await closingDraft;
     const stale = () =>
       signIns !== this.#signIns || session !== this.#operatorSession || api !== this.api;
     if (stale()) return;
@@ -12670,7 +12118,7 @@ export class TillApp extends LitElement {
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
-        .pendingDraftSave=${this.#pendingFloorDraft}
+        .pendingDraftSave=${this.#tableDraftFlow.pendingFloorDraft}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
         .floorBillRequest=${this.#billRequests.fromFloor}
@@ -12732,12 +12180,12 @@ export class TillApp extends LitElement {
       .discountRemoving=${this.#billDiscounts.removing}
       .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
       .draftStore=${draft}
-      .otherDrafts=${this.#otherDrafts(draft)}
+      .otherDrafts=${this.#tableDraftFlow.otherDrafts(draft)}
       .retainedDraft=${draft === this.#draftSync?.store ? this.#draftSync.candidate : null}
       .billGone=${billNoticeText(this.billGone)}
       .newBillBusy=${this.orderParty !== null && this.newBillsOut.has(this.orderParty.id)}
       .candidateReviewAllowed=${this.#draftSync?.billStatus === "open" && (this.#draftSync.edit?.editorId === null || this.#draftSync?.edit?.editorId === this.operatorPersonId)}
-      .candidateReviewBusy=${this.resolvingDraftCandidate === this.#draftSync}
+      .candidateReviewBusy=${this.#tableDraftFlow.resolvingCandidate === this.#draftSync}
       .takeOversAnswered=${this.takeOversAnswered}
       .splitTakeOverRefusal=${this.splitTakeOverRefusal}
       .party=${this.orderParty}
@@ -12970,12 +12418,12 @@ export class TillApp extends LitElement {
           .discountRemoving=${this.#billDiscounts.removing}
           .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
           .draftStore=${draft}
-          .otherDrafts=${this.#otherDrafts(draft)}
+          .otherDrafts=${this.#tableDraftFlow.otherDrafts(draft)}
           .retainedDraft=${draft === this.#draftSync?.store ? this.#draftSync.candidate : null}
           .billGone=${billNoticeText(this.billGone)}
           .newBillBusy=${this.orderParty !== null && this.newBillsOut.has(this.orderParty.id)}
           .candidateReviewAllowed=${this.#draftSync?.billStatus === "open" && (this.#draftSync.edit?.editorId === null || this.#draftSync?.edit?.editorId === this.operatorPersonId)}
-          .candidateReviewBusy=${this.resolvingDraftCandidate === this.#draftSync}
+          .candidateReviewBusy=${this.#tableDraftFlow.resolvingCandidate === this.#draftSync}
           .takeOversAnswered=${this.takeOversAnswered}
           .splitTakeOverRefusal=${this.splitTakeOverRefusal}
           .party=${this.orderParty}
@@ -13487,8 +12935,8 @@ export class TillApp extends LitElement {
           void this.#tableAllergy.edit();
         }}
         @check-dead-ends=${(event: Event) => void this.#tableDraftSend.onCheckDeadEnds(event)}
-        @take-over-draft=${(event: Event) => void this.#onTakeOverDraft(event)}
-        @resolve-draft-candidate=${(event: CustomEvent<{ candidate: RetainedDraftCandidate; apply: boolean }>) => void this.#onResolveDraftCandidate(event)}
+        @take-over-draft=${(event: CustomEvent<TakeOverDraftDetail>) => void this.#tableDraftFlow.takeOver(event.detail)}
+        @resolve-draft-candidate=${(event: CustomEvent<{ candidate: RetainedDraftCandidate; apply: boolean }>) => void this.#tableDraftFlow.resolveCandidate(event.detail)}
         @fire-group=${(event: Event) => void this.#tableServiceActions.onFireGroup(event)}
         @fire-held-line=${(event: Event) => void this.#tableServiceActions.onFireHeldLine(event)}
         @reorder-groups=${(event: Event) => void this.#tableServiceActions.onReorderGroups(event)}
