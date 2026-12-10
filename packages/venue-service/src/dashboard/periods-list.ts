@@ -6,6 +6,7 @@ import { keyed } from "lit/directives/keyed.js";
 import {
   rowActionTail,
   DialogEntryHistory,
+  ListRefusalActions,
   baseStyles,
   leftToBrowser,
   navigationGuardFor,
@@ -64,7 +65,12 @@ type Deletion = {
 
 @customElement("periods-list")
 export class PeriodsList extends LitElement {
-  static override styles = [baseStyles, pageTitleStyles, periodsListStyles];
+  static override styles = [
+    baseStyles,
+    pageTitleStyles,
+    ListRefusalActions.styles,
+    periodsListStyles,
+  ];
 
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;
@@ -73,7 +79,10 @@ export class PeriodsList extends LitElement {
   @state() private painted?: Map<string, PaintedIn>;
   @state() private readError = "";
   @state() private paintedInError = "";
-  @state() private periodNotice?: "menu.period_gone" | "period.edit_not_allowed";
+  @state() private periodNotice?: "period.link_unavailable" | "period.edit_not_allowed";
+  readonly #linkRefusal = new ListRefusalActions(this, ".periods", () => {
+    this.periodNotice = undefined;
+  });
   private editOpener?: HTMLElement;
   private closingPeriod?: string;
   private periods = new PeriodEditing(this, {
@@ -138,7 +147,7 @@ export class PeriodsList extends LitElement {
       this.showList();
       if (id === "new") this.navigate(null, true);
       else {
-        this.periodNotice = this.readOnly ? "period.edit_not_allowed" : "menu.period_gone";
+        this.periodNotice = this.readOnly ? "period.edit_not_allowed" : "period.link_unavailable";
         void this.closeSavedPeriod(id);
       }
       return;
@@ -392,12 +401,20 @@ export class PeriodsList extends LitElement {
   private nowMark(row: ListedPeriod) {
     return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
   }
+  #renderLinkRefusal(slot?: string) {
+    return this.#linkRefusal.render(
+      this.address === null && this.periodNotice ? t(this.periodNotice) : null,
+      t("venue.close_notice"),
+      slot,
+    );
+  }
   private phoneList(groups: { department: Department; periods: ListedPeriod[] }[]) {
     return html`<div class="phone-list">
       ${groups.map(
-        ({ department, periods }) =>
+        ({ department, periods }, index) =>
           html`<section>
             <h2>${department.name}${this.closedMark(department)}</h2>
+            ${index === 0 ? this.#renderLinkRefusal() : nothing}
             ${
               periods.length
                 ? html`<ul role="list">
@@ -572,10 +589,7 @@ export class PeriodsList extends LitElement {
       ${this.readError ? html`<p role="alert" data-test="read-error">${this.readError}</p>` : nothing}
       ${this.paintedInError ? html`<p role="alert" data-test="painted-in-error">${this.paintedInError}</p>` : nothing}
       ${this.periods.floorPlansFailed ? html`<p role="alert" data-test="floor-plans-error">${t("period.floor_plans_load_error")}</p>` : nothing}
-      <div role="status">
-        ${this.address === null && this.periodNotice ? html`<p>${t(this.periodNotice)}</p>` : nothing}
-      </div>
-      <div ?hidden=${this.address !== null}>
+      <div class="periods" ?hidden=${this.address !== null}>
         <p class="intro">
           ${t("period.intro")} ${t("period.calendar_before")}<a href=${hoursPath()}
             >${t("period.calendar_link")}</a
@@ -585,7 +599,8 @@ export class PeriodsList extends LitElement {
           !model
             ? nothing
             : rows.length === 0
-              ? html`<p data-test="no-departments">${t("menu.no_departments")}</p>`
+              ? html`${this.#renderLinkRefusal()}
+                  <p data-test="no-departments">${t("menu.no_departments")}</p>`
               : html`<wt-data-table
                     wrap-to-fit
                     lang=${formatLocale()}
@@ -607,7 +622,12 @@ export class PeriodsList extends LitElement {
                     .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
                     hide-tree-spacer
                     .rowCollapsible=${() => false}
-                    .rowRepeatsHeadings=${(row: PeriodRow) => row.kind === "department" && row.periods.length > 0}
+                    .rowRepeatsHeadings=${(row: PeriodRow) =>
+                      row.kind === "department" &&
+                      (row.periods.length > 0 ||
+                        (this.address === null &&
+                          this.periodNotice !== undefined &&
+                          row.id === groups[0]?.department.id))}
                     .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
                     .rowCellParts=${(row: PeriodRow) =>
                       row.kind !== "department"
@@ -620,7 +640,7 @@ export class PeriodsList extends LitElement {
                     .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
                     .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
                     .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
-                  ></wt-data-table
+                    >${this.#renderLinkRefusal("row-refusal")}</wt-data-table
                   >${this.phoneList(groups)}`
         }
       </div>

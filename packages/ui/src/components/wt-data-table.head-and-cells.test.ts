@@ -1550,6 +1550,38 @@ test.each([390, 1440])(
   },
 );
 
+test("a refusal stays below repeated headings when the first group grows taller", async () => {
+  const panel = await tableWithRefusal(1, 390);
+  const table = panel.closest("wt-data-table") as WtDataTable<Row>;
+  table.columns = [
+    {
+      key: "name",
+      label: "Name",
+      cell: (row) =>
+        html`<span style="display:block;max-inline-size:12rem;white-space:normal"
+          >${row.name}</span
+        >`,
+    },
+  ];
+  table.rowKey = (row) => row.id;
+  table.rowParent = (row) => row.parent;
+  table.rowRepeatsHeadings = (row) => row.id === "food";
+  table.rows = rows;
+  await table.updateComplete;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  const headings = table.shadowRoot!.querySelector("tr[data-repeated-headings]")!;
+  const bottom = () => headings.getBoundingClientRect().bottom;
+  const top = () => panel.getBoundingClientRect().top;
+  await expect.poll(top).toBeGreaterThanOrEqual(bottom() - 0.5);
+
+  const originalBottom = bottom();
+  const department = table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="food"] td')!;
+  department.style.paddingBlockEnd = "80px";
+  expect(bottom()).toBeGreaterThan(originalBottom);
+  await expect.poll(top).toBeGreaterThanOrEqual(bottom() - 0.5);
+});
+
 test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
   const panel = await tableWithRefusal(35, 390);
   host.style.height = "340px";

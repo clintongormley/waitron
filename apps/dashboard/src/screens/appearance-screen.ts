@@ -6,13 +6,13 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   DialogEntryHistory,
+  ListRefusalActions,
   UrlStateController,
   baseStyles,
   navigationGuardFor,
   pageTitleStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import { QueryController } from "@waitron/dashboard-kit";
 import { themeNameKey } from "@waitron/ui-core/theme";
 import type { DashboardApi } from "../api/client.js";
@@ -55,6 +55,7 @@ function applied(list: ThemeList, change: ThemesChanged): ThemeList {
 export class AppearanceScreen extends LitElement {
   static override styles = [
     dashboardReadNoticeStyles,
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -67,8 +68,11 @@ export class AppearanceScreen extends LitElement {
         gap: var(--wt-space-5);
         min-width: 0;
       }
-      .error {
-        color: var(--wt-color-danger);
+      .cards > :is(dashboard-look-card, .list-refusal) {
+        grid-area: 1 / 1;
+      }
+      .cards > .list-refusal {
+        align-self: start;
       }
     `,
   ];
@@ -80,6 +84,9 @@ export class AppearanceScreen extends LitElement {
   @state() private readError: { error: unknown } | null = null;
   @state() private editingId: string | null = null;
   @state() private themeLinkProblem?: "appearance.link_unavailable" | "appearance.link_refused";
+  readonly #themeLinkRefusal = new ListRefusalActions(this, "dashboard-themes-card", () => {
+    this.themeLinkProblem = undefined;
+  });
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
   readonly #themeEntry = new DialogEntryHistory(this.#url, "theme");
   #linkedTheme: string | null = null;
@@ -120,6 +127,7 @@ export class AppearanceScreen extends LitElement {
 
   #edit(target: ThemeEdit): void {
     if ("kind" in target) {
+      this.#themeLinkRefusal.clear();
       this.#look?.edit(target);
       return;
     }
@@ -254,11 +262,10 @@ export class AppearanceScreen extends LitElement {
       ${
         this.list
           ? html`<div class="cards">
-              ${
-                this.themeLinkProblem
-                  ? html`<wt-notice duration="0">${t(this.themeLinkProblem)}</wt-notice>`
-                  : nothing
-              }
+              ${this.#themeLinkRefusal.render(
+                this.themeLinkProblem ? t(this.themeLinkProblem) : null,
+                t("action.close"),
+              )}
               <dashboard-look-card
                 .api=${this.api}
                 .list=${this.list}
