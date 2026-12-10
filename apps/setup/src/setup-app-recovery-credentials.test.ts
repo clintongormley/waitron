@@ -304,7 +304,7 @@ it.each(["archive", "bucket"])(
   },
 );
 const KEY_MISSING = "Enter the selected backup’s master key.";
-const WRONG_KEY = "Wrong master key. Use the one dated 2026-11-02 · QZJV.";
+const WRONG_KEY = "Wrong master key. The expected key is dated 2026-11-02 · QZJV.";
 it.each([
   ["archive", {}, KEY_MISSING],
   ["bucket", {}, KEY_MISSING],

@@ -141,9 +141,9 @@ describe.each(["light", "dark"] as const)("AEAT certificate dialog accessibility
     await fill(dialog);
     await save(dialog);
     await vi.waitFor(() =>
-      expect(
-        q<HTMLElementTagNameMap["wt-form-actions"]>(dialog, "wt-form-actions").error,
-      ).toContain("The check with AEAT failed"),
+      expect(q<HTMLElementTagNameMap["wt-form-actions"]>(dialog, "wt-form-actions").error).toBe(
+        "Request unsuccessful, please try again.",
+      ),
     );
     await dialog.updateComplete;
     await expectNoA11yViolations(host);

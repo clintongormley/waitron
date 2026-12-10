@@ -342,7 +342,7 @@ it("keeps a refused candidate proposal editable without accepting a public reque
             (HTMLElement & { error: string }) | null
         )?.error,
     )
-    .toContain("Check");
+    .toBe("Request unsuccessful, please try again.");
   expect(el.shadowRoot!.querySelector("[data-test=candidates]")!.hasAttribute("disabled")).toBe(
     false,
   );
@@ -415,7 +415,7 @@ it("keeps a refused public request load available and reports the refusal", asyn
   await click(el, "resume");
   await expect
     .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent)
-    .toContain("Check");
+    .toBe("Request unsuccessful, please try again.");
   expect(el.shadowRoot!.querySelector("[data-test=resume]")!.hasAttribute("disabled")).toBe(false);
 });
 

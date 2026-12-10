@@ -2800,18 +2800,14 @@ it("says the server's time was set while the next comparison waits", async () =>
   expect(deviceLine(el)).toBe("The box's time is now set from this device.");
 });
 it.each([
-  [
-    "en",
-    "same_machine",
-    "This screen is on the box itself, so it cannot set the box's time. Open this page on a phone or computer.",
-  ],
+  ["en", "same_machine", "This screen is on the box itself, so it cannot set the box's time."],
   [
     "es",
     "synchronised",
     "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
   ],
 ] as const)(
-  "in %s a refusal for %s says what happened and what to do, compares nothing and keeps the choices",
+  "in %s a clock-set refusal for %s explains the cause and keeps all three choices",
   async (locale, reason, line) => {
     const { el, calls } = await mount({
       locale,
