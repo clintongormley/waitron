@@ -2389,7 +2389,7 @@ describe("till-table-order-screen", () => {
       it("reads how long ago a fired dish went, from when it was fired", async () => {
         const { panel } = await mountProgress({}, { now: minutesLater(20) });
         expect(state(panel, "l-beer")).toBe("Fired\u00a020\u00a0min\u00a0ago");
-        expect(state(panel, "l-croq")).toBe(t("table.group_held"));
+        expect(state(panel, "l-croq")).toBe(`Group 3\u00a0· ${t("table.group_held")}`);
       });
 
       it("never reads Ready while nobody marked it ready, however long ago it was fired (a station on paper)", async () => {

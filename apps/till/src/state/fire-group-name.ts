@@ -1,4 +1,5 @@
 import type { TillCourse } from "../api/device-session-api.js";
+import type { CurrentOrders } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import { courseNamesText, groupName, groupNumberText } from "../widgets/group-name.js";
 import type { LayoutGroup } from "./draft-layout.js";
@@ -13,12 +14,19 @@ export interface HeldGroupLabel {
 }
 
 export interface JoinedGroupName {
+  /** "Mains", "Mains · 2" or "Group 3": the group itself, as its held heading names it. */
+  group: string;
   /** "Joins Mains". */
   name: string;
   /** Its known courses' names, none when `name` gives its number instead. */
   courses: readonly string[];
   /** " · 2" after the courses of the second of several groups they would not tell apart. */
   place: string;
+}
+
+export interface KnownCourses {
+  courses: readonly TillCourse[];
+  currentOrders: CurrentOrders | null;
 }
 
 export interface FireGroupName {
@@ -50,8 +58,8 @@ const knownCourseNames = (ids: readonly string[], courses: readonly TillCourse[]
     .sort((a, b) => a.displayOrder - b.displayOrder)
     .map((course) => course.name);
 
-/** What joining each held group, given in firing order, is called, by group id: its courses, in
- * course order as its sent heading lists them, or its number when none of them is known. */
+/** What each held group, given in firing order, and joining it are called, by group id: its
+ * courses, in course order, or its number when none of them is known. */
 export function joinedGroupNames(
   held: readonly HeldGroupLabel[],
   courses: readonly TillCourse[],
@@ -68,8 +76,14 @@ export function joinedGroupNames(
       return [
         group.id,
         known.length === 0
-          ? { name: joinsNumber(groupNumberText(group)), courses: [], place: "" }
+          ? {
+              group: groupName(group),
+              name: joinsNumber(groupNumberText(group)),
+              courses: [],
+              place: "",
+            }
           : {
+              group: text + place,
               name: fill(t("table.draft_joins_courses"), { courses: text + place }),
               courses: known,
               place,
@@ -78,6 +92,17 @@ export function joinedGroupNames(
     }),
   );
 }
+
+/** {@link joinedGroupNames}, knowing also the deleted courses the party's sent dishes keep. */
+export const partyGroupNames = (
+  held: readonly HeldGroupLabel[],
+  { courses, currentOrders }: KnownCourses,
+): Map<string, JoinedGroupName> =>
+  joinedGroupNames(held, [...(currentOrders?.retainedCourses ?? []), ...courses]);
+
+/** Each held group's own name from {@link partyGroupNames}, by its id. */
+export const heldGroupNames = (...party: Parameters<typeof partyGroupNames>): Map<string, string> =>
+  new Map([...partyGroupNames(...party)].map(([id, { group }]) => [id, group]));
 
 /** The courses of groups no longer held, each named once, then the number of each group none of
  * whose courses is known. */

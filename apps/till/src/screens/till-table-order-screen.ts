@@ -216,6 +216,7 @@ import type { ConfirmPaymentDetail, RetainedTender } from "../widgets/tender-pay
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
+import { heldGroupNames } from "../state/fire-group-name.js";
 import { draftMoveNames } from "./draft-course-heading.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
@@ -2366,6 +2367,7 @@ export class TillTableOrderScreen extends LitElement {
         .coursePrices=${this.#setMenuDisplay?.menus.length ? this.#setMenuDisplay.sent : undefined}
         .scope=${scope}
         .billId=${billId}
+        .heldNames=${heldGroupNames(this.#heldInOrder, this)}
         .snapshot=${this.currentOrders === null ? null : { scope, billId, current: this.currentOrders }}
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
         .discounts=${this.#discounts()}
@@ -2376,11 +2378,8 @@ export class TillTableOrderScreen extends LitElement {
         @wt-row-actions-toggle=${this.#placeOrderPanels}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
           event.stopPropagation();
-          const { expected, heldGroupIds } = event.detail;
-          const held = this.groups
-            .filter((group) => group.state === "held")
-            .sort(byFiringOrder)
-            .map((group) => group.id);
+          const { expected, heldGroupIds: order } = event.detail;
+          const held = [...heldGroupIds([...this.groups].sort(byFiringOrder))];
           if (
             !this.isConnected ||
             this.busy ||
@@ -2394,7 +2393,7 @@ export class TillTableOrderScreen extends LitElement {
             held.some((id, index) => id !== expected.ids[index])
           )
             return;
-          this.#dispatch("reorder-groups", { heldGroupIds } satisfies ReorderGroupsDetail);
+          this.#dispatch("reorder-groups", { heldGroupIds: order } satisfies ReorderGroupsDetail);
         }}
         .sheetFor=${(row: SentRow, price: string) => this.#sent.sheet(row, price)}
         @sent-line-closed=${(event: Event) => this.#sent.lineClosed(event)}

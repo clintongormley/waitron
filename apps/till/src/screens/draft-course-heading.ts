@@ -6,14 +6,13 @@ import { fill, t } from "../i18n/t.js";
 import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
 import {
   fireGroupNames,
-  joinedGroupNames,
+  partyGroupNames,
   type FireGroupName,
   type HeldGroupLabel,
+  type KnownCourses,
 } from "../state/fire-group-name.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import type { TillCourse } from "../api/device-session-api.js";
-import type { CurrentOrders } from "../api/kitchen-api.js";
 import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
 import { draftSelectBox } from "../widgets/draft-row.js";
 import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
@@ -24,14 +23,6 @@ interface CourseSelection {
   toggle: (lines: readonly OrderLine[]) => void;
 }
 
-interface KnownCourses {
-  courses: readonly TillCourse[];
-  currentOrders: CurrentOrders | null;
-}
-
-const joined = (held: readonly HeldGroupLabel[], { courses, currentOrders }: KnownCourses) =>
-  joinedGroupNames(held, [...(currentOrders?.retainedCourses ?? []), ...courses]);
-
 /** Each draft group's heading, by its key; `held` is the party's held groups in firing order. */
 export function draftNames(
   store: WorkingOrderStore,
@@ -39,7 +30,7 @@ export function draftNames(
   held: readonly HeldGroupLabel[],
   known: KnownCourses,
 ): Map<string, FireGroupName> {
-  const names = fireGroupNames(layout, store.lines, joined(held, known));
+  const names = fireGroupNames(layout, store.lines, partyGroupNames(held, known));
   return new Map(layout.map((group, index) => [group.key, names[index]!]));
 }
 
@@ -50,7 +41,7 @@ export function draftMoveNames(
   ...[store, layout, held, known]: Parameters<typeof draftNames>
 ): Map<string, MoveName> {
   const names = new Map<string, MoveName>();
-  for (const [id, { name }] of joined(held, known))
+  for (const [id, { name }] of partyGroupNames(held, known))
     names.set(`join:${id}`, { name, markLabel: "" });
   for (const [key, name] of draftNames(store, layout, held, known)) names.set(key, name);
   return names;

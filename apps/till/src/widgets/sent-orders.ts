@@ -115,6 +115,8 @@ export class TillSentOrders extends LitElement {
   @property() scope = "";
   @property() billId = "";
   @property({ attribute: false }) snapshot: SentOrdersSnapshot | null = null;
+  /** Each held group's heading, by its id; one not given is headed by its courses. */
+  @property({ attribute: false }) heldNames: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) billLabels: ReadonlyMap<string, string> = new Map();
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
@@ -740,8 +742,12 @@ export class TillSentOrders extends LitElement {
     const names = this.#model()?.courseNames;
     return courseNamesText(section.title.courseIds.map((id) => names?.get(id)));
   }
+  #sectionName(section: SentSection): string {
+    const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;
+    return held ?? this.#courseNames(section);
+  }
   #title(section: SentSection): TemplateResult {
-    const names = this.#courseNames(section);
+    const names = this.#sectionName(section);
     const { state, firedAt } = section.title;
     const waiting = this.#waitingForPayment(section);
     return html`${names === "" ? nothing : `${names}\u00a0· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
@@ -793,7 +799,7 @@ export class TillSentOrders extends LitElement {
                 data-group-drag=${id}
                 @contextmenu=${preventTouchContextMenu}
                 @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
-                >${fireInReminder ? this.#courseNames(section) || groupName(section.group!) : this.#title(section)}</span
+                >${fireInReminder ? this.#sectionName(section) || groupName(section.group!) : this.#title(section)}</span
               >`
             : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
         }

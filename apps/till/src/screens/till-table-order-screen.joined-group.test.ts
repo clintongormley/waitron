@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { OrderGroup } from "../api/kitchen-api.js";
+import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -9,6 +9,8 @@ import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
 import {
   current,
   currentGroup,
+  fired as firedAt,
+  now,
   orderGroup,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -36,23 +38,36 @@ const held = (id: string, at: number, ...courseIds: string[]): OrderGroup => ({
   ...orderGroup(id, at, "held"),
   courseIds,
 });
+const fired = (id: string, at: number, ...courseIds: string[]): OrderGroup => ({
+  ...orderGroup(id, at, "fired"),
+  courseIds,
+});
 const sentGroup = (group: OrderGroup) =>
   currentGroup(
     group.id,
     group.position,
-    "held",
-    group.courseIds.map((courseId, at) =>
+    group.state,
+    (group.courseIds.length === 0 ? [null] : group.courseIds).map((courseId, at) =>
       row(`${group.id}-${courseId}`, `Dish ${at}`, "1.000", {
         courseId,
         lineNo: at + 1,
-        released: false,
-        kitchen: { stationId: null, movable: false, state: "queued", firedAt: null },
+        released: group.state === "fired",
+        kitchen: {
+          stationId: null,
+          movable: false,
+          state: "queued",
+          firedAt: group.state === "fired" ? firedAt : null,
+        },
       }),
     ),
   );
 
 /** One reopened main put back in `groupId`. */
-async function reopened(groupId: string, groups: OrderGroup[]) {
+async function reopened(
+  groupId: string,
+  groups: OrderGroup[],
+  reminder: CurrentOrders["reminder"] = null,
+) {
   const draft = new DraftStore();
   draft.loadFrom("draft", [
     {
@@ -65,8 +80,9 @@ async function reopened(groupId: string, groups: OrderGroup[]) {
     draftStore: draft,
     courses: live,
     groups,
+    now,
     currentOrders: current({
-      reminder: null,
+      reminder,
       retainedCourses: [...live, deleted],
       groups: groups.map(sentGroup),
       ungrouped: [],
@@ -129,4 +145,73 @@ it("Move to tells two held groups of the same courses apart by their place", asy
   ]);
   const choices = await moveChoices(el);
   expect(choices.slice(0, 2)).toEqual(["Joins Drinks · 1", "Joins Drinks · 2"]);
+});
+
+it.each(["en", "es"] as const)(
+  "two held groups of the same courses carry on their held headings the numbers a new dish and Move to give them, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const strings = locale === "en" ? en : es;
+    const el = await reopened("g3", [
+      held("g2", 2, "mains"),
+      held("g3", 3, "mains"),
+      held("g4", 4, "drinks"),
+    ]);
+    const state = strings["table.group_held"];
+    if (locale === "en") expect(state).toBe("Held");
+    expect(sentHeading(el, "g2")).toBe(`Mains · 1 · ${state}`);
+    expect(sentHeading(el, "g3")).toBe(`Mains · 2 · ${state}`);
+    expect(sentHeading(el, "g4")).toBe(`Drinks · ${state}`);
+    expect(heading(el, "g3")).toBe("Mains · 2");
+    const joins = (courses: string) =>
+      strings["table.draft_joins_courses"].replace("{courses}", courses);
+    const choices = await moveChoices(el);
+    expect(choices).toHaveLength(3);
+    expect(choices[0]).toBe(joins("Mains · 1"));
+    expect(choices[1]).toBe(`Mains · 2 · ${strings["table.group_held_later"]}`);
+    expect(choices[2]).toBe(joins("Drinks"));
+  },
+);
+
+it("a held group alone in its courses carries no number beside a fired group of the same courses", async () => {
+  const el = await reopened("g3", [fired("g2", 2, "mains"), held("g3", 3, "mains")]);
+  expect(sentHeading(el, "g2")).toMatch(/^Mains · Fired/);
+  expect(sentHeading(el, "g3")).toBe("Mains · Held");
+  expect(heading(el, "g3")).toBe("Mains");
+});
+
+it("held headings drop their numbers once only one of the groups alike is still held", async () => {
+  const groups = [held("g2", 2, "mains"), held("g3", 3, "mains")];
+  const el = await reopened("g3", groups);
+  expect(sentHeading(el, "g3")).toBe("Mains · 2 · Held");
+  const after = [fired("g2", 2, "mains"), groups[1]!];
+  el.groups = after;
+  el.currentOrders = { ...el.currentOrders!, groups: after.map(sentGroup) };
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("till-sent-orders")!.updateComplete;
+  expect(sentHeading(el, "g2")).toMatch(/^Mains · Fired/);
+  expect(sentHeading(el, "g3")).toBe("Mains · Held");
+  expect(heading(el, "g3")).toBe("Mains");
+});
+
+it.each([
+  { label: undefined, name: "Group 3" },
+  { label: "Table 4", name: "Group 3 · Table 4" },
+])("a held group of no course is headed $name, as joining it says", async ({ label, name }) => {
+  const group = { ...held("g3", 3), ...(label === undefined ? {} : { numberPartyLabel: label }) };
+  const el = await reopened("g3", [held("g2", 2, "mains"), group]);
+  expect(sentHeading(el, "g3")).toBe(`${name} · Held`);
+  expect(heading(el, "g3")).toBe(`Mains · Joins ${name}`);
+});
+
+it.each([
+  { groupId: "g3", name: "Mains · 2" },
+  { groupId: "g4", name: "Group 4" },
+])("a held heading whose reminder is due reads $name alone", async ({ groupId, name }) => {
+  const el = await reopened("g3", [held("g2", 2, "mains"), held("g3", 3, "mains"), held("g4", 4)], {
+    groupId,
+    dueAt: new Date(now - 60_000).toISOString(),
+  });
+  expect(sentHeading(el, groupId)).toBe(name);
+  expect(sentHeading(el, "g2")).toBe("Mains · 1 · Held");
 });
