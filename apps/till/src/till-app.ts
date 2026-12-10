@@ -5649,8 +5649,10 @@ export class TillApp extends LitElement {
     },
     rereadInvoice: (billId) => void this.#rereadFoundInvoice(billId),
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
-    refreshAfterWrite: (session) =>
-      void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]),
+    refreshAfterWrite: (session) => {
+      this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
+      void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]);
+    },
     rendered: () => this.updateComplete,
     payOpen: (id) => this.#presentedNow(id) !== null,
     closePay: (id) => this.#closePresented(id),
@@ -5676,7 +5678,10 @@ export class TillApp extends LitElement {
       await this.updateComplete;
       await this.#onReaderNotHeld("till-presented-pay-dialog", billId);
     },
-    reopen: (billId) => void this.#onFindBillOpen(billId),
+    reopen: (billId) => {
+      this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
+      void this.#onFindBillOpen(billId);
+    },
   });
 
   /** Pay's card on the bill may have been charged, which leaves only the reader. */

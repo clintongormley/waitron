@@ -30,7 +30,14 @@ import {
   till,
   type,
 } from "../test/bill-pay-app.js";
-import { billOptions, billRow, json, listPage } from "../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  billRow,
+  json,
+  listPage,
+  resolvedDates,
+  transactionRow,
+} from "../test/find-bill-fixtures.js";
 import {
   BAR_PRINTER,
   SECOND_READER,
@@ -1687,6 +1694,123 @@ it("Cash pressed as the till's box connection is replaced sends nothing", async 
 
   expect(posts).toEqual([]);
   expect(ticket(el)).toBeNull();
+});
+
+const salesPage = (rows: ReturnType<typeof transactionRow>[]) => ({
+  ...listPage(rows, rows.length),
+  dates: resolvedDates,
+});
+const earlierSale = transactionRow({ transactionId: "sale:s-90", saleId: "s-90" });
+const paidSale = transactionRow({ transactionId: "sale:s-101", saleId: "s-101", amount: "52.00" });
+const pageOf = (el: TillApp) =>
+  el.shadowRoot!.querySelector("till-find-bill-screen")?.shadowRoot ?? null;
+const openBills = (el: TillApp) =>
+  [...pageOf(el)!.querySelectorAll<HTMLElement>("[data-bill]")].map((row) => row.dataset.bill);
+const salesShown = (el: TillApp) =>
+  [...pageOf(el)!.querySelectorAll<HTMLElement>("[data-transaction]")].map(
+    (row) => row.dataset.transaction,
+  );
+
+/** S/101's window over the page, which lists S/101 as still open and one earlier sale. */
+async function findBillOnPage(
+  answers: (() => Promise<Response> | Response)[],
+  over: Parameters<typeof findBill>[2] = {},
+) {
+  const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
+  const listTransactions = vi.fn().mockResolvedValue(salesPage([earlierSale]));
+  const opened = await findBill(answers, {}, { listBills, listTransactions, ...over });
+  await vi.waitFor(() => expect(openBills(opened.el)).toEqual(["wo-52"]));
+  await vi.waitFor(() => expect(salesShown(opened.el)).toEqual(["sale:s-90"]));
+  expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([1, 1]);
+  return { ...opened, listBills, listTransactions };
+}
+const payWith = (detail: Record<string, unknown>) => async (el: TillApp) =>
+  emit(await openPay(el), "presented-pay", detail);
+
+it.each([
+  ["cash", "New sale", receivedCash, payWith({ method: "cash", tendered: "60.00" }), {}],
+  [
+    "another card machine",
+    "Back",
+    () => receivedCard("manual"),
+    payWith({ method: "manual", otherCardMachineId: "m-1", externalRef: "op-7" }),
+    {},
+  ],
+  [
+    "the reader",
+    "New sale",
+    () => receivedCard("reader"),
+    payWith({ method: "card", readerId: "r-1" }),
+    {},
+  ],
+  [
+    "nothing, from the window itself",
+    "Back",
+    receivedNothing,
+    async (el: TillApp) => emit(windowOf(el)!, "find-bill-pay", zeroCash),
+    {
+      getFindBill: vi.fn().mockResolvedValue({ ...found, stillOwed: "0.00" }),
+      boxBalance: owingNothing,
+    },
+  ],
+] as const)(
+  "once S/101 is paid with %s, the page reads its lists again while Paid is on show, and not again as %s closes Paid",
+  async (_way, leave, answer, take, over) => {
+    const { el, listBills, listTransactions } = await findBillOnPage([answer], over);
+    listBills.mockResolvedValue(listPage([], 0));
+    listTransactions.mockResolvedValue(salesPage([paidSale, earlierSale]));
+
+    await take(el);
+
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    await vi.waitFor(() => expect(openBills(el)).toEqual([]));
+    await vi.waitFor(() => expect(salesShown(el)).toEqual(["sale:s-101", "sale:s-90"]));
+    expect(ticket(el)).not.toBeNull();
+
+    const paid = ticket(el)!.shadowRoot!.querySelector("till-paid-screen")!.shadowRoot!;
+    if (leave === "New sale") paid.querySelector<HTMLElement>("[data-pay-next]")!.click();
+    else emit(paid.querySelector("wt-top-bar")!, "wt-back");
+    await vi.waitFor(() => expect(ticket(el)).toBeNull());
+    await flush(el, 6);
+    expect(pageOf(el)).toBeNull();
+    expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([2, 2]);
+  },
+);
+
+it("a list read that fails after S/101 is paid leaves Paid as it was", async () => {
+  const { el, listBills, listTransactions } = await findBillOnPage([receivedCash]);
+  listBills.mockRejectedValue(new TypeError("Failed to fetch"));
+  listTransactions.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  await payWith({ method: "cash", tendered: "60.00" })(el);
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  const paid = ticket(el)!;
+  await vi.waitFor(() => expect(pageOf(el)!.querySelector("[data-owed-error]")).not.toBeNull());
+  await vi.waitFor(() => expect(pageOf(el)!.querySelector("[data-list-error]")).not.toBeNull());
+  expect(ticket(el)).toBe(paid);
+  expect(paid.shadowRoot!.activeElement).not.toBeNull();
+  expect(openBills(el)).toEqual([]);
+});
+
+it("a reader payment for less than S/101 owes makes the page read its lists again, with what is owed now", async () => {
+  const { el, listBills, listTransactions } = await findBillOnPage([
+    () =>
+      json({
+        outcome: "received",
+        payment: cardPaymentOf({ applied: "20.00", entry: "reader" }),
+        balance: { ...owing, received: "20.00", outstanding: "32.00" },
+      }),
+  ]);
+  const strip = () => pageOf(el)!.querySelector("[data-strip-detail]")!.textContent;
+  listBills.mockResolvedValue(listPage([{ ...found, paid: "20.00", stillOwed: "32.00" }], 1));
+
+  await payWith({ method: "card", readerId: "r-1" })(el);
+
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await vi.waitFor(() => expect(strip()).toContain(money("32.00")));
+  expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
+  expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([2, 2]);
 });
 
 /** The native dialog a till element draws itself in. */

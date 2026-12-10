@@ -31,6 +31,7 @@ type Screen = HTMLElement & {
   busy: boolean;
   updateComplete: Promise<unknown>;
   requestUpdate(): void;
+  readAgain(): void;
 };
 const locale = currentLocale();
 afterEach(() => {
@@ -1840,6 +1841,113 @@ it("a return from a sale opened after Show more brings that sale back into view,
     expect(inView, seen).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-51"));
   });
+});
+it("readAgain keeps the rows, count, search and place in the list until every page shown has answered", async () => {
+  const newest = transactionRow({ transactionId: "sale-new" });
+  const held: (() => void)[] = [];
+  let again = false;
+  const source = findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname === "/api/bills") return json(listPage([]));
+    const page = Number(url.searchParams.get("page"));
+    const sales = again ? [newest, ...fiftyOne] : fiftyOne;
+    if (again) await new Promise<void>((done) => held.push(done));
+    const rows = sales.slice(page * 50, (page + 1) * 50);
+    return json({ ...listPage(rows, sales.length, page), dates: resolvedDates });
+  });
+  const { el, host, fetcher } = await mount(source);
+  host.style.blockSize = "600px";
+  await type(el, "fish");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("51 found"));
+  await showMore(el, 51);
+  await userEvent.click(row(el, "sale-51"));
+  row(el, "sale-20").scrollIntoView({ block: "start" });
+  const scrolled = scrollerOf(el).scrollTop;
+  expect(scrolled).toBeGreaterThan(500);
+  const kept = () => {
+    expect(shown(el)).toHaveLength(51);
+    expect(topBar(el).subtitle).toBe("51 found");
+    expect(scrollerOf(el).scrollTop).toBe(scrolled);
+  };
+  const before = requests(fetcher).length;
+  again = true;
+
+  el.readAgain();
+
+  for (const page of [0, 1]) {
+    await vi.waitFor(() => expect(held).toHaveLength(page + 1));
+    await el.updateComplete;
+    kept();
+    held[page]!();
+  }
+  await vi.waitFor(() => expect(shown(el)).toHaveLength(52));
+  expect(shown(el)[0]!.dataset.transaction).toBe("sale-new");
+  expect(topBar(el).subtitle).toBe("52 found");
+  await el.updateComplete;
+  expect(placed(el, "sale-51").inView).toBe(false);
+  expect(
+    requests(fetcher)
+      .slice(before)
+      .map((url) => [url.searchParams.get("q"), url.searchParams.get("page")]),
+  ).toEqual([
+    ["fish", "0"],
+    ["fish", "1"],
+  ]);
+});
+it.each([
+  { failedPage: 0, pageName: "the first page", retained: [], subtitle: "Paid today" },
+  { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"], subtitle: "6 found" },
+])(
+  "readAgain failing on $pageName shows only what it read, with Try again",
+  async ({ failedPage, retained, subtitle }) => {
+    let again = false;
+    const { el } = await mount(
+      findBillApi(async (url) => {
+        if (url.pathname.endsWith("options")) return json(billOptions);
+        if (url.pathname === "/api/bills") return json(listPage([]));
+        const page = Number(url.searchParams.get("page"));
+        if (again && page === failedPage) throw new TypeError("Failed to fetch");
+        return json(pagedAnswer(page));
+      }),
+    );
+    await type(el, "fish");
+    await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+    await showMore(el, 3);
+    again = true;
+
+    el.readAgain();
+
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("[data-list-error] [data-first-read-retry]"),
+      ).not.toBeNull(),
+    );
+    expect(shown(el).map((button) => button.dataset.transaction)).toEqual(retained);
+    expect(topBar(el).subtitle).toBe(subtitle);
+  },
+);
+it("readAgain with no rows shown says the list is loading, not that it is empty", async () => {
+  let release!: (response: Response) => void;
+  let fail = true;
+  const { el } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return json(billOptions);
+      if (url.pathname === "/api/bills") return json(listPage([]));
+      if (fail) throw new TypeError("Failed to fetch");
+      return new Promise<Response>((done) => (release = done));
+    }),
+  );
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
+  fail = false;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-list-loading]")).not.toBeNull();
+  release(json(pagedAnswer(0)));
+  await ready(el);
 });
 it("returning from a sale missing from the refreshed results shows the list without an error", async () => {
   let returning = false;
