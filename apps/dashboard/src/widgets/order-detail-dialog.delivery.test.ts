@@ -598,14 +598,14 @@ describe("the full invoice's delivery status", () => {
     expect(line).toContain("A4 · Copia · Sin confirmar · Pedida por Ana");
   });
 
-  it("shows no delivery section, and only Reprint, for a simplified invoice", async () => {
+  it("shows Close and Reprint without a delivery section for a simplified invoice", async () => {
     setLocale("en-GB");
     const simplified = f1(null);
     simplified.row = { ...simplified.row, invoiceType: "F2" };
     const el = await open(stubApi(simplified));
     expect(find(el, "delivery-status")).toBeNull();
     expect(find(el, "delivery-history")).toBeNull();
-    expect(footerButtons(el)).toEqual(["Print…"]);
+    expect(footerButtons(el)).toEqual(["Close", "Print…"]);
   });
 });
 
@@ -625,7 +625,7 @@ describe("Print invoice and Download PDF", () => {
   it("offers Print invoice and Download PDF", async () => {
     setLocale("en-GB");
     const el = await open(stubApi(offered()), { mayReprint: () => true });
-    expect(footerButtons(el)).toEqual(["print-invoice", "download-pdf"]);
+    expect(footerButtons(el)).toEqual(["Close", "print-invoice", "download-pdf"]);
     expect(text(el, "print-invoice")).toBe("Print…");
     expect(text(el, "download-pdf")).toBe("Download PDF");
   });
@@ -669,7 +669,7 @@ describe("Print invoice and Download PDF", () => {
           .shadowRoot!.querySelector("dialog")!
           .getBoundingClientRect();
         const buttons = [...el.shadowRoot!.querySelectorAll("wt-button")];
-        expect(buttons).toHaveLength(2);
+        expect(buttons).toHaveLength(3);
         for (const button of buttons) {
           const { left, right } = button.getBoundingClientRect();
           expect.soft(left, button.textContent!.trim()).toBeGreaterThanOrEqual(box.left);
@@ -681,13 +681,13 @@ describe("Print invoice and Download PDF", () => {
     },
   );
 
-  it("draws no empty footer when no action is open to this person", async () => {
+  it("offers only Close when the person cannot print or export", async () => {
+    setLocale("en-GB");
     const el = await open(stubApi(f1(deliveries(attempt({ status: "sent" })))), {
       mayExport: false,
       mayReprint: () => false,
     });
-    const footer = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector(".footer")!;
-    expect(footer.classList.contains("has-content")).toBe(false);
+    expect(footerButtons(el)).toEqual(["Close"]);
   });
 
   it("hides Download PDF without permission to export reports", async () => {
@@ -728,6 +728,7 @@ describe("Print invoice and Download PDF", () => {
     detail.deliveries!.actions.email = { designation: "duplicate" };
     const el = await open(stubApi(detail), { mayReprint: () => false });
     expect(footerButtons(el)).toEqual([
+      "Close",
       "print-invoice",
       "email-again",
       "email-invoice",
@@ -909,7 +910,7 @@ describe("sending the invoice by email", () => {
   it("offers Send by email beside the other actions", async () => {
     setLocale("en-GB");
     const el = await open(stubApi(emailOffered()));
-    expect(footerButtons(el)).toEqual(["print-invoice", "email-invoice", "download-pdf"]);
+    expect(footerButtons(el)).toEqual(["Close", "print-invoice", "email-invoice", "download-pdf"]);
   });
 
   it.each([
@@ -958,6 +959,7 @@ describe("sending the invoice by email", () => {
     setLocale("en-GB");
     const el = await open(stubApi(emailOffered("original", failedEmail(), "email")));
     expect(footerButtons(el)).toEqual([
+      "Close",
       "print-invoice",
       "email-again",
       "email-invoice",
@@ -1053,7 +1055,7 @@ describe("sending the invoice by email", () => {
           .shadowRoot!.querySelector("dialog")!
           .getBoundingClientRect();
         const buttons = [...el.shadowRoot!.querySelectorAll("wt-form-actions wt-button")];
-        expect(buttons).toHaveLength(4);
+        expect(buttons).toHaveLength(5);
         for (const button of buttons) {
           const { left, right } = button.getBoundingClientRect();
           expect.soft(left, button.textContent!.trim()).toBeGreaterThanOrEqual(box.left);
