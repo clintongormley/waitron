@@ -2369,8 +2369,6 @@ describe("till-app", () => {
       getDeviceZones: zonesWithoutNamedStart(),
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
       getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
-      // Proves the handheld login LOADS the floor via `#loadFloorData`, not that it merely switches
-      // `screen` to an empty one.
       getTablesState: vi.fn().mockResolvedValue([freeTable]),
       listZones: vi.fn().mockResolvedValue([floorZone]),
       smallScreen: true,
@@ -15750,11 +15748,6 @@ describe("till-app", () => {
     });
 
     it("returns a handheld to the Floor tab via the REAL path — tapping the Floor tab — refreshing occupancy", async () => {
-      // What actually happens in the app: the waiter on the Order tab taps the Floor TAB, firing the
-      // shell's `tab-select` → `#onTabSelect("floor")`, which switches the active tab AND (the floor tab
-      // needs the floor read-model, already loaded once) re-reads live occupancy via `#refreshFloor`. This
-      // guards the "no stale floor" invariant for the handheld tab-switch return, proven here by a
-      // SECOND `getTablesState` fetch that flips t1 from free → occupied.
       const occupiedT1: TableState = {
         ...freeTable,
         state: "open-tab",
