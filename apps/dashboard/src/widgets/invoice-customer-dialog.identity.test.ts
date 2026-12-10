@@ -107,7 +107,14 @@ it.each(["identifierType", "identifierCountryCode", "taxId"])(
       vi.fn().mockResolvedValue({
         taxId: "P123",
         invoices: [
-          { invoice: "F1-1", issuedAt: "2026-10-28T10:00:00Z", name: "Guest", total: "1.00" },
+          {
+            invoice: "F1-1",
+            saleId: "sale-1",
+            issueDay: "2026-10-28",
+            issuedAt: "2026-10-28T10:00:00Z",
+            name: "Guest",
+            total: "1.00",
+          },
         ],
       }),
     );

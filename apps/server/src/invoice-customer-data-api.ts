@@ -7,8 +7,8 @@ import { readTaxpayer, type Database } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { authorizeManager } from "@waitron/identity";
 import { readPrivacyContact } from "@waitron/provisioning";
-import { civilDateOf } from "@waitron/reporting";
-import { AppError, resolveActiveLocale } from "@waitron/shared";
+import { civilDateOf, resolveVenueClock } from "@waitron/reporting";
+import { AppError, calendarDateKey, resolveActiveLocale } from "@waitron/shared";
 import { requireManagementSession } from "@waitron/server-kit";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
@@ -88,13 +88,20 @@ export function mountInvoiceCustomerDataApi(
         // Permission before the query: a refused caller gets one answer whatever they typed.
         await authorize(token);
         const identity = queriedIdentifier(c);
-        return { identity, sales: await findInvoiceCustomerSales(tx, identity.taxId, identity) };
+        const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
+        return {
+          identity,
+          timeZone,
+          sales: await findInvoiceCustomerSales(tx, identity.taxId, identity),
+        };
       });
       c.header("Cache-Control", "no-store");
       return c.json({
         ...found.identity,
-        invoices: found.sales.map(({ invoice, issuedAt, name, total }) => ({
+        invoices: found.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
           invoice,
+          saleId,
+          issueDay: calendarDateKey(issuedAt, found.timeZone),
           issuedAt,
           name,
           total,

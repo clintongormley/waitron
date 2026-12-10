@@ -7,7 +7,14 @@ export interface InvoiceCustomerSearchDto {
   taxId: string;
   identifierType?: RecipientIdentifierType;
   identifierCountryCode?: string;
-  invoices: { invoice: string; issuedAt: string; name: string; total: string }[];
+  invoices: {
+    invoice: string;
+    saleId: string;
+    issueDay: string;
+    issuedAt: string;
+    name: string;
+    total: string;
+  }[];
 }
 /** `null` = not yet reviewed, which is not the same as allergen-free; `{}` = reviewed, none
  * present. */

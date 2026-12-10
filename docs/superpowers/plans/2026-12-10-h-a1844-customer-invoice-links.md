@@ -9,7 +9,7 @@ approved real links and the destination behaviour on 4 December 2026 in
 
 **Current design.** Use the search dialog on main under DESIGN.md's “Screens with no approved
 drawing” rule, agreed 7 December. Apply the existing Invoices row link under A1844 §4.1 and the
-4 December List rows decision, subject to the watcher's confirmation for this dialog. The
+4 December List rows decision, confirmed for this dialog by the watcher on 10 December. The
 destination uses `option-report-A.png`, `option-filters-A.png` and `option-dates-A.png` from
 one-of-each Rounds 11 and 12, approved 2 December, and the invoice preview approved 8 December at
 14:02, as recorded in the [saved-address plan](2026-12-09-h-a1844-linked-invoice-preview.md).

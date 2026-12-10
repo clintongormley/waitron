@@ -51,11 +51,10 @@ interface Customer {
 type Email = { recipient: string; status: "sent" | "failed" | "queued" };
 
 /**
- * Starts an hour before the real time and moves one minute a reading, so every sale here has a
- * distinct `issued_at` in table order and every later real-clock write in the file is newer.
+ * Moves one minute a reading, so each sale has a distinct `issued_at` in table order.
  */
-function steppingClock(): TrustedClock {
-  let next = Date.now() - 60 * 60_000;
+function steppingClock(start = Date.now() - 60 * 60_000): TrustedClock {
+  let next = start;
   return {
     now: () => {
       const instant = new Date(next);
@@ -105,9 +104,12 @@ function threeLines(total: string, locale: string) {
  * simplified sale (s1), written through `recordSale` in that order, with the email deliveries the
  * table lists.
  */
-export async function provisionInvoiceCustomerVenue(db: Database): Promise<InvoiceCustomerVenue> {
+export async function provisionInvoiceCustomerVenue(
+  db: Database,
+  start?: number,
+): Promise<InvoiceCustomerVenue> {
   const venue = await provisionOrderVenue(db, { fullSeriesCode: "FF" });
-  const clock = steppingClock();
+  const clock = steppingClock(start);
   const fullSeriesId = await inTx(venue, async (tx) => {
     await tx.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
     const [series] = await tx

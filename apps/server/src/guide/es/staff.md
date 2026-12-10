@@ -177,7 +177,8 @@ pulsa **Buscar**.
 En esa búsqueda las mayúsculas, los espacios, los puntos, los guiones y un ES al principio no
 cambian nada. Para otro documento, elige su tipo y país emisor e introduce el número en el primer
 campo tal como se guardó, incluidos los espacios y las mayúsculas. La ventana muestra las facturas
-completas que coinciden con la búsqueda. Pulsa **Descargar sus datos** para obtener un ZIP con una
+completas que coinciden con la búsqueda. Si tienes acceso a **Facturas**, abre un resultado en una
+pestaña nueva para mantener la búsqueda abierta. Pulsa **Descargar sus datos** para obtener un ZIP con una
 copia en PDF de cada factura, un archivo
 `invoices.json` con el nombre, el identificador, su tipo y país emisor cuando existen y la dirección de cada una y todas las direcciones de correo
 a las que el servidor la envió o intentó enviarla, y un `README.txt` en el idioma del local. Los

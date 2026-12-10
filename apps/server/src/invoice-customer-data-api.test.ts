@@ -50,7 +50,7 @@ const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    fixture = await provisionInvoiceCustomerVenue(db);
+    fixture = await provisionInvoiceCustomerVenue(db, Date.parse("2026-01-15T22:56:00Z"));
   },
 });
 
@@ -139,9 +139,30 @@ describe("the invoice customer search", () => {
     expect(await response.json()).toEqual({
       taxId: "12345678Z",
       invoices: [
-        { invoice: "FF/1", issuedAt: issued[j1], name: "Jordi Puig", total: "48.35" },
-        { invoice: "FF/3", issuedAt: issued[j2], name: "Jordi Puig Electrician", total: "112.40" },
-        { invoice: "FF/6", issuedAt: issued[j3], name: "Jordi Puig Electrician", total: "23.95" },
+        {
+          invoice: "FF/1",
+          saleId: j1,
+          issueDay: "2026-01-15",
+          issuedAt: issued[j1],
+          name: "Jordi Puig",
+          total: "48.35",
+        },
+        {
+          invoice: "FF/3",
+          saleId: j2,
+          issueDay: "2026-01-16",
+          issuedAt: issued[j2],
+          name: "Jordi Puig Electrician",
+          total: "112.40",
+        },
+        {
+          invoice: "FF/6",
+          saleId: j3,
+          issueDay: "2026-01-16",
+          issuedAt: issued[j3],
+          name: "Jordi Puig Electrician",
+          total: "23.95",
+        },
       ],
     });
   });
@@ -159,6 +180,8 @@ describe("the invoice customer search", () => {
       invoices: [
         {
           invoice: "FF/2",
+          saleId: fixture.sales.p1,
+          issueDay: "2026-01-16",
           issuedAt: issued!.issued_at,
           name: "Puig Electrical Ltd",
           total: "310.07",

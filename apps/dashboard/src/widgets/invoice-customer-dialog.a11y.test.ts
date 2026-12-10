@@ -20,18 +20,24 @@ const THREE: InvoiceCustomerSearchDto = {
   invoices: [
     {
       invoice: "F1-2026-0003",
+      saleId: "sale-3",
+      issueDay: "2026-03-02",
       issuedAt: "2026-03-02T10:15:00.000Z",
       name: "Jordi Puig",
       total: "12.50",
     },
     {
       invoice: "F1-2026-0011",
+      saleId: "sale-11",
+      issueDay: "2026-05-19",
       issuedAt: "2026-05-19T18:40:00.000Z",
       name: "Puig Electrical Ltd",
       total: "240.00",
     },
     {
       invoice: "F1-2026-0020",
+      saleId: "sale-20",
+      issueDay: "2026-09-30",
       issuedAt: "2026-09-30T09:05:00.000Z",
       name: "Jordi Puig",
       total: "7.05",

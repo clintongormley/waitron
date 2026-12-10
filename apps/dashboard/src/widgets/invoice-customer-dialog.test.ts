@@ -27,18 +27,24 @@ const THREE: InvoiceCustomerSearchDto = {
   invoices: [
     {
       invoice: "F1-2026-0011",
+      saleId: "00000000-0000-4000-8000-000000000011",
+      issueDay: "2026-09-30",
       issuedAt: "2026-09-30T09:05:00.000Z",
       name: "Jordi Puig",
       total: "7.05",
     },
     {
       invoice: "F1-2026-0020",
+      saleId: "00000000-0000-4000-8000-000000000020",
+      issueDay: "2026-03-02",
       issuedAt: "2026-03-02T10:15:00.000Z",
       name: "Jordi Puig",
       total: "12.50",
     },
     {
       invoice: "F1-2026-0003",
+      saleId: "00000000-0000-4000-8000-000000000003",
+      issueDay: "2026-05-19",
       issuedAt: "2026-05-19T18:40:00.000Z",
       name: "Puig Electrical Ltd",
       total: "240.00",
@@ -163,6 +169,32 @@ async function rows(el: InvoiceCustomerDialog): Promise<string[][]> {
     [...row.querySelectorAll("td")].map((cell) => cell.textContent!.trim()),
   );
 }
+
+it.each([true, false])(
+  "links each result row only with invoice access (%s)",
+  async (canInspect) => {
+    const { el } = await mountDialog(async () => THREE);
+    Object.assign(el, { canInspectInvoices: canInspect });
+    await searched(el);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const rowLinks = [...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>("tbody a")];
+    expect(rowLinks.map((link) => link.getAttribute("href"))).toEqual(
+      canInspect
+        ? [
+            "/invoices/from/2026-09-30/to/2026-09-30/invoice/00000000-0000-4000-8000-000000000011",
+            "/invoices/from/2026-03-02/to/2026-03-02/invoice/00000000-0000-4000-8000-000000000020",
+            "/invoices/from/2026-05-19/to/2026-05-19/invoice/00000000-0000-4000-8000-000000000003",
+          ]
+        : [],
+    );
+    expect(rowLinks.map((link) => link.getAttribute("aria-label"))).toEqual(
+      canInspect
+        ? ["Open invoice F1-2026-0011", "Open invoice F1-2026-0020", "Open invoice F1-2026-0003"]
+        : [],
+    );
+  },
+);
 
 describe.each([
   ["en-GB", en],

@@ -12233,6 +12233,67 @@ it.each([false, true])(
   },
 );
 
+it("opens a customer search result over dated Invoices and returns to Orders with Back", async () => {
+  history.replaceState(null, "", "/orders");
+  const saleId = "00000000-0000-4000-8000-000000000012";
+  const api = stubApi({
+    getMe: vi
+      .fn()
+      .mockResolvedValue(venueViewer(["report.view", "personal_data.export", "invoice.inspect"])),
+    findInvoiceCustomer: vi.fn().mockResolvedValue({
+      taxId: "12345678Z",
+      invoices: [
+        {
+          saleId,
+          invoice: "A/12",
+          issueDay: "2026-09-30",
+          issuedAt: "2026-09-29T22:30:00Z",
+          name: "Customer",
+          total: "30.00",
+        },
+      ],
+    }),
+    getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
+      kind: "a4",
+      invoiceNumber: "A/12",
+      pages: [],
+      order: null,
+    }),
+  });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  const search = () =>
+    ordersScreen(el)?.shadowRoot?.querySelector("dashboard-invoice-customer-dialog");
+  await expect.poll(() => search()?.open).toBe(false);
+  ordersScreen(el)!
+    .shadowRoot!.querySelector<HTMLElement>("[data-test=find-invoice-customer]")!
+    .click();
+  await expect.poll(() => search()?.open).toBe(true);
+  const input = search()!.shadowRoot!.querySelector<WtInput>("wt-input[name=taxId]")!;
+  await userEvent.fill(input.shadowRoot!.querySelector("input")!, "12345678Z");
+  search()!.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
+  const rowLink = () =>
+    search()
+      ?.shadowRoot?.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLAnchorElement>("tbody a");
+  await expect
+    .poll(() => rowLink()?.getAttribute("href"))
+    .toBe(`/invoices/from/2026-09-30/to/2026-09-30/invoice/${saleId}`);
+  rowLink()!.click();
+  const preview = () =>
+    el
+      .shadowRoot!.querySelector("dashboard-tax-office-screen")
+      ?.shadowRoot?.querySelector("dashboard-invoice-preview-dialog");
+  await expect.poll(() => preview()?.shadowRoot?.querySelector("wt-modal")?.heading).toBe("A/12");
+  expect(preview()!.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+  expect(api.listTaxOfficeInvoices).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "2026-09-30", to: "2026-09-30" }),
+  );
+  expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/orders");
+  await expect.poll(() => search()?.open).toBe(false);
+});
+
 it.each([false, true])(
   "passes the personal-data export permission to the Orders screen (%s)",
   async (canExport) => {
