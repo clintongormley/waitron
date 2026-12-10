@@ -31,6 +31,7 @@ import type {
   CancelCreditRefusal,
 } from "../widgets/cancel-credit-dialog.js";
 import type { SeatedRead } from "../widgets/table-targets.js";
+import type { AgreedTip } from "./agreed-tip.js";
 import type { Confirmation, DialogRefusal, RefundAsk, Submission } from "./bill-payment.js";
 import type { BillComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
@@ -258,7 +259,11 @@ export interface BillRefunding extends PayingOrder {
   reasonsFailure?: FailedReadView;
 }
 
-export type ReopenedPaymentWay = "share" | "contribution";
+/** How a printed bill is paid once it is reopened, with the tip its guest agreed on the whole of it. */
+export interface ReopenedPaymentWay {
+  way: "share" | "contribution";
+  agreed: AgreedTip | null;
+}
 
 export interface CancelCrediting {
   id: number;

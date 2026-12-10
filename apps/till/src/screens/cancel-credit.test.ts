@@ -21,6 +21,7 @@ const printed = {
   invoiceNumber: "F-1",
   status: "invoiced",
 } as unknown as PartyBill;
+const share: ReopenedPaymentWay = { way: "share", agreed: { kind: "percent", percent: 10 } };
 const reopened = { workingOrderId: "w2", status: "open", reopenedFrom: "w1" } as PartyBill;
 
 const containers: HTMLElement[] = [];
@@ -240,7 +241,7 @@ describe("CancelCredit refusals", () => {
     });
     const { host, credit, continuePayment } = setUp({ splitAfterPrint } as Partial<TillApi>);
     host.loadPartyBills = vi.fn(() => bills.promise);
-    credit.openForPayment("w1", "share");
+    credit.openForPayment("w1", share);
     const container = document.createElement("div");
     document.body.append(container);
     containers.push(container);
@@ -268,7 +269,7 @@ describe("CancelCredit paying after a reopen", () => {
     const splitAfterPrint = vi.fn(async () => ({ billId: "w2", correctiveNumber: "R-1" }));
     const set = setUp({ splitAfterPrint } as Partial<TillApi>);
     during(set.host, set.credit, set.leave);
-    set.credit.openForPayment("w1", "share");
+    set.credit.openForPayment("w1", share);
     set.fire("cancel-credit-continue", { reason: "" });
     await vi.waitFor(() => expect(splitAfterPrint).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -278,7 +279,7 @@ describe("CancelCredit paying after a reopen", () => {
   it("pays the reopened bill once it is shown and read", async () => {
     const { host, continuePayment } = await reopenToPay(() => {});
     expect(host.closePayForBill).toHaveBeenCalledWith("w1");
-    expect(continuePayment).toHaveBeenCalledWith("w2", "share");
+    expect(continuePayment).toHaveBeenCalledWith("w2", share);
     expect(host.cancelCrediting).toBeNull();
   });
 

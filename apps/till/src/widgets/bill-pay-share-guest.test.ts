@@ -57,3 +57,52 @@ describe("the tip agreed on the whole bill", () => {
     expect(opens(guests)).toBeNull();
   });
 });
+
+describe("the tip agreed on a printed bill, reopened as another", () => {
+  const { agreed: carried } = agreed(10);
+
+  it.each(["before", "after"])(
+    "is kept when handed over %s the new bill's balance is read",
+    (when) => {
+      const guests = new ShareGuests();
+      const reopened = { ...bill, workingOrderId: "wo-5" };
+      if (when === "after") guests.showing(reopened);
+      guests.agreed = carried;
+      guests.showing(null);
+      guests.showing(reopened);
+      expect(opens(guests)).toEqual({ percent: 10 });
+
+      guests.showing({ ...bill, workingOrderId: "wo-9" });
+      expect(opens(guests)).toBeNull();
+    },
+  );
+});
+
+describe("a share handed back with a tip", () => {
+  const handedBack = (tip: string | null) => {
+    const guests = new ShareGuests();
+    guests.ask();
+    guests.handedBack(tip, "24.44");
+    return guests;
+  };
+
+  it("has another price only once the box names another amount", () => {
+    const guests = handedBack("2.44");
+    expect(guests.tipped).toBe(true);
+    for (const same of [undefined, "24.44", "24.440"]) expect(guests.repriced(same)).toBe(false);
+    expect(guests.repriced("20.00")).toBe(true);
+    expect(guests.repriced("24.45")).toBe(true);
+  });
+
+  it("has no price to hold to with no tip, or once the waiter or the next guest takes over", () => {
+    expect(handedBack(null).repriced("20.00")).toBe(false);
+    const waiter = handedBack("2.44");
+    waiter.waiterTip(false);
+    const next = handedBack("2.44");
+    next.ask();
+    for (const guests of [waiter, next]) {
+      expect(guests.repriced("20.00")).toBe(false);
+      expect(guests.tipped).toBe(false);
+    }
+  });
+});

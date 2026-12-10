@@ -3034,11 +3034,14 @@ export class TillApp extends LitElement {
   #requestLeave(
     proceed: () => void | Promise<void>,
     reason: "navigation" | "signout" = "navigation",
+    kept: readonly object[] = [],
   ): void {
-    const except =
-      reason === "signout"
-        ? [this.#basketOwner, this.#tableDraftFlow.candidateOwner]
-        : [this.#basketOwner, this.#partylessOwner, this.#tableDraftFlow.candidateOwner];
+    const except = [
+      this.#basketOwner,
+      this.#tableDraftFlow.candidateOwner,
+      ...(reason === "signout" ? [] : [this.#partylessOwner]),
+      ...kept,
+    ];
     if (!this.leave.coordinator.isDirty(undefined, except)) {
       void proceed();
       return;
@@ -6564,7 +6567,7 @@ export class TillApp extends LitElement {
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .printedTableBill=${printedTableBill}
-        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail)}
+        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
         .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
@@ -6796,8 +6799,8 @@ export class TillApp extends LitElement {
       };
   }
 
-  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay): void {
-    this.#requestLeave(() => {
+  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay, dialog: EventTarget): void {
+    const reopen = () => {
       const current = this.#billPayingNow(open.id);
       if (
         current === null ||
@@ -6810,7 +6813,9 @@ export class TillApp extends LitElement {
       )
         return;
       this.#cancelCredit.openForPayment(current.billId, way);
-    });
+    };
+    // The tip in Pay's draft goes on to the reopened bill with the agreement, so it is not asked about.
+    this.#requestLeave(reopen, "navigation", way.agreed === null ? [] : [dialog]);
   }
 
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
