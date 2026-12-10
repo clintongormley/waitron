@@ -607,13 +607,18 @@ const notConnected = () =>
   page.getByText("This browser could not connect to Waitron.", { exact: false });
 const loading = (el: OtherCardMachinesPanel) => el.shadowRoot!.querySelector("wt-placeholder");
 
-it("says the list could not be read in place of the loading shapes", async () => {
+it("retries the list from its failed-load panel in place of the loading shapes", async () => {
   const r = rig();
   r.api.getOtherCardMachines.mockRejectedValueOnce({ code: "connection.failed" });
   const { el } = await mount(r);
-  await expect.element(notConnected()).toBeVisible();
+  await expect.element(page.getByText("Can't reach the box.", { exact: true })).toBeVisible();
   expect(loading(el)).toBeNull();
   await expect.element(page.getByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+  await expect.element(save()).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(nameField(row("Bar terminal"))).toHaveValue("Bar terminal");
+  await expect.element(save()).toBeVisible();
+  expect(r.api.getOtherCardMachines).toHaveBeenCalledTimes(2);
 });
 
 it("keeps the newer list when a live update answers with an older revision", async () => {

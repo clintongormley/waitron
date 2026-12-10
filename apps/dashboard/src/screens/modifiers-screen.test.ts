@@ -1775,7 +1775,7 @@ it("shows a failed initial load and retries", async () => {
     expect(el.shadowRoot!.querySelector('[data-test="load-error"]')).not.toBeNull(),
   );
   expect(el.shadowRoot!.querySelector('[data-test="add-extra-list"]')).toBeNull();
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry"]')!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('[data-test="extra-lists"]')).not.toBeNull(),
   );
@@ -1808,7 +1808,8 @@ describe("after a retry, while the content languages are still being read", () =
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector('[data-test="load-error"]')).not.toBeNull(),
     );
-    const retry = button(el.shadowRoot!, "retry");
+    const retry =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
     await retry.updateComplete;
     const quietFill = fill(retry);
     retry.click();

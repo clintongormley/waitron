@@ -146,7 +146,7 @@ it("shows a read failure with Retry and no switch, and Retry recovers", async ()
   );
   expect(root.querySelector("wt-switch, wt-form-actions")).toBeNull();
   const retry = root.querySelector<HTMLElement>("[data-test=read-error] [data-first-read-retry]")!;
-  expect(retry.textContent!.trim()).toBe("Retry");
+  expect(retry.textContent!.trim()).toBe("Try again");
   retry.click();
   await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
   expect(getPaymentSettings).toHaveBeenCalledTimes(2);

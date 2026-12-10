@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { formatDateRange, formatTimeRange } from "@waitron/shared";
 import { formatBusinessDate } from "@waitron/dashboard-kit";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/dashboard-modules";
@@ -59,6 +63,7 @@ export function scheduleWindow(now: Date, days: number): { from: string; to: str
 @customElement("dashboard-my-schedule-screen")
 export class MyScheduleScreen extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     FirstListRead.styles,
@@ -128,10 +133,6 @@ export class MyScheduleScreen extends LitElement {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-danger);
       }
-
-      .retry {
-        margin-bottom: var(--wt-space-5);
-      }
     `,
   ];
 
@@ -151,7 +152,7 @@ export class MyScheduleScreen extends LitElement {
   @state() private swaps?: MySwap[];
   @state() private absences?: MyAbsence[];
   @state() private roster: RosterEntry[] = [];
-  @state() private failed: ReadonlySet<ScheduleRead> = new Set();
+  @state() private failed: ReadonlyMap<ScheduleRead, unknown> = new Map();
   @state() private noticeCode?: string;
   @state() private busy = false;
   @state() private rosterLoaded = false;
@@ -237,21 +238,21 @@ export class MyScheduleScreen extends LitElement {
     return new DashboardQueries(
       this,
       () => this.api,
-      () => {
-        this.failed = new Set(this.failed).add(read);
+      (error) => {
+        this.failed = new Map(this.failed).set(read, error);
       },
     );
   }
 
   #loaded(read: ScheduleRead): void {
     if (!this.failed.has(read)) return;
-    const failed = new Set(this.failed);
+    const failed = new Map(this.failed);
     failed.delete(read);
     this.failed = failed;
   }
 
   #retry(): void {
-    this.failed = new Set();
+    this.failed = new Map();
     void this.#load();
   }
 
@@ -467,16 +468,9 @@ export class MyScheduleScreen extends LitElement {
     return html`
       ${
         this.failed.size > 0
-          ? html`<p class="notice" role="alert" data-test="load-failed">
-                ${t("myschedule.load_failed")}
-              </p>
-              <wt-button
-                class="retry"
-                variant="secondary"
-                data-test="retry"
-                @click=${() => this.#retry()}
-                >${t("myschedule.retry")}</wt-button
-              >`
+          ? html`<div data-test="load-failed">
+              ${dashboardReadNotice(this.failed.values().next().value, () => this.#retry(), t("myschedule.load_failed"))}
+            </div>`
           : nothing
       }
       ${this.rosterLoaded ? html`${this.#shiftsSection()} ${this.#swapsSection()} ${this.#coverSection()} ${this.#absencesSection()}` : nothing}

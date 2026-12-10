@@ -65,7 +65,7 @@ describe.each(["light", "dark"] as const)("dashboard-alerts-bell a11y (%s theme)
     await el.updateComplete;
     await expectNoA11yViolations(host);
     el.error = null;
-    el.readError = "server.internal";
+    el.readError = { code: "server.internal" };
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });

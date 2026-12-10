@@ -36,6 +36,7 @@ import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import { subscribeLocalDay, formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import {
   registerCatalogue,
+  isUnreachableReadError,
   QueryController,
   tableNoMatches,
   type CardProviderPanel,
@@ -43,7 +44,6 @@ import {
   type DashboardPermissionContinuation,
   type DashboardRequest,
   t as tRaw,
-  wordsLocale,
 } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -81,6 +81,7 @@ import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
   readerListNote,
+  readerListReadError,
   readerListPresentation,
   readerListStyles,
 } from "../widgets/reader-list-columns.js";
@@ -93,9 +94,15 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
 import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
 import { pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
+
+type ListReadFailure = "unreachable" | "refused" | null;
 
 export const readerSettingFields = [
   { name: "reader-name", labelKey: "payments.reader_col_name" },
@@ -117,16 +124,6 @@ type BillTarget =
 type BillDraft = { outcome: string; note: string; pin: string };
 
 type HeldField = "outcome" | "note" | "pin";
-
-function readersLoadMessage(code: string): string {
-  // Every part takes the first sentence's language, so a locale this screen has no words for never
-  // mixes them.
-  const locale = wordsLocale("payments.readers_load_failed");
-  const cause = ["connection.failed", "connection.timed_out"].includes(code)
-    ? t("payments.readers_no_answer", locale)
-    : codeMessage(code, locale);
-  return `${t("payments.readers_load_failed", locale)} ${cause}`;
-}
 
 function billAmount(target: BillTarget): string {
   const [applied, tip] =
@@ -234,6 +231,7 @@ export class PaymentsScreen extends LitElement {
     readerListStyles,
     readerUsedByStyles,
     switchHintStyles,
+    dashboardReadNoticeStyles,
     pageToastStyles,
     css`
       :host {
@@ -400,7 +398,7 @@ export class PaymentsScreen extends LitElement {
   @state() private editAttempted = false;
   @state() private dialogError: string | null = null;
   @state() private busy = false;
-  @state() private readersLoadError: string | null = null;
+  @state() private readersLoadError: { error: unknown } | null = null;
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
@@ -450,7 +448,7 @@ export class PaymentsScreen extends LitElement {
       id === null ||
       this.readers === undefined ||
       this.busy ||
-      this.readersLoadError !== null
+      this.#readerQueries.failing("listReaders")
     )
       return;
     this.#linkedReader = null;
@@ -485,8 +483,10 @@ export class PaymentsScreen extends LitElement {
   #statusesDue = true;
   #statusIds: string | undefined;
   @state() private errorKey: string | null = null;
-  /** Whether `errorKey` is a list read's failure, the only message the read's recovery may clear. */
-  #readErrorShown = false;
+  #readErrorShown: ListReadFailure = null;
+  #retryingReaderConnection = false;
+  @state() private machinesUnreachable = false;
+  @state() private settingsUnreachable = false;
   @state() private retainingPartial = false;
   @state() private confirmingPartial: StuckBillPaymentRow | null = null;
   @state() private billPayments: StuckBillPaymentRow[] = [];
@@ -542,7 +542,13 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+      const fromRead = isUnreachableReadError(error) ? "unreachable" : "refused";
+      if (
+        this.errorKey === null ||
+        this.#readErrorShown === "unreachable" ||
+        (this.#readErrorShown === "refused" && fromRead === "refused")
+      )
+        this.#showError(codeOf(error), fromRead);
     },
     () => {
       if (this.#readErrorShown) this.#showError(null);
@@ -552,10 +558,10 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readersLoadError = codeOf(error);
+      this.readersLoadError = { error };
     },
     () => {
-      this.readersLoadError = null;
+      if (!this.#retryingReaderConnection) this.readersLoadError = null;
     },
   );
   readonly #billPaymentQuery = new DashboardQueries(
@@ -781,15 +787,29 @@ export class PaymentsScreen extends LitElement {
     return key ? tRaw(key) : providerId;
   }
 
-  readonly #retryReaders = () => void this.#retryReadersRead();
+  #retryReaders = () =>
+    this.#retryReaderReads(isUnreachableReadError(this.readersLoadError?.error));
 
   /** A read that finds no readers, while no provider is connected, puts the box in the table's
    * place, taking a focused Try again with it. */
-  async #retryReadersRead(): Promise<void> {
+  async #retryReaderReads(connection: boolean): Promise<void> {
     const table = this.renderRoot.querySelector("wt-data-table");
     const focused = table !== null && this.shadowRoot?.activeElement === table;
-    this.readersLoadError = null;
-    await this.#load();
+    this.#retryingReaderConnection =
+      connection && isUnreachableReadError(this.readersLoadError?.error);
+    if (!connection) this.readersLoadError = null;
+    try {
+      await Promise.all([
+        this.#load(),
+        connection &&
+          this.renderRoot.querySelector("dashboard-other-card-machines")?.retryConnectionRead(),
+        connection &&
+          this.renderRoot.querySelector("dashboard-payments-settings")?.retryConnectionRead(),
+      ]);
+    } finally {
+      this.#retryingReaderConnection = false;
+      if (!this.#readerQueries.failing("listReaders")) this.readersLoadError = null;
+    }
     await this.updateComplete;
     if (focused && !table.isConnected && document.activeElement === document.body)
       this.renderRoot
@@ -855,7 +875,7 @@ export class PaymentsScreen extends LitElement {
     ]);
   }
 
-  #showError(code: string | null, fromRead = false): void {
+  #showError(code: string | null, fromRead: ListReadFailure = null): void {
     this.errorKey = code;
     this.#readErrorShown = fromRead;
   }
@@ -2206,10 +2226,9 @@ export class PaymentsScreen extends LitElement {
   #needsCardProvider(): boolean {
     return (
       this.#noProviderConnected() &&
-      this.readers !== undefined &&
+      this.readers?.length === 0 &&
       this.readersLoadError === null &&
-      !this.#readersRetrying() &&
-      this.readers.length === 0
+      !this.#readersRetrying()
     );
   }
 
@@ -2579,10 +2598,14 @@ export class PaymentsScreen extends LitElement {
   }
 
   #renderReaders(): TemplateResult {
+    const readerConnection = isUnreachableReadError(this.readersLoadError?.error);
+    const secondaryConnection = this.machinesUnreachable || this.settingsUnreachable;
+    const error =
+      (readerConnection || secondaryConnection) && this.#readErrorShown === "unreachable"
+        ? null
+        : this.errorKey;
     const errorText =
-      this.errorKey === "payments.linked_reader_missing"
-        ? t("payments.linked_reader_missing")
-        : this.errorKey && codeMessage(this.errorKey);
+      error === "payments.linked_reader_missing" ? t(error) : error && codeMessage(error);
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2592,9 +2615,17 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${
+        !readerConnection && secondaryConnection
+          ? dashboardReadNotice({ code: "connection.failed" }, () => this.#retryReaderReads(true))
+          : nothing
+      }
+      ${
         this.onboardingIntent === "prepare"
           ? html`<dashboard-payments-settings
               .api=${this.api}
+              .onConnectionFailure=${(failed: boolean) => {
+                this.settingsUnreachable = failed;
+              }}
               @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
                 this.simulatedCardPayments = event.detail;
               }}
@@ -2605,6 +2636,9 @@ export class PaymentsScreen extends LitElement {
       ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable()}
       <dashboard-other-card-machines
         .api=${this.api}
+        .onConnectionFailure=${(failed: boolean) => {
+          this.machinesUnreachable = failed;
+        }}
         .sumUpConnected=${
           this.providers === undefined || this.#listQueries.failing("listPaymentProviders")
             ? undefined
@@ -2695,11 +2729,7 @@ export class PaymentsScreen extends LitElement {
           (this.readers === undefined || (this.readers.length === 0 && this.#readersRetrying()))
         }
         .loadingMessage=${t("payments.readers_loading")}
-        .readError=${
-          this.readersLoadError === null
-            ? undefined
-            : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
-        }
+        .readError=${readerListReadError(this.readersLoadError, this.#retryReaders)}
         >${
           this.readers?.length === 0 && this.#providersLoaded() && !this.#noProviderConnected()
             ? html`<p slot="empty-action" class="readers-empty-hint">

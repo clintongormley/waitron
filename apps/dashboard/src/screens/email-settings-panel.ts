@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -16,6 +20,7 @@ import { guideHref } from "../help-guide.js";
 @customElement("dashboard-email-settings-panel")
 export class EmailSettingsPanel extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     css`
       :host {
@@ -58,7 +63,7 @@ export class EmailSettingsPanel extends LitElement {
   @property({ type: Boolean }) canConfigureDailyReport = false;
   @property() intent?: "demo" | "prepare" | "live";
   @state() private view?: EmailSettingsView;
-  @state() private readError?: string;
+  @state() private readError: { error: unknown } | null = null;
   @state() private editor?: { settings: EmailSettingsView["settings"] };
   @state() private removeOpen = false;
   @state() private removing = false;
@@ -104,9 +109,9 @@ export class EmailSettingsPanel extends LitElement {
       if (!this.isConnected || generation !== this.#generation) return;
       this.view = view;
       this.modeKnown = true;
-      this.readError = undefined;
+      this.readError = null;
     } catch (error) {
-      if (this.isConnected && generation === this.#generation) this.readError = codeOf(error);
+      if (this.isConnected && generation === this.#generation) this.readError = { error };
     }
   }
   #saved(event: CustomEvent<{ close: boolean }>): void {
@@ -226,14 +231,7 @@ export class EmailSettingsPanel extends LitElement {
             </div>`
           : nothing
       }
-      ${
-        this.readError
-          ? html`<p class="error" role="alert">${codeMessage(this.readError)}</p>
-              <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-                >${t("email.settings.retry")}</wt-button
-              >`
-          : nothing
-      }
+      ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${
         this.editor
           ? keyed(

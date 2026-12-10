@@ -4,7 +4,7 @@ import {
   navigationGuardFor,
   type UrlStateController,
 } from "@waitron/ui";
-import type { MenuStructureNode } from "../api/menu-api.js";
+import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 import type { MenuStructureDraft } from "../widgets/menu-structure-draft.js";
 import {
   ProductVariantAddress,
@@ -44,6 +44,31 @@ export function ownedSections(
       ];
     })
     .filter(({ sectionId }) => !seen.has(sectionId) && !!seen.add(sectionId));
+}
+
+export function listIdOf(
+  structure: MenuStructure | null,
+  trail: MenuStructureNode[],
+): string | null {
+  const last = trail.at(-1);
+  return last?.ref.kind === "section" ? last.ref.sectionId : (structure?.rootSectionId ?? null);
+}
+
+/** Every place `listId` appears in the structure, as that place's nodes. */
+export function placesOf(structure: MenuStructure | null, listId: string): MenuStructureNode[][] {
+  if (!structure) return [];
+  if (listId === structure.rootSectionId) return [structure.nodes];
+  const find = (nodes: readonly MenuStructureNode[]): MenuStructureNode[] | undefined => {
+    for (const node of nodes) {
+      if (node.ref.kind !== "section" || node.includedMenuId) continue;
+      if (node.ref.sectionId === listId) return node.children ?? [];
+      const found = find(node.children ?? []);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const found = find(structure.nodes);
+  return found ? [found] : [];
 }
 
 function structurePath(

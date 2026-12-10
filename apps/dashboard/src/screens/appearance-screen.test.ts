@@ -136,12 +136,12 @@ it("shows a failed read's message, and Retry reads again", async () => {
   ]);
   const el = await mount(api);
   await expect
-    .poll(() => text(q(el, "[data-test=read-error]")))
+    .poll(() => text(q(el, "[data-first-read-failed] [role=alert]")))
     .toBe(codeMessage("permission.denied"));
   expect(card(el)).toBeNull();
-  (q(el, "[data-test=retry]") as HTMLElement).click();
+  (q(el, "[data-first-read-retry]") as HTMLElement).click();
   await expect.poll(() => brand(el)).toBe("#1e5b3a");
-  expect(q(el, "[data-test=read-error]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   expect(fetchImpl).toHaveBeenCalledTimes(2);
 });
 
@@ -317,7 +317,7 @@ it("a failed follow-up keeps the saved theme, ignores an older refusal and recov
     }),
   );
   await expect
-    .poll(() => text(q(el, "[data-test=read-error]")))
+    .poll(() => text(q(el, "[data-first-read-failed] [role=alert]")))
     .toBe(codeMessage("permission.denied"));
   expect(card(el)!.list).toEqual(listOf(BLUE));
   let consumed = false;
@@ -329,10 +329,12 @@ it("a failed follow-up keeps the saved theme, ignores an older refusal and recov
   answerOld(old);
   await expect.poll(() => consumed).toBe(true);
   await flush(el);
-  expect(text(q(el, "[data-test=read-error]"))).toBe(codeMessage("permission.denied"));
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(
+    codeMessage("permission.denied"),
+  );
   api.liveData.invalidate([{ type: "custom_themes" }]);
   await expect.poll(() => card(el)!.list!.themes).toEqual([BLUE, XMAS]);
-  expect(q(el, "[data-test=read-error]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   expect(new Headers(fetchImpl.mock.calls[2]![1].headers).get("x-waitron-live")).toBe("1");
   expect(active).toHaveBeenCalledOnce();
 });
@@ -401,7 +403,7 @@ it("disconnecting stops failed follow-up retries and discards a pending answer",
   answer(new Response(JSON.stringify({ error: { code: "permission.denied" } }), { status: 403 }));
   await vi.advanceTimersByTimeAsync(60_000);
   expect(fetchImpl).toHaveBeenCalledTimes(2);
-  expect(q(el, "[data-test=read-error]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
 });
 
 it("a later live list stays when an older follow-up answers last", async () => {
@@ -454,7 +456,7 @@ it("an ignored recovery read cannot clear a newer follow-up failure", async () =
   await expect.poll(() => card(el)?.list).toEqual(listOf(GREEN));
   api.liveData.invalidate([{ type: "custom_themes" }]);
   await expect
-    .poll(() => text(q(el, "[data-test=read-error]")))
+    .poll(() => text(q(el, "[data-first-read-failed] [role=alert]")))
     .toBe(codeMessage("permission.denied"));
   api.liveData.invalidate([{ type: "custom_themes" }]);
   await expect.poll(() => fetchImpl.mock.calls.length).toBe(3);
@@ -466,7 +468,7 @@ it("an ignored recovery read cannot clear a newer follow-up failure", async () =
     }),
   );
   await expect
-    .poll(() => text(q(el, "[data-test=read-error]")))
+    .poll(() => text(q(el, "[data-first-read-failed] [role=alert]")))
     .toBe(codeMessage("theme.not_found"));
   let consumed = false;
   const old = new Response();
@@ -477,7 +479,7 @@ it("an ignored recovery read cannot clear a newer follow-up failure", async () =
   answerRecovery(old);
   await expect.poll(() => consumed).toBe(true);
   await flush(el);
-  expect(text(q(el, "[data-test=read-error]"))).toBe(codeMessage("theme.not_found"));
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(codeMessage("theme.not_found"));
   expect(card(el)!.list).toEqual(listOf(BLUE));
 });
 
@@ -637,9 +639,9 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     history.replaceState(null, "", "/appearance/theme/t-xmas");
     const { api } = stubApi([json({ error: { code: "permission.denied" } }, 403), json(BOTH)]);
     const el = await mount(api);
-    await expect.poll(() => q(el, "[data-test=read-error]")).not.toBeNull();
+    await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).not.toBeNull();
     expect(location.pathname).toBe("/appearance/theme/t-xmas");
-    await userEvent.click(q(el, "[data-test=retry]") as WtButton);
+    await userEvent.click(q(el, "[data-first-read-retry]") as WtButton);
     await expect.poll(() => heading(el)).toBe("Edit theme: Christmas");
   });
 

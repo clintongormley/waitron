@@ -46,7 +46,7 @@ export class PaymentsSettingsPanel extends PaymentSwitchPanel {
     if (this.hidden) return nothing;
     return html`<section aria-labelledby="payment-settings-heading">
       <h2 id="payment-settings-heading">${t("payments.settings_heading")}</h2>
-      ${this.renderReadError(t("payments.settings_retry"))}
+      ${this.renderReadError()}
       ${
         this.draft === undefined || !this.latest?.testProvidersAvailable
           ? nothing

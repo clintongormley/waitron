@@ -600,7 +600,7 @@ it("recovers the ordinary Structure tab after the menus list is retried", async 
   const client = api();
   client.listMenus.mockRejectedValueOnce(new Error("Connection lost"));
   const screen = await mount("/menus/menu/lunch/view/structure", client);
-  const retry = () => screen.shadowRoot!.querySelector<HTMLElement>('[data-test="retry"]');
+  const retry = () => screen.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await vi.waitFor(() => expect(retry()).toBeTruthy());
   retry()!.click();
   await vi.waitFor(() => {
@@ -984,14 +984,11 @@ it("opens a created set menu and reports a failed re-read of the menus", async (
   await vi.waitFor(() => expect(client.createMenu).toHaveBeenCalledOnce());
   await vi.waitFor(() => expect(new URL(location.href).pathname).toBe(dailyPath));
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector('[data-test="retry"]')).toBeTruthy(),
+    expect(screen.shadowRoot!.querySelector("[data-first-read-retry]")).toBeTruthy(),
   );
-  const problem = screen.shadowRoot!.querySelector('[data-test="load-error"]')!;
-  const token = document.createElement("span");
-  token.style.color = "var(--wt-color-danger)";
-  screen.shadowRoot!.append(token);
-  expect(getComputedStyle(problem).color).toBe(getComputedStyle(token).color);
-  token.remove();
+  const problem = screen.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(problem.getAttribute("data-stage")).toBe("failed");
+  expect(problem.querySelector("[data-danger-icon]")).not.toBeNull();
 });
 
 it("shows the saved name in the heading after the set menu's terms are saved", async () => {

@@ -305,7 +305,7 @@ export class ServersScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.loadErrorKey = codeOf(error);
+      this.loadError = { error };
     },
   );
 
@@ -340,7 +340,7 @@ export class ServersScreen extends LitElement {
   #readsBegun = 0;
   #newestApplied = 0;
   @state() private loading = true;
-  @state() private loadErrorKey: string | null = null;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private target: { action: Action; row: ServerRow } | null = null;
   @state() private actionErrorKey: string | null = null;
   @state() private busy = false;
@@ -418,7 +418,7 @@ export class ServersScreen extends LitElement {
     this.resetThisBox = listing.resetThisBox;
     this.spare = listing.spare ?? null;
     this.joinRequests = listing.joinRequests ?? [];
-    this.loadErrorKey = null;
+    this.loadError = null;
     this.#syncJoinPoll(this.joinRequests.length > 0);
     const gone = this.#goneJoin();
     if (gone !== null) {
@@ -485,7 +485,7 @@ export class ServersScreen extends LitElement {
         read,
       );
     } catch (error) {
-      if (read > this.#newestApplied) this.loadErrorKey = codeOf(error);
+      if (read > this.#newestApplied) this.loadError = { error };
     }
   }
 
@@ -1175,6 +1175,7 @@ export class ServersScreen extends LitElement {
         label: t("servers.actions"),
         pinned: "end",
         cell: (row) => {
+          if (this.loadError !== null) return nothing;
           const actions = (["abandon", "remove", "reset", "clear"] as const).filter((action) =>
             action === "abandon"
               ? row.returnOutstanding
@@ -1435,13 +1436,13 @@ export class ServersScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const readError = this.loadErrorKey;
+    const readError = this.loadError;
     return html`
       <h1 class="title" tabindex="-1">${t("servers.title")}</h1>
       <p class="intro">${t("servers.intro")}</p>
       ${
         // An empty list comes back whenever no chart is held, primary or not, so it says nothing.
-        this.loading || this.loadErrorKey !== null || this.servers.length === 0 || this.#onPrimary()
+        this.loading || readError !== null || this.servers.length === 0 || this.#onPrimary()
           ? nothing
           : html`<p class="note" data-test="not-primary">${t("servers.not_primary")}</p>`
       }
@@ -1449,16 +1450,16 @@ export class ServersScreen extends LitElement {
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("servers.title")}
-        .rows=${readError === null ? this.servers : []}
+        .rows=${this.servers}
         .columns=${this.#columns()}
         .rowKey=${(row: ServerRow) => row.nodeId}
-        .loading=${this.loading}
+        .loading=${this.loading && this.servers.length === 0}
         .loadingMessage=${t("servers.loading")}
         .emptyMessage=${t("servers.empty")}
         .readError=${
           readError === null
             ? undefined
-            : { message: serverListError(readError), retry: this.#retryList }
+            : { ...serverListError(readError.error), retry: this.#retryList }
         }
       ></wt-data-table>
       ${this.#renderDeletion("remove")} ${this.#renderDeletion("clear")}

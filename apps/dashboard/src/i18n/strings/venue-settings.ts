@@ -166,7 +166,6 @@ export const catalanVenueSettings = {
     "La descripció no és vàlida. Admet fins a 500 caràcters i no admet caràcters de control.",
   "venue_settings.fix_on_details":
     "Falta la descripció de l’operació de la factura o no és vàlida.",
-  "venue_settings.retry": "Torna-ho a provar",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianVenueSettings = {

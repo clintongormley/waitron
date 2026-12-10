@@ -762,6 +762,12 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       '[data-test="selection-done"]': '[part="cancel"]',
       '[data-test="selected-count"]': '[part="count"]',
     }[selector] ?? selector;
+  const editorRetry = {
+    '[data-test="retry"]': '[data-test="load-error"] [data-first-read-retry]',
+    '[data-test="structure-retry"]': '[data-test="structure-error"] [data-first-read-retry]',
+    '[data-test="home-retry"]': '[data-test="home-load-error"] [data-first-read-retry]',
+    '[data-test="home-preview-retry"]': '[data-test="home-preview-error"] [data-first-read-retry]',
+  }[selector];
   const list = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
     'wt-data-table[data-test="menus"]',
   );
@@ -777,6 +783,7 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       }[selector];
   return (
     root.querySelector<T>(selector) ??
+    (editorRetry ? root.querySelector<T>(editorRetry) : null) ??
     bar?.shadowRoot?.querySelector<T>(control) ??
     (listReadControl ? list?.shadowRoot?.querySelector<T>(listReadControl) : null) ??
     null
@@ -1939,14 +1946,14 @@ describe("the menus list's Status column and its changes link", () => {
       const client = mixed({
         getMenuStatuses: vi
           .fn()
-          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockRejectedValueOnce({ code: "authorization.not_permitted" })
           .mockResolvedValue(statuses()),
       });
       const el = await mount(client);
       const message = () => q(el, '[data-test="statuses-error"]');
       await vi.waitFor(() =>
         expect(text(message())).toBe(
-          `Could not check which menus are published. ${codeMessage("server.internal")}`,
+          `Could not check which menus are published. ${codeMessage("authorization.not_permitted")}`,
         ),
       );
       expect(message()!.getAttribute("role")).toBe("alert");
@@ -3054,14 +3061,35 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
   }
 });
 
-it("says the menus could not be loaded, and tries again", async () => {
+it("shows the connection failure when menus cannot be read, and tries again", async () => {
   const client = api({
-    listMenus: vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(menus),
+    listMenus: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(menus),
   });
   const el = await mount(client);
-  expect(q(el, '[data-test="load-error"]')).not.toBeNull();
+  expect(text(q(el, '[data-test="load-error"]'))).toBe("Can't reach the box.");
   await click(el, "retry");
-  await vi.waitFor(() => expect(table(el)).not.toBeNull());
+  await expect.poll(() => table(el).rows).toHaveLength(menus.length);
+});
+
+it("keeps the previous Menus rows when the live list refresh fails", async () => {
+  const liveData = new LiveData();
+  const client = api({ liveData, listMenus: vi.fn().mockResolvedValue(menus) });
+  const el = await mount(client);
+  const rows = () => table(el).shadowRoot.querySelectorAll("tr[data-row-key]");
+  await expect.poll(() => rows().length).toBe(menus.length);
+  client.listMenus.mockRejectedValueOnce({ code: "connection.timed_out" });
+  liveData.refresh();
+  await expect
+    .poll(() => table(el).shadowRoot.querySelector('[data-stage="unreachable"]'))
+    .not.toBeNull();
+  expect(rows()).toHaveLength(menus.length);
+  client.listMenus.mockResolvedValueOnce(menus.slice(0, 1));
+  await click(el, "retry");
+  await expect.poll(() => rows().length).toBe(1);
+  expect(table(el).shadowRoot.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
 // ---------------------------------------------------------------------------
@@ -8817,16 +8845,17 @@ describe("the Home page tab", () => {
     expect(q(el, '[data-test="home-preview-error"]')).toBeNull();
   });
 
-  it("says the home page could not be loaded, and tries again", async () => {
+  it("shows the connection panel when Menu Home times out, and tries again", async () => {
     const client = api({
       getMenuHome: vi
         .fn()
-        .mockRejectedValueOnce(new Error("offline"))
+        .mockRejectedValueOnce({ code: "connection.timed_out" })
         .mockResolvedValue(menuHome()),
     });
     const el = await mount(client, HOME_PATH);
-    await vi.waitFor(() => expect(q(el, '[data-test="home-load-error"]')).not.toBeNull());
-    expect(text(q(el, '[data-test="home-load-error"]'))).toBe(t("home.error"));
+    await expect
+      .poll(() => q(el, '[data-test="home-load-error"] [data-stage="unreachable"]'))
+      .not.toBeNull();
     expect(control(el)).toBeNull();
     await click(el, "home-retry");
     await vi.waitFor(() => expect(control(el)).not.toBeNull());
@@ -10955,6 +10984,8 @@ it.each(["available", "offline"])(
     if (refresh === "offline") {
       await vi.waitFor(() => expect(q(el, '[data-test="load-error"]')).not.toBeNull());
       expect(el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")).toBeNull();
+      expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull();
+      expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-dinner"]')).not.toBeNull();
       await click(el, "retry");
     }
     await vi.waitFor(() =>
@@ -11000,7 +11031,9 @@ it("reports a failed Menus product read in the list", async () => {
       t("menus.load_error"),
     ),
   );
-  expect(firstTable!.shadowRoot!.querySelector("tbody tr")).toBeNull();
+  expect(firstTable!.shadowRoot!.querySelectorAll("tbody tr[data-row-key]")).toHaveLength(
+    menus.length,
+  );
 });
 
 it("retries the publication check for a filtered Menus list", async () => {
@@ -11078,3 +11111,78 @@ it("starts on All and offers only the current menu status filters", async () => 
   );
   expect(filter!.value).toBe("");
 });
+
+it("retries the menu list and the open Structure read from one connection panel", async () => {
+  setLocale("en-GB");
+  const liveData = new LiveData();
+  const client = api({ liveData });
+  const el = await mount(client, LUNCH_PATH);
+  await expect.poll(() => structure(el)).not.toBeNull();
+  const timeout = { code: "connection.timed_out" };
+  client.listMenus.mockRejectedValue(timeout);
+  client.getMenuRead.mockRejectedValue(timeout);
+  liveData.refresh();
+  const connection = page.getByText("Can't reach the box.", { exact: true });
+  await expect.poll(() => connection.elements()).toHaveLength(1);
+  expect(structure(el)).not.toBeNull();
+  client.listMenus.mockResolvedValue(
+    menus.map((menu) => (menu.id === "menu-lunch" ? { ...menu, name: "New lunch" } : menu)),
+  );
+  const settled = deferred<void>();
+  onTestFinished(() => settled.resolve());
+  client.getMenuRead.mockImplementation(async (id: string, parts: readonly MenuReadPart[]) => {
+    await settled.promise;
+    return menuReadFixture(client, id, parts, client.priceRows);
+  });
+  const retry = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="load-error"] [data-first-read-retry]',
+  )!;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect.element(page.getByRole("heading", { name: "New lunch" })).toBeVisible();
+  expect(el.shadowRoot!.activeElement).toBe(retry);
+  expect(retry.loading).toBe(true);
+  expect(connection.elements()).toHaveLength(1);
+  settled.resolve();
+  await expect.poll(() => connection.elements()).toHaveLength(0);
+  expect(structure(el)).not.toBeNull();
+});
+
+it.each(["home", "preview"])(
+  "keeps just the connection retry in the open Menus %s tab",
+  async (view) => {
+    setLocale("en-GB");
+    const liveData = new LiveData();
+    const client = api({ liveData });
+    const publications = await client.getMenuPublications("menu-lunch");
+    const el = await mount(client, `/menus/menu/menu-lunch/view/${view}`);
+    await expect
+      .element(page.getByRole("heading", { name: "Lunch Menu", exact: true }))
+      .toBeVisible();
+    await vi.waitFor(() => expect(client.getMenuPreview).toHaveBeenCalled());
+    const timeout = { code: "connection.timed_out" };
+    client.listMenus.mockRejectedValue(timeout);
+    client.getMenuRead.mockRejectedValue(timeout);
+    if (view === "preview") client.getMenuPublications.mockRejectedValue(timeout);
+    liveData.refresh();
+    await expect
+      .element(page.getByText("Can't reach the box.", { exact: true }).first())
+      .toBeVisible();
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect.poll(() => retry.elements()).toHaveLength(1);
+    client.listMenus.mockResolvedValue(menus);
+    if (view === "preview") client.getMenuPublications.mockResolvedValue(publications);
+    const failedRead = client.getMenuRead.mock.calls.length;
+    await retry.click();
+    if (view === "home") {
+      await vi.waitFor(() =>
+        expect(client.getMenuRead.mock.calls.length).toBeGreaterThan(failedRead),
+      );
+      await el.updateComplete;
+      await expect.poll(() => retry.elements()).toHaveLength(1);
+      await expect.element(retry).toBeVisible();
+    } else {
+      await vi.waitFor(() => expect(client.getMenuPublications).toHaveBeenCalledTimes(4));
+      await expect.poll(() => retry.elements()).toHaveLength(1);
+    }
+  },
+);

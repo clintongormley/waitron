@@ -1,3 +1,8 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing } from "lit";
@@ -55,6 +60,7 @@ const languageHref = (code: string, allNames: boolean) =>
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     FirstListRead.styles,
     ListRefusalActions.styles,
     baseStyles,
@@ -150,7 +156,7 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private allNames = false;
   @state() private review: "suggestions" | "fixes" | null = null;
   @state() private suggestions: ContentSuggestionRead | null = null;
-  @state() private suggestionReadError = "";
+  @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
   @state() private startingRun = false;
   @state() private nothingMissing = false;
@@ -162,7 +168,7 @@ export class ContentLanguagesScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.suggestionReadError = codeMessage(codeOf(error));
+      this.suggestionReadError = { error };
     },
   );
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
@@ -173,7 +179,7 @@ export class ContentLanguagesScreen extends LitElement {
   };
   @state() private config: ContentLanguages | null = null;
   @state() private rules: TranslationLanguageRules | null = null;
-  @state() private loadFailed = false;
+  @state() private loadFailed: { error: unknown } | null = null;
   readonly #firstRead = new FirstListRead(
     this,
     () => !(this.config && this.rules) && !this.loadFailed,
@@ -190,15 +196,15 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private translationLanguage = "";
   @state() private opener: HTMLElement | null = null;
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
-  @state() private gapsFailed = false;
+  @state() private gapsFailed: { error: unknown } | null = null;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.loadFailed = true;
+    (error) => {
+      this.loadFailed = { error };
     },
     () => {
-      this.loadFailed = false;
+      this.loadFailed = null;
       if (this.#loadStopped) void this.#load();
     },
   );
@@ -206,8 +212,8 @@ export class ContentLanguagesScreen extends LitElement {
   readonly #gapQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.gapsFailed = true;
+    (error) => {
+      this.gapsFailed = { error };
     },
   );
   override connectedCallback(): void {
@@ -236,7 +242,7 @@ export class ContentLanguagesScreen extends LitElement {
           return { sequence, value: await read() };
         },
         ({ sequence, value }) => {
-          this.suggestionReadError = "";
+          this.suggestionReadError = null;
           if (sequence <= this.#runReplacedAt && this.suggestions)
             value = { ...value, run: this.suggestions.run };
           else if (this.nothingMissing && !sameFinishedRun(value.run ?? null, this.#nothingSaw))
@@ -275,20 +281,20 @@ export class ContentLanguagesScreen extends LitElement {
     }
   }
 
-  async #loadGaps(): Promise<void> {
-    this.gapsFailed = false;
+  async #loadGaps(keepFailure = false): Promise<void> {
+    if (!keepFailure) this.gapsFailed = null;
     try {
       await this.#gapQueries.watch("getContentTranslationGaps", [], (value) => {
         this.gaps = value;
-        this.gapsFailed = false;
+        this.gapsFailed = null;
       });
-    } catch {
-      this.gapsFailed = true;
+    } catch (error) {
+      this.gapsFailed = { error };
     }
   }
 
-  async #load(): Promise<void> {
-    this.loadFailed = false;
+  async #load(keepFailure = false): Promise<void> {
+    if (!keepFailure) this.loadFailed = null;
     this.#loadStopped = false;
     try {
       await this.#queries.watch("getContentLanguageRules", [], (rules) => {
@@ -296,13 +302,13 @@ export class ContentLanguagesScreen extends LitElement {
       });
       await this.#queries.watch("getContentLanguages", [], (value) => {
         this.config = value;
-        this.loadFailed = false;
+        this.loadFailed = null;
         setContentLanguages(value);
         this.#restoreAddress();
       });
-    } catch {
+    } catch (error) {
       this.#loadStopped = true;
-      this.loadFailed = true;
+      this.loadFailed = { error };
     }
   }
 
@@ -426,16 +432,10 @@ export class ContentLanguagesScreen extends LitElement {
         )}</wt-data-table
       >
       ${
-        this.gapsFailed
-          ? html`
-              <p role="alert" data-test="gaps-error">${t("content_gaps.load_error")}</p>
-              <wt-button
-                data-test="gaps-retry"
-                variant="secondary"
-                @click=${() => void this.#loadGaps()}
-                >${t("content_languages.retry")}</wt-button
-              >
-            `
+        this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
+          ? html`<div data-test="gaps-error">
+              ${dashboardReadNotice(this.gapsFailed.error, () => void this.#loadGaps(), t("content_gaps.load_error"))}
+            </div>`
           : nothing
       }
       <p class="settings">
@@ -572,13 +572,20 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   override render() {
+    const configUnreachable = isUnreachableReadError(this.loadFailed?.error);
+    const gapsUnreachable = isUnreachableReadError(this.gapsFailed?.error);
+    const suggestionsUnreachable = isUnreachableReadError(this.suggestionReadError?.error);
+    const suggestionWarning =
+      this.suggestionReadError && !suggestionsUnreachable
+        ? codeMessage(codeOf(this.suggestionReadError.error))
+        : "";
     return html`<dashboard-content-suggestions-bar
         page
         .service=${this.suggestions?.service ?? null}
         .run=${this.suggestions?.run ?? null}
         .busy=${this.startingRun}
         .nothing=${this.nothingMissing}
-        .error=${this.suggestionActionError || this.suggestionReadError}
+        .error=${this.suggestionActionError || suggestionWarning}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
         .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
         .reviewDisabled=${!this.config || !this.rules}
@@ -597,11 +604,23 @@ export class ContentLanguagesScreen extends LitElement {
         </p>
       </dashboard-content-suggestions-bar>
       ${
-        this.loadFailed
-          ? html`<p role="alert">${t("content_languages.load_error")}</p>
-              <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-                >${t("content_languages.retry")}</wt-button
-              >`
+        configUnreachable || gapsUnreachable || suggestionsUnreachable
+          ? dashboardReadNotice({ code: "connection.failed" }, () =>
+              Promise.all([
+                configUnreachable && this.#load(true),
+                gapsUnreachable && this.#loadGaps(true),
+                suggestionsUnreachable && this.#watchSuggestions(),
+              ]),
+            )
+          : nothing
+      }
+      ${
+        this.loadFailed && !configUnreachable
+          ? dashboardReadNotice(
+              this.loadFailed.error,
+              () => void this.#load(),
+              t("content_languages.load_error"),
+            )
           : nothing
       }
       ${

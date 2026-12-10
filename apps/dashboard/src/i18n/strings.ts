@@ -1062,7 +1062,6 @@ export const en = {
     "The description was rejected. Use at most 500 characters and remove hidden control characters.",
   "venue_settings.fix_on_details":
     "The invoice operation description is missing or invalid. Correct it on the Details tab, then save again.",
-  "venue_settings.retry": "Retry",
 
   "content_languages.title": "Translations",
   "content_languages.loading": "Loading languages…",
@@ -3398,8 +3397,7 @@ export const en = {
   "planned.unplanned": "Unplanned",
   "planned.empty": "No planned or worked time for this week.",
   "myschedule.title": "My schedule",
-  "myschedule.load_failed": "Could not load your schedule",
-  "myschedule.retry": "Try again",
+  "myschedule.load_failed": "Could not load your schedule.",
   "myschedule.shifts_failed": "Could not load your shifts",
   "myschedule.swaps_failed": "Could not load your shift swaps",
   "myschedule.absences_failed": "Could not load your time off",
@@ -3776,7 +3774,6 @@ export const en = {
   "payments.checks_title": "Check card payments",
   "payments.settings_heading": "Settings",
   "payments.settings_refreshed": "Payment settings changed while you were editing.",
-  "payments.settings_retry": "Try again",
   "payments.test_providers_label": "Use card providers' test accounts",
   "payments.test_providers_hint":
     "On this Prepare box, take card payments through your provider's test account instead of the card simulator.",
@@ -4057,6 +4054,7 @@ export const en = {
   "other_card_machines.heading": "Other card machines",
   "other_card_machines.intro":
     "Card machines that don't connect to Waitron. Staff record their payments by hand at the till.",
+  "other_card_machines.load_failed": "Other card machines could not be loaded.",
   "other_card_machines.empty": "No other card machines yet.",
   "other_card_machines.new_machine": "New machine",
   "other_card_machines.name": "Name",
@@ -6422,7 +6420,6 @@ export const es: Record<StringKey, string> = {
     "La descripción no es válida. Usa como máximo 500 caracteres y elimina los caracteres de control ocultos.",
   "venue_settings.fix_on_details":
     "La descripción de la operación falta o no es válida. Corrígela en la pestaña Datos y vuelve a guardar.",
-  "venue_settings.retry": "Reintentar",
 
   "content_languages.title": "Traducciones",
   "content_languages.loading": "Cargando los idiomas…",
@@ -8822,8 +8819,7 @@ export const es: Record<StringKey, string> = {
   "planned.unplanned": "No previsto",
   "planned.empty": "No hay tiempo previsto ni trabajado esta semana.",
   "myschedule.title": "Mi horario",
-  "myschedule.load_failed": "No se pudo cargar tu horario",
-  "myschedule.retry": "Reintentar",
+  "myschedule.load_failed": "No se pudo cargar tu horario.",
   "myschedule.shifts_failed": "No se pudieron cargar tus turnos",
   "myschedule.swaps_failed": "No se pudieron cargar tus cambios de turno",
   "myschedule.absences_failed": "No se pudieron cargar tus ausencias",
@@ -9204,7 +9200,6 @@ export const es: Record<StringKey, string> = {
   "payments.checks_title": "Comprobar pagos con tarjeta",
   "payments.settings_heading": "Ajustes",
   "payments.settings_refreshed": "Los ajustes de pago cambiaron mientras los editabas.",
-  "payments.settings_retry": "Reintentar",
   "payments.test_providers_label": "Usar las cuentas de prueba de los proveedores de tarjetas",
   "payments.test_providers_hint":
     "En este servidor configurado para Preparar, cobra con la cuenta de prueba de tu proveedor en lugar del simulador de tarjetas.",
@@ -9489,6 +9484,7 @@ export const es: Record<StringKey, string> = {
   "other_card_machines.heading": "Otros datáfonos",
   "other_card_machines.intro":
     "Datáfonos que no se conectan a Waitron. El personal registra sus cobros a mano en la caja.",
+  "other_card_machines.load_failed": "No se han podido cargar los otros datáfonos.",
   "other_card_machines.empty": "Todavía no hay otros datáfonos.",
   "other_card_machines.new_machine": "Datáfono nuevo",
   "other_card_machines.name": "Nombre",

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { codeMessage, codeOf, hasCodeMessage, registerCodeMessages } from "./codes.js";
+import {
+  codeMessage,
+  codeOf,
+  hasCodeMessage,
+  readFailureText,
+  registerCodeMessages,
+} from "./codes.js";
 import { setLocale } from "./i18n.js";
 
 beforeEach(() => {
@@ -50,6 +56,19 @@ it("says whether a code has words of its own, never counting prototype names", (
   for (const code of ["totally.made.up", "toString", "constructor"]) {
     expect(hasCodeMessage(code), code).toBe(false);
   }
+});
+
+it("shows the supplied subject and includes only a known reason for a failed read", () => {
+  const subject = "Users could not be loaded.";
+  expect(readFailureText("server.internal", subject, "Generic fallback")).toBe(subject);
+  expect(readFailureText("unknown", subject, "Generic fallback")).toBe(subject);
+  expect(readFailureText("password.invalid", subject, "Access was refused.")).toBe(
+    "Users could not be loaded. Access was refused.",
+  );
+  expect(readFailureText("password.invalid", undefined, "Access was refused.")).toBe(
+    "Access was refused.",
+  );
+  expect(readFailureText("password.invalid", subject, "")).toBe(subject);
 });
 
 describe("codeOf", () => {

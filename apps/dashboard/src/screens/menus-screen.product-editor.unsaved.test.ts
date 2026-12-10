@@ -684,7 +684,7 @@ it("clears a post-save read failure when the product list retry succeeds", async
   await expect.poll(() => menu.root.querySelector('[data-test="load-error"]') !== null).toBe(true);
   fail = false;
   await userEvent.click(
-    page.elementLocator(menu.root.querySelector<HTMLElement>('[data-test="retry"]')!),
+    page.elementLocator(menu.root.querySelector<HTMLElement>("[data-first-read-retry]")!),
   );
   await expect
     .poll(() => menu.table()?.querySelector('[data-test="name"]')?.textContent?.trim())

@@ -86,7 +86,7 @@ it("closes the successful editor before a refresh failure and reports a read fai
   editor.dispatchEvent(
     new CustomEvent("saved", { detail: initial, bubbles: true, composed: true }),
   );
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy();
   expect(el.shadowRoot!.querySelector("[data-test=save]")).toBeNull();
 });
 function detailsAt(boxTime: number) {
@@ -247,7 +247,7 @@ it("a real child save closes before the parent refresh fails and cannot submit t
   await expect.poll(() => save.disabled).toBe(false);
   expect(editor.shadowRoot!.querySelector("[data-test=acknowledge]")).toBeNull();
   save.click();
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy();
   expect(writes).toBe(1);
   expect(editor.shadowRoot!.querySelector("wt-input")).toBeNull();
   expect(editor.shadowRoot!.querySelector("[data-test=save]")).toBeNull();

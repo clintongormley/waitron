@@ -1,3 +1,5 @@
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
@@ -28,6 +30,8 @@ import type {
 import {
   QueryController,
   currentLocale,
+  isUnreachableReadError,
+  readFailureText,
   codeMessage,
   codeOf,
   subscribeLocale,
@@ -147,7 +151,7 @@ type ImageSort = keyof typeof SORT_OPTIONS;
 
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
-  static override styles = [baseStyles, pageTitleStyles, imageLibraryStyles];
+  static override styles = [baseStyles, pageTitleStyles, imageLibraryStyles, firstReadNoticeStyles];
   @property({ attribute: false }) api!: ImageApi;
   @property({ type: Boolean, reflect: true }) picker = false;
   @property({ attribute: false }) draftParent?: object;
@@ -344,7 +348,7 @@ export class ImageLibrary extends LitElement {
   @state() private search = "";
   @state() private sort: ImageSort = "relevance";
   @state() private offset = 0;
-  @state() private loadError = false;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private editor: {
     image: LibraryImage;
     names: Record<string, string>;
@@ -397,11 +401,11 @@ export class ImageLibrary extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
-      this.loadError = true;
+    (error) => {
+      this.loadError = { error };
     },
     () => {
-      this.loadError = false;
+      this.loadError = null;
     },
   );
   constructor() {
@@ -532,7 +536,7 @@ export class ImageLibrary extends LitElement {
       // This load sends the new search text, so it opens that search's first page.
       this.offset = 0;
     }
-    this.loadError = false;
+    this.loadError = null;
     this.answeredSearch = null;
     this.#saveListView();
     const { sort, direction } = SORT_OPTIONS[this.sort];
@@ -573,9 +577,18 @@ export class ImageLibrary extends LitElement {
           }
         },
       );
-    } catch {
-      this.loadError = true;
+    } catch (error) {
+      this.loadError = { error };
     }
+  }
+  #loadNotice(error: unknown) {
+    const message = readFailureText(codeOf(error), t("image.load_error"));
+    return firstReadNotice(
+      isUnreachableReadError(error) ? "unreachable" : { failed: message },
+      readStateCopy(currentLocale()),
+      () => this.#load(),
+      true,
+    );
   }
   #filter(): void {
     this.offset = 0;
@@ -1387,7 +1400,7 @@ export class ImageLibrary extends LitElement {
             </div>`
       }
       ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
-      ${this.loadError ? html`<p role="alert" class="error">${t("image.load_error")} <wt-button variant="secondary" @click=${() => void this.#load()}>${t("image.retry")}</wt-button></p>` : nothing}
+      ${this.loadError ? this.#loadNotice(this.loadError.error) : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
       <div class="photo-status" role="status" data-test="photo-status">
         ${

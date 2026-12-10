@@ -69,6 +69,24 @@ it("keeps the retry in place, focused and ignoring presses, while the read is ou
   expect(retry).toHaveBeenCalledTimes(2);
 });
 
+it("shows a promised retry as busy and ignores another press until it settles", async () => {
+  const view = await mount("<div></div>");
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const retry = vi.fn(() => pending);
+  render(firstReadNotice("unreachable", copy, retry), view);
+  const button = view.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
+  await userEvent.click(button);
+  expect(button.loading).toBe(true);
+  await userEvent.click(button);
+  expect(retry).toHaveBeenCalledOnce();
+  finish();
+  await expect.poll(() => button.loading).toBe(false);
+  expect(button.shadowRoot!.activeElement?.localName).toBe("button");
+});
+
 it("paints a failed read as a danger notice with a separate retry control", async () => {
   const view = await mount("<div></div>");
   render(

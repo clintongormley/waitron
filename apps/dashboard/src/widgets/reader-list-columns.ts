@@ -1,17 +1,43 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { pickLocale, wordsLocale } from "@waitron/dashboard-kit";
+import {
+  codeOf,
+  isUnreachableReadError,
+  pickLocale,
+  readFailureText,
+  wordsLocale,
+} from "@waitron/dashboard-kit";
 import { formatPercent } from "@waitron/shared";
 import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { ReaderRow, ReaderStatusView } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { equipmentLabelItems, type EquipmentLabelWindow } from "./equipment-label-menu.js";
 import { inheritedMark, inheritedNote } from "./inherited-mark.js";
 import { relativeTime } from "./relative-time.js";
 import { type ReaderStatusKey, readerStatusLabel, readerStatusTone } from "./reader-status.js";
 import "./status-dot.js";
+
+export function readerListReadError(
+  failure: { error: unknown } | null,
+  retry: () => Promise<void>,
+) {
+  if (failure === null) return;
+  const { error } = failure;
+  const code = codeOf(error);
+  const locale = wordsLocale("payments.readers_load_failed");
+  return {
+    message: readFailureText(
+      code,
+      t("payments.readers_load_failed", locale),
+      codeMessage(code, locale),
+    ),
+    unreachable: isUnreachableReadError(error),
+    retry,
+  };
+}
 
 const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
   "online",
@@ -25,8 +51,11 @@ const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
 
 const LOW_BATTERY_PERCENT = 20;
 
-/** The parts this table's cells use; the screen hosting the table adds them to its styles. */
+/** Styles for the readers table and its inline connection notice. */
 export const readerListStyles = css`
+  .first-read-notice.inline[data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
   wt-data-table::part(reader-muted) {
     color: var(--wt-color-text-muted);
   }

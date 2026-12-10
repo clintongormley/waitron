@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -151,6 +155,7 @@ function languageNotice(model: VenueLanguages) {
 @customElement("dashboard-venue-languages-panel")
 export class VenueLanguagesPanel extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
     css`
@@ -295,7 +300,7 @@ export class VenueLanguagesPanel extends LitElement {
   @state() private model?: VenueLanguages;
   @state() private draft?: LanguageDraft;
   @state() private busy = false;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private saveError = "";
   @state() private receiptError = "";
   @state() private missing = 0;
@@ -313,7 +318,7 @@ export class VenueLanguagesPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.readError = { error };
     },
   );
 
@@ -363,7 +368,7 @@ export class VenueLanguagesPanel extends LitElement {
           if (place < this.#shownPlace) return;
           this.#shownPlace = place;
           this.model = value;
-          this.readError = "";
+          this.readError = null;
         },
       )
       .catch(() => {});
@@ -898,8 +903,7 @@ export class VenueLanguagesPanel extends LitElement {
             }
           `
         : this.readError
-          ? html`<p role="alert">${this.readError}</p>
-              <wt-button @click=${() => void this.#load()}>${t("venue_settings.retry")}</wt-button>`
+          ? dashboardReadNotice(this.readError.error, () => this.#load())
           : html`<p role="status">${t("content_languages.loading")}</p>`,
     })}
     ${draft && this.#opening ? this.#editor(this.#opening, draft) : nothing}`;

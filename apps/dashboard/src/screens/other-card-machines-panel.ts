@@ -1,4 +1,4 @@
-import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -21,6 +21,10 @@ import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 
 const NAME_MAX = 60;
@@ -58,6 +62,7 @@ export class OtherCardMachinesPanel extends LitElement {
     settingsCardStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -136,10 +141,11 @@ export class OtherCardMachinesPanel extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   /** Undefined while it is not known whether SumUp is connected. */
   @property({ attribute: false }) sumUpConnected?: boolean;
+  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
   @state() private draft?: Row[];
   @state() private saving = false;
   @state() private refusals: Record<string, string> = {};
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private saveError = "";
   #revision = 0;
   #baseline: Row[] = [];
@@ -156,15 +162,28 @@ export class OtherCardMachinesPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeOf(error);
+      this.#setReadError({ error });
     },
   );
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.#queries
+    this.#watch();
+  }
+
+  #watch = (): Promise<void> => {
+    return this.#queries
       .watch("getOtherCardMachines", [], (view) => this.#received(view))
       .catch(() => {});
+  };
+
+  #setReadError(failure: { error: unknown } | null): void {
+    this.readError = failure;
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error));
+  }
+
+  retryConnectionRead(): Promise<void> | undefined {
+    if (isUnreachableReadError(this.readError?.error)) return this.#watch();
   }
 
   override disconnectedCallback(): void {
@@ -175,7 +194,8 @@ export class OtherCardMachinesPanel extends LitElement {
     this.saving = false;
     this.#feedback.reset();
     this.refusals = {};
-    this.readError = this.saveError = "";
+    this.#setReadError(null);
+    this.saveError = "";
     super.disconnectedCallback();
   }
 
@@ -187,7 +207,7 @@ export class OtherCardMachinesPanel extends LitElement {
   #received(view: OtherCardMachinesView): void {
     const latest = this.#take(view);
     if (latest !== view) return;
-    this.readError = "";
+    this.#setReadError(null);
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
     else if (
       sameRows(
@@ -402,7 +422,7 @@ export class OtherCardMachinesPanel extends LitElement {
   }
 
   #message(errors: Record<string, string>): string {
-    const error = this.saveError || this.readError;
+    const error = this.saveError;
     const reason =
       error === "other_card_machines.refreshed"
         ? t("other_card_machines.refreshed")
@@ -412,18 +432,32 @@ export class OtherCardMachinesPanel extends LitElement {
 
   override render() {
     const draft = this.draft;
+    const heading = html`<h2 id="other-card-machines-heading">
+        ${t("other_card_machines.heading")}
+      </h2>
+      <p class="muted">${t("other_card_machines.intro")}</p>`;
+    const notice =
+      this.readError && !(this.onConnectionFailure && isUnreachableReadError(this.readError.error))
+        ? dashboardReadNotice(
+            this.readError.error,
+            this.#watch,
+            t("other_card_machines.load_failed"),
+          )
+        : nothing;
+    if (draft === undefined && this.readError)
+      return html`<section aria-labelledby="other-card-machines-heading">
+        ${heading} ${notice === nothing ? nothing : html`<div>${notice}</div>`}
+      </section>`;
     const checks = draft !== undefined && this.#feedback.attempted ? nameChecks(draft) : {};
     const errors = { ...this.#feedback.remaining(this.refusals), ...checks };
     const action = saveActionState(this.#scope);
     return html`<section aria-labelledby="other-card-machines-heading">
-      <h2 id="other-card-machines-heading">${t("other_card_machines.heading")}</h2>
-      <p class="muted">${t("other_card_machines.intro")}</p>
+      ${heading}
       <div class="settings-card">
+        ${notice}
         ${
           draft === undefined
-            ? this.readError
-              ? nothing
-              : this.#machineRead.render()
+            ? this.#machineRead.render()
             : draft.length === 0
               ? emptyReadMessage(t("other_card_machines.empty"))
               : html`<div class="rows">

@@ -245,7 +245,7 @@ it("closes a saved editor before a failed refresh and lets the summary retry", a
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await vi.waitFor(() => expect(q(el, "[role=alert]")).not.toBeNull());
   expect(q(el, "dashboard-email-settings-form")).toBeNull();
-  q(el, "[data-test=retry]")!.click();
+  q(el, "[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(q(el, "[role=alert]")).toBeNull());
 });
 it("keeps newer input in the editor after an earlier draft was saved", async () => {
@@ -500,7 +500,7 @@ it("requires confirmation, lets Cancel keep the relay, then clears a removed rel
   read.mockRejectedValueOnce({ code: "connection.failed" });
   inDialog(el, "[data-test=delete-confirm]").click();
   await vi.waitFor(() => expect(dialog.open).toBe(false));
-  await vi.waitFor(() => expect(q(el, "[data-test=retry]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(el, "[data-first-read-retry]")).not.toBeNull());
   expect(client.removeEmailSettings).toHaveBeenCalledOnce();
   expect(q(el, "[data-test=remove]")).toBeNull();
   expect(q(el, "[data-test=summary]")!.textContent).not.toContain("smtp.example.test");

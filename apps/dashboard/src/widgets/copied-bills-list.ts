@@ -9,6 +9,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { CopiedBillRow } from "../api/reporting-api.js";
+import { dashboardReadError } from "./dashboard-read-notice.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 
@@ -55,7 +56,7 @@ export class CopiedBillsList extends LitElement {
   @state() private rows: CopiedBillRow[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
-  @state() private error: string | null = null;
+  @state() private error: { error: unknown } | null = null;
   @state() private downloading = false;
   @state() private downloadError: string | null = null;
 
@@ -71,7 +72,7 @@ export class CopiedBillsList extends LitElement {
       this.rows = result.rows;
       this.timeZone = result.timeZone;
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { error };
     } finally {
       this.loading = false;
     }
@@ -231,7 +232,7 @@ export class CopiedBillsList extends LitElement {
         .readError=${
           this.error === null
             ? undefined
-            : { message: codeMessage(this.error), retry: () => void this.#load() }
+            : { ...dashboardReadError(this.error.error), retry: () => void this.#load() }
         }
       ></wt-data-table>`;
   }

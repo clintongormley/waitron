@@ -177,7 +177,7 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
 it("retries a failed set menu list read and follows an offering to Structure", async () => {
   const listMenus = vi
     .fn()
-    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockRejectedValueOnce({ code: "connection.failed" })
     .mockResolvedValue([{ ...daily, heldBy: [{ id: "lunch", name: "Lunch menus" }] }]);
   history.replaceState(null, "", "/set-menus");
   await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
@@ -188,7 +188,7 @@ it("retries a failed set menu list read and follows an offering to Structure", a
     } as unknown as DashboardApi,
   });
 
-  const error = page.getByText("The set menus could not be loaded.", { exact: true });
+  const error = page.getByText("Can't reach the box.", { exact: true });
   await expect.element(error).toBeVisible();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(error).not.toBeInTheDocument();

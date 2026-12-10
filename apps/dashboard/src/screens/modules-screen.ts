@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -51,6 +55,7 @@ export const CARD_PROVIDERS_FROM_READERS_PATH = `${CARD_PROVIDERS_PATH}/return-t
 @customElement("dashboard-modules-screen")
 export class ModulesScreen extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     firstReadNoticeBaseStyles,
@@ -106,12 +111,12 @@ export class ModulesScreen extends LitElement {
   @state() private menu?: ModuleRow[];
   @state() private providers?: PaymentProviderRow[];
   @state() private readers?: ReaderRow[];
-  @state() private readersError = "";
+  @state() private readersError: { error: unknown } | null = null;
   @state() private disconnectError = "";
   @state() private armedDisconnectId: string | null = null;
   @state() private refusedDisconnectId: string | null = null;
-  @state() private menuError = "";
-  @state() private providersError = "";
+  @state() private menuError: { error: unknown } | null = null;
+  @state() private providersError: { error: unknown } | null = null;
   readonly #providerRead = new FirstListRead(this, () => !this.providers && !this.providersError);
   @state() private category = "all";
   @state() private filter = "enabled";
@@ -131,21 +136,21 @@ export class ModulesScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.menuError = codeOf(error);
+      this.menuError = { error };
     },
   );
   readonly #providerQuery = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.providersError = codeOf(error);
+      this.providersError = { error };
     },
   );
   readonly #readerQuery = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.readersError = codeOf(error);
+      this.readersError = { error };
     },
   );
   override connectedCallback(): void {
@@ -162,7 +167,7 @@ export class ModulesScreen extends LitElement {
     await Promise.all([
       this.#menuQuery.watch("listModules", [], (rows) => {
         this.menu = rows;
-        this.menuError = "";
+        this.menuError = null;
         this.#restoreAddress();
       }),
       this.#providerQuery.watch(
@@ -170,7 +175,7 @@ export class ModulesScreen extends LitElement {
         [],
         (rows) => {
           this.providers = rows;
-          this.providersError = "";
+          this.providersError = null;
           if (
             !rows.some(
               (row) => row.providerId === this.armedDisconnectId && row.state === "connected",
@@ -185,7 +190,7 @@ export class ModulesScreen extends LitElement {
         [],
         (rows) => {
           this.readers = rows;
-          this.readersError = "";
+          this.readersError = null;
         },
         { passive: true },
       ),
@@ -552,7 +557,7 @@ export class ModulesScreen extends LitElement {
       </div>
       ${this.providerLinkUnavailable ? html`<wt-notice duration="0">${text("modules.provider_link_unavailable")}</wt-notice>` : nothing}
       ${this.disconnectError ? html`<p class="error" role="alert">${codeMessage(this.disconnectError)}</p>` : nothing}
-      ${readError ? html`<p class="error" role="alert">${codeMessage(readError)} <wt-button data-test="retry-modules" variant="secondary" @click=${() => void this.#load()}>${text("modules.retry")}</wt-button></p>` : nothing}
+      ${readError ? dashboardReadNotice(readError.error, () => this.#load()) : nothing}
       ${
         rows || !this.menuError
           ? html`<wt-data-table

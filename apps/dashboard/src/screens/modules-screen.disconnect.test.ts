@@ -216,9 +216,7 @@ it.each([true, false])(
       ),
     );
     expect(api.disconnectPaymentProvider).toHaveBeenCalledWith("acme");
-    expect(
-      el.shadowRoot!.querySelector("[role=alert]")?.querySelector("[data-test=retry-modules]"),
-    ).toBeNull();
+    if (!firstFailed) expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     if (!firstFailed) {
       list.mockRejectedValueOnce({ code: "server.internal" });
       api.liveData.refresh();
@@ -228,12 +226,14 @@ it.each([true, false])(
         codeMessage("connection.failed"),
       );
     }
-    const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-modules]");
+    const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     expect(retry).not.toBeNull();
-    expect(retry!.closest("p")?.textContent).toContain(codeMessage("server.internal"));
+    expect(
+      retry!.closest("[data-first-read-failed]")?.querySelector("[role=alert]")?.textContent,
+    ).toContain(codeMessage("server.internal"));
     retry!.click();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=retry-modules]")).toBeNull(),
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
     );
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
       codeMessage("connection.failed"),
@@ -298,11 +298,11 @@ it("cancels a pending confirmation when Retry reloads a failed read", async () =
   vi.mocked(api.listModules).mockRejectedValueOnce({ code: "connection.failed" });
   api.liveData.refresh();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=retry-modules]")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
   );
   await press(el);
   expect(button(el).textContent).toBe(t("payments.disconnect_confirm"));
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-modules]")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(button(el).textContent).toBe(t("payments.disconnect")));
   expect(api.disconnectPaymentProvider).not.toHaveBeenCalled();
 });

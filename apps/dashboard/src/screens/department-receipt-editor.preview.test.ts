@@ -506,21 +506,21 @@ it("a failed opening widths read stays shown, with Retry, after the receipt load
       document
         .querySelector("receipt-editor-test-host")
         ?.shadowRoot?.querySelector("dashboard-department-receipt-editor")
-        ?.shadowRoot?.querySelector(".error[role=alert]"),
+        ?.shadowRoot?.querySelector("[data-first-read-failed] [role=alert]"),
     )
     .toBeTruthy();
   receipt.resolve(structuredClone(receiptModel));
   const { el } = await mounting;
   await expect.poll(() => receiptRoot(el).querySelector(".paper")).toBeTruthy();
-  expect(receiptRoot(el).querySelector(".error[role=alert]")?.textContent).toBe(
-    codeMessage("server.internal_error"),
-  );
-  const retry = Array.from(receiptRoot(el).querySelectorAll("wt-button")).find(
-    (button) => button.textContent?.trim() === t("venue_settings.retry"),
-  );
+  expect(
+    receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+  ).toBe(codeMessage("server.internal_error"));
+  const retry = receiptRoot(el).querySelector<HTMLElement>("[data-first-read-retry]");
   expect(retry).toBeTruthy();
   await userEvent.click(page.elementLocator(retry!));
-  await expect.poll(() => receiptRoot(el).querySelector(".error[role=alert]")).toBeNull();
+  await expect
+    .poll(() => receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]"))
+    .toBeNull();
   expect(api.getReceiptPaperWidths).toHaveBeenCalledTimes(2);
 });
 it("a widths read that fails after opening is shown until a later widths read answers", async () => {
@@ -529,23 +529,31 @@ it("a widths read that fails after opening is shown until a later widths read an
   await expect.poll(() => receiptRoot(el).querySelector(".paper")).toBeTruthy();
   api.getReceiptPaperWidths.mockRejectedValueOnce({ code: "server.internal_error" });
   api.liveData.invalidate([{ type: "devices" }]);
-  await expect.poll(() => receiptRoot(el).querySelector(".error[role=alert]")).toBeTruthy();
+  await expect
+    .poll(() => receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]"))
+    .toBeTruthy();
   api.liveData.invalidate([{ type: "departments" }]);
   await expect.poll(() => api.getDepartmentReceipt.mock.calls.length).toBe(2);
   await new Promise<void>((resolve) => setTimeout(resolve, 50));
-  expect(receiptRoot(el).querySelector(".error[role=alert]")).toBeTruthy();
+  expect(receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]")).toBeTruthy();
   api.liveData.invalidate([{ type: "devices" }]);
-  await expect.poll(() => receiptRoot(el).querySelector(".error[role=alert]")).toBeNull();
+  await expect
+    .poll(() => receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]"))
+    .toBeNull();
 });
 it("an error line from before the editor was taken off the page clears once its reads answer after it is put back", async () => {
   const api = receiptApi();
   api.getReceiptPaperWidths.mockRejectedValueOnce({ code: "server.internal_error" });
   const { el } = await mountReceiptEditor(api);
-  await expect.poll(() => receiptRoot(el).querySelector(".error[role=alert]")).toBeTruthy();
+  await expect
+    .poll(() => receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]"))
+    .toBeTruthy();
   await reattachAfterDetachedUpdate(el);
   await expect.poll(() => api.getReceiptPaperWidths.mock.calls.length).toBe(2);
   await expect.poll(() => api.getDepartmentReceipt.mock.calls.length).toBe(2);
-  await expect.poll(() => receiptRoot(el).querySelector(".error[role=alert]")).toBeNull();
+  await expect
+    .poll(() => receiptRoot(el).querySelector("[data-first-read-failed] [role=alert]"))
+    .toBeNull();
 });
 it("another department's first widths answer asks for no second preview, whatever the last department offered", async () => {
   const api = receiptApi();

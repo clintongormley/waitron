@@ -373,7 +373,7 @@ it("a successful write closes the editor before a failed refresh and never resen
   await click(el, "[data-test=save]");
   expect(q(el, "wt-input")).toBeNull();
   expect(q(el, "[data-test=saved-addressLine1]")?.textContent?.trim()).toBe("New street");
-  expect(q(el, "[data-test=read-error]")?.textContent).toContain("connect");
+  expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent).toContain("reach the box");
   expect(api.patchVenueDetails).toHaveBeenCalledOnce();
 });
 it("read failures and recovery cannot erase an action refusal", async () => {
@@ -1348,7 +1348,7 @@ async function savedBehindReconnectReadThenFollowUpFails(r: ReturnType<typeof ri
   vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
   pending.resolve({ changed: true, model: structuredClone(saved) });
   await expect.poll(() => q(el, "[data-test=edit]")).toBeTruthy();
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(text(q(el, "[data-test=saved-addressLine1]"))).toBe("Calle Mayor 1");
   return el;
 }
@@ -1359,7 +1359,7 @@ it("a failed read after a save whose answer a reconnect read overtook is tried a
     const el = await savedBehindReconnectReadThenFollowUpFails(r);
     await vi.advanceTimersByTimeAsync(2000);
     await expect.poll(() => text(q(el, "[data-test=saved-addressLine1]"))).toBe("New street");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -1394,7 +1394,7 @@ it("a failed read after the legal-name dialog's answer is tried again and ends o
     q(el, "dashboard-legal-name-dialog")!.dispatchEvent(
       new CustomEvent("venue-identity-changed", { detail: { model: renamed } }),
     );
-    await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+    await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
     expect(
       el.shadowRoot!.querySelector("dashboard-registered-address-dialog")?.venueAddress
         ?.addressLine1,
@@ -1408,7 +1408,7 @@ it("a failed read after the legal-name dialog's answer is tried again and ends o
       )
       .toBe("Other manager’s street");
     expect(text(q(el, "[data-test=issuer]"))).toContain("New SL");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -1429,11 +1429,11 @@ it("a failed read after the business-day editor's answer is tried again and ends
     q(el, "dashboard-business-day-start-editor")!.dispatchEvent(
       new CustomEvent("saved", { detail: answer, bubbles: true, composed: true }),
     );
-    await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+    await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
     expect(text(q(el, "[data-test=saved-name]"))).toBe("Venue");
     await vi.advanceTimersByTimeAsync(2000);
     await expect.poll(() => text(q(el, "[data-test=saved-name]"))).toBe("Other manager");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -1444,31 +1444,31 @@ it("a failed first read offers Retry, and Retry draws the cards and clears the m
   const r = rig();
   vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
   const el = await mount(r.api);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(q(el, "[data-test=saved-name]")).toBeNull();
   expect(el.shadowRoot!.textContent).not.toContain("Loading venue details");
-  const retry = q(el, "[data-test=retry]")!;
-  expect(text(retry)).toBe("Retry");
+  const retry = q(el, "[data-first-read-retry]")!;
+  expect(text(retry)).toBe("Try again");
   expect(retry.getBoundingClientRect().width).toBeLessThan(el.getBoundingClientRect().width / 2);
   retry.click();
   await expect.poll(() => text(q(el, "[data-test=saved-name]"))).toBe("Venue");
-  expect(q(el, "[data-test=read-error]")).toBeNull();
-  expect(q(el, "[data-test=retry]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
 });
 
 it("a failed later read keeps the cards with Retry, and Retry shows the newest values", async () => {
   const r = rig();
   const el = await mount(r.api);
-  expect(q(el, "[data-test=retry]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
   vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
   await r.notify(el);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(text(q(el, "[data-test=saved-name]"))).toBe("Venue");
   r.set(venueDetailsFixture({ name: "Other manager" }));
-  await click(el, "[data-test=retry]");
+  await click(el, "[data-first-read-retry]");
   await expect.poll(() => text(q(el, "[data-test=saved-name]"))).toBe("Other manager");
-  expect(q(el, "[data-test=read-error]")).toBeNull();
-  expect(q(el, "[data-test=retry]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
 });
 
 it("a save's answer arriving after a newer Retry read never replaces what Retry showed", async () => {
@@ -1481,10 +1481,10 @@ it("a save's answer arriving after a newer Retry read never replaces what Retry 
   await click(el, "[data-test=save]");
   vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
   await r.notify(el);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   r.set(venueDetailsFixture({ addressLine1: "Newer street" }));
-  await click(el, "[data-test=retry]");
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeNull();
+  await click(el, "[data-first-read-retry]");
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   const followUp = deferred<VenueDetailsModel>();
   vi.mocked(r.api.getVenueDetails).mockImplementationOnce(() => followUp.promise);
   pending.resolve({ changed: true, model: venueDetailsFixture({ addressLine1: "New street" }) });

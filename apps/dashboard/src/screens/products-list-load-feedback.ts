@@ -1,16 +1,19 @@
-import { html } from "lit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { dashboardQuery } from "../api/live-queries.js";
-import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale } from "../i18n/t.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 
-export function productsListLoadFeedback(error: string, retrying: boolean, retry: () => void) {
-  return html`
-    <p class="error" role="alert">${codeMessage(error)}</p>
-    <wt-button data-test="products-retry" variant="secondary" .loading=${retrying} @click=${retry}
-      >${t("menus.retry")}</wt-button
-    >
-  `;
+export function productsListLoadFeedback(error: unknown, retrying: boolean, retry: () => void) {
+  const { message, unreachable } = dashboardReadError(error);
+  return firstReadNotice(
+    unreachable ? "unreachable" : { failed: message },
+    readStateCopy(currentLocale()),
+    retry,
+    true,
+    retrying,
+  );
 }
 
 export function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {

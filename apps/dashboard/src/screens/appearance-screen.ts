@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -14,7 +18,6 @@ import { themeNameKey } from "@waitron/ui-core/theme";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
@@ -51,6 +54,7 @@ function applied(list: ThemeList, change: ThemesChanged): ThemeList {
 @customElement("dashboard-appearance-screen")
 export class AppearanceScreen extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -73,7 +77,7 @@ export class AppearanceScreen extends LitElement {
   @property({ attribute: false }) legalName = "";
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @state() private list?: ThemeList;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   @state() private editingId: string | null = null;
   @state() private themeLinkProblem?: "appearance.link_unavailable" | "appearance.link_refused";
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
@@ -89,7 +93,7 @@ export class AppearanceScreen extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.readError = { error };
     },
   );
 
@@ -230,7 +234,7 @@ export class AppearanceScreen extends LitElement {
           if (wanted()) this.#show(place, list);
           return true;
         } catch (error) {
-          if (wanted() && place > this.#shownPlace) this.readError = codeMessage(codeOf(error));
+          if (wanted() && place > this.#shownPlace) this.readError = { error };
           return false;
         }
       },
@@ -242,18 +246,11 @@ export class AppearanceScreen extends LitElement {
     if (place <= this.#shownPlace) return;
     this.#shownPlace = place;
     this.list = list;
-    this.readError = "";
+    this.readError = null;
   }
   override render() {
     return html`<h1>${t("appearance.title")}</h1>
-      ${
-        this.readError
-          ? html`<p class="error" role="alert" data-test="read-error">${this.readError}</p>
-              <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
-                >${t("venue_settings.retry")}</wt-button
-              >`
-          : nothing
-      }
+      ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${
         this.list
           ? html`<div class="cards">

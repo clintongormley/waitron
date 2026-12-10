@@ -434,15 +434,15 @@ describe("menu-screen", () => {
       vi.mocked(api[read]).mockRejectedValueOnce({ code: "connection.failed" });
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
       const table = await productTable(el);
-      const retry = () => el.shadowRoot!.querySelector<HTMLElement>('[data-test="products-retry"]');
+      const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
       await vi.waitFor(() => {
         expect(retry()).not.toBeNull();
         const alerts = el.shadowRoot!.querySelectorAll("[role=alert]");
         expect(alerts).toHaveLength(1);
-        expect(alerts[0]!.textContent).toContain(codeMessage("connection.failed"));
+        expect(alerts[0]!.textContent?.trim()).toBe("Can't reach the box.");
         expect(table.checkVisibility()).toBe(false);
       });
-      expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[role=status]")?.textContent?.trim() ?? "").toBe("");
       retry()!.click();
       await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
@@ -462,7 +462,7 @@ describe("menu-screen", () => {
     await flush(el);
     const table = await productTable(el);
     expect(table.checkVisibility()).toBe(false);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="products-retry"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(shell.snapshot.status).toBe("ready"));
     await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
     expect(api.getContentLanguages).toHaveBeenCalledTimes(3);
@@ -484,7 +484,7 @@ describe("menu-screen", () => {
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
       codeMessage("connection.failed"),
     );
-    expect(el.shadowRoot!.querySelector('[data-test="products-retry"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   });
 
   it("keeps loaded rows and retries only a failed table read when a library is also down", async () => {
@@ -496,8 +496,8 @@ describe("menu-screen", () => {
     vi.mocked(api.listUnits).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
     const retry = () =>
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        '[data-test="products-retry"]',
+      table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-first-read-retry]",
       );
     await vi.waitFor(() => expect(retry()).not.toBeNull());
     expect(table.checkVisibility()).toBe(true);
@@ -523,16 +523,17 @@ describe("menu-screen", () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
+    const table = await productTable(el);
     const select = list(el).shadowRoot!.querySelector<HTMLElement>('[data-test="select"]')!;
     select.focus();
     expect(list(el).shadowRoot!.activeElement).toBe(select);
     vi.mocked(api.listProducts).mockRejectedValueOnce({ code: "connection.failed" });
     api.liveData.refresh();
-    const retry = () => el.shadowRoot!.querySelector<HTMLElement>('[data-test="products-retry"]');
+    const retry = () => table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     await vi.waitFor(() => expect(retry()).not.toBeNull());
     expect(list(el).shadowRoot!.activeElement).toBe(select);
     retry()!.focus();
-    expect(el.shadowRoot!.activeElement).toBe(retry());
+    expect(table.shadowRoot!.activeElement).toBe(retry());
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
   });
@@ -546,7 +547,7 @@ describe("menu-screen", () => {
       const api = Object.assign(stubApi(), { liveData: new LiveData() });
       vi.mocked(api[read]).mockRejectedValueOnce({ code: "connection.failed" });
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-      const retry = () => el.shadowRoot!.querySelector('[data-test="products-retry"]');
+      const retry = () => el.shadowRoot!.querySelector("[data-first-read-retry]");
       await vi.waitFor(() => expect(retry()).not.toBeNull());
       expect(location.pathname).toBe("/products/product/p1");
       expect(editor(el).open).toBe(false);
@@ -652,7 +653,7 @@ describe("menu-screen", () => {
     expect(setProductAvailability).toHaveBeenCalledExactlyOnceWith("p1", false);
     old.resolve(original);
     await flush(el);
-    expect(el.shadowRoot!.querySelector('[data-test="products-retry"]')).not.toBeNull();
+    expect(table.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(control()?.checked).toBe(false);
     expect(table.shadowRoot!.activeElement).toBe(control());
     api.liveData.invalidate([{ type: "products" }]);
@@ -878,10 +879,35 @@ describe("menu-screen", () => {
     expect(list(el).products).toEqual(products);
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
     expect(list(el).routing).toBeNull();
-    expect(list(el).routingFailed).toBe(false);
+    expect(list(el).routingError).toBeNull();
   });
 
-  it("tells the browser the routing read failed, and clears that once a later read succeeds", async () => {
+  it("uses one retry when both the Products list and routing lose the connection", async () => {
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    const table = await productTable(el);
+    vi.mocked(api.listProducts).mockRejectedValueOnce({ code: "connection.failed" });
+    vi.mocked(api.getFolderRouting).mockRejectedValueOnce({ code: "connection.timed_out" });
+    api.liveData.refresh();
+    await expect.poll(() => api.getFolderRouting).toHaveBeenCalledTimes(2);
+    await flush(el);
+    const retries = page.getByRole("button", { name: "Try again", exact: true });
+    expect(retries.elements()).toHaveLength(1);
+    expect(table.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
+    const routing = await stubApi().getFolderRouting();
+    const reply = deferred<typeof routing>();
+    vi.mocked(api.getFolderRouting).mockReturnValueOnce(reply.promise);
+    await retries.click();
+    await expect.poll(() => retries.elements()).toHaveLength(0);
+    expect(el.shadowRoot!.activeElement?.localName).toBe("h1");
+    reply.resolve(routing);
+    expect(api.listProducts).toHaveBeenCalledTimes(3);
+    expect(api.getFolderRouting).toHaveBeenCalledTimes(3);
+    expect(api.listCategories).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a failed routing read without reloading the Products list", async () => {
     const api = Object.assign(
       stubApi({ getFolderRouting: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
       { liveData: new LiveData() },
@@ -889,12 +915,17 @@ describe("menu-screen", () => {
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     expect(list(el).routing).toBeNull();
-    expect(list(el).routingFailed).toBe(true);
+    expect(list(el).routingError).not.toBeNull();
     const routing = await stubApi().getFolderRouting();
     vi.mocked(api.getFolderRouting).mockResolvedValue(routing);
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(list(el).routingFailed).toBe(false));
+    const retry = list(el).shadowRoot!.querySelector<HTMLElement>(
+      '[data-test="routing-unavailable"] [data-first-read-retry]',
+    );
+    expect(retry).not.toBeNull();
+    retry!.click();
+    await vi.waitFor(() => expect(list(el).routingError).toBeNull());
     expect(list(el).routing).toEqual(routing);
+    expect(api.listProducts).toHaveBeenCalledOnce();
   });
 
   it("drops routing without marking it failed when a refresh after a good read is refused", async () => {
@@ -906,18 +937,18 @@ describe("menu-screen", () => {
     api.liveData.refresh();
     await vi.waitFor(() => expect(list(el).routing).toBeNull());
     expect(api.getFolderRouting).toHaveBeenCalledTimes(2);
-    expect(list(el).routingFailed).toBe(false);
+    expect(list(el).routingError).toBeNull();
   });
 
   it("marks routing failed when a refresh after a good read fails, and not before", async () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
-    expect(list(el).routingFailed).toBe(false);
+    expect(list(el).routingError).toBeNull();
     expect(list(el).routing).not.toBeNull();
     vi.mocked(api.getFolderRouting).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(list(el).routingFailed).toBe(true));
+    await vi.waitFor(() => expect(list(el).routingError).not.toBeNull());
     expect(list(el).routing).toBeNull();
   });
 
@@ -1021,9 +1052,7 @@ describe("menu-screen", () => {
     );
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     const alert = () => el.shadowRoot!.querySelector("[role=alert]");
-    await vi.waitFor(() =>
-      expect(alert()?.textContent?.trim()).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe("Can't reach the box."));
     const table = await productTable(el);
     expect(api.listProducts).toHaveBeenCalledOnce();
     expect(table.checkVisibility()).toBe(false);
@@ -1832,8 +1861,12 @@ describe("menu-screen", () => {
       )
       .toBeVisible();
     await expect
-      .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "")
-      .toContain(codeMessage("connection.failed"));
+      .poll(async () =>
+        (await productTable(el))
+          .shadowRoot!.querySelector('[data-stage="unreachable"] [role=alert]')
+          ?.textContent?.trim(),
+      )
+      .toBe("Can't reach the box.");
   });
 
   it("loads both kinds of modifier list and hands them to the product editor", async () => {
@@ -2932,7 +2965,11 @@ describe("menu-screen", () => {
     emit(editor(el), "wt-submit", { value });
     await flush(el);
     expect(editor(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBeTruthy();
+    expect(
+      (await productTable(el))
+        .shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
+        ?.textContent?.trim(),
+    ).toBeTruthy();
   });
 
   it("creates a related unit without replacing the dirty parent draft", async () => {
@@ -3867,7 +3904,7 @@ describe("menu-screen", () => {
         .shadowRoot!.querySelector<HTMLElement>('[data-test="mark-unavailable"]');
       await userEvent.click(button!);
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector('[data-test="products-retry"]')).not.toBeNull(),
+        expect(table.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
       );
       expect(setProductsAvailability).toHaveBeenCalledExactlyOnceWith(["p1", "p2"], false);
       expect(listProducts).toHaveBeenCalledTimes(2);
@@ -4362,9 +4399,10 @@ describe("menu-screen", () => {
         ...variantValue,
         active: false,
       });
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-        codeMessage("menu.not_found"),
-      );
+      expect(
+        (await productTable(el)).shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
+          ?.textContent,
+      ).toContain(codeMessage("menu.not_found"));
       expect(deleteDialog(el)?.open ?? false).toBe(false);
       expect((el as unknown as { busy: boolean }).busy).toBe(false);
     });

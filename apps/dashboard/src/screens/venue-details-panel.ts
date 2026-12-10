@@ -1,3 +1,9 @@
+import type { VenueConnectionFailure } from "./venue-settings-screen.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -113,6 +119,7 @@ const SEARCH_FILLS: readonly VenueDetailField[] = [
 @customElement("dashboard-venue-details-panel")
 export class VenueDetailsPanel extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
     businessCardStyles,
@@ -177,9 +184,6 @@ export class VenueDetailsPanel extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
-      .retry {
-        justify-self: start;
-      }
     `,
   ];
   @property({ attribute: false }) section: "business" | "venue" = "venue";
@@ -197,7 +201,8 @@ export class VenueDetailsPanel extends LitElement {
   @state() private errors: Partial<Record<VenueDetailField, string>> = {};
   readonly #feedback = new FormFeedback(this);
   @state() private actionError = "";
-  @state() private readError = "";
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
+  @state() private readError: { error: unknown } | null = null;
   @state() private acknowledged = "";
   @state() private clockPreview?: VenueClockPreview;
   @state() private clockError = "";
@@ -223,10 +228,10 @@ export class VenueDetailsPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.#setReadError({ error });
     },
     () => {
-      this.readError = "";
+      this.#setReadError(null);
     },
   );
 
@@ -255,11 +260,17 @@ export class VenueDetailsPanel extends LitElement {
     this.#previewSequence += 1;
     this.#clockKey = "";
     this.clockPreview = undefined;
+    this.#setReadError(null);
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("readOnly") && this.readOnly) this.#cancel();
   }
+  #setReadError(failure: { error: unknown } | null): void {
+    this.readError = failure;
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#load());
+  }
+
   async #load(): Promise<boolean> {
     const generation = this.#generation;
     try {
@@ -273,14 +284,14 @@ export class VenueDetailsPanel extends LitElement {
         ({ place, model }) => {
           if (generation !== this.#generation) return;
           this.#show(place, model);
-          this.readError = "";
+          this.#setReadError(null);
           this.#refreshPreview();
         },
         { scope: this.section },
       );
       return true;
     } catch (error) {
-      if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
+      if (generation === this.#generation) this.#setReadError({ error });
       return false;
     }
   }
@@ -873,15 +884,10 @@ export class VenueDetailsPanel extends LitElement {
       invalidFieldsMessage,
     );
     return html`${
-      this.readError && !formError
-        ? html`<p class="error" role="alert" data-test="read-error">${this.readError}</p>
-            <wt-button
-              class="retry"
-              data-test="retry"
-              variant="secondary"
-              @click=${() => void this.#load()}
-              >${t("venue_settings.retry")}</wt-button
-            >`
+      this.readError &&
+      !formError &&
+      !(this.onConnectionFailure && isUnreachableReadError(this.readError.error))
+        ? dashboardReadNotice(this.readError.error, () => this.#load())
         : nothing
     }
     ${

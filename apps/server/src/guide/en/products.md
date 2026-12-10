@@ -363,6 +363,8 @@ Select a row in **Menus** or **Set menus** to open its editor. To keep your plac
 the row (Cmd-click on a Mac). You can also right-click the row to open the editor in a new tab or
 copy its address from the browser’s menu.
 
+If the menu list and the open tab both lose the box connection, choose **Try again** to reload both.
+
 In **Structure**, you can open a saved section's **Edit…** link or its swatch in another tab the
 same way. In the current tab, Back closes the section editor and keeps your Structure changes.
 

@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
 import {
@@ -133,7 +134,11 @@ import "./screens/department-receipt-editor.js";
 import "./screens/appearance-screen.js";
 import "./screens/content-languages-screen.js";
 import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen.js";
-import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
+import type {
+  VenueConnectionFailure,
+  VenueSettingsPanel,
+  VenueSettingsTab,
+} from "./screens/venue-settings-screen.js";
 import { CORE_SETTINGS_PANELS } from "./screens/venue-settings-panels.js";
 import "./screens/approvals-screen.js";
 import "./screens/planned-actual-screen.js";
@@ -441,6 +446,7 @@ const UNLISTED_SCREENS: ScreenRule[] = [
 @customElement("dashboard-app")
 export class DashboardApp extends LitElement {
   static override styles = [
+    dashboardReadNoticeStyles,
     baseStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
@@ -1068,7 +1074,7 @@ export class DashboardApp extends LitElement {
   readonly #onBuildChanged = (): void => {
     this.updateAvailable = true;
   };
-  @state() private contentLanguageError: string | null = null;
+  @state() private contentLanguageError: { error: unknown } | null = null;
   @state() private contentLanguagesReady = false;
   readonly #languageRead = new FirstListRead(
     this,
@@ -1083,14 +1089,14 @@ export class DashboardApp extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.contentLanguageError = codeOf(error);
+      this.contentLanguageError = { error };
     },
   );
   /** A stable field, so the chooser's `loadLocales` property does not change on every render. */
   readonly #loadLocales = () => this.api.getLocales().then((r) => r.locales);
   @state() private alerts: AlertView[] = [];
   @state() private alertsVisible = false;
-  @state() private alertReadError: string | null = null;
+  @state() private alertReadError: unknown = null;
   @state() private alertError: string | null = null;
   @state() private alertBusyKey: string | null = null;
   @state() private saveRefusal: { key: StringKey; name: string } | null = null;
@@ -1105,7 +1111,7 @@ export class DashboardApp extends LitElement {
     () => this.api,
     (error) => {
       const code = codeOf(error);
-      this.alertReadError = this.alerts.length === 0 ? code : null;
+      this.alertReadError = this.alerts.length === 0 ? (error ?? { code }) : null;
       diag.record("warn", "alerts.load_failed", { code });
     },
   );
@@ -2428,16 +2434,8 @@ export class DashboardApp extends LitElement {
           <main class="main" tabindex="0">
             ${
               this.contentLanguageError
-                ? html`<div role="alert" data-test="content-language-error">
-                    <p>
-                      ${t("content_languages.load_error")} ${codeMessage(this.contentLanguageError)}
-                    </p>
-                    <wt-button
-                      data-test="retry-content-languages"
-                      variant="secondary"
-                      @click=${() => this.#loadContentLanguages()}
-                      >${t("content_languages.retry")}</wt-button
-                    >
+                ? html`<div data-test="content-language-error">
+                    ${dashboardReadNotice(this.contentLanguageError.error, () => this.#loadContentLanguages(), t("content_languages.load_error"))}
                   </div>`
                 : nothing
             }
@@ -2901,12 +2899,13 @@ export class DashboardApp extends LitElement {
       key: panel.key,
       tab: panel.tab,
       order: 0,
-      render: () =>
+      render: (onConnectionFailure?: VenueConnectionFailure) =>
         panel.render(
           this.api,
           this.#sessionPermissions.includes("venue.configure"),
           this.#lateRefusalFor,
           this.#sessionPermissions.includes("menu.manage"),
+          onConnectionFailure,
         ),
     }));
     const modules = this.#activePanels

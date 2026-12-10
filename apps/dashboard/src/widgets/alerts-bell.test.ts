@@ -258,14 +258,14 @@ describe("dashboard-alerts-bell", () => {
   });
 
   it.each([
-    ["en-GB", "Can't reach the box.", "Try again"],
-    ["es-ES", "No se puede conectar con el servidor.", "Reintentar"],
+    ["en-GB", "connection.failed", "Can't reach the box.", "Try again"],
+    ["es-ES", "connection.timed_out", "No se puede conectar con el servidor.", "Reintentar"],
   ] as const)(
     "uses the connection failure notice in %s when the box cannot be reached",
-    async (locale, title, retry) => {
+    async (locale, code, title, retry) => {
       setLocale(locale);
       const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
-        readError: "connection.failed",
+        readError: { code },
       });
       el.open();
       expect(q(el, '[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(title);

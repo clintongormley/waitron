@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequest, type FetchLike } from "./request.js";
+import { createRequest, isUnreachableReadError, type FetchLike } from "./request.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -11,6 +11,18 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: { "content-type": "application/json" },
   });
 }
+
+it.each([
+  [{ code: "connection.failed" }, true],
+  [{ code: "connection.timed_out" }, true],
+  [{ code: "connection.failed", status: 503 }, false],
+  [{ code: "connection.timed_out", status: 504 }, false],
+  [{ code: "server.internal", status: 500 }, false],
+  [{ code: "connection.cancelled" }, false],
+  [new TypeError("Unexpected body"), false],
+])("classifies a failed read %j as unreachable: %s", (error, unreachable) => {
+  expect(isUnreachableReadError(error)).toBe(unreachable);
+});
 
 it("marks automatic reads as passive without reporting session activity", async () => {
   const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse({ count: 2 }));

@@ -1,7 +1,7 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -11,11 +11,15 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
 type Field = "tipsEnabled" | "testProviders";
 
-export const paymentSwitchStyles = [switchHintStyles, firstReadNoticeStyles];
+export const paymentSwitchStyles = [switchHintStyles, dashboardReadNoticeStyles];
 
 /** A Prepare box alone may switch test accounts on, so a value read elsewhere is sent off. */
 function asRead(view: PaymentSettingsView): Omit<PaymentSettingsEdit, "revision"> {
@@ -34,10 +38,14 @@ export abstract class PaymentSwitchPanel extends LitElement {
   /** Said when a save is refused because the settings changed after they were read. */
   protected abstract readonly conflictKey: StringKey;
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) onConnectionFailure?: (
+    failed: boolean,
+    retry: () => Promise<void>,
+  ) => void;
   @state() protected draft?: boolean;
   @state() protected latest?: PaymentSettingsView;
   @state() private saving = false;
-  @state() protected readError = "";
+  @state() protected readError: { error: unknown } | null = null;
   @state() private saveError = "";
   #read!: PaymentSettingsView;
   #scope?: DraftScope<boolean>;
@@ -46,7 +54,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeOf(error);
+      this.#setReadError({ error });
     },
   );
 
@@ -55,10 +63,21 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this.#watch();
   }
 
-  #watch(): void {
-    void this.#queries
+  #watch(): Promise<void> {
+    return this.#queries
       .watch("getPaymentSettings", [], (view) => this.#received(view))
       .catch(() => {});
+  }
+
+  #setReadError(failure: { error: unknown } | null): void {
+    this.readError = failure;
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () =>
+      this.retryConnectionRead(),
+    );
+  }
+
+  retryConnectionRead(): Promise<void> {
+    return isUnreachableReadError(this.readError?.error) ? this.#watch() : Promise.resolve();
   }
 
   override disconnectedCallback(): void {
@@ -67,14 +86,15 @@ export abstract class PaymentSwitchPanel extends LitElement {
     this.#scope = undefined;
     this.latest = this.draft = undefined;
     this.saving = false;
-    this.readError = this.saveError = "";
+    this.#setReadError(null);
+    this.saveError = "";
     super.disconnectedCallback();
   }
 
   #received(view: PaymentSettingsView): void {
     if (this.latest !== undefined && view.revision < this.latest.revision) return;
     this.latest = view;
-    this.readError = "";
+    this.#setReadError(null);
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
   }
 
@@ -147,15 +167,11 @@ export abstract class PaymentSwitchPanel extends LitElement {
   }
 
   /** Nothing unless the latest read failed: then what failed, and a control that reads again. */
-  protected renderReadError(retryLabel: string) {
-    return this.readError
+  protected renderReadError() {
+    return this.readError &&
+      !(this.onConnectionFailure && isUnreachableReadError(this.readError.error))
       ? html`<div data-test="read-error">
-          ${firstReadNotice(
-            { failed: codeMessage(this.readError) },
-            { waiting: "", retry: retryLabel },
-            () => this.#watch(),
-            true,
-          )}
+          ${dashboardReadNotice(this.readError.error, () => this.#watch())}
         </div>`
       : nothing;
   }

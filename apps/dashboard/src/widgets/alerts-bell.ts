@@ -4,6 +4,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
+import { codeOf, isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
 import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -123,7 +124,7 @@ export class AlertsBell extends LitElement {
   @property({ attribute: false }) alerts: AlertView[] = [];
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @property({ attribute: false }) error: string | null = null;
-  @property({ attribute: false }) readError: string | null = null;
+  @property({ attribute: false }) readError: unknown = null;
   @property({ attribute: false }) retryRead: () => Promise<void> = () => Promise.resolve();
   @property({ attribute: false }) busyKey: string | null = null;
   @state() private retrying = false;
@@ -180,10 +181,12 @@ export class AlertsBell extends LitElement {
     }
   };
 
-  #readFailure(code: string): TemplateResult {
+  #readFailure(error: unknown): TemplateResult {
     return html`<div data-keep-open>
       ${firstReadNotice(
-        code === "connection.failed" ? "unreachable" : { failed: t("alerts.load_error") },
+        isUnreachableReadError(error)
+          ? "unreachable"
+          : { failed: readFailureText(codeOf(error), t("alerts.load_error"), "") },
         readStateCopy(currentLocale()),
         this.#retry,
         true,

@@ -195,6 +195,21 @@ it("live reads preserve a dirty draft and read recovery cannot erase a failed sa
   expect(receiptField(el, "email").value).toBe("draft@example.com");
   expect(receiptRoot(el).querySelector("wt-form-actions")!.error).not.toBe("");
 });
+
+it("keeps the receipt editor open and retries a failed department read", async () => {
+  const { el, api } = await mountReceiptEditor();
+  api.getDepartmentReceipt.mockRejectedValueOnce({ code: "connection.failed" });
+  api.liveData.invalidate([{ type: "departments" }]);
+  const retry = () =>
+    receiptRoot(el).querySelector<HTMLElement>(
+      '[data-stage="unreachable"] [data-first-read-retry]',
+    );
+  await expect.poll(retry).not.toBeNull();
+  expect(receiptField(el, "email")).not.toBeNull();
+  retry()!.click();
+  await expect.poll(retry).toBeNull();
+  expect(api.getDepartmentReceipt).toHaveBeenCalledTimes(3);
+});
 it("shows missing translations in the offered languages and clears the warning as the draft is filled", async () => {
   const { el } = await mountReceiptEditor();
   expect(receiptRoot(el).querySelector("[data-test=translation-warning]")?.textContent).toBe(

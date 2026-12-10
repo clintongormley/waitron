@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { VenueSettingsTab } from "./venue-settings-screen.js";
+import type { VenueConnectionFailure, VenueSettingsTab } from "./venue-settings-screen.js";
 import "./venue-details-panel.js";
 import "./venue-defaults-panel.js";
 import "./venue-languages-panel.js";
@@ -17,6 +17,7 @@ interface CoreSettingsPanel {
     canConfigure: boolean,
     lateRefusalFor: (key: StringKey) => () => void,
     canTranslate: boolean,
+    onConnectionFailure?: VenueConnectionFailure,
   ): TemplateResult;
 }
 
@@ -25,39 +26,45 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: section,
     tab: section,
     requiresPermission: "venue.view",
-    render: (api, canConfigure, lateRefusalFor) =>
+    render: (api, canConfigure, lateRefusalFor, _canTranslate, onConnectionFailure) =>
       html`<dashboard-venue-details-panel
         .section=${section}
         .api=${api}
         .lateRefusalFor=${lateRefusalFor}
         .readOnly=${!canConfigure}
+        .onConnectionFailure=${onConnectionFailure}
       ></dashboard-venue-details-panel>`,
   })),
   {
     key: "defaults",
     tab: "venue",
     requiresPermission: "venue.view",
-    render: (api, canConfigure) =>
+    render: (api, canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
       html`<dashboard-venue-defaults-panel
         .api=${api}
         .readOnly=${!canConfigure}
+        .onConnectionFailure=${onConnectionFailure}
       ></dashboard-venue-defaults-panel>`,
   },
   {
     key: "payments",
     tab: "venue",
     requiresPermission: "hardware.manage",
-    render: (api) =>
-      html`<dashboard-venue-payments-panel .api=${api}></dashboard-venue-payments-panel>`,
+    render: (api, _canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
+      html`<dashboard-venue-payments-panel
+        .api=${api}
+        .onConnectionFailure=${onConnectionFailure}
+      ></dashboard-venue-payments-panel>`,
   },
   {
     key: "privacy",
     tab: "venue",
     requiresPermission: "venue.view",
-    render: (api, canConfigure) =>
+    render: (api, canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
       html`<dashboard-venue-privacy-panel
         .api=${api}
         .readOnly=${!canConfigure}
+        .onConnectionFailure=${onConnectionFailure}
       ></dashboard-venue-privacy-panel>`,
   },
   {

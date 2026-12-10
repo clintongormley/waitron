@@ -303,6 +303,8 @@ Open **Venue settings → Venue** and choose **Edit**. Correct the street addres
 enter a postcode in the venue’s saved province. Then choose **Save**. If you’re setting up a venue
 in a different province, enter its address and check **Province** during setup.
 
+If **Venue** loses the box connection, choose **Try again** to reload the affected settings.
+
 ## Find a bill {#find-a-bill}
 
 Open **Find a bill** from **More** (☰). If **Bills and cash** appears, open it first.

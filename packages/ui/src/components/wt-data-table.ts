@@ -3023,7 +3023,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         ? this.#readState.error(this.readError, !retained)
         : nothing;
     const tags = this.#filterTags.active();
-    const rows = html`<div class="table-rows">
+    const rows = html`<div class="table-rows" ?data-paged=${Boolean(this.serverPaging?.total)}>
       <slot name="row-refusal" @slotchange=${placeRowRefusal}></slot>
       ${notice}${content}
     </div>`;
@@ -3034,12 +3034,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
         this.#hasFilters()
           ? html`<div class="table-body">${this.#renderFiltersPanel()}${rows}</div>`
           : rows
-      }${this.#renderPaging()}`;
+      }${this.#renderPaging(retained)}`;
   }
 
-  #renderPaging() {
+  #renderPaging(retained: boolean) {
     const paging = this.serverPaging;
-    if (!paging?.total || this.loading || this.readError || this.errorMessage) return nothing;
+    if (!paging?.total || this.loading || (this.readError && !retained) || this.errorMessage)
+      return nothing;
     const offset = paging.page * paging.pageSize;
     const hasRows = offset < paging.total;
     const move = (event: Event, page: number) => {

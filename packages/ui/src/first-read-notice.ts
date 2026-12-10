@@ -1,3 +1,4 @@
+import { type WtButton } from "./components/wt-button.js";
 import "./components/wt-button.js";
 import "./components/wt-placeholder.js";
 import "./components/wt-spinner.js";
@@ -151,7 +152,17 @@ export function firstReadNotice(
             data-floor-retry
             data-first-read-retry
             ?loading=${retrying}
-            @click=${retryAction}
+            @click=${function (this: unknown, event: Event) {
+              const button = event.currentTarget as WtButton;
+              if (button.loading) return;
+              const read: unknown = retryAction.call(this);
+              if (read instanceof Promise) {
+                button.loading = true;
+                void read.finally(() => {
+                  button.loading = false;
+                });
+              }
+            }}
             >${copy.retry}</wt-button
           >`
         : nothing

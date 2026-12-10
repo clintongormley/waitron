@@ -262,13 +262,13 @@ it("keeps the read notice and last counts through Try again, then clears only th
     .poll(() => root.querySelector("[data-test=action-error]")?.textContent)
     .toBe("This set no longer exists.");
   nextRead = () => {
-    throw new Error("offline");
+    throw { code: "connection.failed" };
   };
   screen.api.rereadFloorPlanSets();
   const noticeSelector = "[data-test=read-error]";
   await expect
     .poll(() => root.querySelector(`${noticeSelector} [role=alert]`)?.textContent?.trim())
-    .toBe("Floor plans could not be loaded.");
+    .toBe("Can't reach the box.");
   const notice = root.querySelector(noticeSelector)!;
   expect(notice.querySelector("[role=alert] wt-button")).toBeNull();
   expect(root.querySelector("h1")?.textContent).toBe("Floor plans");

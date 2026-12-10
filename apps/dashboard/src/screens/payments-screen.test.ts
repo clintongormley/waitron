@@ -2,16 +2,28 @@ import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
-import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
+import {
+  createRequest,
+  LiveData,
+  readFailureText,
+  registerCatalogue,
+  type FetchLike,
+} from "@waitron/dashboard-kit";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
 import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
+import type {
+  OtherCardMachinesView,
+  PaymentProviderRow,
+  ReaderRow,
+  ReaderStatusView,
+} from "../api/payments-api.js";
 import { cleanupWidgets, computedColour, mountWidget } from "../widgets/test-helpers.js";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   chooseOptions,
   expectRowMenusOnScreen,
@@ -1832,7 +1844,11 @@ describe("payments-screen remaining edges", () => {
 });
 
 describe("the card readers' load failure", () => {
-  const UNKNOWN_EN = "Request unsuccessful, please try again.";
+  const UNKNOWN_EN = readFailureText(
+    "server.internal",
+    "Couldn't load your card readers.",
+    codeMessage("server.internal", "en"),
+  );
   it.each([
     [
       "en-GB",
@@ -1844,17 +1860,17 @@ describe("the card readers' load failure", () => {
       "authorization.not_permitted",
       "No se han podido cargar tus lectores de tarjetas. No tienes permiso para hacer eso",
     ],
-    ["en-GB", "connection.failed", "Couldn't load your card readers. The box didn't answer."],
-    ["en-GB", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
-    ["en-GB", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
-    ["en-GB", "reader.made_up_code", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    ["en-GB", "connection.failed", "Can't reach the box."],
+    ["en-GB", "connection.timed_out", "Can't reach the box."],
+    ["en-GB", "server.internal", UNKNOWN_EN],
+    ["en-GB", "reader.made_up_code", UNKNOWN_EN],
     [
       "gl-ES",
       "authorization.not_permitted",
       "Couldn't load your card readers. You don't have permission to do that",
     ],
-    ["gl-ES", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
-    ["gl-ES", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
+    ["gl-ES", "server.internal", UNKNOWN_EN],
+    ["gl-ES", "connection.timed_out", "Can't reach the box."],
     [
       "ca-ES",
       "authorization.not_permitted",
@@ -1863,22 +1879,25 @@ describe("the card readers' load failure", () => {
     [
       "ca-ES",
       "server.internal",
-      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${codeMessage("server.internal", "ca-ES")}`,
+      readFailureText(
+        "server.internal",
+        regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"],
+        codeMessage("server.internal", "ca-ES"),
+      ),
     ],
-    [
-      "ca-ES-valencia",
-      "connection.timed_out",
-      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${regionalDashboardCatalogues["ca-ES"]["payments.readers_no_answer"]}`,
-    ],
+    ["ca-ES-valencia", "connection.timed_out", readStateCopy("ca-ES-valencia").unreachable],
   ])("says what failed in %s when the list is refused with %s", async (locale, code, words) => {
     const before = currentLocale();
+    const previousLanguage = document.documentElement.lang;
     try {
       setLocale(locale);
+      document.documentElement.lang = locale;
       const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
       await vi.waitFor(() =>
         expect(qCell(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(words),
       );
     } finally {
+      document.documentElement.lang = previousLanguage;
       setLocale(before);
     }
   });
@@ -1893,8 +1912,10 @@ describe("the providers and readers once the server answers again", () => {
       listReaders: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(READERS),
     });
     const { el } = await mount(api);
-    expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
-
+    expect(qCell(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
+    expect(q(el, "[role=alert]")).toBeNull();
     expect(qCell(el, "tbody tr")).toBeNull();
     api.liveData.refresh();
     await vi.waitFor(() =>
@@ -1904,7 +1925,7 @@ describe("the providers and readers once the server answers again", () => {
       q(el, "[data-test=add-reader]")!.shadowRoot!.querySelector<HTMLButtonElement>("button")!
         .disabled,
     ).toBe(false);
-    expect(q(el, "[role=alert]")).toBeNull();
+    expect(qCell(el, "[data-first-read-failed]")).toBeNull();
   });
 
   it("refreshes active statuses on a bounded passive interval", async () => {
@@ -3141,21 +3162,93 @@ describe("the readers list while it loads and when it cannot load", () => {
   });
 
   it.each([
-    ["connection.failed", "The box didn't answer."],
-    ["connection.timed_out", "The box didn't answer."],
-    ["server.internal", "Request unsuccessful, please try again."],
-  ])("names a failed list in its own notice, with no page alert (%s)", async (code, cause) => {
+    ["connection.failed", "Can't reach the box."],
+    ["connection.timed_out", "Can't reach the box."],
+    [
+      "authorization.not_permitted",
+      "Couldn't load your card readers. You don't have permission to do that",
+    ],
+  ])("names a failed list in its own notice, with no page alert (%s)", async (code, words) => {
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
-    expect(text(failBox(el)!.querySelector("[role=alert]"))).toBe(
-      `Couldn't load your card readers. ${cause}`,
-    );
+    expect(text(failBox(el)!.querySelector("[role=alert]"))).toBe(words);
     const retry = failBox(el)!.querySelector("[data-first-read-retry]")!;
     expect(retry.getAttribute("variant")).toBe("secondary");
     expect(text(retry)).toBe("Try again");
     expect(pageAlert(el)).toBeNull();
     expect(loadBox(el)).toBeNull();
     expect(readerRows(el)).toBe(0);
+  });
+
+  it.each([undefined, "prepare"] as const)(
+    "offers one connection retry that reloads both card machine lists (%s)",
+    async (onboardingIntent) => {
+      const listReaders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+      const getOtherCardMachines = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
+      const listPaymentProviders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+      const listReaderHolders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+      const getPaymentSettings = vi.fn().mockRejectedValue({ code: "connection.failed" });
+      const { el } = await mount(
+        liveApi({
+          listReaders,
+          getOtherCardMachines,
+          listPaymentProviders,
+          listReaderHolders,
+          getPaymentSettings,
+        }),
+        { onboardingIntent },
+      );
+      await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+      await el.shadowRoot!.querySelector("dashboard-other-card-machines")!.updateComplete;
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      expect(retry.elements()).toHaveLength(1);
+      expect(pageAlert(el)).toBeNull();
+      expect(page.getByText("Can't reach the box.", { exact: true }).elements()).toHaveLength(1);
+
+      listPaymentProviders.mockResolvedValue(PROVIDERS);
+      listReaderHolders.mockResolvedValue([]);
+      listReaders.mockResolvedValue(READERS);
+      getPaymentSettings.mockResolvedValue({
+        revision: 1,
+        tipsEnabled: true,
+        testProviders: false,
+        testProvidersAvailable: true,
+      });
+      let reply!: (view: OtherCardMachinesView) => void;
+      getOtherCardMachines.mockImplementation(
+        () =>
+          new Promise<OtherCardMachinesView>((resolve) => {
+            reply = resolve;
+          }),
+      );
+      await retry.click();
+      await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+      expect(failBox(el)).not.toBeNull();
+      expect(page.getByText("Can't reach the box.", { exact: true }).elements()).toHaveLength(1);
+      reply({
+        revision: 1,
+        otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
+      });
+      await expect.element(page.getByRole("group", { name: "Bar terminal" })).toBeVisible();
+      await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+      expect(listReaders).toHaveBeenCalledTimes(2);
+      expect(getOtherCardMachines).toHaveBeenCalledTimes(2);
+      if (onboardingIntent === "prepare")
+        await expect
+          .element(page.getByRole("switch", { name: t("payments.test_providers_label") }))
+          .toBeVisible();
+      expect(retry.elements()).toHaveLength(0);
+    },
+  );
+
+  it("names Other card machines when that list alone fails", async () => {
+    const { el } = await mount(
+      liveApi({ getOtherCardMachines: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+    );
+    await expect
+      .element(page.getByText("Other card machines could not be loaded.", { exact: true }))
+      .toBeVisible();
+    expect(readerRows(el)).toBe(READERS.length);
   });
 
   it("keeps the rows usable under the notice when a later read of the list fails", async () => {
@@ -3201,15 +3294,85 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(readerRows(el)).toBe(READERS.length);
   });
 
-  it("keeps another list's failure in the page alert while the readers' failure stays in its notice", async () => {
+  it("keeps an independent refusal after the providers lose the same connection as the readers", async () => {
+    let failProviders!: (reason: unknown) => void;
     const { el } = await mount(
       stubApi({
+        listPaymentProviders: vi.fn(
+          () =>
+            new Promise<PaymentProviderRow[]>((_, reject) => {
+              failProviders = reject;
+            }),
+        ),
         listReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
         listReaderHolders: vi.fn().mockRejectedValue({ code: "server.internal" }),
       }),
     );
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
     expect(text(pageAlert(el))).toBe(codeMessage("server.internal"));
+    failProviders({ code: "connection.timed_out" });
+    await flush(el);
+    expect(text(pageAlert(el))).toBe(codeMessage("server.internal"));
+  });
+
+  it("retries the remaining failed reads on Prepare after the reader list loads", async () => {
+    const getOtherCardMachines = vi.fn().mockRejectedValue({ code: "connection.failed" });
+    const getPaymentSettings = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
+    const { el } = await mount(liveApi({ getOtherCardMachines, getPaymentSettings }), {
+      onboardingIntent: "prepare",
+    });
+    expect(readerRows(el)).toBe(READERS.length);
+    expect(failBox(el)).toBeNull();
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    expect(retry.elements()).toHaveLength(1);
+    const notice = q(el, "[data-first-read-failed]")!;
+    const settings = q(el, "dashboard-payments-settings")!;
+    expect(
+      settings.getBoundingClientRect().top - notice.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
+
+    getOtherCardMachines.mockResolvedValue({ revision: 1, otherCardMachines: [] });
+    getPaymentSettings.mockResolvedValue({
+      revision: 1,
+      tipsEnabled: true,
+      testProviders: false,
+      testProvidersAvailable: true,
+    });
+    await retry.click();
+    await expect.element(page.getByText("No other card machines yet.")).toBeVisible();
+    await expect
+      .element(page.getByRole("switch", { name: t("payments.test_providers_label") }))
+      .toBeVisible();
+    expect(retry.elements()).toHaveLength(0);
+  });
+
+  it("opens the linked reader while the machines retry is still waiting", async () => {
+    const originalUrl = location.href;
+    history.replaceState(null, "", "/payments/reader/r-1");
+    try {
+      const listReaders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+      const getOtherCardMachines = vi.fn().mockRejectedValue({ code: "connection.failed" });
+      const { el } = await mount(liveApi({ listReaders, getOtherCardMachines }));
+      await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+      expect(q(el, "[data-test=reader-editor]")).toBeNull();
+      listReaders.mockResolvedValue(READERS);
+      let reply!: (view: OtherCardMachinesView) => void;
+      getOtherCardMachines.mockImplementation(
+        () =>
+          new Promise<OtherCardMachinesView>((resolve) => {
+            reply = resolve;
+          }),
+      );
+      failBox(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+      try {
+        expect(q(el, "[data-test=reader-editor]")).not.toBeNull();
+      } finally {
+        reply({ revision: 1, otherCardMachines: [] });
+      }
+    } finally {
+      history.replaceState(null, "", originalUrl);
+    }
   });
 
   it("Try again reads the list again and shows the table", async () => {

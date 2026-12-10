@@ -84,6 +84,23 @@ function find<T extends Element = HTMLElement>(el: Panel, selector: string): T {
   return target!;
 }
 
+it("retries a failed first language read from the connection panel", async () => {
+  const getVenueLanguages = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.timed_out" })
+    .mockResolvedValue(saved);
+  const { el } = await mountWidget<Panel>("dashboard-venue-languages-panel", {
+    api: { getVenueLanguages } as unknown as DashboardApi,
+  });
+  const retry = () =>
+    el.shadowRoot!.querySelector<HTMLElement>('[data-stage="unreachable"] [data-first-read-retry]');
+  await expect.poll(retry).not.toBeNull();
+  retry()!.click();
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=main-language]")).not.toBeNull();
+  expect(retry()).toBeNull();
+  expect(getVenueLanguages).toHaveBeenCalledTimes(2);
+});
+
 async function change(el: Panel, field: string, value: string) {
   find(el, `[name=${field}]`).dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),

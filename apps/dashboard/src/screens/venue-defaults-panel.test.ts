@@ -119,15 +119,15 @@ it("shows a read failure with Retry, and Retry recovers", async () => {
   const r = rig();
   r.api.getVenueDefaults.mockRejectedValueOnce({ code: "server.unavailable" });
   const { el } = await mountWidget<Panel>("dashboard-venue-defaults-panel", { api: r.api });
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
-  expect(q(el, "[data-test=read-error]")!.getAttribute("role")).toBe("alert");
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
+  expect(q(el, "[data-first-read-failed] [role=alert]")!.getAttribute("role")).toBe("alert");
   expect(q(el, "section.settings-card dl")).toBeNull();
-  const retry = q(el, "[data-test=retry]") as HTMLElement;
-  expect(text(retry)).toBe("Retry");
+  const retry = q(el, "[data-first-read-retry]") as HTMLElement;
+  expect(text(retry)).toBe("Try again");
   retry.click();
   await expect.poll(() => text(q(el, "[data-test=saved-defaultTakeawayVatRate]"))).toBe("10%");
-  expect(q(el, "[data-test=read-error]")).toBeNull();
-  expect(q(el, "[data-test=retry]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
 });
 
 const combo = (el: Panel, name: string) => q(el, `wt-combobox[name=${name}]`) as WtCombobox | null;
@@ -185,8 +185,10 @@ it("hides Defaults where the region charges no takeaway VAT", async () => {
   expect(el.checkVisibility()).toBe(false);
   r.api.getVenueDefaults.mockRejectedValueOnce({ code: "server.unavailable" });
   r.liveData.invalidate([{ type: "settings.menu" }]);
-  await expect.poll(() => q(el, "[data-test=read-error]")?.checkVisibility()).toBe(true);
-  expect(q(el, "[data-test=retry]")!.checkVisibility()).toBe(true);
+  await expect
+    .poll(() => q(el, "[data-first-read-failed] [role=alert]")?.checkVisibility())
+    .toBe(true);
+  expect(q(el, "[data-first-read-retry]")!.checkVisibility()).toBe(true);
 });
 
 it("Edit offers the pickable takeaway rates as percentages, required and without search", async () => {
@@ -335,9 +337,9 @@ it("keeps a refusal at the bottom through a failed read and its recovery", async
   await expect.poll(() => bottom(el)).toBe(sentence);
   r.api.getVenueDefaults.mockRejectedValueOnce({ code: "management.failed" });
   r.liveData.invalidate([{ type: "settings.business_day" }]);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   r.liveData.invalidate([{ type: "settings.business_day" }]);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeNull();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   expect(bottom(el)).toBe(sentence);
   expect(combo(el, "defaultTakeawayVatRate")!.value).toBe("4.00");
 });
@@ -446,7 +448,7 @@ it("a save answer that arrives after a newer live value ends on the newer value"
   await expect.poll(() => q(el, "[data-test=edit]")).toBeTruthy();
   await expect.poll(() => savedRate(el)).toBe("21%");
   expect(q(el, "form")).toBeNull();
-  expect(q(el, "[data-test=read-error]")).toBeNull();
+  expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
 });
 
 it("a live read begun during the save that answers after it does not leave the save's answer showing", async () => {
@@ -495,14 +497,16 @@ it("a failed read after a successful save is a read failure, and the editor stay
   await edit(el);
   await pick(el, "defaultTakeawayVatRate", "4.00");
   await save(el);
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
-  expect(text(q(el, "[data-test=read-error]"))).toBe(codeMessage("server.unavailable"));
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(
+    codeMessage("server.unavailable"),
+  );
   expect(q(el, "form")).toBeNull();
   expect(q(el, "[data-test=edit]")).toBeTruthy();
   expect(savedRate(el)).toBe("4%");
   expect(r.api.putVenueDefaults).toHaveBeenCalledTimes(1);
-  (q(el, "[data-test=retry]") as HTMLElement).click();
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeNull();
+  (q(el, "[data-first-read-retry]") as HTMLElement).click();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   expect(savedRate(el)).toBe("4%");
 });
 
@@ -560,10 +564,10 @@ it.each(["answer", "failure"] as const)(
     await frame();
     await flush(el);
     expect(savedRate(el)).toBe("4%");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
     reload.resolve({ ...TAKEAWAY, defaultTakeawayVatRate: "21.00" });
     await expect.poll(() => savedRate(el)).toBe("21%");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   },
 );
 
@@ -589,7 +593,7 @@ it.each(["answer", "failure"] as const)(
     await frame();
     await flush(el);
     expect(savedRate(el)).toBe("21%");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   },
 );
 
@@ -732,8 +736,8 @@ it("Retry reads through the background client, as every read after the first doe
   const r = withBackground();
   r.api.getVenueDefaults.mockRejectedValueOnce({ code: "server.unavailable" });
   const { el } = await mountWidget<Panel>("dashboard-venue-defaults-panel", { api: r.api });
-  await expect.poll(() => q(el, "[data-test=retry]")).toBeTruthy();
-  (q(el, "[data-test=retry]") as HTMLElement).click();
+  await expect.poll(() => q(el, "[data-first-read-retry]")).toBeTruthy();
+  (q(el, "[data-first-read-retry]") as HTMLElement).click();
   await expect.poll(() => text(q(el, "[data-test=saved-defaultTakeawayVatRate]"))).toBe("10%");
   expect(r.api.getVenueDefaults).toHaveBeenCalledTimes(1);
   expect(r.background.getVenueDefaults).toHaveBeenCalledTimes(1);
@@ -787,7 +791,7 @@ async function savedOverNewerLiveValueThenFollowUpFails(
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   r.background.getVenueDefaults.mockRejectedValueOnce({ code: "server.unavailable" });
   pending.resolve({ ...TAKEAWAY, defaultTakeawayVatRate: "4.00" });
-  await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(savedRate(el)).toBe("4%");
   return el;
 }
@@ -798,7 +802,7 @@ it("a failed read after a save answered over a newer live value is tried again a
     const el = await savedOverNewerLiveValueThenFollowUpFails(r);
     await vi.advanceTimersByTimeAsync(2000);
     await expect.poll(() => savedRate(el)).toBe("21%");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -810,7 +814,7 @@ it("a card put back during a save still tries a failed follow-up read again", as
     const el = await savedOverNewerLiveValueThenFollowUpFails(r, { putBack: true });
     await vi.advanceTimersByTimeAsync(2000);
     await expect.poll(() => savedRate(el)).toBe("21%");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -836,7 +840,7 @@ it("a live read shown after a failed follow-up read stops the tries", async () =
     const el = await savedOverNewerLiveValueThenFollowUpFails(r);
     r.liveData.invalidate([{ type: "settings.business_day" }]);
     await expect.poll(() => savedRate(el)).toBe("21%");
-    expect(q(el, "[data-test=read-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")).toBeNull();
     const reads = r.background.getVenueDefaults.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(r.background.getVenueDefaults.mock.calls.length).toBe(reads);

@@ -533,9 +533,7 @@ it("retries a failed server list read once and shows the recovered boxes", async
   });
   const el = await mount(api);
   const alert = tableRoot(el).querySelector('[role="alert"]');
-  expect(alert?.textContent?.trim()).toBe(
-    `Boxes could not be loaded. ${codeMessage("connection.failed")}`,
-  );
+  expect(alert?.textContent?.trim()).toBe("Can't reach the box.");
   const retry = tableRoot(el).querySelector<HTMLElement>("[data-first-read-retry]");
   expect(retry?.textContent?.trim()).toBe("Try again");
   retry!.click();
@@ -549,6 +547,22 @@ it("retries a failed server list read once and shows the recovered boxes", async
   expect(inTable(el, `address-${STANDBY}`)?.textContent?.trim()).toBe(
     "https://standby.venue.example:8443",
   );
+});
+
+it("keeps the previous boxes when a live refresh fails and redraws after Try again", async () => {
+  const liveData = new LiveData();
+  const listServers = vi.fn().mockResolvedValue(listing);
+  const el = await mount(Object.assign(stubApi({ listServers }), { liveData }));
+  listServers.mockRejectedValueOnce({ code: "connection.timed_out" });
+  liveData.refresh();
+  const retry = () =>
+    tableRoot(el).querySelector<HTMLElement>('[data-stage="unreachable"] [data-first-read-retry]');
+  await expect.poll(retry).not.toBeNull();
+  expect(inTable(el, `address-${STANDBY}`)).not.toBeNull();
+  listServers.mockResolvedValueOnce({ ...listing, nodes: listing.nodes.slice(0, 1) });
+  retry()!.click();
+  await expect.poll(() => inTable(el, `address-${STANDBY}`)).toBeNull();
+  expect(retry()).toBeNull();
 });
 
 describe("servers screen removal", () => {
@@ -687,9 +701,10 @@ describe("servers screen removal", () => {
     expect(api.removeServer).toHaveBeenCalledOnce();
     expect(dialog(el).open).toBe(false);
     expect(await messageIn(dialog(el))).toBeNull();
-    const alert = tableRoot(el).querySelector("[role=alert]");
-    expect(alert!.textContent).toContain(codeMessage("connection.failed"));
-    expect(tableRoot(el).querySelector("tbody tr")).toBeNull();
+    const alert = tableRoot(el).querySelector('[data-stage="unreachable"] [role=alert]');
+    expect(alert?.textContent?.trim()).toBe("Can't reach the box.");
+    expect(inTable(el, `address-${STANDBY}`)).not.toBeNull();
+    expect(inTable(el, `remove-${STANDBY}`)).toBeNull();
   });
 
   it("a second press while the removal is in flight posts once", async () => {
@@ -1039,8 +1054,8 @@ describe("servers screen clearing", () => {
     expect(api.clearServer).toHaveBeenCalledOnce();
     expect(clearDialog(el).open).toBe(false);
     expect(await messageIn(clearDialog(el))).toBeNull();
-    const alert = tableRoot(el).querySelector("[role=alert]");
-    expect(alert!.textContent).toContain(codeMessage("connection.failed"));
+    const alert = tableRoot(el).querySelector('[data-stage="unreachable"] [role=alert]');
+    expect(alert?.textContent?.trim()).toBe("Can't reach the box.");
   });
 
   it("Cancel closes the confirmation without posting anything, and focus returns to the row's menu", async () => {
