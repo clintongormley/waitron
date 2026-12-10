@@ -163,16 +163,14 @@ for (const [width, height] of [
   });
 }
 
-it("at 390 px a quiet All zones says its one sentence on one line", async () => {
+it("at 390 px a quiet All zones gives its one sentence the page's width, less its own margins", async () => {
   const { root } = await allZones(390, 844, [
     ...free,
     ...[4, 5, 6].map((at) => tableIn("z1", at, { shortName: String(at) })),
   ]);
   const sentence = root.querySelector("[data-floor-calm] p")!;
   expect(sentence.textContent?.trim()).toBe("0 tables seated, nothing needed. 6 tables free.");
-  const words = document.createRange();
-  words.selectNodeContents(sentence);
-  expect(new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size).toBe(1);
+  expect([box(sentence).left, box(sentence).right]).toEqual([16, 390 - 16]);
 });
 
 it("at 1280 px All zones draws its dots and no arrows", async () => {
