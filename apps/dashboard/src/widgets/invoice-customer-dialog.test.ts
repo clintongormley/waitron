@@ -178,8 +178,8 @@ it.each([true, false])(
     await searched(el);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const rowLinks = [...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>("tbody a")];
-    expect(rowLinks.map((link) => link.getAttribute("href"))).toEqual(
+    const openers = [...table.shadowRoot!.querySelectorAll("tbody .row-activate")];
+    expect(openers.map((opener) => opener.getAttribute("href"))).toEqual(
       canInspect
         ? [
             "/invoices/from/2026-09-30/to/2026-09-30/invoice/00000000-0000-4000-8000-000000000011",
@@ -188,7 +188,7 @@ it.each([true, false])(
           ]
         : [],
     );
-    expect(rowLinks.map((link) => link.getAttribute("aria-label"))).toEqual(
+    expect(openers.map((opener) => opener.getAttribute("aria-label"))).toEqual(
       canInspect
         ? ["Open invoice F1-2026-0011", "Open invoice F1-2026-0020", "Open invoice F1-2026-0003"]
         : [],

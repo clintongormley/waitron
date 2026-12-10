@@ -353,6 +353,7 @@ describe("a route's system ENOSPC on a real full disk", () => {
 
 describe("the Box status read and free-space deletion on a real full disk", () => {
   const MIB = 1024 * 1024;
+  const customerInvoiceId = randomUUID();
   let root: string | undefined;
   let store: Awaited<ReturnType<typeof openVenueDatabase>> | undefined;
   let app: Hono;
@@ -432,6 +433,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       })
       .returning({ id: sales.id });
     await db.insert(sales).values({
+      id: customerInvoiceId,
       source: "device",
       deviceId,
       nodeId,
@@ -909,6 +911,8 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       invoices: [
         {
           invoice: "FD/318",
+          saleId: customerInvoiceId,
+          issueDay: "2026-10-20",
           issuedAt: "2026-10-20T09:00:00.000Z",
           name: "Jordi Customer Ltd",
           total: "50.00",
