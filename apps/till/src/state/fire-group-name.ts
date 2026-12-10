@@ -1,6 +1,6 @@
 import type { TillCourse } from "../api/device-session-api.js";
 import { fill, t } from "../i18n/t.js";
-import { courseNamesText, groupNumberText } from "../widgets/group-name.js";
+import { courseNamesText, groupName, groupNumberText } from "../widgets/group-name.js";
 import type { LayoutGroup } from "./draft-layout.js";
 import { newOrderItems } from "./new-order-count.js";
 import type { OrderLine } from "./working-order.js";
@@ -43,6 +43,13 @@ function coursesName(group: LayoutGroup, lines: readonly OrderLine[]): string {
     .join(" + ");
 }
 
+/** The names of the known courses among `ids`, in course order. */
+const knownCourseNames = (ids: readonly string[], courses: readonly TillCourse[]): string[] =>
+  ids
+    .flatMap((id) => courses.find((course) => course.id === id) ?? [])
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((course) => course.name);
+
 /** What joining each held group, given in firing order, is called, by group id: its courses, in
  * course order as its sent heading lists them, or its number when none of them is known. */
 export function joinedGroupNames(
@@ -50,10 +57,7 @@ export function joinedGroupNames(
   courses: readonly TillCourse[],
 ): Map<string, JoinedGroupName> {
   const named = held.map((group) => {
-    const known = group.courseIds
-      .flatMap((id) => courses.find((course) => course.id === id) ?? [])
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .map((course) => course.name);
+    const known = knownCourseNames(group.courseIds, courses);
     return { group, known, text: courseNamesText(known) };
   });
   return new Map(
@@ -73,6 +77,22 @@ export function joinedGroupNames(
       ];
     }),
   );
+}
+
+/** The courses of groups no longer held, each named once, then the number of each group none of
+ * whose courses is known. */
+export function goneGroupsText(
+  groups: readonly HeldGroupLabel[],
+  courses: readonly TillCourse[],
+): string {
+  const names = knownCourseNames(
+    groups.flatMap(({ courseIds }) => courseIds),
+    courses,
+  );
+  const unnamed = groups.filter(
+    ({ courseIds }) => knownCourseNames(courseIds, courses).length === 0,
+  );
+  return courseNamesText([...new Set(names), ...unnamed.map(groupName)]);
 }
 
 const joinsNumber = (n: string) => fill(t("table.draft_joins_group"), { n });

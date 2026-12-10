@@ -5,7 +5,12 @@ import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { draftLayout } from "./draft-layout.js";
 import type { Place } from "./draft-place.js";
-import { fireGroupNames, joinedGroupNames, type HeldGroupLabel } from "./fire-group-name.js";
+import {
+  fireGroupNames,
+  goneGroupsText,
+  joinedGroupNames,
+  type HeldGroupLabel,
+} from "./fire-group-name.js";
 import type { OrderLine } from "./working-order.js";
 
 type Held = HeldGroupLabel & { displayNumber: number };
@@ -163,5 +168,32 @@ describe("fireGroupNames", () => {
       `Principales · ${es["table.draft_joins_courses"].replace("{courses}", "Entrantes")}`,
     );
     expect(names(joining, [heldGroup("g-7", 7, "mains")], spanish)[0]!.name).toBe("Principales");
+  });
+});
+
+describe("goneGroupsText", () => {
+  it.each([
+    [
+      "one group's courses in course order",
+      [heldGroup("a", 4, "desserts", "starters")],
+      "Starters, Desserts",
+    ],
+    [
+      "each course once, for groups of the same courses",
+      [heldGroup("a", 4, "starters", "mains"), heldGroup("b", 5, "starters", "mains")],
+      "Starters, Mains",
+    ],
+    [
+      "a course two groups share once, in course order across them",
+      [heldGroup("a", 4, "mains", "desserts"), heldGroup("b", 5, "starters", "mains")],
+      "Starters, Mains, Desserts",
+    ],
+    [
+      "a number only for the group with no known course",
+      [heldGroup("a", 4, "gone"), heldGroup("b", 5, "gone", "mains"), heldGroup("c", 6)],
+      "Mains, Group 4, Group 6",
+    ],
+  ])("names %s", (_case, groups, text) => {
+    expect(goneGroupsText(groups, courses)).toBe(text);
   });
 });
