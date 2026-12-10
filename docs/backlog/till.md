@@ -1294,9 +1294,10 @@ checks, not a server polling or physical-till trial.
 
 New order's editable and read-only row labels and the basket's measured quantities use the
 screen's decimal mark. `till-table-order-screen.new-order-quantities.test.ts` checks English and
-Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed units and retained
-trailing zeros. Its native Send these checks still emit `0.375` when Spanish shows `0,375`;
-names and notes keep their punctuation. These component checks do not exercise server persistence.
+Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed units and that
+trailing zeros are dropped from the text but kept in the stored quantity. Its native Send these
+checks still emit `0.375` when Spanish shows `0,375`; names and notes keep their punctuation. These
+component checks do not exercise server persistence.
 
 Choosing Keep in an unavailable dish's panel survives a refresh of that saved line in the
 open screen. The warning stays and the dish still cannot be sent. A different draft, bill, store

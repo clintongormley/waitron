@@ -161,17 +161,22 @@ it("keeps 28 px when a measured dish was saved with no word for its unit", async
   expect(button.querySelector(".row-qty")!.textContent).toBe("1");
 });
 
-it.each([390, 1280])(
-  "at %i px a new dish with a unit, saved and read back as 1.000, leaves every name where 1 does",
-  async (width) => {
-    const entered = await nameStarts(width, undefined, "srv", "1");
+it.each([
+  [390, "1", "1.000"],
+  [1280, "1", "1.000"],
+  [390, "0.5", "0.500"],
+  [1280, "0.5", "0.500"],
+])(
+  "at %i px a new dish of %s of a unit, saved and read back as %s, leaves every name in place",
+  async (width, typed, stored) => {
+    const entered = await nameStarts(width, undefined, "srv", typed);
     cleanupWidgets();
-    const saved = await nameStarts(width, undefined, "srv", "1.000");
+    const saved = await nameStarts(width, undefined, "srv", stored);
     expect(saved.sent.length).toBeGreaterThan(1);
     expect(saved.sent).toEqual(entered.sent);
     expect(saved.fresh).toHaveLength(2);
     expect(saved.fresh).toEqual(entered.fresh);
     const quantity = rowOpen(saved.el, 1).querySelector(".row-qty")!;
-    expect(quantity.textContent!.trim()).toBe("1 srv");
+    expect(quantity.textContent!.trim()).toBe(`${typed} srv`);
   },
 );

@@ -102,11 +102,7 @@ export function displayQuantity(product: TillProduct, quantity: string): string 
 
 export function quantityLabel(line: Pick<OrderLine, "product" | "quantity">): string {
   const unit = unitName(line.product);
-  const whole = quantityPlaces(line.quantity) === 0;
-  const quantity = formatDecimalInput(
-    whole ? trimQuantity(line.quantity) : line.quantity,
-    currentLocale(),
-  );
+  const quantity = formatDecimalInput(trimQuantity(line.quantity), currentLocale());
   return unit === "" ? quantity : `${quantity} ${unit}`;
 }
 
