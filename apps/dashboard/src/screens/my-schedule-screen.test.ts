@@ -197,6 +197,22 @@ describe("my-schedule-screen", () => {
     expect(api.getStaffRoster).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["swap.shift_unavailable", [{ ...offeredToMe, fromShift: null }]],
+    ["swap.not_found", []],
+  ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
+    const api = stubApi({
+      acceptSwap: vi.fn().mockRejectedValue({ code }),
+      listMySwaps: vi.fn().mockResolvedValueOnce([offeredToMe]).mockResolvedValue(refreshed),
+    });
+    const { el } = await mount(api);
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")).toBeNull(),
+    );
+  });
+
   it("offers one of my shifts to a colleague → requestSwap with a null return leg, never a personId", async () => {
     const api = stubApi();
     const { el } = await mount(api);

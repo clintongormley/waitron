@@ -552,6 +552,8 @@ day. For recurring opening hours, menu periods and staffing demand, show the clo
 
 `formatScheduledShift` takes the stored start and end instants and their offsets in minutes. It
 returns separate `date` and `timeRange` labels so a row can wrap between the two.
+`hasSwapShiftTimes(swap)` requires the offered shift’s timing and the return shift’s timing when the
+offer names a return shift. Both staff schedules use it before drawing Accept.
 
 Calendar and attendance day headings use `formatBusinessDate`. On phone Calendar the whole date
 is the day button. Use `formatWeekday(day, locale, style)`, `formatDayNumber(day, locale)` and

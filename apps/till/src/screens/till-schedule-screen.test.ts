@@ -214,6 +214,22 @@ describe("till-schedule-screen", () => {
     await vi.waitFor(() => expect(root(el).querySelector("wt-button.accept")).not.toBeNull());
   });
 
+  it.each([
+    ["swap.shift_unavailable", [{ ...swaps[0], toShift: null }]],
+    ["swap.not_found", []],
+  ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
+    const api = stubApi({
+      acceptSwap: vi.fn().mockRejectedValue({ code }),
+      listMySwaps: vi.fn().mockResolvedValueOnce([swaps[0]]).mockResolvedValue(refreshed),
+    });
+    const { el } = await mount(api);
+
+    root(el).querySelector<HTMLElement>("wt-button.accept")!.click();
+    await vi.waitFor(() =>
+      expect(root(el).querySelector<HTMLElement>("wt-button.accept")).toBeNull(),
+    );
+  });
+
   it("renders my time off with its kind, dates and status", async () => {
     const { el } = await mount(stubApi());
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);

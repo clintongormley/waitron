@@ -251,3 +251,4 @@ what its card showed, and open a finished day only when `finishedDayCurrent` fin
 Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
 for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
 together as separate groups so a phone can wrap between them.
+Both staff schedules use `hasSwapShiftTimes` from the same file before drawing Accept for an offer.

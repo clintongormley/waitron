@@ -480,7 +480,7 @@ export class WorkforceBackend {
   /** Deletes a shift on a DRAFT version. Same guards as `updateShift`. */
   async removeShift(tx: Transaction, input: { shiftId: string }): Promise<void> {
     await this.shiftForWrite(tx, input.shiftId);
-    // Deleting a return shift would otherwise turn the exchange into a giveaway.
+    // An open exchange would otherwise become a giveaway when its return shift is deleted.
     await withdrawOpenSwaps(tx, sql`select ${input.shiftId}`);
     await tx.execute(sql`delete from shifts where id = ${input.shiftId}`);
   }

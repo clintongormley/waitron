@@ -232,6 +232,8 @@ describe("listSwapsForPerson", () => {
     const read = async (personId: string, id: string) =>
       (await run((tx) => listSwapsForPerson(tx, { personId }))).find((row) => row.id === id);
     expect(await read(me, pending)).toMatchObject({ fromShift: original, toShift: returning });
+    const reassignedReturn = await insertShiftSwap(suite.db, { ...exchange, toPersonId: me });
+    expect(await read(me, reassignedReturn)).toMatchObject({ fromShift: original, toShift: null });
     const draft = await run((tx) => backend.copyPublishedToDraft(tx, { versionId }));
     const copiedShiftId = draft.shiftIds.get(fromShiftId)!;
     const newStart = "2026-12-07T17:00:00Z";
@@ -266,6 +268,7 @@ describe("listSwapsForPerson", () => {
     ["change offset", "2026-12-21"],
     ["remove offered", "2026-12-28"],
     ["remove return", "2027-01-04"],
+    ["change end time", "2027-01-11"],
   ] as const)(
     "withdraws an accepted swap from both people and Approvals on %s",
     async (edit, period) => {
@@ -306,6 +309,8 @@ describe("listSwapsForPerson", () => {
             return backend.updateShift(tx, { shiftId: offeredCopy, personId: assignee });
           case "change offset":
             return backend.updateShift(tx, { shiftId: returnCopy, endsOffsetMinutes: 60 });
+          case "change end time":
+            return backend.updateShift(tx, { shiftId: returnCopy, endsAt: `${period}T19:00:00Z` });
           case "remove offered":
             return backend.removeShift(tx, { shiftId: offeredCopy });
           case "remove return":

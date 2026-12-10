@@ -3,7 +3,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { formatDateRange } from "@waitron/shared";
-import { formatScheduledShift } from "@waitron/dashboard-modules";
+import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -313,7 +313,10 @@ export class MyScheduleScreen extends LitElement {
 
   /** A failed refresh after the write is a load failure, which the list's own controller has
    * already recorded in `failed`, so only the write's own failure reaches `refused`. */
-  async #act(write: () => Promise<void>, refused: (error: unknown) => void): Promise<void> {
+  async #act(
+    write: () => Promise<void>,
+    refused: (error: unknown) => void | Promise<void>,
+  ): Promise<void> {
     if (this.busy) return;
     const connection = this.#connection;
     this.busy = true;
@@ -322,7 +325,7 @@ export class MyScheduleScreen extends LitElement {
       try {
         await write();
       } catch (error) {
-        if (this.isConnected && connection === this.#connection) refused(error);
+        if (this.isConnected && connection === this.#connection) await refused(error);
         return;
       }
       if (!this.isConnected || connection !== this.#connection) return;
@@ -335,7 +338,13 @@ export class MyScheduleScreen extends LitElement {
   #accept(swapId: string): void {
     void this.#act(
       () => this.api.acceptSwap(swapId),
-      (error) => (this.noticeCode = codeOf(error)),
+      async (error) => {
+        const code = codeOf(error);
+        this.noticeCode = code;
+        if (code === "swap.shift_unavailable" || code === "swap.not_found") {
+          await this.#loadLists().catch(() => {});
+        }
+      },
     );
   }
 
@@ -540,10 +549,7 @@ export class MyScheduleScreen extends LitElement {
         ? this.#personName(swap.requestedByPersonId)
         : this.#personName(swap.toPersonId);
     const acceptable =
-      swap.direction === "offered_to_me" &&
-      swap.status === "requested" &&
-      swap.fromShift !== null &&
-      (swap.toShiftId === null || swap.toShift !== null);
+      swap.direction === "offered_to_me" && swap.status === "requested" && hasSwapShiftTimes(swap);
     return html`<li data-test=${`swap-${swap.id}`}>
       <div>
         ${other} ·

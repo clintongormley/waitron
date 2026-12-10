@@ -1,5 +1,5 @@
 import { formatDateRange } from "@waitron/shared";
-import { formatScheduledShift } from "@waitron/workforce/hours-time";
+import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -365,7 +365,10 @@ export class TillScheduleScreen extends LitElement {
     ]);
   }
 
-  async #act(fn: () => Promise<void>, refused: (error: unknown) => void): Promise<void> {
+  async #act(
+    fn: () => Promise<void>,
+    refused: (error: unknown) => void | Promise<void>,
+  ): Promise<void> {
     if (!this.isConnected || this.busy) return;
     const connection = this.#connection;
     this.busy = true;
@@ -376,7 +379,7 @@ export class TillScheduleScreen extends LitElement {
       await this.#reload();
     } catch (error) {
       if (!this.isConnected || connection !== this.#connection) return;
-      refused(error);
+      await refused(error);
     } finally {
       if (this.isConnected && connection === this.#connection) this.busy = false;
     }
@@ -385,7 +388,11 @@ export class TillScheduleScreen extends LitElement {
   #accept(swapId: string): void {
     void this.#act(
       () => this.api.acceptSwap(swapId),
-      (error) => (this.noticeCode = (error as { code?: string }).code ?? "server.internal"),
+      async (error) => {
+        const code = (error as { code?: string }).code ?? "server.internal";
+        this.noticeCode = code;
+        if (code === "swap.shift_unavailable" || code === "swap.not_found") await this.#reload();
+      },
     );
   }
 
@@ -611,8 +618,7 @@ export class TillScheduleScreen extends LitElement {
                         }
                       </div>
                       ${
-                        swap.fromShift !== null &&
-                        (swap.toShiftId === null || swap.toShift !== null)
+                        hasSwapShiftTimes(swap)
                           ? html`<wt-button
                               class="accept"
                               variant="primary"

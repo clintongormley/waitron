@@ -1,6 +1,7 @@
 import { html } from "lit";
 import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
 import type { AttendanceChange } from "../attendance-contract.js";
+import type { PersonSwapRow } from "../schedule-reads.js";
 import type { ShiftTiming } from "../shift-swaps.js";
 
 export function storedAttendanceTime(at: string, offset: number): string {
@@ -25,6 +26,12 @@ export function formatScheduledShift(shift: ShiftTiming, locale: string) {
     date: formatBusinessDate(day, locale),
     timeRange: formatTimeRange(start.slice(11, 16), shortAttendanceLabel(end, day)),
   };
+}
+
+export function hasSwapShiftTimes(
+  swap: Pick<PersonSwapRow, "fromShift" | "toShiftId" | "toShift">,
+) {
+  return swap.fromShift !== null && (swap.toShiftId === null || swap.toShift !== null);
 }
 
 export function shortAttendanceTime(at: string, offset: number, workDate: string) {
