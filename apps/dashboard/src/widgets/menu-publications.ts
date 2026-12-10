@@ -934,7 +934,7 @@ export class MenuPublicationsPanel extends LitElement {
 
   override render(): TemplateResult {
     const queued = this.answer?.editions.filter((edition) => edition.state === "queued") ?? [];
-    const warning =
+    const readError =
       this.readError && !(this.connectionShown && isUnreachableReadError(this.readError.error))
         ? codeMessage(codeOf(this.readError.error))
         : null;
@@ -962,8 +962,8 @@ export class MenuPublicationsPanel extends LitElement {
                 ></wt-data-table>`
         }
         ${
-          warning !== null
-            ? html`<p class="late-refusal" role="alert" data-test="editions-error">${warning}</p>
+          readError !== null
+            ? html`<p class="late-refusal" role="alert" data-test="editions-error">${readError}</p>
                 <div class="retry">
                   <wt-button
                     data-test="editions-retry"
