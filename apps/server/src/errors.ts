@@ -993,7 +993,7 @@ declare module "@waitron/shared" {
     "bill.reopened": { workingOrderId: string };
     /** Corrections took the bill's receipt or full invoice to zero. */
     "bill.closed_at_zero": { workingOrderId: string };
-    /** Reopen bill or Close without paying found no ticket on the bill. */
+    /** Reopen bill found no ticket on the bill. */
     "bill.not_issued": { workingOrderId: string };
     /**
      * Reopen bill found dishes neither served in full nor taken off service, printed with Print

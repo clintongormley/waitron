@@ -158,7 +158,7 @@ held until the adviser answers Q8. Where the company can pay afterwards instead,
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
 arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with everything still owed.
-(2026-12-10, A1986: for a printed bill the box can now do otherwise; see the note of that date under
+(2026-12-10, A1986: the box can now bill only the served dishes; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
 Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is piece 5, giving back the part of a booking's payment the meal did not use. Fiscal: the owner lands it.
@@ -1314,7 +1314,8 @@ never came offers **Stop these dishes and reopen** (CANCEL-UNSERVED PR 2, [plan]
 owner's "yes", lane L `questions.md`, 16:43). It stops those dishes in the kitchen and leaves them off
 the reopened bill, except a dish the kitchen had started or finished, which keeps its charge there
 (watcher, 22:42). On the till, that dish's ⋮ sheet among the sent dishes offers **Discount…**, as for any dish cancelled with its charge kept, which takes the charge off with a reason (A1599). An extra of that dish the kitchen had not started comes off. The stop is not offered on a bill holding a payment, one given back in full included.
-(2026-12-10: it is; the payments move to the reopened bill. Watcher, lane C `questions.md`, 01:56.)
+(2026-12-10: it is; the payments move to the reopened bill, and when they come to exactly what is left
+on it, its receipt is issued and it is settled at once. Watcher, lane C `questions.md`, 01:56 and 05:54.)
 A dish held in an unsent group is stopped without being fired; D4 still applies to **Mark served**._
 
 _2026-11-26: **Reopen bill**, **Pay for items** on a printed bill and a cancel that files a corrective
@@ -1334,16 +1335,22 @@ was served**, which cancels the receipt rather than correcting it, still refuses
 (`fiscal.original_refused`, `fiscal.original_unanswered`, `packages/fiscal-verifactu/src/backend.ts`'s
 `recordVoid`).)
 
-_2026-12-10 (A1986, pull request 1a-i): the box can close a table's printed bill whose guests left
+_2026-12-10 (A1986, pull requests 1a-i and 1a-ii): the box can close a table's bill whose guests left
 without paying, when something on it was served (`/api/bills/:id/close-without-paying`; no till
-screen uses it yet). The owner, 9 December: "If a dish is served then it should be billed". One
-corrective takes the charged dishes nobody was served off the receipt, and what the served dishes
-still owe is recorded unpaid; served dishes worth 0.00 with nothing paid settle the invoice instead.
-When the payments cover the served dishes, the close is refused. A set menu with any dish served
-stays at its whole price, and the close is refused when charged dishes must come off a receipt that
-spreads its amounts across VAT rates, or one whose payment on account leaves no room for the
-correction (both the lane watcher's choices, lane C `questions.md`, 9 December 23:07 and 10 December
-01:32). **Reopen bill** afterwards leaves off the dishes whose charge came off, started or not, with
+screen uses it yet). The owner, 9 December: "If a dish is served then it should be billed". What the
+served dishes still owe is recorded unpaid; served dishes worth 0.00 with nothing paid settle the
+invoice instead. When the payments cover the served dishes, the close is refused._
+
+- _No receipt yet: every unserved dish comes off the bill, its set menus are worked out again, as
+  cancelling a dish does (watcher, lane C `questions.md`, 9 December 23:45), and one receipt is issued
+  for what is left. A discount that no longer fits refuses the close, as it refuses printing._
+- _A receipt already: one corrective takes the charged dishes nobody was served off it. A set menu with
+  any dish served stays at its whole price, and the close is refused when charged dishes must come off
+  a receipt that spreads its amounts across VAT rates, or one whose payment on account leaves no room
+  for the correction (both the lane watcher's choices, lane C `questions.md`, 9 December 23:07 and 10
+  December 01:32)._
+
+_**Reopen bill** afterwards leaves off the dishes whose charge came off, started or not, with
 their part of any amount given off._
 
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
