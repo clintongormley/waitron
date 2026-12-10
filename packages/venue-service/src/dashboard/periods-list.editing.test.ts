@@ -1126,6 +1126,36 @@ it.each(["new", "p1", "missing"])(
     expect(location.search).toBe("?keep=yes");
   },
 );
+it("floats a saved period refusal below the first department's headings when it is empty", async () => {
+  await page.viewport(1440, 800);
+  history.replaceState({}, "", "/periods/period/missing");
+  const data = twoDepartments();
+  data.departments[0]!.periods = [];
+  const el = await mount((async () => data) as DashboardRequest);
+  await expect.poll(() => location.pathname).toBe("/periods");
+  const grid = table(el)!.shadowRoot!;
+  const firstDepartment = grid.querySelector('tr[data-row-key="department:restaurant"]')!;
+  expect(firstDepartment.textContent).toContain("No periods");
+  const headings = grid.querySelector("tr[data-repeated-headings]")!;
+  expect(headings.previousElementSibling?.getAttribute("data-row-key")).toBe(
+    "department:restaurant",
+  );
+  const notice = tableRefusal(el)!;
+  expect(notice).toBeVisible();
+  await expect
+    .poll(() => notice.getBoundingClientRect().top - headings.getBoundingClientRect().bottom)
+    .toBeCloseTo(0, 0);
+  await userEvent.click(notice.shadowRoot!.querySelector("wt-icon-button")!);
+  await expect.poll(() => tableRefusal(el)).toBeNull();
+  await expect
+    .poll(() =>
+      grid
+        .querySelector('tr[data-row-key="department:restaurant"]')
+        ?.nextElementSibling?.getAttribute("data-row-key"),
+    )
+    .toBe("department:bar");
+});
+
 it("shows the saved period refusal when there are no departments to list", async () => {
   history.replaceState({}, "", "/periods/period/missing");
   const data = { ...model(), departments: [] };

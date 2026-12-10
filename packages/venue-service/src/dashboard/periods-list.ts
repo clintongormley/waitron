@@ -622,7 +622,12 @@ export class PeriodsList extends LitElement {
                     .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
                     hide-tree-spacer
                     .rowCollapsible=${() => false}
-                    .rowRepeatsHeadings=${(row: PeriodRow) => row.kind === "department" && row.periods.length > 0}
+                    .rowRepeatsHeadings=${(row: PeriodRow) =>
+                      row.kind === "department" &&
+                      (row.periods.length > 0 ||
+                        (this.address === null &&
+                          this.periodNotice !== undefined &&
+                          row.id === groups[0]?.department.id))}
                     .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
                     .rowCellParts=${(row: PeriodRow) =>
                       row.kind !== "department"
