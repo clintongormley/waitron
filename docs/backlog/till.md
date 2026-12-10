@@ -66,21 +66,6 @@ Left open by A429 slice 4
   tables' labels overlap while they line up mid-drag.
 - The new floor test files repeat their setup; shared helpers were left out to avoid churn.
 
-## A561. A 2 × 2 table's name is cut short on the till map
-
-**A561 (2026-10-13).** On the till's floor map a 2 × 2 table shows its name cut to "Cou…" (seen
-for Counter 4 after a split, A503 part 3's look, `~/waitron-campaign-c/a503-3-shots`, shots
-`7-map-after-counter4-*`). Small tables are more common now that a split-off table keeps its own
-size. How a small table shows its name is part of the owner's redesign of the table screens.
-
-## A562. A 2 × 2 table shows no name in the floor plan editor
-
-**A562 (2026-10-13).** In the dashboard floor plan editor a 2 × 2 table, for example one put back
-on the plan at its kept size, shows no visible name (A503 part 3's look, shots
-`8-counter3-put-back-*`). Since #1604 a table comes back at its kept size rather than 8 × 8, so this
-is seen more. A672 decided its handles: a selected 2 × 2 shows its four corners and no side dots.
-Next: its name waits on the same decision as A561, in `wt-floor-plan-canvas`.
-
 ## A turned floor plan table narrower than its unturned box stops short of the plan's left or top edge
 
 **Left open by A672 (2026-10-16).** A table's saved x and y are its corner before it is turned, and
@@ -519,15 +504,12 @@ nothing ("yes we should issue the corrective", owner, 2026-11-18, question 6 of 
 refunded on arrival ([comparison](../superpowers/specs/2026-11-15-booking-fees-and-no-show-charges.md)).
 
 
-## On a 390 px phone the floor map cuts table names short at every text size.
+## A few table names are still cut on the till map's smallest tables
 
-It fits twelve
-tables in squares about 30 px wide, so a name longer than three or four letters shows "Terr…"
-until the map is pinched (the map's `text-overflow: ellipsis`,
-`packages/ui/src/components/wt-floor-map.ts`). Left open by A841 slice 10b. At 360 px the labels
-read "Uns…" and "Sin …" (A797 slice 3's LOOK, 2026-10-26, `l-floor-360-*.png` in
-`~/waitron-campaign-c/a797-3-shots/`).
-
+Left open by A1991 (2026-12-10), which draws a name smaller until it fits, down to 0.6 of its size.
+On a 30 px table with 17 px text, a name such as "C104" is still cut while the table has a ring, and a
+longer one such as "C1042" can be cut without one. On a table turned like a diamond, "B10" is cut, and
+"B2" while it has a ring. Pinching the map shows it whole.
 
 ## Bundle: Printer identity at enrolment
 
@@ -596,12 +578,11 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   Settle the shared outline in the owner's look review.
 - **A859. Till layout banner and floor menu.** Review the banner and the phone menu heading.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
-- **A561. A 2 × 2 table's name is cut short on the till map.** It shows "Cou…".
-  [Detail](till.md#a561-a-2--2-tables-name-is-cut-short-on-the-till-map)
-- **A562. A 2 × 2 table shows no name in the floor plan editor.** It goes with A561.
-  [Detail](till.md#a562-a-2--2-table-shows-no-name-in-the-floor-plan-editor)
-- **On a 390 px phone the floor map cuts table names short at every text size.**
-  [Detail](till.md#on-a-390-px-phone-the-floor-map-cuts-table-names-short-at-every-text-size)
+- **A few table names are still cut on the till map's smallest tables.**
+  [Detail](till.md#a-few-table-names-are-still-cut-on-the-till-maps-smallest-tables)
+- **axe-core's `label-content-name-mismatch` fails some floor map tables that draw a job** (A1991's
+  review, 2026-12-10): a linked party's first table, whose party label is spoken between its name and
+  the job, and a table drawing a full job with its time.
 - **A550. Till booking warnings when changing the layout or seating guests.**
   [Detail](till.md#a550-till-booking-warnings-when-changing-the-layout-or-seating-guests)
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or

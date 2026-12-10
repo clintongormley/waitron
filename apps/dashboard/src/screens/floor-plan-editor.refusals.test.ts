@@ -430,6 +430,7 @@ it("a booked table the draft deleted comes back as opened, marked with its booki
   expect(drawn(el, "m2")).toEqual({
     key: "m2",
     label: "T2",
+    shortLabel: "T2",
     fixed: true,
     placement: { ...placement, x: 20, shape: "round" },
     refused: "Booked 12 Oct, 21:00",

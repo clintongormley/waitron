@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { render } from "lit";
+import { describe, expect, it, vi } from "vitest";
 import type { FloorMapCue, FloorMapJob } from "../floor-map-fills.js";
 import { fakeCaptionMetrics } from "../test-helpers.js";
 import {
@@ -100,6 +101,20 @@ describe("the room's one name form, chosen from its tables at their busiest", ()
     expect(namesIn([joined(12.7), neighbour])).toEqual(["T4+T5", "B2"]);
   });
 
+  it("fits a ringed pair of round tables pushed together by their joined box, not as a circle", () => {
+    // Inside the ring and the fill's inset the 50px name has 68 - 2 × 9 = 50px.
+    const placement = { x: 0, y: 0, width: 3, height: 3, shape: "round", rotation: 0 } as const;
+    const [stool] = group("B1", "B1", placement, { placement, outline: "overdue" }).members;
+    const pair = {
+      ...group("B1+B2", "B1+B2", { width: 6.8, height: 3 }),
+      members: [stool!, stool!],
+    };
+    const host = document.createElement("div");
+    render(captionOf(pair, SCALE, undefined, metrics, false, false).caption!.content, host);
+    expect(host.querySelector('[part="name"]')!.textContent).toBe("B1+B2");
+    expect(host.querySelector('[part="name"] > span')).toBeNull();
+  });
+
   it("judges a linked table whose party's job and cue are drawn elsewhere by its name alone", () => {
     // 38px high shows a cue: beside the compact cue the name has 113 - 2 × 12 = 89px, alone inside the ring 103px.
     const busy = { fill: "seated", cue: deliveryCue, job } as const;
@@ -151,5 +166,14 @@ describe("RoomNameForm", () => {
     expect(form.shortNames(room, [...inputs], true, () => true)).toBe(false);
     expect(form.shortNames(room, [SCALE * 2, metrics], false, () => true)).toBe(false);
     expect(form.shortNames(room, [SCALE * 2, metrics], true, () => true)).toBe(true);
+  });
+
+  it("asks no table again while its inputs are equal", () => {
+    const form = new RoomNameForm();
+    const needsShort = vi.fn(() => false);
+    form.shortNames(room, [SCALE, metrics], true, needsShort);
+    expect(needsShort).toHaveBeenCalledTimes(2);
+    form.shortNames(room, [SCALE, metrics], true, needsShort);
+    expect(needsShort).toHaveBeenCalledTimes(2);
   });
 });

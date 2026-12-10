@@ -149,10 +149,10 @@ it("uses every table's short name in a room where one full name cannot fit, and 
   ]);
   const small = button(map, "small");
   expect(small.querySelector('[part="name"]')?.textContent).toBe("R12");
-  expect(small.getAttribute("aria-label")).toBe("Riverside 12 (R12), Free");
+  expect(small.getAttribute("aria-label")).toBe("Riverside 12, R12, Free");
   const large = button(map, "large");
   expect(large.querySelector('[part="name"]')?.textContent).toBe("R14");
-  expect(large.getAttribute("aria-label")).toBe("Riverside 14 (R14), Free");
+  expect(large.getAttribute("aria-label")).toBe("Riverside 14, R14, Free");
   expect(button(map, "bar").querySelector('[part="name"]')?.textContent).toBe("Bar");
 });
 
@@ -325,7 +325,7 @@ it("names a joined party by its tables' short names in a short-name room, and co
     PHONE_FONT,
   );
   expect(nameOf(map, "4")).toBe("T4+T5+T7");
-  expect(button(map, "4").getAttribute("aria-label")).toBe("Terrace 4+5+7 (T4+T5+T7), Free");
+  expect(button(map, "4").getAttribute("aria-label")).toBe("Terrace 4+5+7, T4+T5+T7, Free");
   expect(nameOf(map, "other")).toBe("B2");
 });
 
@@ -352,12 +352,12 @@ it("names each table of a linked party by its own short name in a short-name roo
   expect(["3", "4", "5"].map((id) => nameOf(map, id))).toEqual(["T3", "T4", "T5"]);
   expect(button(map, "3").querySelector('[part="caption"]')).not.toBeNull();
   expect(button(map, "3").getAttribute("aria-label")).toBe(
-    "Terrace 3 (T3), Terrace 3+4+5, Take the order, 1 min ago, Free",
+    "Terrace 3, T3, Terrace 3+4+5, Take the order, 1 min ago, Free",
   );
   for (const id of ["4", "5"]) {
     expect(button(map, id).querySelector('[part="caption"]')).toBeNull();
     expect(button(map, id).getAttribute("aria-label")).toBe(
-      `Terrace ${id} (T${id}), Terrace 3+4+5, Free`,
+      `Terrace ${id}, T${id}, Terrace 3+4+5, Free`,
     );
   }
 });
@@ -661,6 +661,97 @@ it("uses the compact wait if the allergy mark leaves too little height for a ful
   const cue = target.querySelector<HTMLElement>('[part="cue"]');
   expect(cue?.textContent?.trim()).toContain("17′");
   expect(cue!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
+});
+
+/** A map whose names are sized as the till sizes them on a wide screen: from the tree outside it. */
+async function tillMap(tables: FloorMapTable[]) {
+  await page.viewport(390, 700);
+  const style = document.createElement("style");
+  style.textContent = `
+    wt-floor-map { --wt-floor-map-name-wrap: wrap; }
+    wt-floor-map::part(name), wt-floor-map::part(name-probe) { font-size: 17px; font-weight: 700; }
+    wt-floor-map::part(name) { text-wrap: wrap; }`;
+  document.head.append(style);
+  onTestFinished(() => style.remove());
+  return (await compactMap(260, 340, tables, PHONE_FONT)).map;
+}
+
+function drawnName(map: WtFloorMap, id: string) {
+  const name = button(map, id).querySelector<HTMLElement>('[part="name"]')!;
+  const drawn = name.querySelector("span") ?? name;
+  const range = document.createRange();
+  range.selectNodeContents(drawn);
+  return {
+    text: range.getBoundingClientRect(),
+    lines: new Set([...range.getClientRects()].map(({ top }) => top)).size,
+    size: parseFloat(getComputedStyle(drawn).fontSize),
+    whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight,
+  };
+}
+
+it.each(["rect", "round"] as const)(
+  "centres a name alone on a 30 px %s table, 2 px clear of its edge",
+  async (shape) => {
+    const tables = ["B1", "C4", "B10", "B11", "T12", "C104"].map((id, i) => {
+      const t = table(id, [5, 9, 13, 17, 21, 24][i]!, 7, 3);
+      return { ...t, placement: { ...t.placement, shape } };
+    });
+    const map = await tillMap(tables);
+    for (const { id } of tables) {
+      const box = button(map, id).getBoundingClientRect();
+      expect([box.width, box.height]).toEqual([30, 30]);
+      const { text, size, lines, whole } = drawnName(map, id);
+      expect([nameOf(map, id), whole, lines]).toEqual([id, true, 1]);
+      if (id.length === 2) expect(size, id).toBe(17);
+      else expect(size, id).toBeLessThan(17);
+      expect(size, id).toBeGreaterThanOrEqual(10);
+      expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2, id).toBeLessThan(1);
+      // Noto Sans draws capitals and digits under 0.73 of its size tall.
+      const across = shape === "round" ? 2 * Math.sqrt(15 ** 2 - (0.365 * size) ** 2) : 30;
+      expect((across - text.width) / 2, id).toBeGreaterThanOrEqual(2);
+    }
+    expect(drawnName(map, "C104").size).toBeLessThan(drawnName(map, "B10").size);
+  },
+);
+
+it.each(["rect", "round"] as const)(
+  "keeps a name alone on a ringed 30 px %s table inside its ring",
+  async (shape) => {
+    const stool = (id: string, x: number, outline: FloorMapTable["outline"]): FloorMapTable => {
+      const t = table(id, x, 7, 3);
+      return { ...t, label: "T4", outline, placement: { ...t.placement, shape } };
+    };
+    const map = await tillMap([stool("late", 5, "overdue"), stool("plain", 24, null)]);
+    const box = button(map, "late").getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([30, 30]);
+    const { text, size, lines, whole } = drawnName(map, "late");
+    expect([whole, lines]).toEqual([true, 1]);
+    expect(Math.abs(text.left + text.right - box.left - box.right) / 2).toBeLessThan(1);
+    expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2).toBeLessThan(1);
+    // The ring is drawn inside the table's border: a 4 px band, then a 1 px line.
+    const inner = button(map, "late").querySelector(".ring")!.getBoundingClientRect().width - 10;
+    const across =
+      shape === "round" ? 2 * Math.sqrt((inner / 2) ** 2 - (0.365 * size) ** 2) : inner;
+    expect((across - text.width) / 2).toBeGreaterThanOrEqual(1);
+    expect(drawnName(map, "plain").size).toBe(17);
+  },
+);
+
+it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
+  const map = await tillMap([
+    table("C1042", 5, 7, 4.2),
+    table("C 1042", 12, 7, 4.2),
+    table("Riverside", 22.8, 7, 4.2),
+  ]);
+  expect(button(map, "C1042").getBoundingClientRect().height).toBeCloseTo(42);
+  const { size, lines, whole } = drawnName(map, "C1042");
+  expect([lines, whole]).toEqual([1, true]);
+  expect(size).toBeLessThan(17);
+  // A name with a space, and one too wide at the smallest size, still wrap at full size.
+  for (const id of ["C 1042", "Riverside"]) {
+    expect(drawnName(map, id).size, id).toBe(17);
+    expect(drawnName(map, id).lines, id).toBeGreaterThan(1);
+  }
 });
 
 it("fits a landscape floor by its height and leaves room at its edges", async () => {

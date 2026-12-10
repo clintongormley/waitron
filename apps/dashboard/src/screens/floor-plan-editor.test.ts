@@ -260,7 +260,26 @@ it("keeps a load failure and its Cancel inside the modal", async () => {
 it("draws placed tables and leaves unplaced ones off the canvas", async () => {
   const el = await open();
   expect(canvas(el).tables.map((t) => t.key)).toEqual(["m1"]);
-  expect(canvas(el).tables[0]).toEqual({ key: "m1", label: "T1", fixed: false, placement });
+  expect(canvas(el).tables[0]).toEqual({
+    key: "m1",
+    label: "T1",
+    shortLabel: "T1",
+    fixed: false,
+    placement,
+  });
+});
+
+it("gives the canvas each table's short name, and none while it is blank", async () => {
+  const el = await open();
+  for (const [shortName, shortLabel] of [
+    [" Tz ", "Tz"],
+    [" ", undefined],
+  ]) {
+    await fromCanvas(el, "floor-plan-change", {
+      draft: patchTable(draftFromPlan(terrace()), "m1", { shortName: shortName! }),
+    });
+    expect(canvas(el).tables[0]!.shortLabel).toBe(shortLabel);
+  }
 });
 
 it.each(["en-GB", "es-ES"])(

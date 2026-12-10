@@ -961,8 +961,8 @@ Un móvil o una tableta muestra el nombre corto de una mesa en los botones de me
 la barra Listo, donde hay poco espacio, y las tarjetas de la [pantalla de
 la estación](kitchen-service.md#kitchen-screen) y del [pase](kitchen-service.md#pass-screen) nombran su
 mesa por él. En el mapa de la caja, una zona muestra todas sus mesas por su nombre corto cuando
-alguna es demasiado pequeña para su nombre completo. En el **Plano de sala** del panel, cada mesa tiene un **Nombre corto** debajo de su
-**Nombre**, que se rellena a partir del nombre: «T1» para «Terraza 1», «Ven» para «Ventana», y un
+alguna es demasiado pequeña para su nombre completo, y el **Plano de sala** del panel hace lo mismo.
+Allí, cada mesa tiene un **Nombre corto** debajo de su **Nombre**, que se rellena a partir del nombre: «T1» para «Terraza 1», «Ven» para «Ventana», y un
 nombre de cuatro caracteres o menos tal cual. Sigue al nombre hasta que escribes uno propio, de
 hasta cinco caracteres, que no puede llevar «+» porque la caja lo usa para las mesas unidas. Dos
 mesas del local no pueden compartir un nombre corto, aunque cambien las mayúsculas: si Guardar dice

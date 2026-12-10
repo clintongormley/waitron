@@ -1109,7 +1109,7 @@ export class WtFloorMap extends LitElement {
     const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
     const ownName =
-      caption !== null && caption.name !== label ? `${label} (${caption.name})` : label;
+      caption !== null && caption.name !== label ? `${label}, ${caption.name}` : label;
     const spokenName = group.partyLabel === undefined ? ownName : `${ownName}, ${group.partyLabel}`;
     return html`<button
       type="button"

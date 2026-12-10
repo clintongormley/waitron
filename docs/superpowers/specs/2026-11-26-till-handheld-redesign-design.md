@@ -1105,7 +1105,9 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   release. **2026-12-09, watcher (design read of #5652):** each table of a linked party (not pushed
   together) shows its own name, the party's job line on the first; a turned (diamond) table keeps
   every caption line inside its shape: the job wraps onto as few lines as fit there, else the compact
-  job, else the name alone.
+  job, else the name alone. **2026-12-10 (A1991), a build call, not the owner's:** a one-line name
+  still too wide is drawn smaller, down to 0.6 of its size. The dashboard's floor plan editor also
+  draws a room in one name form.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".
@@ -1322,7 +1324,7 @@ The build applies the same rule to every other error.
 - **Checked against the new foot buttons when built:** A1211, the Served message covering them.
 - **Out of scope (the dashboard's floor-plan editor):** lane D's points 1, 2 and 5 (a one-seat table
   drawn large, placing each seat by hand, the editor scrolling sideways on a phone), A561/A562, A672
-  and the editor looks in A859.
+  and the editor looks in A859. _2026-12-10:_ A561 and A562 were built by A1991.
 - **A fault, not design:** lane D's point 8, a device-verification warning that stayed after a reload
   in the demo (§13).
 

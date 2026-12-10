@@ -60,6 +60,7 @@ export function captionOf(
         width: box.width * scale,
         height: box.height * scale,
         round: fitRoundCaptions && !merged && first.placement.shape === "round",
+        circle: !merged && first.placement.shape === "round",
         turned,
         allergy: group.members.some((member) => member.allergy),
         outlined: group.members.some((member) => member.outline !== null),

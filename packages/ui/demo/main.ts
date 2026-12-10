@@ -685,6 +685,7 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     {
       key: "b1",
       label: "Bar 1",
+      shortLabel: "B1",
       fixed: false,
       placement: { x: 24, y: 3, width: 2, height: 2, shape: "rect", rotation: 45 },
     },

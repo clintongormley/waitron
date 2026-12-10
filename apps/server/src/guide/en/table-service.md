@@ -899,9 +899,9 @@ under **Open orders**. Once you save an order with a priced set menu, its dining
 A phone or tablet shows a table's short name in the bar's table buttons and the Ready bar, where
 space is tight, and the cards on the [station screen](kitchen-service.md#kitchen-screen) and the
 [pass](kitchen-service.md#pass-screen) name their table by it. On the till's map, a zone shows every
-table by its short name when any of its tables is too small for its full name. In the dashboard's **Floor plan**,
-each table has a **Short name** under its **Name**, filled in from the name: "T1" for "Terrace 1",
-"Win" for "Window", and a name of four characters or fewer as it is. It follows the name until you
+table by its short name when any of its tables is too small for its full name, and so does the
+dashboard's **Floor plan**. There, each table has a **Short name** under its **Name**, filled in from
+the name: "T1" for "Terrace 1", "Win" for "Window", and a name of four characters or fewer as it is. It follows the name until you
 type your own, of up to five characters, which cannot contain "+" because the till uses it for
 tables joined together. Two tables of the venue cannot share a short name, whatever the capitals: if
 Save says "Terrace 1 already uses T1", type another, such as "Tb1". **Add tables** shows the short
