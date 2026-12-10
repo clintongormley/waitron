@@ -1,4 +1,4 @@
-import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -141,6 +141,7 @@ export class OtherCardMachinesPanel extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   /** Undefined while it is not known whether SumUp is connected. */
   @property({ attribute: false }) sumUpConnected?: boolean;
+  @property({ attribute: false }) connectionNoticeShared = false;
   @state() private draft?: Row[];
   @state() private saving = false;
   @state() private refusals: Record<string, string> = {};
@@ -175,6 +176,10 @@ export class OtherCardMachinesPanel extends LitElement {
       .watch("getOtherCardMachines", [], (view) => this.#received(view))
       .catch(() => {});
   };
+
+  retryConnectionRead(): Promise<void> | undefined {
+    if (isUnreachableReadError(this.readError?.error)) return this.#watch();
+  }
 
   override disconnectedCallback(): void {
     this.#generation++;
@@ -426,13 +431,18 @@ export class OtherCardMachinesPanel extends LitElement {
         ${t("other_card_machines.heading")}
       </h2>
       <p class="muted">${t("other_card_machines.intro")}</p>`;
-    const notice = this.readError
-      ? dashboardReadNotice(this.readError.error, this.#watch)
-      : nothing;
+    const notice =
+      this.readError &&
+      !(this.connectionNoticeShared && isUnreachableReadError(this.readError.error))
+        ? dashboardReadNotice(
+            this.readError.error,
+            this.#watch,
+            t("other_card_machines.load_failed"),
+          )
+        : nothing;
     if (draft === undefined && this.readError)
       return html`<section aria-labelledby="other-card-machines-heading">
-        ${heading}
-        <div>${notice}</div>
+        ${heading} ${notice === nothing ? nothing : html`<div>${notice}</div>`}
       </section>`;
     const checks = draft !== undefined && this.#feedback.attempted ? nameChecks(draft) : {};
     const errors = { ...this.#feedback.remaining(this.refusals), ...checks };

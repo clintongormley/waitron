@@ -20,7 +20,12 @@ import { relativeTime } from "./relative-time.js";
 import { type ReaderStatusKey, readerStatusLabel, readerStatusTone } from "./reader-status.js";
 import "./status-dot.js";
 
-export function readerListReadError(error: unknown) {
+export function readerListReadError(
+  failure: { error: unknown } | null,
+  retry: () => Promise<void>,
+) {
+  if (failure === null) return;
+  const { error } = failure;
   const code = codeOf(error);
   const locale = wordsLocale("payments.readers_load_failed");
   return {
@@ -30,6 +35,7 @@ export function readerListReadError(error: unknown) {
       codeMessage(code, locale),
     ),
     unreachable: isUnreachableReadError(error),
+    retry,
   };
 }
 

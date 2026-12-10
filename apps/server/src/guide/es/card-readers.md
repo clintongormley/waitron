@@ -4,6 +4,8 @@ Abre **Lectores de tarjetas** en **Hardware** para ver cada lector y si funciona
 en la columna **Batería** indica un 20 % o menos: carga ese lector. Si no aparece
 el porcentaje de batería de un lector, comprueba su carga en el propio lector.
 
+Si las dos listas pierden la conexión con el servidor, **Reintentar** vuelve a cargar Lectores de tarjetas y Otros datáfonos a la vez.
+
 Haz clic en la fila de un lector para editarlo: cámbiale el nombre o activa **Imprime su propio
 justificante**. **Usado por** muestra los dispositivos en los que se eligió en el propio
 dispositivo y los perfiles de dispositivo que lo incluyen; elige **Cambiar en Perfiles de

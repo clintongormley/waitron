@@ -102,6 +102,7 @@ export const catalanCardReaders = {
   "other_card_machines.heading": "Altres datàfons",
   "other_card_machines.intro":
     "Datàfons que no es connecten a Waitron. El personal n’anota els pagaments a mà al punt de venda.",
+  "other_card_machines.load_failed": "No s’han pogut carregar els altres datàfons.",
   "other_card_machines.empty": "Encara no hi ha altres datàfons.",
   "other_card_machines.new_machine": "Datàfon nou",
   "other_card_machines.name": "Nom",

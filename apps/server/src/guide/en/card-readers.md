@@ -4,6 +4,8 @@ Open **Card readers** in **Hardware** to see every reader and whether it is work
 in the **Battery** column means 20% or less, so charge that reader. If a reader's
 battery percentage is missing, check its charge on the reader itself.
 
+When both lists lose their connection to the box, **Try again** reloads Card readers and Other card machines together.
+
 Click a reader's row to edit it: rename it or turn on **Prints its own slip**. **Used by** lists
 the devices where it was chosen on the device and the device profiles that list it; choose
 **Change in Device profiles** to change which profiles use it.

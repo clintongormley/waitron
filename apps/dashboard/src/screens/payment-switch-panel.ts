@@ -1,3 +1,4 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
@@ -37,6 +38,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   /** Said when a save is refused because the settings changed after they were read. */
   protected abstract readonly conflictKey: StringKey;
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) connectionNoticeShared = false;
   @state() protected draft?: boolean;
   @state() protected latest?: PaymentSettingsView;
   @state() private saving = false;
@@ -62,6 +64,10 @@ export abstract class PaymentSwitchPanel extends LitElement {
     return this.#queries
       .watch("getPaymentSettings", [], (view) => this.#received(view))
       .catch(() => {});
+  }
+
+  retryConnectionRead(): Promise<void> | undefined {
+    if (isUnreachableReadError(this.readError?.error)) return this.#watch();
   }
 
   override disconnectedCallback(): void {
@@ -152,7 +158,8 @@ export abstract class PaymentSwitchPanel extends LitElement {
 
   /** Nothing unless the latest read failed: then what failed, and a control that reads again. */
   protected renderReadError() {
-    return this.readError
+    return this.readError &&
+      !(this.connectionNoticeShared && isUnreachableReadError(this.readError.error))
       ? html`<div data-test="read-error">
           ${dashboardReadNotice(this.readError.error, () => this.#watch())}
         </div>`

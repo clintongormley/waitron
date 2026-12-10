@@ -4054,6 +4054,7 @@ export const en = {
   "other_card_machines.heading": "Other card machines",
   "other_card_machines.intro":
     "Card machines that don't connect to Waitron. Staff record their payments by hand at the till.",
+  "other_card_machines.load_failed": "Other card machines could not be loaded.",
   "other_card_machines.empty": "No other card machines yet.",
   "other_card_machines.new_machine": "New machine",
   "other_card_machines.name": "Name",
@@ -9483,6 +9484,7 @@ export const es: Record<StringKey, string> = {
   "other_card_machines.heading": "Otros datáfonos",
   "other_card_machines.intro":
     "Datáfonos que no se conectan a Waitron. El personal registra sus cobros a mano en la caja.",
+  "other_card_machines.load_failed": "No se han podido cargar los otros datáfonos.",
   "other_card_machines.empty": "Todavía no hay otros datáfonos.",
   "other_card_machines.new_machine": "Datáfono nuevo",
   "other_card_machines.name": "Nombre",
