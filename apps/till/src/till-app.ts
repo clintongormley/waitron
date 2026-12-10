@@ -5684,8 +5684,8 @@ export class TillApp extends LitElement {
     return this.#unknownCardOutcome.get(billId ?? "")?.submissionId !== undefined;
   }
 
-  /** Find a bill's window's red line: its own payment's refusal, else a payment on its bill whose
-   * outcome is unknown. */
+  /** Find a bill's window's red line: its own payment's refusal, else a whole payment or a card on its
+   * bill that got no answer. Cash from the table's Pay window and a Counter Collect are not read. */
   #foundWindowError(): FoundBillError | undefined {
     const id = this.collectionBill?.workingOrderId ?? "";
     if (this.findBillError !== undefined) return this.findBillError;

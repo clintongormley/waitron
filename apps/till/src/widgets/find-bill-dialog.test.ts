@@ -278,7 +278,7 @@ describe("Find a bill", () => {
     },
   );
 
-  describe("while a card on the bill has an unknown outcome", () => {
+  describe("while Pay's card on the bill has an unknown outcome", () => {
     async function mountCardUnanswered() {
       const el = await mount({
         ...debt,

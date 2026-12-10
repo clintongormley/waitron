@@ -158,7 +158,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property() tableName = "";
   @property() billName = "";
   @property({ type: Boolean }) takesCash = false;
-  /** Pay offers only the reader, a card on this bill having an unknown outcome. */
+  /** Pay offers only the reader, Pay's own card on this bill having an unknown outcome. */
   @property({ type: Boolean }) readerOnly = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
@@ -395,7 +395,6 @@ export class TillPresentedPayDialog extends LitElement {
     return parts.join(" ");
   }
 
-  /** Pay offers only the reader, and shows no refusal. */
   #saysUnconfirmed(): boolean {
     return this.readerOnly && this.shownRefusal === null;
   }
