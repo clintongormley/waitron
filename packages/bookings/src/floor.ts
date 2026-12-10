@@ -103,7 +103,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       return booking === undefined ? null : { ...booking, time: shownTime };
     },
-    async destinationBookings(tx, now, tableIds, fromMinute) {
+    async destinationBookings(tx, now, tableIds) {
       if (tableIds.length === 0) return [];
       const { date, time } = await venueWallClockAt(tx, now);
       const rows = await tx
@@ -114,13 +114,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
           partySize: bookings.partySize,
         })
         .from(bookings)
-        .where(
-          and(
-            inArray(bookings.tableId, tableIds),
-            bookedOn(date),
-            gte(bookings.bookingTime, fromMinute ?? reservationGraceFloor(time)),
-          ),
-        )
+        .where(and(inArray(bookings.tableId, tableIds), bookedFrom(date, time)))
         .orderBy(asc(bookings.bookingTime), asc(bookings.id));
       const firstByTable = new Map<string, FloorDestinationBooking>();
       for (const { tableId, time, name, partySize } of rows) {

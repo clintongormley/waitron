@@ -137,12 +137,7 @@ export function mountFloorBookingMoveApi(
         const authorizers = await listActivePersonsWithPermission(tx, "booking.manage");
         if (targetId !== undefined) return { booking, authorizers };
         const choices = await freeDestinations(tx, current.device.deviceProfileId, sourceIds);
-        const destinationBookings = await relocation.destinationBookings(
-          tx,
-          now,
-          choices,
-          takeOff ? time : undefined,
-        );
+        const destinationBookings = await relocation.destinationBookings(tx, now, choices);
         return { booking, authorizers, destinationBookings };
       });
       return c.json(details);

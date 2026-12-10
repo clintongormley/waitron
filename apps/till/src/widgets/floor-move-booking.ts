@@ -272,9 +272,7 @@ export class FloorBookingMove {
         emptyReadMessage(t("floor.booking_no_tables")),
         (table) => {
           const reserved = bookings.get(table.id);
-          const time =
-            reserved?.time ??
-            (move.takeOff === undefined ? table.nextReservation?.time : undefined);
+          const time = reserved?.time ?? table.nextReservation?.time;
           const status =
             time === undefined ? t("floor.free") : fill(t("seat.booked_for"), { time });
           const hint =

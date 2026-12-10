@@ -711,7 +711,8 @@ it("moves a later booking on a free joined table outside its group", async () =>
   await merge(a, b, "right");
   const bookingId = await book(b, "Garcia", "18:30");
   await book(a, "Miller", "20:00");
-  await book(c, "Ellis", "19:00");
+  await book(c, "Ellis", "18:15");
+  await book(c, "Jordan", "19:00");
   const [approver] = await inTx(v, (tx) =>
     seedPersons(tx, {
       displayName: "Booking move approver",
@@ -728,7 +729,7 @@ it("moves a later booking on a free joined table outside its group", async () =>
   expect(answer.booking).toEqual({ id: bookingId, time: "18:30", name: "Garcia", partySize: 4 });
   expect(answer.destinationBookings).toContainEqual({
     tableId: c,
-    time: "19:00",
+    time: "18:15",
     name: "Ellis",
     partySize: 4,
   });

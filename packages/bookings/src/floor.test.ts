@@ -387,13 +387,6 @@ describe("moving a due booking", () => {
     expect(await read(source, "20:01", id)).toBeNull();
     expect(await read(source, time, tomorrow)).toBeNull();
     expect(await read(source, time, cancelled)).toBeNull();
-    await insertBooking({ tableId: target, date, time: "19:45" });
-    await insertBooking({ tableId: target, date, time: "20:00:15" });
-    expect(
-      await withTransaction(db, (tx) =>
-        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(tx, MADRID_NOON, [target], time),
-      ),
-    ).toEqual([{ tableId: target, time, name: "Ana", partySize: 2 }]);
   });
 
   it.each(["11:00", "20:00"])("does not move the %s booking when it is not due", async (time) => {

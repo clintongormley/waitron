@@ -484,7 +484,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     const api = {
       ...stubApi(),
       getMoveBooking: vi.fn(async () => ({
-        booking: { id: "booking-two", time: "21:30", name: "Garcia", partySize: 2 },
+        booking: { id: "booking-two", time: "18:30", name: "Garcia", partySize: 2 },
         authorizers: [],
         destinationBookings: [],
       })),
@@ -493,15 +493,19 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     api.takeOffToday.mockRejectedValueOnce({
       code: "table.booked",
       tableId: "t2",
-      time: "21:30",
+      time: "18:30",
       moveBookingId: "booking-two",
     });
     const joined = { joinId: "pair", joinSeats: 8, zoneRevision: 7 };
     const el = await mount(
-      [planned("t1", 2, joined), planned("t2", 4, joined), planned("t3", 20)],
+      [
+        planned("t1", 2, joined),
+        planned("t2", 4, joined),
+        { ...planned("t3", 20), nextReservation: { time: "18:15" } },
+      ],
       api,
     );
-    const destination = page.getByRole("button", { name: "3 Free", exact: true });
+    const destination = page.getByRole("button", { name: "3 Booked for 18:15", exact: true });
     const root = el.shadowRoot!;
     await press(el, "t1", "take-off");
     const banner = root.querySelector("wt-banner[data-floor-refusal]")!;
@@ -526,11 +530,11 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     await expect.element(confirm, { timeout: 2000 }).toBeVisible();
     await confirm.click();
     await expect.poll(() => refusal(el)).toBeNull();
-    expect(api.getMoveBooking).toHaveBeenLastCalledWith("t2", "21:30", "t3", "booking-two");
+    expect(api.getMoveBooking).toHaveBeenLastCalledWith("t2", "18:30", "t3", "booking-two");
     expect(api.moveBooking).toHaveBeenCalledExactlyOnceWith(
       "t2",
       "booking-two",
-      "21:30",
+      "18:30",
       "t3",
       undefined,
       true,
