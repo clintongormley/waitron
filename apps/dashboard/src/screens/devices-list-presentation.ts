@@ -108,7 +108,7 @@ export function devicePhoneRow(
   }
   if (canManageReaders && profile?.capabilities.includes("integrated-card-payment")) {
     const reader = device.equipment.find(({ role }) => role === "card_terminal")?.resolved;
-    details.push(reader?.available ? reader.name : t("devices.row_no_reader"));
+    details.push(reader?.name ?? t("devices.row_no_reader"));
   }
   const { reading, age } = deviceBattery(device, now, timeZone, true);
   const summary = details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`);

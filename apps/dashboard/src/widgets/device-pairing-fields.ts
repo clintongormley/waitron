@@ -163,10 +163,7 @@ export function devicePrinters(equipment: readonly RoleEquipment[]) {
   const printers = new Map<string, string>();
   let allFromProfile = true;
   for (const { role, selection, resolved } of equipment) {
-    if (
-      (role === "receipt" || role === "payment_slip" || role === "invoice") &&
-      resolved?.available
-    ) {
+    if ((role === "receipt" || role === "payment_slip" || role === "invoice") && resolved) {
       printers.set(resolved.id, resolved.name);
       allFromProfile &&= selection === "default";
     }
@@ -175,7 +172,9 @@ export function devicePrinters(equipment: readonly RoleEquipment[]) {
 }
 
 function pairedPrinterSummary({ equipment, profile }: PairedPrinters): string {
-  const { names, allFromProfile } = devicePrinters(equipment);
+  const { names, allFromProfile } = devicePrinters(
+    equipment.filter(({ resolved }) => resolved?.available),
+  );
   if (names.length === 0) return t("devices.paired_no_printer");
   return fill(allFromProfile ? "devices.paired_printers" : "devices.paired_printers_mixed", {
     printers: conjunctionList(names, currentLocale()),
