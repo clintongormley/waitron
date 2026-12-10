@@ -1067,27 +1067,31 @@ describe("readTabLines", () => {
     expect(await asApp((tx) => readTabLines(tx, tabId))).toEqual([]);
   });
 
-  it("reads a placed table bill, and refuses a settled tab and an absent id", async () => {
+  it("reads a placed table bill, and the same lines once it is settled", async () => {
     const { cfg, tableId, coffeeOffer } = await setupVenue();
     const { tabId } = await asApp((tx) =>
       openPartyTab(tx, cfg, { tableId, lines: [{ menuItemId: coffeeOffer, quantity: "1" }] }),
     );
     await db.execute(sql`update working_orders set status = 'placed' where id = ${tabId}`);
-    expect((await asApp((tx) => readTabLines(tx, tabId))).map((line) => line.name)).toEqual([
-      "ES coffee",
-    ]);
+    const placed = await asApp((tx) => readTabLines(tx, tabId));
+    expect(placed.map((line) => line.name)).toEqual(["ES coffee"]);
     await db.execute(
       sql`update working_orders set status = 'settled', settled_at = ${nowIso()} where id = ${tabId}`,
     );
-    await expect(asApp((tx) => readTabLines(tx, tabId))).rejects.toMatchObject({
-      code: "tab.not_open",
-      params: { tabId },
-    });
-    const missing = randomUUID();
-    await expect(asApp((tx) => readTabLines(tx, missing))).rejects.toMatchObject({
-      code: "tab.not_open",
-      params: { tabId: missing },
-    });
+    expect(await asApp((tx) => readTabLines(tx, tabId))).toEqual(placed);
+  });
+
+  it("refuses an abandoned tab and an absent id", async () => {
+    const { cfg, tableId, coffeeOffer } = await setupVenue();
+    const { tabId } = await asApp((tx) =>
+      openPartyTab(tx, cfg, { tableId, lines: [{ menuItemId: coffeeOffer, quantity: "1" }] }),
+    );
+    await db.execute(sql`update working_orders set status = 'abandoned' where id = ${tabId}`);
+    for (const id of [tabId, randomUUID()])
+      await expect(asApp((tx) => readTabLines(tx, id))).rejects.toMatchObject({
+        code: "tab.not_open",
+        params: { tabId: id },
+      });
   });
 });
 

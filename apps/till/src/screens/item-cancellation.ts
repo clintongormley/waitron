@@ -592,9 +592,8 @@ export class ItemCancellation {
   }
 
   /** The portions of `open`'s row its bill lists once read again, in line order, and whether
-   * Current orders was read or the lines read list one of its portions. A paid bill's dishes are
-   * listed by Current orders alone. The lines read are the open bill's, and a caller drops the
-   * answer once that is no longer `open`'s. */
+   * Current orders was read or the lines read list one of its portions. The lines read are those of
+   * the bill on screen, and a caller drops the answer once that is no longer `open`'s. */
   async #membersAfterChange(open: CancellingItem): Promise<{ ids: string[]; read: boolean }> {
     await this.host.rereadAmounts(open.billId, open.visit);
     const subject = open.lineIds ?? [open.lineId];

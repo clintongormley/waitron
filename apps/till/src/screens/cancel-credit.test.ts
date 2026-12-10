@@ -54,6 +54,7 @@ function setUp(api: Partial<TillApi> = {}, partyBills: PartyBill[] = [printed]) 
     }),
     retakePartyFromFloor: vi.fn(async () => true),
     loadPartyBills: vi.fn(async () => ({ read: 1, partyId: "p1", bills: [printed, reopened] })),
+    tabLinesSettled: false,
     loadTabLines: vi.fn(async () => true),
     loadBillBalance: vi.fn(async () => true),
     partyRequest: vi.fn(
@@ -353,6 +354,30 @@ describe("CancelCredit paying after a reopen", () => {
     expect(host.errorKey).toBeUndefined();
     expect(continuePayment).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["the bills are read again", [printed, reopened], false, undefined],
+    ["the bills cannot be read again", null, false, "table.reread_failed"],
+    ["the person leaves as the bills are read again", null, true, undefined],
+  ] as const)(
+    "does not pay a reopened bill paid elsewhere as its lines are read: %s",
+    async (_case, bills, leaves, error) => {
+      const { host, continuePayment } = await reopenToPay((host, _credit, leave) => {
+        host.loadTabLines = vi.fn(async () => {
+          host.tabLinesSettled = true;
+          host.loadPartyBills = vi.fn(async () => {
+            if (leaves) leave();
+            return { read: 2, partyId: "p1", bills: bills && [...bills] };
+          });
+          return true;
+        });
+      });
+      expect(host.loadPartyBills).toHaveBeenCalledOnce();
+      expect(host.cancelCrediting).toBeNull();
+      expect(host.errorKey).toBe(error);
+      expect(continuePayment).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("CancelCredit marking dishes served", () => {

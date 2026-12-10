@@ -2834,14 +2834,14 @@ describe("till-app: service cancellation consent", () => {
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
-  it("reads a paid bill's dish from Current orders even when the open-only bill line read is empty", async () => {
+  it("reads a paid bill's dish from Current orders when the bill's lines cannot be read", async () => {
     const methods = apiFor(consent("settled"), {
       getPartyBills: vi
         .fn()
         .mockResolvedValue([
           { ...bill, status: "settled", outstanding: "0.00", hasPayments: true },
         ]),
-      getTabLines: vi.fn().mockRejectedValue({ code: "working_order.not_open" }),
+      getTabLines: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
       readCurrentOrders: vi.fn().mockResolvedValue({
         revision: 3,
         hasGroups: false,

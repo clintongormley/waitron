@@ -939,8 +939,12 @@ describe("the public cancellation read and command", () => {
         "GET",
         `/api/working-orders/${p.billId}/lines`,
       );
-      expect(ordinary.status).toBe(409);
-      expect(ordinary.json).toEqual({ code: "tab.not_open", params: { tabId: p.billId } });
+      expect(ordinary.status).toBe(200);
+      const listed = ordinary.json.lines as { id: string }[];
+      const storedIds = (await rowsOf(venue, p.billId)).map(({ id }) => id);
+      expect(storedIds).toEqual([p.parent.id, p.extra.id, p.water.id]);
+      expect(listed).toHaveLength(3);
+      expect(listed.map(({ id }) => id)).toEqual(storedIds);
       const read = await send(venue.app, venue.cookie.staff, "GET", path(p, true));
       expect(read.status).toBe(200);
       expect(read.json).toMatchObject({ context: { billStatus: "settled" }, billId: p.billId });

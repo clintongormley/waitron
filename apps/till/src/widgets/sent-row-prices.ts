@@ -1,7 +1,15 @@
-import { decimal, shareByWeight, subtractDecimal, sumDecimals } from "@waitron/shared";
+import {
+  decimal,
+  shareByWeight,
+  subtractDecimal,
+  sumDecimals,
+  type BillSetMenuState,
+} from "@waitron/shared";
+import { html, type TemplateResult } from "lit";
+import type { TabLine } from "../api/kitchen-api.js";
 import { shareAmong } from "../state/sent-portions.js";
 import { type SentRow, push } from "../state/sent-sections.js";
-import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import type { CoursePrice, TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
 type CoursePrices = ReadonlyMap<string, CoursePrice> | undefined;
@@ -10,6 +18,12 @@ const coursePriceView = (price: CoursePrice) => ({
   price: coursePriceText(price),
   inMenu: price.covered && Number(price.amount) === 0,
 });
+
+function together(prices: readonly (CoursePrice | undefined)[]): CoursePrice | undefined {
+  if (prices.some((price) => price === undefined)) return undefined;
+  const covered = prices.every((price) => price!.covered);
+  return { amount: sumDecimals(prices.map((price) => price!.amount)), covered };
+}
 
 function coursePrice(
   row: Pick<SentRow, "slices" | "state">,
@@ -27,9 +41,7 @@ function coursePrice(
       amount: row.state === "cancelled_charged" ? cancelledAmount! : activeAmount!,
     };
   });
-  if (prices.some((price) => price === undefined)) return undefined;
-  const covered = prices.every((price) => price!.covered);
-  return { amount: sumDecimals(prices.map((price) => price!.amount)), covered };
+  return together(prices);
 }
 
 /** A sent row's price: its Courses price where every line it holds has one, else the bill's. */
@@ -69,4 +81,28 @@ export function sentPortionPrices(
     );
   }
   return prices;
+}
+
+/** The read-only Sent list's rows. On a bill whose set menus are known, the set menus' own rows are
+ * left to the Bill view and `price` is a dish's Courses price, which holds its extras'. */
+export function sentFallbackRows<T extends { members: readonly TabLine[] }>(
+  groups: readonly T[],
+  display: Pick<TableSetMenuBill, "menus" | "sent"> | undefined,
+  setMenus: BillSetMenuState | undefined,
+): (T & { price?: TemplateResult; unsent: boolean })[] {
+  const known = Boolean(display?.menus.length);
+  const charges = new Set(known ? setMenus?.setMenus.map(({ lineId }) => lineId) : []);
+  return groups
+    .filter(({ members }) => !members.some(({ id }) => charges.has(id)))
+    .map((group) => {
+      const course = known ? together(group.members.map(({ id }) => display!.sent.get(id))) : null;
+      const view = course && coursePriceView(course);
+      return {
+        ...group,
+        ...(view && { price: html`<span ?data-in-menu=${view.inMenu}>${view.price}</span>` }),
+        unsent: group.members.some(
+          (line) => line.groupId === null && line.sentAt === null && line.state === null,
+        ),
+      };
+    });
 }

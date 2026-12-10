@@ -479,16 +479,13 @@ export interface TabLine {
   /** On a custom item's line: items rung apart share its hidden product but stay apart. */
   custom?: true;
 }
-/** Counter collection and Pay > Items on a printed bill need a placed order's dishes; edits keep
- * their open-order guard. */
 export async function readTabLines(tx: Transaction, tabId: string): Promise<TabLine[]> {
   const [order] = await tx
     .select({ status: workingOrders.status })
     .from(workingOrders)
     .where(eq(workingOrders.id, tabId));
-  if (order === undefined || (order.status !== "open" && order.status !== "placed")) {
+  if (order === undefined || order.status === "abandoned")
     throw new AppError("tab.not_open", { tabId });
-  }
   return readBillLines(tx, tabId, (await readReceiptLanguage(tx)).locale);
 }
 /** A bill's lines whatever its status, in line-number order, at their stored prices; `namesLocale`

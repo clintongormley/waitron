@@ -62,6 +62,7 @@ interface SettlementActions {
   readBills(follow?: boolean, passive?: boolean, retain?: boolean): Promise<ReadBills>;
   readItemsSource(bill: string): ReturnType<typeof readItemsSource>;
   readLines(): Promise<boolean>;
+  linesSettled(): boolean;
   readBalance(): Promise<boolean>;
   rereadAmounts(bill: string, visit: number, withLines?: boolean): Promise<void>;
   switchTo(bill: string): Promise<boolean>;
@@ -161,19 +162,25 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
   ): Promise<void> {
     const visit = actions.visit();
     const current = () => visit === actions.visit();
-    const { bills, read } = await actions.readBills(false, false, true);
-    if (!current()) return;
-    if (read !== actions.readNumber() || bills === null) {
-      actions.setError("table.reread_failed");
-      return;
-    }
-    if (!bills.some((bill) => bill.workingOrderId === next && owesPayment(bill))) {
+    const stillOwes = async () => {
+      const { bills, read } = await actions.readBills(false, false, true);
+      if (!current()) return false;
+      if (read !== actions.readNumber() || bills === null) {
+        actions.setError("table.reread_failed");
+        return false;
+      }
+      if (bills.some((bill) => bill.workingOrderId === next && owesPayment(bill))) return true;
       if (items !== undefined && actions.shown() === null) await backToTable(items.document);
-      return;
-    }
+      return false;
+    };
+    if (!(await stillOwes())) return;
     if (!(await actions.switchTo(next)) || actions.billId() !== next) return;
     const [lines, balance] = await Promise.all([actions.readLines(), actions.readBalance()]);
     if (!current() || actions.billId() !== next) return;
+    if (lines && actions.linesSettled()) {
+      await stillOwes();
+      return;
+    }
     if (!lines || !balance) {
       actions.setError("table.reread_failed");
       return;

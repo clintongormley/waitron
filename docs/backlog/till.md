@@ -747,10 +747,6 @@ app keeps that storage when swiped away and reopened has not been measured on a 
 The owner, on an Android phone, 9 December 2026, Table 3 of the demo venue. No mock-ups needed; a
 change to a look writes a `Design rule change:` line in its PR.
 
-- **A menu of the day's dishes fill its courses.** Table 3 had two "Menu of the day" at €14.00. Both
-  still said "still to order" under Starters, Mains, Desserts or Coffee and Drinks, while a rac Salad
-  and Lentils, ordered and served as the menus' starters, showed as loose €0.00 lines under the
-  table's starters. A dish chosen for a menu shows inside that menu, in its course.
 - **A portion's short name stays in the till's language after Send.** On a till in English the
   salad's portion read "srv" while ordering and "rac" once sent (the demo's unit in
   `packages/country-es/src/demo/menu.ts`: `abbreviation` `en: "srv"`, `es: "rac"`). A sent line

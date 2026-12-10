@@ -284,6 +284,10 @@ export const tableOrderScreenStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  .sent-fallback-price [data-in-menu] {
+    color: var(--wt-color-text-muted);
+  }
+
   .finish-refusal {
     display: flex;
     flex-direction: column;

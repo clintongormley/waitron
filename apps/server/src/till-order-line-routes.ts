@@ -32,7 +32,7 @@ import { run, runMoveStation, runBodyCourse } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { captureOrderService, readOrderRevision } from "./working-order-context.js";
+import { captureOrderService } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, type OrderLinePatch } from "./working-order-edit-state.js";
 import { updateOrderLine } from "./working-order-held-write.js";
 import { unsentDishLines } from "./working-order-kitchen-fire.js";
@@ -126,10 +126,16 @@ export function mountTillOrderLineRoutes(
       const tab = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         await checkZones(tx, session, [{ orderId: id }]);
+        const lines = await readTabLines(tx, id);
+        const [order] = await tx
+          .select({ revision: workingOrders.revision, status: workingOrders.status })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, id));
         return {
-          lines: await readTabLines(tx, id),
-          revision: await readOrderRevision(tx, id),
+          lines,
+          revision: order!.revision,
           receiptTradingName: await readBillReceiptTradingName(tx, id),
+          ...(order!.status === "settled" ? { settled: true as const } : {}),
         };
       });
       return c.json(tab);

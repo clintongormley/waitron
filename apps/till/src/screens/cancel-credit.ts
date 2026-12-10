@@ -31,6 +31,7 @@ export interface CancelCreditHost {
   readonly orderParty: TableParty | null;
   readonly partyBills: readonly PartyBill[];
   readonly activeTabId: string | undefined;
+  readonly tabLinesSettled: boolean;
   readonly capabilities: readonly CapabilityFlag[];
   readonly shadowRoot: ShadowRoot | null;
   readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
@@ -213,7 +214,11 @@ export class CancelCredit {
     if (!current()) return;
     this.close();
     if (this.host.activeTabId !== billId) return;
-    if (!linesRead || !balanceRead) this.host.errorKey = "table.reread_failed";
+    if (linesRead && this.host.tabLinesSettled) {
+      const { bills } = await this.host.loadPartyBills();
+      if (bills === null && !this.host.hasLeftParty(open.partyId, sent))
+        this.host.errorKey = "table.reread_failed";
+    } else if (!linesRead || !balanceRead) this.host.errorKey = "table.reread_failed";
     else if (open.paymentWay !== undefined) await this.continuePayment(billId, open.paymentWay);
   }
 

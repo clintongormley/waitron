@@ -1262,7 +1262,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       return { ...one, context: { ...one.context, billStatus: "settled" as const } };
     });
     const el = await tableWithSentWine({
-      getTabLines: vi.fn().mockRejectedValue({ code: "working_order.not_open" }),
+      getTabLines: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
       getCancellation,
       cancelItem: vi.fn().mockRejectedValue({ code: "tab.cancel_context_changed" }),
     });
@@ -1278,10 +1278,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(cancelSheet(el)!.lineId).toBe("line-1");
   });
 
-  it("keeps every dish of a row on a changed read once its bill is paid and only Current orders lists them", async () => {
+  it("keeps every dish of a row on a changed read once its bill is paid, when only Current orders can be read", async () => {
     let paid = false;
     const getTabLines = vi.fn(async () => {
-      if (paid) throw { code: "working_order.not_open" };
+      if (paid) throw new TypeError("Failed to fetch");
       return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
     });
     const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
@@ -1312,7 +1312,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
   it("keeps a paid row's dishes on a changed read when Current orders cannot be read again", async () => {
     let paid = false;
     const getTabLines = vi.fn(async () => {
-      if (paid) throw { code: "working_order.not_open" };
+      if (paid) throw new TypeError("Failed to fetch");
       return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
     });
     const twoDishes = {

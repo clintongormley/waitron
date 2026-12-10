@@ -1464,12 +1464,11 @@ describe("till-app: Split a table sends the selection and follows it", () => {
       expect(tableOrder(el)!.orderId).toBe("b3");
     });
 
-    /** `GET lines` refuses a settled bill, which `#loadTabLines` turns into an empty list. */
-    function linesOfOpenBills() {
-      return vi.fn(async (billId: string) => {
-        if (billId === "wo-4") throw new Error("bill is settled");
-        return { lines: [dish(`dish-of-${billId}`, 1)], revision: 0 };
-      });
+    function linesOfEachBill() {
+      return vi.fn(async (billId: string) => ({
+        lines: [dish(`dish-of-${billId}`, 1)],
+        revision: 0,
+      }));
     }
 
     it("shows the lowest-numbered bill still owing when the last unpaid dishes left the bill on screen, now paid, with no notice", async () => {
@@ -1480,7 +1479,7 @@ describe("till-app: Split a table sends the selection and follows it", () => {
           partyBill("b2", 2, "20.00"),
         ),
       );
-      api.getTabLines!.mockImplementation(linesOfOpenBills());
+      api.getTabLines!.mockImplementation(linesOfEachBill());
 
       split(el, { wholeBillIds: [], loose: [{ billId: "wo-4", lineIds: ["soup"] }] });
       await flush(el, 6);
@@ -1509,7 +1508,7 @@ describe("till-app: Split a table sends the selection and follows it", () => {
         partyBill("b2", 2, "20.00"),
       );
       const el = await sending(next);
-      api.getTabLines!.mockImplementation(linesOfOpenBills());
+      api.getTabLines!.mockImplementation(linesOfEachBill());
       api.splitTable!.mockImplementation(async () => {
         api.getTablesState!.mockResolvedValue(next.tables);
         api.getPartyBills!.mockReset();

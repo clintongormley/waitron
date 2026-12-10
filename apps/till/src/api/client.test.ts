@@ -3240,7 +3240,7 @@ describe("TillApi", () => {
     expect(r[1]!.parentLineNo).toBe(1);
   });
 
-  it("getTabLines surfaces { code } when the tab is not open", async () => {
+  it("getTabLines surfaces { code } when the box refuses the read", async () => {
     const fetchStub = vi
       .fn()
       .mockResolvedValue(

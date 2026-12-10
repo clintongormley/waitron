@@ -6134,7 +6134,6 @@ describe("till-app: every table move sends the party revision it last read", () 
         .mockResolvedValue([
           { ...tabBill, workingOrderId: "wo-paid", status: "settled", outstanding: "0.00" },
         ]),
-      getTabLines: vi.fn().mockRejectedValue({ code: "tab.not_open" }),
     });
     const order = await openPartyTable(el);
     expect(api.seatTable).not.toHaveBeenCalled();
