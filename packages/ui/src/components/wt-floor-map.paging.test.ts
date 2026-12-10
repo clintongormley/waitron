@@ -61,6 +61,22 @@ it("names each arrow after the room it goes to, by the copy or by default", asyn
   expect(arrow(el, "next").getAttribute("aria-label")).toBe("Siguiente: Sala $&");
 });
 
+it("draws each arrow's icon in the muted text colour", async () => {
+  const el = await map(true);
+  const sample = document.createElement("span");
+  el.parentNode!.appendChild(sample);
+  const colour = (token: string) => {
+    sample.style.color = `var(${token})`;
+    return getComputedStyle(sample).color;
+  };
+  expect(colour("--wt-color-text-muted")).not.toBe(colour("--wt-color-text"));
+  for (const side of ["previous", "next"] as const) {
+    expect(getComputedStyle(arrow(el, side).querySelector("wt-icon")!).color).toBe(
+      colour("--wt-color-text-muted"),
+    );
+  }
+});
+
 it("a tapped arrow pages as a swipe does, the room sliding in from its side", async () => {
   await commands.emulateReducedMotion("no-preference");
   onTestFinished(() => commands.emulateReducedMotion(null));

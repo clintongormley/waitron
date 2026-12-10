@@ -163,6 +163,22 @@ for (const [width, height] of [
   });
 }
 
+it("draws the icons of All zones' arrows in the muted text colour", async () => {
+  const { dots, arrow } = await allZones(390, 844, free);
+  const sample = document.createElement("span");
+  dots.append(sample);
+  const colour = (token: string) => {
+    sample.style.color = `var(${token})`;
+    return getComputedStyle(sample).color;
+  };
+  expect(colour("--wt-color-text-muted")).not.toBe(colour("--wt-color-text"));
+  for (const side of sides) {
+    expect(getComputedStyle(arrow(side)!.querySelector("wt-icon")!).color).toBe(
+      colour("--wt-color-text-muted"),
+    );
+  }
+});
+
 it("at 390 px a quiet All zones gives its one sentence the page's width, less its own margins", async () => {
   const { root } = await allZones(390, 844, [
     ...free,

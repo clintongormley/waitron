@@ -105,6 +105,7 @@ export const pageArrowStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
   [part="page-hint"] wt-icon {
+    color: inherit;
     inline-size: var(--wt-space-4);
     block-size: var(--wt-space-4);
   }
