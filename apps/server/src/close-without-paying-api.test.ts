@@ -2,7 +2,6 @@ import { asc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LEFT_WITHOUT_PAYING_REASON, type NewPendingDiscount } from "@waitron/adjustments";
-import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordCustomerCorrection } from "@waitron/core";
 import {
   adjustments,
@@ -36,7 +35,7 @@ import {
 } from "@waitron/shared";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { attachPrinterToStation } from "./station-printers.js";
-import { printed } from "./testing/advance-bills.js";
+import { ownFigures, printed, spanish } from "./testing/advance-bills.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
@@ -1198,13 +1197,14 @@ describe("closing it", () => {
           readTransactionReceipt(venue.backend, tx, venue.cfg, again.credit[0]!.saleId),
         ),
       );
-      const { takeawayGoods } = receiptLabelsFor("es-ES");
+      const { takeawayGoods, taxRateColumn, taxBaseColumn, taxAmountColumn, taxTotalColumn } =
+        spanish;
       expect(paper.slice(paper.findIndex((row) => row.startsWith(takeawayGoods)))).toEqual([
         `${takeawayGoods} -30,00 A`,
         expect.stringMatching(/^-1 .* 5,00 B$/),
-        "Base 4,55 · IVA 10 % 0,45",
+        ownFigures("4,55", "10 %", "0,45"),
         "TOTAL -25,00 €",
-        "Tipo Base IVA Total",
+        `${taxRateColumn} ${taxBaseColumn} ${taxAmountColumn} ${taxTotalColumn}`,
         "A 21 % -24,80 -5,20 -30,00",
         "B 10 % 4,55 0,45 5,00",
       ]);

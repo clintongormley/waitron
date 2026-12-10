@@ -259,9 +259,9 @@ function chargedFor({ line, figures }: FiguredLine): Decimal {
 }
 
 /**
- * A document taking its invoice to zero ({@link OneLine}): a line per VAT rate with something at
- * it, or one at 0.00 when none has, then any advance taken off the bill, printed as its own row. A
- * rate's line is the rate's figures less that advance's, so the advance stays shown as released.
+ * A document taking its invoice to zero ({@link OneLine}): a line per VAT rate for the rate's
+ * figures less any advance taken off there, left out at 0.00 unless every rate's is, then each such
+ * advance as its own row, so it stays shown as released.
  */
 function oneLineFigures(input: ReceiptDocumentInput, oneLine: OneLine): ReceiptFigures {
   const { result, invoiceLocale: locale } = input;

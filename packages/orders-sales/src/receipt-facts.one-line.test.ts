@@ -223,6 +223,28 @@ describe("a document that takes its invoice to zero", () => {
     ]);
   });
 
+  it("keeps a full invoice's line whose base is not 0.00, so its bases come to the VAT table's", () => {
+    const { sections } = receiptFigures(
+      backOut({
+        invoiceType: "R4",
+        total: "-71.50",
+        vatBreakdown: [
+          { rate: "10.00", base: "-65.00", tax: "-6.50" },
+          { rate: "21.00", base: "-0.01", tax: "0.01" },
+        ],
+        lines: [burger],
+      }),
+    );
+    expect(sections).toMatchObject([
+      {
+        rows: [
+          { rate: "10.00", amountExVat: "-65.00" },
+          { rate: "21.00", amountExVat: "-0.01", chargedWithVat: "0.00" },
+        ],
+      },
+    ]);
+  });
+
   it("lists the dishes of a corrective that leaves money on the invoice (control)", () => {
     const input = backOut({ lines: [burger], total: "-16.50" });
     delete input.result.corrects!.oneLine;
