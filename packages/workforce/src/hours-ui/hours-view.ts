@@ -90,7 +90,7 @@ export class HoursView extends LitElement {
       /* A week across two months fits on one line on a phone only one size smaller. */
       @container hours-view (max-width: 499px) {
         .fixed-title {
-          font-size: var(--wt-font-size-md);
+          --wt-period-title-font-size: var(--wt-font-size-md);
         }
       }
       .content {

@@ -45,10 +45,11 @@ function fixedTitle(
 
 export const periodStepperStyles = css`
   .fixed-title {
+    --wt-period-title-font-size: var(--wt-font-size-lg);
     display: inline-grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-period-title-font-size);
     font-weight: var(--wt-font-weight-bold);
     font-variant-numeric: tabular-nums;
     text-align: center;
@@ -70,10 +71,10 @@ export const periodStepperStyles = css`
     visibility: hidden;
   }
   .period-title-placeholder {
-    inline-size: 7em;
+    inline-size: calc(7 * var(--wt-period-title-font-size));
     max-inline-size: 100%;
-    block-size: 1em;
-    margin-block: 0.2em;
+    block-size: var(--wt-period-title-font-size);
+    margin-block: calc(0.2 * var(--wt-period-title-font-size));
   }
 `;
 

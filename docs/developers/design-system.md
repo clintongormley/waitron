@@ -478,6 +478,8 @@ for the one whose shapes should remain while the other read shows the waiting no
 Put `periodTitlePlaceholder` in the `periodStepper` title element when its title is unavailable and
 the list’s `FirstListRead.view` leaves `quiet`. For `workforce-hours-view`, set
 `showPeriodPlaceholder` at the same stage.
+Set `--wt-period-title-font-size` on `.fixed-title` if the title and its placeholder need to scale
+together at a smaller width.
 
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
