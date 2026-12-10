@@ -1022,7 +1022,7 @@ export class MenuPatchDialog extends LitElement {
       </p>`;
     if (this.readError !== null)
       return html`<div data-test="read-error">
-        ${dashboardReadNotice(this.readError.error, () => this.#load(this.menuId), t("menu_patch.load_failed"))}
+        ${dashboardReadNotice(this.readError.error, () => this.#load(this.menuId), t("menus.structure_error"))}
       </div>`;
     if (this.live === null) return this.#firstRead.render();
     if (this.step === "review") return this.#renderReview();

@@ -493,9 +493,13 @@ describe("a menu's scheduled versions", () => {
     inShadow(el, "cancel-confirm")!.click();
     await flush(el);
     await flush(el);
-    expect(editionsPanel(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      "Can't reach the box.",
-    );
+    expect(inShadow(el, "editions-error")).toBeNull();
+    expect(
+      table(el)
+        ?.shadowRoot?.querySelector("[data-first-read-failed]")
+        ?.querySelector('[role="alert"]')
+        ?.textContent?.trim(),
+    ).toBe("Can't reach the box.");
     live.invalidate([{ type: "menu_releases" }]);
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
     await flush(el);

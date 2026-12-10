@@ -888,7 +888,7 @@ export class ContentTranslationsDialog extends LitElement {
       ${
         this.readError
           ? html`<div data-test="read-error">
-              ${dashboardReadNotice(this.readError.error, () => (reader ? this.#read(() => reader.refresh()) : this.#open()), t("content_gaps.load_error"))}
+              ${dashboardReadNotice(this.readError.error, () => (reader ? this.#read(() => reader.refresh()) : this.#open()), t("content_gaps.load_error"), this.reading)}
             </div>`
           : nothing
       }

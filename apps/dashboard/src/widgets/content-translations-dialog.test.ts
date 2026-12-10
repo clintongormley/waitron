@@ -937,11 +937,43 @@ describe("staged translation dialog", () => {
     await vi.waitFor(() => expect(el.open).toBe(false));
     expect(save).toHaveBeenCalledTimes(2);
   });
+  it("holds the failed-read retry while a new translation search is pending", async () => {
+    const rows = result([target()]);
+    let answer!: (value: typeof rows) => void;
+    const pending = new Promise<typeof rows>((resolve) => {
+      answer = resolve;
+    });
+    const read = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue(rows);
+    const { el } = await mount([target()], { getContentTranslationTargets: read });
+    const retry = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!;
+    q(el, "[name=search]")!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "Soup" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await retry.updateComplete;
+    retry.click();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(retry.shadowRoot!.querySelector("button")?.getAttribute("aria-disabled")).toBe("true");
+    answer(rows);
+    await vi.waitFor(() => expect(q(el, "[data-first-read-retry]")).toBeNull());
+  });
   it("shows empty, unavailable and failed reads without enabling Save, with a retry", async () => {
+    setLocale("en-GB");
     const read = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue(result([]));
     const { el } = await mount([], { getContentTranslationTargets: read });
     const panel = q(el, "[data-test=read-error] [data-first-read-failed]");
     expect(panel?.getAttribute("data-stage")).toBe("failed");
+    expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      "Missing translations could not be loaded.",
+    );
     await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
     expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.disabled).toBe(true);

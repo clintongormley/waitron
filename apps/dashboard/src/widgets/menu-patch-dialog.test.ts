@@ -1127,7 +1127,7 @@ it("explains a failed read and reads again on Try again", async () => {
   const el = await mount(stubApi({ getLiveMenu }));
   const error = el.shadowRoot!.querySelector('[data-test="read-error"]')!;
   expect(error.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-    "The live menu could not be loaded.",
+    "This menu could not be loaded.",
   );
   error.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(treeLabels(el)).toContain("Soup"));
@@ -1756,7 +1756,7 @@ it("explains a failed read of the menu's scheduled versions", async () => {
   );
   expect(
     el.shadowRoot!.querySelector('[data-test="read-error"] [role="alert"]')?.textContent?.trim(),
-  ).toBe("The live menu could not be loaded.");
+  ).toBe("This menu could not be loaded.");
 });
 
 it("puts the live values back when its changes are discarded", async () => {

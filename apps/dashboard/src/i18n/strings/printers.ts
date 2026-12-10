@@ -507,6 +507,7 @@ export const catalanPrinters = {
   "equipment.label_qr_alt": "Codi QR per escanejar amb un dispositiu",
   "equipment.print_here": "Impressora d’aquest ordinador",
   "equipment.try_again": "Torna-ho a provar",
+  "equipment.printers_load_failed": "No s’han pogut carregar les impressores.",
   "equipment.print_queued": "L’etiqueta és a la cua d’impressió.",
   "equipment.show_code": "Mostra el codi",
   "equipment.hide_code": "Amaga el codi",
