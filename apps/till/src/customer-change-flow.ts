@@ -55,6 +55,8 @@ interface Done {
   /** Whether a failed send may be offered again under the line: on a till that prints receipts,
    * and not where the ticket shows the document. */
   offers: boolean;
+  /** Whether the ticket has read a newer attempt than the undelivered one the line reported. */
+  superseded?: true;
   line: string;
   parts: EndLineParts;
 }
@@ -65,7 +67,7 @@ const sentDocument = (outcome: CustomerChangeOutcome) =>
 
 function withSent(
   outcome: CustomerChangeOutcome,
-  sent: InvoiceDeliveryAttempt,
+  sent: InvoiceDeliveryAttempt | null,
 ): CustomerChangeOutcome {
   return outcome.kind === "details"
     ? { ...outcome, corrective: { ...outcome.corrective, sent } }
@@ -85,6 +87,9 @@ const SETTINGS_FAULTS = new Set([
 
 const beingEmailed = (sent: InvoiceDeliveryAttempt | null | undefined) =>
   sent?.medium === "email" && (sent.status === "queued" || sent.status === "sending");
+
+const underWayOrFailed = (sent: InvoiceDeliveryAttempt | null) =>
+  sent?.status === "queued" || sent?.status === "sending" || sent?.status === "failed";
 
 /** Whether `sent` failed for a cause an unchanged resend cannot get past. */
 const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
@@ -187,22 +192,28 @@ export class CustomerChangeFlow {
     if (!this.#settle(document, current)) this.#follow(receipt, document);
   }
 
-  /** Has the line take the ticket's latest delivery read while it says the document it shows is
-   * being emailed, and while it says the send failed, a newer email, or a newer print once that
-   * has ended. */
+  /** Has the line take the ticket's latest delivery read: the end of the email it says is being
+   * sent or, once a newer attempt follows one under way or failed, only that the document was
+   * issued. The ticket reports that attempt itself, but not why an email failed, so the line still
+   * gives the cause while no original has been delivered. */
   ticketDeliveriesRead(): void {
     const done = this.#done;
     if (done === null || this.#deps.receipt() !== done.receipt) return;
     const document = sentDocument(done.outcome);
-    const current = this.#deps.ticketDeliveries(document.saleId)?.status?.current;
-    if (current == null) return;
-    if (beingEmailed(document.sent)) this.#settle(document, current);
-    else if (
-      customerChangeParts(done.outcome).failed &&
-      current.id !== document.sent?.id &&
-      (current.medium === "email" || (current.status !== "queued" && current.status !== "sending"))
-    )
-      this.#take(document, current);
+    const { sent } = document;
+    const status = this.#deps.ticketDeliveries(document.saleId)?.status;
+    const current = status?.current;
+    if (status == null || current == null) return;
+    if (!done.superseded && (current.id === sent?.id || !underWayOrFailed(sent))) {
+      if (beingEmailed(sent)) this.#settle(document, current);
+      return;
+    }
+    const failed =
+      current.medium === "email" && current.status === "failed" && !status.originalCompleted
+        ? current
+        : null;
+    if (failed?.id === sent?.id) return;
+    this.#show({ ...done, superseded: true, outcome: withSent(done.outcome, failed) });
   }
 
   /** Redraws the line from `current` once that is no longer being sent; whether it did. */
@@ -211,11 +222,6 @@ export class CustomerChangeFlow {
     current: InvoiceDeliveryAttempt | null | undefined,
   ): boolean {
     if (current == null || beingEmailed(current)) return false;
-    this.#take(document, current);
-    return true;
-  }
-
-  #take(document: CustomerChangeDocument, current: InvoiceDeliveryAttempt): void {
     // The read names the address only to a till that may deliver invoices; the answer named it, for
     // its own attempt.
     const known = current.id === document.sent?.id ? document.sent : undefined;
@@ -225,6 +231,7 @@ export class CustomerChangeFlow {
         ? { ...current, invoiceRecipientEmail: email }
         : current;
     this.#show({ ...this.#done!, outcome: withSent(this.#done!.outcome, sent) });
+    return true;
   }
 
   /** Adds what Find a bill's delivery read of the document offers: Send again where the box offers
