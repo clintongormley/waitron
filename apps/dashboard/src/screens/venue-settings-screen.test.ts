@@ -84,9 +84,11 @@ it("shows one waiting notice as individual Venue panels answer", async () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(notices().map((panel) => panel.localName)).toEqual(["dashboard-venue-details-panel"]);
     finishDetails(Response.json(venueDetailsFixture()));
-    await vi.advanceTimersByTimeAsync(0);
+    vi.useRealTimers();
+    await expect
+      .poll(() => panels[0]!.shadowRoot?.querySelector("[data-test=saved-name]"))
+      .toBeTruthy();
     expect(notices().map((panel) => panel.localName)).toEqual(["dashboard-venue-defaults-panel"]);
-    expect(panels[0]!.shadowRoot?.querySelector("[data-test=saved-name]")).not.toBeNull();
   } finally {
     vi.useRealTimers();
   }
