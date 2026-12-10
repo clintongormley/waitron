@@ -564,7 +564,43 @@ describe("a guest's share on a phone", () => {
         expectWholeTiles(el, `share ${share.amount}`);
       }
     });
+
+    it(`shows every tip above the foot in whole words at 640×360 with text at 130% in ${language}`, async () => {
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const el = await mountAt([640, 360], plain, { language }, 130);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      for (const share of [plain, typed, largest]) {
+        await setShare(el, share);
+        await measured();
+        await measured();
+        expectWholeTiles(el, `share ${share.amount}`);
+      }
+    });
   }
+
+  it("shares spare height out above the amount and above the tips at 360×640 with text at 130%", async () => {
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mountAt([360, 640], plain, {}, 130);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await measured();
+    await measured();
+    const panel = root(el).querySelector("wt-full-screen-panel")!;
+    const body = panel.shadowRoot!.querySelector('[part="body"]')!;
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    expect(panel.hasAttribute("data-crowded")).toBe(true);
+    const amount = box("wt-amount-block");
+    const aboveAmount = amount.top - body.getBoundingClientRect().top;
+    const aboveTips = box("[data-guest-share-tip]").top - amount.bottom;
+    expect(aboveAmount).toBeGreaterThan(12);
+    expect(aboveTips).toBeCloseTo(aboveAmount, 0);
+    const underTiles = footTop(el) - box("[data-guest-custom]").bottom;
+    expect(underTiles).toBeGreaterThanOrEqual(8);
+    expect(underTiles).toBeLessThan(aboveAmount);
+    expect(box("[data-guest-tip]").top - box("[data-guest-share-tip]").bottom).toBeLessThan(4);
+    expect(body.scrollHeight).toBe(body.clientHeight);
+  });
 
   it.each([
     [640, 360, 100],

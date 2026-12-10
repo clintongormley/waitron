@@ -127,6 +127,27 @@ export const guestShareStyles = css`
   [data-guest-share-step][data-crowded] .share wt-choice-tile::part(label) {
     line-height: 1.2;
   }
+  /* Upright, the share fills the body. Of any height to spare, a little stays under the last tile and
+     the rest is halved above the amount and above the tips. */
+  @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
+    [data-guest-share-step][data-crowded]::part(body) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-guest-share-step][data-crowded] .share {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 100%;
+    }
+    [data-guest-share-step][data-crowded] .share > div {
+      margin-block-start: auto;
+    }
+    [data-guest-share-step][data-crowded] .share::after {
+      content: "";
+      flex: 1;
+      max-block-size: var(--wt-space-2);
+    }
+  }
   /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
      Custom amount in a row of its own, so that its words keep room beside a typed tip. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
