@@ -289,6 +289,59 @@ it("leaves out a line given back whole, and a rate with nothing left", async () 
   expectNetsToZero(await netOf(saleId));
 });
 
+it("keeps the line taking an advance off when it takes more at its rate than the dishes hold there", async () => {
+  const line = (lineNo: number, name: string, vatRate: string, base: string, gross: string) => ({
+    lineNo,
+    name,
+    descriptions: { "es-ES": name },
+    quantity: "1",
+    unitPrice: base,
+    vatRate,
+    lineTotal: base,
+    lineGross: gross,
+  });
+  const advance = await sell(
+    [
+      {
+        ...line(1, "Payment on account", "10.00", "4.55", "5.00"),
+        advanceRole: "payment_on_account",
+      },
+    ],
+    "5.00",
+  );
+  // Beer 2.73 + 0.27 at 10%, two steaks 10.00 + 2.10 each at 21%, less 4.55 + 0.45 at 10%.
+  const { saleId, ids } = await sell(
+    [
+      beerAndChips()[0]!,
+      line(2, "Steak", "21.00", "10.00", "12.10"),
+      line(3, "Steak", "21.00", "10.00", "12.10"),
+      {
+        ...line(4, "Payment on account", "10.00", "-4.55", "-5.00"),
+        advanceRole: "deduction",
+        deductsSaleId: advance.saleId,
+      },
+    ],
+    "22.20",
+  );
+  await giveBack(seat, saleId, "12.10", [ids[1]!]);
+
+  const found = await credit(saleId);
+
+  expect(found.total).toBe("-10.10");
+  expect(found.vatBreakdown).toEqual([
+    { rate: "10.00", base: "1.82", tax: "0.18" },
+    { rate: "21.00", base: "-10.00", tax: "-2.10" },
+  ]);
+  expect(found.lines.map((row) => [row.correctsLineId, row.lineTotal, row.lineGross])).toEqual([
+    [ids[0], "-2.73", "-3.00"],
+    [ids[2], "-10.00", "-12.10"],
+    [ids[3], "4.55", "5.00"],
+  ]);
+
+  await creditWhole(saleId, found);
+  expectNetsToZero(await netOf(saleId));
+});
+
 it("keeps an extra under its dish, at the dish's number in the credit", async () => {
   // Steak 10.00 + 2.10 at 21%, its sauce 1.00 + 0.10 at 10%; then the beer.
   const { saleId, ids } = await sell(

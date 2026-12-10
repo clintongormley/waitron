@@ -1,5 +1,12 @@
 import type { VatBreakdownLine } from "@waitron/fiscal";
-import { decimal, negateDecimal, type Decimal, type SaleId } from "@waitron/shared";
+import {
+  decimal,
+  decimalToBasisPoints,
+  decimalToCents,
+  negateDecimal,
+  type Decimal,
+  type SaleId,
+} from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { readStored, type StoredHistory } from "./correction-history.js";
 import { latestVersionOf } from "./correction-target.js";
@@ -12,7 +19,7 @@ export interface StandingCredit {
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
   /** Each invoice line refunds did not take to nothing, a line taking an advance off left out
-   * unless `keepDeductions`, reversed by what is left of it and naming it in
+   * as {@link standingCredit} says, reversed by what is left of it and naming it in
    * `correctsLineId`, numbered from 1 in the invoice's order. */
   lines: RecordSaleLine[];
 }
@@ -21,10 +28,12 @@ export interface StandingCredit {
  * The credit that takes the correction target `targetId` (`correctionTargetFor`) to zero: minus its
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
  * lines, a line taking an advance off or one refunds took to nothing left out
- * (`receiptStandingAndLines` without `keepGivenBack`, and without `keepDeductions` unless
- * `options` asks for it, as only `recordCustomerReissue` and `previewCustomerReissue` do). Refused
- * as that read refuses, and as `latestVersionFigures` refuses the history. `known`, when given, stands for what `readStored`
- * and `latestVersionOf` would read of `targetId` in this transaction.
+ * (`receiptStandingAndLines` without `keepGivenBack` or `keepDeductions`). The lines taking an
+ * advance off stay when `options` asks for them, as only `recordCustomerReissue` and
+ * `previewCustomerReissue` do, or when the lines without them do not come to the figures at every
+ * rate: an advance can take off more at its rate than the dishes hold there. Refused as that read
+ * refuses, and as `latestVersionFigures` refuses the history. `known`, when given, stands for what
+ * `readStored` and `latestVersionOf` would read of `targetId` in this transaction.
  */
 export async function standingCredit(
   tx: Transaction,
@@ -52,9 +61,11 @@ export async function standingCreditAndLines(
   { keepDeductions = false }: { keepDeductions?: boolean } = {},
 ): Promise<StandingCreditRead> {
   const stored = known?.stored ?? (await readStored(tx, targetId));
-  const { standing, invoiceLines } = await receiptStandingAndLines(tx, targetId, stored, {
-    keepDeductions,
-  });
+  const read = (keep: boolean) =>
+    receiptStandingAndLines(tx, targetId, stored, { keepDeductions: keep });
+  const asked = await read(keepDeductions);
+  const { standing, invoiceLines } =
+    keepDeductions || linesComeToSplit(asked.standing) ? asked : await read(true);
   const latest = known?.latest ?? (await latestVersionOf(tx, targetId));
   await latestVersionFigures(tx, latest, stored.sale, stored.corrections);
 
@@ -85,4 +96,24 @@ export async function standingCreditAndLines(
     })),
   };
   return { credit, standing, latest, lines };
+}
+
+function linesComeToSplit({ lines, vatBreakdown }: ReceiptStanding): boolean {
+  const left = new Map<number, { base: number; gross: number }>();
+  const add = (rate: string, base: number, gross: number) => {
+    const key = decimalToBasisPoints(decimal(rate));
+    const was = left.get(key) ?? { base: 0, gross: 0 };
+    left.set(key, { base: was.base + base, gross: was.gross + gross });
+  };
+  for (const group of vatBreakdown) {
+    const base = decimalToCents(group.base);
+    add(group.rate, base, base + decimalToCents(group.tax));
+  }
+  for (const line of lines)
+    add(
+      line.vatRate,
+      -decimalToCents(decimal(line.lineTotal)),
+      -decimalToCents(decimal(line.lineGross!)),
+    );
+  return [...left.values()].every(({ base, gross }) => base === 0 && gross === 0);
 }

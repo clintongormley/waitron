@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LEFT_WITHOUT_PAYING_REASON, type NewPendingDiscount } from "@waitron/adjustments";
@@ -12,6 +12,7 @@ import {
   parties,
   printJobs,
   readLiveSeriesIdTx,
+  saleLines,
   saleSettlements,
   sales,
   ticketItems,
@@ -25,7 +26,13 @@ import { filedInvoiceOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/i
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
-import { AppError, centsToDecimal, seriesId as brandSeriesId } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  seriesId as brandSeriesId,
+} from "@waitron/shared";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
@@ -1055,7 +1062,7 @@ describe("closing it", () => {
         total: rows.reduce((sum, row) => sum + row.lineTotal, 0),
         credit: (await filedSaleIds())
           .slice(before)
-          .map((saleId) => filedInvoiceOf(venue.db, saleId)),
+          .map((saleId) => ({ saleId, ...filedInvoiceOf(venue.db, saleId) })),
       };
     }
 
@@ -1066,7 +1073,32 @@ describe("closing it", () => {
       await payCash(bill, centsToDecimal(total));
       expect(await statusOf(venue, bill.tabId)).toBe("settled");
       expect((await filedSaleIds()).slice(before)).toEqual([saleId]);
-      return filedInvoiceOf(venue.db, saleId);
+      return { saleId, ...filedInvoiceOf(venue.db, saleId) };
+    }
+
+    /** Each line of the sale: VAT rate, base, total with VAT and payment-on-account role. */
+    const linesOf = async (saleId: string) =>
+      (
+        await venue.db
+          .select()
+          .from(saleLines)
+          .where(eq(saleLines.saleId, saleId))
+          .orderBy(saleLines.lineNo)
+      ).map((line) => [line.vatRate, line.lineTotal, line.lineGross, line.advanceRole]);
+
+    /** The base and VAT left at each rate, in cents, of the receipt and every correction of it. */
+    async function leftOf(receipt: string) {
+      const left: Record<string, [number, number]> = {};
+      const versions = await venue.db
+        .select()
+        .from(sales)
+        .where(or(eq(sales.id, receipt), eq(sales.correctsSaleId, receipt)));
+      for (const { rate, base, tax } of versions.flatMap((sale) => sale.vatBreakdown)) {
+        const sum = (left[rate] ??= [0, 0]);
+        sum[0] += decimalToCents(decimal(base));
+        sum[1] += decimalToCents(decimal(tax));
+      }
+      return left;
     }
 
     it("charges only the served dishes", async () => {
@@ -1116,6 +1148,66 @@ describe("closing it", () => {
         },
       ]);
       expect(await paid(again.bill, 400)).toMatchObject({ kind: "F1", total: "6.00" });
+    });
+
+    it("credits a takeaway receipt whose payment on account is more than its dishes at that VAT rate", async () => {
+      const bill = await seated("takeaway");
+      await sendDishes(bill, [{ name: "Red wine bottle" }, { name: "Red wine bottle" }]);
+      await serve(bill, "Red wine bottle");
+      await payCash(bill, "5.00", true);
+      const receipt = await print(bill);
+      const number = await receiptNumber(bill);
+      expect(filedInvoiceOf(venue.db, receipt)).toMatchObject({
+        total: "55.00",
+        breakdown: [
+          { rate: "21.00", base: "49.59", vat: "10.41" },
+          { rate: "10.00", base: "-4.55", vat: "-0.45" },
+        ],
+      });
+      expect((await closed(bill)).filed).toMatchObject([
+        {
+          correctionKind: "I",
+          total: "-30.00",
+          breakdown: [{ rate: "21.00", base: "-24.79", vat: "-5.21" }],
+        },
+      ]);
+      expect(await departureOf(bill)).toMatchObject([{ amount: 2500 }]);
+
+      const again = await reopened(bill);
+      expect(again.credit).toMatchObject([
+        {
+          kind: "R5",
+          correctionKind: "I",
+          total: "-25.00",
+          vatTotal: "-4.75",
+          breakdown: [
+            { rate: "21.00", base: "-24.80", vat: "-5.20" },
+            { rate: "10.00", base: "4.55", vat: "0.45" },
+          ],
+          corrects: [{ number }],
+        },
+      ]);
+      expect(await linesOf(again.credit[0]!.saleId)).toEqual([
+        [2100, -2480, -3000, null],
+        [1000, 455, 500, "deduction"],
+      ]);
+      expect(await leftOf(receipt)).toEqual({ "21.00": [0, 0], "10.00": [0, 0] });
+
+      expect(again.rows).toEqual([["Red wine bottle", 1000, 3000, 1000]]);
+      // 30.00 less the 5.00 on account, taken off once.
+      const last = await paid(again.bill, 2500);
+      expect(last).toMatchObject({
+        kind: "F2",
+        total: "25.00",
+        breakdown: [
+          { rate: "21.00", base: "24.79", vat: "5.21" },
+          { rate: "10.00", base: "-4.55", vat: "-0.45" },
+        ],
+      });
+      expect(await linesOf(last.saleId)).toEqual([
+        [2100, 2479, 3000, null],
+        [1000, -455, -500, "deduction"],
+      ]);
     });
 
     it("charges the whole of a part-served set menu", async () => {
