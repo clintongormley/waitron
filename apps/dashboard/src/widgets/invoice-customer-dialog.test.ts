@@ -178,7 +178,8 @@ it.each([true, false])(
     await searched(el);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const openers = [...table.shadowRoot!.querySelectorAll("tbody .row-activate")];
+    expect(await rows(el)).toHaveLength(3);
+    const openers = [...table.shadowRoot!.querySelectorAll("tbody :is(a, .row-activate)")];
     expect(openers.map((opener) => opener.getAttribute("href"))).toEqual(
       canInspect
         ? [
