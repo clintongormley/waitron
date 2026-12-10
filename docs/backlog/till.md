@@ -787,17 +787,31 @@ PR writes a `Design rule change:` line.
   Today the only Finish table is in the sheet behind the table's name. Removing "Basket is empty"
   under sent dishes is A1975's.
 
-## A1983. A buzz means the press was taken, and no tap is lost
+## A1983. No PIN digit or dish tap is lost
 
 The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.
 or I click a menu item to order it and it buzzes, but it hasn't accepted what i've clicked".
 
-- **Buzz only for a press the till took.** Today it buzzes as a finger touches any enabled button
-  (`pointerdown` in `apps/till/src/press-buzz.ts`), before the phone has decided it was a tap; a
-  press the phone then drops as a scroll, or a quick second tap it swallows, has already buzzed.
-- **Find and fix the lost presses themselves**: a PIN digit that does not register and a dish tap on
-  the menu that adds nothing. Ordinary quick tapping, and a press with a slight slide, always count.
-  Check on a real Android phone as well as in tests.
+- **Find and fix the lost presses**: a PIN digit that does not register and a dish tap on the menu
+  that adds nothing. Ordinary quick tapping, and a press with a slight slide, always count.
+- **Not reproduced on an unlocked order.** In Chromium's touch emulation and Playwright's Pixel 7
+  profile, taps 100 ms apart and slides of 4 or 10 px on PIN keys and dishes all counted; slides of
+  20 and 60 px sent no click. Untried lead: after a swipe lifted in motion that the page did not take as a
+  scroll, Linux Chromium sends no click for a touch begun within about 0.8 s (`parkTouch` in
+  `packages/ui/src/vitest-pointer-gestures.ts`), and the PIN pad does not scroll.
+- **On a locked Counter order a dish tap adds nothing and nothing says so.** A plain dish is not
+  added, a weighed dish does not ask for its amount, and Add in a dish's options sheet closes the
+  sheet and adds nothing. Measured on the full Counter screen with the order's edits locked;
+  `addMerging` in `apps/till/src/state/working-order.ts` and `selectWeighedDish` in
+  `apps/till/src/widgets/tender-pay-weighed-dish.ts` return without telling their caller. Whether a
+  person meets that lock while ordering is not measured.
+- **Only PIN keys and dishes buzz on the click** (`data-buzz-on-click`); every other button, the
+  amount and guest-count keypads included, still buzzes as the finger lands (watcher, 2026-12-09).
+- **On the owner's Android phone:** is Chrome's Settings → Accessibility → "Force enable zoom" on?
+  From the home-screen app, tap 1 four times fast on the PIN screen (do buzzes and dots match?); tap
+  a PIN key and roll the thumb before lifting (no dot and no buzz points at a slid press); slide one
+  key, then tap the next at once; tap a dish while the menu still scrolls; tap dishes normally and
+  note any buzz that adds nothing.
 
 ## A1984. A quieter order screen on the phone
 

@@ -481,9 +481,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   of the greyed-out Send.
   [Detail](backlog/till.md#a1981-a-table-opens-on-its-order-and-a-paid-table-offers-finish-table).
 
-- **A1983. A buzz means the press was taken, and no tap is lost (owner, 2026-12-09).** The phone
-  buzzes for presses it then drops; PIN digits and dish taps go missing.
-  [Detail](backlog/till.md#a1983-a-buzz-means-the-press-was-taken-and-no-tap-is-lost).
+- **A1983. No PIN digit or dish tap is lost (owner, 2026-12-09).** PIN digits and dish taps go
+  missing on the owner's phone. Not reproduced in a browser, apart from dishes tapped while the
+  Counter's order is locked; one browser lead and the checks on that phone remain.
+  [Detail](backlog/till.md#a1983-no-pin-digit-or-dish-tap-is-lost).
 
 - **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** One line on top; Done, to
   attend to and the new order; ⋮ for the bill with the table's menu one row in; a tap on a dish opens

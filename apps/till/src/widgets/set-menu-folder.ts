@@ -96,16 +96,18 @@ export class TillSetMenuFolder extends LitElement {
       : [offer.unitPrice];
     return html`<wt-button
       variant="secondary"
+      data-buzz-on-click
       ?disabled=${this.busy || state !== "pickable"}
       data-last-orders=${mark === "normal" ? nothing : mark}
-      @click=${() =>
-        this.dispatchEvent(
-          new CustomEvent<PickSetMenuDishDetail>("pick-set-menu-dish", {
-            detail: { setMenuId, versionId: this.versionId, offer },
-            bubbles: true,
-            composed: true,
-          }),
-        )}
+      @click=${(event: Event) => {
+        const pick = new CustomEvent<PickSetMenuDishDetail>("pick-set-menu-dish", {
+          detail: { setMenuId, versionId: this.versionId, offer },
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        if (!this.dispatchEvent(pick)) event.preventDefault();
+      }}
       >${mark === "normal" ? nothing : menuTileClock()}<span
         >${offer.name}
         ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
