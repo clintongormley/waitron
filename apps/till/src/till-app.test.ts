@@ -1579,6 +1579,7 @@ describe("till-app", () => {
     const cache = await caches.open("waitron-till-locale");
     const key = "/pos/offline-locale";
     await cache.put(key, new Response("es-ES"));
+    const openLocaleCache = vi.spyOn(caches, "open");
     setLocale("en-GB");
     try {
       const failure = new Error("server down");
@@ -1590,8 +1591,10 @@ describe("till-app", () => {
       expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
         t("boot.error"),
       );
+      expect(openLocaleCache).not.toHaveBeenCalledWith("waitron-till-locale");
       expect(await (await cache.match(key))?.text()).toBe("es-ES");
     } finally {
+      openLocaleCache.mockRestore();
       await cache.delete(key);
     }
   });
