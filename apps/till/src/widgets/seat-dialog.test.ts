@@ -63,6 +63,13 @@ it("starts with Seat disabled, then keeps the chosen tile pressed and seats with
   expect(seen).toEqual([{ guestCount: 3, name: "Ana" }]);
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("labels the optional party name in %s", async (language) => {
+  setLocale(language);
+  const el = await mountDialog();
+  const input = field(el).shadowRoot!.querySelector("input")!;
+  expect(input.getAttribute("aria-label")).toBe("Nom (opcional)");
+});
+
 it.each([
   ["en", "Window", "Seat at Window"],
   ["es", "Window", "Sentar en Window"],

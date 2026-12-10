@@ -111,17 +111,57 @@ function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
   );
 }
 
+const tillSharedTableKeys = new Set([
+  "action.back_to_floor",
+  "action.pay",
+  "counter.floor_ready",
+  "department_transfer.accept_from",
+  "department_transfer.incoming",
+  "department_transfer.incoming_notice",
+  "department_transfer.short",
+  "department_transfer.tab",
+  "expo.undo",
+  "find_page.retry",
+  "find_page.unpaid",
+  "first_read.failed",
+  "inherit.suffix",
+  "menu.zone_closed",
+  "table.action_guests",
+  "table.action_join",
+  "table.action_move_to_table",
+  "table.action_name",
+  "table.draft_read_failed",
+  "table.finish",
+  "table.flash_close",
+  "table.flash_forgotten",
+  "table.flash_ready",
+  "table.flash_ready_one",
+  "table.group_fire",
+  "table.guests_save",
+  "table.guests_title",
+  "table.held_by",
+  "table.menu_guest",
+  "table.menu_guests",
+  "table.name_label",
+  "table.name_too_long",
+  "table.party_scope",
+  "table.this_party",
+  "table.to_counter",
+]);
+
 function tillTables(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones)\.|^action\.back_to_floor$/.test(key),
+    Object.entries(strings).filter(
+      ([key]) =>
+        tillSharedTableKeys.has(key) ||
+        /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones)\./.test(key),
     ),
   );
 }
 
 const tillTableCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(allergy|booking|table|floor_today|merge|service_zone)\.|^tab\.already_open$|^device_profile\.no_service_zone$/.test(
+    /^(allergy|booking|table|floor_today|merge|service_zone|device_zones)\.|^tab\.already_open$|^party\.|^draft\.(out_of_date|taken_over)$|^management\.request_invalid$|^device\.forbidden_action$|^device_profile\.no_service_zone$/.test(
       code,
     ),
   ),

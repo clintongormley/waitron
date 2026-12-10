@@ -83,10 +83,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device_zones.invalid": {
     en: "Choose the zones this device shows and a starting zone from that list.",
     es: "Elige las zonas que muestra este dispositivo y una zona inicial de esa lista.",
+    "ca-ES": "La selecció de zones o la zona d’inici no és vàlida.",
   },
   "device_zones.changed": {
     en: "These zone choices changed.",
     es: "Estas selecciones de zonas han cambiado.",
+    "ca-ES": "La selecció de zones ha canviat.",
   },
   "tab.portions_too_many": {
     en: `At most ${PORTIONS_AT_ONCE} of one dish can be added at a time.`,
@@ -95,6 +97,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "party.not_found": {
     en: "The table order could not be found.",
     es: "No se ha encontrado el pedido de la mesa.",
+    "ca-ES": "No s’ha trobat la comanda de la taula.",
   },
   "kitchen_note.invalid": {
     en: "The note for the station could not be accepted.",
@@ -205,14 +208,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "party.out_of_date": {
     en: "Someone else changed this table.",
     es: "Otra persona ha cambiado esta mesa.",
+    "ca-ES": "Una altra persona ha modificat aquesta taula.",
+    "ca-ES-valencia": "Una altra persona ha modificat esta taula.",
   },
   "party.not_open": {
     en: "This table has changed since you opened it.",
     es: "Esta mesa ha cambiado desde que la abriste.",
+    "ca-ES": "Aquesta taula ha canviat des que l’has oberta.",
+    "ca-ES-valencia": "Esta taula ha canviat des que l’has oberta.",
   },
   "party.bill_outstanding": {
     en: "A bill for this table is still unpaid.",
     es: "Hay una cuenta de esta mesa sin pagar.",
+    "ca-ES": "Encara hi ha un compte d’aquesta taula per pagar.",
+    "ca-ES-valencia": "Encara hi ha un compte d’esta taula per pagar.",
   },
   "unpaid_departure.unfired_dishes": {
     en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
@@ -440,6 +449,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "draft.taken_over": {
     en: "This order belongs to someone else.",
     es: "Este pedido es de otra persona.",
+    "ca-ES": "Aquesta comanda és d’una altra persona.",
+    "ca-ES-valencia": "Esta comanda és d’una altra persona.",
   },
   "draft.already_submitted": {
     en: "This order has already been sent.",
@@ -448,6 +459,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "draft.out_of_date": {
     en: "This order has changed since you opened it.",
     es: "Este pedido ha cambiado desde que lo abriste.",
+    "ca-ES": "Aquesta comanda ha canviat des que l’has oberta.",
+    "ca-ES-valencia": "Esta comanda ha canviat des que l’has oberta.",
   },
   "draft.not_found": {
     en: "This unsent order is no longer on this table.",
@@ -1106,6 +1119,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.forbidden_action": {
     en: "This device's profile doesn't allow that.",
     es: "El perfil de este dispositivo no lo permite.",
+    "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no permet esta acció.",
   },
   "kitchen_screen.zone_not_allowed": {
     en: "This order is in a zone this pass view doesn't show.",
@@ -1209,6 +1224,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "management.request_invalid": {
     en: "The form could not be accepted.",
     es: "No se pudo aceptar el formulario.",
+    "ca-ES": "No s’ha pogut acceptar el formulari.",
   },
   "shared.invalid_id": {
     en: "That request isn't valid",
