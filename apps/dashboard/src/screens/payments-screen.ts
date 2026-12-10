@@ -256,9 +256,6 @@ export class PaymentsScreen extends LitElement {
         margin-bottom: var(--wt-space-4);
         text-wrap: pretty;
       }
-      .panel-slot {
-        margin-top: var(--wt-space-3);
-      }
       dashboard-other-card-machines {
         margin-top: var(--wt-space-5);
       }

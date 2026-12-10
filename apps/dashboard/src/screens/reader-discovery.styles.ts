@@ -6,6 +6,9 @@ export const readerDiscoveryStyles = css`
   ${FirstListRead.styles}
   ${emptyReadMessageStyles}
 
+  .panel-slot {
+    margin-top: var(--wt-space-3);
+  }
   .discovery-label {
     font-weight: var(--wt-font-weight-bold);
   }
