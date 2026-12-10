@@ -188,14 +188,21 @@ export class CustomerChangeFlow {
   }
 
   /** Has the line take the ticket's latest delivery read while it says the document it shows is
-   * being emailed. */
+   * being emailed, and while it says the send failed, a newer email, or a newer print once that
+   * has ended. */
   ticketDeliveriesRead(): void {
     const done = this.#done;
     if (done === null || this.#deps.receipt() !== done.receipt) return;
     const document = sentDocument(done.outcome);
-    const ticket = this.#deps.ticketDeliveries(document.saleId);
-    if (ticket !== null && beingEmailed(document.sent))
-      this.#settle(document, ticket.status?.current);
+    const current = this.#deps.ticketDeliveries(document.saleId)?.status?.current;
+    if (current == null) return;
+    if (beingEmailed(document.sent)) this.#settle(document, current);
+    else if (
+      customerChangeParts(done.outcome).failed &&
+      current.id !== document.sent?.id &&
+      (current.medium === "email" || (current.status !== "queued" && current.status !== "sending"))
+    )
+      this.#take(document, current);
   }
 
   /** Redraws the line from `current` once that is no longer being sent; whether it did. */
@@ -204,14 +211,20 @@ export class CustomerChangeFlow {
     current: InvoiceDeliveryAttempt | null | undefined,
   ): boolean {
     if (current == null || beingEmailed(current)) return false;
-    // The read names the address only to a till that may deliver invoices; the answer named it.
-    const email = current.invoiceRecipientEmail ?? document.sent?.invoiceRecipientEmail;
+    this.#take(document, current);
+    return true;
+  }
+
+  #take(document: CustomerChangeDocument, current: InvoiceDeliveryAttempt): void {
+    // The read names the address only to a till that may deliver invoices; the answer named it, for
+    // its own attempt.
+    const known = current.id === document.sent?.id ? document.sent : undefined;
+    const email = current.invoiceRecipientEmail ?? known?.invoiceRecipientEmail;
     const sent =
       current.medium === "email" && email !== undefined
         ? { ...current, invoiceRecipientEmail: email }
         : current;
     this.#show({ ...this.#done!, outcome: withSent(this.#done!.outcome, sent) });
-    return true;
   }
 
   /** Adds what Find a bill's delivery read of the document offers: Send again where the box offers

@@ -571,6 +571,85 @@ describe("CustomerChangeFlow", () => {
       expect(getTransactionDeliveries).not.toHaveBeenCalled();
     });
 
+    const allowance =
+      "The email could not be sent: this venue has used its email allowance in Waitron Cloud.";
+    const usedUp = {
+      ...queuedEmail,
+      status: "failed",
+      emailFailure: "mail.relay_allowance_exhausted",
+    };
+    const again = { ...queuedEmail, id: "delivery-2" };
+    const movedLine = (sent: string) =>
+      `Invoice F/8 for Other SL ${sent}. Corrective invoice R/1 cancels F/7.`;
+
+    it("follows the email the ticket sends again after the first one failed", async () => {
+      const getTransactionDeliveries = vi.fn();
+      const { opener, opened, read } = await movedQueued({ getTransactionDeliveries });
+      read(settled(usedUp));
+      expect(opener.partsFor(opened).failure).toBe(allowance);
+      read(settled(again));
+      expect(opener.partsFor(opened).failure).toBe("");
+      expect(opener.lineFor(opened)).toBe(movedLine("is being emailed to billing@acme.test"));
+      read(settled({ ...again, status: "sent" }));
+      expect(opener.partsFor(opened).failure).toBe("");
+      expect(opener.lineFor(opened)).toBe(movedLine("has been emailed to billing@acme.test"));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+    });
+
+    it("keeps the email's failure until the ticket's print ends, then says how that went", async () => {
+      const print = { id: "delivery-2", medium: "a4", designation: "original", printerHold: null };
+      for (const [status, line, failure] of [
+        ["sent", movedLine("has been printed"), ""],
+        [
+          "failed",
+          "Corrective invoice R/1 cancels F/7.",
+          "Invoice F/8 for Other SL has been issued but could not be sent.",
+        ],
+      ] as const) {
+        const { opener, opened, read } = await movedQueued({});
+        read(settled(usedUp));
+        for (const underWay of ["queued", "sending"]) {
+          read(settled({ ...print, status: underWay }));
+          expect(opener.partsFor(opened).failure).toBe(allowance);
+        }
+        read(settled({ ...print, status }));
+        expect(opener.lineFor(opened)).toBe(line);
+        expect(opener.partsFor(opened).failure).toBe(failure);
+      }
+    });
+
+    it("names no address for another attempt whose address the read withholds", async () => {
+      const { opener, opened, read } = await movedQueued({});
+      read(settled(usedUp));
+      read(settled({ ...again, status: "sent", invoiceRecipientEmail: undefined }));
+      expect(opener.partsFor(opened).failure).toBe("");
+      expect(opener.lineFor(opened)).toBe(movedLine("has been issued"));
+    });
+
+    it("redraws nothing and reads nothing when the ticket reads the same settled email again", async () => {
+      const getTransactionDeliveries = vi.fn();
+      const { deps, opener, opened, read } = await movedQueued({ getTransactionDeliveries });
+      read(settled(usedUp));
+      const parts = opener.partsFor(opened);
+      const draws = vi.mocked(deps.host.requestUpdate).mock.calls.length;
+      read(settled(usedUp));
+      // Change customer's answer can say failed where the delivery read leaves the attempt unknown.
+      read(settled({ ...queuedEmail, status: "unknown" }));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(opener.partsFor(opened)).toBe(parts);
+      expect(deps.host.requestUpdate).toHaveBeenCalledTimes(draws);
+      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+    });
+
+    it("keeps saying the invoice was emailed when a later copy fails", async () => {
+      const { opener, opened, read } = await movedQueued({});
+      read(settled({ ...queuedEmail, status: "sent" }));
+      read(settled({ ...usedUp, id: "delivery-2", designation: "duplicate" }));
+      expect(opener.partsFor(opened).failure).toBe("");
+      expect(opener.lineFor(opened)).toBe(movedLine("has been emailed to billing@acme.test"));
+    });
+
     it("draws the ticket's read that settled before the line showed", async () => {
       const failedNow = { ...queuedEmail, status: "failed", emailFailure: "mail.address_refused" };
       const { opener, opened } = await movedQueued({}, settled(failedNow));
