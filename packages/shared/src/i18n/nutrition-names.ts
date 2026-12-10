@@ -1,9 +1,15 @@
-import { ALLERGEN_CODES, CEREAL_KINDS, NUT_KINDS } from "../menu-document/allergens.js";
+import {
+  ALLERGEN_CODES,
+  CEREAL_KINDS,
+  NUT_KINDS,
+  type AllergenCode,
+  type Kind,
+} from "../menu-document/allergens.js";
 import type { DietaryLabel } from "../menu-document/dietary-declarations.js";
 
 export const nutritionLanguages: readonly string[] = ["en", "es", "ca", "gl"];
 
-// Columns are EN, ES, CA and GL. Staff use only the first two.
+// Columns are EN, ES, CA and GL. The guest menu uses its own Catalan wording.
 const wording = `
 gluten|Cereals containing gluten|Cereales con gluten|Cereals que continguin gluten|Cereais que conteñan glute
 crustaceans|Crustaceans|Crustáceos|Crustacis|Crustáceos
@@ -47,6 +53,49 @@ no_fish|No fish|Sin pescado|Sense peix|Sen peixe
 const namesByLanguage = nutritionLanguages.map((_, index) =>
   Object.fromEntries(wording.map((row) => [row[0]!, row[index + 1]!])),
 );
+const CATALAN_ALLERGENS = {
+  gluten: "Cereals que continguin gluten",
+  crustaceans: "Crustacis",
+  eggs: "Ous",
+  fish: "Peix",
+  peanuts: "Cacauets",
+  soybeans: "Soja",
+  milk: "Llet",
+  nuts: "Fruita seca de clofolla",
+  celery: "Api",
+  mustard: "Mostassa",
+  sesame: "Grans de sèsam",
+  sulphites: "Diòxid de sofre i sulfits",
+  lupin: "Tramussos",
+  molluscs: "Mol·luscs",
+  wheat: "Blat",
+  rye: "Sègol",
+  barley: "Ordi",
+  oats: "Civada",
+  spelt: "Espelta",
+  kamut: "Blat khorasan",
+  almonds: "Ametlles",
+  hazelnuts: "Avellanes",
+  walnuts: "Nous",
+  cashews: "Anacards",
+  pecans: "Pacanes",
+  brazil_nuts: "Nous del Brasil",
+  pistachios: "Festucs",
+  macadamia: "Nous de macadàmia o d’Austràlia",
+} satisfies Record<AllergenCode | Kind, string>;
+
+const VALENCIAN_ALLERGENS = {
+  ...CATALAN_ALLERGENS,
+  nuts: "Fruits de corfa",
+  molluscs: "Mol·luscos",
+  oats: "Avena",
+  almonds: "Ametles",
+  walnuts: "Anous",
+  brazil_nuts: "Anous del Brasil",
+  pistachios: "Pistatxos",
+  macadamia: "Anous de macadàmia o d’Austràlia",
+} satisfies Record<AllergenCode | Kind, string>;
+
 const allergenCodes = new Set<string>(ALLERGEN_CODES);
 const allergenKinds = new Set<string>([...CEREAL_KINDS, ...NUT_KINDS]);
 
@@ -54,8 +103,9 @@ export function nutritionWords(language: string): Readonly<Record<string, string
   return namesByLanguage[nutritionLanguages.indexOf(language)] ?? namesByLanguage[0]!;
 }
 
-// Allergen names follow the language part of the Till locale.
 function staffAllergenWords(locale: string): Readonly<Record<string, string>> {
+  if (locale === "ca-ES-valencia") return VALENCIAN_ALLERGENS;
+  if (locale === "ca" || locale === "ca-ES") return CATALAN_ALLERGENS;
   const dash = locale.indexOf("-");
   const language =
     dash === -1 || /[\r\n\u2028\u2029]/.test(locale) ? locale : locale.slice(0, dash);
@@ -66,19 +116,25 @@ export function allergenName(code: string, locale: string): string {
   return allergenCodes.has(code) ? (staffAllergenWords(locale)[code] ?? code) : code;
 }
 
+export function allergenKindName(kind: string, locale: string): string {
+  return allergenKinds.has(kind) ? (staffAllergenWords(locale)[kind] ?? kind) : kind;
+}
+
 export function allergenLabel(
   code: string,
   entry: { kinds?: readonly string[] },
   locale: string,
 ): string {
   const name = allergenName(code, locale);
-  const words = staffAllergenWords(locale);
   return entry.kinds?.length
-    ? `${name} (${entry.kinds.map((kind) => (allergenKinds.has(kind) ? (words[kind] ?? kind) : kind)).join(", ")})`
+    ? `${name} (${entry.kinds.map((kind) => allergenKindName(kind, locale)).join(", ")})`
     : name;
 }
 
 // Match the Till catalogue’s locale keys so diet names agree with its translated strings.
 export function dietName(label: DietaryLabel, locale: string): string {
+  if (locale === "ca" || locale === "ca-ES" || locale === "ca-ES-valencia") {
+    return nutritionWords("ca")[label]!;
+  }
   return nutritionWords(locale === "es" || locale === "es-ES" ? "es" : "en")[label]!;
 }

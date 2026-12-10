@@ -324,6 +324,14 @@ Dashboard exports use `packages/dashboard-kit/src/contract.ts`. Kitchen notices 
 corresponding surface gains wording.
 An EN/ES-only upstream provider argument or fixed legal text needs its own source and boundary.
 
+### Staff allergen wording checked on 10 December 2026
+
+| Staff label | Source wording | Use in Waitron |
+| --- | --- | --- |
+| Cereals que continguin gluten | «Cereals que continguin gluten i productes derivats» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | Same staff group name in both languages, without the guide’s reference to derivatives. |
+| Diòxid de sofre i sulfits | «Diòxid de sofre i sulfits» ([Agència Catalana de Seguretat Alimentària](https://acsa.gencat.cat/ca/seguretat_alimentaria/campanya-safe2eat-2025/allergens-alimentaris/index.html)) | Same staff group name in both languages. |
+| Nous de macadàmia o d’Austràlia | «nous de macadàmia o nous d’Austràlia» ([Agència Catalana de Seguretat Alimentària](https://acsa.gencat.cat/ca/seguretat_alimentaria/campanya-safe2eat-2025/allergens-alimentaris/index.html)) | The existing shorter staff label omits the second «nous». Valencian retains «Anous». |
+
 ### Producing and checking words
 
 Use agents to draft translations against the current English keys in the owning app or module.

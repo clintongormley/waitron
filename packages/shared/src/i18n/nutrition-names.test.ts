@@ -3,9 +3,22 @@ import { ALLERGEN_CODES } from "../menu-document/allergens.js";
 import { allergenLabel, allergenName, dietName, nutritionWords } from "./nutrition-names.js";
 
 describe("staff nutrition names", () => {
-  it("keeps the staff English fallback even where the guest menu has Catalan names", () => {
-    expect(allergenName("milk", "ca-ES")).toBe("Milk");
-    expect(dietName("vegetarian", "ca-ES")).toBe("Vegetarian");
+  it("keeps the staff English fallback for unsupported locales", () => {
+    expect(allergenName("milk", "fr")).toBe("Milk");
+    expect(dietName("vegetarian", "fr")).toBe("Vegetarian");
+  });
+
+  it("keeps guest wording separate from the Catalan staff and ticket names", () => {
+    expect(nutritionWords("ca").sulphites).toBe("Anhídrid sulfurós i sulfits");
+    expect(nutritionWords("ca").macadamia).toBe("Nous de macadàmia");
+    expect(allergenName("sulphites", "ca-ES")).toBe("Diòxid de sofre i sulfits");
+  });
+
+  it("uses Valencian allergen overrides and the shared Catalan diet wording", () => {
+    expect(allergenLabel("nuts", { kinds: ["almonds"] }, "ca-ES-valencia")).toBe(
+      "Fruits de corfa (Ametles)",
+    );
+    expect(dietName("vegetarian", "ca-ES-valencia")).toBe("Vegetarià");
   });
 
   it.each(["es", "es-ES"])("names dietary declarations in Spanish for %s", (locale) => {

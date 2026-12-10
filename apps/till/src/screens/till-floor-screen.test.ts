@@ -589,6 +589,22 @@ describe("till-floor-screen", () => {
     expect((await floorRoomControls(el)).querySelector('[data-floor-zone="none"]')).toBeNull();
   });
 
+  it.each([
+    ["ca-ES", "Aquesta zona no té taules"],
+    ["ca-ES-valencia", "Esta zona no té taules"],
+  ])("names an empty zone in %s", async (locale, emptyMessage) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mount({ zones: [zone()], tables: [], tablesAnswered: true });
+      expect(el.shadowRoot!.querySelector("[data-floor-no-tables]")?.textContent?.trim()).toBe(
+        emptyMessage,
+      );
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("renders an empty floor without rooms or cards", async () => {
     const { el } = await mount({ zones: [], tables: [] });
     expect((await floorRoomControls(el)).querySelectorAll("[data-floor-zone]")).toHaveLength(0);

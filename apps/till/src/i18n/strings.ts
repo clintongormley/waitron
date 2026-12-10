@@ -1,7 +1,9 @@
 import { dietName } from "@waitron/shared";
 import { hoursViewEnglish, hoursViewSpanish } from "@waitron/workforce/hours-strings";
 import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
+import { catalanFloor, valencianFloor } from "./strings/floor.js";
 import { catalanRecovery, valencianRecovery } from "./strings/recovery.js";
+import { catalanTableAllergies, valencianTableAllergies } from "./strings/table-allergies.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in.js";
 
 // The till's string catalogue. English is the source of truth: `StringKey` is derived from `en`'s
@@ -6081,6 +6083,16 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   es,
   "es-ES": es,
-  "ca-ES": { ...catalanSignInAndShell, ...catalanRecovery },
-  "ca-ES-valencia": { ...valencianSignInAndShell, ...valencianRecovery },
+  "ca-ES": {
+    ...catalanSignInAndShell,
+    ...catalanRecovery,
+    ...catalanFloor,
+    ...catalanTableAllergies,
+  },
+  "ca-ES-valencia": {
+    ...valencianSignInAndShell,
+    ...valencianRecovery,
+    ...valencianFloor,
+    ...valencianTableAllergies,
+  },
 };

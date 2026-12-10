@@ -43,6 +43,10 @@ import {
 } from "../apps/setup/src/screens/initial-setup-strings.js";
 import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
 import {
+  helpEn as tillHelpEnglish,
+  helpText as tillHelpText,
+} from "../apps/till/src/i18n/help-strings.js";
+import {
   catalogues as tillCatalogues,
   en as tillEnglish,
   es as tillSpanish,
@@ -107,6 +111,26 @@ function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
   );
 }
 
+function tillTables(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones)\.|^action\.back_to_floor$/.test(key),
+    ),
+  );
+}
+
+const tillTableCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(allergy|booking|table|floor_today|merge|service_zone)\.|^tab\.already_open$|^device_profile\.no_service_zone$/.test(
+      code,
+    ),
+  ),
+);
+
+const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
+  (key): key is keyof typeof tillHelpEnglish => key.startsWith("help.floor."),
+);
+
 const tillRecoveryCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(clock\.|box\.shutdown_in_progress$|handover\.stepping_down$|server\.waiting_sales$|sale\.charged_not_recorded$)/.test(
@@ -114,6 +138,12 @@ const tillRecoveryCodes = Object.fromEntries(
     ),
   ),
 );
+
+it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
+  for (const key of floorHelpKeys) {
+    expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
+  }
+});
 
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
@@ -217,6 +247,18 @@ const topics: {
     name: "Spanish till order counts",
     english: orderCounts(tillEnglish),
     base: orderCounts(tillSpanish),
+  },
+  {
+    name: "Catalan and Valencian till Tables",
+    english: tillTables(tillEnglish),
+    base: tillTables(tillCatalogues["ca-ES"]),
+    overrides: tillTables(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till table refusals",
+    english: localizedCodeText(tillTableCodes, "en"),
+    base: localizedCodeText(tillTableCodes, "ca-ES"),
+    overrides: localizedCodeText(tillTableCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till recovery and staff notices",

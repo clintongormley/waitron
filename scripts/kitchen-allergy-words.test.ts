@@ -22,21 +22,34 @@ describe("A669 kitchen words", () => {
         ]),
       ),
     );
-    for (const locale of ["en", "es"] as const) {
+    for (const [locale, ticketLanguage] of [
+      ["en", "en"],
+      ["es", "es"],
+      ["ca-ES", "ca"],
+      ["ca-ES-valencia", "ca-ES-valencia"],
+    ] as const) {
       for (const code of ALLERGEN_CODES) {
-        expect(kitchenAllergenLabel(code, {}, locale)).toBe(allergenLabel(code, {}, locale));
+        expect(kitchenAllergenLabel(code, {}, ticketLanguage)).toBe(
+          allergenLabel(code, {}, locale),
+        );
       }
       for (const [code, kinds] of [
         ["gluten", CEREAL_KINDS],
         ["nuts", NUT_KINDS],
       ] as const) {
         for (const kind of kinds)
-          expect(kitchenAllergenLabel(code, { kinds: [kind] }, locale)).toBe(
+          expect(kitchenAllergenLabel(code, { kinds: [kind] }, ticketLanguage)).toBe(
             allergenLabel(code, { kinds: [kind] }, locale),
           );
       }
     }
   });
+  it.each(["ca", "ca-ES-valencia"] as const)("prints the shared gluten wording in %s", (locale) => {
+    expect(kitchenAllergenLabel("gluten", { kinds: ["wheat"] }, locale)).toBe(
+      "Cereals que continguin gluten (Blat)",
+    );
+  });
+
   it("uses the same change/removal packet on paper and screens in both languages", () => {
     for (const language of ["en", "es"] as const) {
       const strings = language === "en" ? en : es;

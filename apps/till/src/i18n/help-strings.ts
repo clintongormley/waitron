@@ -113,6 +113,28 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_link": "Més informació a la guia",
     "help.guide_title": "Guia",
     "help.guide_close": "Tanca",
+    "help.floor.tables_map":
+      "Toca una taula lliure per fer-hi seure els comensals o una d’ocupada per tornar a la comanda. Mantén premuda una taula i deixa-la anar per veure’n els detalls. Mantén-la premuda i arrossega-la per moure-la només avui. Si hi diu Pren nota, toca Ajorna 5 min als detalls per tornar-hi més tard.",
+    "help.floor.tables_map_view":
+      "Toca una taula ocupada per tornar a la comanda. Mantén premuda la taula i deixa-la anar per veure’n els detalls. Si encara no s’ha enviat cap comanda, als detalls hi diu Pren nota.",
+    "help.floor.tables_list":
+      "Toca una targeta per tornar a una taula ocupada o, si pots prendre comandes, per fer seure comensals en una taula lliure. La targeta Per recollir té un botó per recollir la taula. La targeta Per moure també té botons si pots prendre comandes. A Pren nota, toca Ajorna 5 min si els comensals necessiten més temps.",
+    "help.floor.layout_due":
+      "Actualitza el plànol col·loca ara les taules lliures d’aquesta zona segons el plànol nou. Les taules amb comensals o per recollir es queden on són fins que queden lliures. Aleshores es marquen Per moure. Les taules lliures que has retirat tornen segons el plànol nou.",
+    "help.floor.needs_moving":
+      "No es pot fer seure ningú en aquesta taula fins que s’hagi resolt. Deixa-la aquí manté la taula al seu lloc fins que es torni a preparar la sala i permet fer-la servir de seguida.",
+  },
+  "ca-ES-valencia": {
+    "help.floor.tables_map":
+      "Toca una taula lliure per a fer-hi seure els comensals o una d’ocupada per a tornar a la comanda. Mantín premuda una taula i amolla-la per a vore’n els detalls. Mantín-la premuda i arrossega-la per a moure-la només hui. Si hi diu Pren nota, toca Ajorna 5 min en els detalls per a tornar-hi més tard.",
+    "help.floor.tables_map_view":
+      "Toca una taula ocupada per a tornar a la comanda. Mantín premuda la taula i amolla-la per a vore’n els detalls. Si encara no s’ha enviat cap comanda, en els detalls hi diu Pren nota.",
+    "help.floor.tables_list":
+      "Toca una targeta per a tornar a una taula ocupada o, si pots prendre comandes, per a fer seure comensals en una taula lliure. La targeta Per recollir té un botó per a recollir la taula. La targeta Per moure també té botons si pots prendre comandes. En Pren nota, toca Ajorna 5 min si els comensals necessiten més temps.",
+    "help.floor.layout_due":
+      "Actualitza el plànol col·loca ara les taules lliures d’esta zona segons el plànol nou. Les taules amb comensals o per recollir es queden on estan fins que queden lliures. Llavors es marquen Per moure. Les taules lliures que has retirat tornen segons el plànol nou.",
+    "help.floor.needs_moving":
+      "No es pot fer seure ningú en esta taula fins que s’haja resolt. Deixa-la ací manté la taula al seu lloc fins que es torne a preparar la sala i permet fer-la servir de seguida.",
   },
 };
 

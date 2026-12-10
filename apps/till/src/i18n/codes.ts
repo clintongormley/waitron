@@ -5,6 +5,7 @@ import {
   PORTIONS_AT_ONCE,
   type RegionalStaffText,
 } from "@waitron/shared";
+import { catalanTableAllergies } from "./strings/table-allergies.js";
 import { catalanRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
@@ -47,9 +48,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This box is no longer the main box, so it cannot record this.",
     es: "Este servidor ya no es el servidor principal, así que no puede registrar esto.",
   },
-  "allergy.unanswered": { en: en["allergy.unanswered"], es: es["allergy.unanswered"] },
-  "allergy.out_of_date": { en: en["allergy.stale"], es: es["allergy.stale"] },
-  "allergy.invalid": { en: en["allergy.invalid"], es: es["allergy.invalid"] },
+  "allergy.unanswered": {
+    en: en["allergy.unanswered"],
+    es: es["allergy.unanswered"],
+    "ca-ES": catalanTableAllergies["allergy.unanswered"],
+  },
+  "allergy.out_of_date": {
+    en: en["allergy.stale"],
+    es: es["allergy.stale"],
+    "ca-ES": catalanTableAllergies["allergy.stale"],
+  },
+  "allergy.invalid": {
+    en: en["allergy.invalid"],
+    es: es["allergy.invalid"],
+    "ca-ES": catalanTableAllergies["allergy.invalid"],
+  },
 
   "bill.unsent_dishes": {
     en: "This bill still has unsent dishes.",
@@ -212,96 +225,137 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "tab.already_open": {
     en: "Another party is already seated at this table",
     es: "Ya hay clientes sentados en esta mesa",
+    "ca-ES": "Ja hi ha un altre grup assegut en aquesta taula",
+    "ca-ES-valencia": "Ja hi ha un altre grup assegut en esta taula",
   },
   "booking.table_off_layout": {
     en: "That table isn't on the plan at the time of the booking.",
     es: "Esa mesa no está en el plano a la hora de la reserva.",
+    "ca-ES": "Aquesta taula no és al plànol a l’hora de la reserva.",
+    "ca-ES-valencia": "Esta taula no és al plànol a l’hora de la reserva.",
   },
   "booking.invalid_transition": {
     en: "This booking is no longer available at this table.",
     es: "Esta reserva ya no está disponible en esta mesa.",
+    "ca-ES": "Aquesta reserva ja no està disponible en aquesta taula.",
+    "ca-ES-valencia": "Esta reserva ja no està disponible en esta taula.",
   },
   "table.needs_clearing": {
     en: "That table needs clearing",
     es: "Esa mesa está por recoger",
+    "ca-ES": "Aquesta taula està per recollir",
+    "ca-ES-valencia": "Esta taula està per recollir",
   },
   "table.needs_moving": {
     en: "That table needs moving",
     es: "Esa mesa está por mover",
+    "ca-ES": "Aquesta taula està per moure",
+    "ca-ES-valencia": "Esta taula està per moure",
   },
 
   "table.booked": {
     en: "That table has a booking.",
     es: "Esa mesa tiene una reserva.",
+    "ca-ES": "Aquesta taula té una reserva.",
+    "ca-ES-valencia": "Esta taula té una reserva.",
   },
   "table.fixed": {
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
+    "ca-ES": "Aquesta taula és fixa",
+    "ca-ES-valencia": "Esta taula és fixa",
   },
   "table.merged": {
     en: "That table is joined to another.",
     es: "Esa mesa está unida a otra.",
+    "ca-ES": "Aquesta taula està unida a una altra.",
+    "ca-ES-valencia": "Esta taula està unida a una altra.",
   },
   "table.label_taken": {
     en: "Another table already has that name",
     es: "Otra mesa ya tiene ese nombre",
+    "ca-ES": "Ja hi ha una altra taula amb aquest nom",
+    "ca-ES-valencia": "Ja hi ha una altra taula amb este nom",
   },
   "table.taken_off": {
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
+    "ca-ES": "Aquesta taula s’ha retirat del plànol d’avui.",
+    "ca-ES-valencia": "Esta taula s’ha retirat del plànol de hui.",
   },
   "table.delivery_other_zone": {
     en: "That table is in another zone.",
     es: "Esa mesa está en otra zona.",
+    "ca-ES": "Aquesta taula és en una altra zona.",
+    "ca-ES-valencia": "Esta taula és en una altra zona.",
   },
   "floor_today.out_of_date": {
     en: "The tables have changed.",
     es: "Las mesas han cambiado.",
+    "ca-ES": "Les taules han canviat.",
   },
   "floor_today.layout_changed": {
     en: "The layout has changed.",
     es: "El plano ha cambiado.",
+    "ca-ES": "El plànol ha canviat.",
   },
 
   "merge.seats_required": {
     en: "The number of seats for the joined tables is missing.",
     es: "Falta el número de plazas de las mesas unidas.",
+    "ca-ES": "Falta el nombre de places de les taules unides.",
   },
   "merge.member_invalid": {
     en: "That table is no longer joined to these tables",
     es: "Esa mesa ya no está unida a estas mesas",
+    "ca-ES": "Aquesta taula ja no està unida a aquestes taules",
+    "ca-ES-valencia": "Esta taula ja no està unida a estes taules",
   },
   "merge.split_all": {
     en: "Every table in the group is selected.",
     es: "Están seleccionadas todas las mesas del grupo.",
+    "ca-ES": "S’han seleccionat totes les taules del grup.",
   },
   "merge.strands_party": {
     en: "This split would leave some guests without a table.",
     es: "Esta separación dejaría a algunos clientes sin mesa.",
+    "ca-ES": "Si se separen, alguns comensals es quedaran sense taula.",
   },
   "table.not_on_today_plan": {
     en: "That table is not on today's plan",
     es: "Esa mesa no está en el plano de hoy",
+    "ca-ES": "Aquesta taula no és al plànol d’avui",
+    "ca-ES-valencia": "Esta taula no és al plànol de hui",
   },
   "table.delivery_pending": {
     en: "Food is on its way to that table",
     es: "Hay comida en camino a esa mesa",
+    "ca-ES": "Hi ha plats de camí cap a aquesta taula",
+    "ca-ES-valencia": "Hi ha plats de camí cap a esta taula",
   },
   "table.open_delivery_order": {
     en: "This group already has an open order.",
     es: "Este grupo ya tiene un pedido abierto.",
+    "ca-ES": "Aquest grup ja té una comanda oberta.",
+    "ca-ES-valencia": "Este grup ja té una comanda oberta.",
   },
   "table.not_found": {
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
+    "ca-ES": "Aquesta taula ja no existeix",
+    "ca-ES-valencia": "Esta taula ja no existix",
   },
   "table.inactive": {
     en: "That table is no longer in use.",
     es: "Esa mesa ya no está en uso.",
+    "ca-ES": "Aquesta taula ja no s’utilitza.",
+    "ca-ES-valencia": "Esta taula ja no s’utilitza.",
   },
   "table.already_in_party": {
     en: "Those guests already have that table.",
     es: "Esa mesa ya es de estos clientes.",
+    "ca-ES": "Aquests comensals ja tenen aquesta taula.",
+    "ca-ES-valencia": "Estos comensals ja tenen esta taula.",
   },
   "tab.line_not_found": {
     en: "This item is no longer on this bill",
@@ -310,30 +364,42 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "service_zone.join_mismatch": {
     en: "Those tables are in different zones, so they cannot be joined",
     es: "Esas mesas están en zonas distintas, así que no se pueden unir",
+    "ca-ES": "Les taules són en zones diferents i no es poden unir",
   },
   "service_zone.closed": {
     en: "That zone is closed now, so nothing new can be ordered there.",
     es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo.",
+    "ca-ES": "La zona està tancada i no s’hi poden fer comandes noves.",
   },
   "service_zone.not_allowed": {
     en: "This device's profile does not work in that area.",
     es: "El perfil de este dispositivo no trabaja en esa zona.",
+    "ca-ES": "El perfil d’aquest dispositiu no pot operar en aquesta zona.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no pot operar en esta zona.",
   },
   "device_profile.no_service_zone": {
     en: "This device's profile has no area it can take orders in.",
     es: "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos.",
+    "ca-ES": "El perfil d’aquest dispositiu no té cap zona on pugui prendre comandes.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no té cap zona on puga prendre comandes.",
   },
   "service_zone.mode_incompatible": {
     en: "That table is in an area that does not seat guests.",
     es: "Esa mesa está en una zona sin servicio de mesa.",
+    "ca-ES": "Aquesta taula és en una zona sense servei de taula.",
+    "ca-ES-valencia": "Esta taula és en una zona sense servei de taula.",
   },
   "table.not_shared": {
     en: "This is the only table these guests have, so it cannot be split off",
     es: "Es la única mesa de estos clientes, así que no se puede separar",
+    "ca-ES": "És l’única taula d’aquests comensals i no es pot separar",
+    "ca-ES-valencia": "És l’única taula d’estos comensals i no es pot separar",
   },
   "table.not_joined": {
     en: "That table is not one of these guests' tables.",
     es: "Esa mesa no es de estos clientes.",
+    "ca-ES": "Aquesta taula no és d’aquests comensals.",
+    "ca-ES-valencia": "Esta taula no és d’estos comensals.",
   },
   "group.not_held": {
     en: "Those items have already gone to the station.",
