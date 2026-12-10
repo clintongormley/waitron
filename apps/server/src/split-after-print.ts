@@ -13,7 +13,6 @@ import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@
 import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { holdsPayment } from "./bill-payment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
@@ -230,10 +229,7 @@ async function refuseUnservedDishes(
   if (dishes.length === 0) return dishes;
   // The guest already took the food on a bill that was handed over.
   const canStop =
-    mayStop &&
-    (await servedOrCharged(tx, id)).length > 0 &&
-    !(await handedOver(tx, id)) &&
-    !(await holdsPayment(tx, id));
+    mayStop && (await servedOrCharged(tx, id)).length > 0 && !(await handedOver(tx, id));
   if (!stopUnserved || !canStop)
     throw new AppError("bill.unserved_dishes", { workingOrderId: id, dishes, canStop });
   return dishes;

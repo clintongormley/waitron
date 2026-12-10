@@ -1314,6 +1314,7 @@ never came offers **Stop these dishes and reopen** (CANCEL-UNSERVED PR 2, [plan]
 owner's "yes", lane L `questions.md`, 16:43). It stops those dishes in the kitchen and leaves them off
 the reopened bill, except a dish the kitchen had started or finished, which keeps its charge there
 (watcher, 22:42). On the till, that dish's ⋮ sheet among the sent dishes offers **Discount…**, as for any dish cancelled with its charge kept, which takes the charge off with a reason (A1599). An extra of that dish the kitchen had not started comes off. The stop is not offered on a bill holding a payment, one given back in full included.
+(2026-12-10: it is; the payments move to the reopened bill. Watcher, lane C `questions.md`, 01:56.)
 A dish held in an unsent group is stopped without being fired; D4 still applies to **Mark served**._
 
 _2026-11-26: **Reopen bill**, **Pay for items** on a printed bill and a cancel that files a corrective

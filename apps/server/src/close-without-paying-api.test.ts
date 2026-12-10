@@ -748,6 +748,56 @@ describe("closing it", () => {
     expect({ status: answer.status, ...(answer.body.error as object) }).toMatchObject(refusal);
   }
 
+  const reopen = (bill: CloseBill, as: string, body: object) =>
+    sendAsTill(
+      { app, cookie: as },
+      "POST",
+      `/api/working-orders/${bill.tabId}/split-after-print`,
+      body,
+    );
+
+  /** Reopen bill, at its own table with its unserved dishes stopped or else onto a free table;
+   * answers the new bill, its rows and the records filed. */
+  async function reopened(bill: CloseBill, stopUnserved = false) {
+    const before = (await filedSaleIds()).length;
+    const { status, body } = await reopen(
+      bill,
+      await signedInHolding("payment.take"),
+      stopUnserved
+        ? { stopUnserved }
+        : {
+            to: { tableId: await venue.table(crypto.randomUUID()) },
+            otherPartyId: null,
+            expectedEdits: [],
+          },
+    );
+    expect(status, JSON.stringify(body)).toBe(200);
+    const tabId = body.billId as string;
+    const [order] = await venue.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, tabId));
+    const rows = await specRows(spec, tabId);
+    return {
+      bill: { tabId, partyId: order!.partyId! },
+      rows: rows.map((row) => [row.name, row.quantity, row.lineTotal, row.servedQuantity]),
+      total: rows.reduce((sum, row) => sum + row.lineTotal, 0),
+      credit: (await filedSaleIds())
+        .slice(before)
+        .map((saleId) => ({ saleId, ...filedInvoiceOf(venue.db, saleId) })),
+    };
+  }
+
+  /** Prints the reopened bill and pays it; answers the one receipt filed. */
+  async function paid(bill: CloseBill, total: number) {
+    const before = (await filedSaleIds()).length;
+    const saleId = await print(bill);
+    await payCash(bill, centsToDecimal(total));
+    expect(await statusOf(venue, bill.tabId)).toBe("settled");
+    expect((await filedSaleIds()).slice(before)).toEqual([saleId]);
+    return { saleId, ...filedInvoiceOf(venue.db, saleId) };
+  }
+
   /** A fired Soup, served, and a fired Burger not; printed. */
   async function soupServed(names = ["Soup", "Burger"]) {
     const bill = await seated();
@@ -1049,7 +1099,8 @@ describe("closing it", () => {
     const filedGross = async (bill: CloseBill) =>
       (await specSaleLines(spec, bill.tabId)).map(({ lineGross }) => lineGross);
 
-    it("is refused: two set menus sharing its lines, one served", async () => {
+    /** Two Lunch menus sharing the bill's lines, the one with a Lemonade served. */
+    async function twoLunches() {
       const { menuId, versionId, items } = at.lunch;
       const bill = await seated("takeaway");
       await sendDishes(bill, [
@@ -1065,6 +1116,11 @@ describe("closing it", () => {
       await sendSpecDraft(spec, bill.partyId, draft.id, "fire");
       await serve(bill, "Lemonade");
       await print(bill);
+      return bill;
+    }
+
+    it("is refused: two set menus sharing its lines, one served", async () => {
+      const bill = await twoLunches();
       expect(await filedGross(bill)).toEqual([329, 879, 0, 1400, 192]);
       await notReducible(bill, { served: { total: "14.00" }, sent: { total: "14.00" } });
     });
@@ -1110,6 +1166,130 @@ describe("closing it", () => {
       expect(filed).toEqual([]);
       expect(slips).toEqual([expect.stringContaining("TINTO")]);
       expect(await departureOf(bill)).toMatchObject([{ amount: 1200 }]);
+    });
+
+    it.each([
+      ["two set menus, one served", twoLunches, "28.00", 350],
+      ["two burgers and a free dish, one burger served", () => freeWine("2"), "24.00", 1200],
+    ])("reopened with its dishes stopped, then closes: %s", async (_, printed, first, served) => {
+      const bill = await printed();
+      const number = await receiptNumber(bill);
+
+      const again = await reopened(bill, true);
+      expect(again.credit).toMatchObject([
+        { kind: "R5", correctionKind: "I", total: `-${first}`, corrects: [{ number }] },
+      ]);
+      expect(again.total).toBe(served);
+      const total = centsToDecimal(served);
+      expect(await read(again.bill)).toMatchObject({
+        served: { total },
+        sent: { total: "0.00", dishes: [] },
+        held: { total: "0.00", dishes: [] },
+        refusal: null,
+      });
+      const { filed, slips } = await closed(again.bill);
+      expect(filed).toMatchObject([{ kind: "F2", total }]);
+      expect(slips).toEqual([]);
+      expect(await departureOf(again.bill)).toMatchObject([{ amount: served }]);
+    });
+  });
+
+  describe("Reopen bill stopping the unserved dishes of a part-paid bill this close refuses", () => {
+    /** Soup served (6.00), Burger not (12.00), paid and printed; this close refuses it. */
+    async function refusedPartPaid(amount: string, onAccount: boolean, code: string) {
+      const bill = await soupServed();
+      await payCash(bill, amount, onAccount);
+      await print(bill);
+      expect(await read(bill)).toMatchObject({ paid: amount, refusal: { code } });
+      return bill;
+    }
+
+    const balanceOf = async ({ tabId }: CloseBill) =>
+      (await sendAsTill({ app, cookie }, "GET", `/api/working-orders/${tabId}/payments`)).body;
+
+    const giveBack = async (bill: CloseBill, amount: string) => {
+      const [payment] = (await balanceOf(bill)).payments as { id: string }[];
+      return sendAsTill(
+        { app, cookie: await signedInHolding("payment.take") },
+        "POST",
+        `/api/working-orders/${bill.tabId}/payments/${payment!.id}/refunds`,
+        {
+          submissionId: crypto.randomUUID(),
+          appliedAmount: amount,
+          tipAmount: "0.00",
+          reason: "Paid more than the bill",
+          overpaid: true,
+        },
+      );
+    };
+
+    it("7.00 paid: credits the receipt, and giving back the 1.00 over files one for the soup", async () => {
+      const bill = await refusedPartPaid("7.00", false, "bill.served_dishes_paid");
+      const number = await receiptNumber(bill);
+
+      const again = await reopened(bill, true);
+      expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
+      expect(again.credit).toMatchObject([
+        { kind: "R5", correctionKind: "I", total: "-18.00", corrects: [{ number }] },
+      ]);
+      expect((await balanceOf(bill)).payments).toEqual([]);
+      expect(await balanceOf(again.bill)).toMatchObject({
+        status: "open",
+        total: "6.00",
+        received: "7.00",
+        overpaid: "1.00",
+      });
+
+      const before = (await filedSaleIds()).length;
+      expect(await giveBack(again.bill, "1.00")).toMatchObject({
+        status: 200,
+        body: {
+          refund: { state: "completed", appliedAmount: "1.00" },
+          balance: { status: "settled", received: "6.00", overpaid: "0.00" },
+        },
+      });
+      const filed = (await filedSaleIds()).slice(before);
+      expect(filed.map((saleId) => filedInvoiceOf(venue.db, saleId))).toMatchObject([
+        { kind: "F2", total: "6.00", vatTotal: "0.55" },
+      ]);
+    });
+
+    it("5.00 paid on account: credits the receipt, and the soup's takes the 5.00 off", async () => {
+      const bill = await refusedPartPaid("5.00", true, "bill.receipt_not_reducible");
+      const number = await receiptNumber(bill);
+
+      const again = await reopened(bill, true);
+      expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
+      expect(again.credit).toMatchObject([
+        { kind: "R5", correctionKind: "I", total: "-13.00", corrects: [{ number }] },
+      ]);
+      expect((await balanceOf(bill)).payments).toEqual([]);
+      expect(await balanceOf(again.bill)).toMatchObject({
+        status: "open",
+        total: "6.00",
+        received: "5.00",
+        outstanding: "1.00",
+        overpaid: "0.00",
+      });
+      expect(await giveBack(again.bill, "1.00")).toMatchObject({
+        status: 409,
+        body: { error: { code: "bill.refund_of_advance" } },
+      });
+      expect(await paid(again.bill, 100)).toMatchObject({ kind: "F2", total: "1.00" });
+    });
+
+    it("10.00 paid on account, more than the soup: refused, writing nothing", async () => {
+      const bill = await refusedPartPaid("10.00", true, "bill.served_dishes_paid");
+      const as = await signedInHolding("payment.take");
+      const before = bookRows();
+      const answer = await reopen(bill, as, { stopUnserved: true });
+      expect(bookRows()).toEqual(before);
+      expect(answer).toMatchObject({
+        status: 409,
+        body: {
+          error: { code: "bill.below_advances", params: { advances: "10.00", excess: "4.00" } },
+        },
+      });
     });
   });
 
@@ -1234,47 +1414,6 @@ describe("closing it", () => {
   });
 
   describe("Reopen bill afterwards", () => {
-    /** Reopen bill onto a free table; answers the new bill, its rows and the records filed. */
-    async function reopened(bill: CloseBill) {
-      const before = (await filedSaleIds()).length;
-      const as = await signedInHolding("payment.take");
-      const { status, body } = await sendAsTill(
-        { app, cookie: as },
-        "POST",
-        `/api/working-orders/${bill.tabId}/split-after-print`,
-        {
-          to: { tableId: await venue.table(crypto.randomUUID()) },
-          otherPartyId: null,
-          expectedEdits: [],
-        },
-      );
-      expect(status, JSON.stringify(body)).toBe(200);
-      const tabId = body.billId as string;
-      const [order] = await venue.db
-        .select({ partyId: workingOrders.partyId })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, tabId));
-      const rows = await specRows(spec, tabId);
-      return {
-        bill: { tabId, partyId: order!.partyId! },
-        rows: rows.map((row) => [row.name, row.quantity, row.lineTotal, row.servedQuantity]),
-        total: rows.reduce((sum, row) => sum + row.lineTotal, 0),
-        credit: (await filedSaleIds())
-          .slice(before)
-          .map((saleId) => ({ saleId, ...filedInvoiceOf(venue.db, saleId) })),
-      };
-    }
-
-    /** Prints the reopened bill and pays it; answers the one receipt filed. */
-    async function paid(bill: CloseBill, total: number) {
-      const before = (await filedSaleIds()).length;
-      const saleId = await print(bill);
-      await payCash(bill, centsToDecimal(total));
-      expect(await statusOf(venue, bill.tabId)).toBe("settled");
-      expect((await filedSaleIds()).slice(before)).toEqual([saleId]);
-      return { saleId, ...filedInvoiceOf(venue.db, saleId) };
-    }
-
     /** Each line of the sale: VAT rate, base, total with VAT and payment-on-account role. */
     const linesOf = async (bill: CloseBill, saleId: string) =>
       (await specSaleLines(spec, bill.tabId, saleId)).map((line) => [
