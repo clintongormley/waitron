@@ -32,7 +32,14 @@ const offeredToMe: MySwap = {
   requestedByPersonId: "col1",
   fromShiftId: "s2",
   toPersonId: "me",
-  toShiftId: null,
+  toShiftId: "s1",
+  fromShift: {
+    startsAt: "2026-12-07T21:00:00Z",
+    startsOffsetMinutes: 60,
+    endsAt: "2026-12-08T00:00:00Z",
+    endsOffsetMinutes: 120,
+  },
+  toShift: shifts[0]!,
   status: "requested",
   createdAt: "2026-05-01T10:00:00Z",
   direction: "offered_to_me",
@@ -43,6 +50,8 @@ const requestedByMe: MySwap = {
   fromShiftId: "s1",
   toPersonId: "col1",
   toShiftId: null,
+  fromShift: null,
+  toShift: null,
   status: "requested",
   createdAt: "2026-05-02T10:00:00Z",
   direction: "requested_by_me",
@@ -105,6 +114,27 @@ describe("scheduleWindow", () => {
 });
 
 describe("my-schedule-screen", () => {
+  it("shows both shifts, and updates a withheld offer when a new rota is published", async () => {
+    const withheld = { ...offeredToMe, fromShift: null };
+    const api = Object.assign(
+      stubApi({
+        listMySwaps: vi.fn().mockResolvedValueOnce([withheld]).mockResolvedValue([offeredToMe]),
+      }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mount(api);
+    await flush(el);
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")!;
+    expect(row.textContent).toContain("Horario del turno no disponible");
+    const accept = row.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!;
+    expect(accept.disabled).toBe(false);
+    api.liveData.invalidate([{ type: "roster_versions", id: "new-rota" }]);
+    await vi.waitFor(() =>
+      expect(row.textContent?.replace(/\s+/g, " ")).toContain("lun 7 dic 22:00–02:00 (+1)"),
+    );
+    expect(row.textContent?.replace(/\s+/g, " ")).toContain("lun 4 may 09:00–17:00");
+  });
+
   it("registers as a custom element", () => {
     expect(customElements.get("dashboard-my-schedule-screen")).toBe(MyScheduleScreen);
   });

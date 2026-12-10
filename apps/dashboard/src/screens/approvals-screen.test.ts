@@ -1,6 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
@@ -12,7 +13,7 @@ useLocale("es-ES");
 const staff: PersonSummary[] = [
   {
     personId: "p1",
-    displayName: "Ana",
+    displayName: "Ana Ruiz",
     roleIds: ["staff"],
     status: "active",
     hasPassword: false,
@@ -21,7 +22,7 @@ const staff: PersonSummary[] = [
   },
   {
     personId: "p2",
-    displayName: "Beto",
+    displayName: "Beto García",
     roleIds: ["staff"],
     status: "active",
     hasPassword: false,
@@ -31,8 +32,8 @@ const staff: PersonSummary[] = [
 ];
 const swap: PendingSwap = {
   fromShift: {
-    startsAt: "2026-12-07T20:00:00Z",
-    startsOffsetMinutes: 120,
+    startsAt: "2026-12-07T21:00:00Z",
+    startsOffsetMinutes: 60,
     endsAt: "2026-12-08T00:00:00Z",
     endsOffsetMinutes: 120,
   },
@@ -73,21 +74,35 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe("approvals-screen", () => {
-  it("shows the offered shift and resolves person names in both queues", async () => {
+  it("shows the offered shift whole and both actions in view at 390 px", async ({
+    onTestFinished,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(1);
-    const text = el.shadowRoot!.textContent ?? "";
-    expect(text).toContain("Ana"); // requester name resolved
-    expect(text).toContain("Vacaciones"); // absence kind, es
+    expect(el.shadowRoot!.textContent).toContain("Vacaciones");
     expect(el.shadowRoot!.querySelector("[data-test=absence-ab1]")?.textContent).toContain(
       "2–4\u00a0mar\u00a02026",
     );
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
-    expect(row.textContent).toContain("7 dic 2026 22:00–02:00 (+1)");
+    expect(row.textContent).toContain("Ana Ruiz → Beto García");
     expect(row.textContent).not.toContain("Turno a cambio");
+    const parts = [...row.querySelectorAll(".shift-part")];
+    expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
+    const reject = row.querySelector("[data-test=reject-swap-sw1]")!.getBoundingClientRect();
+    expect(reject.right).toBeLessThanOrEqual(390);
+    for (const part of parts) {
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      const rects = [...range.getClientRects()];
+      expect(rects).toHaveLength(1);
+      expect(rects[0]!.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+    }
   });
 
   it("shows both shifts when the recipient offers one in return", async () => {
@@ -106,7 +121,7 @@ describe("approvals-screen", () => {
     await flush(el);
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
     expect(row.textContent?.replace(/\s+/g, " ")).toContain(
-      "Turno a cambio: 9 dic 2026 00:00–13:15",
+      "Turno a cambio: mié 9 dic 00:00–13:15",
     );
   });
 
@@ -345,6 +360,7 @@ it("starts one stream with both queues while names are pending, then shows named
     expect(streams).toHaveLength(1);
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"absences"');
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shift_swaps"');
+    expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shifts"');
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
     finish(staff);
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Ana"));

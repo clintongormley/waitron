@@ -278,6 +278,10 @@ describe("mountScheduleApi — swaps", () => {
     const byId = new Map(rows.map((r) => [r.id, r.direction]));
     expect(byId.get(mine)).toBe("requested_by_me");
     expect(byId.get(toMe)).toBe("offered_to_me");
+    expect(rows.find((row) => row.id === toMe)).toMatchObject({
+      fromShift: { startsAt: "2026-05-06T09:00:00Z" },
+      toShift: null,
+    });
   });
 
   it("POST /api/schedule/swaps files a give-away as the SESSION's person (201 { swapId })", async () => {

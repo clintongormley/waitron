@@ -416,7 +416,7 @@ export const QUERY_DEPENDENCIES = {
     "settings.business_day",
     "settings.venue",
   ],
-  listMySwaps: ["shift_swaps", "shifts"],
+  listMySwaps: ["shift_swaps", "shifts", "roster_versions"],
   getPlannedVsActual: [
     "roster_versions",
     "settings.business_day",

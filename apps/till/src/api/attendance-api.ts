@@ -49,7 +49,14 @@ export interface MySwap {
   status: "requested" | "accepted" | "approved" | "rejected";
   createdAt: string;
   direction: "offered_to_me" | "requested_by_me";
+  fromShift: ShiftTiming | null;
+  toShift: ShiftTiming | null;
 }
+
+type ShiftTiming = Pick<
+  MyShift,
+  "startsAt" | "startsOffsetMinutes" | "endsAt" | "endsOffsetMinutes"
+>;
 /** One of my absences, any status (`GET /api/schedule/absences`). */
 export interface MyAbsence {
   id: string;

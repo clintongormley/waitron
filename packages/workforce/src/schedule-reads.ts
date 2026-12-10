@@ -1,8 +1,9 @@
-import { sql } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
-import type { ShiftSwapStatus } from "./schema/shift-swaps.js";
+import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
 import { shiftLocalDate } from "./shift-local-date.js";
+import { selectSwapShifts, type ShiftTiming } from "./shift-swaps.js";
 
 // "A staff member sees only their own rows" is enforced by these `person_id` predicates and by the
 // route passing the session's person — never by the database.
@@ -36,6 +37,8 @@ export interface PersonSwapRow {
   status: ShiftSwapStatus;
   createdAt: string;
   direction: SwapDirection;
+  fromShift: ShiftTiming | null;
+  toShift: ShiftTiming | null;
 }
 
 export interface PersonAbsenceRow {
@@ -86,31 +89,29 @@ export async function listSwapsForPerson(
   tx: Transaction,
   input: { personId: string },
 ): Promise<PersonSwapRow[]> {
-  const { rows } = await tx.execute<{
-    id: string;
-    requested_by_person_id: string;
-    from_shift_id: string;
-    to_person_id: string;
-    to_shift_id: string | null;
-    status: ShiftSwapStatus;
-    created_at: string;
-    direction: SwapDirection;
-  }>(sql`
-    select id, requested_by_person_id, from_shift_id, to_person_id, to_shift_id, status, created_at,
-      case when requested_by_person_id = ${input.personId} then 'requested_by_me' else 'offered_to_me' end as direction
-    from shift_swaps
-    where (requested_by_person_id = ${input.personId} or to_person_id = ${input.personId})
-    order by created_at desc`);
-  return rows.map((r) => ({
-    id: r.id,
-    requestedByPersonId: r.requested_by_person_id,
-    fromShiftId: r.from_shift_id,
-    toPersonId: r.to_person_id,
-    toShiftId: r.to_shift_id,
-    status: r.status,
-    createdAt: r.created_at,
-    direction: r.direction,
-  }));
+  const rows = await selectSwapShifts(tx)
+    .where(
+      or(
+        eq(shiftSwaps.requestedByPersonId, input.personId),
+        eq(shiftSwaps.toPersonId, input.personId),
+      ),
+    )
+    .orderBy(desc(shiftSwaps.createdAt));
+  return rows.map(({ swap, fromShift, toShift, fromRosterStatus, toRosterStatus }) => {
+    const decided = swap.status === "approved" || swap.status === "rejected";
+    return {
+      ...swap,
+      direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
+      fromShift:
+        fromRosterStatus === "published" || (decided && fromRosterStatus === "superseded")
+          ? fromShift
+          : null,
+      toShift:
+        toRosterStatus === "published" || (decided && toRosterStatus === "superseded")
+          ? toShift
+          : null,
+    };
+  });
 }
 
 export async function listAbsencesForPerson(

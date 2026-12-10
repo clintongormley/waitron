@@ -181,6 +181,8 @@ export interface MySwap {
   status: "requested" | "accepted" | "approved" | "rejected";
   createdAt: string;
   direction: "offered_to_me" | "requested_by_me";
+  fromShift: ShiftTiming | null;
+  toShift: ShiftTiming | null;
 }
 
 export interface MyAbsence {

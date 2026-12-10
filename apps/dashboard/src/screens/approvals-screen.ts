@@ -1,5 +1,4 @@
-import { formatAbsoluteDate, formatTimeRange } from "@waitron/shared";
-import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/dashboard-modules";
+import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -7,20 +6,15 @@ import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { wallClock } from "../date-utils.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
 import { personNameMap, resolvePersonName } from "../person-utils.js";
 
-function shiftLabel(shift: PendingSwap["fromShift"]): string {
-  const start = wallClock(shift.startsAt, shift.startsOffsetMinutes);
-  const end = shortAttendanceLabel(
-    storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
-    start.date,
-  );
-  return `${formatAbsoluteDate(start.date, currentLocale())} ${formatTimeRange(start.time, end)}`;
+function shiftLabel(shift: PendingSwap["fromShift"]): TemplateResult {
+  const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+  return html`<span class="shift-part">${date}</span> <span class="shift-part">${timeRange}</span>`;
 }
 
 @customElement("dashboard-approvals-screen")
@@ -65,6 +59,16 @@ export class ApprovalsScreen extends LitElement {
       .actions {
         display: flex;
         gap: var(--wt-space-2);
+      }
+      .swap {
+        flex-wrap: wrap;
+      }
+      .swap > :first-child {
+        flex: 1 1 min-content;
+      }
+      .shift-part {
+        display: inline-block;
+        max-inline-size: 100%;
       }
       .muted {
         color: var(--wt-color-text-muted);
@@ -192,7 +196,7 @@ export class ApprovalsScreen extends LitElement {
               : html`<ul>
                   ${swaps.map(
                     (s) =>
-                      html`<li data-test=${`swap-${s.id}`}>
+                      html`<li class="swap" data-test=${`swap-${s.id}`}>
                         <span>
                           ${this.#name(s.requestedByPersonId)} → ${this.#name(s.toPersonId)}
                           <br />

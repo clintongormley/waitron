@@ -2,9 +2,8 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { formatDateRange, formatTimeRange } from "@waitron/shared";
-import { formatBusinessDate } from "@waitron/dashboard-kit";
-import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/dashboard-modules";
+import { formatDateRange } from "@waitron/shared";
+import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -26,7 +25,6 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { wallClock } from "../date-utils.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import {
   absenceKindName,
@@ -111,6 +109,10 @@ export class MyScheduleScreen extends LitElement {
       .meta {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      .shift-part {
+        display: inline-block;
+        max-inline-size: 100%;
       }
 
       .form {
@@ -430,13 +432,16 @@ export class MyScheduleScreen extends LitElement {
   }
 
   #shiftLabel(shift: MyShift): string {
-    const start = wallClock(shift.startsAt, shift.startsOffsetMinutes);
-    const end = shortAttendanceLabel(
-      storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
-      start.date,
-    );
-    const time = `${formatBusinessDate(start.date)} ${formatTimeRange(start.time, end)}`;
+    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+    const time = `${date} ${timeRange}`;
     return shift.description ? `${time} · ${shift.description}` : time;
+  }
+
+  #swapShift(shift: MySwap["fromShift"]) {
+    if (!shift) return t("myschedule.shift_time_unavailable");
+    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+    return html`<span class="shift-part">${date}</span>
+      <span class="shift-part">${timeRange}</span>`;
   }
 
   override render(): TemplateResult {
@@ -536,12 +541,20 @@ export class MyScheduleScreen extends LitElement {
         : this.#personName(swap.toPersonId);
     const acceptable = swap.direction === "offered_to_me" && swap.status === "requested";
     return html`<li data-test=${`swap-${swap.id}`}>
-      <span
-        >${other} ·
+      <div>
+        ${other} ·
         <span class="meta"
           >${swapDirectionName(swap.direction)} · ${swapStatusName(swap.status)}</span
-        ></span
-      >
+        >
+        <div class="meta">${this.#swapShift(swap.fromShift)}</div>
+        ${
+          swap.toShiftId === null
+            ? nothing
+            : html`<div class="meta">
+                ${t("approvals.return_shift")}: ${this.#swapShift(swap.toShift)}
+              </div>`
+        }
+      </div>
       ${
         acceptable
           ? html`<wt-button

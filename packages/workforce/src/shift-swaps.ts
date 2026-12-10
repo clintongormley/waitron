@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { newId, nowIso, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { assertPersonExists } from "./body-ids.js";
+import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
 import { shifts } from "./schema/shifts.js";
 // Registers this package's error codes, so `new AppError(...)` below type-checks.
@@ -115,7 +116,7 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
   throw new AppError("swap.not_decidable", { swapId: input.swapId });
 }
 
-type ShiftTiming = Pick<
+export type ShiftTiming = Pick<
   typeof shifts.$inferSelect,
   "startsAt" | "startsOffsetMinutes" | "endsAt" | "endsOffsetMinutes"
 >;
@@ -132,17 +133,20 @@ export interface PendingSwapRow {
   toShift: ShiftTiming | null;
 }
 
-export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[]> {
+export function selectSwapShifts(tx: Transaction) {
   const returnShift = alias(shifts, "return_shift");
+  const returnRoster = alias(rosterVersions, "return_roster");
   return tx
     .select({
-      id: shiftSwaps.id,
-      requestedByPersonId: shiftSwaps.requestedByPersonId,
-      fromShiftId: shiftSwaps.fromShiftId,
-      toPersonId: shiftSwaps.toPersonId,
-      toShiftId: shiftSwaps.toShiftId,
-      status: shiftSwaps.status,
-      createdAt: shiftSwaps.createdAt,
+      swap: {
+        id: shiftSwaps.id,
+        requestedByPersonId: shiftSwaps.requestedByPersonId,
+        fromShiftId: shiftSwaps.fromShiftId,
+        toPersonId: shiftSwaps.toPersonId,
+        toShiftId: shiftSwaps.toShiftId,
+        status: shiftSwaps.status,
+        createdAt: shiftSwaps.createdAt,
+      },
       fromShift: {
         startsAt: shifts.startsAt,
         startsOffsetMinutes: shifts.startsOffsetMinutes,
@@ -155,12 +159,21 @@ export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[
         endsAt: returnShift.endsAt,
         endsOffsetMinutes: returnShift.endsOffsetMinutes,
       },
+      fromRosterStatus: rosterVersions.status,
+      toRosterStatus: returnRoster.status,
     })
     .from(shiftSwaps)
     .innerJoin(shifts, eq(shifts.id, shiftSwaps.fromShiftId))
     .leftJoin(returnShift, eq(returnShift.id, shiftSwaps.toShiftId))
+    .innerJoin(rosterVersions, eq(rosterVersions.id, shifts.rosterVersionId))
+    .leftJoin(returnRoster, eq(returnRoster.id, returnShift.rosterVersionId));
+}
+
+export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[]> {
+  const rows = await selectSwapShifts(tx)
     .where(eq(shiftSwaps.status, "accepted"))
     .orderBy(shiftSwaps.createdAt);
+  return rows.map(({ swap, fromShift, toShift }) => ({ ...swap, fromShift, toShift }));
 }
 
 async function shiftOwner(tx: Transaction, shiftId: string): Promise<string | undefined> {

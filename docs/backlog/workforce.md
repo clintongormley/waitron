@@ -314,6 +314,9 @@ shift removes that side of the offer. The shift editor states those separate eff
 `changeRotaWeek` operation uses `copyPublishedToDraft` to copy each shift with its job role and area. See
 [Task 7.2](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-13-a585-staffing-and-rota.md#task-72-changing-a-published-week).
 
+A request filed after the week was copied can still point at an old shift once the new week is published.
+Staff see **Shift time unavailable** for that shift. Approvals still shows managers the old hours after the recipient accepts.
+
 ### A585. A rota version and its business-day overflow
 
 The earlier [part 6 plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-13-a585-staffing-and-rota.md#task-61-the-rota-read)

@@ -1336,6 +1336,8 @@ describe("DashboardApi — whoami + my schedule (staff self-service)", () => {
         status: "requested",
         createdAt: "2026-05-05T00:00:00Z",
         direction: "offered_to_me",
+        fromShift: null,
+        toShift: null,
       },
     ];
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(rows));

@@ -29,13 +29,22 @@ const swaps: MySwap[] = [
     requestedByPersonId: "col1",
     fromShiftId: "s2",
     toPersonId: "me",
-    toShiftId: null,
+    toShiftId: "s1",
+    fromShift: {
+      startsAt: "2026-12-07T21:00:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-12-08T00:00:00Z",
+      endsOffsetMinutes: 120,
+    },
+    toShift: shifts[0]!,
     status: "requested",
     createdAt: "2026-05-01T10:00:00Z",
     direction: "offered_to_me",
   },
   {
     id: "sw-accepted",
+    fromShift: null,
+    toShift: null,
     requestedByPersonId: "col1",
     fromShiftId: "s3",
     toPersonId: "me",
@@ -46,6 +55,8 @@ const swaps: MySwap[] = [
   },
   {
     id: "sw-mine",
+    fromShift: null,
+    toShift: null,
     requestedByPersonId: "me",
     fromShiftId: "s1",
     toPersonId: "col1",
@@ -172,12 +183,20 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelector('[data-swap="sw-accepted"]')).toBeNull();
     expect(root(el).querySelector('[data-swap="sw-mine"]')).toBeNull();
     expect(root(el).textContent).toContain("Colega");
+    const offer = swapRows[0]!.textContent?.replace(/\s+/g, " ");
+    expect(offer).toContain("Mon 7 Dec 22:00–02:00 (+1)");
+    expect(offer).toContain("Mon 4 May 09:00–17:00");
   });
 
-  it("Accept calls acceptSwap for that swap and reloads the lists", async () => {
-    const api = stubApi();
+  it("keeps Accept available when the shift time is withheld and reloads after accepting", async () => {
+    const api = stubApi({
+      listMySwaps: vi.fn().mockResolvedValue([{ ...swaps[0], fromShift: null }]),
+    });
     const { el } = await mount(api);
-    root(el).querySelector<HTMLElement>("wt-button.accept")!.click();
+    expect(root(el).querySelector(".swap")!.textContent).toContain("Shift time unavailable");
+    const accept = root(el).querySelector<WtButton>("wt-button.accept")!;
+    expect(accept.disabled).toBe(false);
+    accept.click();
     await flush(el);
     expect(api.acceptSwap).toHaveBeenCalledWith("sw-offered");
     expect(api.listMySwaps).toHaveBeenCalledTimes(2);
