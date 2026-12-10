@@ -548,7 +548,9 @@ before treating an implementation as a rule violation.
   files on any line the branch adds, and, on the merged tree for every package both sides changed,
   a typecheck and a run of the test files `main` added or changed since the merge base. Cost: #3448
   passed the other three and left a failing test on `main` (a test's request body is not
-  typechecked). Rebase only for `CONFLICTING` or a failed check. Procedure:
+  typechecked). If both sides changed a file with a size limit, `scripts/product-file-size.test.ts`
+  passes on the merged tree too (watcher, 2026-12-10; cost: #5667 left it failing on `main`). Rebase
+  only for `CONFLICTING` or a failed check. Procedure:
   [workflow-guide.md](docs/developers/workflow-guide.md#commits-pull-requests-and-merging).
   Other package-level failures caused only by combining branches are checked at the next full run,
   not at merge; the owner accepted this delay on 2026-11-08 (A1452). **Never
