@@ -37,7 +37,7 @@ export const catalanPrinters = {
   "printers.list_kitchen_tickets": "Tiquets de cuina",
   "printers.list_full_invoices": "Factures completes (A4)",
   "printers.list_prints_nothing": "Encara res",
-  "printers.list_no_assignments": "Sense assignacions d’impressió",
+  "printers.list_prints_nothing_phone": "Encara no imprimeix res",
   "printers.list_unreachable": "Sense connexió",
   "printers.list_failed": "No s’ha pogut imprimir",
   "printers.list_off": "Desactivada",
@@ -539,6 +539,7 @@ export const valencianPrinters = {
   "printers.list_lead":
     "Les impressores que usen les teues caixes i estacions de preparació, i si funciona cadascuna.",
   "printers.list_prints": "Imprimix",
+  "printers.list_prints_nothing_phone": "Encara no imprimix res",
   "printers.queue_help":
     "Busca un document pel nom o filtra per impressora. Obri un document per a vore què s’ha enviat.",
   "printers.list_unused": "Encara no s’ha usat",

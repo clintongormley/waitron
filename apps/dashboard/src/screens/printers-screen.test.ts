@@ -14767,6 +14767,9 @@ describe("one table for every printer", () => {
     setLocale("en");
     await page.viewport(390, 844);
     const { el } = await mountTable({
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([{ ...printers[0], lastPrintAt: "2026-11-25T18:00:00Z" }]),
       listPrinterProfiles: vi.fn().mockResolvedValue([
         { ...printerProfiles[0], roles: ["receipt", "payment_slip", "cash_drawer", "invoice"] },
         { ...printerProfiles[1], printerId: null, pagePrinterId: "pp1", roles: ["invoice"] },
@@ -14788,10 +14791,20 @@ describe("one table for every printer", () => {
     const dot = status.querySelector("dashboard-status-dot")!;
     expect(dot).toBeVisible();
     expect(dot.getAttribute("aria-hidden")).toBe("true");
-    expect(status.textContent?.trim()).toBe("Not used yet");
+    expect(status.textContent?.trim()).toBe("Working");
+    const sharedGreen = document.createElement("span");
+    sharedGreen.style.backgroundColor = "var(--wt-color-success)";
+    el.parentElement!.appendChild(sharedGreen);
+    expect(getComputedStyle(dot).backgroundColor).toBe(
+      getComputedStyle(sharedGreen).backgroundColor,
+    );
+    sharedGreen.remove();
   });
 
   it("opens with the frame's columns and describes what each printer prints", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     const before = currentLocale();
     setLocale("en");
     try {
@@ -14820,6 +14833,9 @@ describe("one table for every printer", () => {
         "Last printed",
         "Actions",
       ]);
+      expect(
+        cellOf(el, "p1", "printerStatus")?.querySelector("dashboard-status-dot"),
+      ).toBeVisible();
       const uses = (id: string) => cellOf(el, id, "prints")?.textContent?.trim();
       expect([...cellOf(el, "p1", "prints")!.children].map((line) => line.textContent)).toEqual([
         "Receipts, payment slips: Waitstaff",
@@ -14984,7 +15000,9 @@ describe("one table for every printer", () => {
         });
         const status = rowOf(el, failed.id).querySelector('[part~="printer-list-status"]')!;
         expect.soft(status.textContent).toBe(label);
-        expect.soft(status.getAttribute("part")?.split(" ")).toContain("printer-warning");
+        expect
+          .soft(status.querySelector("dashboard-status-dot")?.getAttribute("tone"))
+          .toBe("warning");
         expect
           .soft(timeSentence(status.nextElementSibling))
           .toEqual({ text: detail, at: failed.lastDeliveryFailureAt });
@@ -15036,6 +15054,31 @@ describe("one table for every printer", () => {
     }
   });
 
+  it("wraps the Spanish printer name before the status on a 390 px phone", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    const locale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(locale);
+      await page.viewport(...viewport);
+    });
+    setLocale("es-ES");
+    await page.viewport(390, 844);
+    const { el } = await mountTable({
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([{ ...printers[0], name: "Impresora de charcutería de la terraza" }]),
+    });
+    el.style.marginInline = "var(--wt-space-4)";
+    const row = rowOf(el, "p1");
+    const title = row.querySelector('[part="printer-name"]')!;
+    const status = row.querySelector('[part~="printer-list-status"]')!;
+    await document.fonts.ready;
+    expect(textLines(title).length).toBeGreaterThan(1);
+    const label = document.createRange();
+    label.selectNode(status.lastChild!);
+    expect(label.getClientRects()).toHaveLength(1);
+  });
+
   function textLines(element: Element): DOMRect[] {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -15064,7 +15107,7 @@ describe("one table for every printer", () => {
       const detail = rowOf(el, "p1").querySelector('[part="phone-row-detail"]')!;
       expect(detail.textContent).not.toContain("Delicatessen counter and takeaway terrace");
       expect(detail.textContent).toContain("3\u00a0waiting");
-      expect(rowOf(el, "bar").textContent).toContain("No print assignments");
+      expect(rowOf(el, "bar").textContent).toContain("Prints nothing yet");
       expect(rowOf(el, "p1").getBoundingClientRect().height).toBeCloseTo(
         rowOf(el, "bar").getBoundingClientRect().height,
         0,

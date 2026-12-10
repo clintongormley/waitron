@@ -367,8 +367,13 @@ export class DevicesScreen extends LitElement {
         white-space: nowrap;
       }
       wt-data-table[phone-rows]::part(phone-row-end) {
+        flex: none;
+        max-inline-size: 60%;
         text-align: end;
         text-wrap: wrap;
+      }
+      wt-data-table[phone-rows]::part(last-seen) {
+        color: var(--wt-color-text-muted);
       }
       wt-data-table::part(waiting-name) {
         font-weight: var(--wt-font-weight-bold);

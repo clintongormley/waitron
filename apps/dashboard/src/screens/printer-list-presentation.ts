@@ -26,12 +26,6 @@ export const printerListStyles = css`
     --wt-button-padding-inline: 0px;
     --wt-color-text: var(--wt-color-primary-text);
   }
-  #printers-table[phone-rows]::part(printer-working) {
-    --wt-color-success: var(--wt-color-success-printer-dot);
-  }
-  #printers-table[phone-rows]::part(printer-warning) {
-    --wt-color-warning: var(--wt-color-warning-printer-dot);
-  }
   #printers-table:not([phone-rows])::part(column-name) {
     min-inline-size: calc(var(--wt-space-6) * 5);
   }
@@ -105,6 +99,8 @@ export const printerListStyles = css`
     white-space: normal;
   }
   #printers-table[phone-rows]::part(phone-row-end) {
+    flex: none;
+    max-inline-size: 60%;
     text-wrap: wrap;
     text-align: end;
     overflow-wrap: anywhere;
@@ -260,7 +256,7 @@ export function printerStatusLabel(status: PrinterListStatus): string {
   return t(isHold(status) ? HOLD_STATUS[status][0] : LIST_STATUS[status]);
 }
 
-function printerStatusParts(row: PrinterTableRow, phone = false) {
+function printerStatusParts(row: PrinterTableRow) {
   const { status, pending, failureAt } = row;
   const printer = row.kind === "receipt" ? row.printer : undefined;
   const carrier = printer?.holder?.personName ?? printer?.holder?.deviceName;
@@ -295,14 +291,14 @@ function printerStatusParts(row: PrinterTableRow, phone = false) {
           ? "warning"
           : "muted";
   const part = {
-    success: "printer-working",
+    success: "",
     danger: "job-failed",
-    warning: "job-held printer-warning",
+    warning: "job-held",
     muted: "",
   }[tone];
   return {
     end: html`<span part=${`printer-list-status job-status ${part}`}
-      >${phone ? html`<dashboard-status-dot tone=${tone}></dashboard-status-dot>` : nothing}${printerStatusLabel(status)}</span
+      ><dashboard-status-dot tone=${tone}></dashboard-status-dot>${printerStatusLabel(status)}</span
     >`,
     detail: detail
       ? html`<span
@@ -447,9 +443,9 @@ export function printerPhoneRow(
         : label.replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale()));
     })
     .join(" · ");
-  const { end, detail } = printerStatusParts(row, true);
+  const { end, detail } = printerStatusParts(row);
   const assignment =
-    uses || (printerUsageRead(row, usageRead) ? t("printers.list_no_assignments") : "");
+    uses || (printerUsageRead(row, usageRead) ? t("printers.list_prints_nothing_phone") : "");
   return {
     title: html`<span part="printer-name" data-test=${`printer-row-${id}`}
       >${printerListName(row)}</span

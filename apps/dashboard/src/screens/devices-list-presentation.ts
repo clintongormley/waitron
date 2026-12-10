@@ -63,7 +63,10 @@ export function deviceBattery(
   const stale = at !== null && now().getTime() > batteryStaleAfter(at);
   const age = stale
     ? html`<span part="battery-updated"
-        >${relativeTime(t("devices.battery_updated"), at, { now, timeZone })}</span
+        >${relativeTime(t(phone ? "devices.row_battery_updated" : "devices.battery_updated"), at, {
+          now,
+          timeZone,
+        })}</span
       >`
     : nothing;
   const reading = html`<span
@@ -97,7 +100,14 @@ export function devicePhoneRow(
   const details: (string | TemplateResult)[] = [];
   if (device.profileRetired || profile?.name)
     details.push(deviceListProfile(device, profile?.name ?? ""));
-  if (device.kind === "kds_station") details.push(t("device_profiles.kind.kds"));
+  if (device.kind === "kds_station") {
+    const label = t("device_profiles.kind.kds");
+    details.push(
+      details.length === 0
+        ? label
+        : label.replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale())),
+    );
+  }
   if (profile?.capabilities.includes("print-receipt")) {
     const { names } = devicePrinters(device.equipment);
     details.push(

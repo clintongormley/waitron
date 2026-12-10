@@ -20,6 +20,7 @@ export const catalanDevices = {
   "devices.battery_not_reported": "Sense dades",
   "devices.battery_charging": "Carregant-se",
   "devices.battery_updated": "actualitzat {time}",
+  "devices.row_battery_updated": "Bateria actualitzada {time}",
   "devices.empty_station_selection": "No hi ha cap estació seleccionada. Tria’n una o tria Totes.",
   "devices.device_profile": "Perfil de dispositiu",
   "devices.profile_deleted": "Perfil eliminat",

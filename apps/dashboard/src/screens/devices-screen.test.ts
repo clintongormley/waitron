@@ -772,8 +772,13 @@ describe("the device table", () => {
     const detail = (id: string) => row(id).querySelector('[part="phone-row-detail"]')?.textContent;
     expect(detail(till.id)?.trim()).toBe("Counter till · no printer · no card reader");
     expect(detail("bare")?.trim()).toBe("Basic profile");
-    expect(detail("display")?.trim()).toBe("Kitchen profile · Kitchen screen");
+    expect.soft(detail("display")?.trim()).toBe("Kitchen profile · kitchen screen");
     await expect.element(page.getByText("2 min ago", { exact: true })).toBeVisible();
+    const seen = row(till.id).querySelector('[part="last-seen"]')!;
+    const summary = row(till.id).querySelector('[part="phone-row-detail"]')!;
+    const battery = row(till.id).querySelector('[part="battery-reading"]')!;
+    expect(getComputedStyle(seen).color).toBe(getComputedStyle(summary).color);
+    expect(getComputedStyle(battery).color).not.toBe(getComputedStyle(summary).color);
     expect(deepText(el, "[data-test=device-battery-level-t1]")).toBe("64%");
     expect(dq(el.shadowRoot!, "[data-test=device-battery-mark-t1]")).toBeVisible();
     expect(row("display").querySelector('[data-test^="device-battery-"]')).toBeNull();
@@ -1000,6 +1005,7 @@ describe("the device table", () => {
       const table = devicesTable(el);
       const age = table.shadowRoot!.querySelector('[part="battery-updated"]')!;
       expect(age.closest('[part="phone-row-detail"]')).toBeTruthy();
+      expect(age.textContent).toContain("Batería actualizada");
       await expect.element(page.getByText("hace 11 min", { exact: true })).toBeVisible();
       expect(deepText(el, "[data-test=device-battery-level-old]")).toBe("64\u00a0%");
       expectRowMenusOnScreen(table, 1, "dashboard-row-actions", false);

@@ -24,8 +24,6 @@
   --wt-color-on-danger-disabled: #ffffff;
   --wt-color-success: #1a7f5a;
   --wt-color-warning: #8a5300;
-  --wt-color-success-printer-dot: #2d934b;
-  --wt-color-warning-printer-dot: #c98a00;
   --wt-color-on-warning: #ffffff;
   --wt-color-border: #d6d9e0;
   --wt-color-focus: #007392;
@@ -198,8 +196,6 @@
     --wt-color-on-danger-disabled: #c09894;
     --wt-color-success: #4ac08d;
     --wt-color-warning: #f2b24c;
-    --wt-color-success-printer-dot: #4ac08d;
-    --wt-color-warning-printer-dot: #f2b24c;
     --wt-color-on-warning: #241500;
     --wt-color-border: #333945;
     --wt-color-focus: #71cfeb;
@@ -365,8 +361,6 @@
   --wt-color-on-danger-disabled: #ffffff;
   --wt-color-success: #1a7f5a;
   --wt-color-warning: #8a5300;
-  --wt-color-success-printer-dot: #2d934b;
-  --wt-color-warning-printer-dot: #c98a00;
   --wt-color-on-warning: #ffffff;
   --wt-color-border: #d6d9e0;
   --wt-color-focus: #007392;
@@ -531,8 +525,6 @@
   --wt-color-on-danger-disabled: #c09894;
   --wt-color-success: #4ac08d;
   --wt-color-warning: #f2b24c;
-  --wt-color-success-printer-dot: #4ac08d;
-  --wt-color-warning-printer-dot: #f2b24c;
   --wt-color-on-warning: #241500;
   --wt-color-border: #333945;
   --wt-color-focus: #71cfeb;
