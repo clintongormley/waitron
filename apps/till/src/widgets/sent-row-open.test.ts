@@ -231,18 +231,24 @@ it("draws a measured dish's unit after its quantity, and starts every dish's nam
   const li = (line: string) => find(el, toggle(line))!.closest("li")!;
   const qty = (line: string) => text(li(line).querySelector(".row-qty")!);
   expect([qty("juice"), qty("ham"), qty("croquettes")]).toEqual(["250 ml", "0.35 kg", "2"]);
-  const textRight = (cell: Element) => {
+  const nameStarts = () =>
+    ["juice", "ham", "croquettes", "bravas"].map(
+      (line) => li(line).querySelector(".product-name")!.getBoundingClientRect().left,
+    );
+  const names = nameStarts();
+  expect(names).toEqual(names.map(() => names[0]));
+  // The column leaves room for an open dish's bold quantity, so the gap is measured in bold: how
+  // much wider bold is depends on the machine's font.
+  const ends = ["juice", "ham"].map((line) => {
+    const cell = li(line).querySelector<HTMLElement>(".row-qty")!;
+    cell.style.fontWeight = "var(--wt-font-weight-bold)";
     const range = document.createRange();
     range.selectNodeContents(cell);
+    range.setEndBefore(cell.querySelector(".row-sizer")!);
     return range.getBoundingClientRect().right;
-  };
-  const names = ["juice", "ham", "croquettes", "bravas"].map(
-    (line) => li(line).querySelector(".product-name")!.getBoundingClientRect().left,
-  );
-  expect(names).toEqual(names.map(() => names[0]));
-  const ends = ["juice", "ham"].map((line) => textRight(li(line).querySelector(".row-qty")!));
-  expect(names[0]! - Math.max(...ends)).toBeGreaterThanOrEqual(4);
-  expect(names[0]! - Math.max(...ends)).toBeLessThanOrEqual(8);
+  });
+  expect(nameStarts()).toEqual(names);
+  expect(names[0]! - Math.max(...ends)).toBeCloseTo(4, 0);
   await tap(el, toggle("juice"));
   expect(find(el, "li[data-open] [data-sent-more]")!.getAttribute("sheet-label")).toBe(
     "250 ml juice",
