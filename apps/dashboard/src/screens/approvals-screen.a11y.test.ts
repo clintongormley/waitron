@@ -32,6 +32,13 @@ const swaps: PendingSwap[] = [
     fromShiftId: "s1",
     toPersonId: "p2",
     toShiftId: null,
+    fromShift: {
+      startsAt: "2026-03-02T09:00:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-03-02T13:00:00Z",
+      endsOffsetMinutes: 60,
+    },
+    toShift: null,
     status: "accepted",
     createdAt: "2026-03-02T00:00:00Z",
   },

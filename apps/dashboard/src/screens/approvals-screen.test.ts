@@ -30,6 +30,13 @@ const staff: PersonSummary[] = [
   },
 ];
 const swap: PendingSwap = {
+  fromShift: {
+    startsAt: "2026-12-07T20:00:00Z",
+    startsOffsetMinutes: 120,
+    endsAt: "2026-12-08T00:00:00Z",
+    endsOffsetMinutes: 120,
+  },
+  toShift: null,
   id: "sw1",
   requestedByPersonId: "p1",
   fromShiftId: "s1",
@@ -66,7 +73,7 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe("approvals-screen", () => {
-  it("loads and renders the two queues, resolving person names via listStaff", async () => {
+  it("shows the offered shift and resolves person names in both queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
@@ -77,6 +84,29 @@ describe("approvals-screen", () => {
     expect(text).toContain("Vacaciones"); // absence kind, es
     expect(el.shadowRoot!.querySelector("[data-test=absence-ab1]")?.textContent).toContain(
       "2–4\u00a0mar\u00a02026",
+    );
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
+    expect(row.textContent).toContain("7 dic 2026 22:00–02:00 (+1)");
+    expect(row.textContent).not.toContain("Turno a cambio");
+  });
+
+  it("shows both shifts when the recipient offers one in return", async () => {
+    const exchange = {
+      ...swap,
+      toShiftId: "s2",
+      toShift: {
+        startsAt: "2026-12-08T23:00:00Z",
+        startsOffsetMinutes: 60,
+        endsAt: "2026-12-09T12:15:00Z",
+        endsOffsetMinutes: 60,
+      },
+    };
+    const api = stubApi({ listPendingSwaps: vi.fn().mockResolvedValue([exchange]) });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
+    expect(row.textContent?.replace(/\s+/g, " ")).toContain(
+      "Turno a cambio: 9 dic 2026 00:00–13:15",
     );
   });
 

@@ -361,9 +361,20 @@ describe("listPendingSwaps", () => {
     const s1 = await insertDraftShift(suite.db, {
       personId: requester,
     });
-    const s2 = await insertDraftShift(suite.db, {
-      personId: requester,
-    });
+    const offered = {
+      startsAt: "2026-03-02T21:00:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-03-03T01:00:00Z",
+      endsOffsetMinutes: 60,
+    };
+    const returned = {
+      startsAt: "2026-03-04T08:30:00Z",
+      startsOffsetMinutes: 120,
+      endsAt: "2026-03-04T13:00:00Z",
+      endsOffsetMinutes: 120,
+    };
+    const s2 = await insertDraftShift(suite.db, { personId: requester, ...offered });
+    const returnShift = await insertDraftShift(suite.db, { personId: toPerson, ...returned });
     const s3 = await insertDraftShift(suite.db, {
       personId: requester,
     });
@@ -379,6 +390,7 @@ describe("listPendingSwaps", () => {
       requestedByPersonId: requester,
       fromShiftId: s2,
       toPersonId: toPerson,
+      toShiftId: returnShift,
       status: "accepted",
       createdAt: "2026-03-01T10:00:00Z",
     });
@@ -394,5 +406,11 @@ describe("listPendingSwaps", () => {
     expect(rows.map((r) => r.status)).toEqual(["accepted", "accepted"]);
     expect(rows[0]!.requestedByPersonId).toBe(requester);
     expect(rows[0]!.fromShiftId).toBe(s2);
+    expect(rows[0]).toMatchObject({
+      toShiftId: returnShift,
+      fromShift: offered,
+      toShift: returned,
+    });
+    expect(rows[1]).toHaveProperty("toShift", null);
   });
 });

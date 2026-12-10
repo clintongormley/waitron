@@ -294,6 +294,10 @@ En un día especial, las fechas que siguen su temporada muestran los bloques de 
 
 Si las fechas especiales tienen distintos inicios de jornada, usa la escala horaria junto a cada fecha. **Copiar a…** conserva las horas de los bloques. Si un bloque cruza el inicio de la jornada en una fecha seleccionada, quita esa fecha de la selección y píntala por separado.
 
+Antes de aprobar un cambio de turno, abre **Equipo → Aprobaciones** y comprueba la fecha y el
+horario de cada turno de la solicitud. Si un turno termina al día siguiente, verás **(+1)** junto a
+la hora de fin.
+
 ## Horas y descansos {#hours}
 
 Si aparece **Comprueba tus horas**, revisa los fichajes de cada día. Si falta algún fichaje, pulsa

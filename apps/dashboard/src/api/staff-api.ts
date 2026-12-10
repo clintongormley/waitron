@@ -121,6 +121,11 @@ export interface RosterBreach {
   [detail: string]: unknown;
 }
 
+type ShiftTiming = Pick<
+  MyShift,
+  "startsAt" | "startsOffsetMinutes" | "endsAt" | "endsOffsetMinutes"
+>;
+
 export interface PendingSwap {
   id: string;
   requestedByPersonId: string;
@@ -129,6 +134,8 @@ export interface PendingSwap {
   toShiftId: string | null;
   status: string;
   createdAt: string;
+  fromShift: ShiftTiming;
+  toShift: ShiftTiming | null;
 }
 
 export interface PendingAbsence {
