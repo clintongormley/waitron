@@ -197,12 +197,16 @@ describe("Card readers tools", () => {
       ),
     );
     expect(box()).toBeNull();
-    table()!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    const retry = table()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-stage="unreachable"] [data-first-read-retry]',
+    )!;
+    retry.click();
     await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(3));
     await el.updateComplete;
     expect(box()).toBeNull();
     await table()!.updateComplete;
-    expect(table()!.shadowRoot!.querySelector(".table-loading")).toBeInstanceOf(HTMLElement);
+    expect(table()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBe(retry);
+    expect(retry.loading).toBe(true);
     expect(table()!.shadowRoot!.querySelector(".empty")).toBeNull();
     answer([]);
     await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
@@ -672,10 +676,10 @@ it("leaves the same section's gap between each heading and what is drawn above i
   expect(machinesHeading.top - readers.bottom).toBe(sectionGap);
 });
 
-it("leaves the same section's gap above the readers when the test-accounts box shows a failed read", async () => {
+it("leaves the same section's gap above the readers when the test-accounts box shows a settings refusal", async () => {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api: api([reader], {
-      getPaymentSettings: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      getPaymentSettings: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
       getOtherCardMachines: vi.fn().mockResolvedValue({ otherCardMachines: [], revision: 0 }),
     }),
     panels: [],
@@ -685,7 +689,9 @@ it("leaves the same section's gap above the readers when the test-accounts box s
   const inside = (selector: string) =>
     root.querySelector("dashboard-payments-settings")?.shadowRoot?.querySelector(selector) ?? null;
   await vi.waitFor(() => {
-    expect(inside("[data-test=read-error] [data-first-read-retry]")).not.toBeNull();
+    expect(
+      inside('[data-test=read-error] [data-stage="failed"] [data-first-read-retry]'),
+    ).not.toBeNull();
     expect(root.querySelector("[data-test=readers-section]")).not.toBeNull();
   });
   expect(inside("wt-form-actions")).toBeNull();
