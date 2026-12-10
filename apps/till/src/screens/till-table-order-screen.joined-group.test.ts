@@ -186,7 +186,7 @@ it.each(["en", "es"] as const)(
 
 it.each([
   { which: "two held Mains", held: ["Mains · 1", "Mains · 2"], fresh: ["Mains · 3", "Mains · 4"] },
-  { which: "one held Mains", held: ["Mains"], fresh: ["Mains · 1", "Mains · 2"] },
+  { which: "one held Mains", held: ["Mains"], fresh: ["Mains · 2", "Mains · 3"] },
 ])("two new Mains courses beside $which read $fresh", async ({ held: heldNames, fresh }) => {
   const groups = heldNames.map((_, at) => held(`g${at + 2}`, at + 2, "mains"));
   const el = await drafted(
@@ -215,7 +215,7 @@ it("a dish going back to the only held Mains reads Mains, beside a new Mains cou
   );
   expect(sentHeading(el, "g2")).toBe("Mains · Held");
   expect(heading(el, "g2")).toBe("Mains");
-  expect(draftHeading(el, "new:1")).toBe("Mains · 1");
+  expect(draftHeading(el, "new:1")).toBe("Mains · 2");
 });
 
 it("a held group alone in its courses carries no number beside a fired group of the same courses", async () => {

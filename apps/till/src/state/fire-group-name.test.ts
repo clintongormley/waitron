@@ -134,7 +134,7 @@ describe("fireGroupNames", () => {
 
   it.each([
     { held: [["mains"], ["mains"]], dishes: ["mains"], read: ["Mains · 3", "Mains · 4"] },
-    { held: [["mains"]], dishes: ["mains"], read: ["Mains · 1", "Mains · 2"] },
+    { held: [["mains"]], dishes: ["mains"], read: ["Mains · 2", "Mains · 3"] },
     {
       held: [
         ["starters", "mains"],
@@ -146,7 +146,7 @@ describe("fireGroupNames", () => {
     {
       held: [["starters", "mains"]],
       dishes: ["starters", "mains"],
-      read: ["Starters + Mains · 1", "Starters + Mains · 2"],
+      read: ["Starters + Mains · 2", "Starters + Mains · 3"],
     },
   ])("two new groups of $dishes beside held $held read $read", ({ held, dishes, read }) => {
     const groups = held.map((courseIds, at) => heldGroup(`g-${at}`, at + 4, ...courseIds));
@@ -165,11 +165,11 @@ describe("fireGroupNames", () => {
   });
 
   it.each([
-    { held: ["mains"], dishes: ["mains"], read: ["Mains", "Mains · 1"] },
+    { held: ["mains"], dishes: ["mains"], read: ["Mains", "Mains · 2"] },
     {
       held: ["starters", "mains"],
       dishes: ["starters", "mains"],
-      read: ["Starters + Mains", "Starters + Mains · 1"],
+      read: ["Starters + Mains", "Starters + Mains · 2"],
     },
   ])(
     "gives $dishes going back to the only held $held no number beside a new group alike",

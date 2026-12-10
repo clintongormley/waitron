@@ -149,8 +149,9 @@ export function fireGroupNames(
     const base = bases[index]!;
     let name = base;
     if (group.kind !== "join" && totals.get(base)! > 1) {
-      const alike = [...joined.values()].filter((target) => sameCourses(group, target)).length;
-      let place = counted.get(base) ?? (alike > 1 ? alike : 0);
+      let place =
+        counted.get(base) ??
+        [...joined.values()].filter((target) => sameCourses(group, target)).length;
       do name = `${base} · ${++place}`;
       while (taken.has(name));
       counted.set(base, place);
