@@ -96,7 +96,8 @@ seguir la configuración del perfil o elige un elemento para fijarlo en este dis
 móvil, cada fila indica las impresoras que usa el dispositivo. En la tabla ancha, una celda vacía
 para un tipo de equipamiento compatible indica que el dispositivo sigue el perfil.
 
-Waitron te avisa cuando la batería de un dispositivo está baja; si su lectura de batería en **Dispositivos** está en gris o indica **Sin datos**, comprueba su carga en el propio dispositivo.
+Waitron te avisa cuando la batería de un dispositivo está baja. Si el porcentaje de batería en
+**Dispositivos** está en gris o no aparece, comprueba la carga en el propio dispositivo.
 
 En la tabla ancha de **Dispositivos**, consulta **Impresora de facturas** para ver la elección fijada en cada
 dispositivo. **· A4** o **· Carta** tras el nombre indica el tamaño de página de una impresora de
@@ -146,8 +147,9 @@ cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola in
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
-Consulta **Última impresión** en la pestaña **Impresoras** para ver cuándo terminó el último trabajo.
-Abre **Personalizar columnas** y añade **Trabajos pendientes** para ver cuántos quedan por imprimir.
+En la tabla de la pestaña **Impresoras** en una pantalla ancha, consulta **Última impresión** para
+ver cuándo terminó el último trabajo. Abre **Personalizar columnas** y añade **Trabajos pendientes**.
+En un móvil, busca el número de trabajos en espera bajo el estado de la impresora.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba
 la alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si no se recibió

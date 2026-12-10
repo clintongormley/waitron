@@ -533,10 +533,10 @@ una decisión tuya, tomada con tu asesor. Esta página te da las preguntas, no l
 Para responder a esas preguntas necesitas hechos: qué quedó expuesto, de quién era y desde cuándo.
 Esto es lo que el panel puede mostrarte.
 
-- En **Dispositivos**, copia la fecha y la hora de **Visto por última vez** si necesitas anotar
-  cuándo recibió el servidor la última señal de un dispositivo. Escribe la fecha completa si la pantalla dice
-  **Hoy** o **Ayer**. Un dispositivo eliminado sale de esa lista, lo que quita su **Visto
-  por última vez** de la pantalla, así que anótalo antes de eliminar el dispositivo.
+- En **Dispositivos**, pasa el puntero sobre la hora de **Visto por última vez** o tócala para ver la
+  fecha y la hora exactas de la última señal que recibió el servidor. En un móvil, la hora aparece
+  a la derecha de la fila. Anótalas antes de eliminar el dispositivo, ya que al eliminarlo su fila
+  desaparece de la lista.
 - Ninguna pantalla muestra quién inició sesión en qué dispositivo. La copia de los datos de cada
   persona sí lo hace: un administrador la descarga desde **Usuarios**, con **Descargar sus datos**
   en el menú de la fila de la persona, y su archivo `sign-in.json` muestra los inicios de sesión de
@@ -578,7 +578,7 @@ no borra nada en él. La aplicación de caja borra el nombre y las devoluciones 
 persona cuando esa persona cierra la sesión o la caja se bloquea sola, pero conserva el
 identificador de la última persona y la lista de platos. Las devoluciones que quedaron cuando la
 caja se cerró, se recargó o el servidor la rechazó, como ocurre al eliminarla, siguen en el dispositivo.
-[Anota la fecha y la hora de **Visto por última vez**](data-protection.md#breach-records) en
+[Anota la fecha y la hora exactas de **Visto por última vez**](data-protection.md#breach-records) en
 **Dispositivos** y después elige **Eliminar** en su fila:
 cierra todas las sesiones del personal en el dispositivo y le impide conectarse. Waitron rechaza
 Eliminar mientras haya un pago en curso en él. Averigua quién lo usó con las copias de los datos de

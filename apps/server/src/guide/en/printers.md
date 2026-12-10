@@ -88,7 +88,8 @@ Choose **Inherit** to follow the profile's equipment, or choose a named item to 
 device. On a phone, the device row lists the printers it uses. In the wide table, a blank equipment
 cell for a supported role means the device follows the profile.
 
-Waitron alerts you when a device's battery is low; if its battery reading in **Devices** is grey or says **Not reported**, check its charge on the device itself.
+Waitron alerts you when a device's battery is low. If the battery percentage in **Devices** is
+grey or missing, check its charge on the device itself.
 
 In the wide **Devices** table, check **Invoice printer** to see the choice set on a device. **· A4** or
 **· Letter** after the printer's name gives an office printer's page size.
@@ -134,8 +135,9 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 **Orders** to send the invoice again.
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
-Check **Last printed** in the **Printers** tab to see when a printer last finished a job. Open
-**Customise columns** to add **Pending jobs** and see how many jobs are waiting.
+In the wide table on the **Printers** tab, check **Last printed** to see when a printer last
+finished a job. Open **Customise columns** to add **Pending jobs**. On a phone, look for the
+waiting count under the printer's status.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
 power and connection, then use **Open drawer** if you still need it open. If no result was
