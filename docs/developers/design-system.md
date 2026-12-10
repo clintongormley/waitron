@@ -2312,6 +2312,16 @@ behaviour `multi-root.test.ts` asserts. Check both before committing.
 
 ## Shared screen helpers
 
+### Dashboard editor parent link
+
+Include `parentLinkStyles` with your screen styles and call `parentLink` with the parent page's
+`href`, translated `label` and translated `landmark` name. The helper draws the underlined
+anchor inside a named `nav`. Keep your title and any decorative separator beside the landmark.
+
+The Dashboard routes an ordinary click through its unsaved-changes check. Supply `back` for
+the screen's ordinary click handler when it runs outside the Dashboard shell. The browser
+handles modified and middle clicks.
+
 ### Submit ordinary forms with Enter
 
 When you finish typing a field, Enter should perform the same action as its submit button.

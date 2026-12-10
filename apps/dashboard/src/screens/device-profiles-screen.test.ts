@@ -861,6 +861,10 @@ describe("device-profiles-screen editor form", () => {
     const api = stubApi();
     const el = await mount(api);
     expect(el.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
+    const back = page
+      .getByRole("navigation", { name: t("device_profiles.title") })
+      .getByRole("link", { name: t("device_profiles.title") });
+    await expect.element(back).toHaveAttribute("href", "/device-profiles");
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-purpose-next]")!.click();
     await flush(el);

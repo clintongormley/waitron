@@ -68,7 +68,7 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { leftToBrowser } from "../navigation.js";
+import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { pagePrinterChoices } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
@@ -633,6 +633,7 @@ const FIELD_BY_REASON: Record<string, EditorField> = {
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
+    parentLinkStyles,
     profilePurposeStyles,
     baseStyles,
     profileEquipmentStyles,
@@ -650,17 +651,11 @@ export class DeviceProfilesScreen extends LitElement {
         color: var(--wt-color-text);
         overflow-wrap: anywhere;
       }
-      nav {
-        display: flex;
+      .parent-link {
         margin-bottom: var(--wt-space-2);
       }
-      nav a {
-        display: inline-flex;
-        align-items: center;
-        min-block-size: var(--wt-tap-min);
+      .parent-link > a {
         min-inline-size: var(--wt-tap-min);
-        color: var(--wt-color-primary-text);
-        text-decoration: underline;
       }
       .list-heading {
         display: flex;
@@ -2696,17 +2691,13 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #profileBreadcrumb() {
-    return html`<nav aria-label=${t("device_profiles.title")}>
-      <a
-        href="/device-profiles"
-        @click=${(event: MouseEvent) => {
-          if (leftToBrowser(event)) return;
-          event.preventDefault();
-          void this.#cancel("navigation");
-        }}
-        >${t("device_profiles.title")}</a
-      >
-    </nav>`;
+    const label = t("device_profiles.title");
+    return parentLink({
+      href: "/device-profiles",
+      label,
+      landmark: label,
+      back: () => void this.#cancel("navigation"),
+    });
   }
 
   override render(): TemplateResult {

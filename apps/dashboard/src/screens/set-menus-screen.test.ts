@@ -249,12 +249,15 @@ it("opens the set menu at list heading height with Back beside its name", async 
   const name = page.getByRole("heading", { level: 1, name: "Daily menu" });
   await expect.element(name).toBeVisible();
   const title = name.element().getBoundingClientRect();
-  const back = page
-    .getByRole("link", { name: "Set menus", exact: true })
-    .element()
-    .getBoundingClientRect();
-  expect(back.right).toBeLessThan(title.left);
-  expect(back.bottom).toBeGreaterThan(title.top);
+  const nav = page.getByRole("navigation", { name: t("menus.set_menu_trail") }).element();
+  expect(nav.textContent?.trim()).toBe("Set menus");
+  expect(nav.nextElementSibling?.textContent).toBe("›");
+  expect(nav.nextElementSibling?.getAttribute("aria-hidden")).toBe("true");
+  const back = page.getByRole("link", { name: "Set menus", exact: true }).element();
+  expect(back.getAttribute("href")).toBe("/set-menus");
+  expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(back.getBoundingClientRect().right).toBeLessThan(title.left);
+  expect(back.getBoundingClientRect().bottom).toBeGreaterThan(title.top);
   expect(root.querySelector(".heading")!.getBoundingClientRect().height).toBeCloseTo(listHeight, 0);
 });
 
