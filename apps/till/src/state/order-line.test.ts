@@ -129,6 +129,13 @@ describe("order-line pricing", () => {
       expect(quantityLabel({ product: coffee, quantity: "2" })).toBe("2 ea");
     });
 
+    it("reads a whole quantity the server returned with zeros as it was first entered", () => {
+      expect(quantityLabel({ product: coffee, quantity: "1.000" })).toBe("1 ea");
+      expect(quantityLabel({ product: coffee, quantity: "10.000" })).toBe("10 ea");
+      expect(quantityLabel({ product: ham, quantity: "2.000" })).toBe("2 kg");
+      expect(quantityLabel({ product: ham, quantity: "1.500" })).toBe("1.500 kg");
+    });
+
     it("reads the quantity alone when the unit has no name to show", () => {
       const nameless = {
         ...coffee,

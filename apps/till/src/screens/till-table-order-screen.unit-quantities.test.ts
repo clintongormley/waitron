@@ -56,7 +56,7 @@ const rowOpen = (el: TillTableOrderScreen, index: number) =>
     .shadowRoot!.querySelector(`[data-draft-row="${index}"]`)!;
 
 /** Where each sent and new row's name starts, from where its quantity does. */
-async function nameStarts(width: number, sentUnit?: string, newUnit?: string) {
+async function nameStarts(width: number, sentUnit?: string, newUnit?: string, quantity = "250") {
   await page.viewport(width, 1800);
   const draft = new DraftStore();
   const place = { kind: "new", slot: 1 } as const;
@@ -64,9 +64,7 @@ async function nameStarts(width: number, sentUnit?: string, newUnit?: string) {
     { product: flan, quantity: "1", place },
     ...(newUnit === undefined
       ? []
-      : [
-          { product: measured(newUnit), quantity: "250", place: { kind: "new", slot: 2 } as const },
-        ]),
+      : [{ product: measured(newUnit), quantity, place: { kind: "new", slot: 2 } as const }]),
   ]);
   const { el } = await mount({
     draftStore: draft,
@@ -162,3 +160,18 @@ it("keeps 28 px when a measured dish was saved with no word for its unit", async
   const button = q(el, "till-sent-orders").shadowRoot!.querySelector("[data-sent-row]")!;
   expect(button.querySelector(".row-qty")!.textContent).toBe("1");
 });
+
+it.each([390, 1280])(
+  "at %i px a new dish with a unit, saved and read back as 1.000, leaves every name where 1 does",
+  async (width) => {
+    const entered = await nameStarts(width, undefined, "srv", "1");
+    cleanupWidgets();
+    const saved = await nameStarts(width, undefined, "srv", "1.000");
+    expect(saved.sent.length).toBeGreaterThan(1);
+    expect(saved.sent).toEqual(entered.sent);
+    expect(saved.fresh).toHaveLength(2);
+    expect(saved.fresh).toEqual(entered.fresh);
+    const quantity = rowOpen(saved.el, 1).querySelector(".row-qty")!;
+    expect(quantity.textContent!.trim()).toBe("1 srv");
+  },
+);
