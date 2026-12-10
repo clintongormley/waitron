@@ -1,5 +1,6 @@
 import { wholeBillSendUnanswered } from "../api/client.js";
 import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
@@ -23,13 +24,21 @@ export type ReaderEnd =
   | { end: "reader_lost" }
   | null;
 
+/** What left a card's outcome unknown: the box answered that the reader had not, or the box gave no
+ * usable answer itself. */
+type Unanswered = "reader" | "box";
+
 export interface PresentedReaderHost {
   /** Still on the Pay that sent the card, for its bill. */
   here(): boolean;
   /** Notes how the send ended, answering whether its outcome is unknown. */
   sendEnded(billId: string, error?: unknown): boolean;
-  /** The card sent under `submissionId` got no answer (`unknown`), or got one. */
-  cardOutcome(billId: string, submissionId: string | undefined, unknown: boolean): void;
+  /** The card sent under `submissionId` got no answer from `unanswered`, or got one (`false`). */
+  cardOutcome(
+    billId: string,
+    submissionId: string | undefined,
+    unanswered: Unanswered | false,
+  ): void;
   copiedRefused(error: unknown, billId: string): boolean;
   closePay(): void;
   showRefusal(refusal: PayRefusal): void;
@@ -38,10 +47,18 @@ export interface PresentedReaderHost {
 }
 
 /** A bill whose card outcome is unknown: Pay's card under `submissionId`, the bill-payment
- * window's card (`fromWindow`), or both. */
+ * window's card (`fromWindow`), or both; each with whether it was the reader that did not answer. */
 export interface CardOutcomeMark {
   submissionId?: string;
+  readerSilent?: true;
   fromWindow?: true;
+  windowReaderSilent?: true;
+}
+
+/** What Find a bill's window says of a marked bill: Pay's card first, as Pay shows it. */
+export function unansweredCard(mark: CardOutcomeMark): StringKey {
+  const reader = mark.submissionId === undefined ? mark.windowReaderSilent : mark.readerSilent;
+  return reader ? "find_bill.reader_unanswered" : "sale.unconfirmed";
 }
 
 /** Pay sends a new submission only after the box shows no payment pending on the bill and still
@@ -51,13 +68,18 @@ export function noteCardOutcome(
   marks: Map<string, CardOutcomeMark>,
   billId: string,
   submissionId: string | undefined,
-  unknown: boolean,
+  unanswered: Unanswered | false,
 ): void {
   const mark = marks.get(billId);
-  if (unknown)
-    marks.set(billId, { submissionId, ...(mark?.fromWindow ? { fromWindow: true } : {}) });
+  if (unanswered)
+    marks.set(billId, {
+      ...mark,
+      submissionId,
+      readerSilent: unanswered === "reader" || undefined,
+    });
   else if (mark?.submissionId === undefined) return;
-  else if (mark.fromWindow) marks.set(billId, { fromWindow: true });
+  else if (mark.fromWindow)
+    marks.set(billId, { ...mark, submissionId: undefined, readerSilent: undefined });
   else marks.delete(billId);
 }
 
@@ -76,7 +98,7 @@ export async function answerReader(
     const out = await send((id) => (submissionId = id)).then(
       (answer) => {
         host.sendEnded(billId);
-        host.cardOutcome(billId, submissionId, answer.outcome === "timeout");
+        host.cardOutcome(billId, submissionId, answer.outcome === "timeout" && "reader");
         return answer;
       },
       (error: unknown) => {
@@ -85,7 +107,7 @@ export async function answerReader(
           wholeBillSendUnanswered(error) &&
           !refusedBeforeRoute(error) &&
           submissionId !== undefined;
-        if (marked) host.cardOutcome(billId, submissionId, true);
+        if (marked) host.cardOutcome(billId, submissionId, "box");
         throw error;
       },
     );

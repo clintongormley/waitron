@@ -226,6 +226,7 @@ import {
   type PresentedReaderHost,
   type ReaderAnswer,
   type ReaderEnd,
+  unansweredCard,
 } from "./state/presented-reader.js";
 import {
   CopiedBillQuestion,
@@ -11014,8 +11015,12 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
-    const markUnknown = () =>
-      this.#unknownCardOutcome.set(key, { ...this.#unknownCardOutcome.get(key), fromWindow: true });
+    const markUnknown = (windowReaderSilent?: true) =>
+      this.#unknownCardOutcome.set(key, {
+        ...this.#unknownCardOutcome.get(key),
+        fromWindow: true,
+        windowReaderSilent,
+      });
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
       asked.card?.entry === "reader" && this.#canStopReaderPayment()
@@ -11037,7 +11042,7 @@ export class TillApp extends LitElement {
             },
           ),
         );
-        if (card && result.outcome === "timeout") markUnknown();
+        if (card && result.outcome === "timeout") markUnknown(true);
         const stopOutcome =
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
@@ -12923,12 +12928,11 @@ export class TillApp extends LitElement {
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => void this.#foundBillPay.pay(event.detail)}
         @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string }>) => this.#openFoundPay(event.detail.workingOrderId)}
         @find-bill-selection=${() => {
-          const id = this.collectionBill?.workingOrderId;
-          this.findBillError =
-            id !== undefined &&
-            (this.#unansweredWholePayments.has(id) || this.#unknownCardOutcome.has(id))
-              ? "sale.unconfirmed"
-              : undefined;
+          const id = this.collectionBill?.workingOrderId ?? "";
+          const card = this.#unknownCardOutcome.get(id);
+          this.findBillError = this.#unansweredWholePayments.has(id)
+            ? "sale.unconfirmed"
+            : card && unansweredCard(card);
         }}
         @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => {
