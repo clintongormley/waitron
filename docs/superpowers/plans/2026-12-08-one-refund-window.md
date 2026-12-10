@@ -1338,6 +1338,11 @@ today whose table still holds it → reopens at that table; one left unpaid yest
 own screen, and no **Reopen at** picker is shown; on the box, reopening either files nothing until
 it closes (no credit at reopen).
 
+A bill closed by Close without paying (A1986): its dishes taken off stay off when reopened; move that
+close onto `reopenBill` (watcher, 2026-12-10 03:44). A1986's first pull request (#5716, open on that
+date) changes `reopenToSplitIn`, `openSplitBill` and `copyBillDishes`, which this task deletes:
+whichever lands second carries the other's case.
+
 **Files:**
 - Delete: today's reopen screens (`apps/till/src/screens/cancel-credit.ts`'s `split` mode and
   `apps/till/src/widgets/cancel-credit-dialog.ts`'s `mode="split"`, `split.done`); the give-back
