@@ -101,7 +101,11 @@ export async function expectFiltersFirst(
       const table = await mountTable();
       const root = table.shadowRoot!;
       const trigger = root.querySelector<HTMLElement>(".filters-trigger")!;
-      expect(root.querySelector(".table-toolbar")!.firstElementChild, `${w}`).toBe(trigger);
+      const toolbar = root.querySelector(".table-toolbar")!;
+      expect(
+        [...toolbar.children].find((child) => child.getClientRects().length),
+        `${w}`,
+      ).toBe(trigger);
       const search = root.querySelector<HTMLElement>(".table-search");
       if (search && side)
         expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(

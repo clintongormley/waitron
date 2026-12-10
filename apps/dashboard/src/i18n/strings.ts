@@ -544,7 +544,7 @@ export const en = {
   "orders.staff_anyone": "Anyone",
   "orders.staff_unknown": "Unknown person",
   "orders.table": "Table",
-  "orders.search_hint": "Invoice number, name or table",
+  "orders.search_hint": "Invoice, name or table",
   "reports.range_backwards": "The final date is before the first date.",
   "orders.col.opened": "Opened",
   "orders.col.bill": "Bill",
