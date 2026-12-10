@@ -10,7 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@waitron/core";
-import { lineGross } from "@waitron/adjustments";
+import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { holdsPayment } from "./bill-payment-rows.js";
@@ -73,8 +73,9 @@ export interface ReopenedBill extends SplitAfterPrint {
 /**
  * Credit a table's printed ticket in full and put copies of its dishes on a new open bill of the
  * same party, so each guest's dishes can be moved to their own bill and printed; the copies leave
- * out the dishes `stopUnserved` stops that the kitchen had not started. Refuses in the order the
- * till offers the fix: the bill's state, then its money, then its unserved dishes.
+ * out the dishes `stopUnserved` stops that the kitchen had not started, and those Close without
+ * paying took off. Refuses in the order the till offers the fix: the bill's state, then its money,
+ * then its unserved dishes.
  */
 export async function splitAfterPrint(
   deps: TillSaleDeps,
@@ -129,6 +130,7 @@ export async function reopenToSplitIn(
 ): Promise<ReopenedBill> {
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, options);
   const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
+  const closedOff = await dishesOffPrintedBill(tx, id);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
   const correctiveId = await creditWholeInvoice(
     tx,
@@ -140,7 +142,7 @@ export async function reopenToSplitIn(
   );
   await abandonPlacedOrder(tx, cfg, id);
   await carryReceivedPayments(tx, id, opened.billId);
-  await takeOffCopies(tx, cfg, opened, unserved, started, operator.personId);
+  await takeOffCopies(tx, cfg, opened, unserved, started, closedOff, operator.personId);
   const revision = (await bumpPartyRevision(tx, partyId))!;
   await recordPlacedOrderCancelled(
     tx,
@@ -310,6 +312,8 @@ async function stopHeldDishes(
  * except a dish the kitchen had started, whose copy keeps its charge and loses each extra the
  * kitchen made apart from it and had not started. A dish with extras is one portion, served only
  * whole, so a started one is stopped whole and those extras come off whole, as Take off removes one.
+ * The dishes Close without paying took off the printed bill (`closedOff`) come off whether started
+ * or not.
  */
 async function takeOffCopies(
   tx: Transaction,
@@ -317,6 +321,7 @@ async function takeOffCopies(
   opened: { billId: string; lineCopies: Map<string, string> },
   unserved: readonly UnservedBillDish[],
   started: ReadonlyMap<string, readonly string[]>,
+  closedOff: readonly { lineId: string; quantity: number }[],
   operatorId: string,
 ): Promise<void> {
   const takeOff = async (lineId: string, quantity: number | null) => {
@@ -371,6 +376,15 @@ async function takeOffCopies(
     );
   }
   for (const { lineId, quantity } of stopped) await takeOff(lineId, stringToThousandths(quantity));
+  if (closedOff.length === 0) return;
+  // The close's own, which would count what is left of a part-served line as cancelled.
+  await tx.delete(lineServiceCancellations).where(
+    inArray(
+      lineServiceCancellations.lineId,
+      closedOff.map(({ lineId }) => opened.lineCopies.get(lineId)!),
+    ),
+  );
+  for (const { lineId, quantity } of closedOff) await takeOff(lineId, quantity);
 }
 
 /**

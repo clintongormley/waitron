@@ -23,6 +23,7 @@ import {
   type AdjustmentAction,
 } from "@waitron/shared";
 import { DEFAULT_ENTRY_PAGE_SIZE, MAX_ENTRY_PAGE_SIZE } from "./entry-pages.js";
+import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 
 /** An inclusive range of the venue's business days, and the clock that places them. */
 export interface AdjustmentReportInput extends BusinessDayClock {
@@ -179,6 +180,34 @@ function validated(input: AdjustmentReportInput): SQL {
 const LAST_OF_CHAIN = sql`not exists (select 1 from ${adjustments} as given_again_by
     where given_again_by.reapplies_adjustment_id = ${adjustments.id})`;
 
+/**
+ * A dish Close without paying took off a printed bill, whose lines cannot change: its line is still
+ * there at the quantity it had.
+ */
+const LINE_UNCHANGED = sql`(${adjustments.reasonId} = ${LEFT_WITHOUT_PAYING_REASON.id}
+    and exists (select 1 from ${workingOrderLines} as unchanged
+      where unchanged.id = ${adjustments.lineId}
+        and unchanged.quantity = ${adjustments.lineQuantity}))`;
+
+/** The dishes whose charge Close without paying took off the printed bill `billId`, and how much of
+ * each. */
+export async function dishesOffPrintedBill(
+  tx: Transaction,
+  billId: string,
+): Promise<{ lineId: string; quantity: number }[]> {
+  const rows = await tx
+    .select({ lineId: adjustments.lineId, quantity: adjustments.quantity })
+    .from(adjustments)
+    .where(
+      and(
+        eq(adjustments.workingOrderId, billId),
+        eq(adjustments.chargeKept, false),
+        LINE_UNCHANGED,
+      ),
+    );
+  return rows.map(({ lineId, quantity }) => ({ lineId: lineId!, quantity: quantity! }));
+}
+
 function emptyTally(): AdjustmentTally {
   return { count: 0, reduction: ZERO, cancelledNominalValue: ZERO };
 }
@@ -317,6 +346,8 @@ async function readReportRows(tx: Transaction, window: SQL) {
       creditedTo: adjustments.creditedTo,
       byGuest: adjustments.byGuest,
       chargeKept: adjustments.chargeKept,
+      // `readCreditedSales` leaves out an abandoned bill's lines.
+      lineCounted: sql<number | null>`${LINE_UNCHANGED} and ${workingOrders.status} <> 'abandoned'`,
     })
     .from(adjustments)
     .innerJoin(workingOrders, eq(workingOrders.id, adjustments.workingOrderId))
@@ -445,9 +476,10 @@ interface PersonAccumulator extends Accumulator {
  * The adjustments on the bills opened in the range, overall, per requesting person and for guests,
  * with each person's rate against the sales credited to them (plan D21): the lines credited to
  * them at their prices before any adjustment, and the list value of each cancellation whose line
- * was credited to them, since a cancelled line has left the bill; a cancel that kept the charge
- * left its line on the bill, so it adds nothing. Who issued the invoice plays no
- * part, and neither do invoices or their voids.
+ * was credited to them, since a cancelled line has left the bill; a cancel that kept the charge, or
+ * by which Close without paying took a dish off a printed bill not reopened since, left its line
+ * counted, so it adds nothing. Who issued the invoice plays no part, and neither do invoices or
+ * their voids.
  */
 export async function computeAdjustmentReport(
   tx: Transaction,
@@ -481,7 +513,8 @@ export async function computeAdjustmentReport(
   for (const row of rows) {
     reasonNames.set(row.reasonId, row.newestReasonName);
     tallyRow(overall, row);
-    if (row.action === "cancel" && !row.chargeKept) credit(row.creditedTo, row.nominalValue);
+    if (row.action === "cancel" && !row.chargeKept && row.lineCounted !== 1)
+      credit(row.creditedTo, row.nominalValue);
     if (row.byGuest) {
       tallyRow(guests, row);
     } else {

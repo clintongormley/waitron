@@ -104,6 +104,7 @@ async function bill(
 async function line(
   billId: string,
   opts: {
+    id?: string;
     name: string;
     quantity?: string;
     priceQuantity?: string;
@@ -117,6 +118,7 @@ async function line(
   )) as [{ n: number }];
   const quantity = opts.quantity ?? "1";
   await db.insert(workingOrderLines).values({
+    id: opts.id,
     workingOrderId: billId,
     lineNo: n + 1,
     name: opts.name,
@@ -1439,6 +1441,42 @@ describe("stages, reasons and guests", () => {
         approvedBy: { personId: mia, name: "Mia" },
       },
     ]);
+  });
+
+  // Two Waters at 5.00, and two Steaks at 25.00, one of them cancelled.
+  it.each<[string, { left: string | null; abandoned?: true; otherReason?: true; sales: string }]>([
+    ["a dish taken off a printed bill counts once in sales", { left: "2", sales: "60.00" }],
+    ["a dish cut off its line still counts", { left: "1", sales: "60.00" }],
+    ["a dish whose line is gone still counts", { left: null, sales: "35.00" }],
+    ["so does one of a bill since reopened", { left: "2", abandoned: true, sales: "25.00" }],
+    ["any other reason always adds", { left: "2", otherReason: true, sales: "85.00" }],
+  ])("Left without paying: %s", async (_, { left, abandoned, otherReason, sales }) => {
+    const alex = await person("Alex");
+    const visit = await bill();
+    await line(visit.id, { name: "Water", quantity: "2", unit: "5.00", creditedTo: alex });
+    const steak = { id: randomUUID(), name: "Steak", creditedTo: alex };
+    if (left !== null) await line(visit.id, { ...steak, quantity: left, unit: "25.00" });
+    if (abandoned)
+      await db
+        .update(workingOrders)
+        .set({ status: "abandoned" })
+        .where(eq(workingOrders.id, visit.id));
+    await adjust({
+      bill: visit.id,
+      reason: otherReason ? await seedReason(db) : LEFT_WITHOUT_PAYING_REASON,
+      reasonName: "Why",
+      action: "cancel",
+      line: { ...steak, quantity: "2", list: "25.00", stage: "fired" },
+      before: "25.00",
+      after: "0.00",
+      nominal: "25.00",
+      by: alex,
+      at: "2026-09-15T19:00:00.000Z",
+    });
+
+    const read = await report();
+    expect(read.overall).toMatchObject({ ...tally(1, "25.00", "25.00"), sales });
+    expect(personRow(read, alex).sales).toBe(sales);
   });
 
   it("orders a reason's requesters and approvers by count, then by name", async () => {
