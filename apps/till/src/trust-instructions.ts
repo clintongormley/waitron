@@ -1,17 +1,17 @@
 import { html } from "lit";
-import { FALLBACK_LOCALE, SUPPORTED_LOCALE_CODES } from "@waitron/shared";
+import { FALLBACK_LOCALE, matchLocale, SUPPORTED_LOCALE_CODES } from "@waitron/shared";
 import { t } from "./i18n/t.js";
 
-export function trustInstructions(opts: { hostname?: string; languages?: readonly string[] } = {}) {
-  const languages = opts.languages ?? navigator.languages;
-  const locale =
-    languages
-      .map((language) =>
-        SUPPORTED_LOCALE_CODES.find(
-          (code) => code.split("-")[0] === language.split("-")[0]?.toLowerCase(),
-        ),
-      )
-      .find((code) => code !== undefined) ?? FALLBACK_LOCALE;
+export function trustInstructions({
+  hostname = location.hostname,
+  languages = navigator.languages,
+  supported = SUPPORTED_LOCALE_CODES,
+}: { hostname?: string; languages?: readonly string[]; supported?: readonly string[] } = {}) {
+  const locale = matchLocale(
+    languages.map((range, index) => ({ range, index, weight: 1 })),
+    supported,
+    FALLBACK_LOCALE,
+  );
   return html`
     <main
       lang=${locale}
@@ -20,9 +20,7 @@ export function trustInstructions(opts: { hostname?: string; languages?: readonl
       <h1 style="font-size:var(--wt-font-size-xl)">${t("trust.title", locale)}</h1>
       <p>${t("trust.explanation", locale)}</p>
       <p>
-        <a
-          style="color:var(--wt-color-primary-text)"
-          href="http://${opts.hostname ?? location.hostname}/setup/trust?app=pos"
+        <a style="color:var(--wt-color-primary-text)" href="http://${hostname}/setup/trust?app=pos"
           >${t("trust.open_setup", locale)}</a
         >
       </p>

@@ -439,6 +439,21 @@ describe("till-box-time-dialog", () => {
     },
   );
 
+  it.each([
+    ["ca-ES", "internet, pot ser que el servei"],
+    ["ca-ES-valencia", "internet, pot ser que el servici"],
+  ])(
+    "describes automatic clock recovery when its service refuses in %s",
+    async (locale, recovery) => {
+      setLocale(locale);
+      const el = await open(
+        fakeApi(BOX_BEHIND, refusing({ code: "clock.set_refused", reason: "host_unavailable" })),
+      );
+      await press(el, "device");
+      expect(shownError(el)).toContain(recovery);
+    },
+  );
+
   it("words a till date the box cannot take with this till's own reading", async () => {
     const el = await open(
       fakeApi(BOX_BEHIND, refusing({ code: "clock.set_refused", reason: "target_invalid" })),

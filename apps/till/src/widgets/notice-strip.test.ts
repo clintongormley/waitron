@@ -50,6 +50,8 @@ describe("till-notice-strip", () => {
   it.each([
     ["en", "Drawer didn’t open", "Open drawer"],
     ["es", "El cajón no se abrió", "Abrir cajón"],
+    ["ca-ES", "El calaix no s’ha obert", "Obre el calaix"],
+    ["ca-ES-valencia", "El calaix no s’ha obert", "Obri el calaix"],
   ])(
     "offers a new drawer opening from its expiry notice in %s",
     async (locale, message, action) => {

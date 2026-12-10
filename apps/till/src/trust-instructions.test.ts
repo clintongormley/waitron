@@ -33,6 +33,18 @@ describe("certificate trust instructions", () => {
     expect(host.querySelector("a")?.href).toBe("http://box.test/setup/trust?app=pos");
   });
 
+  it("uses the Valencian wording when the offered list matches a Valencian alias", () => {
+    render(
+      trustInstructions({
+        languages: ["fr-FR", "ca-valencia", "es"],
+        supported: ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"],
+      }),
+      host,
+    );
+    expect(host.querySelector("main")?.lang).toBe("ca-ES-valencia");
+    expect(host.querySelector("h1")?.textContent).toBe("Connecta este dispositiu de manera segura");
+  });
+
   it("says what to do in plain words", () => {
     render(trustInstructions({ hostname: "box.test", languages: ["en"] }), host);
     expect(host.querySelector("h1")?.textContent).toBe("Connect this device securely");

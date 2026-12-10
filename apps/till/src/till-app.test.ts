@@ -1558,6 +1558,14 @@ describe("till-app", () => {
     emit(screen, "wt-locale-selected", { code: next });
     await expect.poll(() => currentLocale()).toBe(next);
     expect(document.documentElement.lang).toBe(next);
+    await expect
+      .poll(async () => {
+        const reply = await caches.match("/pos/offline-locale", {
+          cacheName: "waitron-till-locale",
+        });
+        return reply?.text();
+      })
+      .toBe(next);
     await flush(el);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
     await question.updateComplete;
@@ -1565,6 +1573,30 @@ describe("till-app", () => {
     expect(lock(el)).not.toBe(screen);
     expect(lock(el)!.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
     expect(currentApi.login).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previous reconnect language when startup cannot read its locale", async () => {
+    const cache = await caches.open("waitron-till-locale");
+    const key = "/pos/offline-locale";
+    await cache.put(key, new Response("es-ES"));
+    const openLocaleCache = vi.spyOn(caches, "open");
+    setLocale("en-GB");
+    try {
+      const failure = new Error("server down");
+      const { el } = await mountApp({
+        getTill: vi.fn().mockRejectedValue(failure),
+        getLocales: vi.fn().mockRejectedValue(failure),
+      });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
+        t("boot.error"),
+      );
+      expect(openLocaleCache).not.toHaveBeenCalledWith("waitron-till-locale");
+      expect(await (await cache.match(key))?.text()).toBe("es-ES");
+    } finally {
+      openLocaleCache.mockRestore();
+      await cache.delete(key);
+    }
   });
 
   it("boots: getTill sets the active locale", async () => {
