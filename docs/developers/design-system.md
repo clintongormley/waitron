@@ -2318,8 +2318,8 @@ Include `parentLinkStyles` with your screen styles and call `parentLink` with th
 `href`, translated `label` and translated `landmark` name. The helper draws the underlined
 anchor inside a named `nav`. Keep your title and any decorative separator beside the landmark.
 
-The Dashboard routes an ordinary click through its unsaved-changes check. Supply `back` for
-the screen's ordinary click handler when it runs outside the Dashboard shell. The browser
+Pass `back` for an ordinary click. Inside the Dashboard shell the link router handles that click
+first, so `back` runs only where the shell is absent, such as in a screen's own tests. The browser
 handles modified and middle clicks.
 
 ### Submit ordinary forms with Enter
