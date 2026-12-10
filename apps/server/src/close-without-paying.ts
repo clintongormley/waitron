@@ -28,7 +28,7 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import { familyAt, listValue, readRows, stageOf } from "./adjustment-rows.js";
+import { familyAt, listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
 import { reasonNameIn } from "./adjustments-apply.js";
 import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
@@ -51,10 +51,11 @@ import { pinnedAt } from "./issue-moment.js";
 import { withoutMadeHere } from "./kitchen-ticket-corrections.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import { unservedDishes, type UnservedBillDish } from "./meal-end.js";
-import type { BillEditExpected } from "./order-drafts.js";
+import { discardBillDraft, type BillEditExpected } from "./order-drafts.js";
 import {
-  checkAndBumpParty,
+  bumpPartyRevision,
   fingerprint,
+  partyRevision,
   readBillsOfParties,
   requireOpenParty,
   runServiceCommand,
@@ -74,6 +75,7 @@ import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
+  issueOwing,
   leaveUnpaid,
   type RecordedDeparture,
   type UnpaidDepartureDeps,
@@ -227,6 +229,8 @@ export interface CloseWithoutPayingView {
 export type PreparedClose = {
   view: CloseWithoutPayingView;
   partyId: string;
+  /** The party's revision before any dish came off, which moves it. */
+  revision: number;
   bill: FamilyBill;
   /** The party's bills. */
   bills: FamilyBill[];
@@ -293,6 +297,7 @@ export async function prepareCloseWithoutPaying(
   const bill = bills.find((row) => row.workingOrderId === billId)!;
   if (!billOwes(bill)) throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
   await requireOpenParty(tx, partyId);
+  const revision = await partyRevision(tx, partyId);
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   await requireBillEditors(
     tx,
@@ -330,6 +335,7 @@ export async function prepareCloseWithoutPaying(
       }),
     },
     partyId,
+    revision,
     bill,
     bills,
     reading,
@@ -555,9 +561,10 @@ export interface CloseWithoutPayingRequest {
 type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">;
 
 /**
- * Closes the bill `billId`, which has a receipt, without payment, at most once per submission id:
- * takes the dishes not served off the receipt with one corrective, filed only when they are worth
- * more than 0.00, and off service, and leaves the rest unpaid ({@link leaveUnpaid}).
+ * Closes the bill `billId` without payment, at most once per submission id: takes the dishes not
+ * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}). A bill
+ * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
+ * bill with none files one receipt, for the dishes left.
  * `fallbackLocale` names the reason for an operator with no language of their own.
  */
 export async function closeWithoutPaying(
@@ -590,25 +597,32 @@ export async function closeWithoutPaying(
         operatorId,
         req.expectedEdits.filter((edit) => edit.billId === billId),
       );
-      if (prepared.saleId === null)
-        throw new AppError("bill.not_issued", { workingOrderId: billId });
-      const { view, partyId, bill, bills, saleId, reading, coming, corrective } = prepared;
+      const { view, partyId, revision, bill, bills, reading } = prepared;
       if (view.ending !== ending || view.shown !== shown)
         throw new AppError("bill.changed", { workingOrderId: billId });
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
-      await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
-      if (corrective !== null) {
+      if (revision !== req.expectedPartyRevision)
+        throw new AppError("party.out_of_date", { partyId, revision });
+      await bumpPartyRevision(tx, partyId);
+      if (prepared.saleId !== null && prepared.corrective !== null) {
+        const { saleId, corrective } = prepared;
         approvedBy = (await approved("sale.rectify")) ?? approvedBy;
         const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
         await fileDishesOff(tx, at, cfg, saleId, corrective, { sessionId, override }, operatorId);
       }
-      const due = (await readIssuedSales(tx, [billId])).get(billId)!.amountDue;
       const [actor] = await tx
         .select({ locale: persons.locale })
         .from(persons)
         .where(eq(persons.id, operatorId));
       const reason = reasonNameIn(LEFT_WITHOUT_PAYING_REASON, actor!.locale, fallbackLocale);
-      await recordCancellations(tx, billId, coming.dishes, { reason, operatorId, approvedBy });
+      const dishes =
+        prepared.saleId === null
+          ? prepared.dishes
+          : await withRowsAndWork(tx, billId, prepared.coming.dishes);
+      await recordCancellations(tx, billId, dishes, { reason, operatorId, approvedBy });
+      if (prepared.saleId === null) await issueOwing(tx, deps, cfg, bill, reading, operatorId);
+      const { saleId, amountDue: due } = (await readIssuedSales(tx, [billId])).get(billId)!;
+      const edit = await discardBillDraft(tx, billId, operatorId, deps.attendance);
       return leaveUnpaid(tx, deps, cfg, {
         bill,
         bills,
@@ -616,7 +630,7 @@ export async function closeWithoutPaying(
         due,
         owed: await stillOwedOnIssuedBill(tx, billId, due),
         partyId,
-        expectedEdits: req.expectedEdits,
+        expectedEdits: req.expectedEdits.map((sent) => (sent.billId === billId ? edit : sent)),
         reason,
         operatorId,
         authorizedBy: approvedBy ?? operatorId,
@@ -650,24 +664,46 @@ async function fileDishesOff(
   );
 }
 
-/** One Cancellations row per dish coming off, read before its kitchen work is stopped. */
-async function recordCancellations(
+/** A dish coming off, with what its Cancellations row needs as it stood before. */
+type CancelledDish = DishComingOff &
+  Pick<DishTakenOff, "family" | "work"> & {
+    /** The row of {@link DishComingOff.menuLineId}. */
+    menu?: Row;
+  };
+
+/** The dishes of a bill with a receipt, read before their kitchen work is stopped. */
+async function withRowsAndWork(
   tx: Transaction,
   billId: string,
   dishes: readonly DishComingOff[],
-  by: { reason: string; operatorId: string; approvedBy: string | null },
-): Promise<void> {
-  if (dishes.length === 0) return;
+): Promise<CancelledDish[]> {
   const rows = await readRows(tx, billId);
   const work = await dishKitchenItems(
     tx,
     dishes.map(({ lineId }) => lineId),
   );
-  for (const { lineId, dishName, quantity, amount, chargeKept, menuLineId } of dishes) {
-    const line = rows.find((row) => row.id === lineId)!;
-    const family = [line, ...rows.filter((row) => row.parentLineId === lineId)];
+  return dishes.map((dish) => ({
+    ...dish,
+    family: [
+      rows.find(({ id }) => id === dish.lineId)!,
+      ...rows.filter(({ parentLineId }) => parentLineId === dish.lineId),
+    ],
+    work: work.get(dish.lineId) ?? [],
+    menu: rows.find(({ id }) => id === dish.menuLineId),
+  }));
+}
+
+/** One Cancellations row per dish coming off. */
+async function recordCancellations(
+  tx: Transaction,
+  billId: string,
+  dishes: readonly CancelledDish[],
+  by: { reason: string; operatorId: string; approvedBy: string | null },
+): Promise<void> {
+  for (const { lineId, dishName, quantity, amount, chargeKept, ...dish } of dishes) {
+    const { family, work, menu } = dish;
+    const line = family[0]!;
     const covered = familyAt(family, decimalToThousandths(decimal(quantity)));
-    const menu = rows.filter(({ id }) => id === menuLineId);
     const charge = chargeKept
       ? sumDecimals(family.map((row) => lineGross(row, covered.get(row.id)!)))
       : amount;
@@ -694,13 +730,13 @@ async function recordCancellations(
       reduction: amount,
       nominalValue: sumDecimals([
         ...family.map((row) => listValue(row, covered.get(row.id)!)),
-        ...menu.map((row) => listValue(row, row.quantity)),
+        ...(menu === undefined ? [] : [listValue(menu, menu.quantity)]),
       ]),
       requestedBy: by.operatorId,
       approvedBy: by.approvedBy,
       note: null,
       chargeKept,
-      preparationStarted: (work.get(lineId) ?? []).some((item) => isStarted(item.state)),
+      preparationStarted: work.some((item) => isStarted(item.state)),
     });
   }
 }
