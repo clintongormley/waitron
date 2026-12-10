@@ -2541,13 +2541,13 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=join-origin]")).toBe(window.location.origin);
   });
 
-  it.each([
-    ["en", en["printers.join_previously_denied"], en["printers.join_review"]],
-    ["es-ES", es["printers.join_previously_denied"], es["printers.join_review"]],
-  ] as const)(
+  it.each(["en", "es-ES", "ca-ES", "ca-ES-valencia"] as const)(
     "shows a previously denied agent below new requests in %s",
-    async (locale, label, letIn) => {
+    async (locale) => {
+      const previous = currentLocale();
       setLocale(locale);
+      onTestFinished(() => setLocale(previous));
+      const label = t("printers.join_previously_denied", locale);
       const api = stubApi({
         joinRequests: vi.fn().mockResolvedValue([
           {
@@ -2573,7 +2573,7 @@ describe("printers-screen", () => {
       expect(rows.map((row) => row.dataset.test)).toEqual(["join-row-new", "join-row-denied"]);
       expect(rows[0]!.textContent).not.toContain(label);
       expect(rows[1]!.textContent).toContain(label);
-      expect(text(el, "[data-test=join-review-denied]")).toBe(letIn);
+      expect(text(el, "[data-test=join-review-denied]")).toBe(t("devices.pair", locale));
     },
   );
 

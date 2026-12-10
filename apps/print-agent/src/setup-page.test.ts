@@ -207,7 +207,10 @@ describe("createSetupApp — rendering", () => {
         "192.168.20.5",
       )
     ).text();
-    expect(pendingHtml).toContain("verification code");
+    expect(pendingHtml).toContain("Waiting to be paired. Number:");
+    expect(pendingHtml).toContain(
+      "In the dashboard, press Pair next to this agent, then tap this number.",
+    );
     expect(pendingHtml).toContain("42");
     expect(pendingHtml).toContain('name="serverUrl"');
 
@@ -246,9 +249,9 @@ describe("createSetupApp — rendering", () => {
         "127.0.0.1",
       )
     ).text();
-    expect(pendingHtml).toContain("Waiting for approval");
+    expect(pendingHtml).toContain("Waiting to be paired.");
     expect(pendingHtml).not.toContain("restart to get a fresh code");
-    expect(pendingHtml).not.toContain("verification code");
+    expect(pendingHtml).not.toContain("Number:");
 
     const running: AgentStatus = {
       ...RUNNING,

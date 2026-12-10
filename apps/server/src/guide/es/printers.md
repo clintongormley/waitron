@@ -177,13 +177,13 @@ En **Impresoras**, abre **Agentes** para ver dónde se ejecuta cada agente y a q
 
 Para cambiar el nombre de un agente, selecciona su fila o elige **Editar** en su menú. Para abrir el editor en otra pestaña, haz Ctrl-clic en la fila o en **Editar** (Cmd-clic en Mac).
 
-El servidor principal y el de reserva ya tienen un agente. Si conectas una impresora USB o Bluetooth a otro dispositivo, elige **Añadir un agente** para vincular el agente de ese dispositivo con Waitron. Sigue los pasos de configuración y comprueba su número. Si cerraste el diálogo antes de darlo de alta, vuelve a abrirlo y espera a que el agente solicite otro número. Tras vincularlo, busca y añade de nuevo sus impresoras A4.
+El servidor principal y el de reserva ya tienen un agente. Si conectas una impresora USB o Bluetooth a otro dispositivo, elige **Añadir un agente** y sigue los pasos de configuración. En el panel de control, pulsa **Emparejar** junto al agente y luego pulsa el número que muestra su página de configuración. Si cerraste el diálogo antes de emparejarlo, vuelve a abrirlo y espera a que aparezca otro número. Tras emparejarlo, busca y añade de nuevo sus impresoras A4.
 
 Para quitar un agente, elige **Eliminar** en su menú. Las impresoras accesibles solo a través de ese agente siguen en la lista y no pueden imprimir hasta que lo añadas de nuevo.
 
 Para usar un agente guardado en el que sigas confiando, elige **Añadir un agente** y **Añadir** junto a su nombre. Los trabajos que sigan pendientes pueden imprimirse cuando vuelva.
 
-Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demás solicitudes como **Rechazado anteriormente**. Si quieres darlo de alta, elige **Dar de alta** y comprueba su número actual.
+Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demás solicitudes como **Rechazado anteriormente**. Para emparejarlo, pulsa **Emparejar** y luego pulsa el número que muestra.
 
 ## Lectores de tarjetas {#card-readers}
 

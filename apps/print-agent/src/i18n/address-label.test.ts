@@ -82,8 +82,11 @@ const connectionStates: {
     words: "Comprobando la conexión con el local.",
     snapshot: { joined: true },
   },
-  { state: { phase: "pending" }, words: "Esperando aprobación." },
-  { state: { phase: "pending", verificationCode: "123456" }, words: "Código de verificación:" },
+  { state: { phase: "pending" }, words: "Esperando el emparejamiento." },
+  {
+    state: { phase: "pending", verificationCode: "123456" },
+    words: "Esperando el emparejamiento. Número:",
+  },
   {
     state: { phase: "pairing_closed" },
     words: "El agente de impresión no ha podido emparejarse. Seguirá intentándolo.",
