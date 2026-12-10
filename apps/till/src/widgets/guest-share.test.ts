@@ -163,12 +163,13 @@ describe("a guest's share", () => {
       "Fet · tornar-ho al cambrer",
       "Sense propina · tornar-ho al cambrer",
     ]);
+    const words = guestBillLabelsFor("ca-ES");
     await press(el, "[data-guest-custom]");
     expect(text(el, "[data-guest-custom-bill]")).toBe(
-      `La seva part és de ${money("24.44")}. Tot el que hi ha per sobre és propina.`,
+      words.customOnShare.replace("{amount}", money("24.44")),
     );
     await type(el, "20");
-    expect(root(el).querySelector("wt-price-input")!.error).toBe("És menys que la seva part.");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(words.customShareShort);
   });
 
   it("still asks on the share when the bill's dishes could not be read", async () => {
