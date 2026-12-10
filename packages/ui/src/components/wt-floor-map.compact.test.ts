@@ -683,6 +683,40 @@ it("draws a name too wide for a 30 px table whole and smaller, beside one that f
   expect(sizes[2]).toBeGreaterThanOrEqual(10);
 });
 
+it.each(["rect", "round"] as const)(
+  "centres a name alone on a 30 px %s table, 2 px clear of its outline",
+  async (shape) => {
+    await page.viewport(390, 700);
+    const tables = ["B1", "C4", "B10", "B11", "T12", "C104"].map((id, i) => {
+      const t = table(id, [5, 9, 13, 17, 21, 24][i]!, 7, 3);
+      return { ...t, placement: { ...t.placement, shape } };
+    });
+    const { map } = await compactMap(260, 340, tables, PHONE_FONT);
+    map.style.fontSize = "17px";
+    map.requestUpdate();
+    await map.updateComplete;
+    for (const { id } of tables) {
+      const box = button(map, id).getBoundingClientRect();
+      expect([box.width, box.height]).toEqual([30, 30]);
+      const walker = document.createTreeWalker(
+        button(map, id).querySelector('[part="name"]')!,
+        NodeFilter.SHOW_TEXT,
+        (node) => (node.textContent === id ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+      );
+      const range = document.createRange();
+      range.selectNodeContents(walker.nextNode()!);
+      const text = range.getBoundingClientRect();
+      const size = parseFloat(getComputedStyle(range.startContainer.parentElement!).fontSize);
+      if (id.length === 2) expect(size, id).toBe(17);
+      else expect(size, id).toBeLessThan(17);
+      expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2, id).toBeLessThan(1);
+      // Noto Sans draws capitals and digits under 0.73 of its size tall.
+      const across = shape === "round" ? 2 * Math.sqrt(15 ** 2 - (0.365 * size) ** 2) : 30;
+      expect((across - text.width) / 2, id).toBeGreaterThanOrEqual(2);
+    }
+  },
+);
+
 it("fits a landscape floor by its height and leaves room at its edges", async () => {
   await page.viewport(700, 390);
   const { map } = await compactMap(400, 200, [table("Near", 5, 7, 4), table("Far", 13, 15, 4)]);

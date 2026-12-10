@@ -801,7 +801,7 @@ export class WtFloorPlanCanvas extends LitElement {
         aria-label=${t.fixed ? `${spoken}, ${copy.fixed}` : spoken}
         aria-describedby=${described.length === 0 ? nothing : described.join(" ")}
         ?data-refused=${t.refused !== undefined}
-        ?data-small=${!showsName(p, GRID_SQUARE_PX)}
+        ?data-small=${!showsName(p, GRID_SQUARE_PX) || (p.shape === "round" && p.height < 4)}
         style=${style}
         @click=${(e: Event) => this.#onTableClick(e, t.key)}
         @pointerdown=${(e: PointerEvent) => this.#onPointerDown(e, t, { kind: "move" })}

@@ -410,6 +410,7 @@ export function renderCaption({
   width,
   height,
   round = false,
+  circle = round,
   turned,
   allergy,
   outlined,
@@ -424,6 +425,8 @@ export function renderCaption({
   width: number;
   height: number;
   round?: boolean;
+  /** The table is drawn round: a name alone is fitted inside it even where `round` is off. */
+  circle?: boolean;
   turned?: TurnedShape | undefined;
   allergy: boolean;
   outlined: boolean;
@@ -479,28 +482,41 @@ export function renderCaption({
     metrics.widthOf(shortLabel) < metrics.widthOf(label)
       ? shortLabel
       : label;
-  const widthIfTurned = (maxWidth: number) =>
-    s.turned ? styleMap({ maxWidth: `${Math.max(0, maxWidth)}px` }) : nothing;
-  /** The name, smaller where one line of it is wider than `space`. The slack is for glyphs whose
-   * widths round up when rendered. */
-  const oneLineName = (space: number, slack = inset / 2) =>
+  const textStyle = (width: number, fontSize?: string) => {
+    const maxWidth = s.turned ? `${Math.max(0, width)}px` : undefined;
+    return (maxWidth ?? fontSize) ? styleMap({ maxWidth, fontSize }) : nothing;
+  };
+  /** The size that fits the name to `fitted` where one line of it is wider than `space`. The
+   * default leaves slack for glyphs whose widths round up when rendered. */
+  const smallerSize = (space: number, fitted = space - inset / 2) =>
     metrics === undefined || metrics.widthOf(name) <= space
+      ? undefined
+      : fittedNameSize(metrics.nameSize, metrics.widthOf(name), fitted);
+  const oneLineName = (space: number, fitted?: number) => {
+    const fontSize = smallerSize(space, fitted);
+    return fontSize === undefined
       ? name
-      : html`<span
-          style=${styleMap({ fontSize: fittedNameSize(metrics.nameSize, metrics.widthOf(name), space - slack) })}
-          >${name}</span
-        >`;
+      : html`<span style=${styleMap({ fontSize })}>${name}</span>`;
+  };
   if (cue === null || (job !== null && !full && !showCompact)) {
     const turnedSpace = s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset);
     const wrap = !s.turned && !allergy && metrics !== undefined && height >= metrics.nameSize * 2.4;
+    const space = s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset);
+    // Capitals and digits are about 3/4 of the font's size tall.
+    const textHeight = circle ? 0.75 * (metrics?.nameSize ?? 0) : 0;
+    const clear = width * Math.sqrt(Math.max(0, 1 - (textHeight / height) ** 2)) - inset;
+    // On the name itself, not a span inside it, so its line shrinks too and stays centred.
+    const fontSize = wrap
+      ? undefined
+      : smallerSize(Math.min(space, clear), Math.min(space - inset / 2, clear));
     return {
       name,
       content: html`<span
         part="name"
         data-fill=${fill ?? nothing}
         ?data-wrap=${wrap}
-        style=${widthIfTurned(turnedSpace)}
-        >${wrap ? name : oneLineName(s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset))}</span
+        style=${textStyle(turnedSpace, fontSize)}
+        >${name}</span
       >`,
     };
   }
@@ -518,7 +534,9 @@ export function renderCaption({
     : job === null
       ? cueWidth
       : compactSpace + s.beyondCompactJob;
-  const drawnName = singleWordName ? oneLineName(cueWidth - inset / 2, 0) : oneLineName(drawnWidth);
+  const drawnName = singleWordName
+    ? oneLineName(cueWidth - inset / 2, cueWidth - inset / 2)
+    : oneLineName(drawnWidth);
   const cueText =
     cue.compact === undefined || metrics === undefined || metrics.jobWidthOf(cue.text) <= cueSpace
       ? cue.text
@@ -543,7 +561,7 @@ export function renderCaption({
       ?data-compact=${job !== null && !full}
       ?data-short-inset=${job !== null && (!full || singleWord)}
       ?data-short-time=${full && !fullTimeFits}
-      style=${widthIfTurned(full ? jobSpace : job === null ? cueWidth : compactSpace)}
+      style=${textStyle(full ? jobSpace : job === null ? cueWidth : compactSpace)}
     >
       <span part="name" ?data-wrap=${wrapName}>${wrapName ? name : drawnName}</span>
       ${detail}

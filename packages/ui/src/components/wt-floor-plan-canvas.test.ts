@@ -373,6 +373,21 @@ it.each(["rect", "round"] as const)(
   },
 );
 
+it("keeps a 3 x 3 round table's fixed mark clear of its name", async () => {
+  const el = await canvas(
+    ["B1", "B10"].map((label, i) =>
+      table(label, label, { x: i * 5, width: 3, height: 3, shape: "round" }, true),
+    ),
+    {},
+    inPhoneFont,
+  );
+  for (const key of ["B1", "B10"]) {
+    const mark = button(el, key).querySelector('[part="fixed-marker"]')!.getBoundingClientRect();
+    const name = nameIn(el, key).getBoundingClientRect();
+    expect(mark.bottom, key).toBeLessThanOrEqual(name.top);
+  }
+});
+
 it("fills the visible area with grid when there are no tables", async () => {
   const el = await canvas([]);
   await settled(el);
