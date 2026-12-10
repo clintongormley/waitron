@@ -200,7 +200,7 @@ it("offers backup key 1 when the box holds none", async () => {
 
 it.each([
   ["en-GB", "Wrong master key. The expected key is dated 2026-11-23 · QZJV."],
-  ["es-ES", "Clave maestra incorrecta. La clave esperada es la del 2026-11-23 · QZJV."],
+  ["es-ES", MASTER_KEY_FIELD_WORDS.es.wrongKey("2026-11-23 · QZJV")],
 ] as const)(
   "a wrong master key names the expected key under the field (%s)",
   async (locale, sentence) => {
