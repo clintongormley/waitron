@@ -298,6 +298,7 @@ it.each(["en-GB", "es-ES"])(
         .replace("{customer}", "Acme SL")
         .replace("{credit}", "FS/140"),
     ]);
+    expect(el.shadowRoot!.querySelector("[data-reissue] a")).toBeNull();
   },
 );
 
@@ -326,16 +327,8 @@ it.each(["en-GB", "es-ES"])(
       getOrder: vi.fn().mockResolvedValue({
         ...detail,
         reissue: {
-          invoice: {
-            ...reissuedInvoice,
-            number: "FF/12",
-            customer: "<Acme SL>",
-          },
-          credit: {
-            ...reissuedCredit,
-            number: "FS/140",
-            replacement: creditReplacement,
-          },
+          invoice: { ...reissuedInvoice, number: "FF/12", customer: "<Acme SL>" },
+          credit: { ...reissuedCredit, number: "FS/140", replacement: creditReplacement },
         },
       }),
       liveData: new LiveData(),
@@ -356,24 +349,12 @@ it.each(["en-GB", "es-ES"])(
         .replace("{credit}", "FS/140")
         .replace("{replacement}", "R/7"),
     ]);
-    expect(
-      [...el.shadowRoot!.querySelectorAll("[data-reissue] a")].map((link) => [
-        link.textContent,
-        link.getAttribute("href"),
-      ]),
-    ).toEqual([
-      [
-        "FF/12",
-        "/invoices/from/2026-08-31/to/2026-08-31/invoice/00000000-0000-4000-8000-000000000012",
-      ],
-      [
-        "FS/140",
-        "/invoices/from/2026-09-01/to/2026-09-01/invoice/00000000-0000-4000-8000-000000000140",
-      ],
-      [
-        "R/7",
-        "/invoices/from/2026-10-01/to/2026-10-01/invoice/00000000-0000-4000-8000-000000000007",
-      ],
+    const links = [...el.shadowRoot!.querySelectorAll("[data-reissue] a")];
+    expect(links.map((link) => link.textContent)).toEqual(["FF/12", "FS/140", "R/7"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/invoices/from/2026-08-31/to/2026-08-31/invoice/00000000-0000-4000-8000-000000000012",
+      "/invoices/from/2026-09-01/to/2026-09-01/invoice/00000000-0000-4000-8000-000000000140",
+      "/invoices/from/2026-10-01/to/2026-10-01/invoice/00000000-0000-4000-8000-000000000007",
     ]);
   },
 );

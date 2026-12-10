@@ -415,7 +415,8 @@ The exceptions:
 - `wt-relative-time`'s words are an inline button below `--wt-tap-min`, under criterion 2.5.8's
   exception for a target in a sentence.
 - Order details uses underlined invoice numbers as inline links within its document descriptions.
-  The links use `--wt-color-primary-text` and the focus outline from `baseStyles`.
+  Their height follows the surrounding text and can be shorter than `--wt-tap-min`.
+  They use `--wt-color-primary-text` and the focus outline from `baseStyles`.
 - `wt-button size="sm"` is only `--wt-space-6` tall (its `min-width` stays `--wt-tap-min`);
   `size="lg"` is at least 1.4 × `--wt-tap-min` tall, and `shape="round"` exactly `--wt-tap-min`
   square.

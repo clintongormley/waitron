@@ -677,15 +677,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
 
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
 
-    expect(detail.reissue).toMatchObject({
+    expect(detail.reissue).toEqual({
       moved: true,
       invoice: {
         saleId: invoiceSaleId,
+        issuedAt: MOVED_AT,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: LIGHTHOUSE.legalName,
       },
       credit: {
         saleId: creditSaleId,
+        issuedAt: MOVED_AT,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
         replacement: null,
       },
@@ -708,15 +710,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
 
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
 
-    expect(detail.reissue).toMatchObject({
+    expect(detail.reissue).toEqual({
       correctedDetails: true,
       invoice: {
         saleId: invoiceSaleId,
+        issuedAt: MOVED_AT,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: "Harbour Foods Ltd",
       },
       credit: {
         saleId: creditSaleId,
+        issuedAt: MOVED_AT,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
         replacement: null,
       },

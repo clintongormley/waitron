@@ -2,7 +2,7 @@
 
 From Dashboard Order details, a person who can see Invoices can open each document by its number,
 including in another tab. The existing preview opens over the Invoices list for the venue's issue
-date so Close leaves a list that includes the invoice, even if it is from an earlier month.
+date. Close leaves the list filtered to that day, even if it falls in an earlier month.
 A plain click follows the link in the current tab. This is the invoice example in
 [A1844 D1 and D2.6](../specs/2026-12-04-items-open-as-links-design.md), approved on 4 December 2026.
 
