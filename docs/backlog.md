@@ -488,13 +488,13 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
-- **A1988. The Counter on the new order column (owner, 2026-12-09).** Pay at Ready also hands over.
-  The Counter shows its own alerts, counters get a group in the zone list and a card on All zones,
-  and one check at Pay or Send asks about allergies and asks the name where no number prints. The
-  check appears when an order has something for a preparation station. With numbered tickets the
-  number and receipt print as two joined tickets. The order screen and its Park action wait for
-  A1984's shared column. [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md)
-  and [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
+- **A1988. The Counter on the new order column (owner, 2026-12-09).** Make Pay at Ready hand over the
+  order. Add the Counter's own alerts and give counters a group in the zone list and a card on All
+  zones. Add one check at Pay or Send for orders that need preparation. Ask about allergies and ask
+  the name where no number prints. Print the number and receipt as two joined tickets when numbers
+  are used. The order screen and its Park action wait for A1984's shared column.
+  [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
+  [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
 
 - **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
   A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,
