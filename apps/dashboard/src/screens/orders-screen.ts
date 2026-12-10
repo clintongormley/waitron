@@ -771,6 +771,7 @@ export class OrdersScreen extends LitElement {
       <dashboard-invoice-customer-dialog
         .api=${this.api}
         .open=${this.findingCustomer}
+        .canInspectInvoices=${this.canInspectInvoices}
         @wt-close=${() => {
           this.findingCustomer = false;
         }}

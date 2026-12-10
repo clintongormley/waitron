@@ -22,6 +22,8 @@ const THREE: InvoiceCustomerSearchDto = {
   invoices: [
     {
       invoice: "F1-2026-0011",
+      saleId: "sale-11",
+      issueDay: "2026-09-30",
       issuedAt: "2026-09-30T09:05:00.000Z",
       name: "Jordi Puig",
       total: "7.05",

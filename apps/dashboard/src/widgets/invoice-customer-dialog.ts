@@ -17,6 +17,7 @@ import {
   FormFeedback,
   focusFirstInvalid,
   draftScopeFor,
+  navigationGuardFor,
   submitOnEnter,
   type DataTableColumn,
   type DraftScope,
@@ -32,11 +33,14 @@ import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fiel
 import type { DashboardApi } from "../api/client.js";
 import type { InvoiceCustomerSearchDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { invoicePreviewAddress } from "../navigation.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { countOf } from "./count-text.js";
 
 type FoundInvoice = InvoiceCustomerSearchDto["invoices"][number];
+const previewAddress = ({ issueDay, saleId }: FoundInvoice) =>
+  invoicePreviewAddress(issueDay, issueDay, saleId);
 type Draft = {
   taxId: string;
   identifierType: RecipientIdentifierType;
@@ -77,6 +81,7 @@ export class InvoiceCustomerDialog extends LitElement {
   ];
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) canInspectInvoices = false;
   @state() private taxId = "";
   @state() private identifierType: RecipientIdentifierType = "tax-number";
   @state() private identifierCountryCode = "";
@@ -343,6 +348,13 @@ export class InvoiceCustomerDialog extends LitElement {
         .rows=${found.invoices}
         .columns=${this.#columns()}
         .rowKey=${(row: FoundInvoice) => row.invoice}
+        .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
+        .rowClick=${
+          this.canInspectInvoices
+            ? (row: FoundInvoice) => void navigationGuardFor(window)?.write(previewAddress(row))
+            : undefined
+        }
+        .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
       ></wt-data-table>
       <div>
         <wt-button
