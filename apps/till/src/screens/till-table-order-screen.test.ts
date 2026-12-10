@@ -1514,9 +1514,12 @@ describe("till-table-order-screen", () => {
         await ring(el, [croquettes, "1"]);
         await openMove(el, "Croquetas");
         await move(el, "join:g-mains");
-        expect(el.shadowRoot!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
-          `${odd} · Joins Mains ${odd}`,
-        );
+        expect(
+          el
+            .shadowRoot!.querySelector("[data-draft-group-name]")!
+            .textContent!.replace(/\s+/g, " ")
+            .trim(),
+        ).toBe(`${odd} · Joins Mains ${odd}`);
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "hold", lineIndexes: [0], joinGroupId: "g-mains" },
         ]);
@@ -1528,9 +1531,12 @@ describe("till-table-order-screen", () => {
         await openMove(el, "Croquetas");
         expect(heldChoices(el)[0]).toEqual({ id: "join:g-mains", text: "Joins Mains" });
         await move(el, "join:g-mains");
-        expect(el.shadowRoot!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
-          "Starters · Joins Mains",
-        );
+        expect(
+          el
+            .shadowRoot!.querySelector("[data-draft-group-name]")!
+            .textContent!.replace(/\s+/g, " ")
+            .trim(),
+        ).toBe("Starters · Joins Mains");
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "hold", lineIndexes: [0], joinGroupId: "g-mains" },
         ]);

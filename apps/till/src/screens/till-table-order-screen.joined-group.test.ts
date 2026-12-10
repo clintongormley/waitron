@@ -1,5 +1,5 @@
-import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -31,6 +31,7 @@ const course = (id: string, name: string, displayOrder: number) => ({
   fireNowZoneIds: [],
 });
 const live = [course("mains", "Mains", 2), course("drinks", "Drinks", 0)];
+const sharing = course("sharing", "Sharing plates", 1);
 /** Deleted from the menu since its dish was sent. */
 const deleted = course("sweets", "Sweets", 3);
 
@@ -62,28 +63,29 @@ const sentGroup = (group: OrderGroup) =>
     ),
   );
 
-/** One reopened main put back in `groupId`. */
+/** One reopened dish, a main unless `courseId` says otherwise, put back in `groupId`. */
 async function reopened(
   groupId: string,
   groups: OrderGroup[],
   reminder: CurrentOrders["reminder"] = null,
+  courseId = "mains",
 ) {
   const draft = new DraftStore();
   draft.loadFrom("draft", [
     {
-      product: { ...flan, courseId: "mains" },
+      product: { ...flan, courseId },
       quantity: "1",
       place: { kind: "join", groupId },
     },
   ]);
   const { el } = await mount({
     draftStore: draft,
-    courses: live,
+    courses: [...live, sharing],
     groups,
     now,
     currentOrders: current({
       reminder,
-      retainedCourses: [...live, deleted],
+      retainedCourses: [...live, sharing, deleted],
       groups: groups.map(sentGroup),
       ungrouped: [],
     }),
@@ -94,7 +96,9 @@ async function reopened(
 }
 
 const heading = (el: TillTableOrderScreen, groupId: string) =>
-  q(el, `[data-draft-group="join:${groupId}"] [data-draft-group-name]`).textContent!.trim();
+  q(el, `[data-draft-group="join:${groupId}"] [data-draft-group-name]`)
+    .textContent!.replace(/\s+/g, " ")
+    .trim();
 const spoken = (el: TillTableOrderScreen, groupId: string) =>
   q(el, `[data-draft-group="join:${groupId}"]`).getAttribute("aria-label");
 const sentHeading = (el: TillTableOrderScreen, groupId: string) =>
@@ -215,3 +219,56 @@ it.each([
   expect(sentHeading(el, groupId)).toBe(name);
   expect(sentHeading(el, "g2")).toBe("Mains · 1 · Held");
 });
+
+/** The heading's words as its lines break, each line's spaces plain. */
+function drawnLines(words: Element): string[] {
+  const lines: string[] = [];
+  let bottom = -Infinity;
+  const walker = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
+    for (let at = 0; at < node.textContent!.length; at++) {
+      const letter = node.textContent![at]!;
+      if (letter.trim() === "") {
+        if (lines.length > 0) lines[lines.length - 1] += " ";
+        continue;
+      }
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      const box = range.getBoundingClientRect();
+      if (box.top >= bottom - 1) lines.push("");
+      bottom = box.bottom;
+      lines[lines.length - 1] += letter;
+    }
+  return lines.map((line) => line.replace(/ +/g, " ").trim());
+}
+
+it.each([
+  { which: "new", words: "Sharing plates · Joins Mains · 2" },
+  { which: "held", words: "Sharing plates · 2 · Held" },
+])(
+  "at 390 px and narrower no line of the $which heading $words starts with a dot or its number",
+  async ({ which, words }) => {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(1280, 900));
+    const joins = which === "new" ? "mains" : "sharing";
+    const el = await reopened("g3", [held("g2", 2, joins), held("g3", 3, joins)], null, "sharing");
+    const title =
+      which === "new"
+        ? q(el, '[data-draft-group="join:g3"] [data-draft-group-name]')
+        : q(el, "till-sent-orders").shadowRoot!.querySelector<HTMLElement>(
+            '[data-sent-section="g3"] wt-course-heading',
+          )!;
+    const text = title.querySelector(which === "new" ? "span" : "[data-section-title]")!;
+    let wrapped = 0;
+    // Narrower widths move the break through the words, so the check holds in any font.
+    for (let width = title.getBoundingClientRect().width; width >= 180; width -= 4) {
+      title.style.width = `${width}px`;
+      const lines = drawnLines(text);
+      expect(lines.join(" ")).toBe(words);
+      if (lines.length > 1) wrapped++;
+      for (const line of lines) expect(line, lines.join(" / ")).not.toMatch(/^(·|\d)/);
+    }
+    expect(wrapped).toBeGreaterThan(0);
+  },
+);

@@ -17,6 +17,11 @@ export function groupName(group: NumberedGroup): string {
     : t("table.group_n").replace("{n}", () => groupNumberText(group));
 }
 
+/** `name` as a heading draws it: a line never starts with a "·", nor with the number after one. */
+export function headingName(name: string): string {
+  return name.replace(/ ·/g, "\u00a0·").replace(/· (?=\d+(\s|$))/g, "·\u00a0");
+}
+
 /** A fire group's courses as its heading names them; one with no known name reads No course. */
 export function courseNamesText(names: readonly (string | undefined)[]): string {
   return names.map((name) => name ?? t("table.course_none")).join(", ");

@@ -33,7 +33,7 @@ import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag } from "./set-menu-presentation.js";
 import { delayUntil, nextFireWarningChange, reminderDueAt } from "../state/release-reminder.js";
 import { optionNames } from "./option-snapshot.js";
-import { courseNamesText, groupName } from "./group-name.js";
+import { courseNamesText, groupName, headingName } from "./group-name.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { sentCompanion, sentRow, sentRowDiscounts, sentStateWords } from "./sent-row.js";
@@ -744,7 +744,7 @@ export class TillSentOrders extends LitElement {
   }
   #sectionName(section: SentSection): string {
     const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;
-    return held ?? this.#courseNames(section);
+    return held === undefined ? this.#courseNames(section) : headingName(held);
   }
   #title(section: SentSection): TemplateResult {
     const names = this.#sectionName(section);

@@ -15,6 +15,7 @@ import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
 import { draftSelectBox } from "../widgets/draft-row.js";
+import { headingName } from "../widgets/group-name.js";
 import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
 interface CourseSelection {
@@ -122,7 +123,7 @@ export function draftCourseHeading(
       ?mark-disabled=${group.invalidTarget || !canEdit()}
       data-draft-group-name
       @wt-mark-action=${switchTiming}
-      ><span>${name}</span></wt-course-heading
+      ><span>${headingName(name)}</span></wt-course-heading
     >
   </div>`;
 }
