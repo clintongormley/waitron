@@ -359,6 +359,7 @@ describe("a path naming one list", () => {
       form.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
     await expect.poll(() => refusal()?.checkVisibility()).toBe(true);
     expect(refusal()).toHaveProperty("message", "This option is no longer available.");
+    expect(getComputedStyle(refusal()!).position).toBe("absolute");
     await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);
     await expect.poll(refusal).toBeNull();
     expect(form.open).toBe(true);

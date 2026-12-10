@@ -675,10 +675,8 @@ What each element sends, and what its code does not show at a glance:
   Handle `wt-close` — `{}` — to clear the message.
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. Add its styles to the host and render the message at the list boundary,
-  using `row-refusal` for `wt-data-table` to keep its headings clear. Pass `{ inPage: true }` as the
-  third argument to place the panel in the page or at the top of an open editor. It keeps the rose
-  outline, comes into view when it opens, scrolls with the content and leaves 12 px underneath.
-  When it scrolls into view from above, it leaves room for 12 px above it.
+  using `row-refusal` for `wt-data-table` to keep its headings clear. For a refusal inside an open
+  editor, render it at the top of the editor's scrolling body so it floats over the content.
   The controller handles Close and list menu, search, filter, sort and selection changes. Close
   keeps the parent editor open. Call `clear()` from separate toolbar controls. Pass
   `false` as the fourth argument to `render` when the message already appeared in an alert.

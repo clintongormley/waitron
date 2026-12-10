@@ -817,7 +817,6 @@ export class OptionListForm extends LitElement {
         ${this.#optionRefusals.render(
           this.unavailableOption ? t("options.edit_unavailable") : null,
           t("action.close"),
-          { inPage: true },
         )}
         <div
           ?inert=${this.busy}

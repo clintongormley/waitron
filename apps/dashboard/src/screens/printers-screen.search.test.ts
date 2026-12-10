@@ -440,6 +440,7 @@ it("keeps the saved printer refusal and Retry when the print queue read fails", 
     );
   await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
   await expect.element(page.getByRole("button", { name: "Refresh lists" })).toBeVisible();
+  expect(getComputedStyle(refusal()!).position).toBe("absolute");
   expect(location.pathname).toBe("/printers/view/queue");
 });
 

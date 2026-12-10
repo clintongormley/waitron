@@ -2606,7 +2606,7 @@ export class PaymentsScreen extends LitElement {
     const refusal = this.#readerRefusals.render(
       missing ? t("payments.linked_reader_missing") : null,
       t("action.close"),
-      needsProvider ? { inPage: true } : "row-refusal",
+      needsProvider ? undefined : "row-refusal",
     );
     return html`
       ${

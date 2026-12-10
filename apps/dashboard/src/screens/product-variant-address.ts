@@ -54,7 +54,6 @@ export class ProductVariantSelection {
     return this.#refusals.render(
       this.#missing ? t("editor.variant_unavailable") : null,
       t("action.close"),
-      { inPage: true },
     );
   }
 }

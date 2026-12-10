@@ -40,15 +40,6 @@ export class WtBanner extends LitElement {
         z-index: 4;
       }
 
-      :host([variant="floating-dismissible"][in-page]) {
-        position: static;
-        scroll-margin-block-start: calc(var(--wt-tabs-sticky-height, 0px) + var(--wt-space-3));
-      }
-
-      :host([variant="floating-dismissible"][in-page]) .panel {
-        box-shadow: none;
-      }
-
       .bar {
         display: flex;
         flex-wrap: wrap;
@@ -96,10 +87,6 @@ export class WtBanner extends LitElement {
       this.#frame = requestAnimationFrame(() => {
         this.#frame = 0;
         this.shown = true;
-        if (this.hasAttribute("in-page"))
-          void this.updateComplete.then(() => {
-            if (this.isConnected) this.scrollIntoView({ block: "nearest" });
-          });
       });
     });
   }

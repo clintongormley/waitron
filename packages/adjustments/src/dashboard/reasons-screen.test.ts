@@ -561,8 +561,9 @@ describe("the reasons list", () => {
     const root = el.shadowRoot!;
     const panel = root.querySelector('wt-banner[variant="floating-dismissible"]')!;
     const add = root.querySelector('[data-test="add-void"]')!;
-    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      add.getBoundingClientRect().top,
+    expect(getComputedStyle(panel).position).toBe("absolute");
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      add.getBoundingClientRect().bottom,
     );
     expect(location.pathname).toBe("/adjustment-reasons");
     expect(modal(el)).toBeNull();

@@ -4085,7 +4085,7 @@ export class PrintersScreen extends LitElement {
   #renderJobsSection(linkRefusal: string | null): TemplateResult {
     const unread = this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
     return html`<section>
-      ${unread && this.refreshErrorKey !== null ? this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), { inPage: true }) : nothing}
+      ${unread && this.refreshErrorKey !== null ? this.#savedPrinterRefusals.render(linkRefusal, t("action.close")) : nothing}
       ${this.#unreadTable(
         unread,
         (errorMessage) =>

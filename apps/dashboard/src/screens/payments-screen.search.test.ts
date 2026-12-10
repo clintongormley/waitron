@@ -166,7 +166,7 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   refusal()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await expect.poll(refusal).toBeNull();
 });
-it("keeps the connect-provider heading clear when a missing reader returns to an empty list", async () => {
+it("floats the missing reader refusal over the connect-provider card", async () => {
   const { app } = await mountReaderApp({
     path: "/payments/reader/missing",
     readers: [],
@@ -180,9 +180,7 @@ it("keeps the connect-provider heading clear when a missing reader returns to an
   const heading = () => root.querySelector("#card-provider-needed-title");
   await expect.poll(heading).toBeTruthy();
   await expect.poll(refusal).toBeTruthy();
-  expect(refusal()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    heading()!.getBoundingClientRect().top,
-  );
+  expect(getComputedStyle(refusal()!).position).toBe("absolute");
 });
 
 it.each(["edit", "add"])(

@@ -18,11 +18,6 @@ export class ListRefusalActions implements ReactiveController {
       inset-inline-start: 0;
       z-index: 4;
     }
-
-    .list-refusal[data-in-page] {
-      position: static;
-      margin-block-end: var(--wt-space-3);
-    }
   `;
 
   constructor(
@@ -53,22 +48,11 @@ export class ListRefusalActions implements ReactiveController {
       this.clear();
   };
 
-  render(
-    message: string | null,
-    closeLabel: string,
-    placement?: string | { inPage: true },
-    announce = true,
-  ) {
-    const inPage = typeof placement === "object";
+  render(message: string | null, closeLabel: string, slot?: string, announce = true) {
     return message
-      ? html`<div
-          class="list-refusal"
-          ?data-in-page=${inPage}
-          slot=${typeof placement === "string" ? placement : nothing}
-        >
+      ? html`<div class="list-refusal" slot=${slot ?? nothing}>
           <wt-banner
             variant="floating-dismissible"
-            ?in-page=${inPage}
             tone="error"
             role=${announce ? "alert" : "group"}
             .message=${message}

@@ -9,7 +9,6 @@ class RefusalList extends LitElement {
   static override styles = [ListRefusalActions.styles];
 
   message = refusal;
-  inPage = false;
   readonly #refusals = new ListRefusalActions(this, ".list", () => {
     this.message = "";
     this.requestUpdate();
@@ -18,7 +17,7 @@ class RefusalList extends LitElement {
   override render() {
     return html`<section class="list">
         <button>List action</button>
-        ${this.#refusals.render(this.message, "Close", this.inPage ? { inPage: true } : undefined)}
+        ${this.#refusals.render(this.message, "Close")}
       </section>
       <button class="other">Other action</button>`;
   }
@@ -43,20 +42,6 @@ test("Close clears the refusal", async () => {
   panel()!.shadowRoot!.querySelector("wt-icon-button")!.click();
   await list.updateComplete;
   expect(panel()).toBeNull();
-});
-
-test("an in-page refusal scrolls with the content and leaves a gap without a shadow", async () => {
-  const { list, panel } = await fixture();
-  list.inPage = true;
-  list.requestUpdate();
-  await list.updateComplete;
-  await panel()!.updateComplete;
-  const wrapper = panel()!.parentElement!;
-  const bar = panel()!.shadowRoot!.querySelector(".panel")!;
-  expect(getComputedStyle(bar).boxShadow).toBe("none");
-  expect(getComputedStyle(wrapper).position).toBe("static");
-  const next = list.shadowRoot!.querySelector(".other")!;
-  expect(next.getBoundingClientRect().top - wrapper.getBoundingClientRect().bottom).toBe(12);
 });
 
 test.each([

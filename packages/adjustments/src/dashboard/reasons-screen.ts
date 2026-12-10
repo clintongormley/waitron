@@ -1444,11 +1444,6 @@ export class AdjustmentReasonsScreen extends LitElement {
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
       <div class="toolbar">${this.#renderSearch()}</div>
-      ${this.#savedLinkRefusal.render(
-        this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
-        t("adjustments.close_notice"),
-        { inPage: true },
-      )}
       ${
         this.reasons
           ? KINDS.map((kind) =>
@@ -1458,6 +1453,13 @@ export class AdjustmentReasonsScreen extends LitElement {
                 searching: this.#searching,
                 reorder: this.#reorder[kind],
                 add: this.#renderAdd(kind),
+                refusal:
+                  kind === "void"
+                    ? this.#savedLinkRefusal.render(
+                        this.savedLinkUnavailable ? t("adjustments.link_unavailable") : null,
+                        t("adjustments.close_notice"),
+                      )
+                    : nothing,
                 remove: (reason, opener) => this.#openDelete(reason, opener),
                 open: (reason, opener) => void this.#openSaved(reason, opener),
                 busy: this.busy,
