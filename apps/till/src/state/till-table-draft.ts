@@ -103,7 +103,6 @@ export class TillTableDraft {
   }
 
   dropOnDisconnect(): void {
-    // The detached screen keeps its draft reference until it is replaced.
     this.#draftSync?.drop();
   }
 

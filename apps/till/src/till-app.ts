@@ -1806,7 +1806,7 @@ export class TillApp extends LitElement {
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
-  /** The party whose groups have loaded into tabGroups. */
+  /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
   #groupsReadFor: string | null = null;
 
   readonly #tableOpener = new TillTableOpening({
@@ -2090,8 +2090,6 @@ export class TillApp extends LitElement {
    * has gone. */
   #ownBillsChanges = 0;
   #ownBillsStarted = 0;
-  /** A refused save whose bills read was not made, or set aside, for this till's own change: it is
-   * followed once no own change holds the window. */
   /** Drafts dropped because their bill left the party ({@link #followBillsRead}), and whether their
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();

@@ -8412,8 +8412,11 @@ describe("A773 retained bill candidates in the app", () => {
       return observed;
     });
     expect(candidate(el)).not.toBeNull();
-    candidate(el)!.querySelector<HTMLElement>("[data-candidate-apply]")!.click();
+    const apply = candidate(el)!.querySelector<HTMLElement>("[data-candidate-apply]")!;
+    expect(apply.hasAttribute("disabled")).toBe(false);
+    apply.click();
     await flush(el);
+    const applyDisabledWhileReading = apply.hasAttribute("disabled");
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
     expect(tableOrder(el)).toBeNull();
@@ -8424,6 +8427,7 @@ describe("A773 retained bill candidates in the app", () => {
     expect(rows(el)).toEqual([]);
     expect(candidate(el)?.textContent ?? "").toContain("Beer");
     expect(api.saveDraft).toHaveBeenCalledOnce();
+    expect(applyDisabledWhileReading).toBe(true);
   });
   it("starts another bill's candidate review while an old bill's read is still pending", async () => {
     const { el } = await mountApp();

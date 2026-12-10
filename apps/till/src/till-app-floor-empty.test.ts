@@ -415,6 +415,7 @@ it("keeps a loaded Floor usable when a tables poll gets an HTTP refusal", async 
   expect(fetchTables).toHaveBeenCalledTimes(2);
   expect(drawn(el, "t1")?.closest("[inert]")).toBeNull();
   expect(readFailed(el)).toBeNull();
+  expect(floorOf(el)!.floorReadFailed).toBe(true);
 });
 
 it("shows the stale Floor when a tables poll reaches its deadline", async () => {

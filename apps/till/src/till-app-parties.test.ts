@@ -4090,7 +4090,6 @@ describe("till-app: moving a bill", () => {
     await flush(el);
 
     expect(table4Row(el).party!.revision).toBe(4);
-    // #rememberOrderParty runs only when #refreshFloor answers true.
     expect(tableOrder(el)!.party!.revision).toBe(4);
   });
 });
