@@ -237,7 +237,7 @@ export class TillFindBillScreen extends LitElement {
       void this.#loadOwed();
     }
   }
-  /** After a payment changed the lists: what is shown stays until the new lists arrive. */
+  /** After a payment changed the lists. */
   readAgain(): void {
     void this.#reread(true);
     void this.#loadOwed();
