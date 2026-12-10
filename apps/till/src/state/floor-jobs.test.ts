@@ -82,3 +82,26 @@ it("names a delivery destination in List by the table's name for today", () => {
 
   expect(floorJobs([destination], now).other).toMatchObject([{ kind: "delivery", name: "Window" }]);
 });
+
+it("names a physical join with the map's plus in collection and other jobs", () => {
+  const today = {
+    placement: null,
+    seats: 4,
+    fixed: false,
+    takenOff: false,
+    joinId: "join-1",
+    joinSeats: 8,
+    zoneRevision: 7,
+  };
+  const signals = [ready(["Bar", 33]), noOrderWarning(at(33))];
+  const party = { tableIds: ["t4", "t12"] };
+  const jobs = floorJobs(
+    [
+      seated({ today, label: "Terrace 12", shortName: "T12", id: "t12", signals }, party),
+      seated({ today, label: "Courtyard 4", shortName: "C4", signals }, party),
+    ],
+    now,
+  );
+  expect.soft(jobs.stations[0]?.map(({ name }) => name)).toEqual(["C4 + T12"]);
+  expect(jobs.other.map(({ kind, name }) => [kind, name])).toEqual([["table-warning", "C4 + T12"]]);
+});

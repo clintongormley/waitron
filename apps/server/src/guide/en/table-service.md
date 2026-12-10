@@ -1321,7 +1321,9 @@ of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
 On a wide screen, you can see the room's jobs beside its map. On a narrow screen, open **List**
-to see them. **To collect** groups the tables by prep station and puts the longest wait first in each group. When you've served all the table's ready dishes, tap
+to see them. In **To collect**, check the time beside the table name to see how long its dishes
+have been ready. The rows are grouped by prep station, with the longest wait first. When you've
+served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
 In **Other jobs**, check the course and dish count on the row, then tap **Fire** to send those

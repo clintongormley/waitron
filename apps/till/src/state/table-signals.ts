@@ -1,7 +1,7 @@
 import { elapsedAgo, t } from "../i18n/t.js";
 import type { TableSignal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
-import { joinMembersById, tablesTitle } from "./floor-today.js";
+import { FLOOR_JOIN_SEPARATOR, joinMembersById, tablesTitle, tightName } from "./floor-today.js";
 import { partyTitle } from "../widgets/table-targets.js";
 
 export function signalOf<K extends TableSignal["kind"]>(
@@ -77,12 +77,10 @@ export function groupTables<V>(
   for (const table of tables) {
     const picked = pick(table);
     if (picked === null) continue;
-    const joinId = table.today?.joinId;
-    const members = (joinId == null ? undefined : joins.get(joinId)) ?? [table];
+    const name = tightName(table, joins, FLOOR_JOIN_SEPARATOR);
     const known = groups.get(picked.key) ?? { value: picked.value, table, names: [] };
     groups.set(picked.key, known);
-    for (const { shortName } of members)
-      if (!known.names.includes(shortName)) known.names.push(shortName);
+    if (!known.names.includes(name)) known.names.push(name);
   }
   return [...groups.values()].map(({ value, table, names }) => ({
     value,

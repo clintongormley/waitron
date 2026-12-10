@@ -1405,8 +1405,9 @@ si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pendiente de recoger para marcarla como recogida.
 
 En una pantalla ancha, puedes ver las tareas de la sala al lado del mapa. En una pantalla
-estrecha, abre **Lista** para verlas. **Para recoger** agrupa las mesas por estación de preparación
-y muestra primero la mesa que más lleva esperando en cada grupo. Cuando hayas servido
+estrecha, abre **Lista** para verlas. En **Para recoger**, consulta el tiempo al lado del nombre
+de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por estación de
+preparación, con la espera más larga primero. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
 **Deshacer**. En **Otras tareas**, comprueba el pase y el número de platos en la fila y toca

@@ -74,6 +74,11 @@ function row(
 ): TemplateResult {
   const room = actions.rooms?.find(({ key }) => key === table.zoneId)?.name;
   const roomLabel = room ? html`<span class="floor-job-room"> · ${room}</span>` : nothing;
+  const titleRoom = kind === "ready" ? roomLabel : nothing;
+  const heading =
+    typeof title === "string" && time !== undefined
+      ? html`<span class="floor-job-heading">${title}${titleRoom}</span>`
+      : html`${title}${titleRoom}`;
   return html`<li
     class="floor-job"
     data-job=${kind}
@@ -89,7 +94,7 @@ function row(
       @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
       <span class="floor-job-title"
-        >${title}${kind === "ready" ? roomLabel : nothing}${
+        >${heading}${
           time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`
         }</span
       >
@@ -573,6 +578,18 @@ export const floorJobListStyles = css`
     display: block;
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
+  }
+  :host([data-wide-floor]) .floor-job-title:has(> .floor-job-heading) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--wt-space-1);
+  }
+  :host([data-wide-floor]) .floor-job-heading {
+    min-inline-size: 0;
+  }
+  :host([data-wide-floor]) .floor-job-heading + .floor-job-time {
+    flex: none;
+    margin-inline-start: 0;
   }
   .floor-job-title:has(.floor-booking-name) {
     --floor-job-time-gap: var(--wt-space-2);

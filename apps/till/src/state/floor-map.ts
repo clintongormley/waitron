@@ -2,9 +2,7 @@ import type { FloorMapCopy, FloorMapTable } from "@waitron/ui";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { mapLook } from "./floor-look.js";
-import { canTakeOff, onTodaysPlan } from "./floor-today.js";
-
-export const FLOOR_JOIN_SEPARATOR = " + ";
+import { canTakeOff, FLOOR_JOIN_SEPARATOR, onTodaysPlan } from "./floor-today.js";
 
 let mapCopy: { locale: string; copy: FloorMapCopy } = {
   locale: "",
