@@ -6814,7 +6814,7 @@ export class TillApp extends LitElement {
         return;
       this.#cancelCredit.openForPayment(current.billId, way);
     };
-    // The tip in Pay's draft goes on to the reopened bill with the agreement, so it is not asked about.
+    // As on a bill not printed, leaving Whole bill does not ask about the guest's tip.
     this.#requestLeave(reopen, "navigation", way.agreed === null ? [] : [dialog]);
   }
 

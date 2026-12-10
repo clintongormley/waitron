@@ -493,6 +493,8 @@ export class TillBillPayDialog extends LitElement {
   #chooseWay(way: PayWay): void {
     if (way !== this.chosenWay && (way !== "whole" || this.#guests.tipped))
       [this.cardTip, this.quietTip] = ["", false];
+    if (way === "whole" && way !== this.chosenWay && this.cardTip !== "")
+      this.#guests.waiterTip(true);
     this.chosenWay = way;
   }
 
@@ -1820,7 +1822,7 @@ export class TillBillPayDialog extends LitElement {
         void this.#focusButton("wt-top-bar");
         return;
       }
-      this.chosenWay = "whole";
+      this.#chooseWay("whole");
       if (this.#entryBaseline?.way === "items")
         this.#entry?.commit((this.#entryBaseline = { ...this.#entryBaseline, way: "whole" }));
       this.ownReceipt = null;

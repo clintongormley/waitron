@@ -9,6 +9,7 @@ import {
   cardPaymentOf,
   choosePayMethod,
   choosePayWay,
+  discardUnsavedLeave,
   deviceSheetOpen,
   dialog,
   equipmentWith,
@@ -19,10 +20,12 @@ import {
   openDeviceSheet,
   openTable,
   paidScreen,
+  pressPayDish,
   press,
   readyBillCharge,
   resetBillPayDrafts,
   reviewAmount,
+  reviewItems,
   showBillFooter,
   splitAmong,
   stubApi,
@@ -39,6 +42,7 @@ import type {
   BillPaymentRequest,
   BillPaymentView,
 } from "./api/payments-api.js";
+import type { ItemPaymentAsk } from "./api/item-payment-types.js";
 import type { CapabilityFlag } from "./layout.js";
 import { setLocale, t } from "./i18n/t.js";
 import { moneyPlus, refundableOf } from "./state/bill-payment.js";
@@ -656,6 +660,29 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await expect.poll(() => amount(el)).toBe(money("78.30"));
   });
 
+  it("forgets the agreed tip once one the waiter typed on a share stands on Whole bill", async () => {
+    const box = boxOf();
+    const el = await openPay(box);
+    await wholeBillTip(el, 10);
+    await split(el, 3);
+    await guestAsked(el, 1, 3);
+    await tap(el, "[data-guest-done]");
+    await type(el, "cardTip", "5");
+    history.back();
+    await expect.poll(() => splitShown(el)).not.toBeNull();
+    history.back();
+    await expect.poll(() => splitShown(el)).toBeNull();
+    await choosePayWay(el, "whole");
+    await expect.poll(() => amount(el)).toBe(money("78.30"));
+    await split(el, 3);
+    await guestAsked(el, 1, 3);
+    expect(chosen(el)).toBeNull();
+    await tap(el, "[data-guest-skip]");
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    expect(box.tips()).toEqual([null]);
+  });
+
   it("asks the next guest after the browser's Back from Paid", async () => {
     const box = boxOf();
     const el = await openPay(box);
@@ -1217,7 +1244,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     });
     const reopenDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
 
-    async function openPrinted() {
+    async function openPrinted(over: object = {}) {
       const box = boxOf();
       let bills = [printed];
       const balance = box.api.getBillBalance.getMockImplementation()!;
@@ -1245,6 +1272,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
               : { ...now, status: "placed" as const, saleId: "printed-sale" };
           }),
           splitAfterPrint,
+          ...over,
         },
       });
       return { box, el, splitAfterPrint };
@@ -1324,6 +1352,48 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await tap(el, "[data-guest-skip]");
       await charge(el);
       await expect.poll(() => box.tips()).toEqual([null]);
+    });
+
+    it("asks before dropping a tip the waiter typed on Items in place of the agreed one", async () => {
+      const { box, el } = await openPrinted({
+        previewItemPayment: vi.fn(async (_id: string, ask: ItemPaymentAsk) => ({
+          total: "35.00",
+          applied: "35.00",
+          change: null,
+          tip: ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00",
+          bill: {
+            lines: [bill120[0]!],
+            setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
+            discounts: [],
+          },
+        })),
+      });
+      await wholeBillTip(el, 10);
+      await choosePayWay(el, "items");
+      await pressPayDish(el, 1);
+      await reviewItems(el);
+      await type(el, "cardTip", "5");
+      history.back();
+      await expect.poll(() => location.pathname).toMatch(/\/payment\/items$/);
+      history.back();
+      await expect.poll(() => location.pathname).toMatch(/\/payment\/pay$/);
+      await expect.poll(() => amount(el)).toBe(money("78.30"));
+
+      await choosePayWay(el, "share");
+      expect(reopenDialog(el)).toBeNull();
+      await discardUnsavedLeave(el);
+      await expect.poll(() => reopenDialog(el)).not.toBeNull();
+      await reopenDialog(el)!.updateComplete;
+      inReopen(el, "[data-cancel-credit-confirm]").click();
+      await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+      await expect.poll(() => splitShown(el)).not.toBeNull();
+      await split(el, 3);
+      await guestAsked(el, 1, 3);
+      expect(chosen(el)).toBeNull();
+      await tap(el, "[data-guest-skip]");
+      await charge(el);
+      await expect.poll(() => box.sent()).toHaveLength(1);
+      expect(box.tips()).toEqual([null]);
     });
 
     it("leaves Pay as it was, its tip still on it, when the reopening is cancelled", async () => {
