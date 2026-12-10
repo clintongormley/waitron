@@ -88,6 +88,10 @@ const connectionStates: {
     words: "Esperando el emparejamiento. Número:",
   },
   {
+    state: { phase: "pending", verificationCode: "123456" },
+    words: "En el panel de control, pulsa Emparejar junto a este agente y luego pulsa este número.",
+  },
+  {
     state: { phase: "pairing_closed" },
     words: "El agente de impresión no ha podido emparejarse. Seguirá intentándolo.",
   },
