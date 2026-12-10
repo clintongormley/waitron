@@ -1760,16 +1760,17 @@ describe("the Printers tab at phone width", () => {
     [320, "ca-ES", "Aquesta impressora està desactivada a Waitron."],
     [390, "ca-ES-valencia", "Esta impressora està desactivada a Waitron."],
   ] as const)(
-    "wraps the full disabled-printer hint at %d px in %s",
+    "fits printer status and the full disabled-printer hint at %d px in %s",
     async (width, locale, wording) => {
       const previous = currentLocale();
       const { innerWidth, innerHeight } = window;
       setLocale(locale);
       try {
         await page.viewport(width, 844);
-        const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
           api: stubApi(),
         });
+        if (width === 320) host.style.setProperty("--wt-font-size-md", "var(--wt-font-size-xl)");
         await flush(el);
         await selectTab(el, "printers");
         await document.fonts.ready;
@@ -1777,8 +1778,17 @@ describe("the Printers tab at phone width", () => {
         const hint = q(el, "[data-test=printer-add-again-p2]")!;
         expect.soft(hint.textContent?.trim()).toBe(wording);
         const textRange = document.createRange();
-        textRange.selectNodeContents(hint);
-        expect(textRange.getClientRects().length).toBeGreaterThan(1);
+        const bounds = q(el, "[data-test=printers-table]")!.getBoundingClientRect();
+        const unused = q(el, '[data-test="printer-row-p1"]')!
+          .closest("tr")!
+          .querySelector('[part="phone-row-end"]')!;
+        expect(unused.textContent?.trim()).toBe(t("printers.list_unused"));
+        for (const element of [hint, unused]) {
+          textRange.selectNodeContents(element);
+          const text = textRange.getBoundingClientRect();
+          expect(text.left).toBeGreaterThanOrEqual(bounds.left);
+          expect(text.right).toBeLessThanOrEqual(bounds.right);
+        }
       } finally {
         setLocale(previous);
         await page.viewport(innerWidth, innerHeight);
@@ -1786,8 +1796,6 @@ describe("the Printers tab at phone width", () => {
     },
   );
 
-  // A long printer name, and a printer whose last print names its agent, widen the name and "last
-  // seen by" columns. Each width and language also runs with larger text, in Verdana, and with both.
   const phonePrinters: Printer[] = [
     {
       ...printers[0]!,
@@ -1807,7 +1815,7 @@ describe("the Printers tab at phone width", () => {
       ),
     ),
   )(
-    "keeps every printer row's menu on screen and uncovered while the other columns scroll sideways ($phoneWidth px, $locale, larger text: $scaled, font: $font)",
+    "keeps every printer row's menu on screen and uncovered without sideways scrolling ($phoneWidth px, $locale, larger text: $scaled, font: $font)",
     async ({ phoneWidth, locale, scaled, font }) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -1834,7 +1842,7 @@ describe("the Printers tab at phone width", () => {
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
         const table = q(el, '[data-test="printers-table"]')!;
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-        expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+        expect(scroll.scrollWidth).toBe(scroll.clientWidth);
         expect(scroll.scrollLeft).toBe(0);
         const menus = [...table.shadowRoot!.querySelectorAll("dashboard-row-actions")];
         expect(menus).toHaveLength(phonePrinters.length);
@@ -14749,7 +14757,69 @@ describe("one table for every printer", () => {
   const modal = (el: PrintersScreen) => q(el, "[data-test=printer-details-modal]")!;
   const inDetails = (el: PrintersScreen, sel: string) => deepQuery(modal(el), sel);
 
+  it("shows printer purposes and the item link in one phone row", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    const locale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(locale);
+      await page.viewport(...viewport);
+    });
+    setLocale("en");
+    await page.viewport(390, 844);
+    const { el } = await mountTable({
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([{ ...printers[0], lastPrintAt: "2026-11-25T18:00:00Z" }]),
+      listPrinterProfiles: vi.fn().mockResolvedValue([
+        { ...printerProfiles[0], roles: ["receipt", "payment_slip", "cash_drawer", "invoice"] },
+        { ...printerProfiles[1], printerId: null, pagePrinterId: "pp1", roles: ["invoice"] },
+      ]),
+      listPrinterStationNames: vi.fn().mockResolvedValue(usedByStations),
+    });
+    const row = rowOf(el, "p1");
+    expect(row.querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe(
+      "Receipts, payment slips · kitchen tickets · full invoices · cash drawer",
+    );
+    expect(rowOf(el, "pp1").querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe(
+      "Full invoices (A4)",
+    );
+    expect(row.querySelector("a[href]")?.getAttribute("href")).toBe(
+      "/printers/view/printers/printer/p1",
+    );
+    expect(menuIn(el, "p1")).toBeVisible();
+    const status = row.querySelector('[part="phone-row-end"]')!;
+    const dot = status.querySelector("dashboard-status-dot")!;
+    expect(dot).toBeVisible();
+    expect(dot.getAttribute("aria-hidden")).toBe("true");
+    expect(status.textContent?.trim()).toBe("Working");
+  });
+
+  it.each([390, 1440])("keeps the printers' green and amber dots at %i px", async (width) => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(width, 900);
+    const working = { ...printers[0]!, lastPrintAt: "2026-11-25T18:00:00Z" };
+    const failed = { ...working, id: "failed", lastDeliveryFailure: "print_job.delivery_failed" };
+    const { el } = await mountTable({
+      listPrinters: vi.fn().mockResolvedValue([working, failed]),
+    });
+    expect(table(el).hasAttribute("phone-rows")).toBe(width === 390);
+    const dotColour = (id: string) =>
+      getComputedStyle(rowOf(el, id).querySelector("dashboard-status-dot")!).backgroundColor;
+
+    el.parentElement!.dataset.theme = "light";
+    expect.soft(dotColour(working.id)).toBe("rgb(45, 147, 75)");
+    expect.soft(dotColour(failed.id)).toBe("rgb(201, 138, 0)");
+
+    el.parentElement!.dataset.theme = "dark";
+    expect.soft(dotColour(working.id)).toBe("rgb(74, 192, 141)");
+    expect.soft(dotColour(failed.id)).toBe("rgb(242, 178, 76)");
+  });
+
   it("opens with the frame's columns and describes what each printer prints", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     const before = currentLocale();
     setLocale("en");
     try {
@@ -14778,6 +14848,9 @@ describe("one table for every printer", () => {
         "Last printed",
         "Actions",
       ]);
+      expect(
+        cellOf(el, "p1", "printerStatus")?.querySelector("dashboard-status-dot"),
+      ).toBeVisible();
       const uses = (id: string) => cellOf(el, id, "prints")?.textContent?.trim();
       expect([...cellOf(el, "p1", "prints")!.children].map((line) => line.textContent)).toEqual([
         "Receipts, payment slips: Waitstaff",
@@ -14942,7 +15015,9 @@ describe("one table for every printer", () => {
         });
         const status = rowOf(el, failed.id).querySelector('[part~="printer-list-status"]')!;
         expect.soft(status.textContent).toBe(label);
-        expect.soft(status.getAttribute("part")?.split(" ")).toContain("printer-warning");
+        expect
+          .soft(status.querySelector("dashboard-status-dot")?.getAttribute("tone"))
+          .toBe("warning");
         expect
           .soft(timeSentence(status.nextElementSibling))
           .toEqual({ text: detail, at: failed.lastDeliveryFailureAt });
@@ -14976,15 +15051,11 @@ describe("one table for every printer", () => {
       const menu = row.querySelector('[data-pinned="end"]')!;
       const name = row.querySelector('[part="printer-name"]')!;
       const status = row.querySelector('[part~="job-status"]')!;
-      const detail = status.nextElementSibling!;
-      const prints = cellOf(el, "p1", "prints")!;
+      const detail = row.querySelector('[part~="printer-status-detail"]')!;
       const tableRoot = table(el).shadowRoot!;
       const filter = tableRoot.querySelector(".filters-trigger")!.getBoundingClientRect();
       const search = tableRoot.querySelector('wt-input[name="search"]')!.getBoundingClientRect();
       expect(search.top).toBeLessThan(filter.bottom);
-      expect(prints.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-        menu.getBoundingClientRect().left - 1,
-      );
       expect(status.textContent).toBe(t("printers.list_failed"));
       expect(detail.textContent).toContain("12");
       expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
@@ -14998,13 +15069,38 @@ describe("one table for every printer", () => {
     }
   });
 
+  it("wraps the Spanish printer name before the status on a 390 px phone", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    const locale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(locale);
+      await page.viewport(...viewport);
+    });
+    setLocale("es-ES");
+    await page.viewport(390, 844);
+    const { el } = await mountTable({
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([{ ...printers[0], name: "Impresora de charcutería de la terraza" }]),
+    });
+    el.style.marginInline = "var(--wt-space-4)";
+    const row = rowOf(el, "p1");
+    const title = row.querySelector('[part="printer-name"]')!;
+    const status = row.querySelector('[part~="printer-list-status"]')!;
+    await document.fonts.ready;
+    expect(textLines(title).length).toBeGreaterThan(1);
+    const label = document.createRange();
+    label.selectNode(status.lastChild!);
+    expect(label.getClientRects()).toHaveLength(1);
+  });
+
   function textLines(element: Element): DOMRect[] {
     const range = document.createRange();
     range.selectNodeContents(element);
     return [...range.getClientRects()];
   }
 
-  it("keeps a phone row compact when only its off-screen assignment is long", async () => {
+  it("keeps long assignment names out of the phone row while showing pending jobs", async () => {
     const before = [innerWidth, innerHeight] as const;
     const locale = currentLocale();
     setLocale("en");
@@ -15023,9 +15119,10 @@ describe("one table for every printer", () => {
           ]),
       });
       el.style.marginInline = "var(--wt-space-4)";
-      const assignment = cellOf(el, "p1", "prints")!.firstElementChild!;
-      expect.soft(textLines(assignment)).toHaveLength(1);
-      expect.soft(cellOf(el, "p1", "printerStatus")!.textContent).toContain("3\u00a0waiting");
+      const detail = rowOf(el, "p1").querySelector('[part="phone-row-detail"]')!;
+      expect(detail.textContent).not.toContain("Delicatessen counter and takeaway terrace");
+      expect(detail.textContent).toContain("3\u00a0waiting");
+      expect(rowOf(el, "bar").textContent).toContain("Prints nothing yet");
       expect(rowOf(el, "p1").getBoundingClientRect().height).toBeCloseTo(
         rowOf(el, "bar").getBoundingClientRect().height,
         0,
@@ -15519,18 +15616,27 @@ describe("one table for every printer", () => {
     expect(api.printPagePrinterTestPage).toHaveBeenCalledWith("pp2");
   });
 
-  it("prints an A4 test page from the row menu and shows its note under the name", async () => {
-    const { el, api } = await mountTable();
-    q(el, "[data-test=print-test-page-pp2]")!.click();
-    await flush(el);
-    expect(api.printPagePrinterTestPage).toHaveBeenCalledWith("pp2");
-    await vi.waitFor(() =>
-      expect(textOf(el, "[data-test=page-printer-test-page-pp2]")).toBe(
-        t("printers.test_page_printed"),
-      ),
-    );
-    expect(rowOf(el, "pp2").contains(q(el, "[data-test=page-printer-test-page-pp2]"))).toBe(true);
-  });
+  it.each([390, 1280])(
+    "shows a test page printed from an A4 printer's menu at %i px",
+    async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      onTestFinished(() => page.viewport(...viewport));
+      await page.viewport(width, 844);
+      const { el, api } = await mountTable();
+      q(el, "[data-test=print-test-page-pp2]")!.click();
+      await flush(el);
+      expect(api.printPagePrinterTestPage).toHaveBeenCalledWith("pp2");
+      await vi.waitFor(() =>
+        expect(textOf(el, "[data-test=page-printer-test-page-pp2]")).toBe(
+          t("printers.test_page_printed"),
+        ),
+      );
+      const row = rowOf(el, "pp2");
+      const note = q(el, "[data-test=page-printer-test-page-pp2]")!;
+      expect(row.contains(note)).toBe(true);
+      if (width === 390) expect(note.closest('[part="phone-row-detail"]')).not.toBeNull();
+    },
+  );
 
   it("shows a refused A4 test page in the list panel when sent from its row", async () => {
     const { el } = await mountTable({

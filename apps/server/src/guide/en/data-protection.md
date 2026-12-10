@@ -492,10 +492,9 @@ your decision, made with your adviser. This page gives you the questions, not th
 To answer those questions you need facts: what was exposed, whose it was, and since when. This is
 what the dashboard can show you.
 
-- In **Devices**, copy the date and time in **Last seen** when you need to record the last time
-  the box heard from a device. Write out the date if the screen says **Today** or **Yesterday**. A deleted
-  device leaves that list, which takes its **Last seen** off the screen, so note it before you
-  delete the device.
+- In **Devices**, point to or tap the **Last seen** time to see the exact date and time the box last
+  heard from the device. On a phone, this time is at the right of the row. Record the date and time
+  before you delete the device, as deletion removes the row from the list.
 - No screen lists who signed in on which device. Each person's copy of their data does: an admin
   downloads it from **Users**, with **Download their data** in the person's row menu, and its
   `sign-in.json` file lists the person's sign-ins on each device, from when to when, and their
@@ -530,8 +529,8 @@ notes typed on them, and unfinished refunds with the reason typed for each. Dele
 clears nothing on it. The till app deletes a person's name and unfinished refunds when that person
 signs out or the till locks itself, but keeps the last person's identifier and the list of dishes.
 Refunds left when the till was closed, reloaded or refused by the box, as it is once deleted, stay
-on the device. [Record the date and time in
-**Last seen**](data-protection.md#breach-records) on **Devices**, then choose **Delete** in its row.
+on the device. [Record the exact **Last seen** date and time](data-protection.md#breach-records) in
+**Devices**, then choose **Delete** in its row.
 That ends every staff sign-in on the device and stops it connecting. Waitron refuses Delete while
 a payment is in progress on it. Find who used it from
 the copies of each person's data. A deleted device can still ask to come back and appear under

@@ -1,8 +1,9 @@
 # Printers
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
-need attention. Check **Status** for the printer’s condition. **Prints** lists the till profiles and
-prep stations that use the printer. **Reached through** names the print agent when one applies.
+need attention. On a phone, you can read the status and the kinds of printing each printer does in
+its row. In the wide table, **Prints** lists the till profiles and prep stations that use the printer.
+**Reached through** names the print agent when one applies.
 
 ## Add a printer {#add-printer}
 
@@ -84,11 +85,13 @@ After importing a configuration, find its A4 printers with **Add a printer** and
 
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this
-device. Where a device uses that kind of equipment, a blank cell in **Devices** follows the profile.
+device. On a phone, the device row lists the printers it uses. In the wide table, a blank equipment
+cell for a supported role means the device follows the profile.
 
-Waitron alerts you when a device's battery is low; if its battery reading in **Devices** is grey or says **Not reported**, check its charge on the device itself.
+Waitron alerts you when a device's battery is low. If the battery percentage in **Devices** is
+grey or missing, check its charge on the device itself.
 
-In **Devices**, check **Invoice printer** to see the choice set on a device. **· A4** or
+In the wide **Devices** table, check **Invoice printer** to see the choice set on a device. **· A4** or
 **· Letter** after the printer's name gives an office printer's page size.
 
 If a Bluetooth printer still appears in Waitron but lost its pairing, put it in pairing mode.
@@ -132,8 +135,9 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 **Orders** to send the invoice again.
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
-Check **Last printed** in the **Printers** tab to see when a printer last finished a job. Open
-**Customise columns** to add **Pending jobs** and see how many jobs are waiting.
+In the wide table on the **Printers** tab, check **Last printed** to see when a printer last
+finished a job. Open **Customise columns** to add **Pending jobs**. On a phone, open the printer's
+details to see how many jobs are waiting.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
 power and connection, then use **Open drawer** if you still need it open. If no result was

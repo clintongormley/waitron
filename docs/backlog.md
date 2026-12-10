@@ -507,12 +507,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   retire the unused `act-as-kds` profile flag. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
 - **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups).
-  Show inherited printers in the device list and one row per device on a phone. Show edit fields
+  Show inherited printers in the wide device table. Show edit fields
   according to what the profile supports. Update the Devices guide and print-agent wording. The
   Devices and Card readers use the shared table toolbar. The other pieces to bring over from
-  Card readers are `inherited-mark.ts`
-  (the inherit mark and note), `wt-relative-time`'s `day-only` Last seen and `wt-data-table`'s `phoneRow` (rows
-  on a phone; a phone row keeps its ⋮ menu, owner, 2026-12-06). Lane D;
+  Card readers are the inherit mark and note in `inherited-mark.ts`. Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
