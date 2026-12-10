@@ -2471,7 +2471,7 @@ Before moving another suite to the hosted job, run unfiltered root coverage and 
 per-file covered and total counts with that suite excluded. The initial split matched all 457
 coverage metrics from two unfiltered controls on the source at `e8df6f7699`.
 
-On a pull request or ordinary `main` push, `lint` restores results an earlier `main` run kept for the same inputs, if there are any
+On a pull request or ordinary `main` push, `lint` restores results an earlier `main` run kept for the same Node version and inputs, if there are any
 (see "The lint job reuses earlier results except on a full run").
 
 Main uses the newest completed successful main ancestor to scope quick checks. A later docs
@@ -3687,7 +3687,7 @@ names in this table remain historical. The `mutation-shared` row records the ear
 | file               | job                               | longest completed cited (min) | limit |
 | ------------------ | --------------------------------- | ------------------------------ | ----- |
 | ci.yml             | changes                           | 0.9                            | 5     |
-| ci.yml             | lint                              | 5.1 (root guards then included) | 8     |
+| ci.yml             | lint                              | 8.0 (run 48442583963)          | 12    |
 | ci.yml             | root-guards, root-process-guards  | 4.23 and 1.97 (24 November split) | 8     |
 | ci.yml             | typecheck                         | 2.1                            | 5     |
 | ci.yml             | mutation-shared                   | 3.1                            | 10    |
@@ -3706,8 +3706,9 @@ names in this table remain historical. The `mutation-shared` row records the ear
 | stripe-sandbox.yml | stripe-sandbox                    | 0.7                            | 5     |
 | codeql.yml         | analyze (matrix of four languages) | 24.0 (javascript-typescript)  | 50    |
 
-Test jobs and shard legs (10 minutes), `-merge` jobs (5), and `lint` and both root guard jobs (8) are set
-from the owner's four-minute bound (2026-10-09), not the doubling rule; the
+Test jobs and shard legs (10 minutes), `-merge` jobs (5), and both root guard jobs (8) are set
+from the owner's four-minute bound (2026-10-09), not the doubling rule; `lint` (12) is set from
+[its runs that checked every file](#the-lint-job-reuses-earlier-results-except-on-a-full-run). The
 workflow timeout cases in `scripts/ci-workflow.test.mjs` check for limits and pin the named job limits.
 
 On 4 December, with 16 db, 4 ui-core and 41 ui shards, run `47271291162` lost one job in each
@@ -4745,13 +4746,14 @@ them before adding the export.
 ### The lint job reuses earlier results except on a full run
 
 On a pull request or an ordinary push to `main`, the `lint` job restores the results an earlier
-`main` run kept, if there are any for the same inputs, and ESLint and Prettier then re-check only
-files whose content changed. A nightly, release or manual run (`full` is `true`), other than a `server_probe` dispatch, which skips `lint`, restores nothing and checks every file.
+`main` run kept, if there are any for the same Node version and inputs, and ESLint and Prettier
+then re-check only files whose content changed. A nightly, release or manual run (`full` is `true`), other than a `server_probe` dispatch, which skips `lint`, restores nothing and checks every file.
 
-The results are kept once a day for each combination of `eslint.config.js`, `pnpm-lock.yaml` and
-every `package.json`, and only by a push to `main`; a pull request reads them and saves nothing. A
-run restores before `pnpm install`, because afterwards `**/package.json` would also match the files
-under `node_modules`. A failed restore or save does not fail the job. Both tools' result files hold
+The results are kept once a day for each Node version and combination of `eslint.config.js`,
+`pnpm-lock.yaml` and every `package.json`, and only by a push to `main`; a pull request reads them
+and saves nothing. The Node version is there because both tools ignore results saved under another
+one, and `.nvmrc` names only the major version, so two runners can differ. A run restores
+before `pnpm install`, because afterwards `**/package.json` would also match the files under `node_modules`. A failed restore or save does not fail the job. Both tools' result files hold
 absolute paths, so a run whose checkout folder differs from the saving run's re-checks every file
 (measured 2026-11-08 by running a warmed cache over a small fixture from a second folder, not on a
 hosted runner).
@@ -4759,14 +4761,23 @@ hosted runner).
 **What this can miss.** `import-x/no-restricted-paths` reads files other than the one it is
 checking, and neither tool's cache watches those. A cached "passed" for an unchanged file can
 therefore hide a restricted import that a change to another file caused. The next full run checks
-everything; one is scheduled nightly at 02:00 UTC. A change to the three inputs above starts
-a new set of results.
+everything; one is scheduled nightly at 02:00 UTC. A change to the Node version or to any of the
+files named above starts a new set of results.
+
+**The job's limit is 12 minutes**, one and a half times the longest completed run that checked every
+file, not the doubling rule. On 10 December 2026 that run took
+[480 s](https://github.com/clintongormley/waitron/actions/runs/48442583963/job/148798740171), and
+[another](https://github.com/clintongormley/waitron/actions/runs/48473983639/job/148905280313) was
+cancelled at 496 s under the earlier 8-minute limit; both had restored results saved under another
+Node version. That day's
+[nightly run](https://github.com/clintongormley/waitron/actions/runs/48456007747/job/148849255345),
+which restores nothing, took 442 s.
 
 **What it costs the shared cache.** On 2026-11-08 its entries competed with the `node-cache-*`
 entries (about 167 MB each) and `playwright-*` (about 279 MB). A whole-repository run on one Mac that
-day left 5.7 MB of result files, 0.74 MB after `zstd -3`, so a day adds a few MB at most for each set
-of inputs. That run and a second with nothing changed measured the benefit on the same Mac: ESLint
-2 s against 60 s and Prettier 4 s against 85 s.
+day left 5.7 MB of result files, 0.74 MB after `zstd -3`. At most one set is
+kept a day for each Node version and combination of inputs. That run and a second with nothing
+changed measured the benefit on the same Mac: ESLint 2 s against 60 s and Prettier 4 s against 85 s.
 
 Guard: the "reuse lint results only on runs that are not full" case in
 `scripts/ci-workflow.test.mjs`, weaker than its name: it reads the workflow as text.
