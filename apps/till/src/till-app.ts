@@ -274,7 +274,8 @@ import "./screens/till-floor-screen.js";
 import type { FloorJoinRefusal, FloorRefreshDetail } from "./screens/till-floor-screen.js";
 import "./screens/till-table-order-screen.js";
 import { TillAdjustments } from "./screens/till-adjustments.js";
-import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-language.js";
+import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
+import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import {
@@ -307,24 +308,15 @@ import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
 import { PresentedTender } from "./state/presented-tender.js";
-import type {
-  InvoiceRecipientDetail,
-  TillInvoiceDetailsScreen,
-} from "./widgets/invoice-details-screen.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import * as tillStorage from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import * as parkInvoice from "./state/park-invoice-choice.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
-import { definitelyRefused, withinLimit } from "./state/write-answer.js";
-import type { RememberedAddress } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
+import { withinLimit } from "./state/write-answer.js";
 import { payOrderPanePlacement } from "./screens/table-action-panel-placement.js";
-import {
-  invoiceRefusalOf,
-  readInvoiceDeliveryOptions,
-  renderInvoiceDetails,
-} from "./screens/invoice-details-view.js";
+import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
 import { CustomerChangeFlow } from "./customer-change-flow.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
@@ -529,7 +521,6 @@ import type {
   PartyBill,
   BillRevisions,
 } from "./api/floor-api.js";
-import type { InvoiceDeliveryOptions, InvoiceDeliveryChoice } from "./api/invoice-delivery-api.js";
 import type {
   Draft as PartyDraft,
   LateSend,
@@ -632,7 +623,6 @@ import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
   EditDeadEnds,
   ActiveBillEditConflict,
-  AskedBill,
   BillRefunding,
   CancelCrediting,
   ReopenedPaymentWay,
@@ -1304,10 +1294,7 @@ export class TillApp extends LitElement {
     this.#basketScope?.dispose();
     this.#basketScope = undefined;
     this.#releaseEditDeadEnds();
-    this.#invoiceRecipientLifetime = {};
-    this.#invoiceRecipientAsk = {};
-    this.invoiceRecipientReading = false;
-    this.invoiceRecipientSaving = false;
+    this.#invoiceRecipient.disconnect();
     this.#battery?.stop();
     this.#menuPoll.stop();
     this.#equipmentFlow.stopPoll();
@@ -2494,13 +2481,37 @@ export class TillApp extends LitElement {
     limit: this.#simplifiedInvoiceLimit,
     stored: this.#counterStoredInvoice,
   }));
-  /** The counter basket's receipt language: the one staff chose, or the one stored with a retrieved
-   * order. `saved` is false while the server does not hold it yet. With none, or one naming another
-   * order, the basket prints in the venue's. */
-  @state() private receiptLanguageChoice?: { orderId: string; language: string; saved: boolean };
-  /** The order whose receipt language is being asked: the counter's, or a party bill as it was read
-   * when asked. */
-  @state() private receiptLanguageAsking: { orderId: string; bill?: AskedBill } | null = null;
+  readonly #receiptLanguage = new TillReceiptLanguage(this, {
+    api: () => this.api,
+    store: this.#store,
+    languages: () => this.receiptLanguages,
+    operatorSession: () => this.#operatorSession,
+    submitting: () => this.submitting,
+    setSubmitting: (value) => (this.submitting = value),
+    placing: () => this.placing,
+    parking: () => this.parking,
+    setErrorKey: (error) => (this.errorKey = error),
+    counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
+    hasLeftCounterOrder: (id, session) => this.#hasLeftCounterOrder(id, session),
+    reloadChangedOrder: (id) => this.#reloadChangedOrder(id),
+    partyBills: () => this.partyBills,
+    setPartyBills: (bills) => (this.partyBills = bills),
+    orderParty: () => this.orderParty,
+    billChoiceEdit: (id) => this.#billChoiceEdit(id),
+    billChoiceCurrent: (expected) => this.#billChoiceCurrent(expected),
+    billChoiceMatches: (expected) => this.#billChoiceMatches(expected),
+    sentNow: () => this.#sentNow(),
+    hasLeftParty: (partyId, sent) => this.#hasLeftParty(partyId, sent),
+    activeTabId: () => this.activeTabId,
+    tabRevision: () => this.tabRevision,
+    setTabRevision: (revision) => (this.tabRevision = revision),
+    loadPartyBills: () => this.#loadPartyBills(),
+    billPaying: () => this.billPaying,
+    setBillPaying: (open) => (this.billPaying = open),
+    billPayingNow: (id) => this.#billPayingNow(id),
+    focusPay: (target) => this.#focusPay(target),
+  });
+
   @state() private formFactor?: FormFactor;
   @state() private capabilities: CapabilityFlag[] = [];
   /** The non-fatal error to show over the counter, or `undefined` for none. While the till is locked
@@ -2627,7 +2638,7 @@ export class TillApp extends LitElement {
     receiptLanguages: () => this.receiptLanguages,
     counterInvoice: (billId) => payInvoice.counterHeldInvoice(billId, this.#payInvoiceFacts()),
     counterBillName: () => this.#counterBillName(),
-    chosenReceiptLanguage: (...args) => this.#chosenReceiptLanguage(...args),
+    chosenReceiptLanguage: (...args) => this.#receiptLanguage.chosen(...args),
     paymentBillLabel: (...args) => this.#paymentBillLabel(...args),
     presentedNow: () => this.#presentedNow(),
     presentedHeld: (...args) => this.#presentedHeld(...args),
@@ -2894,42 +2905,46 @@ export class TillApp extends LitElement {
    */
   @state() private submitting = false;
   @state() private sendingTender: "cash" | "card" | "pay" | null = null;
-  @state() private invoiceRecipientOpen = false;
-  @state() private invoiceRecipientRefusal = "";
-  @state() private invoiceRecipientRefusalField = "";
-  private invoiceRecipientOrderId?: string;
-  private invoiceRecipientBill?: {
-    api: TillApi;
-    expectedEdit: BillEditExpected;
-    orderId: string;
-    revision: number;
-    partyId: string;
-    session: number;
-    /** The bill's choice, as this screen read it on opening or last saved it, is a full invoice. */
-    full: boolean;
-    name: string;
-    /** What opened the screen. */
-    opener?: HTMLElement;
-    screen?: HTMLElement;
-  };
-  private invoiceRecipientSaving = false;
-  #invoiceRecipientLifetime = {};
-  #invoiceRecipientAsk = {};
-  /** The Counter ticket menu that opened Full invoice. */
-  #counterInvoiceOpener?: { menu: HTMLElement; session: number };
-  /** The Pay window whose invoice choice opened the screen. */
-  #payInvoiceFrom?: number;
-  /** Null after a failed or timed-out read. */
-  @state() private invoiceRecipientOptions: InvoiceDeliveryOptions | null = null;
-  @state() private invoiceRecipientSaved?: InvoiceDeliveryChoice;
-  @state() private invoiceRecipientSavedRecipient?: InvoiceRecipientDetail["recipient"];
-  @state() private invoiceRecipientRememberedAddress?: RememberedAddress;
-  #rememberedAddress?: { orderId: string; address: RememberedAddress };
-  @state() private invoiceRecipientReading = false;
   private invoiceChoice?: parkInvoice.HeldInvoiceChoice;
   /** The invoice type, customer and delivery stored on the Counter order last read into the basket,
    * which {@link invoiceChoice} does not hold for an order this till did not set it on. */
   #counterStoredInvoice?: ReturnType<typeof storedInvoiceOf>;
+  readonly #invoiceRecipient = new TillInvoiceRecipient(this, {
+    api: () => this.api,
+    store: this.#store,
+    operatorSession: () => this.#operatorSession,
+    orderVisit: () => this.#orderVisit,
+    fullInvoices: () => this.fullInvoices,
+    deviceId: () => this.deviceId,
+    counterBillName: () => this.#counterBillName(),
+    lookupAddress: this.#lookupInvoiceAddress,
+    invoiceChoice: () => this.invoiceChoice,
+    setInvoiceChoice: (choice) => (this.invoiceChoice = choice),
+    counterStoredInvoice: () => this.#counterStoredInvoice,
+    setCounterStoredInvoice: (invoice) => (this.#counterStoredInvoice = invoice),
+    storedFullInvoice: (id) => this.#storedFullInvoice(id),
+    choiceCarried: (choice) => this.#overLimit.carried(choice),
+    dropCounterChoice: (id) => this.#dropCounterChoice(id),
+    hasLeftCounterOrder: (id, session) => this.#hasLeftCounterOrder(id, session),
+    counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
+    partyBills: () => this.partyBills,
+    orderParty: () => this.orderParty,
+    partyBillsRead: () => this.#partyBillsRead,
+    loadPartyBills: () => this.#loadPartyBills(),
+    billChoiceEdit: (id) => this.#billChoiceEdit(id),
+    billChoiceCurrent: (expected) => this.#billChoiceCurrent(expected),
+    billChoiceMatches: (expected) => this.#billChoiceMatches(expected),
+    billPaying: () => this.billPaying,
+    setBillPaying: (open) => (this.billPaying = open),
+    billPayingNow: (id) => this.#billPayingNow(id),
+    readPayInvoiceOrder: (open) => this.#readPayInvoiceOrder(open),
+    receiptAllowed: (open) => this.#payInvoiceChoice(open).invoice?.receiptAllowed,
+    payPanelInset: (open) => this.#payOrderPanePlacement(open).start,
+    focusPay: () => this.#focusPay(),
+    errorKey: () => this.errorKey,
+    setErrorKey: (error) => (this.errorKey = error),
+  });
+
   /** The service mode stored on the Counter order last saved or read: Pay for items takes a sent
    * one only in a mode that takes payment after sending. */
   #counterOrderMode?: { orderId: string; mode: HeldOrder["serviceMode"] };
@@ -4167,60 +4182,10 @@ export class TillApp extends LitElement {
     return refusal !== undefined;
   }
 
-  #askInvoiceRecipientForOrder(menu?: HTMLElement): void {
-    if (!this.fullInvoices) return;
-    const orderId = this.#store.id;
-    const session = this.#operatorSession;
-    this.#counterInvoiceOpener = menu === undefined ? undefined : { menu, session };
-    this.invoiceRecipientOrderId = orderId;
-    this.invoiceRecipientBill = undefined;
-    void this.#openInvoiceRecipient(
-      orderId,
-      () =>
-        this.invoiceRecipientOrderId === orderId &&
-        this.#store.id === orderId &&
-        this.#operatorSession === session,
-      this.invoiceChoice?.orderId === orderId
-        ? this.invoiceChoice.invoice
-        : this.#storedFullInvoice(orderId),
-    );
-  }
-
   #storedFullInvoice(orderId: string) {
     const stored = this.#counterStoredInvoice;
     if (stored?.orderId !== orderId || stored.invoiceType !== "F1") return undefined;
     return { delivery: stored.invoiceDelivery, recipient: stored.recipient ?? null };
-  }
-
-  /** A failed or timed-out read reaches the screen as null options, and the screen then keeps
-   * `saved.delivery` unless the person changes how the invoice is sent. */
-  async #openInvoiceRecipient(
-    orderId: string,
-    stillAsked: () => boolean,
-    saved?: {
-      delivery?: InvoiceDeliveryChoice;
-      recipient: InvoiceRecipientDetail["recipient"] | null;
-    },
-  ): Promise<void> {
-    const ask = {};
-    const pay = this.#fromPay() ? this.#payInvoiceFrom : undefined;
-    this.#invoiceRecipientAsk = ask;
-    this.invoiceRecipientReading = true;
-    const options = await readInvoiceDeliveryOptions(this.api, orderId);
-    if (this.#invoiceRecipientAsk !== ask) return;
-    this.invoiceRecipientReading = false;
-    if (!this.isConnected || !stillAsked()) return;
-    if (pay !== undefined && this.billPaying?.id !== pay) return;
-    this.invoiceRecipientOptions = options;
-    this.invoiceRecipientSaved = saved?.delivery;
-    this.invoiceRecipientSavedRecipient = saved?.recipient ?? undefined;
-    this.invoiceRecipientRememberedAddress =
-      this.#rememberedAddress?.orderId === orderId ? this.#rememberedAddress.address : undefined;
-    this.invoiceRecipientOpen = true;
-  }
-
-  #rememberAddress(orderId: string, address: RememberedAddress | undefined): void {
-    this.#rememberedAddress = address === undefined ? undefined : { orderId, address };
   }
 
   /**
@@ -4286,7 +4251,7 @@ export class TillApp extends LitElement {
       if (edit !== undefined) edit.revision = this.#store.revision;
       reachedFiscal = true;
       const invoice = this.invoiceChoice?.orderId === id ? this.invoiceChoice.invoice : undefined;
-      const language = this.#chosenReceiptLanguage(id);
+      const language = this.#receiptLanguage.chosen(id);
       const { customItemApproval } = this.#customItemApproval();
       const trailing: [closedZoneId?: string, approval?: CustomItemApproval] =
         customItemApproval !== undefined
@@ -4494,7 +4459,7 @@ export class TillApp extends LitElement {
       if (session !== this.#operatorSession) return;
       if (edit !== undefined) edit.revision = this.#store.revision;
       reachedFiscal = true;
-      const language = this.#chosenReceiptLanguage(id);
+      const language = this.#receiptLanguage.chosen(id);
       const out = await this.#withReaderPayment(
         true,
         () =>
@@ -4936,7 +4901,7 @@ export class TillApp extends LitElement {
     reloadChangedOrder: (...args) => this.#reloadChangedOrder(...args),
     refuseUnreadBasket: (collecting) => this.#refuseUnreadBasket(collecting),
     basketPayload: () => this.#basketPayload(),
-    saveInvoiceChoice: (...args) => this.#saveInvoiceChoice(...args),
+    saveInvoiceChoice: (...args) => this.#invoiceRecipient.saveChoice(...args),
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
     customItemApproval: () => this.#customItemApproval(),
     commitBasket: (payload) => this.#commitBasket(payload),
@@ -4951,7 +4916,7 @@ export class TillApp extends LitElement {
     askCounterDeadEnds: (...args) => this.#askCounterDeadEnds(...args),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
-    saveUnsavedReceiptLanguage: (id) => this.#saveUnsavedReceiptLanguage(id),
+    saveUnsavedReceiptLanguage: (id) => this.#receiptLanguage.saveUnsavedChoice(id),
     loadPlacedCounterOrder: (...args) => this.#loadPlacedCounterOrder(...args),
     hasLeftCounterOrder: (...args) => this.#hasLeftCounterOrder(...args),
     askChangedDish: (...args) => this.#askChangedDish(...args),
@@ -5032,7 +4997,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     let collected = false;
     try {
-      const language = this.#chosenReceiptLanguage(id);
+      const language = this.#receiptLanguage.chosen(id);
       const shown = payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id);
       const result = await this.api.collectOrder(id, tender, language, null, shown);
       this.#saleSendEnded(id);
@@ -5973,11 +5938,7 @@ export class TillApp extends LitElement {
     };
     this.#counterStoredInvoice = storedInvoiceOf(order.id, order);
     this.counterDiningChoice = { orderId: order.id, choice: order.diningChoice };
-    this.#rememberReceiptLanguage(
-      order.id,
-      offeredReceiptLanguage(order.receiptLanguage, this.receiptLanguages),
-      true,
-    );
+    this.#receiptLanguage.restore(order.id, order.receiptLanguage);
     this.#clearUnlistedCounterStations();
     this.counterLines = listed;
     this.#setSavedCounterFlow(order.serviceMode);
@@ -6099,215 +6060,6 @@ export class TillApp extends LitElement {
     }
     if (!current()) return;
     if (refused && !this.heldOrders.some((order) => order.id === id)) this.errorKey = "held.stale";
-  }
-
-  /**
-   * `ticketWorkingOrderId` is captured by every terminal sale path, including a bill split off
-   * another, which the counter store cannot identify.
-   */
-  #chosenReceiptLanguage(orderId: string): string | undefined {
-    const choice = this.receiptLanguageChoice;
-    return choice?.orderId === orderId ? choice.language : undefined;
-  }
-
-  #receiptLanguageShown(orderId: string): string {
-    return shownReceiptLanguage(this.#chosenReceiptLanguage(orderId), this.receiptLanguages);
-  }
-
-  #rememberReceiptLanguage(orderId: string, language: string | undefined, saved: boolean): void {
-    this.receiptLanguageChoice = language === undefined ? undefined : { orderId, language, saved };
-  }
-
-  async #onReceiptLanguageChosen(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
-    const asking = this.receiptLanguageAsking;
-    this.receiptLanguageAsking = null;
-    const pay = this.billPaying;
-    const holdsPay = pay !== null && !pay.busy && pay.billId === asking?.orderId;
-    if (holdsPay) this.billPaying = { ...pay, busy: true };
-    try {
-      await this.#saveReceiptLanguage(asking, event.detail.language);
-    } finally {
-      const now = holdsPay ? this.#billPayingNow(pay.id) : null;
-      if (now !== null) {
-        this.billPaying = { ...now, busy: false };
-        this.#focusPay("language");
-      }
-    }
-  }
-
-  /**
-   * A basket not yet saved keeps the choice until it is sent: inline with a pay, or saved when the
-   * order is held or placed. A saved order's choice is saved at once, so a later inline copy of it
-   * matches what the server holds and changes nothing there, leaving the basket's revision right.
-   */
-  async #saveReceiptLanguage(
-    asking: { orderId: string; bill?: AskedBill } | null,
-    language: string,
-  ): Promise<void> {
-    if (asking?.bill !== undefined) {
-      await this.#saveBillReceiptLanguage(asking.orderId, asking.bill, language);
-      return;
-    }
-    const id = this.#store.id;
-    if (asking === null || asking.orderId !== id) return;
-    if (language === this.#receiptLanguageShown(id)) return;
-    if (!this.#store.persisted) {
-      this.#rememberReceiptLanguage(id, language, false);
-      return;
-    }
-    if (this.submitting || this.placing || this.parking) return;
-    // Holds the pay controls while it is saved, so no pay starts from the revision being replaced.
-    this.submitting = true;
-    const session = this.#operatorSession;
-    this.errorKey = undefined;
-    let outOfDate = false;
-    try {
-      const saved = await this.api.setOrderReceiptLanguage(id, {
-        revision: this.#store.revision,
-        language,
-        expectedEdit: this.#counterExpectedEdit(id),
-      });
-      if (this.#hasLeftCounterOrder(id, session)) return;
-      this.#store.markChoiceSaved(saved.revision);
-      this.#rememberReceiptLanguage(id, language, true);
-    } catch (error) {
-      if (this.#hasLeftCounterOrder(id, session)) return;
-      if ((error as { code?: string }).code === "working_order.out_of_date") outOfDate = true;
-      else {
-        const code = (error as { code?: string } | undefined)?.code;
-        this.errorKey =
-          code !== undefined && DRAFT_REFUSALS.has(code)
-            ? { code }
-            : counterError(error, "receipt_language.save_error");
-      }
-    } finally {
-      this.submitting = false;
-    }
-    if (outOfDate) await this.#reloadChangedOrder(id);
-  }
-
-  #billReceiptLanguageShown(orderId: string): string {
-    const bill = this.partyBills.find((row) => row.workingOrderId === orderId);
-    return shownReceiptLanguage(bill?.receiptLanguage, this.receiptLanguages);
-  }
-
-  /** The language Pay's bill prints in, while more than one is offered and its receipt is not
-   * printed, after which the box refuses a change; a found Counter bill is not the basket, so it
-   * offers none. */
-  #payReceiptLanguage(open: BillPaying): string | null {
-    if (this.receiptLanguages.length < 2 || open.printed === true) return null;
-    if (open.surface === "table") return this.#billReceiptLanguageShown(open.billId);
-    return open.billId === this.#store.id ? this.#receiptLanguageShown(open.billId) : null;
-  }
-
-  #onPayChooseReceiptLanguage(open: BillPaying): void {
-    if (this.#payReceiptLanguage(open) === null || open.busy) return;
-    if (open.surface !== "table") this.receiptLanguageAsking = { orderId: open.billId };
-    else {
-      const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
-      if (bill !== undefined) this.#askBillReceiptLanguage(bill.workingOrderId, bill.revision);
-    }
-  }
-
-  #askBillReceiptLanguage(workingOrderId: string, revision: number): void {
-    const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
-    const partyId = this.orderParty?.id;
-    if (bill?.revision !== revision || partyId === undefined) return;
-    const expectedEdit = this.#billChoiceEdit(workingOrderId);
-    if (expectedEdit === null) return;
-    this.receiptLanguageAsking = {
-      orderId: workingOrderId,
-      bill: { revision, partyId, session: this.#operatorSession, expectedEdit, api: this.api },
-    };
-  }
-
-  /** A party bill's choice is saved at once, as its invoice choice is, from the revision it was read
-   * at when asked. */
-  async #saveBillReceiptLanguage(orderId: string, asked: AskedBill, language: string) {
-    if (language === this.#billReceiptLanguageShown(orderId) || this.submitting) return;
-    const sent = this.#sentNow();
-    if (
-      sent.session !== asked.session ||
-      asked.api !== this.api ||
-      this.#hasLeftParty(asked.partyId, sent)
-    )
-      return;
-    // Holds the bill's other actions while it is saved, so none starts from the revision replaced.
-    this.submitting = true;
-    this.errorKey = undefined;
-    let outOfDate = false;
-    let writeStarted = false;
-    try {
-      if (!this.#billChoiceCurrent(asked.expectedEdit)) throw { code: "draft.out_of_date" };
-      writeStarted = true;
-      const saved = await this.api.setOrderReceiptLanguage(orderId, {
-        revision: asked.revision,
-        language,
-        expectedEdit: asked.expectedEdit,
-      });
-      if (
-        asked.api !== this.api ||
-        this.#hasLeftParty(asked.partyId, sent) ||
-        !this.#billChoiceMatches(asked.expectedEdit)
-      )
-        return;
-      this.partyBills = this.partyBills.map((bill) =>
-        bill.workingOrderId === orderId && bill.revision === asked.revision
-          ? { ...bill, revision: saved.revision, receiptLanguage: language }
-          : bill,
-      );
-      if (this.activeTabId === orderId && this.tabRevision === asked.revision)
-        this.tabRevision = saved.revision;
-    } catch (error) {
-      if (
-        asked.api !== this.api ||
-        this.#hasLeftParty(asked.partyId, sent) ||
-        (writeStarted && !this.#billChoiceMatches(asked.expectedEdit))
-      )
-        return;
-      const code = (error as { code?: string } | undefined)?.code;
-      outOfDate = code === "working_order.out_of_date";
-      this.errorKey = outOfDate
-        ? "held.changed_elsewhere"
-        : code === "draft.out_of_date" || code === "draft.taken_over"
-          ? { code }
-          : counterError(error, "receipt_language.save_error");
-    } finally {
-      this.submitting = false;
-    }
-    if (outOfDate) await this.#loadPartyBills();
-  }
-
-  /** Saves this till's invoice choice for the order once the basket is saved; answers the revision
-   * reached, or undefined when it holds none for the order or the park or early save sent it. */
-  async #saveInvoiceChoice(
-    id: string,
-    expectedEdit: BillEditExpected | null,
-    api = this.api,
-  ): Promise<number | undefined> {
-    const choice = this.invoiceChoice;
-    if (choice?.orderId !== id || this.#overLimit.carried(choice)) return undefined;
-    const saved = await api.setOrderInvoiceChoice(id, {
-      revision: this.#store.revision,
-      ...choice.invoice,
-      expectedEdit,
-    });
-    choice.saved = true;
-    return saved.revision;
-  }
-
-  /** Saves a chosen language the server does not hold yet, once the basket has been saved. */
-  async #saveUnsavedReceiptLanguage(id: string): Promise<void> {
-    const choice = this.receiptLanguageChoice;
-    if (choice?.orderId !== id || choice.saved) return;
-    const saved = await this.api.setOrderReceiptLanguage(id, {
-      revision: this.#store.revision,
-      language: choice.language,
-      expectedEdit: this.#counterExpectedEdit(id),
-    });
-    if (this.receiptLanguageChoice === choice)
-      this.receiptLanguageChoice = { ...choice, saved: true };
-    if (this.#store.id === id) this.#store.markChoiceSaved(saved.revision);
   }
 
   #hidesOrderZone(
@@ -6829,7 +6581,7 @@ export class TillApp extends LitElement {
           legalName: this.issuer?.venueName ?? "",
           table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
           languages: this.receiptLanguages,
-          language: this.#billReceiptLanguageShown(open.billId) || this.invoiceLocale,
+          language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
         })}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
@@ -6852,7 +6604,7 @@ export class TillApp extends LitElement {
               expectedEdit: this.#counterExpectedEdit(open.billId) ?? null,
               dining: this.#store.dining,
               shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.billId),
-              receiptLanguage: this.#chosenReceiptLanguage(open.billId),
+              receiptLanguage: this.#receiptLanguage.chosen(open.billId),
             }),
           (receipt) => this.#showPaidTicket(open, receipt, null, {}),
           () => this.#rereadBillPaying(open.id, open.billId),
@@ -6871,9 +6623,9 @@ export class TillApp extends LitElement {
         .invoice=${choice.invoice}
         .savedInvoice=${choice.saved}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
-        .receiptLanguage=${this.#payReceiptLanguage(open)}
-        @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
-        @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
+        .receiptLanguage=${this.#receiptLanguage.payLanguage(open)}
+        @pay-choose-receipt-language=${() => this.#receiptLanguage.chooseFromPay(open)}
+        @pay-receipt-instead=${() => void this.#invoiceRecipient.receiptInstead(open)}
         .itemsInvoice=${this.#payItems.lineFor(open)}
         .printedCustomer=${this.#payItems.printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
@@ -7073,24 +6825,7 @@ export class TillApp extends LitElement {
     if (receipt !== undefined)
       return this.#requestLeave(() => this.#openReceiptFromPay(open, receipt, false));
     if (!offered) return;
-    const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
-    this.#payInvoiceFrom = open.id;
-    if (open.surface === "counter") this.#askInvoiceRecipientForOrder();
-    else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
-  }
-
-  /** After an invoice save that answered or may have reached the box, the bill is read again
-   * through Pay window `pay`, still open on it, busy until the read ends. */
-  async #readPayInvoiceAfterSave(pay: number | undefined, billId: string): Promise<void> {
-    const open = pay === undefined ? null : this.#billPayingNow(pay);
-    if (open?.billId !== billId) return;
-    this.billPaying = { ...open, busy: true };
-    try {
-      await this.#readPayInvoiceOrder(open);
-    } finally {
-      const now = this.#billPayingNow(open.id);
-      if (now !== null) this.billPaying = { ...now, busy: false };
-    }
+    this.#invoiceRecipient.chooseFromPay(open);
   }
 
   async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
@@ -7105,82 +6840,9 @@ export class TillApp extends LitElement {
     }
   }
 
-  #fromPay(): boolean {
-    return this.#payInvoiceFrom !== undefined && this.#payInvoiceFrom === this.billPaying?.id;
-  }
-
   #focusPay(target?: "language"): void {
     const session = this.#operatorSession;
     void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession, target);
-  }
-
-  async #saveCounterPayInvoice(detail: InvoiceRecipientDetail, form: TillInvoiceDetailsScreen) {
-    const id = this.#store.id;
-    const session = this.#operatorSession;
-    if (this.invoiceRecipientOrderId !== id || this.invoiceRecipientSaving) return;
-    const lifetime = this.#invoiceRecipientLifetime;
-    const before = this.invoiceChoice;
-    const complete = form.writeCompletion();
-    this.invoiceChoice = { orderId: id, invoice: detail };
-    this.invoiceRecipientSaving = true;
-    const pay = this.billPaying?.id;
-    let reached = true;
-    try {
-      const revision = await this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
-      if (this.#hasLeftCounterOrder(id, session)) return;
-      this.#store.markChoiceSaved(revision!);
-      reached = false;
-      this.#rememberAddress(id, form.confirmedAddress);
-      this.invoiceRecipientRefusal = this.invoiceRecipientRefusalField = "";
-      if (!complete()) return;
-      this.invoiceRecipientOpen = false;
-      this.invoiceRecipientOrderId = undefined;
-      this.#focusPay();
-    } catch (error) {
-      reached = !definitelyRefused(error);
-      if (this.invoiceChoice?.invoice === detail) this.invoiceChoice = reached ? undefined : before;
-      await this.#showInvoiceRefusal(error, id, () => !this.#hasLeftCounterOrder(id, session));
-    } finally {
-      if (this.#invoiceRecipientLifetime === lifetime) this.invoiceRecipientSaving = false;
-      if (reached) void this.#readPayInvoiceAfterSave(pay, id);
-    }
-  }
-
-  async #onPayReceiptInstead(open: BillPaying): Promise<void> {
-    if (open.busy || this.#payInvoiceChoice(open).invoice?.receiptAllowed !== true) return;
-    const { billId, surface } = open;
-    const bill = this.partyBills.find((row) => row.workingOrderId === billId);
-    const edit =
-      surface === "table" ? this.#billChoiceEdit(billId) : this.#counterExpectedEdit(billId);
-    if (surface === "table" && edit === null) return;
-    const session = this.#operatorSession;
-    this.billPaying = { ...open, refusal: null, busy: true };
-    let refusal: PayRefusal | null = null;
-    let reached = true;
-    try {
-      const revision = surface === "table" ? bill!.revision : this.#store.revision;
-      const saved = await payInvoice.saveReceiptInstead(this.api, billId, revision, edit);
-      if (session !== this.#operatorSession) return;
-      if (surface === "counter" && !this.#hasLeftCounterOrder(billId, open.visit)) {
-        this.#store.markChoiceSaved(saved.revision);
-        this.invoiceChoice = undefined;
-        const stored = this.#counterStoredInvoice;
-        if (stored?.orderId === billId)
-          this.#counterStoredInvoice = { ...stored, invoiceType: "F2" };
-        reached = false;
-      }
-    } catch (error) {
-      reached = !definitelyRefused(error);
-      if (reached && surface === "counter") this.#dropCounterChoice(billId);
-      refusal = reached
-        ? { code: "network", text: t("bill_pay.invoice_unanswered") }
-        : refusalOf(error);
-    }
-    if (reached) await this.#readPayInvoiceAfterSave(open.id, billId);
-    const now = this.#billPayingNow(open.id);
-    if (now !== null)
-      this.billPaying = { ...now, busy: false, ...(refusal === null ? {} : { refusal }) };
-    this.#focusPay();
   }
 
   #paymentUnconfirmed(id: string): boolean {
@@ -7304,9 +6966,8 @@ export class TillApp extends LitElement {
     this.#stationChoices.dismiss();
     this.#clearBasket();
     this.invoiceChoice = undefined;
-    this.receiptLanguageChoice = undefined;
-    this.invoiceRecipientOpen = false;
-    this.invoiceRecipientOrderId = undefined;
+    this.#receiptLanguage.clearChoice();
+    this.#invoiceRecipient.newSale();
     this.ticketWorkingOrderId = undefined;
     this.#documentDelivery.clearOriginalAvailability();
     this.stage = "order";
@@ -10524,241 +10185,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  #onChooseBillInvoice(event: Event): void {
-    const { workingOrderId, revision } = (
-      event as CustomEvent<{
-        workingOrderId: string;
-        revision: number;
-      }>
-    ).detail;
-    const screen = event
-      .composedPath()
-      .find(
-        (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.localName === "till-table-order-screen",
-      );
-    this.#chooseBillInvoice(workingOrderId, revision, screen);
-  }
-
-  #chooseBillInvoice(workingOrderId: string, revision: number, screen?: HTMLElement): void {
-    if (!this.fullInvoices) return;
-    const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
-    const partyId = this.orderParty?.id;
-    if (bill?.revision !== revision || partyId === undefined) return;
-    const expectedEdit = this.#billChoiceEdit(workingOrderId);
-    if (expectedEdit === null) return;
-    // The screen sends the event, not the control, so the control is taken from the screen's focus
-    // where the tap put it there; otherwise focus goes back to the ⋮ (#returnInvoiceFocus).
-    const tapped = screen?.shadowRoot?.activeElement;
-    const target = {
-      orderId: workingOrderId,
-      revision,
-      partyId,
-      session: this.#operatorSession,
-      full: bill.invoiceType === "F1",
-      name: billLabel(bill),
-      expectedEdit,
-      api: this.api,
-      opener: tapped?.closest<HTMLElement>("[data-table-menu]") ?? undefined,
-      screen,
-    };
-    this.invoiceRecipientBill = target;
-    this.invoiceRecipientOrderId = undefined;
-    this.invoiceRecipientRefusal = "";
-    this.invoiceRecipientRefusalField = "";
-    const visit = this.#orderVisit;
-    void this.#openInvoiceRecipient(
-      workingOrderId,
-      () =>
-        this.invoiceRecipientBill === target &&
-        this.#operatorSession === target.session &&
-        this.#orderVisit === visit,
-      { delivery: bill.invoiceDelivery, recipient: bill.recipient },
-    );
-  }
-
-  async #saveBillInvoiceChoice(
-    choice: InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null },
-    complete: () => boolean,
-    address?: RememberedAddress,
-  ): Promise<void> {
-    const bill = this.invoiceRecipientBill;
-    if (bill === undefined || this.invoiceRecipientSaving || bill.api !== this.api) return;
-    const lifetime = this.#invoiceRecipientLifetime;
-    let writeStarted = false;
-    const current = () =>
-      this.isConnected &&
-      this.#invoiceRecipientLifetime === lifetime &&
-      this.invoiceRecipientBill === bill &&
-      this.api === bill.api &&
-      this.#operatorSession === bill.session &&
-      (!writeStarted || this.#billChoiceMatches(bill.expectedEdit));
-    this.invoiceRecipientSaving = true;
-    const pay = this.#fromPay() ? this.billPaying!.id : undefined;
-    let reached = false;
-    try {
-      if (!this.#billChoiceCurrent(bill.expectedEdit)) throw { code: "draft.out_of_date" };
-      writeStarted = true;
-      reached = true;
-      const saved = await this.api.setOrderInvoiceChoice(bill.orderId, {
-        revision: bill.revision,
-        ...choice,
-        expectedEdit: bill.expectedEdit,
-      });
-      if (!current()) return;
-      this.#rememberAddress(bill.orderId, address);
-      const close = complete();
-      bill.revision = saved.revision;
-      bill.full = choice.invoiceType === "F1";
-      this.invoiceRecipientOpen = !close;
-      this.invoiceRecipientRefusal = "";
-      this.invoiceRecipientRefusalField = "";
-      if (close) {
-        this.invoiceRecipientBill = undefined;
-        this.#returnInvoiceFocus(bill);
-      }
-      if (pay !== undefined) {
-        reached = false;
-        await this.#readPayInvoiceAfterSave(pay, bill.orderId);
-        if (close) this.#focusPay();
-      } else if (this.orderParty?.id === bill.partyId) {
-        const refreshed = await this.#loadPartyBills();
-        if (
-          refreshed.bills === null &&
-          refreshed.read === this.#partyBillsRead &&
-          this.orderParty?.id === bill.partyId &&
-          this.#operatorSession === bill.session &&
-          this.errorKey === undefined
-        )
-          this.errorKey = "table.reread_failed";
-      }
-    } catch (error) {
-      reached &&= !definitelyRefused(error);
-      await this.#showInvoiceRefusal(error, bill.orderId, current);
-    } finally {
-      if (this.#invoiceRecipientLifetime === lifetime) this.invoiceRecipientSaving = false;
-      if (reached) void this.#readPayInvoiceAfterSave(pay, bill.orderId);
-    }
-  }
-
-  /** A refused printer may have gone: the delivery options are read again. */
-  async #showInvoiceRefusal(error: unknown, orderId: string, current: () => boolean) {
-    if (!current()) return;
-    const { code, message, field } = invoiceRefusalOf(error);
-    this.invoiceRecipientRefusal = message;
-    this.invoiceRecipientRefusalField = field;
-    if (code !== "invoice_delivery.printer_invalid") return;
-    const options = await readInvoiceDeliveryOptions(this.api, orderId);
-    if (options !== null && current()) this.invoiceRecipientOptions = options;
-  }
-
-  #renderInvoiceDetails() {
-    if (!this.invoiceRecipientOpen) return nothing;
-    const bill = this.invoiceRecipientBill;
-    const orderId = this.invoiceRecipientOrderId;
-    const order = this.renderRoot.querySelector("till-table-order-screen");
-    const pay = this.#fromPay();
-    const orderInset = (bill && order?.orderPaneInset) ?? 0;
-    return renderInvoiceDetails({
-      backLabel: pay
-        ? t("bill_pay.title")
-        : bill === undefined
-          ? t("tab.counter")
-          : (order?.tableHeading ?? ""),
-      billName: bill?.name ?? this.#counterBillName() ?? this.#store.label ?? "",
-      panelInset: pay ? this.#payOrderPanePlacement(this.billPaying).start : orderInset,
-      overPay: pay,
-      deliveryOptions: this.invoiceRecipientOptions,
-      savedDelivery: this.invoiceRecipientSaved,
-      staged:
-        bill?.full === true ||
-        (orderId !== undefined &&
-          (this.invoiceChoice?.orderId === orderId ||
-            (this.#counterStoredInvoice?.orderId === orderId &&
-              this.#counterStoredInvoice.invoiceType === "F1"))),
-      savedRecipient: this.invoiceRecipientSavedRecipient,
-      rememberedAddress: this.invoiceRecipientRememberedAddress,
-      lookupAddress: this.#lookupInvoiceAddress,
-      refusal: this.invoiceRecipientRefusal,
-      refusalField: this.invoiceRecipientRefusalField,
-      offerSimplified: this.#invoiceScreenOffersReceipt(),
-      deviceId: this.deviceId,
-      simplified: (form) => {
-        if (!this.#invoiceScreenOffersReceipt()) return;
-        void this.#saveBillInvoiceChoice(
-          { invoiceType: "F2", recipient: null },
-          form.writeCompletion(),
-        );
-      },
-      edited: (field) => {
-        if (field !== this.invoiceRecipientRefusalField) return;
-        this.invoiceRecipientRefusal = "";
-        this.invoiceRecipientRefusalField = "";
-      },
-      confirmed: (detail, form) => {
-        if (this.invoiceRecipientBill !== undefined) {
-          void this.#saveBillInvoiceChoice(detail, form.writeCompletion(), form.confirmedAddress);
-          return;
-        }
-        if (this.#fromPay()) return void this.#saveCounterPayInvoice(detail, form);
-        const id = this.#store.id;
-        if (this.invoiceRecipientOrderId === id) {
-          this.invoiceChoice = { orderId: id, invoice: detail };
-          this.#rememberAddress(id, form.confirmedAddress);
-          this.errorKey = parkInvoice.withoutOverLimit(this.errorKey);
-        }
-        this.invoiceRecipientOpen = false;
-        this.invoiceRecipientOrderId = undefined;
-        this.#returnCounterInvoiceFocus();
-      },
-      left: () => {
-        if (this.invoiceRecipientBill !== undefined)
-          this.#returnInvoiceFocus(this.invoiceRecipientBill);
-        else this.#returnCounterInvoiceFocus();
-        this.invoiceRecipientOpen = false;
-        this.invoiceRecipientOrderId = undefined;
-        this.invoiceRecipientBill = undefined;
-        this.invoiceRecipientRefusal = "";
-        this.invoiceRecipientRefusalField = "";
-      },
-    });
-  }
-
-  /** Opened from Pay, the screen's Receipt instead follows Pay's own. */
-  #invoiceScreenOffersReceipt(): boolean {
-    if (this.invoiceRecipientBill?.full !== true) return false;
-    return (
-      !this.#fromPay() || this.#payInvoiceChoice(this.billPaying!).invoice?.receiptAllowed === true
-    );
-  }
-
-  /** The control that opened the screen is disabled while its delivery read runs, so the browser
-   * has nothing to hand focus back to; it goes to that control, else to the ⋮. */
-  #returnInvoiceFocus(bill: NonNullable<TillApp["invoiceRecipientBill"]>): void {
-    if (this.#fromPay()) return this.#focusPay();
-    const { opener, screen, session } = bill;
-    if (screen === undefined) return;
-    void this.updateComplete.then(() => {
-      if (session !== this.#operatorSession || !screen.isConnected) return;
-      const root = screen.shadowRoot!;
-      if (opener?.isConnected) opener.focus();
-      if (opener === undefined || root.activeElement !== opener)
-        root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
-    });
-  }
-
-  #returnCounterInvoiceFocus(): void {
-    if (this.#fromPay()) return this.#focusPay();
-    const opener = this.#counterInvoiceOpener;
-    this.#counterInvoiceOpener = undefined;
-    if (opener === undefined) return;
-    const { menu, session } = opener;
-    void this.updateComplete.then(() => {
-      if (session !== this.#operatorSession || !menu.isConnected) return;
-      menu.shadowRoot?.querySelector<HTMLElement>('button[part="trigger"]')?.focus();
-    });
-  }
-
   async #onReprintBill(event: Event): Promise<void> {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
     const bill = this.partyBills.find((b) => b.workingOrderId === workingOrderId);
@@ -10860,7 +10286,7 @@ export class TillApp extends LitElement {
     this.#closeLateSend();
     this.lateSendApproval = null;
     this.#documentDelivery.cancelReprint();
-    this.receiptLanguageAsking = null;
+    this.#receiptLanguage.cancel();
     this.#tillAdjustments.closeAdjust();
     this.#billDiscounts.reset();
     this.#changedDish.reset();
@@ -10882,12 +10308,7 @@ export class TillApp extends LitElement {
     this.nfcNotice = null;
     this.#equipmentFlow.clearPendingNfc();
     this.#deviceSettings.closeProfile();
-    this.invoiceRecipientBill = undefined;
-    this.invoiceRecipientOpen = false;
-    this.invoiceRecipientRefusal = "";
-    this.invoiceRecipientRefusalField = "";
-    this.#invoiceRecipientAsk = {};
-    this.invoiceRecipientReading = false;
+    this.#invoiceRecipient.signOut();
     this.settlementDocument = null;
     this.#store.customItemApproval = undefined;
     this.#operatorSession++;
@@ -11448,7 +10869,7 @@ export class TillApp extends LitElement {
         )
           return;
         this.#store.markPersisted();
-        await this.#saveUnsavedReceiptLanguage(id);
+        await this.#receiptLanguage.saveUnsavedChoice(id);
         if ((await this.#reloadCounterOrder(id, session)) !== "read")
           return this.#holdUnreadCustomLine(id, session, basketVisit);
       } else if (
@@ -11471,7 +10892,10 @@ export class TillApp extends LitElement {
         listed === null
           ? this.stage === "collect"
           : listed.orderId !== id || listed.revision !== this.#store.revision;
-      const choiceRevision = await this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
+      const choiceRevision = await this.#invoiceRecipient.saveChoice(
+        id,
+        this.#counterExpectedEdit(id),
+      );
       if (choiceRevision !== undefined) {
         if (this.#hasLeftCounterOrder(id, session)) return;
         this.#store.markChoiceSaved(choiceRevision);
@@ -13342,7 +12766,7 @@ export class TillApp extends LitElement {
         .orderFlow=${this.#basketFlow()}
         .stage=${this.stage}
         .paymentWindow=${counterPaymentWindow(this.#store.id, this.counterWaiting, this.#counterStoredInvoice, this.stage === "collect")}
-        .busy=${this.submitting || this.placing || this.invoiceRecipientReading}
+        .busy=${this.submitting || this.placing || this.#invoiceRecipient.reading}
         .sendingTender=${this.sendingTender}
         .payHeld=${this.basketHeld}
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
@@ -13364,7 +12788,7 @@ export class TillApp extends LitElement {
         .defaultReaderId=${this.#payDefaultReaderId()}
         .receiptLanguages=${this.receiptLanguages}
         .fullInvoices=${this.fullInvoices}
-        .receiptLanguage=${this.#receiptLanguageShown(this.#store.id)}
+        .receiptLanguage=${this.#receiptLanguage.counterLanguage(this.#store.id)}
         .storedLines=${this.#basketStoredLines()}
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
@@ -13544,7 +12968,7 @@ export class TillApp extends LitElement {
       .splitRead=${this.splitRead}
       .partyDrafts=${this.#draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
       .personId=${this.#draftSync?.personId ?? this.#sessionPersonId}
-      .busy=${this.submitting || this.invoiceRecipientReading || this.#printBill.billPrinting() === this.activeTabId}
+      .busy=${this.submitting || this.#invoiceRecipient.reading || this.#printBill.billPrinting() === this.activeTabId}
       .billPrintPending=${this.#printBill.billPrinting() !== null}
       .sendingTender=${this.sendingTender}
       .groupCommandBusy=${this.groupCommandBusy}
@@ -13781,7 +13205,7 @@ export class TillApp extends LitElement {
           .splitRead=${this.splitRead}
           .partyDrafts=${this.#draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
           .personId=${this.#draftSync?.personId ?? this.#sessionPersonId}
-          .busy=${this.submitting || this.invoiceRecipientReading || this.#printBill.billPrinting() === this.activeTabId}
+          .busy=${this.submitting || this.#invoiceRecipient.reading || this.#printBill.billPrinting() === this.activeTabId}
           .billPrintPending=${this.#printBill.billPrinting() !== null}
           .groupCommandBusy=${this.groupCommandBusy}
           .handheld=${this.handheldMode}
@@ -14157,7 +13581,7 @@ export class TillApp extends LitElement {
         }}
         @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event)}
         @choose-invoice=${(event: Event) =>
-          this.#askInvoiceRecipientForOrder(
+          this.#invoiceRecipient.chooseCounter(
             event
               .composedPath()
               .find(
@@ -14165,9 +13589,7 @@ export class TillApp extends LitElement {
                   node instanceof HTMLElement && node.localName === "wt-row-actions",
               ),
           )}
-        @choose-receipt-language=${() => {
-          this.receiptLanguageAsking = { orderId: this.#store.id };
-        }}
+        @choose-receipt-language=${() => this.#receiptLanguage.chooseCounter()}
         @collect-card=${(event: Event) => void this.#onCollectCard(event)}
         @card-outcome-dismissed=${() => (this.dismissedCardOutcome = this.cardOutcome)}
         @check-before-tender=${(event: Event) => this.#onCheckBeforeTender(event)}
@@ -14344,7 +13766,7 @@ export class TillApp extends LitElement {
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
         @bill-balance-retry=${() => void this.#loadBillBalance()}
-        @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
+        @choose-bill-invoice=${(event: Event) => this.#invoiceRecipient.chooseTable(event)}
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
@@ -14522,7 +13944,7 @@ export class TillApp extends LitElement {
         ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()}
+        ${this.#invoiceRecipient.render()} ${this.#fullInvoice.render()}
         ${this.#customerChange.render()} ${this.#payItems.render()} ${this.#payOwn.render()}
         ${
           this.deadEndsQuestion === null
@@ -14548,22 +13970,7 @@ export class TillApp extends LitElement {
                 @reprint-language-cancel=${() => this.#documentDelivery.cancelReprint()}
               ></till-reprint-language-dialog>`
         }
-        ${
-          this.receiptLanguageAsking === null
-            ? nothing
-            : html`<till-reprint-language-dialog
-                purpose="receipt"
-                .languages=${this.receiptLanguages}
-                .defaultLanguage=${
-                  this.receiptLanguageAsking.bill === undefined
-                    ? this.#receiptLanguageShown(this.receiptLanguageAsking.orderId)
-                    : this.#billReceiptLanguageShown(this.receiptLanguageAsking.orderId)
-                }
-                @reprint-language-confirm=${(event: CustomEvent<ReprintLanguageDetail>) =>
-                  void this.#onReceiptLanguageChosen(event)}
-                @reprint-language-cancel=${() => (this.receiptLanguageAsking = null)}
-              ></till-reprint-language-dialog>`
-        }
+        ${this.#receiptLanguage.render()}
         ${
           this.basketRefresh === undefined
             ? nothing
