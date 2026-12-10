@@ -95,6 +95,7 @@ import {
   till,
   type,
   guestsStillToPay,
+  skipGuestShare,
   splitAmong,
   splitStart,
   paidScreen,
@@ -1618,6 +1619,36 @@ describe("payment choices on an issued table bill", () => {
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(sent()).toEqual([]);
   });
+
+  it.each(["share", "contribution"] as const)(
+    "never turns the whole bill to the guest once a printed bill is reopened for %s",
+    async (way) => {
+      const { el } = await openPrintedPay(false, true, true);
+      const guest = () => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
+      await choosePayWay(el, way);
+      await expect.poll(() => reopenDialog(el)).not.toBeNull();
+      await reopenDialog(el)!.updateComplete;
+      reopenDialog(el)!
+        .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
+        .click();
+      if (way === "share") {
+        await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
+        await splitAmong(el, 2, { guestAsked: true });
+        await expect.poll(() => guest()?.share).toMatchObject({ guest: 1, guests: 2 });
+        await skipGuestShare(el);
+      } else {
+        await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+        await expect.poll(() => inDialog(el, "[data-amount-pay]")).not.toBeNull();
+        await type(el, "amount", "30");
+        await reviewAmount(el);
+      }
+      await flush(el);
+      expect(guest()).toBeNull();
+      await userEvent.click(await readyBillCharge(el));
+      await expect.poll(() => sent()).toHaveLength(1);
+      expect(sent()[0]).not.toHaveProperty("addedTip");
+    },
+  );
 
   it.each(["dishes", "bill", "balance"] as const)(
     "closes Pay on the cancelled bill when it cannot read the reopened %s",
@@ -4763,6 +4794,8 @@ describe("till-app: the next guest on a handheld", () => {
       } else await press(el, "[data-pay-next]");
       const sharePath = `${billPath}/payment/share`;
       await expect.poll(() => location.pathname).toBe(sharePath);
+      await flush(el);
+      await skipGuestShare(el);
       await expect
         .poll(
           () =>

@@ -63,14 +63,14 @@ export function isPayChild(phase: string | null | undefined): phase is PayChildS
     phase === "refund-acknowledgment"
   );
 }
-/** The one step each of these Pay children opens from. */
-export const PAY_CHILD_FROM: Partial<Record<PayChildStep, PayPhase>> = {
-  items: "pay",
-  amount: "pay",
-  "guest-tip": "pay",
-  "guest-custom": "guest-tip",
-  "items-review": "items",
-  "amount-review": "amount",
+/** The only steps each of these Pay children opens from. */
+export const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
+  items: ["pay"],
+  amount: ["pay"],
+  "guest-tip": ["pay"],
+  "guest-custom": ["guest-tip", "share"],
+  "items-review": ["items"],
+  "amount-review": ["amount"],
 };
 export type PayStep = RoutePosition & {
   parent: number;

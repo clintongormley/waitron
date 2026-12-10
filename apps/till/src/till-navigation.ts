@@ -430,7 +430,7 @@ export class TillNavigation {
     )
       return false;
     const allowed = PAY_CHILD_FROM[phase]
-      ? from === PAY_CHILD_FROM[phase]
+      ? PAY_CHILD_FROM[phase].includes(from)
       : phase === "confirm"
         ? from === "cash" || from === "other-card"
         : phase === "qr"

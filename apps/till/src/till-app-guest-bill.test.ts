@@ -728,15 +728,16 @@ describe("the guest's tip, charged once with the card", () => {
     },
   );
   describe.each([
-    ["the guest's 10%", (el: TillApp) => guestLeaves(el, 10)],
+    ["the guest's 10%", (el: TillApp) => guestLeaves(el, 10), "10"],
     [
       "a tip the waiter typed",
       async (el: TillApp) => {
         await handBack(el, "skip");
         await type(el, "cardTip", "5");
       },
+      null,
     ],
-  ])("leaving Whole bill clears %s", (_name, tip) => {
+  ])("leaving Whole bill clears %s", (_name, tip, agreed) => {
     const shares = () =>
       vi.fn(async (_id: string, ask: BillPaymentAsk) => {
         const addedTip = ask.method === "card" ? ask.addedTip : undefined;
@@ -750,7 +751,7 @@ describe("the guest's tip, charged once with the card", () => {
         };
       });
 
-    it("on Split equally: the share's card payment carries no tip", async () => {
+    it(`on Split equally: the share opens ${agreed === null ? "with no tip" : `on ${agreed}% of itself`}, which its card payment carries`, async () => {
       const { el, api } = await mountApp({
         ...handKeyed,
         previewBillPayment: shares(),
@@ -766,7 +767,21 @@ describe("the guest's tip, charged once with the card", () => {
       await openPay(el);
       await tip(el);
       await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
-      await splitAmong(el, 2);
+      await splitAmong(el, 2, { guestAsked: true });
+      await expect.poll(() => guestBill(el)?.share).toMatchObject({ amount: "60.00", guest: 1 });
+      await guestBill(el)!.updateComplete;
+      const chosen = [...guestBill(el)!.shadowRoot!.querySelectorAll("[data-guest-tip]")].filter(
+        (tile) => tile.shadowRoot!.querySelector("button")!.ariaPressed === "true",
+      );
+      expect(chosen.map((tile) => tile.getAttribute("data-guest-tip"))).toEqual(
+        agreed === null ? [] : [agreed],
+      );
+      guestBill(el)!
+        .shadowRoot!.querySelector<HTMLElement>(
+          agreed === null ? "[data-guest-done]" : "[data-guest-tip-done]",
+        )!
+        .click();
+      await flush(el);
       await expect.poll(() => inDialog(el, 'input[name="ownReceipt"]')).not.toBeNull();
       await answerOwnReceipt(el, "no");
       await choosePayMethod(el, "manual");
@@ -775,8 +790,13 @@ describe("the guest's tip, charged once with the card", () => {
       await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
       expect(sent(api)).toHaveLength(1);
       expect(sent(api)[0]).toMatchObject({ kind: "share", shareOf: 2, method: "card" });
-      expect(sent(api)[0]).not.toHaveProperty("addedTip");
-      expect(asked(api).at(-1)).not.toHaveProperty("addedTip");
+      if (agreed === null) {
+        expect(sent(api)[0]).not.toHaveProperty("addedTip");
+        expect(asked(api).at(-1)).not.toHaveProperty("addedTip");
+      } else {
+        expect(sent(api)[0]).toHaveProperty("addedTip", "6.00");
+        expect(asked(api).at(-1)).toHaveProperty("addedTip", "6.00");
+      }
     });
 
     it("on An amount: the amount's card payment carries no tip", async () => {
@@ -1183,9 +1203,8 @@ describe("the guest's tip, charged once with the card", () => {
     });
   });
 
-  it("keeps a tip typed on a share when the guests are counted again", async () => {
+  it("keeps a tip typed on a share when the guests are counted again, where no guest is asked", async () => {
     const { el, api } = await mountApp({
-      ...handKeyed,
       previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
         const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
         const applied = (120 / (ask.shareOf ?? 1)).toFixed(2);

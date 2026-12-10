@@ -6548,6 +6548,15 @@ export class TillApp extends LitElement {
     const reason = this.#equipmentFlow.payReaderReason();
     const choice = this.#payInvoiceChoice(open);
     const printedTableBill = issuedTableBill(open, this.partyBills);
+    const guestFacts = {
+      read: this.#linesRead,
+      lines: this.tabLines,
+      revision: this.tabRevision,
+      legalName: this.issuer?.venueName ?? "",
+      table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
+      languages: this.receiptLanguages,
+      language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
+    };
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
@@ -6574,15 +6583,8 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
-        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, {
-          read: this.#linesRead,
-          lines: this.tabLines,
-          revision: this.tabRevision,
-          legalName: this.issuer?.venueName ?? "",
-          table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
-          languages: this.receiptLanguages,
-          language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
-        })}
+        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, guestFacts)}
+        .guestFacts=${guestFacts}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };

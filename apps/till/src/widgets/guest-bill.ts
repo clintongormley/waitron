@@ -256,8 +256,9 @@ export class TillGuestBill extends LitElement {
     const shown = this.share === null ? step : `${step} ${this.share.guest}`;
     const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.
-    if (this.#shownStep !== undefined && shown !== this.#shownStep)
-      this.#headingFocus = !focused?.closest(".top");
+    // A share takes the place of a screen whose focused button is gone.
+    if (this.#shownStep === undefined) this.#headingFocus = this.share !== null;
+    else if (shown !== this.#shownStep) this.#headingFocus = !focused?.closest(".top");
     // Turning the phone redraws the heading, so focus on it must follow.
     else this.#headingFocus = focused?.id === "guest-bill-heading";
     this.#focusedPart = focused?.matches(
@@ -440,7 +441,8 @@ export class TillGuestBill extends LitElement {
 
   #heading(step: GuestStep, language: string, labels: GuestBillLabels) {
     const { view, share } = this;
-    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
+    const opened = () =>
+      `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
     return html`<div class="heading" lang=${language} data-guest-part>
       ${
         step === "share"
@@ -449,7 +451,7 @@ export class TillGuestBill extends LitElement {
             ? html`<p class="venue" data-guest-venue>${view.venueName}</p>
                 <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
                 <p class="when" data-guest-when>
-                  ${fill(labels.table, { table: view.table })} · ${opened}
+                  ${fill(labels.table, { table: view.table })} · ${opened()}
                 </p>`
             : // A heading element of its own for each step, not one whose words change in place.
               keyed(step, guestTipHeading(labels, this.#tippedOn, language, step === "custom"))
