@@ -677,6 +677,8 @@ What each element sends, and what its code does not show at a glance:
   message. Add its styles to the host and render the message at the list boundary,
   using `row-refusal` for `wt-data-table` to keep its headings clear. For a refusal inside an open
   editor, render it at the top of the editor's scrolling body so it floats over the content.
+  Pass a predicate as the optional fourth constructor argument to keep the message through events
+  such as the table’s initial query.
   The controller handles Close and list menu, search, filter, sort and selection changes. Close
   keeps the parent editor open. Call `clear()` from separate toolbar controls. Pass
   `false` as the fourth argument to `render` when the message already appeared in an alert.
