@@ -20,9 +20,7 @@ export function sentOrderReminder(
     ? html`${fireWarningWords(reminder, "table.reminder_due")}&nbsp;<span class="reminder-age"
           >· ${fireWarningAge(dueAt, now)}</span
         >`
-    : [name || label, t("table.reminder_at").replace("{time}", clockTime(dueAt))]
-        .filter(Boolean)
-        .join(" · ");
+    : `${name || label} · ${t("table.reminder_at").replace("{time}", clockTime(dueAt))}`;
   return html`<div
     class="reminder"
     part=${due ? "held-reminder" : nothing}
