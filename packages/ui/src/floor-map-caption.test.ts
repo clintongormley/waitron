@@ -704,6 +704,40 @@ describe("renderCaption: the name alone", () => {
   });
 });
 
+describe("renderCaption: a name on one line, wider than its caption", () => {
+  // Names are 10px a character at size 10. The ring takes 5px each side and a merge's fill 4px; a
+  // name too wide is fitted to 2px less than its space.
+  const size = (state: Partial<Parameters<typeof renderCaption>[0]>) =>
+    shown(renderCaption({ ...base, metrics: fakeMetrics(), ...state })).querySelector<HTMLElement>(
+      '[part="name"] span',
+    )?.style.fontSize;
+  const plainCue: FloorMapCue = { icon: null, text: "2" };
+  it.each<[string, Partial<Parameters<typeof renderCaption>[0]>, number]>([
+    ["alone", { label: "B10", height: 23 }, 30],
+    ["alone in a ring", { label: "B10", height: 23, outlined: true }, 40],
+    ["of two words", { label: "C 12", height: 23 }, 40],
+    ["of a joined party", { label: "T10 + T11", height: 23, fill: "seated" }, 98],
+    ["beside a plain cue", { cue: plainCue }, 100],
+    ["of two words beside a compact cue", { label: "ABCD FGHIJ", height: 35, cue }, 100],
+    ["above a full job", { cue, job }, 112],
+    ["above a one-word job", { cue, job: { text: "Order", compact: "Order" } }, 108],
+    ["above a compact job", { cue, job, height: 35 }, 108],
+    ["above a round table's full job", { cue, job, round: true }, 112],
+    ["above a round table's compact job", { cue, job, round: true, height: 48 }, 108],
+  ])("draws a name %s smaller only once it is cut", (_where, state, whole) => {
+    expect(size({ ...state, width: whole })).toBeUndefined();
+    expect(size({ ...state, width: whole - 1 })).toBe("9px");
+  });
+
+  it("fits a turned table's name to its band, and keeps a name that wraps at its size", () => {
+    // The band leaves 22.43px.
+    const turned = { width: 42.43, height: 42.43, turned: { width: 30, height: 30, rotation: 45 } };
+    expect(size({ ...turned, label: "B1" })).toBeUndefined();
+    expect(size({ ...turned, label: "B10" })).toBe("6px");
+    expect(size({ label: "B10", width: 20, height: 24 })).toBeUndefined();
+  });
+});
+
 describe("renderCaption: the cue", () => {
   // Not outlined, no fill: space is the width; an icon takes cueIconSpace (14) more.
   const cueView = (cueValue: FloorMapCue, width: number, metrics = fakeMetrics()) =>

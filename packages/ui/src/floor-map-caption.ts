@@ -144,26 +144,52 @@ let lastMetrics: { styles: string; metrics: CaptionMetrics } | null = null;
 let fontLoads = 0;
 let watchingFonts = false;
 
+const fontOf = ({ fontWeight, fontSize, fontFamily }: CSSStyleDeclaration) =>
+  `${fontWeight} ${fontSize} ${fontFamily}`;
+
+/** Measures text in the font of `styles`, each text once; undefined where the browser gives no
+ * drawing context. */
+export function textWidths(styles: CSSStyleDeclaration): ((text: string) => number) | undefined {
+  measuring ??= document.createElement("canvas").getContext("2d");
+  const canvas = measuring;
+  if (canvas === null) return undefined;
+  const font = fontOf(styles);
+  const widths = new Map<string, number>();
+  return (text) => {
+    let width = widths.get(text);
+    if (width === undefined) {
+      canvas.font = font;
+      width = canvas.measureText(text).width;
+      widths.set(text, width);
+    }
+    return width;
+  };
+}
+
+/** The font size that fits a name `width` px wide at `size` into `space`, never so small that it
+ * cannot be read. */
+export function fittedNameSize(size: number, width: number, space: number): string {
+  return `${Math.max(Math.round(size * 0.6), Math.floor((size * space) / width))}px`;
+}
+
 /** The last call's object while the styles it reads are unchanged and no font has finished
  * loading since, so a caller may compare it to skip work. */
 export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMetrics | undefined {
   const name = root.querySelector(".name-probe");
   const job = root.querySelector(".job-probe");
   if (name === null || job === null) return undefined;
-  measuring ??= document.createElement("canvas").getContext("2d");
+  const styles = getComputedStyle(name);
+  const widthOf = textWidths(styles);
   const canvas = measuring;
-  if (canvas === null) return undefined;
+  if (widthOf === undefined || canvas === null) return undefined;
   if (!watchingFonts) {
     watchingFonts = true;
     document.fonts.addEventListener("loadingdone", () => fontLoads++);
   }
-  const styles = getComputedStyle(name);
   const jobStyle = getComputedStyle(job);
-  const fontFor = ({ fontWeight, fontSize, fontFamily }: CSSStyleDeclaration) =>
-    `${fontWeight} ${fontSize} ${fontFamily}`;
   const read = {
-    nameFont: fontFor(styles),
-    jobFont: fontFor(jobStyle),
+    nameFont: fontOf(styles),
+    jobFont: fontOf(jobStyle),
     nameSize: styles.fontSize,
     nameLineHeight: styles.lineHeight,
     jobSize: jobStyle.fontSize,
@@ -176,7 +202,7 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   };
   const key = [fontLoads, ...Object.values(read)].join("|");
   if (lastMetrics?.styles === key) return lastMetrics.metrics;
-  const { nameFont, jobFont } = read;
+  const { jobFont } = read;
   const jobWidthOf = (text: string) => {
     canvas.font = jobFont;
     return canvas.measureText(text).width;
@@ -187,10 +213,7 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   const inset = Number.parseFloat(read.inset) || 0;
   const wideInset = Number.parseFloat(read.wideInset) || 0;
   const metrics: CaptionMetrics = {
-    widthOf: (text) => {
-      canvas.font = nameFont;
-      return canvas.measureText(text).width;
-    },
+    widthOf,
     jobWidthOf,
     fitsJob: (text, width, maxLines) => {
       canvas.font = jobFont;
@@ -302,6 +325,9 @@ function spacesOf(box: CaptionBox) {
     fillInset,
     longWidth,
     captionHeight,
+    /** The px a round table's job caption is drawn wider than the space its job is fitted to. */
+    beyondJob: turned ? 0 : width - longWidth,
+    beyondCompactJob: turned ? 0 : width - shortWidth,
     turned: turned !== undefined,
     /** The width a cue caption, its name above its cue, lays out in. */
     cueAcross: band(lines.name + lines.job),
@@ -455,7 +481,17 @@ export function renderCaption({
       : label;
   const widthIfTurned = (maxWidth: number) =>
     s.turned ? styleMap({ maxWidth: `${Math.max(0, maxWidth)}px` }) : nothing;
+  /** The name, smaller where one line of it is wider than `space`. The slack is for glyphs whose
+   * widths round up when rendered. */
+  const oneLineName = (space: number, slack = inset / 2) =>
+    metrics === undefined || metrics.widthOf(name) <= space
+      ? name
+      : html`<span
+          style=${styleMap({ fontSize: fittedNameSize(metrics.nameSize, metrics.widthOf(name), space - slack) })}
+          >${name}</span
+        >`;
   if (cue === null || (job !== null && !full && !showCompact)) {
+    const turnedSpace = s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset);
     const wrap = !s.turned && !allergy && metrics !== undefined && height >= metrics.nameSize * 2.4;
     return {
       name,
@@ -463,20 +499,13 @@ export function renderCaption({
         part="name"
         data-fill=${fill ?? nothing}
         ?data-wrap=${wrap}
-        style=${widthIfTurned(s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset))}
-        >${name}</span
+        style=${widthIfTurned(turnedSpace)}
+        >${wrap ? name : oneLineName(s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset))}</span
       >`,
     };
   }
   const cueSpace = cueWidth - (cue.icon === null ? 0 : (metrics?.cueIconSpace ?? 0));
   const singleWordName = compactCue && !/\s/.test(name);
-  const nameWidth = singleWordName ? (metrics?.widthOf(name) ?? 0) : 0;
-  // Leave room inside the cue width for glyphs whose widths round up when rendered.
-  const fittedNameWidth = cueWidth - inset / 2;
-  const fontSize =
-    metrics !== undefined && fittedNameWidth > 0 && nameWidth > fittedNameWidth
-      ? `${Math.max(Math.round(metrics.nameSize * 0.6), Math.floor((metrics.nameSize * fittedNameWidth) / nameWidth))}px`
-      : undefined;
   const wrapName =
     !s.turned &&
     compactCue &&
@@ -484,6 +513,12 @@ export function renderCaption({
     !allergy &&
     metrics !== undefined &&
     captionHeight >= metrics.nameSize * 3.6;
+  const drawnWidth = full
+    ? jobSpace + s.beyondJob
+    : job === null
+      ? cueWidth
+      : compactSpace + s.beyondCompactJob;
+  const drawnName = singleWordName ? oneLineName(cueWidth - inset / 2, 0) : oneLineName(drawnWidth);
   const cueText =
     cue.compact === undefined || metrics === undefined || metrics.jobWidthOf(cue.text) <= cueSpace
       ? cue.text
@@ -510,9 +545,7 @@ export function renderCaption({
       ?data-short-time=${full && !fullTimeFits}
       style=${widthIfTurned(full ? jobSpace : job === null ? cueWidth : compactSpace)}
     >
-      <span part="name" ?data-wrap=${wrapName}
-        >${fontSize === undefined ? name : html`<span style=${styleMap({ fontSize })}>${name}</span>`}</span
-      >
+      <span part="name" ?data-wrap=${wrapName}>${wrapName ? name : drawnName}</span>
       ${detail}
     </span>`,
   };

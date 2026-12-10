@@ -24,6 +24,7 @@ import {
   snapToSquare,
   stepInside,
 } from "../floor-plan-geometry.js";
+import { fittedNameSize, textWidths } from "../floor-map-caption.js";
 import { ROTATION_STEP, snapRotation } from "../floor.js";
 import { Gestures, preventTouchContextMenu, type GesturePoint } from "../gestures.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
@@ -38,6 +39,8 @@ registerIcons({
 export interface PlanCanvasTable {
   key: string;
   label: string;
+  /** Drawn where the room's names are short and this one is narrower than `label`. */
+  shortLabel?: string;
   fixed: boolean;
   placement: PlanPlacement;
   /** Why the last save could not remove this table; drawn beside it and read as its description. */
@@ -187,8 +190,10 @@ export class WtFloorPlanCanvas extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      /* The names' size, so it can be measured before a table is drawn. */
       :host {
         display: block;
+        font-size: var(--wt-font-size-sm);
       }
 
       .viewport {
@@ -259,6 +264,17 @@ export class WtFloorPlanCanvas extends LitElement {
         border-radius: 50%;
       }
 
+      /* Too small to hold the full mark beside its name. */
+      .table[data-small] .fixed-marker {
+        width: var(--wt-space-1);
+        height: var(--wt-space-1);
+      }
+
+      .table[data-small][data-shape="round"] .fixed-marker {
+        top: 0;
+        right: calc(50% - var(--wt-space-1) / 2);
+      }
+
       .table[aria-pressed="true"] {
         border-color: var(--wt-color-primary);
         box-shadow: inset 0 0 0 1px var(--wt-color-primary);
@@ -280,8 +296,12 @@ export class WtFloorPlanCanvas extends LitElement {
         pointer-events: none;
       }
 
+      /* One text height tall, to stay clear of a small table's fixed mark; clipped only sideways,
+         so a letter's tail still shows. */
       .name {
-        overflow: hidden;
+        min-width: 0;
+        overflow: clip visible;
+        line-height: 1;
         text-overflow: ellipsis;
         text-wrap: nowrap;
       }
@@ -497,6 +517,13 @@ export class WtFloorPlanCanvas extends LitElement {
   /** The turn arrow's tokens in px, before `--wt-plan-control-scale`, read with `#margin`. */
   #arrow = { gap: 0, size: 0 };
 
+  #names: { size: number; slack: number; short: boolean; widthOf: (text: string) => number } = {
+    size: 0,
+    slack: 0,
+    short: false,
+    widthOf: () => 0,
+  };
+
   #observer = new ResizeObserver(([entry]) => {
     // The content box excludes scrollbars, and rounding down keeps the grid inside it, so the grid
     // never overflows only because a scrollbar appeared; min-width/min-height fill the remainder.
@@ -556,7 +583,38 @@ export class WtFloorPlanCanvas extends LitElement {
     return this.draft?.key === t.key ? this.draft.placement : t.placement;
   }
 
+  /** The width a table drawn at `p` has for its name: inside its border and, on a round one, inside
+   *  the circle over the text's height. */
+  #nameSpace(p: PlanPlacement): number {
+    const width = p.width * GRID_SQUARE_PX - 2;
+    if (p.shape !== "round") return width;
+    const height = p.height * GRID_SQUARE_PX - 2;
+    return width * Math.sqrt(Math.max(0, 1 - (this.#names.size / height) ** 2));
+  }
+
+  #hasNarrowerShort(t: PlanCanvasTable): t is PlanCanvasTable & { shortLabel: string } {
+    const { widthOf } = this.#names;
+    return t.shortLabel !== undefined && widthOf(t.shortLabel) < widthOf(t.label);
+  }
+
+  /** One form per room, as on the till's map. Read from each table's own placement, never a drag's
+   *  draft, so no name changes form under the pointer. */
+  #measureNames(): void {
+    const styles = getComputedStyle(this);
+    this.#names = {
+      size: parseFloat(styles.fontSize),
+      slack: parseFloat(styles.getPropertyValue("--wt-space-1")) / 2,
+      short: false,
+      widthOf: textWidths(styles) ?? (() => 0),
+    };
+    this.#names.short = this.tables.some(
+      (t) =>
+        this.#hasNarrowerShort(t) && this.#names.widthOf(t.label) > this.#nameSpace(t.placement),
+    );
+  }
+
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("tables")) this.#measureNames();
     const placements = this.tables.map((t) => this.#placementOf(t));
     const box = bounds(placements);
     const hold = this.#holding(changed.has("tables"));
@@ -721,6 +779,12 @@ export class WtFloorPlanCanvas extends LitElement {
     const p = this.#placementOf(t);
     const style = this.#frameStyle(p);
     const selected = t.key === this.selected;
+    const { size, slack, short, widthOf } = this.#names;
+    const name = short && this.#hasNarrowerShort(t) ? t.shortLabel : t.label;
+    const spoken = name === t.label ? name : `${t.label} (${name})`;
+    const space = this.#nameSpace(p);
+    const fontSize =
+      widthOf(name) > space ? fittedNameSize(size, widthOf(name), space - slack) : undefined;
     const described = [
       ...(t.refused === undefined ? [] : [`reason-${t.key}`]),
       ...(selected ? ["keys"] : []),
@@ -734,16 +798,17 @@ export class WtFloorPlanCanvas extends LitElement {
         data-key=${t.key}
         data-shape=${p.shape}
         aria-pressed=${t.key === this.selected ? "true" : "false"}
-        aria-label=${t.fixed ? `${t.label}, ${copy.fixed}` : t.label}
+        aria-label=${t.fixed ? `${spoken}, ${copy.fixed}` : spoken}
         aria-describedby=${described.length === 0 ? nothing : described.join(" ")}
         ?data-refused=${t.refused !== undefined}
+        ?data-small=${!showsName(p, GRID_SQUARE_PX)}
         style=${style}
         @click=${(e: Event) => this.#onTableClick(e, t.key)}
         @pointerdown=${(e: PointerEvent) => this.#onPointerDown(e, t, { kind: "move" })}
         @keydown=${(e: KeyboardEvent) => this.#onTableKey(e, t)}
         @blur=${() => this.#onTableBlur(t.key)}
       >
-        ${showsName(p, GRID_SQUARE_PX) ? html`<span class="name">${t.label}</span>` : nothing}
+        <span class="name" style=${styleMap({ fontSize })}>${name}</span>
         ${t.fixed ? html`<span class="fixed-marker" part="fixed-marker"></span>` : nothing}
       </button>
       ${t.refused === undefined ? nothing : this.#renderReason(t, p)}

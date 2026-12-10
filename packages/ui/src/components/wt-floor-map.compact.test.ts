@@ -663,6 +663,26 @@ it("uses the compact wait if the allergy mark leaves too little height for a ful
   expect(cue!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
 });
 
+it("draws a name too wide for a 30 px table whole and smaller, beside one that fits at its size", async () => {
+  await page.viewport(390, 700);
+  const tables = [table("B1", 5, 7, 3), table("B10", 14, 7, 3), table("C104", 24, 7, 3)];
+  const { map } = await compactMap(260, 340, tables, PHONE_FONT);
+  map.style.fontSize = "17px";
+  map.requestUpdate();
+  await map.updateComplete;
+  const sizes = tables.map(({ id }) => {
+    expect(button(map, id).getBoundingClientRect().width).toBe(30);
+    const name = button(map, id).querySelector<HTMLElement>('[part="name"]')!;
+    expect(name.textContent).toBe(id);
+    expect(name.scrollWidth, id).toBeLessThanOrEqual(name.clientWidth);
+    return parseFloat(getComputedStyle(name.querySelector("span") ?? name).fontSize);
+  });
+  expect(sizes[0]).toBe(17);
+  expect(sizes[1]).toBeLessThan(17);
+  expect(sizes[2]).toBeLessThan(sizes[1]!);
+  expect(sizes[2]).toBeGreaterThanOrEqual(10);
+});
+
 it("fits a landscape floor by its height and leaves room at its edges", async () => {
   await page.viewport(700, 390);
   const { map } = await compactMap(400, 200, [table("Near", 5, 7, 4), table("Far", 13, 15, 4)]);

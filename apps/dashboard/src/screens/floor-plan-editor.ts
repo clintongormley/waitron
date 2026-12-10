@@ -1143,6 +1143,7 @@ export class FloorPlanEditor extends LitElement {
               {
                 key: table.key,
                 label: table.label,
+                ...(table.shortName.trim() === "" ? {} : { shortLabel: table.shortName.trim() }),
                 fixed: table.fixed,
                 placement: table.placement,
                 ...(refused?.table === table ? { refused: refused.reason() } : {}),

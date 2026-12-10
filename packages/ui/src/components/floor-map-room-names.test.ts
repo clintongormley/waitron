@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FloorMapCue, FloorMapJob } from "../floor-map-fills.js";
 import { fakeCaptionMetrics } from "../test-helpers.js";
 import {
@@ -151,5 +151,14 @@ describe("RoomNameForm", () => {
     expect(form.shortNames(room, [...inputs], true, () => true)).toBe(false);
     expect(form.shortNames(room, [SCALE * 2, metrics], false, () => true)).toBe(false);
     expect(form.shortNames(room, [SCALE * 2, metrics], true, () => true)).toBe(true);
+  });
+
+  it("asks no table again while its inputs are equal", () => {
+    const form = new RoomNameForm();
+    const needsShort = vi.fn(() => false);
+    form.shortNames(room, [SCALE, metrics], true, needsShort);
+    expect(needsShort).toHaveBeenCalledTimes(2);
+    form.shortNames(room, [SCALE, metrics], true, needsShort);
+    expect(needsShort).toHaveBeenCalledTimes(2);
   });
 });
