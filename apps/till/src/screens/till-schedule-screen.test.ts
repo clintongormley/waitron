@@ -190,7 +190,28 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelector('[data-absence="a1"]')?.textContent).toContain(
       "28\u00a0Dec\u00a02026\u00a0– 3\u00a0Jan\u00a02027",
     );
-    expect(root(el).textContent).toContain(t("schedule.status.requested"));
+    expect(root(el).querySelector('[data-absence="a1"] .meta')?.textContent).toBe("Requested");
+  });
+
+  it.each([
+    ["es-ES", ["Solicitada", "Aprobada", "Rechazada"]],
+    ["ca-ES", ["Requested", "Approved", "Rejected"]],
+    ["ca-ES-valencia", ["Requested", "Approved", "Rejected"]],
+  ])("shows time-off statuses in %s", async (locale, labels) => {
+    const previous = currentLocale();
+    try {
+      setLocale(locale);
+      const requests = (["requested", "approved", "rejected"] as const).map((status) => ({
+        ...absences[0]!,
+        id: status,
+        status,
+      }));
+      const { el } = await mount(stubApi({ listMyAbsences: vi.fn().mockResolvedValue(requests) }));
+      const statuses = Array.from(root(el).querySelectorAll(".absence .meta"));
+      expect(statuses.map((status) => status.textContent)).toEqual(labels);
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("Request cover offers the chosen shift to the chosen colleague (toShiftId null)", async () => {
