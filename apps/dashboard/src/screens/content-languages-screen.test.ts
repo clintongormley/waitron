@@ -234,10 +234,13 @@ describe("content languages after the server comes back", () => {
       { liveData: new LiveData() },
     );
     const el = await mount(client);
-    await vi.waitFor(() => expect(q(el, "[data-test=gaps-error]")).not.toBeNull());
+    const connection = () => q(el, '[data-stage="unreachable"] [role="alert"]');
+    await vi.waitFor(() =>
+      expect(connection()?.textContent?.trim()).toBe(readStateCopy("es-ES").unreachable),
+    );
     vi.mocked(client.getContentTranslationGaps).mockResolvedValue([]);
     client.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-test=gaps-error]")).toBeNull());
+    await vi.waitFor(() => expect(connection()).toBeNull());
     expect(q(el, "[data-test=gaps-loading]")).toBeNull();
   });
 });
@@ -1099,4 +1102,24 @@ it("keeps an address until a fresh language list can resolve it", async () => {
   q(el, "[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(translations(el).open).toBe(true));
   expect(translations(el).language).toBe("fr");
+});
+
+it("retries both Translations reads from the one visible connection panel", async () => {
+  setLocale("en-GB");
+  const liveData = new LiveData();
+  const client = api({ liveData });
+  const el = await mount(client);
+  const timeout = { code: "connection.timed_out" };
+  vi.mocked(client.getContentLanguages).mockRejectedValue(timeout);
+  vi.mocked(client.getContentTranslationGaps).mockRejectedValue(timeout);
+  liveData.refresh();
+  const connection = page.getByText("Can't reach the box.", { exact: true });
+  await expect.poll(() => connection.elements()).toHaveLength(1);
+  expect(shown(el)).toEqual(["Catalan", "English", "German"]);
+  vi.mocked(client.getContentLanguages).mockResolvedValue({ ...CONFIG, languages: ["ca", "en"] });
+  vi.mocked(client.getContentTranslationGaps).mockResolvedValue([{ language: "en", count: 0 }]);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect.poll(() => shown(el)).toEqual(["Catalan", "English"]);
+  await expect.poll(() => rowOf(el, "en").textContent).toContain(t("content_gaps.none"));
+  expect(connection.elements()).toHaveLength(0);
 });

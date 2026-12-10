@@ -1,3 +1,5 @@
+import type { VenueConnectionFailure } from "./venue-settings-screen.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -98,6 +100,7 @@ export class VenuePrivacyPanel extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) readOnly = false;
   @state() private model?: VenuePrivacy;
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   @state() private readError: { error: unknown } | null = null;
   @state() private draft?: Draft;
   readonly #feedback = new FormFeedback(this);
@@ -118,10 +121,10 @@ export class VenuePrivacyPanel extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.readError = { error };
+      this.#setReadError({ error });
     },
     () => {
-      this.readError = null;
+      this.#setReadError(null);
     },
   );
 
@@ -144,6 +147,7 @@ export class VenuePrivacyPanel extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
+    this.#setReadError(null);
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues<this>): void {
@@ -274,7 +278,7 @@ export class VenuePrivacyPanel extends LitElement {
     if (place <= this.#shownPlace) return;
     this.#shownPlace = place;
     this.model = value;
-    this.readError = null;
+    this.#setReadError(null);
     this.#adopt(value);
   }
   async #reread(): Promise<boolean> {
@@ -285,7 +289,8 @@ export class VenuePrivacyPanel extends LitElement {
       if (generation === this.#generation) this.#show(place, value);
       return true;
     } catch (error) {
-      if (generation === this.#generation && place > this.#shownPlace) this.readError = { error };
+      if (generation === this.#generation && place > this.#shownPlace)
+        this.#setReadError({ error });
       return false;
     }
   }
@@ -347,6 +352,11 @@ export class VenuePrivacyPanel extends LitElement {
       </wt-form-actions>
     </form>`;
   }
+  #setReadError(failure: { error: unknown } | null): void {
+    this.readError = failure;
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#load());
+  }
+
   async #load(): Promise<void> {
     const generation = this.#generation;
     const query = dashboardQuery(
@@ -377,7 +387,9 @@ export class VenuePrivacyPanel extends LitElement {
     const editing = Boolean(this.draft);
     return html`${
       this.readError
-        ? dashboardReadNotice(this.readError.error, () => this.#load())
+        ? this.onConnectionFailure && isUnreachableReadError(this.readError.error)
+          ? nothing
+          : dashboardReadNotice(this.readError.error, () => this.#load())
         : !model
           ? html`<p role="status">${t("venue_settings.loading")}</p>`
           : nothing

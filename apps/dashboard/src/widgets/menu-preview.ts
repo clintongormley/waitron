@@ -278,6 +278,7 @@ export class MenuPreviewPanel extends LitElement {
   @property({ attribute: false }) preview: MenuPreview | null = null;
   @property({ type: Boolean }) active = true;
   @property({ type: Boolean }) failed = false;
+  @property({ attribute: false }) connectionShown = false;
   readonly #firstRead = new FirstListRead(
     this,
     () => this.active && this.preview === null && !this.failed,
@@ -438,6 +439,7 @@ export class MenuPreviewPanel extends LitElement {
   }
 
   #renderReadState() {
+    if (this.connectionShown) return nothing;
     if (this.failed)
       return html`<p class="error" role="alert" data-test="preview-error">
           ${this.failureReason || t("menu_preview.error")}

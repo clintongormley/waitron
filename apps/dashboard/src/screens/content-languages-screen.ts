@@ -1,3 +1,4 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -280,8 +281,8 @@ export class ContentLanguagesScreen extends LitElement {
     }
   }
 
-  async #loadGaps(): Promise<void> {
-    this.gapsFailed = null;
+  async #loadGaps(keepFailure = false): Promise<void> {
+    if (!keepFailure) this.gapsFailed = null;
     try {
       await this.#gapQueries.watch("getContentTranslationGaps", [], (value) => {
         this.gaps = value;
@@ -292,8 +293,8 @@ export class ContentLanguagesScreen extends LitElement {
     }
   }
 
-  async #load(): Promise<void> {
-    this.loadFailed = null;
+  async #load(keepFailure = false): Promise<void> {
+    if (!keepFailure) this.loadFailed = null;
     this.#loadStopped = false;
     try {
       await this.#queries.watch("getContentLanguageRules", [], (rules) => {
@@ -431,7 +432,7 @@ export class ContentLanguagesScreen extends LitElement {
         )}</wt-data-table
       >
       ${
-        this.gapsFailed
+        this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
           ? html`<div data-test="gaps-error">
               ${dashboardReadNotice(this.gapsFailed.error, () => void this.#loadGaps(), t("content_gaps.load_error"))}
             </div>`
@@ -571,6 +572,8 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   override render() {
+    const configUnreachable = isUnreachableReadError(this.loadFailed?.error);
+    const gapsUnreachable = isUnreachableReadError(this.gapsFailed?.error);
     return html`<dashboard-content-suggestions-bar
         page
         .service=${this.suggestions?.service ?? null}
@@ -596,7 +599,17 @@ export class ContentLanguagesScreen extends LitElement {
         </p>
       </dashboard-content-suggestions-bar>
       ${
-        this.loadFailed
+        configUnreachable || gapsUnreachable
+          ? dashboardReadNotice({ code: "connection.failed" }, () =>
+              Promise.all([
+                configUnreachable && this.#load(true),
+                gapsUnreachable && this.#loadGaps(true),
+              ]),
+            )
+          : nothing
+      }
+      ${
+        this.loadFailed && !configUnreachable
           ? dashboardReadNotice(
               this.loadFailed.error,
               () => void this.#load(),

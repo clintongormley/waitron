@@ -323,6 +323,8 @@ introduce un código postal de la provincia guardada. Después, pulsa **Guardar*
 configurando un local en otra provincia, introduce su dirección y revisa **Provincia** durante
 la configuración.
 
+Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volver a cargar los ajustes afectados.
+
 ## Buscar cuenta {#find-a-bill}
 
 Abre **Buscar cuenta** desde **Más** (☰). Si aparece **Cuentas y efectivo**, abre esa sección primero.

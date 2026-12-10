@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -21,17 +25,20 @@ export function isVenueSettingsTab(value: string | null): value is VenueSettings
   return (VENUE_SETTINGS_TABS as readonly string[]).includes(value ?? "");
 }
 
+export type VenueConnectionFailure = (failed: boolean, retry: () => Promise<unknown>) => void;
+
 /** A panel this session may see. The page owns the h1, so a panel renders none. */
 export interface VenueSettingsPanel {
   key: string;
   tab: VenueSettingsTab;
-  render(): TemplateResult;
+  render(onConnectionFailure?: VenueConnectionFailure): TemplateResult;
 }
 
 @customElement("dashboard-venue-settings-screen")
 export class VenueSettingsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     pageTitleStyles,
     css`
       :host {
@@ -53,6 +60,7 @@ export class VenueSettingsScreen extends LitElement {
   @property({ attribute: false }) panels: readonly VenueSettingsPanel[] = [];
   @state() private tab?: VenueSettingsTab;
 
+  readonly #connectionFailures = new Map<string, () => Promise<unknown>>();
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
 
   #tabs(): VenueSettingsTab[] {
@@ -92,6 +100,34 @@ export class VenueSettingsScreen extends LitElement {
     this.#restore();
   }
 
+  #reportConnection(key: string): VenueConnectionFailure {
+    return (failed, retry) => {
+      const changed = this.#connectionFailures.has(key) !== failed;
+      if (failed) this.#connectionFailures.set(key, retry);
+      else this.#connectionFailures.delete(key);
+      if (changed) this.requestUpdate();
+    };
+  }
+
+  #renderPanels(tab: VenueSettingsTab): TemplateResult {
+    const panels = this.panels.filter((panel) => panel.tab === tab);
+    const retries = panels.flatMap(({ key }) => this.#connectionFailures.get(key) ?? []);
+    return html`<div class="panels" slot=${tab} data-test=${`venue-settings-${tab}`}>
+      ${
+        retries.length
+          ? dashboardReadNotice({ code: "connection.failed" }, () =>
+              Promise.all(retries.map((retry) => retry())),
+            )
+          : nothing
+      }
+      ${repeat(
+        panels,
+        (panel) => panel.key,
+        (panel) => panel.render(tab === "venue" ? this.#reportConnection(panel.key) : undefined),
+      )}
+    </div>`;
+  }
+
   override render(): TemplateResult {
     const tabs = this.#tabs();
     return html`<h1>${t("venue_settings.title")}</h1>
@@ -107,14 +143,7 @@ export class VenueSettingsScreen extends LitElement {
               ${repeat(
                 tabs,
                 (tab) => tab,
-                (tab) =>
-                  html`<div class="panels" slot=${tab} data-test=${`venue-settings-${tab}`}>
-                    ${repeat(
-                      this.panels.filter((panel) => panel.tab === tab),
-                      (panel) => panel.key,
-                      (panel) => panel.render(),
-                    )}
-                  </div>`,
+                (tab) => this.#renderPanels(tab),
               )}
             </wt-tabs>`
       }`;

@@ -38,7 +38,10 @@ export abstract class PaymentSwitchPanel extends LitElement {
   /** Said when a save is refused because the settings changed after they were read. */
   protected abstract readonly conflictKey: StringKey;
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
+  @property({ attribute: false }) onConnectionFailure?: (
+    failed: boolean,
+    retry: () => Promise<void>,
+  ) => void;
   @state() protected draft?: boolean;
   @state() protected latest?: PaymentSettingsView;
   @state() private saving = false;
@@ -68,7 +71,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
 
   #setReadError(failure: { error: unknown } | null): void {
     this.readError = failure;
-    this.onConnectionFailure?.(isUnreachableReadError(failure?.error));
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#watch());
   }
 
   retryConnectionRead(): Promise<void> | undefined {

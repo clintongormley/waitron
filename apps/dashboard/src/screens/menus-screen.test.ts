@@ -11111,3 +11111,51 @@ it("starts on All and offers only the current menu status filters", async () => 
   );
   expect(filter!.value).toBe("");
 });
+
+it("retries the menu list and the open Structure read from one connection panel", async () => {
+  setLocale("en-GB");
+  const liveData = new LiveData();
+  const client = api({ liveData });
+  const readMenu = client.getMenuRead.getMockImplementation()!;
+  const el = await mount(client, LUNCH_PATH);
+  await expect.poll(() => structure(el)).not.toBeNull();
+  const timeout = { code: "connection.timed_out" };
+  client.listMenus.mockRejectedValue(timeout);
+  client.getMenuRead.mockRejectedValue(timeout);
+  liveData.refresh();
+  const connection = page.getByText("Can't reach the box.", { exact: true });
+  await expect.poll(() => connection.elements()).toHaveLength(1);
+  expect(structure(el)).not.toBeNull();
+  client.listMenus.mockResolvedValue(
+    menus.map((menu) => (menu.id === "menu-lunch" ? { ...menu, name: "New lunch" } : menu)),
+  );
+  client.getMenuRead.mockImplementation(readMenu);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect.element(page.getByRole("heading", { name: "New lunch" })).toBeVisible();
+  await expect.poll(() => connection.elements()).toHaveLength(0);
+  expect(structure(el)).not.toBeNull();
+});
+
+it.each(["home", "preview"])(
+  "keeps just the connection retry in the open Menus %s tab",
+  async (view) => {
+    setLocale("en-GB");
+    const liveData = new LiveData();
+    const client = api({ liveData });
+    await mount(client, `/menus/menu/menu-lunch/view/${view}`);
+    await expect
+      .element(page.getByRole("heading", { name: "Lunch Menu", exact: true }))
+      .toBeVisible();
+    await vi.waitFor(() => expect(client.getMenuPreview).toHaveBeenCalled());
+    const timeout = { code: "connection.timed_out" };
+    client.listMenus.mockRejectedValue(timeout);
+    client.getMenuRead.mockRejectedValue(timeout);
+    liveData.refresh();
+    await expect
+      .element(page.getByText("Can't reach the box.", { exact: true }).first())
+      .toBeVisible();
+    await expect
+      .poll(() => page.getByRole("button", { name: "Try again", exact: true }).elements())
+      .toHaveLength(1);
+  },
+);

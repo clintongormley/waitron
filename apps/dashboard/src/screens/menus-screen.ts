@@ -2262,6 +2262,10 @@ export class MenusScreen extends LitElement {
     return this.#load();
   }
 
+  #sharesEditorConnection(failure: { error: unknown } | null): boolean {
+    return isUnreachableReadError(this.loadError?.error) && isUnreachableReadError(failure?.error);
+  }
+
   #renderLoadState() {
     return this.loadError
       ? html`<div data-test="load-error">
@@ -2284,11 +2288,12 @@ export class MenusScreen extends LitElement {
     const savedPhotoProducts = draft.savedProductIds(true);
     const structure = this.view === "structure" ? draft.structure : this.structure;
     const busy = this.busy || this.#structureSave.saving;
-    const error = this.structureError
-      ? html`<div data-test="structure-error">
-          ${dashboardReadNotice(this.structureError.error, () => this.#watchStructure(), t("menus.structure_error"))}
-        </div>`
-      : nothing;
+    const error =
+      this.structureError && !this.#sharesEditorConnection(this.structureError)
+        ? html`<div data-test="structure-error">
+            ${dashboardReadNotice(this.structureError.error, () => this.#watchStructure(), t("menus.structure_error"))}
+          </div>`
+        : nothing;
     if (structure === null)
       return html`${error}${
         this.structureError ? nothing : this.#structureRead.render("structure-loading")
@@ -2782,6 +2787,7 @@ export class MenusScreen extends LitElement {
       .status=${this.status}
       .preview=${this.preview}
       .failed=${this.previewError !== null}
+      .connectionShown=${this.#sharesEditorConnection(this.previewError)}
       .failureReason=${this.previewResetRequired ? codeMessage("menu.reset_required") : ""}
       .publishing=${this.publishing.has(this.menuId!)}
       .result=${this.publishResult}
@@ -2801,11 +2807,12 @@ export class MenusScreen extends LitElement {
   }
 
   #renderHome() {
-    const loadError = this.homeLoadError
-      ? html`<div data-test="home-load-error">
-          ${dashboardReadNotice(this.homeLoadError.error, () => this.#watchHome(this.menuId!), t("home.error"))}
-        </div>`
-      : nothing;
+    const loadError =
+      this.homeLoadError && !this.#sharesEditorConnection(this.homeLoadError)
+        ? html`<div data-test="home-load-error">
+            ${dashboardReadNotice(this.homeLoadError.error, () => this.#watchHome(this.menuId!), t("home.error"))}
+          </div>`
+        : nothing;
     const home = this.#homeSave.home;
     if (home === null)
       return html`${loadError}${
@@ -2853,6 +2860,7 @@ export class MenusScreen extends LitElement {
         }}
       ></dashboard-device-home-preview>`;
     if (!this.previewError) return this.#homePreviewRead.render("home-preview-loading");
+    if (this.#sharesEditorConnection(this.previewError)) return nothing;
     return html`<div data-test="home-preview-error">
       ${dashboardReadNotice(this.previewError.error, () => this.#watchPreview(this.menuId!), this.previewResetRequired ? undefined : t("home.preview_error"))}
     </div>`;
