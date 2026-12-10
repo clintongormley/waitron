@@ -313,6 +313,9 @@ describe("dashboard attendance corrections", () => {
     await change(m.root, "attendanceDay", "2026-10-14");
     await click(m.root, "[data-open-day]");
     await expect.poll(() => m.root.querySelector("[data-day]")).not.toBeNull();
+    expect(m.root.querySelector('[data-day] [role="status"]')?.textContent).toBe(
+      "No recorded times on this date.",
+    );
     await click(m.root, "[data-edit-day]");
     const dialog = m.root.querySelector<LitElement & { open: boolean }>(
       "workforce-attendance-correction-dialog",

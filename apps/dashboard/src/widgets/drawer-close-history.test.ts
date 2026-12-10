@@ -206,11 +206,18 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("says there are no drawer counts for dates without any", async () => {
+it("shows shapes until the dates are confirmed to have no drawer counts", async () => {
   const { api, getDrawerCloses } = fixture();
-  getDrawerCloses.mockResolvedValue({ ...history, closes: [] });
+  let answer!: (report: DrawerCloseHistoryDto) => void;
+  const pending = new Promise<DrawerCloseHistoryDto>((resolve) => (answer = resolve));
+  getDrawerCloses.mockReturnValue(pending);
   const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+  await vi.waitFor(() => expect(body(el)?.querySelector("wt-placeholder")).toBeTruthy());
+  expect(text(el)).not.toContain(t("sales.drawer_empty"));
+  answer({ ...history, closes: [] });
   await vi.waitFor(() => expect(text(el)).toContain(t("sales.drawer_empty")));
+  expect(body(el)!.querySelector('wt-card [role="status"]')).not.toBeNull();
+  expect(body(el)!.querySelector("wt-placeholder")).toBeNull();
   expect(body(el)!.querySelector('wt-combobox[name="drawerId"]')).toBeNull();
 });
 

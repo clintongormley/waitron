@@ -2,6 +2,8 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { type DataTableColumn, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-card.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { CategorySalesDto, CategoryTotalDto } from "../api/reporting-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { PATH_SEPARATOR } from "./category-form.js";
@@ -56,7 +58,9 @@ function categoryRows(
 
 export function renderCategorySales(report: CategorySalesDto): TemplateResult {
   if (report.tree.length === 0) {
-    return html`<p class="muted" data-test="categories-empty">${t("sales.empty_sellers")}</p>`;
+    return html`<wt-card data-test="categories-empty"
+      >${emptyReadMessage(t("sales.empty_sellers"))}</wt-card
+    >`;
   }
   const money = (value: string) => formatMoney(value, currentLocale());
   const warning = report.grossComplete

@@ -20,6 +20,8 @@ import {
   submitOnEnter,
   type DraftScope,
 } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import "@waitron/ui/src/components/wt-card.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
 import "../widgets/attendance-export-dialog.js";
 import { HoursApi } from "../api/hours.js";
@@ -77,6 +79,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     attendanceDisputeStyles,
     attendanceCorrectionsStyles,
     FirstListRead.styles,
+    emptyReadMessageStyles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
@@ -101,7 +104,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
   @state() private readError = "";
-  readonly #hoursRead = new FirstListRead(this, () => !this.#editor.open && this.#pending());
+  readonly #hoursRead = new FirstListRead(this, () => !this.#editor.open && this.#hoursPending());
+  readonly #dayRead = new FirstListRead(this, () => !this.#editor.open && this.#dayPending());
   #api?: AttendanceApi;
   #generation = 0;
   #initialized = false;
@@ -468,7 +472,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
             ></dashboard-hours-record>
           </section>`
         : this.hours
-          ? html`<p>${t("attendance.no_times")}</p>`
+          ? html`<wt-card>${emptyReadMessage(t("attendance.no_times"))}</wt-card>`
           : nothing
     }`;
   }
@@ -573,14 +577,19 @@ export class AttendanceCorrectionsScreen extends LitElement {
       corrected.extension?.missingEntryKind ?? corrected.entryKind,
     );
   }
-  #pending(): boolean {
-    return (!this.lookups && !this.readError) || this.reading || this.hoursReading;
+  #hoursPending(): boolean {
+    return this.hours === null && this.hoursReading;
+  }
+
+  #dayPending(): boolean {
+    return this.reading && (this.view?.date !== this.date || this.view.personId !== this.personId);
   }
 
   override render() {
     const commands = this.#commands;
     const selected = this.#selected;
     const editor = this.#editor;
+    const dayPending = !editor.open && this.#dayPending();
     const disabled = this.#blocked || editor.open || !this.lookups;
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
     const screen = html`<div class="screen" ?hidden=${editor.open}>
@@ -599,7 +608,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           }
         },
       })}
-      ${!editor.open && this.#pending() ? this.#hoursRead.render() : nothing}
+      ${!editor.open && this.#hoursPending() ? this.#hoursRead.render() : nothing}
       ${this.lookups ? this.#hoursRecord(disabled) : nothing}
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];
@@ -626,14 +635,15 @@ export class AttendanceCorrectionsScreen extends LitElement {
           )}
         </section>`;
       })}
+      ${dayPending ? this.#dayRead.render("day-loading", !this.#hoursPending()) : nothing}
       ${
-        this.view
+        this.view && !dayPending
           ? html`<section data-day>
               <h2>
                 ${this.#person(this.view.personId)} ·
                 ${hoursDate(this.view.date, this.periodFrom?.start)}
               </h2>
-              ${this.view.record.entries.length === 0 ? html`<p>${t("attendance.no_times")}</p>` : nothing}
+              ${this.view.record.entries.length === 0 ? emptyReadMessage(t("attendance.no_times")) : nothing}
               <ul>
                 ${this.view.record.entries.map((projected) => html`${this.#history(projected.entry, this.view!)}${projected.effective && projected.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}${projected.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}${projected.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}`)}
               </ul>

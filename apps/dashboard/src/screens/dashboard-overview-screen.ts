@@ -7,6 +7,7 @@ import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import { BAND_RANK, formatMoney, formatRelativeDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { countOf } from "../widgets/count-text.js";
@@ -33,6 +34,7 @@ export class OverviewScreen extends LitElement {
     pageTitleStyles,
     metricStyles,
     topSellersStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -217,7 +219,7 @@ export class OverviewScreen extends LitElement {
       ${renderDepartmentTakings(overview.departmentTakings, "waitron.overview.departments")}
       <wt-card class="top-sellers" data-test="top-sellers">
         <h2 slot="header">${t("overview.top_sellers_title")}</h2>
-        ${renderTopSellers(overview.topSellers, this.#topSellerLabels())}
+        ${renderTopSellers(overview.topSellers, this.#topSellerLabels(), true)}
       </wt-card>
     `;
   }

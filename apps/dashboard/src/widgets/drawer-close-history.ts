@@ -4,14 +4,17 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DrawerCloseHistoryDto, ReportPrinter } from "../api/reporting-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { FirstListRead } from "./first-list-read.js";
 
 type Close = DrawerCloseHistoryDto["closes"][number];
 
@@ -19,6 +22,7 @@ type Close = DrawerCloseHistoryDto["closes"][number];
 export class DrawerCloseHistory extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -50,12 +54,14 @@ export class DrawerCloseHistory extends LitElement {
         color: var(--wt-color-text-muted);
       }
     `,
+    emptyReadMessageStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property() from = "";
   @property() to = "";
   @property({ attribute: false }) printer?: ReportPrinter;
+  @property({ attribute: false }) showWaitingNotice = true;
   @state() private report: DrawerCloseHistoryDto | null = null;
   @state() private drawerId = "";
   @state() private readingError = "";
@@ -63,6 +69,7 @@ export class DrawerCloseHistory extends LitElement {
   @state() private printError = "";
   @state() private sentTo = "";
   #rangeVersion = 0;
+  readonly #firstRead = new FirstListRead(this, () => this.#pending());
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -122,6 +129,10 @@ export class DrawerCloseHistory extends LitElement {
     }
   }
 
+  #pending(): boolean {
+    return this.report === null && this.readingError === "";
+  }
+
   override render() {
     const closes = this.report?.closes ?? [];
     const drawers = [...new Map(closes.map(({ drawerId, drawerName }) => [drawerId, drawerName]))];
@@ -157,6 +168,7 @@ export class DrawerCloseHistory extends LitElement {
               ></wt-combobox>`
         }
         ${this.readingError ? html`<p class="error" role="alert">${codeMessage(this.readingError)}</p>` : nothing}
+        ${this.#pending() ? this.#firstRead.render("drawer-loading", this.showWaitingNotice) : nothing}
         ${
           pending.length === 0
             ? nothing
@@ -166,7 +178,7 @@ export class DrawerCloseHistory extends LitElement {
               `
         }
         ${renderRows(completed)}
-        ${this.report !== null && visible.length === 0 ? html`<p>${t("sales.drawer_empty")}</p>` : nothing}
+        ${this.report !== null && visible.length === 0 ? html`<wt-card>${emptyReadMessage(t("sales.drawer_empty"))}</wt-card>` : nothing}
         <div class="error" role="alert">
           ${this.printError ? codeMessage(this.printError) : nothing}
         </div>

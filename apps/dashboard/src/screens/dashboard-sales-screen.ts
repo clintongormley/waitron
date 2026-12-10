@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
@@ -70,6 +71,7 @@ export class SalesScreen extends LitElement {
     topSellersStyles,
     FirstListRead.styles,
     categorySalesStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -489,6 +491,7 @@ export class SalesScreen extends LitElement {
                 .from=${this.from}
                 .to=${this.to}
                 .printer=${this.printers?.find(({ id }) => id === this.printerId)}
+                .showWaitingNotice=${!this.#reportPending() && !this.#categoryPending()}
               ></dashboard-drawer-close-history>
               ${this.#renderCategories()}
             `

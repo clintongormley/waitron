@@ -2,6 +2,8 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { type DataTableColumn, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-card.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { quantity } from "../quantity.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { TopSellerRow } from "../api/reporting-api.js";
@@ -21,9 +23,14 @@ type Seller = Pick<TopSellerRow, "name" | "quantity" | "total"> & {
   productName?: string;
 };
 
-export function renderTopSellers(rows: TopSellerRow[], labels: TopSellersLabels): TemplateResult {
+export function renderTopSellers(
+  rows: TopSellerRow[],
+  labels: TopSellersLabels,
+  inCard = false,
+): TemplateResult {
   if (rows.length === 0) {
-    return html`<p class="muted" data-test="empty">${labels.empty}</p>`;
+    const message = emptyReadMessage(labels.empty);
+    return inCard ? message : html`<wt-card data-test="top-sellers-empty">${message}</wt-card>`;
   }
   const sellers: Seller[] = rows.flatMap(({ variants, ...product }, index) => {
     const key = `seller-row-${index}`;

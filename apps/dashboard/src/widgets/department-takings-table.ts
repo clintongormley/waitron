@@ -1,6 +1,8 @@
 import { html } from "lit";
 import type { DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-card.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMoney } from "@waitron/shared";
 import type { DepartmentTakingsDto } from "../api/reporting-api.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -9,7 +11,9 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
   const title = t("reports.by_department");
   if (rows.length === 0)
     return html`<h2>${title}</h2>
-      <p class="muted" data-test="departments-empty">${t("reports.departments_empty")}</p>`;
+      <wt-card data-test="departments-empty"
+        >${emptyReadMessage(t("reports.departments_empty"))}</wt-card
+      >`;
   const locale = currentLocale();
   const money = (value: string) => formatMoney(value, locale);
   const name = (row: DepartmentTakingsDto) => row.departmentName ?? t("reports.unallocated");

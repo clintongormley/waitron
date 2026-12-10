@@ -211,9 +211,9 @@ describe("dashboard-overview-screen", () => {
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
     await flush(el);
     expect(api.getSalesOverview).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector('[data-test="departments-empty"]')?.textContent).toContain(
-      "No hay cobros",
-    );
+    expect(
+      el.shadowRoot!.querySelector('[data-test="departments-empty"] [role="status"]')?.textContent,
+    ).toContain("No hay cobros");
     const root = el.shadowRoot!;
     expect(root.querySelector('[data-test="department-table"]')).toBeNull();
     expect(root.querySelector("[data-test=gross-total]")!.textContent).toBe("1279,50\u00a0€");
@@ -325,7 +325,9 @@ describe("dashboard-overview-screen", () => {
     });
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=empty]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector('wt-card[data-test="top-sellers"] [role="status"]')?.textContent,
+    ).toBe(t("overview.empty_sellers"));
   });
 
   it("shows the error banner when the load rejects", async () => {

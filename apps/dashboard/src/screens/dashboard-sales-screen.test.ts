@@ -455,18 +455,23 @@ describe("dashboard-sales-screen", () => {
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-09-27", "2030-06-15");
   });
 
-  it("shows first-read shapes when the daily report and category report are still pending", async () => {
+  it("shows shapes for each pending report with one waiting notice", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const api = stubApi({
       getDailyClose: vi.fn().mockReturnValue(new Promise(() => {})),
       getCategorySales: vi.fn().mockReturnValue(new Promise(() => {})),
+      getDrawerCloses: vi.fn().mockReturnValue(new Promise(() => {})),
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     const root = el.shadowRoot!;
     expect(root.querySelector("wt-date-range-filter")).not.toBeNull();
-    await vi.waitFor(() => {
-      expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
-      expect(root.querySelector("[data-test=categories] wt-placeholder")).not.toBeNull();
-    });
+    await vi.advanceTimersByTimeAsync(5_100);
+    const drawer = root.querySelector("dashboard-drawer-close-history")?.shadowRoot;
+    expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
+    expect(root.querySelector("[data-test=categories] wt-placeholder")).not.toBeNull();
+    expect(drawer?.querySelector("wt-placeholder")).toBeTruthy();
+    expect(root.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
+    expect(drawer?.querySelector('[data-stage="waiting"]')).toBeNull();
   });
 
   it("defaults to a single-day close for today, calling getDailyClose(today)", async () => {
@@ -476,6 +481,15 @@ describe("dashboard-sales-screen", () => {
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
     expect(api.getDailyClose).toHaveBeenCalledWith(today());
     expect(api.getSalesPeriod).not.toHaveBeenCalled();
+  });
+
+  it("frames the message when the day has no top sellers", async () => {
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, topSellers: [] }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    expect(
+      el.shadowRoot!.querySelector('[data-test="top-sellers-empty"] [role="status"]')?.textContent,
+    ).toBe(t("sales.empty_sellers"));
   });
 
   it("renders the per-device tender table, VAT-by-rate table, counts and top sellers on a single day", async () => {
