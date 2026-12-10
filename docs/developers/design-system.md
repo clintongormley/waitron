@@ -1044,14 +1044,14 @@ it cannot see dynamically built tags or determine whether the runtime columns of
 file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
-For a dashboard list, give the table a `phoneRow(row)` callback that returns `title` and optional
-`end` and `detail` content. Set `phoneRowLabel` if the summary needs a different heading from the
+For a dashboard list, give the table a `phoneRow(row, context)` callback that returns `title` and optional
+`end` and `detail` content. The second argument is the same context passed to a regular cell. Set `phoneRowLabel` if the summary needs a different heading from the
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
 pinned end columns and row controls. Top-level rows without an expand control start at the usual
 text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
 Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional
-`disclosure.detail` stays beside the count. The table keeps the row’s own
+`disclosure.detail` stays beside the count. Use `disclosure.description` to name the row while leaving the count as the button’s label. The table keeps the row’s own
 action and uses the same expand and collapse state. When the whole row toggles or the row has no
 children to show, the count is text.
 Headings remain accessible and appear when focused. Search,

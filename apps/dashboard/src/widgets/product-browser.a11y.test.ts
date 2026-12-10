@@ -56,7 +56,8 @@ const PRODUCTS = [
 
 registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
-beforeEach(() => {
+beforeEach(async () => {
+  if (innerWidth !== 1280 || innerHeight !== 844) await page.viewport(1280, 844);
   sessionStorage.clear();
   localStorage.clear();
   localStorage.setItem("waitron.products.view", "tree");

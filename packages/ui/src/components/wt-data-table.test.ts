@@ -5543,7 +5543,10 @@ test("a phone branch opens from its detail control while the row keeps its own a
       rowClick,
       phoneRow: (row) => ({
         title: row.name,
-        disclosure: row.id === "b" ? { label: "1 member", detail: "On duty" } : undefined,
+        disclosure:
+          row.id === "b"
+            ? { label: "1 member", detail: "On duty", description: row.name }
+            : undefined,
       }),
     });
     const root = el.shadowRoot!;
@@ -5554,6 +5557,7 @@ test("a phone branch opens from its detail control while the row keeps its own a
     expect(getComputedStyle(toggle.querySelector("wt-icon")!).color).toBe(
       getComputedStyle(button).color,
     );
+    expect(button).toHaveAccessibleDescription("Bea");
     const child = () => root.querySelector('tr[data-row-key="a"]');
     expect(child()).toBeNull();
     const rawClick = vi.fn();
@@ -5577,6 +5581,43 @@ test("a phone branch opens from its detail control while the row keeps its own a
     expect(parent.querySelector('[part="phone-row-toggle"]')).toBeNull();
     expect(parent.textContent).toContain("1 member");
     expect(parent.textContent).toContain("On duty");
+  });
+});
+
+test("phone summaries receive the tree cell context after filtering and searching", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await a461Table({
+      columns: [
+        {
+          ...treeColumns[0]!,
+          filter: {
+            label: "Item",
+            allLabel: "All",
+            value: (row) => row.id,
+            options: [{ value: "iced", label: "Iced coffee" }],
+          },
+        },
+      ],
+      searchTerm: "",
+      filterCandidates: (rows) => rows,
+      rowJoinsParent: (row) => row.id === "iced",
+      phoneRow: (row, context) => ({
+        title: row.name,
+        detail: context.searchRoot ? "Search result" : undefined,
+        end: context.ancestorOnly
+          ? context.filterMatches?.map(({ id }) => id).join(", ")
+          : undefined,
+      }),
+    });
+    const row = (key: string) => el.shadowRoot!.querySelector(`tr[data-row-key="${key}"]`)!;
+    el.chooseFilter("name", ["iced"]);
+    await el.updateComplete;
+    expect(row("coffee")?.querySelector('[part="phone-row-end"]')?.textContent).toBe("iced");
+    el.searchTerm = "coffee";
+    await el.updateComplete;
+    expect(row("iced")?.querySelector('[part="phone-row-detail"]')?.textContent).toBe(
+      "Search result",
+    );
   });
 });
 

@@ -55,7 +55,7 @@ import {
   phoneRowColumns,
   phoneRowStyles,
   renderPhoneRow,
-  type TablePhoneRow,
+  type PhoneRowSummary,
 } from "./wt-data-table-phone-row.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
 import { TableFilterTags, type TableFilterTag } from "./wt-data-table-filter-tags.js";
@@ -746,7 +746,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property({ attribute: false }) columns: readonly DataTableColumn<Row>[] = [];
   /** Layout can omit cells while retaining the current column choices, sort and filters. */
   @property({ attribute: false }) layoutHiddenColumns?: readonly string[];
-  @property({ attribute: false }) phoneRow?: (row: Row) => TablePhoneRow;
+  @property({ attribute: false }) phoneRow?: PhoneRowSummary<Row>;
   @property() phoneRowLabel?: string;
   @property({ attribute: false }) rowKey: (row: Row, index: number) => string = (_row, index) =>
     String(index);
@@ -3353,8 +3353,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const branch = hasChildren && collapsible && (!held || this.collapseDescendants);
                 const mode = this.rowActivation?.(row) ?? "click";
                 const toggles = mode === "toggle" && branch;
-                const phone = this.hasAttribute("phone-rows") ? this.phoneRow?.(row) : undefined;
-                const inlineToggle = branch && !toggles && !!phone?.disclosure;
+                const phone = this.matches("[phone-rows]") && this.phoneRow?.(row, cellContext);
+                const inlineToggle = branch && !toggles && phone && !!phone.disclosure;
                 const clicks = mode === "click" && this.rowClick !== undefined;
                 const href = clicks ? this.rowHref?.(row) : null;
                 const toggleLabel = this.rowToggleLabel

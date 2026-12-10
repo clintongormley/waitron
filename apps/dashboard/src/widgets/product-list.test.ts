@@ -100,10 +100,16 @@ async function mountTree(props: Partial<ProductList> = {}) {
   return { el, table, root: await tableRoot(el) };
 }
 
-/** Clicks a category row's own activator, as a click anywhere on the row does. */
+function branchButton(row: Element) {
+  return (row
+    .querySelector('wt-button[part="phone-row-toggle"]')
+    ?.shadowRoot?.querySelector("button") ??
+    row.querySelector<HTMLButtonElement>("button.row-activate, .tree-toggle"))!;
+}
+
 async function openRow(el: ProductList, key: string): Promise<void> {
   const root = await tableRoot(el);
-  root.querySelector<HTMLButtonElement>(`tr[data-row-key="${key}"] .row-activate`)!.click();
+  branchButton(root.querySelector(`tr[data-row-key="${key}"]`)!).click();
   await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
 }
 
@@ -566,8 +572,8 @@ describe("product-list", () => {
     expect(actions.tagName).toBe("WT-ROW-ACTIONS");
     expect(actions.getAttribute("label")).toContain("Cheesecake");
     expect(actions.querySelector('[data-test="edit-p7"]')?.textContent).toContain(t("action.edit"));
-    expect(actions.querySelector('[data-test="delete-p7"]')?.textContent).toContain(
-      t("action.delete"),
+    expect(actions.querySelector('[data-test="delete-p7"]')?.textContent?.trim()).toBe(
+      t("action.delete_dialog"),
     );
   });
 
@@ -1209,9 +1215,8 @@ describe("product-list", () => {
         }),
       ],
     });
-    el.parentElement!.style.width = "441px";
-    await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
-    expect(table.hasAttribute("data-phone")).toBe(false);
+    el.parentElement!.style.width = "800px";
+    await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(false));
     root.querySelector<HTMLElement>('tr[data-row-key="stew"] .tree-toggle')!.click();
     await table.updateComplete;
     await new Promise<void>((resolve) =>
@@ -1790,113 +1795,49 @@ describe("product-list", () => {
       });
       el.parentElement!.style.width = "374px";
       await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
-      const nameCell = (key: string) => cellUnder(root, key, t("product.name"));
-      const rootName = nameCell("root");
-      const probe = rootName.appendChild(document.createElement("span"));
+      const row = (key: string) => root.querySelector(`tr[data-row-key="${key}"]`)!;
+      const count = (key: string) => row(key).querySelector('[part="phone-row-disclosure"]')!;
+      const closed = count("folder:d").querySelector('[part="unavailable-count"]')!;
+      expect(closed.textContent?.trim()).toBe(
+        `· ${locale === "en-GB" ? "2 unavailable" : "2 no disponibles"}`,
+      );
+      const probe = row(ROOT_KEY).appendChild(document.createElement("span"));
       probe.style.color = "var(--wt-color-danger)";
       const danger = getComputedStyle(probe).color;
       probe.remove();
-      const checkMenuDots = (cell: Element, icon: Element, label: string) => {
-        const bounds = cell.getBoundingClientRect();
-        const line = Number.parseFloat(getComputedStyle(cell, "::before").insetInlineStart);
-        const dots = icon.getBoundingClientRect();
-        expect
-          .soft((dots.left + dots.right) / 2, label)
-          .toBeCloseTo((bounds.left + line + bounds.right) / 2, 0);
-      };
-      const checkActions = (view: string) => {
-        const actions = cellUnder(root, "ham", t("staff.actions"));
-        const heading = root.querySelector('[part~="column-actions"]')!;
-        checkMenuDots(heading, heading.querySelector("wt-icon")!, `${view} Actions heading`);
-        checkMenuDots(
-          actions,
-          actions.querySelector("wt-row-actions")!.shadowRoot!.querySelector("wt-icon")!,
-          `${view} row menu`,
-        );
-      };
-      const checkPriceAndSwitch = () => {
-        const cell = cellUnder(root, "ham", t("product.price"));
-        const amount = cell.querySelector('[data-test="price"]')!.getBoundingClientRect();
-        const unit = cell.querySelector('[data-test="price-unit"]')!.getBoundingClientRect();
-        const track = cellUnder(root, "ham", t("editor.available"))
-          .querySelector("wt-switch")!
-          .shadowRoot!.querySelector(".track")!;
-        const heading = document.createRange();
-        heading.selectNodeContents(root.querySelector('[part~="column-heading-price"]')!);
-        const nameHeading = document.createRange();
-        nameHeading.selectNodeContents(root.querySelector('[part~="column-heading-name"]')!);
-        const actions = cellUnder(root, "ham", t("staff.actions"));
-        const divider =
-          actions.getBoundingClientRect().left +
-          Number.parseFloat(getComputedStyle(actions, "::before").insetInlineStart);
-        expect.soft(unit.left).toBeGreaterThan(amount.right);
-        expect.soft(unit.top).toBeLessThan(amount.bottom);
-        expect.soft(track.getBoundingClientRect().left - unit.right).toBeGreaterThanOrEqual(12);
-        expect.soft(heading.getBoundingClientRect().right).toBeCloseTo(unit.right, 0);
-        expect
-          .soft(heading.getBoundingClientRect().top, "Tree Price heading")
-          .toBeCloseTo(nameHeading.getBoundingClientRect().top, 0);
-        expect
-          .soft(divider - track.getBoundingClientRect().right, "Tree switch gap")
-          .toBeCloseTo(8, 0);
-      };
-      const count = root.querySelector('[data-test="count-d"]')!;
-      const closedSuffix = count.querySelector('[part~="unavailable-count"]');
-      expect
-        .soft(closedSuffix?.textContent?.trim())
-        .toBe(`· ${locale === "en-GB" ? "2 unavailable" : "2 no disponibles"}`);
-      expect.soft(closedSuffix && getComputedStyle(closedSuffix).color).toBe(danger);
+      expect(getComputedStyle(closed).color).toBe(danger);
       await openRow(el, "folder:d");
-      const toggle = nameCell("coffee").querySelector<HTMLButtonElement>(".tree-toggle")!;
-      const scroller = root.querySelector(".scroll")!;
-      expect
-        .soft(toggle.getBoundingClientRect().left)
-        .toBeGreaterThanOrEqual(scroller.getBoundingClientRect().left);
-      toggle.click();
-      await table.updateComplete;
-      checkPriceAndSwitch();
-      checkActions("Tree");
+      await openRow(el, "coffee");
       for (const key of ["coffee", "coffee:single", "coffee:double"]) {
-        const cell = nameCell(key);
-        const name =
-          key === "coffee"
-            ? cell.querySelector("strong")!
-            : cell.querySelector('[part~="variant-name"] > span')!;
-        const line = document.createRange();
-        line.selectNodeContents(
-          [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!,
-        );
-        expect.soft(line.getClientRects().length, key).toBe(1);
+        const name = row(key).querySelector('strong, [part="phone-variant-name"]')!;
+        const text = document.createRange();
+        text.selectNodeContents(name);
+        expect(text.getClientRects().length, key).toBe(1);
       }
-      const price = cellUnder(root, "coffee", t("product.price")).querySelector(
-        '[data-test="price"]',
-      )!;
-      const variantCount = nameCell("coffee").querySelector('[data-test="variant-count"]')!;
-      const suffix = variantCount.querySelector('[part~="unavailable-count"]');
-      expect.soft(suffix && getComputedStyle(suffix).color).toBe(danger);
-      expect.soft(getComputedStyle(variantCount).color).not.toBe(danger);
-      const suffixText = document.createTreeWalker(suffix!, NodeFilter.SHOW_TEXT);
-      let words = suffixText.nextNode();
-      while (words && !words.textContent?.includes("1")) words = suffixText.nextNode();
+      const suffix = count("coffee").querySelector('[part="unavailable-total"]')!;
+      expect(getComputedStyle(suffix).color).toBe(danger);
+      expect(getComputedStyle(branchButton(row("coffee"))).color).not.toBe(danger);
       const unavailable = document.createRange();
-      unavailable.selectNodeContents(words!);
-      expect.soft(unavailable.getClientRects()).toHaveLength(1);
-      const coffeeName = nameCell("coffee").querySelector("strong")!;
-      expect.soft(getComputedStyle(price).fontSize).toBe(getComputedStyle(coffeeName).fontSize);
-      expect
-        .soft(variantCount.getBoundingClientRect().right)
-        .toBeLessThanOrEqual(price.getBoundingClientRect().left);
+      unavailable.selectNodeContents(suffix);
+      expect(unavailable.getClientRects()).toHaveLength(1);
+      const countRange = document.createRange();
+      countRange.selectNodeContents(count("coffee").querySelector("wt-button")!);
+      expect(countRange.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        row("coffee").querySelector('[data-test="price"]')!.getBoundingClientRect().bottom,
+      );
+      const price = row("ham").querySelector('[data-test="price"]')!.getBoundingClientRect();
+      const unit = row("ham").querySelector('[data-test="price-unit"]')!.getBoundingClientRect();
+      expect(unit.left).toBeGreaterThan(price.right);
       const scroll = root.querySelector(".scroll")!;
-      expect.soft(scroll.scrollWidth).toBe(scroll.clientWidth);
+      expect(scroll.scrollWidth).toBe(scroll.clientWidth);
       el.selecting = true;
       el.reordering = true;
       await el.updateComplete;
       await table.updateComplete;
-      checkActions("Tree while selecting");
-      const coffeeRow = root.querySelector('tr[data-row-key="coffee"]')!;
-      const check = coffeeRow.querySelector('td.select input[type="checkbox"]')!;
+      expectRowMenusOnScreen(table, 7, 'wt-row-actions[data-test^="actions-"]', false);
+      const check = row("coffee").querySelector('td.select input[type="checkbox"]')!;
       const box = check.getBoundingClientRect();
-      expect.soft(root.elementFromPoint(box.right - 0.5, box.top + box.height / 2)).toBe(check);
+      expect(root.elementFromPoint(box.right - 0.5, box.top + box.height / 2)).toBe(check);
     },
   );
 
@@ -1977,7 +1918,7 @@ describe("product-list", () => {
       });
       el.parentElement!.style.width = `${width - 16}px`;
       await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
-      const cell = cellUnder(root, "ham", t("product.price"));
+      const cell = root.querySelector('tr[data-row-key="ham"]')!;
       const price = document.createRange();
       price.selectNodeContents(cell.querySelector('[data-test="price"]')!);
       const measure = document.createRange();
@@ -1994,24 +1935,17 @@ describe("product-list", () => {
       }
       const lastLine = lines.at(-1)!;
       expect(unit.bottom, "the unit follows the last amount").toBeGreaterThan(lastLine.top);
-      if (width === 390) {
-        expect(unit.top, "the unit shares one of the price lines").toBeLessThan(lastLine.bottom);
-        expect(lines).toHaveLength(2);
-        expect(lines[0]!.right, "the two lines line up on the right").toBeCloseTo(unit.right, 0);
-      } else {
-        expect(lines, "a short range fits on one line at desktop width").toHaveLength(1);
-      }
+      expect(lines).toHaveLength(1);
     },
   );
 
-  it("keeps the desktop availability badge padded when only the scrolling area is phone-sized", async () => {
+  it("keeps the availability badge padded outside phone rows", async () => {
     const { el, root, table } = await mountTree({
       view: "tree",
       products: [product({ id: "ham", name: "Cabrales", available: false })],
     });
-    el.parentElement!.style.width = "441px";
-    await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
-    expect(table.hasAttribute("data-phone")).toBe(false);
+    el.parentElement!.style.width = "800px";
+    await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(false));
     const label = root.querySelector('[data-test="availability-badge"]')!;
     expect(
       parseFloat(getComputedStyle(label.shadowRoot!.querySelector("span")!).paddingLeft),
@@ -2441,10 +2375,11 @@ describe("the product list at phone width", () => {
   });
 
   it.each([
-    [390, true, true],
-    [800, false, true],
-    [1280, false, false],
-  ])("draws its %i px layout from the first frame", async (width, phone, compact) => {
+    [390, true, true, true],
+    [700, true, true, false],
+    [800, false, true, false],
+    [1280, false, false, false],
+  ])("draws its %i px layout from the first frame", async (width, phone, compact, narrow) => {
     const previous = [window.innerWidth, window.innerHeight] as const;
     try {
       await page.viewport(width, 844);
@@ -2454,7 +2389,7 @@ describe("the product list at phone width", () => {
       const layout = () => {
         const table = el.shadowRoot!.querySelector("wt-data-table")!;
         return {
-          phone: table.hasAttribute("data-phone"),
+          phone: table.hasAttribute("phone-rows"),
           compact: table.hasAttribute("data-compact-products"),
           narrow: table.hasAttribute("narrow"),
         };
@@ -2466,9 +2401,9 @@ describe("the product list at phone width", () => {
       expect(await el.updateComplete, "nothing changed while the first update ran").toBe(true);
       const table = el.shadowRoot!.querySelector("wt-data-table")!;
       await table.updateComplete;
-      expect(await firstFrame).toEqual({ phone, compact, narrow: phone });
+      expect(await firstFrame).toEqual({ phone, compact, narrow });
       for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
-      expect(layout()).toEqual({ phone, compact, narrow: phone });
+      expect(layout()).toEqual({ phone, compact, narrow });
     } finally {
       await page.viewport(...previous);
     }
@@ -2494,7 +2429,7 @@ describe("the product list at phone width", () => {
         });
         await tableRoot(el);
         const table = el.shadowRoot!.querySelector("wt-data-table")!;
-        await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+        await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
         expect(table.hasAttribute("narrow")).toBe(true);
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect(scroll.scrollWidth).toBe(scroll.clientWidth);
@@ -2507,7 +2442,7 @@ describe("the product list at phone width", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "keeps every product row's menu on screen and uncovered at 390 px while the optional columns scroll sideways (%s)",
+    "keeps every product row's menu on screen and uncovered at 390 px when optional columns are saved (%s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -2522,8 +2457,8 @@ describe("the product list at phone width", () => {
         });
         await tableRoot(el);
         const table = el.shadowRoot!.querySelector("wt-data-table")!;
-        await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
-        expectRowMenusOnScreen(table, 3, 'wt-row-actions[data-test^="actions-"]');
+        await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
+        expectRowMenusOnScreen(table, 3, 'wt-row-actions[data-test^="actions-"]', false);
       } finally {
         setLocale(before);
         await page.viewport(width, height);
@@ -2591,6 +2526,65 @@ describe("the product list at phone width", () => {
       await page.viewport(restore.width, restore.height);
     }
   }
+
+  it("opens phone Tree branches only from their counts and keeps variant actions", async () => {
+    await onPhone("en-GB", 390, async () => {
+      const { el, table, root } = await mountTree({
+        reordering: false,
+        products: [
+          product({ id: "bun", name: "Bun", primaryCategoryId: "d", variants: [bunVariant] }),
+        ],
+      });
+      const row = (key: string) => root.querySelector(`tr[data-row-key="${key}"]`)!;
+      const count = (key: string) => branchButton(row(key));
+      expect(count(ROOT_KEY)).toHaveAttribute("aria-expanded", "true");
+      await userEvent.click(count(ROOT_KEY));
+      await table.updateComplete;
+      expect(row("folder:d")).toBeNull();
+      await userEvent.keyboard("{Enter}");
+      await table.updateComplete;
+      expect(count(ROOT_KEY)).toHaveAttribute("aria-expanded", "true");
+      await userEvent.click(row("folder:d").querySelector('[part="phone-row-title"]')!);
+      expect(count("folder:d")).toHaveAttribute("aria-expanded", "false");
+      expect(row("bun")).toBeNull();
+      expect(count("folder:f")).toBeNull();
+      expect(
+        row("folder:f").querySelector('[part="phone-row-disclosure"]')?.textContent?.trim(),
+      ).toBe(counted(0, 0));
+
+      await openRow(el, "folder:d");
+      expect(count("folder:d")).toHaveAttribute("aria-expanded", "true");
+      const category = row("folder:d");
+      const categoryMenu = category.querySelector("wt-row-actions")!;
+      const background = () => getComputedStyle(category).backgroundColor;
+      const resting = background();
+      await userEvent.click(categoryMenu.shadowRoot!.querySelector('button[part="trigger"]')!);
+      await expect.poll(background).not.toBe(resting);
+      expect(getComputedStyle(categoryMenu.closest("td")!).backgroundColor).toBe(background());
+      categoryMenu.hide();
+      await expect.poll(background).toBe(resting);
+      await openRow(el, "bun");
+      expect(count("bun")).toHaveAttribute("aria-expanded", "true");
+      const variant = row("bun:small");
+      expect(variant.querySelector("a.row-activate")).toHaveAttribute(
+        "href",
+        "/products/product/small",
+      );
+      const actions = variant.querySelector("wt-row-actions")!;
+      const availability = [...actions.querySelectorAll("wt-button")].find(
+        (button) => button.textContent?.trim() === t("product.mark_unavailable"),
+      )!;
+      const changes: unknown[] = [];
+      el.addEventListener("change-availability", (event) =>
+        changes.push((event as CustomEvent).detail),
+      );
+      await userEvent.click(
+        actions.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!,
+      );
+      await userEvent.click(availability);
+      expect(changes).toEqual([{ id: "small", name: `Bun, ${bunVariant.name}`, available: false }]);
+    });
+  });
 
   async function mountBoundedTree() {
     const tree = await mountTree();
@@ -2664,32 +2658,15 @@ describe("the product list at phone width", () => {
       }),
   );
 
-  it.each(
-    ["en-GB", "es-ES"].flatMap((locale) =>
-      (["before", "after"] as const).map((scrolled) => ({ locale, scrolled })),
-    ),
-  )(
-    "shows the name box and its refusal from their first letter when the table is scrolled sideways $scrolled the rename opens at 390 px ($locale)",
-    ({ locale, scrolled }) =>
+  it.each(["en-GB", "es-ES"])(
+    "keeps the name box and refusal visible with saved optional columns at 390 px (%s)",
+    (locale) =>
       onPhone(locale, 390, async () => {
         showColumns("course", "modifiers", "ordering", "allergens", "dietary");
         const { el, root } = await mountTree();
-        for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
-        const scroll = root.querySelector<HTMLElement>(".scroll")!;
-        const scrollSideways = () => {
-          scroll.scrollLeft = scroll.scrollWidth - scroll.clientWidth;
-          const clipped = root.querySelector('tr[data-row-key="folder:f"] :is(wt-input, strong)')!;
-          expect(clipped.getBoundingClientRect().left).toBeLessThan(
-            scroll.getBoundingClientRect().left,
-          );
-        };
-        if (scrolled === "before") scrollSideways();
-        el.nameDraft = { kind: "rename", categoryId: "f" };
-        await el.updateComplete;
-        await vi.waitFor(() => expect(focusedName(el)).toBe("category-name"));
-        if (scrolled === "after") scrollSideways();
-        el.nameError = codeMessage("category.name_taken");
-        await el.updateComplete;
+        await openWithRefusal(el, { kind: "rename", categoryId: "f" });
+        const scroll = root.querySelector(".scroll")!;
+        expect(scroll.scrollWidth).toBe(scroll.clientWidth);
         expectInView(await nameBoxEdges(root));
       }),
   );
@@ -2910,7 +2887,7 @@ describe("the product list at phone width", () => {
 
   async function openEverything(el: ProductList, root: ShadowRoot) {
     await openRow(el, "folder:long");
-    root.querySelector<HTMLElement>('tr[data-row-key="croquetas"] .tree-toggle')!.click();
+    branchButton(root.querySelector('tr[data-row-key="croquetas"]')!).click();
     await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
   }
 
@@ -2927,7 +2904,9 @@ describe("the product list at phone width", () => {
       const cell = [...row.querySelectorAll("td")][nameColumn]!;
       return [
         ...cell.querySelectorAll<HTMLElement>(
-          'strong, [part~="count"], [part~="unrouted-folder"], [part~="variant-count"], [part~="variant-name"]',
+          root.host.hasAttribute("phone-rows")
+            ? 'strong, [part="phone-variant-name"], [part="phone-row-toggle"], [part~="unrouted-folder"]'
+            : 'strong, [part~="count"], [part~="unrouted-folder"], [part~="variant-count"], [part~="variant-name"]',
         ),
       ]
         .filter(
@@ -2940,7 +2919,7 @@ describe("the product list at phone width", () => {
           const { left, right, bottom, top } = text.getBoundingClientRect();
           return {
             key: row.getAttribute("data-row-key")!,
-            text: element.textContent!.trim(),
+            text: text.toString().trim(),
             left,
             right,
             top,
@@ -3023,7 +3002,7 @@ describe("the product list at phone width", () => {
         const fitted = row
           .querySelector<HTMLElement>('[data-test="color-long"]')!
           .getBoundingClientRect();
-        expect(fitted.right).toBeLessThanOrEqual(name.left);
+        expect(name.right).toBeLessThanOrEqual(fitted.left);
       }),
   );
 
@@ -3060,7 +3039,7 @@ describe("the product list at phone width", () => {
         const { el, root } = await mountLong({}, true);
         await openRow(el, "folder:long");
         await frames();
-        root.querySelector<HTMLElement>('tr[data-row-key="croquetas"] .tree-toggle')!.click();
+        branchButton(root.querySelector('tr[data-row-key="croquetas"]')!).click();
         await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
         expectNamesClear(await nameTexts(root), everyRow);
       }),
@@ -3099,18 +3078,15 @@ describe("the product list at phone width", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "measures the names' room as if unscrolled when branches open with the table scrolled sideways at 390 px (%s)",
+    "keeps opened branches in view with saved optional columns at 390 px (%s)",
     (locale) =>
       onPhone(locale, 390, async () => {
         showColumns("course", "modifiers", "ordering", "allergens", "dietary");
         const { el, root } = await mountLong();
-        const scroll = root.querySelector<HTMLElement>(".scroll")!;
-        scroll.scrollLeft = 100;
-        expect(scroll.scrollLeft).toBe(100);
         await openEverything(el, root);
         await frames();
-        expect(scroll.scrollLeft).toBe(100);
-        scroll.scrollLeft = 0;
+        const scroll = root.querySelector(".scroll")!;
+        expect(scroll.scrollWidth).toBe(scroll.clientWidth);
         expectNamesClear(await nameTexts(root), everyRow);
       }),
   );
@@ -3520,7 +3496,7 @@ describe("the product list as a tree", () => {
           getComputedStyle(
             table.shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="${key}"] .tree-cell`)!,
           ).paddingInlineStart;
-        expect(["folder:d", "folder:k", "keg"].map(indent)).toEqual(["4px", "12px", "16px"]);
+        expect(["folder:d", "folder:k", "keg"].map(indent)).toEqual(["12px", "36px", "48px"]);
       } finally {
         setLocale(before);
         await page.viewport(width, height);
@@ -4209,7 +4185,7 @@ describe("a product's variants in the list", () => {
     table: HTMLElement & { updateComplete: Promise<unknown> },
     key: string,
   ) {
-    root.querySelector<HTMLElement>(`tr[data-row-key="${key}"] .tree-toggle`)!.click();
+    branchButton(root.querySelector(`tr[data-row-key="${key}"]`)!).click();
     await table.updateComplete;
   }
 
@@ -4256,12 +4232,12 @@ describe("a product's variants in the list", () => {
       const photo = target.querySelector('[part~="media-frame"]')!;
       const menu = row.querySelector("wt-row-actions")!;
       await menu.updateComplete;
+      const phone = view === "tree";
       const controls = {
         photo,
-        arrow: row.querySelector('[part~="variant-toggle"]')!,
         menu: menu.shadowRoot!.querySelector("button")!,
         ...(selecting && { checkbox: row.querySelector('input[type="checkbox"]')! }),
-        ...(width >= 440 || !selecting ? { available: row.querySelector("wt-switch")! } : {}),
+        ...(!phone && { arrow: branchButton(row), available: row.querySelector("wt-switch")! }),
       };
       const offsets = Object.fromEntries(
         Object.entries(controls).map(([key, control]) => [
@@ -4269,10 +4245,8 @@ describe("a product's variants in the list", () => {
           Math.round(midpoint(control.getBoundingClientRect()) - nameCenter),
         ]),
       );
-      if (width >= 440 || !selecting) {
-        const [price] = textLines(row.querySelector('[data-test="price"]')!);
-        offsets.price = Math.round(midpoint(price!) - nameCenter);
-      }
+      const [price] = textLines(row.querySelector('[data-test="price"]')!);
+      offsets.price = Math.round(midpoint(price!) - nameCenter);
       if (view === "list" && width >= 440) {
         const [category] = textLines(row.querySelector('[part~="category-path-name"]')!);
         offsets.category = Math.round(midpoint(category!) - nameCenter);
@@ -4282,12 +4256,18 @@ describe("a product's variants in the list", () => {
         offsets.course = Math.round(midpoint(course!) - nameCenter);
       }
       expect(
-        Object.fromEntries(Object.entries(offsets).filter(([, offset]) => Math.abs(offset) > 3)),
+        Object.fromEntries(
+          Object.entries(offsets).filter(
+            ([control, offset]) =>
+              Math.abs(offset) > (phone && control === "menu" ? firstLine!.height / 2 : 3),
+          ),
+        ),
       ).toEqual({});
-      expect(target.getBoundingClientRect().height).toBeCloseTo(
-        row.getBoundingClientRect().height,
-        0,
-      );
+      const targetHeight = target.getBoundingClientRect().height;
+      if (phone) {
+        expect(targetHeight).toBeGreaterThanOrEqual(44);
+        expect(branchButton(row).getBoundingClientRect().top).toBeGreaterThanOrEqual(nextLine!.top);
+      } else expect(targetHeight).toBeCloseTo(row.getBoundingClientRect().height, 0);
     },
   );
 
@@ -4389,23 +4369,32 @@ describe("a product's variants in the list", () => {
     },
   );
 
-  it("keeps the availability switch clear of Actions in the filtered Spanish phone Tree", async () => {
-    await page.viewport(390, 844);
+  it("keeps the price and menu in view in the filtered Spanish Tree at 320 px", async () => {
+    await page.viewport(320, 844);
     setLocale("es-ES");
     const dish = cecina();
     dish.name = "Mushroom croquettes with roasted garlic and aged sheep cheese";
     dish.available = false;
-    const { table, root } = await mountDeli({ products: [dish] });
-    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+    dish.unit = { ...dish.unit!, id: "weight", abbreviation: { es: "kg" } };
+    dish.unitId = "weight";
+    dish.variants[0]!.effective.unitPrice = "1234.50";
+    dish.variants[1]!.effective.unitPrice = "12345.75";
+    const { el, table, root } = await mountDeli({ selecting: true, products: [dish] });
+    el.reordering = true;
+    await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
     expect(table.hasAttribute("narrow")).toBe(true);
     const filter = root.querySelector<WtCombobox>('wt-combobox[data-filter="available"]')!;
     await chooseOption(filter, "no");
     await table.updateComplete;
     const scroll = root.querySelector<HTMLElement>(".scroll")!;
     const row = root.querySelector('tr[data-row-key="cecina"]')!;
-    const available = row.querySelector("wt-switch")!.getBoundingClientRect();
+    const price = row.querySelector('[data-test="price"]')!.getBoundingClientRect();
     const actions = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect();
-    expect(available.right).toBeLessThanOrEqual(actions.left);
+    const name = row.querySelector("strong")!.getBoundingClientRect();
+    for (const { left, top } of [name, price])
+      expect(root.elementFromPoint(left + 2, top + 2)).toBe(row.querySelector("a.row-activate"));
+    expect(price.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(price.right).toBeLessThanOrEqual(actions.left);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
   });
 
@@ -4421,9 +4410,7 @@ describe("a product's variants in the list", () => {
           product({ id: "ale", name: "Ale", available: false }),
         ],
       });
-      await vi.waitFor(() =>
-        expect(table.hasAttribute(view === "list" ? "phone-rows" : "data-phone")).toBe(true),
-      );
+      await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
       expect(table.hasAttribute("narrow")).toBe(true);
       await choose(el, "available", "no");
       expect(rowKeys(root).filter((key) => !key.startsWith("folder:"))).toEqual(["ale"]);
@@ -4433,12 +4420,12 @@ describe("a product's variants in the list", () => {
       const headingHeight = () => root.querySelector("thead")!.getBoundingClientRect().height;
       const normalHeadingHeight = headingHeight();
       expect(price()).not.toBeNull();
-      expect(Boolean(available())).toBe(view === "tree");
+      expect(available()).toBeNull();
 
       el.selecting = true;
       await el.updateComplete;
       await table.updateComplete;
-      expect(Boolean(price())).toBe(view === "list");
+      expect(price()).not.toBeNull();
       expect(available()).toBeNull();
       expect(headingHeight() - normalHeadingHeight).toBeLessThanOrEqual(8);
       expect(table.filterValues("available")).toEqual(["no"]);
@@ -4453,12 +4440,12 @@ describe("a product's variants in the list", () => {
       expect(price()).not.toBeNull();
       await page.viewport(390, 844);
       await vi.waitFor(() => expect(available()).toBeNull());
-      expect(Boolean(price())).toBe(view === "list");
+      expect(price()).not.toBeNull();
       el.selecting = false;
       await el.updateComplete;
       await table.updateComplete;
       expect(price()).not.toBeNull();
-      expect(Boolean(available())).toBe(view === "tree");
+      expect(available()).toBeNull();
     },
   );
 
@@ -4678,15 +4665,17 @@ describe("a product's variants in the list", () => {
         ]);
         const productName = nameCell(root, "cecina").querySelector("strong")!;
         for (const key of ["cecina:thin", "cecina:thick"]) {
-          const name = nameCell(root, key).querySelector<HTMLElement>('[part~="variant-name"]')!;
+          const name = nameCell(root, key).querySelector<HTMLElement>(
+            '[part~="variant-name"], [part="phone-variant-name"]',
+          )!;
           const text = document.createRange();
           text.selectNodeContents(name);
           expect(
             text.getBoundingClientRect().left - productName.getBoundingClientRect().left,
             key,
-          ).toBeCloseTo(width === 390 ? 8 : 16, 0);
+          ).toBeCloseTo(width === 390 ? 12 : 16, 0);
           expect(getComputedStyle(name).fontWeight).toBe("400");
-          expect(getComputedStyle(productName).fontWeight).toBe("400");
+          expect(getComputedStyle(productName).fontWeight).toBe(width === 390 ? "600" : "400");
           const row = root.querySelector(`tr[data-row-key="${key}"]`)!;
           expect(row.matches(".joined")).toBe(true);
         }
@@ -4969,7 +4958,7 @@ describe("the Products tree's Name column", () => {
       const rect = element.getBoundingClientRect();
       return { left: rect.left, middle: rect.top + rect.height / 2 };
     };
-    const name = cell.querySelector("strong") ?? cell.querySelector('[part="variant-name"]')!;
+    const name = cell.querySelector('strong, [part="variant-name"], [part="phone-variant-name"]')!;
     const text = document.createRange();
     text.selectNodeContents(name);
     return {
@@ -5056,7 +5045,8 @@ describe("the Products tree's Name column", () => {
       const lines = [...name.getClientRects()];
       expect(lines.length).toBeGreaterThan(1);
       for (const line of lines) {
-        expect(line.left).toBeGreaterThanOrEqual(media.right);
+        if (width === 560) expect(line.right).toBeLessThanOrEqual(media.left);
+        else expect(line.left).toBeGreaterThanOrEqual(media.right);
         const hit = root.elementFromPoint(line.left + 1, line.top + line.height / 2);
         expect(hit?.closest('[part~="product-media"]') ?? null).toBeNull();
       }
@@ -5109,17 +5099,15 @@ describe("the Products tree's Name column", () => {
         const grip = root.querySelector(`tr[data-row-key="${key}"] .drag-grip`)!;
         expect(grip.closest("td")).toBe(grip.closest("tr")!.querySelector("td"));
         const cell = grip.closest("tr")!.querySelector(".tree-cell")!;
-        const arrow = cell.querySelector(".tree-spacer, .tree-toggle, .tree-arrow")!;
-        expect(pieces(root, key).name.left, key).toBeGreaterThan(
-          arrow.getBoundingClientRect().right,
-        );
+        expect(cell.querySelector(".tree-toggle, .tree-arrow")).toBeNull();
+        expect(pieces(root, key).name.left, key).toBeLessThan(pieces(root, key).media!.left);
       }
       for (const key of [ROOT_KEY, "folder:d", "folder:f", "folder:m", "folder:g"]) {
         const row = root.querySelector(`tr[data-row-key="${key}"]`)!;
         expect(
           row.querySelector('[part~="color-swatch"]')!.getBoundingClientRect().width,
         ).toBeCloseTo(30);
-        const count = row.querySelector('[part~="count"]')!.getBoundingClientRect();
+        const count = row.querySelector('[part="phone-row-disclosure"]')!.getBoundingClientRect();
         expect(count.width).toBeGreaterThan(1);
         expect(count.height).toBeGreaterThan(1);
       }
@@ -5165,8 +5153,9 @@ describe("the Products tree's Name column", () => {
       expect(row.getBoundingClientRect().height).toBeGreaterThan(53);
       const box = media.getBoundingClientRect();
       const bounds = row.getBoundingClientRect();
-      expect(box.top).toBeCloseTo(bounds.top, 0);
-      expect(box.bottom).toBeCloseTo(bounds.bottom, 0);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.top).toBeGreaterThanOrEqual(bounds.top - 0.5);
+      expect(box.bottom).toBeLessThanOrEqual(bounds.bottom);
       for (const y of [box.top + 2, box.bottom - 2]) {
         const hit = root.elementFromPoint(box.left + box.width / 2, y);
         expect(hit?.closest("a")).toBe(media);
@@ -5210,7 +5199,7 @@ describe("the Products tree's Name column", () => {
       // The names are fitted a frame after the table turns narrow.
       for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
       const name = root.querySelector<HTMLElement>(
-        'tr[data-row-key="croquetas"] [part~="name-stack"]',
+        'tr[data-row-key="croquetas"] [part="phone-row-title"]',
       )!;
       const cell = name.closest("td")!;
       expect(root.querySelector<HTMLElement>(".scroll")!.scrollLeft).toBe(0);
@@ -5227,9 +5216,8 @@ describe("the Products tree's Name column", () => {
       async (selecting) => {
         const { root } = await mountPhone({ selecting });
         const heading = root.querySelector<HTMLElement>('thead th button[data-sort="name"]')!;
-        const next = root.querySelector<HTMLElement>(
-          selecting ? 'thead th[data-pinned="end"]' : 'thead th button[data-sort="price"]',
-        )!;
+        heading.focus();
+        const next = root.querySelector<HTMLElement>('thead th[data-pinned="end"]')!;
         const nameLeft = pieces(root, ROOT_KEY).name.left;
         const labelLeft = heading
           .querySelector('[part="column-heading-name"]')!
@@ -5304,6 +5292,7 @@ describe("the Products tree's Name column", () => {
       at(width, async () => {
         const { root } = await mountOff(width);
         const heading = root.querySelector('[part="column-heading-name"]')!;
+        if (width === 390) heading.closest("button")!.focus();
         expect(heading.getBoundingClientRect().left).toBeCloseTo(
           pieces(root, ROOT_KEY).name.left,
           0,
@@ -5315,7 +5304,7 @@ describe("the Products tree's Name column", () => {
       at(width, async () => {
         const { root } = await mountOff(width);
         expect(pieces(root, "loin:s250").name.left - pieces(root, "loin").name.left).toBeCloseTo(
-          width === 390 ? 8 : 16,
+          width === 390 ? 12 : 16,
           0,
         );
       }),
@@ -5469,7 +5458,7 @@ describe("a refresh during a drag", () => {
 
   const nameOf = (root: ShadowRoot, key: string) =>
     root.querySelector<HTMLElement>(
-      `tr[data-row-key="${key}"] [part~="${key.startsWith("folder:") ? "folder-cell" : "product-cell"}"]`,
+      `tr[data-row-key="${key}"] :is([part="phone-row-title"], [part~="${key.startsWith("folder:") ? "folder-cell" : "product-cell"}"])`,
     )!;
 
   async function refreshed(el: ProductList, props: Partial<ProductList>): Promise<ShadowRoot> {
@@ -5683,14 +5672,13 @@ describe("a refresh during a drag", () => {
     const row = root.querySelector<HTMLElement>('tr[data-row-key="cola"]')!;
     const height = row.getBoundingClientRect().height;
     expect(height).toBeGreaterThanOrEqual(48);
-    expect(height).toBeLessThan(width === 390 ? 58 : 52);
+    expect(height).toBeLessThan(width === 390 ? 72 : 52);
     press(nameOf(root, "bread"), "pointerdown");
     press(nameOf(root, "folder:f"), "pointermove");
     press(nameOf(root, "folder:d"), "pointermove");
     expect(gapBefore(root)).toEqual(["cola"]);
-    expect(Math.abs(row.getBoundingClientRect().height - height * 2)).toBeLessThanOrEqual(
-      width === 390 ? 3 : 2,
-    );
+    const gap = row.getBoundingClientRect().height - height;
+    expect(Math.abs(gap - (width === 390 ? 44 : height))).toBeLessThanOrEqual(2);
     const after = await refreshed(el, {
       products: [
         ...treeProducts(),
@@ -5739,7 +5727,7 @@ describe("a category row's leading slot", () => {
   it.each(
     [1280, 390].flatMap((width) => [true, false].map((reordering) => ({ width, reordering }))),
   )(
-    "draws no folder icon and puts each category's swatch in its leading slot, before its name ($width px, reordering: $reordering)",
+    "draws no folder icon and keeps each category swatch beside its name ($width px, reordering: $reordering)",
     ({ width, reordering }) =>
       atWidth(width, async () => {
         const { el, root } = await mountTree({
@@ -5756,9 +5744,10 @@ describe("a category row's leading slot", () => {
           const row = `tr[data-row-key="folder:${id}"]`;
           const swatch = root.querySelector(`${row} [data-test="color-${id}"]`)!;
           expect(swatch.closest('[part~="folder-frame"]'), id).not.toBeNull();
-          expect(swatch.getBoundingClientRect().right, id).toBeLessThanOrEqual(
-            rectOf(root, `${row} strong`).left,
-          );
+          const name = rectOf(root, `${row} strong`);
+          const box = swatch.getBoundingClientRect();
+          if (width === 390) expect(box.left, id).toBeGreaterThanOrEqual(name.right);
+          else expect(box.right, id).toBeLessThanOrEqual(name.left);
         }
         if (width === 1280) {
           // Bread and Food both sit in All products; Cola and Beer both in Drinks.
@@ -5927,7 +5916,7 @@ describe("a category row's leading slot", () => {
   });
 
   it.each([1280, 560])(
-    "draws one colour square at every level of a nested tree, each at its own row's indent (%i px)",
+    "draws one colour square per row and keeps the tree indentation at %i px",
     (width) =>
       atWidth(width, async () => {
         const { el, table, root } = await mountTree({
@@ -5958,7 +5947,7 @@ describe("a category row's leading slot", () => {
           ],
         });
         for (const key of ["folder:d", "folder:b", "folder:c"]) await openRow(el, key);
-        root.querySelector<HTMLElement>('tr[data-row-key="ipa"] .tree-toggle')!.click();
+        branchButton(root.querySelector('tr[data-row-key="ipa"]')!).click();
         await table.updateComplete;
 
         const rows = {
@@ -5984,8 +5973,12 @@ describe("a category row's leading slot", () => {
           const box = squares[0]!.getBoundingClientRect();
           expect(box.width, level).toBeGreaterThan(0);
           const style = getComputedStyle(squares[0]!);
+          const title = document.createRange();
+          title.selectNodeContents(
+            row!.querySelector('strong, [part~="variant-name"], [part="phone-variant-name"]')!,
+          );
           return {
-            x: box.left,
+            x: width === 560 ? title.getBoundingClientRect().left : box.left,
             paint: style.backgroundColor,
             outline: {
               width: parseFloat(style.borderTopWidth),
@@ -6014,7 +6007,6 @@ describe("a category row's leading slot", () => {
           stout: paletteFill(el.shadowRoot!, "orange"),
         });
 
-        // A415: squares step in a level at a time, not one column for the whole tree (owner, 2026-10-08).
         const step = at.d!.x - at.root!.x;
         expect(step).toBeGreaterThan(0);
         for (const [upper, lower] of [
@@ -6083,8 +6075,8 @@ describe("a category whose name wraps", () => {
         if (reordering) {
           const grip = row.querySelector(".drag-grip")!.getBoundingClientRect();
           expect(grip.right).toBeLessThanOrEqual(swatch.left);
-          expect(grip.top).toBeGreaterThanOrEqual(swatch.top);
-          expect(grip.bottom).toBeLessThanOrEqual(swatch.bottom);
+          expect(grip.top).toBeLessThan(lines[0]!.bottom);
+          expect(grip.bottom).toBeGreaterThan(lines[0]!.top);
         }
       } finally {
         setLocale(restore.locale);
@@ -6109,9 +6101,10 @@ describe("a category's count", () => {
         const { el, root } = await mountTree();
         await openRow(el, "folder:d");
         await vi.waitFor(() => expect(root.host.hasAttribute("narrow")).toBe(width === 390));
-        const counts = [...root.querySelectorAll<HTMLElement>('[part~="count"]')];
-        expect(counts.map((count) => count.dataset.test)).toEqual(
-          expect.arrayContaining(["count-root", "count-d", "count-b", "count-f"]),
+        const counts = [ROOT_KEY, "folder:d", "folder:b", "folder:f"].map((key) =>
+          root.querySelector<HTMLElement>(
+            `tr[data-row-key="${key}"] :is([part~="count"], [part="phone-row-disclosure"])`,
+          )!,
         );
         await expect
           .element(root.querySelector<HTMLElement>('tr[data-row-key="folder:d"]')!, {
@@ -6123,10 +6116,10 @@ describe("a category's count", () => {
               : /Drinks.*1 categoría, 1 producto/,
           );
         for (const count of counts) {
-          const test = count.dataset.test;
-          expect(count.textContent!.trim(), test).not.toBe("");
-          expect(getComputedStyle(count).clipPath, test).toBe("none");
-          expect(count.getBoundingClientRect().width, test).toBeGreaterThan(1);
+          expect(count).toBeVisible();
+          expect(count.textContent!.trim()).not.toBe("");
+          expect(getComputedStyle(count).clipPath).toBe("none");
+          expect(count.getBoundingClientRect().width).toBeGreaterThan(1);
         }
       } finally {
         setLocale(restore.locale);
@@ -6184,7 +6177,9 @@ it.each([390, 1280])(
         box: row.querySelector<HTMLElement>('input[type="checkbox"]')!,
       };
     });
-    const headerCheckbox = root.querySelector('[data-test="select-all"]')!.getBoundingClientRect();
+    const selectAll = root.querySelector<HTMLInputElement>('[data-test="select-all"]')!;
+    if (width === 390) selectAll.focus();
+    const headerCheckbox = selectAll.getBoundingClientRect();
     const headerMiddle = headerCheckbox.left + headerCheckbox.width / 2;
     expect(controls[0]!.grip).not.toBeNull();
     for (const { grip, box } of controls) {
@@ -6294,11 +6289,12 @@ describe("product media link", () => {
     });
     const media = root.querySelector<HTMLElement>('[data-test="color-plain"]');
     expect(media).not.toBeNull();
-    const frame = media!.querySelector<HTMLElement>('[data-test="thumb-placeholder"]')!;
-    expect(getComputedStyle(frame).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
+    const frame = () =>
+      root.querySelector<HTMLElement>('[data-test="color-plain"] [data-test="thumb-placeholder"]')!;
+    expect(getComputedStyle(frame()).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     await page.viewport(390, 844);
-    await expect.poll(() => frame.getBoundingClientRect().width).toBe(30);
-    expect(getComputedStyle(frame).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
+    await expect.poll(() => frame().getBoundingClientRect().width).toBe(30);
+    expect(getComputedStyle(frame()).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     expect((await tableRoot(el)).querySelector('[data-test="edit-plain"]')).not.toBeNull();
   });
 });
@@ -6531,7 +6527,7 @@ describe("a colour a row inherits", () => {
     });
     await openRow(el, "folder:d");
     for (const key of ["wine", "cava"]) {
-      root.querySelector<HTMLElement>(`tr[data-row-key="${key}"] .tree-toggle`)!.click();
+      branchButton(root.querySelector(`tr[data-row-key="${key}"]`)!).click();
       await table.updateComplete;
     }
     const frame = (id: string) =>
@@ -6583,7 +6579,7 @@ describe("variant media slot", () => {
     });
     await openRow(el, "folder:f");
     for (const key of ["pollo", "tortilla"]) {
-      root.querySelector<HTMLElement>(`tr[data-row-key="${key}"] .tree-toggle`)!.click();
+      branchButton(root.querySelector(`tr[data-row-key="${key}"]`)!).click();
       await table.updateComplete;
     }
     return { el, table, root };
@@ -6642,7 +6638,7 @@ describe("variant media slot", () => {
     expect(root.querySelector("[popover]:popover-open")).toBeNull();
   });
 
-  it("keeps a variant's swatch indented past its product's swatch at both widths", async () => {
+  it("keeps variant swatches indented wide and aligned with product swatches on a phone", async () => {
     const { root } = await mountOpen();
     const box = (id: string) =>
       root.querySelector<HTMLElement>(`[data-test="color-${id}"]`)!.getBoundingClientRect();
@@ -6654,7 +6650,7 @@ describe("variant media slot", () => {
     await page.viewport(390, 844);
     await vi.waitFor(() => expect(root.host.hasAttribute("narrow")).toBe(true));
     for (const id of ["half", "quarter"]) {
-      expect(box(id).left - box("pollo").left, id).toBeCloseTo(8, 0);
+      expect(box(id).left, id).toBeCloseTo(box("pollo").left, 0);
       expect(box(id).width, id).toBe(box("pollo").width);
     }
   });
@@ -7418,7 +7414,7 @@ it("A461 pointer drop carries visible ticks and preserves hidden ticks", async (
 });
 
 it.each([390, 1280])(
-  "A461 name and path share a line and wrap before Actions at %i",
+  "A461 keeps the name and path readable before Actions at %i",
   async (width) => {
     await page.viewport(width, 844);
     expect(window.innerWidth).toBe(width);
@@ -7443,7 +7439,9 @@ it.each([390, 1280])(
     );
     const row = root.querySelector('tr[data-row-key="coffee"]')!;
     const path = row.querySelector<HTMLElement>('[part~="search-path"]')!;
-    const line = row.querySelector<HTMLElement>('[part~="search-name-line"]')!;
+    const line = row.querySelector<HTMLElement>(
+      '[part~="search-name-line"], [part="phone-row-title"]',
+    )!;
     const range = document.createRange();
     range.selectNodeContents(path);
     const rects = [...range.getClientRects()];
@@ -7456,7 +7454,7 @@ it.each([390, 1280])(
     if (width === 1280) expect(Math.abs(rects[0]!.bottom - name.bottom)).toBeLessThanOrEqual(3);
     else {
       expect(rects.length).toBeGreaterThan(1);
-      expect(rects.at(-1)!.top).toBeGreaterThan(name.top);
+      expect(rects[0]!.top).toBeGreaterThanOrEqual(name.bottom);
     }
     expect(row.querySelector('td.select input[type="checkbox"]')).not.toBeNull();
     expect(row.querySelector("wt-row-actions")).not.toBeNull();
@@ -7546,10 +7544,11 @@ it.each(
     });
     el.parentElement!.setAttribute("data-theme", theme);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(width === 390));
+    await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(width === 390));
 
     const header = root.querySelector<HTMLInputElement>("[data-test=select-all]")!;
     expect(header).not.toBeNull();
+    if (width === 390) header.focus();
     const h = header.getBoundingClientRect();
     const boxes = [...root.querySelectorAll<HTMLInputElement>("tbody input[type=checkbox]")];
     expect(boxes.length).toBeGreaterThan(0);
@@ -7731,11 +7730,11 @@ it.each(
     await openRow(el, "folder:d");
     await openRow(el, "folder:b");
     await frame();
-    root.querySelector<HTMLButtonElement>('tr[data-row-key="root"] .tree-toggle')!.click();
+    branchButton(root.querySelector('tr[data-row-key="root"]')!).click();
     await table.updateComplete;
     expect(rowKeys(root)).toEqual([]);
     await frame();
-    root.querySelector<HTMLButtonElement>('tr[data-row-key="root"] .tree-toggle')!.click();
+    branchButton(root.querySelector('tr[data-row-key="root"]')!).click();
     await table.updateComplete;
     expect(rowKeys(root)).toEqual(["folder:d", "folder:f", "bread"]);
     await frame();
@@ -7979,19 +7978,20 @@ it.each(
     await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
     await vi.waitFor(() => {
       const row = root.querySelector<HTMLElement>('tr[data-row-key="folder:d"]')!;
+      if (width < 768)
+        expect(row.querySelector(".tree-toggle")?.checkVisibility() ?? false).toBe(false);
       const pinned = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
-      const selectors =
-        width === 390 ? '[data-test="unrouted-folder"]' : '[part~="name-after"] > span';
-      const markers = [...row.querySelectorAll<HTMLElement>(selectors)];
-      expect(markers).toHaveLength(width === 390 ? 1 : 2);
+      const markers = [...row.querySelectorAll<HTMLElement>('[part~="name-after"] > span')];
+      expect(markers).toHaveLength(2);
+      expect(markers[0]!.textContent).toContain(counted(1, 1));
+      const name = row.querySelector('wt-input[name="category-name"]')!.getBoundingClientRect();
       for (const marker of markers) {
-        if (width !== 390) {
-          const name = row.querySelector('wt-input[name="category-name"]')!.getBoundingClientRect();
-          const label = marker.getBoundingClientRect();
+        const label = marker.getBoundingClientRect();
+        if (width < 768) expect(label.bottom).toBeLessThanOrEqual(name.top);
+        else
           expect(
             Math.abs((label.top + label.bottom - name.top - name.bottom) / 2),
           ).toBeLessThanOrEqual(2);
-        }
         const range = document.createRange();
         range.selectNodeContents(marker);
         for (const rect of range.getClientRects())

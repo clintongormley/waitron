@@ -9,8 +9,13 @@ export interface TablePhoneRow {
   title: Content;
   end?: Content;
   detail?: Content;
-  disclosure?: { label: string; detail?: Content };
+  disclosure?: { label: string; detail?: Content; description?: string };
 }
+
+export type PhoneRowSummary<Row> = (
+  row: Row,
+  context: Parameters<DataTableColumn<Row>["cell"]>[1],
+) => TablePhoneRow;
 
 type PhoneRowToggle = { expanded: boolean; toggle: () => void };
 
@@ -29,13 +34,17 @@ export function measurePhoneRows(table: HTMLElement, enabled: boolean): boolean 
 
 export function phoneRowColumns<Row>(
   columns: DataTableColumn<Row>[],
-  summary: (row: Row) => TablePhoneRow,
+  summary: PhoneRowSummary<Row>,
   label?: string,
 ): DataTableColumn<Row>[] {
   const [first, ...rest] = columns;
   if (!first) return columns;
   return [
-    { ...first, label: label ?? first.label, cell: (row) => renderPhoneRow(summary(row)) },
+    {
+      ...first,
+      label: label ?? first.label,
+      cell: (row, context) => renderPhoneRow(summary(row, context)),
+    },
     ...rest.filter((column) => column.pinned === "end"),
   ];
 }
@@ -57,6 +66,7 @@ export function renderPhoneRow(
                 ? html`<wt-button
                     part="phone-row-toggle"
                     variant="link"
+                    aria-description=${disclosure.description ?? nothing}
                     aria-expanded=${String(control.expanded)}
                     @click=${(event: Event) => {
                       event.stopPropagation();
