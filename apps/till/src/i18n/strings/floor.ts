@@ -232,7 +232,7 @@ export const catalanFloor = {
   "floor.menu_rect": "rectangular",
   "floor.menu_take_off": "Retira",
   "floor.needs_clearing": "Per recollir",
-  "floor.mark_cleared": "Marca-la com a recollida",
+  "floor.mark_cleared": "Marca recollida",
   "floor.clear_title": "{table} està per recollir",
   "floor.clear_body": "Marca-la com a recollida quan estigui a punt per al grup següent.",
   "floor.needs_moving": "Per moure",
