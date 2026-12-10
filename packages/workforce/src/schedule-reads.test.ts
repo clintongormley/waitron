@@ -11,7 +11,7 @@ import {
 } from "./schedule-reads.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
-import { listPendingSwaps } from "./shift-swaps.js";
+import { decideSwap, listPendingSwaps } from "./shift-swaps.js";
 import {
   insertAbsence,
   insertDraftShift,
@@ -308,6 +308,15 @@ describe("listSwapsForPerson", () => {
       fromShift: { startsAt: offeredStart },
       toShift: { startsAt: returnStart },
     });
+    await run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: null }));
+    for (const personId of [me, other]) {
+      const rows = await run((tx) => listSwapsForPerson(tx, { personId }));
+      expect(rows.find((row) => row.id === swapId)).toMatchObject({
+        status: "approved",
+        fromShift: { startsAt: offeredStart },
+        toShift: { startsAt: returnStart },
+      });
+    }
   });
 });
 

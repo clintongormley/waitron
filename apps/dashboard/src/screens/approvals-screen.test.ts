@@ -96,9 +96,10 @@ describe("approvals-screen", () => {
     const parts = [...row.querySelectorAll(".shift-part")];
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
     const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
+    const gutter = parseFloat(getComputedStyle(host).paddingInlineEnd);
     for (const width of [390, 320]) {
       await page.viewport(width, 844);
-      const right = row.getBoundingClientRect().right;
+      const right = width - gutter;
       expect(
         row.querySelector("[data-test=reject-swap-sw1]")!.getBoundingClientRect().right,
       ).toBeLessThanOrEqual(right);
