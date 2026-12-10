@@ -1265,6 +1265,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   put the only Add action for an empty list in its heading. Shared loading shapes also appear in
   the shell, Modules, Cloud services, Backups, Box status, upgrade settings, Diagnostics, Devices
   and equipment profile selection. Printers keeps its single Add printer in the heading.
+  Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
+  My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
+  show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
   Convert the remaining first reads and empty lists by area.
   A1915's remaining cut moves Dashboard and shared-dialog reads to the shared panel and wires the
   Dashboard's lost-connection icon.

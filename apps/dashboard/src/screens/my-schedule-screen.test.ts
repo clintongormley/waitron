@@ -326,9 +326,11 @@ describe("my-schedule-screen", () => {
     });
     const { el } = await mount(api);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=shifts-empty]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=swaps-empty]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-empty]")).not.toBeNull();
+    for (const list of ["shifts", "swaps", "absences"] as const) {
+      expect(
+        el.shadowRoot!.querySelector(`[data-test=${list}-empty] .empty-read-message`)?.textContent,
+      ).toBe(t(`myschedule.${list}_empty`));
+    }
   });
 });
 
@@ -394,21 +396,24 @@ describe("my-schedule-screen — keyboard submit and partial loads", () => {
       el.shadowRoot!.querySelectorAll("[data-test^=swap-], [data-test^=absence-]"),
     ).toHaveLength(0);
     for (const list of ["swaps", "absences"]) {
-      const loading = el.shadowRoot!.querySelector(`[data-test=${list}-loading]`);
-      expect(loading?.textContent ?? "").toContain("Cargando…");
-      expect(loading?.getAttribute("role")).toBe("status");
+      await vi.waitFor(() =>
+        expect(
+          el.shadowRoot!.querySelector(`[data-test=${list}-loading] wt-placeholder`),
+        ).not.toBeNull(),
+      );
       expect(el.shadowRoot!.querySelector(`[data-test=${list}-empty]`)).toBeNull();
     }
   });
 
-  it("marks the page-level loading line as a status", async () => {
+  it("keeps My schedule's title above the first-read shapes", async () => {
     const { el } = await mount(
       stubApi({ listMyShifts: vi.fn().mockReturnValue(new Promise(() => {})) }),
     );
     await flush(el);
-    const loading = el.shadowRoot!.querySelector("[data-test=loading]");
-    expect(loading?.textContent ?? "").toContain("Cargando…");
-    expect(loading?.getAttribute("role")).toBe("status");
+    expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe(t("myschedule.title"));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=loading] wt-placeholder")).not.toBeNull(),
+    );
   });
 
   it.each([

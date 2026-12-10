@@ -997,13 +997,13 @@ describe("reader discovery and status", () => {
     expect(isDisabled(el, "adopt-v-1")).toBe(false);
   });
 
-  it("says it is checking the provider's account while the list loads", async () => {
+  it("shows first-read shapes while checking the provider's account", async () => {
     const { el } = await mount(
       stubApi({ availableReaders: vi.fn(() => new Promise<never>(() => {})) }),
     );
     await openAdd(el);
-    expect(q(el, "[data-test=reader-discovery] [role=status]")!.textContent).toBe(
-      "Checking your Acme Pay account…",
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=reader-discovery] wt-placeholder")).not.toBeNull(),
     );
   });
 
@@ -1027,7 +1027,7 @@ describe("reader discovery and status", () => {
   it("explains an empty list and closes discovery on cancel", async () => {
     const { el } = await mount();
     await openAdd(el);
-    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain(
+    expect(q(el, "[data-test=reader-discovery] .empty-read-message")?.textContent).toBe(
       "No readers on your Acme Pay account yet.",
     );
     q(el, "[data-test=cancel-discovery]")!.click();

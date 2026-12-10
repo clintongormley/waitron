@@ -19,6 +19,8 @@ import type { OtherCardMachine, OtherCardMachinesView } from "../api/payments-ap
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 
 const NAME_MAX = 60;
@@ -54,6 +56,8 @@ export class OtherCardMachinesPanel extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
+    FirstListRead.styles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -119,6 +123,13 @@ export class OtherCardMachinesPanel extends LitElement {
       .settings-card > wt-form-actions {
         position: static;
       }
+      .settings-card .read-list-shapes {
+        border: 0;
+        padding: 0;
+      }
+      .settings-card .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
+        inset-block-start: 0;
+      }
     `,
   ];
 
@@ -137,6 +148,10 @@ export class OtherCardMachinesPanel extends LitElement {
   #generation = 0;
   #discards = 0;
   readonly #feedback = new FormFeedback(this);
+  readonly #machineRead = new FirstListRead(
+    this,
+    () => this.draft === undefined && !this.readError,
+  );
   #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -408,9 +423,9 @@ export class OtherCardMachinesPanel extends LitElement {
           draft === undefined
             ? this.readError
               ? nothing
-              : html`<p role="status">${t("other_card_machines.loading")}</p>`
+              : this.#machineRead.render()
             : draft.length === 0
-              ? html`<p class="muted">${t("other_card_machines.empty")}</p>`
+              ? emptyReadMessage(t("other_card_machines.empty"))
               : html`<div class="rows">
                   ${repeat(
                     draft,

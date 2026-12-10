@@ -1,6 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
+import {
+  baseStyles,
+  periodStepper,
+  periodStepperStyles,
+  periodTitlePlaceholder,
+} from "@waitron/ui";
 import {
   formatAbsoluteDate,
   formatDayAndMonth,
@@ -85,7 +90,7 @@ export class HoursView extends LitElement {
       /* A week across two months fits on one line on a phone only one size smaller. */
       @container hours-view (max-width: 499px) {
         .fixed-title {
-          font-size: var(--wt-font-size-md);
+          --wt-period-title-font-size: var(--wt-font-size-md);
         }
       }
       .content {
@@ -223,6 +228,7 @@ export class HoursView extends LitElement {
   @property({ type: Boolean, attribute: "dashboard", reflect: true }) dashboard = false;
   @property({ type: Boolean }) selectionBlocked = false;
   @property({ type: Boolean }) reading = false;
+  @property({ attribute: false }) showPeriodPlaceholder = false;
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property() error = "";
@@ -384,7 +390,9 @@ export class HoursView extends LitElement {
                     ? this.selection.kind === "month"
                       ? formatMonthTitle(period.start.slice(0, 7), this.locale)
                       : weekLabel(this.locale, period)
-                    : nothing
+                    : this.showPeriodPlaceholder
+                      ? periodTitlePlaceholder
+                      : nothing
                 }</strong
               >`,
               candidates: periodTitles(this.locale),

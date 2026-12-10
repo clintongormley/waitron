@@ -661,7 +661,9 @@ describe("dashboard-sales-screen — category report", () => {
       }),
     );
     expect(q(el, "category-table")).toBeNull();
-    expect(q(el, "categories-empty")!.textContent!.trim()).toBe("No hay ventas en este intervalo.");
+    expect(q(el, "categories-empty")?.querySelector('[role="status"]')?.textContent).toBe(
+      "No hay ventas en este intervalo.",
+    );
   });
 
   it("explains a refused current report and preserves the daily close", async () => {

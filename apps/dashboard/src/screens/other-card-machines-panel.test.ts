@@ -1,5 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { OtherCardMachinesView } from "../api/payments-api.js";
@@ -73,7 +73,24 @@ it("lists the stored machines and keeps Save quiet until the list changes", asyn
 });
 
 it("says so when there are no machines yet", async () => {
-  await mount(rig({ otherCardMachines: [], revision: 0 }));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const answer = gate<OtherCardMachinesView>();
+  const r = rig();
+  r.api.getOtherCardMachines.mockReturnValue(answer.promise);
+  const { el } = await mount(r);
+  expect(el.shadowRoot!.querySelector(".empty-read-message")).toBeNull();
+  await vi.advanceTimersByTimeAsync(350);
+  expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+  const shapes = el.shadowRoot!.querySelector(".settings-card .read-list-shapes")!;
+  expect(getComputedStyle(shapes).borderTopWidth).toBe("0px");
+  await vi.advanceTimersByTimeAsync(4_750);
+  const shape = el.shadowRoot!.querySelector("wt-placeholder")!.getBoundingClientRect();
+  const notice = el.shadowRoot!.querySelector('[data-stage="waiting"]')!.getBoundingClientRect();
+  expect(notice.top).toBeCloseTo(shape.top);
+  answer.resolve({ otherCardMachines: [], revision: 0 });
   await expect.element(page.getByText("No other card machines yet.")).toBeVisible();
   await expect.element(save()).toBeDisabled();
 });
@@ -588,14 +605,14 @@ function gate<T>() {
 }
 const notConnected = () =>
   page.getByText("This browser could not connect to Waitron.", { exact: false });
-const loading = () => page.getByText("Loading other card machines…");
+const loading = (el: OtherCardMachinesPanel) => el.shadowRoot!.querySelector("wt-placeholder");
 
-it("says the list could not be read in place of the loading line", async () => {
+it("says the list could not be read in place of the loading shapes", async () => {
   const r = rig();
   r.api.getOtherCardMachines.mockRejectedValueOnce({ code: "connection.failed" });
-  await mount(r);
+  const { el } = await mount(r);
   await expect.element(notConnected()).toBeVisible();
-  await expect.element(loading()).not.toBeInTheDocument();
+  expect(loading(el)).toBeNull();
   await expect.element(page.getByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
 });
 
@@ -702,16 +719,16 @@ async function leaveDuringSave(written: Promise<OtherCardMachinesView>) {
   const reread = gate<OtherCardMachinesView>();
   api.getOtherCardMachines.mockReturnValueOnce(reread.promise);
   host.appendChild(el);
-  await expect.element(loading()).toBeVisible();
-  return reread;
+  await vi.waitFor(() => expect(loading(el)?.checkVisibility()).toBe(true));
+  return { el, reread };
 }
 
 it("does not show a save that finishes after the panel was left and opened again", async () => {
   const written = gate<OtherCardMachinesView>();
-  const reread = await leaveDuringSave(written.promise);
+  const { el, reread } = await leaveDuringSave(written.promise);
   written.resolve({ ...structuredClone(stored), revision: 4 });
   await new Promise(requestAnimationFrame);
-  await expect.element(loading()).toBeVisible();
+  expect(loading(el)?.checkVisibility()).toBe(true);
   reread.resolve(structuredClone(stored));
   await expect.element(nameField(row("Terrace"))).toHaveValue("Terrace");
   await expect.element(save()).toBeDisabled();
@@ -719,7 +736,7 @@ it("does not show a save that finishes after the panel was left and opened again
 
 it("does not show a refusal for a save that ends after the panel was left and opened again", async () => {
   const written = gate<OtherCardMachinesView>();
-  const reread = await leaveDuringSave(written.promise);
+  const { reread } = await leaveDuringSave(written.promise);
   written.reject({ code: "connection.failed" });
   await new Promise(requestAnimationFrame);
   await expect.element(notConnected()).not.toBeInTheDocument();

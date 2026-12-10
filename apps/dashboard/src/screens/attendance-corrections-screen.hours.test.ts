@@ -80,6 +80,88 @@ it("shows the monthly close date and saves a changed whole number of working day
   await expect.poll(() => save()).toHaveProperty("disabled", true);
 });
 
+it("puts a newly opened day's shapes below the loaded hours", async () => {
+  const m = await mountManagerHours();
+  const view = await record(m.root);
+  m.hold("/day?", new Promise(() => {}));
+  await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+  await expect.poll(() => m.root.querySelector("wt-placeholder")).toBeTruthy();
+  const shape = m.root.querySelector("wt-placeholder")!;
+  expect(view.compareDocumentPosition(shape) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("shows the blank period title's loading bar with the list's shapes", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const pending = deferred<ReturnType<typeof managerHours>>();
+  const m = await mountManagerHours({ held: pending.promise });
+  const title = () => m.root.querySelector("[data-hours-period]")!;
+  const titleShape = () => title().querySelector("wt-placeholder");
+  await vi.advanceTimersByTimeAsync(299);
+  expect(titleShape()).toBeNull();
+  await vi.advanceTimersByTimeAsync(1);
+  vi.useRealTimers();
+  expect(m.root.querySelector('[data-test="loading"] wt-placeholder')).not.toBeNull();
+  expect(titleShape()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(0);
+  expect(titleShape()?.getBoundingClientRect().height ?? 0).toBeGreaterThan(0);
+  pending.resolve(managerHours());
+  await record(m.root);
+  expect(title().textContent?.trim()).toBe("January 2026");
+  expect(titleShape()).toBeNull();
+});
+
+it("keeps the period and day in place without shapes during Refresh", async () => {
+  const m = await mountManagerHours();
+  const view = await record(m.root);
+  await openDay(m.root);
+  const refresh = deferred<ReturnType<typeof managerHours>>();
+  m.hold("/hours?", refresh.promise);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  m.root.querySelector<HTMLElement>("[data-hours-refresh]")!.click();
+  await m.el.updateComplete;
+  await vi.advanceTimersByTimeAsync(350);
+  expect(m.root.querySelector("wt-placeholder")).toBeNull();
+  expect(m.root.querySelector("dashboard-hours-record")).toBe(view);
+  expect(m.root.querySelector("[data-day]")).toBeTruthy();
+  refresh.resolve(managerHours());
+});
+
+it.each([
+  ["period", "/hours?", "loading"],
+  ["day", "/day?", "day-loading"],
+] as const)(
+  "keeps the pending %s's shapes when Refresh replaces its read",
+  async (kind, path, id) => {
+    const m = await mountManagerHours();
+    const view = await record(m.root);
+    m.hold(path, new Promise(() => {}));
+    if (kind === "period") await click(m.root, '[data-step="previous"]');
+    else await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+    const shape = () => m.root.querySelector(`[data-test="${id}"] wt-placeholder`);
+    await expect.poll(shape).not.toBeNull();
+    const reads = () => m.reads.filter((read) => read.path.includes(path)).length;
+    const previous = reads();
+    await click(m.root, "[data-hours-refresh]");
+    await expect.poll(reads).toBe(previous + 1);
+    await m.el.updateComplete;
+    expect(shape()).not.toBeNull();
+  },
+);
+
+it("clears the pending day when a live update removes its person", async () => {
+  const m = await mountManagerHours({ live: true });
+  const view = await record(m.root);
+  await change(m.root, "attendancePerson", "retained");
+  await expect.poll(() => view.view?.personId).toBe("retained");
+  m.hold("/day?", new Promise(() => {}));
+  await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+  const shape = () => m.root.querySelector('[data-test="day-loading"] wt-placeholder');
+  await expect.poll(shape).not.toBeNull();
+  m.data.hours.people = m.data.hours.people.filter(({ personId }) => personId !== "retained");
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => view.view?.personId).toBe("worker");
+  expect(shape()).toBeNull();
+});
+
 it("keeps the existing unresolved hours view beside the read-only close date", async () => {
   const m = await mountManagerHours({
     monthClose: {

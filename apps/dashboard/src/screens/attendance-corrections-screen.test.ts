@@ -31,6 +31,23 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+it("shows shared first-read shapes while the Hours lookups are pending", async () => {
+  const request = createRequest({ fetchImpl: () => new Promise(() => {}) });
+  const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", { request });
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Hours");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull());
+});
+
+it("keeps the loading shapes when Hours arrive before the staff list", async () => {
+  const people = deferred<typeof lookups>();
+  const { root } = await mount({ heldLookups: people.promise });
+  expect(root.querySelector("h1")?.textContent).toBe("Hours");
+  await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+  people.resolve(lookups);
+  await expect.poll(() => root.querySelector("dashboard-hours-record")).not.toBeNull();
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+});
+
 async function mount(
   options: {
     own?: boolean;
@@ -38,6 +55,7 @@ async function mount(
     empty?: boolean;
     live?: boolean;
     lookupFailure?: boolean;
+    heldLookups?: Promise<typeof lookups>;
     workerName?: string;
   } = {},
 ) {
@@ -106,7 +124,7 @@ async function mount(
       if (failRead && !path.endsWith("lookups")) throw new Error("offline");
       if (path.endsWith("lookups")) {
         if (lookupFailure) throw new Error("lookup offline");
-        return Response.json(data.lookups);
+        return Response.json(await (options.heldLookups ?? data.lookups));
       }
       if (path.includes("/hours?")) {
         const period = { start: "2026-10-01", end: "2026-11-01" };
@@ -306,6 +324,9 @@ describe("dashboard attendance corrections", () => {
     await change(m.root, "attendanceDay", "2026-10-14");
     await click(m.root, "[data-open-day]");
     await expect.poll(() => m.root.querySelector("[data-day]")).not.toBeNull();
+    expect(m.root.querySelector('[data-day] [role="status"]')?.textContent).toBe(
+      "No recorded times on this date.",
+    );
     await click(m.root, "[data-edit-day]");
     const dialog = m.root.querySelector<LitElement & { open: boolean }>(
       "workforce-attendance-correction-dialog",

@@ -148,12 +148,23 @@ describe("purchases-screen", () => {
     expect(list(el)!.invoices).toEqual(invoices);
   });
 
-  it("shows the empty prompt when there are no invoices", async () => {
-    const api = stubApi({ listPurchaseInvoices: vi.fn().mockResolvedValue([]) });
+  it("shows an empty purchase list only after the first answer", async () => {
+    let answer!: (value: PurchaseInvoice[]) => void;
+    const pending = new Promise<PurchaseInvoice[]>((resolve) => (answer = resolve));
+    const api = stubApi({ listPurchaseInvoices: vi.fn().mockReturnValue(pending) });
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await flush(el);
+    const root = el.shadowRoot!;
     expect(list(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=no-invoices]")).not.toBeNull();
+    expect(root.querySelector("[data-test=no-invoices]")).toBeNull();
+    expect(root.querySelector("[data-test=add-purchase]")).not.toBeNull();
+    await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+    answer([]);
+    await flush(el);
+    expect(root.querySelector("[data-test=no-invoices] .empty-read-message")?.textContent).toBe(
+      t("purchase.empty"),
+    );
+    expect(root.querySelector("wt-placeholder")).toBeNull();
   });
 
   it("shows a localised error banner when the load fails", async () => {

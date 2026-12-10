@@ -15,6 +15,9 @@ import {
 } from "@waitron/ui";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -58,6 +61,8 @@ export class MyScheduleScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    FirstListRead.styles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -103,10 +108,6 @@ export class MyScheduleScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      .muted {
-        color: var(--wt-color-text-muted);
-      }
-
       .form {
         display: flex;
         flex-wrap: wrap;
@@ -141,6 +142,9 @@ export class MyScheduleScreen extends LitElement {
   readonly #shifts = this.#reads("shifts");
   readonly #swaps = this.#reads("swaps");
   readonly #absences = this.#reads("absences");
+  readonly #pageRead = new FirstListRead(this, () => this.#pagePending());
+  readonly #swapRead = new FirstListRead(this, () => this.#listPending(this.swaps));
+  readonly #absenceRead = new FirstListRead(this, () => this.#listPending(this.absences));
   @property() myPersonId = "";
 
   @state() private shifts?: MyShift[];
@@ -448,12 +452,18 @@ export class MyScheduleScreen extends LitElement {
     `;
   }
 
+  #pagePending(): boolean {
+    return (!this.rosterLoaded || this.shifts === undefined) && this.failed.size === 0;
+  }
+
+  #listPending(rows: readonly unknown[] | undefined): boolean {
+    return (
+      this.rosterLoaded && this.shifts !== undefined && rows === undefined && this.failed.size === 0
+    );
+  }
+
   #body(): TemplateResult {
-    if ((!this.rosterLoaded || this.shifts === undefined) && this.failed.size === 0) {
-      return html`<p class="muted" role="status" data-test="loading">
-        ${t("myschedule.loading")}
-      </p>`;
-    }
+    if (this.#pagePending()) return this.#pageRead.render();
     return html`
       ${
         this.failed.size > 0
@@ -489,7 +499,9 @@ export class MyScheduleScreen extends LitElement {
         shifts === undefined
           ? nothing
           : shifts.length === 0
-            ? html`<p class="muted" data-test="shifts-empty">${t("myschedule.shifts_empty")}</p>`
+            ? html`<wt-card data-test="shifts-empty"
+                >${emptyReadMessage(t("myschedule.shifts_empty"))}</wt-card
+              >`
             : html`<ul>
                 ${shifts.map(
                   (shift) =>
@@ -511,11 +523,11 @@ export class MyScheduleScreen extends LitElement {
         swaps === undefined
           ? this.failed.size > 0
             ? nothing
-            : html`<p class="muted" role="status" data-test="swaps-loading">
-                ${t("myschedule.loading")}
-              </p>`
+            : this.#swapRead.render("swaps-loading")
           : swaps.length === 0
-            ? html`<p class="muted" data-test="swaps-empty">${t("myschedule.swaps_empty")}</p>`
+            ? html`<wt-card data-test="swaps-empty"
+                >${emptyReadMessage(t("myschedule.swaps_empty"))}</wt-card
+              >`
             : html`<ul>
                 ${swaps.map((swap) => this.#swapRow(swap))}
               </ul>`
@@ -630,13 +642,11 @@ export class MyScheduleScreen extends LitElement {
         absences === undefined
           ? this.failed.size > 0
             ? nothing
-            : html`<p class="muted" role="status" data-test="absences-loading">
-                ${t("myschedule.loading")}
-              </p>`
+            : this.#absenceRead.render("absences-loading", this.swaps !== undefined)
           : absences.length === 0
-            ? html`<p class="muted" data-test="absences-empty">
-                ${t("myschedule.absences_empty")}
-              </p>`
+            ? html`<wt-card data-test="absences-empty"
+                >${emptyReadMessage(t("myschedule.absences_empty"))}</wt-card
+              >`
             : html`<ul>
                 ${absences.map(
                   (absence) =>

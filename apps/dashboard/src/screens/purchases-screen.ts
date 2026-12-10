@@ -3,6 +3,9 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { fill, t } from "../i18n/t.js";
@@ -25,12 +28,11 @@ export class PurchasesScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    FirstListRead.styles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
-      }
-      .prompt {
-        color: var(--wt-color-text);
       }
       .error {
         color: var(--wt-color-danger);
@@ -49,7 +51,11 @@ export class PurchasesScreen extends LitElement {
     },
   );
 
-  @state() private invoices: PurchaseInvoice[] = [];
+  @state() private invoices?: PurchaseInvoice[];
+  readonly #invoiceRead = new FirstListRead(
+    this,
+    () => this.invoices === undefined && !this.#queries.failing("listPurchaseInvoices"),
+  );
   @state() private formOpen = false;
   #formOpening = {};
   @state() private editingInvoice: PurchaseInvoice | null = null;
@@ -78,7 +84,7 @@ export class PurchasesScreen extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     const asked = this.deleting;
     if (!(changed.has("invoices") || changed.has("busy")) || asked === null || this.busy) return;
-    const current = this.invoices.find((i) => i.id === asked.id);
+    const current = this.invoices?.find((i) => i.id === asked.id);
     if (
       current?.supplierInvoiceNumber === asked.supplierInvoiceNumber &&
       current.supplierName === asked.supplierName
@@ -125,7 +131,7 @@ export class PurchasesScreen extends LitElement {
 
   #onEdit(event: CustomEvent<{ id: string }>): void {
     event.stopPropagation();
-    const invoice = this.invoices.find((i) => i.id === event.detail.id);
+    const invoice = this.invoices?.find((i) => i.id === event.detail.id);
     if (invoice === undefined) return;
     this.#formOpening = {};
     this.#showError(null);
@@ -191,7 +197,7 @@ export class PurchasesScreen extends LitElement {
   #onDelete(event: CustomEvent<{ id: string }>): void {
     event.stopPropagation();
     if (this.busy) return;
-    const invoice = this.invoices.find((i) => i.id === event.detail.id);
+    const invoice = this.invoices?.find((i) => i.id === event.detail.id);
     if (invoice === undefined) return;
     if (!this.#readErrorShown) this.#showError(null);
     this.deleteError = null;
@@ -271,7 +277,7 @@ export class PurchasesScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const hasInvoices = this.invoices.length > 0;
+    const invoices = this.invoices;
     return html`
       <div class="heading">
         <h1>${t("purchase.title")}</h1>
@@ -281,13 +287,19 @@ export class PurchasesScreen extends LitElement {
       </div>
 
       ${
-        hasInvoices
-          ? html`<dashboard-purchase-list
-              .invoices=${this.invoices}
-              @edit-purchase=${(e: CustomEvent<{ id: string }>) => this.#onEdit(e)}
-              @delete-purchase=${(e: CustomEvent<{ id: string }>) => this.#onDelete(e)}
-            ></dashboard-purchase-list>`
-          : html`<p class="prompt" data-test="no-invoices">${t("purchase.empty")}</p>`
+        invoices === undefined
+          ? this.#queries.failing("listPurchaseInvoices")
+            ? nothing
+            : this.#invoiceRead.render()
+          : invoices.length > 0
+            ? html`<dashboard-purchase-list
+                .invoices=${invoices}
+                @edit-purchase=${(e: CustomEvent<{ id: string }>) => this.#onEdit(e)}
+                @delete-purchase=${(e: CustomEvent<{ id: string }>) => this.#onDelete(e)}
+              ></dashboard-purchase-list>`
+            : html`<wt-card data-test="no-invoices"
+                >${emptyReadMessage(t("purchase.empty"))}</wt-card
+              >`
       }
       ${this.errorKey ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>` : nothing}
       ${this.#renderDeleteDialog()}
@@ -295,7 +307,7 @@ export class PurchasesScreen extends LitElement {
       <dashboard-purchase-form
         .open=${this.formOpen}
         .invoice=${this.editingInvoice}
-        .invoices=${this.invoices}
+        .invoices=${invoices ?? []}
         .busy=${this.busy}
         .fieldErrors=${this.formErrors}
         @create-purchase=${(e: CustomEvent<PurchaseInvoiceInput>) => void this.#onCreate(e)}

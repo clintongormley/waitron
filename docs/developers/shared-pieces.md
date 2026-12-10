@@ -193,6 +193,8 @@ see [Primitives](design-system.md#primitives).
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies
 its locale, owns its reads and handles the selected period or day.
+The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw the same
+`periodTitlePlaceholder` in the [period stepper](../../packages/ui/src/period-stepper.ts).
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
 and requests from the supplied day snapshot. The till uses its full-screen frame. The dashboard

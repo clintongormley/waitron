@@ -8,11 +8,8 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 // computed keys, split markup and other empty states using a different class. Replacing a
 // copy in the same file can pass the cap.
 const existing: Readonly<Record<string, number>> = {
-  "apps/dashboard/src/screens/attendance-corrections-screen.ts": 1,
   "apps/dashboard/src/screens/diagnostics-screen.ts": 1,
   "apps/dashboard/src/screens/email-screen.ts": 2,
-  "apps/dashboard/src/screens/my-schedule-screen.ts": 3,
-  "apps/dashboard/src/screens/other-card-machines-panel.ts": 1,
   "apps/dashboard/src/screens/printers-screen.ts": 1,
   "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
   "apps/dashboard/src/screens/venue-details-panel.ts": 1,
@@ -21,7 +18,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
   "apps/dashboard/src/screens/venue-zone-repair.ts": 2,
   "apps/dashboard/src/widgets/course-list.ts": 1,
-  "apps/dashboard/src/widgets/my-hours-panel.ts": 1,
   "apps/till/src/screens/till-device-chooser.ts": 1,
   "apps/till/src/screens/till-lock-screen.ts": 1,
   "apps/till/src/screens/till-pass-screen.ts": 1,

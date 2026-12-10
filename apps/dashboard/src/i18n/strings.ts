@@ -364,7 +364,6 @@ export const en = {
   "attendance.worker": "Worker",
   "attendance.choose_worker": "Choose a worker",
   "attendance.open_day": "Open day to propose a change",
-  "attendance.loading": "Reading attendance…",
   "attendance.details": "Details",
   "attendance.self_change": "To change your own hours, open My hours.",
 
@@ -3397,7 +3396,6 @@ export const en = {
   "planned.unplanned": "Unplanned",
   "planned.empty": "No planned or worked time for this week.",
   "myschedule.title": "My schedule",
-  "myschedule.loading": "Loading…",
   "myschedule.load_failed": "Could not load your schedule",
   "myschedule.retry": "Try again",
   "myschedule.shifts_failed": "Could not load your shifts",
@@ -3909,7 +3907,6 @@ export const en = {
   "payments.discovery_intro": "On your {provider} account",
   "payments.discovery_failed": "Couldn't check which readers are on your {provider} account.",
   "payments.discovery_empty": "No readers on your {provider} account yet.",
-  "payments.discovery_loading": "Checking your {provider} account…",
   "payments.already_added": "Already in Waitron",
   "payments.reader_not_in_waitron": "not in Waitron yet",
   "payments.reader_serial": "serial {serial}",
@@ -4058,7 +4055,6 @@ export const en = {
   "other_card_machines.heading": "Other card machines",
   "other_card_machines.intro":
     "Card machines that don't connect to Waitron. Staff record their payments by hand at the till.",
-  "other_card_machines.loading": "Loading other card machines…",
   "other_card_machines.empty": "No other card machines yet.",
   "other_card_machines.new_machine": "New machine",
   "other_card_machines.name": "Name",
@@ -5709,7 +5705,6 @@ export const es: Record<StringKey, string> = {
   "attendance.worker": "Trabajador",
   "attendance.choose_worker": "Elige un trabajador",
   "attendance.open_day": "Abrir jornada para proponer un cambio",
-  "attendance.loading": "Consultando las horas…",
   "attendance.details": "Detalles",
   "attendance.self_change": "Para corregir tus horas, abre Mis horas.",
 
@@ -8822,7 +8817,6 @@ export const es: Record<StringKey, string> = {
   "planned.unplanned": "No previsto",
   "planned.empty": "No hay tiempo previsto ni trabajado esta semana.",
   "myschedule.title": "Mi horario",
-  "myschedule.loading": "Cargando…",
   "myschedule.load_failed": "No se pudo cargar tu horario",
   "myschedule.retry": "Reintentar",
   "myschedule.shifts_failed": "No se pudieron cargar tus turnos",
@@ -9342,7 +9336,6 @@ export const es: Record<StringKey, string> = {
   "payments.discovery_failed":
     "No se ha podido comprobar qué lectores hay en tu cuenta de {provider}.",
   "payments.discovery_empty": "Todavía no hay lectores en tu cuenta de {provider}.",
-  "payments.discovery_loading": "Comprobando tu cuenta de {provider}…",
   "payments.already_added": "Ya está en Waitron",
   "payments.reader_not_in_waitron": "aún no está en Waitron",
   "payments.reader_serial": "n.º de serie {serial}",
@@ -9491,7 +9484,6 @@ export const es: Record<StringKey, string> = {
   "other_card_machines.heading": "Otros datáfonos",
   "other_card_machines.intro":
     "Datáfonos que no se conectan a Waitron. El personal registra sus cobros a mano en la caja.",
-  "other_card_machines.loading": "Cargando otros datáfonos…",
   "other_card_machines.empty": "Todavía no hay otros datáfonos.",
   "other_card_machines.new_machine": "Datáfono nuevo",
   "other_card_machines.name": "Nombre",

@@ -1,4 +1,5 @@
 import "./components/wt-button.js";
+import "./components/wt-placeholder.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { guard } from "lit/directives/guard.js";
 
@@ -20,6 +21,10 @@ export interface PeriodStepperOptions {
 
 const noCandidates: readonly string[] = [];
 
+export const periodTitlePlaceholder = html`<wt-placeholder
+  class="period-title-placeholder"
+></wt-placeholder>`;
+
 /** Draws `title` centred in a box as wide as the widest of `candidates`, so what sits beside the
  *  box stays put whichever candidate shows. The candidates are laid out unseen and unread in the
  *  same grid cell; the font rules sit on the box so the title and the candidates share them. In a
@@ -40,10 +45,11 @@ function fixedTitle(
 
 export const periodStepperStyles = css`
   .fixed-title {
+    --wt-period-title-font-size: var(--wt-font-size-lg);
     display: inline-grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-period-title-font-size);
     font-weight: var(--wt-font-weight-bold);
     font-variant-numeric: tabular-nums;
     text-align: center;
@@ -63,6 +69,12 @@ export const periodStepperStyles = css`
   }
   .fixed-title-sizer {
     visibility: hidden;
+  }
+  .period-title-placeholder {
+    inline-size: calc(7 * var(--wt-period-title-font-size));
+    max-inline-size: 100%;
+    block-size: var(--wt-period-title-font-size);
+    margin-block: calc(0.2 * var(--wt-period-title-font-size));
   }
 `;
 
