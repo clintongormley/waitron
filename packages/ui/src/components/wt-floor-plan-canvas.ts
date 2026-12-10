@@ -781,7 +781,7 @@ export class WtFloorPlanCanvas extends LitElement {
     const selected = t.key === this.selected;
     const { size, slack, short, widthOf } = this.#names;
     const name = short && this.#hasNarrowerShort(t) ? t.shortLabel : t.label;
-    const spoken = name === t.label ? name : `${t.label} (${name})`;
+    const spoken = name === t.label ? name : `${t.label}, ${name}`;
     const space = this.#nameSpace(p);
     const fontSize =
       widthOf(name) > space ? fittedNameSize(size, widthOf(name), space - slack) : undefined;

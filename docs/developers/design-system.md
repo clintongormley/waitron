@@ -862,8 +862,9 @@ decides by setting `selected`. Moves, turns and resizes are in whole grid square
 inside the plan's top and left edge (`stepInside`, `resizeFrom` and `resizeFromCorner`,
 `packages/ui/src/floor-plan-geometry.ts`). `bottomInset` is how much of the canvas its parent draws
 over; `reveal(key)` scrolls the canvas, never the page, to show that table above it. Every table
-draws a name: when one is too small for its `label`, every table with a narrower `shortLabel` shows
-that instead, and a name still too wide is drawn smaller, down to 0.6 of its size.
+draws a name. When a table with a narrower `shortLabel` is too small for its `label`, every table
+with a narrower `shortLabel` shows it. A name still too wide is drawn smaller, down to 0.6 of its
+size, then cut.
 
 `wt-floor-map` refits when `fitKey` changes. Tables sharing a `joinId` are one button whose
 `data-table-id` is its first member's; a table's id in an event is that attribute. The `allergy` flag
@@ -874,8 +875,9 @@ One map is one room for table names. A table or joined party needs its short nam
 name, has a narrower short name, and its full name would not fit its tile (a joined party's: its
 joined box) beside the job line, cue or waiting ring it can show. Once any one does, every table and
 joined party with a narrower short name shows it; otherwise every one shows its full name. Rings,
-cues and job lines appearing during service do not change the room's names. A name on one line that is
-still too wide is drawn smaller, down to 0.6 of its size. While a drag has shrunk the view, the
+cues and job lines appearing during service do not change which form the room shows, but can make a
+name smaller: a name on one line that is still too wide is drawn smaller, down to 0.6 of its size,
+then cut. While a drag has shrunk the view, the
 room keeps its form until the map refits after the release.
 Tables sharing a `linkId` (one party at tables not pushed together) are drawn linked by a line, each
 with its own name in the room's form; the party's job line and cue are drawn on the first in number
@@ -1377,8 +1379,9 @@ meaning, otherwise the icon is decorative.
 
 An `aria-label` or `aria-labelledby` on a control that draws text must contain that text word for
 word, as one unbroken run of the name's words (WCAG 2.5.3, Label in Name). axe-core 4.14 checks it
-(`label-content-name-mismatch`), but only on a control a mounted test draws, and only where the
-control has an `aria-label` or `aria-labelledby`: a fix that removes the `aria-label` is checked by
+(`label-content-name-mismatch`), after dropping anything in parentheses from both the drawn text and
+the name, so "Bar 1 (B1)" fails on a control that draws "B1". It checks only a control a mounted test
+draws, and only where the control has an `aria-label` or `aria-labelledby`: a fix that removes the `aria-label` is checked by
 reading the name back (`toHaveAccessibleName`), not by a green axe run. Measured with axe-core
 4.14.0 in headless Chromium on 2026-10-17, each control given an `aria-label` that leaves out the
 text it draws: a `button`, a link, an `option`, a `tab`, a `menuitem`, and a button drawing a single

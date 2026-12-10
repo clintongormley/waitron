@@ -598,7 +598,6 @@ it("measures no name on a frame that only pans the view", async () => {
   onTestFinished(() => measure.mockRestore());
   el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20 }));
   expect(await leftOf(el, "t1")).toBe(before - 20);
-  // Deciding the room's form again would measure "Riverside 12" and "R12".
   expect(measure).not.toHaveBeenCalled();
 });
 

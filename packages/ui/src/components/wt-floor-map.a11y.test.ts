@@ -267,6 +267,18 @@ describe.each(["light", "dark"] as const)("wt-floor-map a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
+  test("a room drawn with its tables' short names", async () => {
+    await mountMap(theme, [
+      t("small", { x: 0, width: 4 }, { label: "Riverside 12", shortName: "R12" }),
+      t("large", { x: 8, width: 12 }, { label: "Riverside 14", shortName: "R14" }),
+      t("far", { x: 34 }, { label: "Bar" }),
+    ]);
+    const root = host.querySelector("wt-floor-map")!.shadowRoot!;
+    const names = [...root.querySelectorAll('[part="table"] [part="name"]')];
+    expect(names.map((name) => name.textContent)).toEqual(["R12", "R14", "Bar"]);
+    await expectNoA11yViolations(host);
+  });
+
   test("focus on the second table after an arrow key", async () => {
     await mountMap(theme, [t("T1", { x: 0 }), t("T2", { x: 8 })]);
     const root = host.querySelector("wt-floor-map")!.shadowRoot!;

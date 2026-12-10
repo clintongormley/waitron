@@ -579,6 +579,9 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
 - **A few table names are still cut on the till map's smallest tables.**
   [Detail](till.md#a-few-table-names-are-still-cut-on-the-till-maps-smallest-tables)
+- **axe-core's `label-content-name-mismatch` fails some floor map tables that draw a job** (A1991's
+  review, 2026-12-10): a linked party's first table, whose party label is spoken between its name and
+  the job, and a table drawing a full job with its time.
 - **A550. Till booking warnings when changing the layout or seating guests.**
   [Detail](till.md#a550-till-booking-warnings-when-changing-the-layout-or-seating-guests)
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or

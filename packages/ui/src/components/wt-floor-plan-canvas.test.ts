@@ -1,6 +1,13 @@
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import {
+  cleanup,
+  host,
+  loadPhoneFont,
+  mount,
+  mountInShadowRoot,
+  PHONE_FONT,
+} from "../test-helpers.js";
 import {
   type PlanCorner,
   type PlanPlacement,
@@ -22,6 +29,14 @@ import "./wt-floor-plan-canvas.js";
 
 afterEach(cleanup);
 afterEach(() => window.scrollTo(0, 0));
+
+let phoneFont: FontFace;
+beforeAll(async () => {
+  phoneFont = await loadPhoneFont();
+});
+afterAll(() => {
+  document.fonts.delete(phoneFont);
+});
 
 const place = (over: Partial<PlanPlacement> = {}): PlanPlacement => ({
   x: 0,
@@ -254,15 +269,26 @@ it("gives a refused table its reason as its accessible description", async () =>
   expect(button(el, "t2").hasAttribute("aria-describedby")).toBe(false);
 });
 
+async function inPhoneFont(html: string): Promise<HTMLElement> {
+  const el = await mount(html);
+  el.style.setProperty("--wt-font-family", PHONE_FONT);
+  expect(getComputedStyle(el).fontFamily).toBe(PHONE_FONT);
+  return el;
+}
+
 const nameIn = (el: WtFloorPlanCanvas, key: string) =>
   button(el, key).querySelector<HTMLElement>(".name")!;
 
 it("draws a table under 28 px with its whole name, smaller where it is too wide", async () => {
-  const el = await canvas([
-    table("small", "C104", { width: 2, height: 2 }),
-    table("round", "C104", { x: 5, width: 2, height: 2, shape: "round" }),
-    table("big", "C104", { x: 10, width: 4, height: 4 }),
-  ]);
+  const el = await canvas(
+    [
+      table("small", "C104", { width: 2, height: 2 }),
+      table("round", "C104", { x: 5, width: 2, height: 2, shape: "round" }),
+      table("big", "C104", { x: 10, width: 4, height: 4 }),
+    ],
+    {},
+    inPhoneFont,
+  );
   const size = (key: string) => parseFloat(getComputedStyle(nameIn(el, key)).fontSize);
   for (const key of ["small", "round", "big"]) {
     const name = nameIn(el, key);
@@ -285,7 +311,7 @@ it("shows every narrower short name once one table is too small for its full nam
   const bar = { ...named("bar", "Bar 1", "B1", { x: 10 }), fixed: true };
   const same = table("same", "Window", { x: 20 });
   const terrace = (width: number) => named("t", "Terrace 1", "T1", { width, height: 2 });
-  const el = await canvas([terrace(8), bar, same]);
+  const el = await canvas([terrace(8), bar, same], {}, inPhoneFont);
   const names = () => ["t", "bar", "same"].map((key) => nameIn(el, key).textContent);
   const spoken = () => ["t", "bar"].map((key) => button(el, key).getAttribute("aria-label"));
   expect(names()).toEqual(["Terrace 1", "Bar 1", "Window"]);
@@ -293,7 +319,7 @@ it("shows every narrower short name once one table is too small for its full nam
   el.tables = [terrace(2), bar, same];
   await el.updateComplete;
   expect(names()).toEqual(["T1", "B1", "Window"]);
-  expect(spoken()).toEqual(["Terrace 1 (T1)", "Bar 1 (B1), Fixed"]);
+  expect(spoken()).toEqual(["Terrace 1, T1", "Bar 1, B1, Fixed"]);
   el.tables = [named("t", "C104", "C104", { width: 2, height: 2 }), bar, same];
   await el.updateComplete;
   expect(names()).toEqual(["C104", "Bar 1", "Window"]);
@@ -306,6 +332,7 @@ it("keeps the names' form during a resize and decides it again after the release
       named("bar", "Bar 1", "B1", { x: 24, y: 10 }),
     ],
     { selected: "t" },
+    inPhoneFont,
   );
   const names = () => ["t", "bar"].map((key) => nameIn(el, key).textContent);
   el.addEventListener("wt-table-resize", (e) => {
@@ -330,6 +357,8 @@ it.each(["rect", "round"] as const)(
       ["T1", "T10", "C104"].map((label, i) =>
         table(label, label, { x: i * 5, width: 2, height: 2, shape }, true),
       ),
+      {},
+      inPhoneFont,
     );
     for (const key of ["T1", "T10", "C104"]) {
       const mark = button(el, key).querySelector('[part="fixed-marker"]')!.getBoundingClientRect();

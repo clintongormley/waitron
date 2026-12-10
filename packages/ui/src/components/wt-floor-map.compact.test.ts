@@ -149,10 +149,10 @@ it("uses every table's short name in a room where one full name cannot fit, and 
   ]);
   const small = button(map, "small");
   expect(small.querySelector('[part="name"]')?.textContent).toBe("R12");
-  expect(small.getAttribute("aria-label")).toBe("Riverside 12 (R12), Free");
+  expect(small.getAttribute("aria-label")).toBe("Riverside 12, R12, Free");
   const large = button(map, "large");
   expect(large.querySelector('[part="name"]')?.textContent).toBe("R14");
-  expect(large.getAttribute("aria-label")).toBe("Riverside 14 (R14), Free");
+  expect(large.getAttribute("aria-label")).toBe("Riverside 14, R14, Free");
   expect(button(map, "bar").querySelector('[part="name"]')?.textContent).toBe("Bar");
 });
 
@@ -325,7 +325,7 @@ it("names a joined party by its tables' short names in a short-name room, and co
     PHONE_FONT,
   );
   expect(nameOf(map, "4")).toBe("T4+T5+T7");
-  expect(button(map, "4").getAttribute("aria-label")).toBe("Terrace 4+5+7 (T4+T5+T7), Free");
+  expect(button(map, "4").getAttribute("aria-label")).toBe("Terrace 4+5+7, T4+T5+T7, Free");
   expect(nameOf(map, "other")).toBe("B2");
 });
 
@@ -352,12 +352,12 @@ it("names each table of a linked party by its own short name in a short-name roo
   expect(["3", "4", "5"].map((id) => nameOf(map, id))).toEqual(["T3", "T4", "T5"]);
   expect(button(map, "3").querySelector('[part="caption"]')).not.toBeNull();
   expect(button(map, "3").getAttribute("aria-label")).toBe(
-    "Terrace 3 (T3), Terrace 3+4+5, Take the order, 1 min ago, Free",
+    "Terrace 3, T3, Terrace 3+4+5, Take the order, 1 min ago, Free",
   );
   for (const id of ["4", "5"]) {
     expect(button(map, id).querySelector('[part="caption"]')).toBeNull();
     expect(button(map, id).getAttribute("aria-label")).toBe(
-      `Terrace ${id} (T${id}), Terrace 3+4+5, Free`,
+      `Terrace ${id}, T${id}, Terrace 3+4+5, Free`,
     );
   }
 });

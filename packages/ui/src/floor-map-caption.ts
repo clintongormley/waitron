@@ -166,8 +166,8 @@ export function textWidths(styles: CSSStyleDeclaration): ((text: string) => numb
   };
 }
 
-/** The font size that fits a name `width` px wide at `size` into `space`, never so small that it
- * cannot be read. */
+/** The font size that fits a name `width` px wide at `size` into `space`, but never below 0.6 of
+ * `size` rounded to a whole px, where the name can still be cut. */
 export function fittedNameSize(size: number, width: number, space: number): string {
   return `${Math.max(Math.round(size * 0.6), Math.floor((size * space) / width))}px`;
 }

@@ -23,7 +23,8 @@ const tables: PlanCanvasTable[] = [
   {
     key: "b1",
     label: "Bar 1",
-    fixed: false,
+    shortLabel: "B1",
+    fixed: true,
     placement: { x: 24, y: 2, width: 2, height: 2, shape: "rect", rotation: 45 },
   },
 ];
@@ -52,8 +53,9 @@ describe.each(["light", "dark"] as const)("wt-floor-plan-canvas a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
-  test("a table selected, one fixed, one too small for its name", async () => {
-    await mountCanvas(theme, { tables, selected: "t1" });
+  test("a table selected, one fixed, one small and fixed with its short name", async () => {
+    const el = await mountCanvas(theme, { tables, selected: "t1" });
+    expect(el.shadowRoot!.querySelector('[data-key="b1"] .name')!.textContent).toBe("B1");
     await expectNoA11yViolations(host);
   });
 
