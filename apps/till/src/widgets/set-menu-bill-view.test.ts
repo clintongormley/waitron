@@ -473,7 +473,11 @@ it("starts a menu's Discount button and its discounts where its name starts, and
     const names = [...root.querySelectorAll("[data-bill-menu] > [slot=heading] .name")];
     expect(names.map(startOf)).toEqual([16, 16]);
     expect.soft([...root.querySelectorAll("[data-comp-menu]")].map(startOf)).toEqual([16, 16]);
-    expect.soft(labelStarts(el, rows)).toEqual({ "d-menu": 16, "d-marked": 16, "d-burger": 64 });
+    const starts = { "d-menu": 16, "d-marked": 16, "d-burger": 64 };
+    expect.soft(labelStarts(el, rows)).toEqual(starts);
+    // As the table's screen sets it while its order has a dish with a unit.
+    el.style.setProperty("--row-quantities", '"250 ml"');
+    expect.soft(labelStarts(el, rows)).toEqual(starts);
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }
@@ -495,6 +499,8 @@ it("keeps a set menu's discount in from the edge in review", async () => {
   const shown = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
   expect(shown).toHaveLength(rows.length);
   await Promise.all(shown.map((row) => row.updateComplete));
+  expect(labelStarts(el, shown)).toEqual({ "d-menu": 64 });
+  el.style.setProperty("--row-quantities", '"250 ml"');
   expect(labelStarts(el, shown)).toEqual({ "d-menu": 64 });
 });
 

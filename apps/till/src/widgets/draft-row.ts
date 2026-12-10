@@ -25,6 +25,7 @@ import {
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
+  discountQuantity,
   endColumnMore,
   endColumnMoreReach,
   moreRingInside,
@@ -564,10 +565,15 @@ export const draftRowStyles = css`
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     padding-inline-start: var(--till-row-start);
     --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--till-row-start));
+    --draft-row-beside: var(--wt-tap-min);
+  }
+  :host .draft-row[data-plain] > till-bill-discount-row::before {
+    ${discountQuantity(css`0px`, css`var(--draft-row-beside)`)}
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-inline-start: calc(var(--till-row-start) - ${OPEN_INSET});
+    --draft-row-beside: calc(var(--wt-tap-min) - ${OPEN_INSET});
   }
   :host .draft-row[data-plain] > .draft-row-grip,
   :host .draft-row[data-plain] > .draft-row-lead {
@@ -582,6 +588,7 @@ export const draftRowStyles = css`
   }
   :host([counter-round]) .order-lines > .draft-row[data-plain][data-single]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
+    --draft-row-beside: var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);
@@ -591,6 +598,11 @@ export const draftRowStyles = css`
     column-gap: var(--wt-space-4);
   }
   :host([counter-round]) .draft-row[data-plain] > .draft-row-open > .row-qty {
+    min-width: var(--wt-space-6);
+    padding-inline-end: 0;
+  }
+  :host([counter-round]) .draft-row[data-plain] > till-bill-discount-row::before {
+    margin-inline-start: calc(var(--wt-space-4) - var(--till-discount-start));
     min-width: var(--wt-space-6);
     padding-inline-end: 0;
   }

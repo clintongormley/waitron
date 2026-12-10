@@ -20,6 +20,7 @@ import {
   OPEN_BORDER,
   OPEN_INSET,
   OPEN_MARGIN,
+  discountQuantity,
   endColumnMore,
   endColumnMoreReach,
   moreRingInside,
@@ -359,6 +360,16 @@ export const sentOpenStyles = css`
     flex: none;
     max-width: calc(0.4 * (100% - var(--wt-tap-min) + ${OPEN_INSET}));
     margin-inline-end: calc(-1 * var(--wt-space-2));
+  }
+  .sent-row[data-open] > till-bill-discount-row::before {
+    ${discountQuantity(
+      css`
+        ${GRIP_WIDTH} - ${OPEN_MARGIN}
+      `,
+      css`
+        ${GRIP_WIDTH} - ${OPEN_MARGIN} + var(--wt-tap-min) - ${OPEN_INSET}
+      `,
+    )}
   }
   .sent-open[data-more-only] {
     grid-row: 1;

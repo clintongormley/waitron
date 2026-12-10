@@ -231,7 +231,10 @@ export class TillBillDiscountRow extends LitElement {
         position: relative;
         grid-column: 1 / -1;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        padding-inline-start: var(--till-discount-inset, calc(var(--wt-space-4) * 4));
+        /* How far in its words start, a marked row's border included, unless a ::before from the
+           list moves them (discountQuantity, row-text.ts). */
+        --till-discount-start: max(0px, var(--till-discount-inset, calc(var(--wt-space-4) * 4)));
+        padding-inline-start: var(--till-discount-start);
         border-bottom: 0;
         background: transparent;
       }
@@ -241,10 +244,11 @@ export class TillBillDiscountRow extends LitElement {
         background: var(--wt-color-tab-warning-tint);
       }
       :host([form="dish"][marked]) {
-        padding-inline-start: max(
-          0px,
-          calc(var(--till-discount-inset, calc(var(--wt-space-4) * 4)) - var(--wt-space-2) + 2px)
+        --till-discount-start: max(
+          var(--wt-space-2) - 2px,
+          var(--till-discount-inset, calc(var(--wt-space-4) * 4))
         );
+        padding-inline-start: calc(var(--till-discount-start) - var(--wt-space-2) + 2px);
       }
       .label {
         flex: 1 1 auto;

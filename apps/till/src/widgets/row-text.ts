@@ -58,6 +58,18 @@ export const quantityCell = css`
   overflow-wrap: anywhere;
 `;
 
+/** Starts a dish's discount where the dish's name does in an order with a unit, and draws nothing
+ * in any other: the declarations for a `till-bill-discount-row::before` in a row whose quantity
+ * starts `start` in and whose columns beside its button come to `beside`. */
+export const discountQuantity = (start: CSSResult, beside: CSSResult) => css`
+  ${quantityWidth}
+  ${quantityCell}
+  content: var(--row-quantities, none);
+  flex: none;
+  max-width: calc(0.4 * (100% + var(--till-discount-start) + var(--wt-space-3) - (${beside})));
+  margin-inline: calc(${start} - var(--till-discount-start)) calc(-1 * var(--wt-space-3));
+`;
+
 /** The text cells an order row draws — quantity, name, second line and price — and the columns they
  * sit in, shared by the new dishes' rows and the sent ones. */
 export const rowTextStyles = css`

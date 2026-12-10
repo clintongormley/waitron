@@ -9,6 +9,7 @@ import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { countedExtraText, sentQuantityText, sentUnitText, servedOfText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
+  discountQuantity,
   rowLineBleed,
   rowMore,
   rowNote,
@@ -225,6 +226,14 @@ export const sentRowStyles = [
       text-align: start;
       -webkit-user-select: none;
       user-select: none;
+    }
+    .sent-row > till-bill-discount-row::before {
+      ${discountQuantity(
+        GRIP_WIDTH,
+        css`
+          ${GRIP_WIDTH} + var(--wt-tap-min)
+        `,
+      )}
     }
     /* The quantity and price sit on the name's first line, so a second line does not move them. */
     .sent-row-open > .row-qty,
