@@ -128,6 +128,12 @@ export class TillInvoiceRecipient {
     this.host.requestUpdate();
   }
 
+  #setDeliveryOptions(options: InvoiceDeliveryOptions | null): void {
+    if (options === this.#deliveryOptions) return;
+    this.#deliveryOptions = options;
+    this.host.requestUpdate();
+  }
+
   disconnect(): void {
     this.#lifetime = {};
     this.#ask = {};
@@ -244,7 +250,7 @@ export class TillInvoiceRecipient {
     this.#setReading(false);
     if (!this.host.isConnected || !stillAsked()) return;
     if (pay !== undefined && this.options.billPaying()?.id !== pay) return;
-    this.#deliveryOptions = options;
+    this.#setDeliveryOptions(options);
     this.#savedDelivery = saved?.delivery;
     this.#savedRecipient = saved?.recipient ?? undefined;
     this.#savedAddress =
@@ -440,10 +446,7 @@ export class TillInvoiceRecipient {
     this.#setRefusal(message, field);
     if (code !== "invoice_delivery.printer_invalid") return;
     const options = await readInvoiceDeliveryOptions(this.options.api(), orderId);
-    if (options !== null && current() && options !== this.#deliveryOptions) {
-      this.#deliveryOptions = options;
-      this.host.requestUpdate();
-    }
+    if (options !== null && current()) this.#setDeliveryOptions(options);
   }
 
   render() {

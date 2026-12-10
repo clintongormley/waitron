@@ -2468,10 +2468,7 @@ export class TillApp extends LitElement {
     reportError: (error) => (this.errorKey = error),
     invoiceDeliveriesRead: () => this.#customerChange.ticketDeliveriesRead(),
   });
-  /**
-   * `ticketWorkingOrderId` is captured by every terminal sale path, including a bill split off
-   * another, which the counter store cannot identify.
-   */
+  /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;
   /** The venue's receipt language, never the operator-UI `currentLocale()`. */
   @state() private invoiceLocale = "es-ES";
