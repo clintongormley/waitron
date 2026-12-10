@@ -663,19 +663,41 @@ it("uses the compact wait if the allergy mark leaves too little height for a ful
   expect(cue!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
 });
 
-it("draws a name too wide for a 30 px table whole and smaller, beside one that fits at its size", async () => {
+/** A map whose names are sized as the till sizes them on a wide screen: from the tree outside it. */
+async function tillMap(tables: FloorMapTable[]) {
   await page.viewport(390, 700);
+  const style = document.createElement("style");
+  style.textContent = `
+    wt-floor-map { --wt-floor-map-name-wrap: wrap; }
+    wt-floor-map::part(name), wt-floor-map::part(name-probe) { font-size: 17px; font-weight: 700; }
+    wt-floor-map::part(name) { text-wrap: wrap; }`;
+  document.head.append(style);
+  onTestFinished(() => style.remove());
+  return (await compactMap(260, 340, tables, PHONE_FONT)).map;
+}
+
+function drawnName(map: WtFloorMap, id: string) {
+  const name = button(map, id).querySelector<HTMLElement>('[part="name"]')!;
+  const drawn = name.querySelector("span") ?? name;
+  const range = document.createRange();
+  range.selectNodeContents(drawn);
+  return {
+    text: range.getBoundingClientRect(),
+    lines: new Set([...range.getClientRects()].map(({ top }) => top)).size,
+    size: parseFloat(getComputedStyle(drawn).fontSize),
+    whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight,
+  };
+}
+
+it("draws a name too wide for a 30 px table whole and smaller, beside one that fits at its size", async () => {
   const tables = [table("B1", 5, 7, 3), table("B10", 14, 7, 3), table("C104", 24, 7, 3)];
-  const { map } = await compactMap(260, 340, tables, PHONE_FONT);
-  map.style.fontSize = "17px";
-  map.requestUpdate();
-  await map.updateComplete;
+  const map = await tillMap(tables);
   const sizes = tables.map(({ id }) => {
     expect(button(map, id).getBoundingClientRect().width).toBe(30);
-    const name = button(map, id).querySelector<HTMLElement>('[part="name"]')!;
-    expect(name.textContent).toBe(id);
-    expect(name.scrollWidth, id).toBeLessThanOrEqual(name.clientWidth);
-    return parseFloat(getComputedStyle(name.querySelector("span") ?? name).fontSize);
+    expect(nameOf(map, id)).toBe(id);
+    const { size, whole, lines } = drawnName(map, id);
+    expect([whole, lines], id).toEqual([true, 1]);
+    return size;
   });
   expect(sizes[0]).toBe(17);
   expect(sizes[1]).toBeLessThan(17);
@@ -686,27 +708,15 @@ it("draws a name too wide for a 30 px table whole and smaller, beside one that f
 it.each(["rect", "round"] as const)(
   "centres a name alone on a 30 px %s table, 2 px clear of its outline",
   async (shape) => {
-    await page.viewport(390, 700);
     const tables = ["B1", "C4", "B10", "B11", "T12", "C104"].map((id, i) => {
       const t = table(id, [5, 9, 13, 17, 21, 24][i]!, 7, 3);
       return { ...t, placement: { ...t.placement, shape } };
     });
-    const { map } = await compactMap(260, 340, tables, PHONE_FONT);
-    map.style.fontSize = "17px";
-    map.requestUpdate();
-    await map.updateComplete;
+    const map = await tillMap(tables);
     for (const { id } of tables) {
       const box = button(map, id).getBoundingClientRect();
       expect([box.width, box.height]).toEqual([30, 30]);
-      const walker = document.createTreeWalker(
-        button(map, id).querySelector('[part="name"]')!,
-        NodeFilter.SHOW_TEXT,
-        (node) => (node.textContent === id ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
-      );
-      const range = document.createRange();
-      range.selectNodeContents(walker.nextNode()!);
-      const text = range.getBoundingClientRect();
-      const size = parseFloat(getComputedStyle(range.startContainer.parentElement!).fontSize);
+      const { text, size } = drawnName(map, id);
       if (id.length === 2) expect(size, id).toBe(17);
       else expect(size, id).toBeLessThan(17);
       expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2, id).toBeLessThan(1);
@@ -716,6 +726,55 @@ it.each(["rect", "round"] as const)(
     }
   },
 );
+
+it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
+  const map = await tillMap([
+    table("C1042", 5, 7, 4.2),
+    table("C 1042", 12, 7, 4.2),
+    table("Riverside", 22.8, 7, 4.2),
+  ]);
+  expect(button(map, "C1042").getBoundingClientRect().height).toBeCloseTo(42);
+  const { size, lines, whole } = drawnName(map, "C1042");
+  expect([lines, whole]).toEqual([1, true]);
+  expect(size).toBeLessThan(17);
+  // A name with a space, and one too wide at the smallest size, still wrap at full size.
+  for (const id of ["C 1042", "Riverside"]) {
+    expect(drawnName(map, id).size, id).toBe(17);
+    expect(drawnName(map, id).lines, id).toBeGreaterThan(1);
+  }
+});
+
+it("draws a smaller name clear of the cue or job below it", async () => {
+  const cue = { icon: null, text: "2" };
+  const job = { text: "Bar", time: "9′", compact: "Bar" };
+  const tables: [FloorMapTable, string][] = [
+    [{ ...table("Bgy10", 5, 7, 4.4), cue }, "cue"],
+    [{ ...table("Bgy11", 10.8, 7, 4.4), cue: { ...cue, compact: "2" } }, "cue"],
+    [{ ...table("Bgy12", 16.6, 7, 4.4), cue, job }, "cue"],
+    [{ ...table("Bgy13", 22.6, 7, 4.4, 8.8), cue, job }, "job"],
+  ];
+  const map = await tillMap(tables.map(([t]) => t));
+  const canvas = document.createElement("canvas").getContext("2d")!;
+  /** The top and bottom of the letters themselves, not of their line. */
+  const ink = (element: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(element);
+    canvas.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    const m = canvas.measureText(element.textContent.trim());
+    const baseline = range.getBoundingClientRect().top + m.fontBoundingBoxAscent;
+    return [baseline - m.actualBoundingBoxAscent, baseline + m.actualBoundingBoxDescent] as const;
+  };
+  for (const [{ id }, below] of tables) {
+    const { size, lines, whole } = drawnName(map, id);
+    expect(size, id).toBeLessThan(17);
+    expect([lines, whole], id).toEqual([1, true]);
+    const name = ink(button(map, id).querySelector('[part="name"] > span')!);
+    const part = button(map, id).querySelector(`[part="${below}"]`)!;
+    const next = ink(part.querySelector(".cue-text") ?? part);
+    expect(name[1], id).toBeLessThanOrEqual(next[0]);
+  }
+});
 
 it("fits a landscape floor by its height and leaves room at its edges", async () => {
   await page.viewport(700, 390);

@@ -21,6 +21,15 @@ export const captionStyles = css`
     text-wrap: var(--wt-floor-map-name-wrap, nowrap);
   }
 
+  /* A smaller name alone: only its own line has height, or the part's full-size one draws it low. */
+  [part="table"] > [part="name"]:has(> span) {
+    line-height: 0;
+
+    > span {
+      line-height: normal;
+    }
+  }
+
   /* Positioned, or it paints under the table's own shape. */
   [part="caption"] {
     position: relative;
@@ -166,10 +175,12 @@ export function textWidths(styles: CSSStyleDeclaration): ((text: string) => numb
   };
 }
 
+const leastNameSize = (size: number) => Math.round(size * 0.6);
+
 /** The font size that fits a name `width` px wide at `size` into `space`, but never below 0.6 of
  * `size` rounded to a whole px, where the name can still be cut. */
 export function fittedNameSize(size: number, width: number, space: number): string {
-  return `${Math.max(Math.round(size * 0.6), Math.floor((size * space) / width))}px`;
+  return `${Math.max(leastNameSize(size), Math.floor((size * space) / width))}px`;
 }
 
 /** The last call's object while the styles it reads are unchanged and no font has finished
@@ -482,41 +493,43 @@ export function renderCaption({
     metrics.widthOf(shortLabel) < metrics.widthOf(label)
       ? shortLabel
       : label;
-  const textStyle = (width: number, fontSize?: string) => {
-    const maxWidth = s.turned ? `${Math.max(0, width)}px` : undefined;
-    return (maxWidth ?? fontSize) ? styleMap({ maxWidth, fontSize }) : nothing;
-  };
-  /** The size that fits the name to `fitted` where one line of it is wider than `space`. The
-   * default leaves slack for glyphs whose widths round up when rendered. */
-  const smallerSize = (space: number, fitted = space - inset / 2) =>
+  const widthIfTurned = (maxWidth: number) =>
+    s.turned ? styleMap({ maxWidth: `${Math.max(0, maxWidth)}px` }) : nothing;
+  /** The name, fitted to `fitted` where one line of it is wider than `space`. The default leaves
+   * slack for glyphs whose widths round up when rendered. The size is on a span inside the part,
+   * because a page's `::part(name)` font size beats one on the part itself. */
+  const oneLineName = (space: number, fitted = space - inset / 2) =>
     metrics === undefined || metrics.widthOf(name) <= space
-      ? undefined
-      : fittedNameSize(metrics.nameSize, metrics.widthOf(name), fitted);
-  const oneLineName = (space: number, fitted?: number) => {
-    const fontSize = smallerSize(space, fitted);
-    return fontSize === undefined
       ? name
-      : html`<span style=${styleMap({ fontSize })}>${name}</span>`;
-  };
+      : html`<span
+          style=${styleMap({ fontSize: fittedNameSize(metrics.nameSize, metrics.widthOf(name), fitted) })}
+          >${name}</span
+        >`;
   if (cue === null || (job !== null && !full && !showCompact)) {
     const turnedSpace = s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset);
-    const wrap = !s.turned && !allergy && metrics !== undefined && height >= metrics.nameSize * 2.4;
     const space = s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset);
     // Capitals and digits are about 3/4 of the font's size tall.
     const textHeight = circle ? 0.75 * (metrics?.nameSize ?? 0) : 0;
     const clear = width * Math.sqrt(Math.max(0, 1 - (textHeight / height) ** 2)) - inset;
-    // On the name itself, not a span inside it, so its line shrinks too and stays centred.
-    const fontSize = wrap
-      ? undefined
-      : smallerSize(Math.min(space, clear), Math.min(space - inset / 2, clear));
+    const fitted = Math.min(space - inset / 2, clear);
+    const oneLine = oneLineName(Math.min(space, clear), fitted);
+    // One word broken onto two lines can read as another table's number.
+    const wrap =
+      !s.turned &&
+      !allergy &&
+      metrics !== undefined &&
+      height >= metrics.nameSize * 2.4 &&
+      (oneLine === name ||
+        /\s/.test(name) ||
+        metrics.widthOf(name) * leastNameSize(metrics.nameSize) > fitted * metrics.nameSize);
     return {
       name,
       content: html`<span
         part="name"
         data-fill=${fill ?? nothing}
         ?data-wrap=${wrap}
-        style=${textStyle(turnedSpace, fontSize)}
-        >${name}</span
+        style=${widthIfTurned(turnedSpace)}
+        >${wrap ? name : oneLine}</span
       >`,
     };
   }
@@ -561,7 +574,7 @@ export function renderCaption({
       ?data-compact=${job !== null && !full}
       ?data-short-inset=${job !== null && (!full || singleWord)}
       ?data-short-time=${full && !fullTimeFits}
-      style=${textStyle(full ? jobSpace : job === null ? cueWidth : compactSpace)}
+      style=${widthIfTurned(full ? jobSpace : job === null ? cueWidth : compactSpace)}
     >
       <span part="name" ?data-wrap=${wrapName}>${wrapName ? name : drawnName}</span>
       ${detail}

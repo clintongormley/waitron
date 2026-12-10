@@ -708,12 +708,10 @@ describe("renderCaption: a name on one line, wider than its caption", () => {
   // Names are 10px a character at size 10. A name alone keeps 2px clear each side, in a circle over
   // 7.5px of its height. The ring takes 5px each side and a merge's fill 4px, and a name too wide
   // for those is fitted to 2px less than its space.
-  const size = (state: Partial<Parameters<typeof renderCaption>[0]>) => {
-    const name = shown(
-      renderCaption({ ...base, metrics: fakeMetrics(), ...state }),
-    ).querySelector<HTMLElement>('[part="name"]')!;
-    return (name.querySelector("span") ?? name).style.fontSize || undefined;
-  };
+  const size = (state: Partial<Parameters<typeof renderCaption>[0]>) =>
+    shown(renderCaption({ ...base, metrics: fakeMetrics(), ...state })).querySelector<HTMLElement>(
+      '[part="name"] span',
+    )?.style.fontSize;
   const plainCue: FloorMapCue = { icon: null, text: "2" };
   it.each<[string, Partial<Parameters<typeof renderCaption>[0]>, number]>([
     ["alone", { label: "B10", height: 23 }, 34],
@@ -740,6 +738,20 @@ describe("renderCaption: a name on one line, wider than its caption", () => {
     expect(size({ ...turned, label: "B1" })).toBeUndefined();
     expect(size({ ...turned, label: "B10" })).toBe("6px");
     expect(size({ label: "B10", width: 20, height: 24 })).toBeUndefined();
+  });
+
+  it("draws one word smaller on a table tall enough to wrap, only while that fits it on one line", () => {
+    // "B10" is 18px wide at the smallest size, 6px, and keeps 2px clear each side.
+    const at = (label: string, width: number) => {
+      const state = { label, width, height: 24 };
+      const view = shown(renderCaption({ ...base, metrics: fakeMetrics(), ...state }));
+      return [size(state), view.querySelector('[part="name"]')!.hasAttribute("data-wrap")];
+    };
+    expect(at("B10", 34)).toEqual([undefined, true]);
+    expect(at("B10", 33)).toEqual(["9px", false]);
+    expect(at("B10", 22)).toEqual(["6px", false]);
+    expect(at("B10", 21)).toEqual([undefined, true]);
+    expect(at("B 1", 33)).toEqual([undefined, true]);
   });
 });
 
