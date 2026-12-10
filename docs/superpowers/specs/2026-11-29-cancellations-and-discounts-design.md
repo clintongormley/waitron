@@ -132,6 +132,7 @@ here in words, so the build does not depend on the pictures.
   bill applies too."
 - Choosing Always hides the two fields.
   _2026-12-10 (A1949). The shared pick-one bar replaces the Approval radio buttons. The Limits hint sits below the bar, followed by both fields aligned with the bar._
+  _This editor is a named exception to the [Choosing one](../../../DESIGN.md#choosing-one) rule for choices with fields of their own._
 
 **c6, the refused delete** (Other, the only cancel reason that asks for a note).
 - **Title:** "Delete “Other”".
