@@ -65,18 +65,16 @@ describe("Find a bill", () => {
     expect(es.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 y 5 Familia Ruiz");
   });
 
-  it("tells the app when a new bill is selected and when the collector closes", async () => {
+  it("shows a newly selected bill, and tells the app when the collector closes", async () => {
     const el = await mount();
-    const changes = vi.fn(),
-      closes = vi.fn();
-    el.addEventListener("find-bill-selection", changes);
+    const closes = vi.fn();
     el.addEventListener("find-bill-close", closes);
-    el.bill = { ...debt, workingOrderId: "wo-2" };
+    el.bill = { ...debt, workingOrderId: "wo-2", invoiceNumber: "A/13" };
     await el.updateComplete;
-    expect(changes).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain("A/13");
+    expect(closes).not.toHaveBeenCalled();
     await click(el, "[slot=cancel]");
     await vi.waitFor(() => expect(closes).toHaveBeenCalledTimes(1));
-    expect(changes).toHaveBeenCalledTimes(1);
   });
 
   it("offers Defer payment only for a bill that can close that way, closing to it", async () => {
@@ -279,6 +277,74 @@ describe("Find a bill", () => {
       }
     },
   );
+
+  describe("while a card on the bill has an unknown outcome", () => {
+    async function mountCardUnanswered() {
+      const el = await mount({
+        ...debt,
+        receiptSaleId: "sale-1",
+        deferred: {
+          bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+          expectedEdit: null,
+        } as BillLookupRow["deferred"],
+        reopenElsewhere: { customer: null },
+      });
+      el.cardUnanswered = true;
+      await el.updateComplete;
+      const sent: { type: string; detail: unknown }[] = [];
+      for (const type of ["find-bill-close", "find-bill-reopen", "find-bill-open-pay"])
+        el.addEventListener(type, (event) =>
+          sent.push({ type, detail: (event as CustomEvent).detail }),
+        );
+      return { el, sent };
+    }
+
+    it("greys Defer payment and Reopen bill, which then do nothing", async () => {
+      const { el, sent } = await mountCardUnanswered();
+      const closeAsked = vi.spyOn(
+        el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!,
+        "requestClose",
+      );
+      for (const selector of ["[data-close-deferred]", "[data-reopen-bill]"]) {
+        const row = el.shadowRoot!.querySelector<
+          HTMLElement & { updateComplete: Promise<unknown> }
+        >(selector)!;
+        await row.updateComplete;
+        expect(row.shadowRoot!.querySelector("button")!.disabled, selector).toBe(true);
+        await click(el, selector);
+      }
+      expect(closeAsked).not.toHaveBeenCalled();
+      expect(sent).toEqual([]);
+      expect(el.shadowRoot!.querySelector("[data-reopen-bill]")).not.toBeNull();
+    });
+
+    it.each([
+      [
+        "Full invoice instead",
+        "[data-full-invoice-instead]",
+        { type: "find-bill-close", detail: { saleId: "sale-1" } },
+      ],
+      [
+        "Back to results",
+        "wt-form-actions > wt-button[slot=cancel]",
+        { type: "find-bill-close", detail: null },
+      ],
+      ["Pay", "[data-pay]", { type: "find-bill-open-pay", detail: { workingOrderId: "wo-1" } }],
+    ])("leaves %s usable", async (_, selector, event) => {
+      const { el, sent } = await mountCardUnanswered();
+      const control = el.shadowRoot!.querySelector<
+        HTMLElement & { updateComplete: Promise<unknown> }
+      >(selector)!;
+      await control.updateComplete;
+      control.shadowRoot!.querySelector("button")!.click();
+      await vi.waitFor(() => expect(sent).toEqual([event]));
+    });
+
+    it("can be dismissed", async () => {
+      const { el } = await mountCardUnanswered();
+      expect(el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.dismissible).toBe(true);
+    });
+  });
 
   it("leaves Full invoice instead and Defer payment disabled and doing nothing while busy", async () => {
     const deferred = {

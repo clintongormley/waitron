@@ -5077,7 +5077,7 @@ export class TillApp extends LitElement {
           capabilities: this.capabilities,
           permissions: this.permissions,
         });
-        this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
+        this.findBillError = undefined;
         this.findingBill = true;
         this.#navigation.openPay(row.workingOrderId, "counter");
         return;
@@ -5678,6 +5678,16 @@ export class TillApp extends LitElement {
     },
     reopen: (billId) => void this.#onFindBillOpen(billId),
   });
+
+  /** Find a bill's window's red line: its own payment's refusal, else a payment on its bill whose
+   * outcome is unknown. */
+  #foundWindowError(): FoundBillError | undefined {
+    const id = this.collectionBill?.workingOrderId ?? "";
+    if (this.findBillError !== undefined) return this.findBillError;
+    if (this.#unansweredWholePayments.has(id) && !this.findBillBusy) return "sale.unconfirmed";
+    const card = this.#unknownCardOutcome.get(id);
+    return card && unansweredCard(card);
+  }
 
   #foundSlipAction(): PaymentSlipAction | undefined {
     const slip = this.foundSlip;
@@ -11015,12 +11025,14 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
-    const markUnknown = (windowReaderSilent?: true) =>
+    const markUnknown = (windowReaderSilent?: true) => {
       this.#unknownCardOutcome.set(key, {
         ...this.#unknownCardOutcome.get(key),
         fromWindow: true,
         windowReaderSilent,
       });
+      this.requestUpdate();
+    };
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
       asked.card?.entry === "reader" && this.#canStopReaderPayment()
@@ -12663,7 +12675,7 @@ export class TillApp extends LitElement {
         (paying !== null &&
           (paying.refusal !== null || paying.taken !== null || paying.refunded !== null)) ||
         this.presentedPaying?.refusal != null ||
-        (this.findingBill && (this.findBillBusy || this.findBillError !== undefined)) ||
+        (this.findingBill && (this.findBillBusy || this.#foundWindowError() !== undefined)) ||
         this.billRefunding?.busy === true ||
         this.billRefunding?.refusal != null ||
         (this.givingBack !== null && this.givingBackHeld === this.givingBack) ||
@@ -12927,13 +12939,6 @@ export class TillApp extends LitElement {
           })}
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => void this.#foundBillPay.pay(event.detail)}
         @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string }>) => this.#openFoundPay(event.detail.workingOrderId)}
-        @find-bill-selection=${() => {
-          const id = this.collectionBill?.workingOrderId ?? "";
-          const card = this.#unknownCardOutcome.get(id);
-          this.findBillError = this.#unansweredWholePayments.has(id)
-            ? "sale.unconfirmed"
-            : card && unansweredCard(card);
-        }}
         @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => {
           this.#foundReopen.reset();
@@ -13188,7 +13193,8 @@ export class TillApp extends LitElement {
                   .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
                   .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
                   .busy=${this.findBillBusy}
-                  .error=${this.findBillError}
+                  .cardUnanswered=${this.collectionBill !== null && this.#unknownCardOutcome.has(this.collectionBill.workingOrderId)}
+                  .error=${this.#foundWindowError()}
                   .paymentSlip=${this.#foundSlipAction()}
                   .reopen=${this.#foundReopen.view(this.tables, this.zones)}
                 ></till-find-bill-dialog

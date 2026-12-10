@@ -94,6 +94,8 @@ export class TillFindBillDialog extends LitElement {
   @property({ attribute: false }) bill: BillLookupRow | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) unconfirmed = false;
+  /** A card on the bill may have been charged: Defer payment and Reopen bill are greyed. */
+  @property({ type: Boolean }) cardUnanswered = false;
   /** Pay is open for the bill in the order column's place. */
   @property({ type: Boolean }) behindPay = false;
   @property({ type: Boolean }) takesCash = false;
@@ -179,7 +181,6 @@ export class TillFindBillDialog extends LitElement {
     )
       return;
     this.selected = row;
-    this.#emit("find-bill-selection");
   }
 
   #owes(bill: BillLookupRow): boolean {
@@ -228,7 +229,8 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #openPlaces(): void {
-    if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
+    if (!this.isConnected || !this.active || this.busy || this.unconfirmed || this.cardUnanswered)
+      return;
     this.choosingPlace = true;
     this.shownReopenRefusal = null;
     this.#emit("find-bill-reopen", null);
@@ -296,8 +298,10 @@ export class TillFindBillDialog extends LitElement {
                       size="row"
                       check-position="none"
                       .label=${t("deferred_close.title")}
-                      .disabled=${this.busy}
-                      @click=${() => this.#back({ deferred: true })}
+                      .disabled=${this.busy || this.cardUnanswered}
+                      @click=${() => {
+                        if (!this.cardUnanswered) this.#back({ deferred: true });
+                      }}
                       ><wt-icon slot="leading" name="card-clock"></wt-icon
                     ></wt-choice-tile>`
               }
@@ -309,7 +313,7 @@ export class TillFindBillDialog extends LitElement {
                       size="row"
                       check-position="none"
                       .label=${t("split.action")}
-                      .disabled=${this.busy || this.unconfirmed}
+                      .disabled=${this.busy || this.unconfirmed || this.cardUnanswered}
                       @click=${() => this.#openPlaces()}
                       ><wt-icon slot="leading" name="menu-map"></wt-icon
                     ></wt-choice-tile>`

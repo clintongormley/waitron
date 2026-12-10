@@ -71,7 +71,7 @@ const tables = [
 ];
 
 describe.each(["light", "dark"] as const)("Find a bill's Reopen bill a11y (%s theme)", (theme) => {
-  it.each(["offered", "places", "no-tables", "refusal"] as const)(
+  it.each(["offered", "card-unanswered", "places", "no-tables", "refusal"] as const)(
     "%s has no violations",
     async (stage) => {
       const { el, host } = await mountWidget<TillFindBillDialog>(
@@ -88,7 +88,9 @@ describe.each(["light", "dark"] as const)("Find a bill's Reopen bill a11y (%s th
         },
         theme,
       );
-      if (stage !== "offered") {
+      if (stage === "card-unanswered")
+        Object.assign(el, { cardUnanswered: true, error: "find_bill.reader_unanswered" });
+      else if (stage !== "offered") {
         el.shadowRoot!.querySelector<HTMLElement>("[data-reopen-bill]")!.click();
         await el.updateComplete;
         if (el.shadowRoot!.querySelector('[data-target="counter"]') === null)
@@ -115,6 +117,12 @@ describe.each(["light", "dark"] as const)("Find a bill's Reopen bill a11y (%s th
       if (stage === "offered" && el.shadowRoot!.querySelector("[data-reopen-bill]") === null)
         throw new Error("the scan must include the Reopen bill tile");
       await el.updateComplete;
+      if (
+        stage === "card-unanswered" &&
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-reopen-bill]")
+          ?.disabled !== true
+      )
+        throw new Error("the scan must include the greyed Reopen bill tile");
       await expectNoA11yViolations(host);
     },
   );
