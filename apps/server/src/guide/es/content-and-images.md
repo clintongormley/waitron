@@ -56,7 +56,7 @@ productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incl
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
 no incluyen las variantes regionales.
 
-Si **Traducciones** pierde la conexión con el servidor, pulsa **Reintentar** para volver a cargar los ajustes de idiomas y los recuentos afectados.
+Si **Traducciones** pierde la conexión con el servidor, pulsa **Reintentar** para volver a cargar los ajustes de idiomas, los recuentos y las sugerencias afectados.
 
 Por ejemplo, con el español como idioma principal y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**

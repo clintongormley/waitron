@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -94,6 +95,7 @@ export class MenuPreviewPanel extends LitElement {
   }
 
   static override styles = [
+    dashboardReadNoticeStyles,
     FirstListRead.styles,
     baseStyles,
     publishWarningStyles,
@@ -279,6 +281,7 @@ export class MenuPreviewPanel extends LitElement {
   @property({ type: Boolean }) active = true;
   @property({ type: Boolean }) failed = false;
   @property({ attribute: false }) connectionShown = false;
+  @property({ attribute: false }) previewUnreachable = false;
   readonly #firstRead = new FirstListRead(
     this,
     () => this.active && this.preview === null && !this.failed,
@@ -438,8 +441,24 @@ export class MenuPreviewPanel extends LitElement {
     return html`<p class="result alert" role="alert" data-test="result">${message}</p>`;
   }
 
+  retryPublicationConnection(): Promise<void> | undefined {
+    return this.renderRoot.querySelector("dashboard-menu-publications")?.retryConnectionRead();
+  }
+
+  #retryPreview(): void {
+    this.dispatchEvent(
+      new CustomEvent("wt-preview-retry", { detail: {}, bubbles: true, composed: true }),
+    );
+  }
+
   #renderReadState() {
-    if (this.connectionShown) return nothing;
+    if (this.previewUnreachable)
+      return this.connectionShown
+        ? nothing
+        : dashboardReadNotice({ code: "connection.failed" }, () => {
+            this.#retryPreview();
+            return this.retryPublicationConnection();
+          });
     if (this.failed)
       return html`<p class="error" role="alert" data-test="preview-error">
           ${this.failureReason || t("menu_preview.error")}
@@ -450,9 +469,7 @@ export class MenuPreviewPanel extends LitElement {
             data-test="preview-retry"
             @click=${(event: Event) => {
               event.stopPropagation();
-              this.dispatchEvent(
-                new CustomEvent("wt-preview-retry", { detail: {}, bubbles: true, composed: true }),
-              );
+              this.#retryPreview();
             }}
             >${t("menus.retry")}</wt-button
           >
@@ -718,6 +735,7 @@ export class MenuPreviewPanel extends LitElement {
         .menuName=${this.menuName}
         .lateRefusalFor=${this.lateRefusalFor}
         .preview=${this.failed ? null : this.preview}
+        .connectionShown=${this.connectionShown || this.previewUnreachable}
         .heading=${this.heading}
       >
         ${this.#renderPublishNote()} ${this.#renderReadState()}

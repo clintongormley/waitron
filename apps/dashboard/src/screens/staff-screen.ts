@@ -724,7 +724,9 @@ export class StaffScreen extends LitElement {
           addressFailure && retryAddress && (!sameReadFailure || !tableReadError)
             ? html`<div slot="toolbar-bottom">
                 ${firstReadNotice(
-                  addressFailure.unreachable ? "unreachable" : { failed: codeMessage(addressFailure.code) },
+                  addressFailure.unreachable
+                    ? "unreachable"
+                    : { failed: codeMessage(addressFailure.code) },
                   readCopy,
                   retryAddress,
                   true,

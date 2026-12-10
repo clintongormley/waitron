@@ -156,7 +156,7 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private allNames = false;
   @state() private review: "suggestions" | "fixes" | null = null;
   @state() private suggestions: ContentSuggestionRead | null = null;
-  @state() private suggestionReadError = "";
+  @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
   @state() private startingRun = false;
   @state() private nothingMissing = false;
@@ -168,7 +168,7 @@ export class ContentLanguagesScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.suggestionReadError = codeMessage(codeOf(error));
+      this.suggestionReadError = { error };
     },
   );
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
@@ -242,7 +242,7 @@ export class ContentLanguagesScreen extends LitElement {
           return { sequence, value: await read() };
         },
         ({ sequence, value }) => {
-          this.suggestionReadError = "";
+          this.suggestionReadError = null;
           if (sequence <= this.#runReplacedAt && this.suggestions)
             value = { ...value, run: this.suggestions.run };
           else if (this.nothingMissing && !sameFinishedRun(value.run ?? null, this.#nothingSaw))
@@ -574,13 +574,18 @@ export class ContentLanguagesScreen extends LitElement {
   override render() {
     const configUnreachable = isUnreachableReadError(this.loadFailed?.error);
     const gapsUnreachable = isUnreachableReadError(this.gapsFailed?.error);
+    const suggestionsUnreachable = isUnreachableReadError(this.suggestionReadError?.error);
+    const suggestionWarning =
+      this.suggestionReadError && !suggestionsUnreachable
+        ? codeMessage(codeOf(this.suggestionReadError.error))
+        : "";
     return html`<dashboard-content-suggestions-bar
         page
         .service=${this.suggestions?.service ?? null}
         .run=${this.suggestions?.run ?? null}
         .busy=${this.startingRun}
         .nothing=${this.nothingMissing}
-        .error=${this.suggestionActionError || this.suggestionReadError}
+        .error=${this.suggestionActionError || suggestionWarning}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
         .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
         .reviewDisabled=${!this.config || !this.rules}
@@ -599,11 +604,12 @@ export class ContentLanguagesScreen extends LitElement {
         </p>
       </dashboard-content-suggestions-bar>
       ${
-        configUnreachable || gapsUnreachable
+        configUnreachable || gapsUnreachable || suggestionsUnreachable
           ? dashboardReadNotice({ code: "connection.failed" }, () =>
               Promise.all([
                 configUnreachable && this.#load(true),
                 gapsUnreachable && this.#loadGaps(true),
+                suggestionsUnreachable && this.#watchSuggestions(),
               ]),
             )
           : nothing

@@ -1104,22 +1104,29 @@ it("keeps an address until a fresh language list can resolve it", async () => {
   expect(translations(el).language).toBe("fr");
 });
 
-it("retries both Translations reads from the one visible connection panel", async () => {
+it("retries settings, counts and suggestions from the one visible connection panel", async () => {
   setLocale("en-GB");
   const liveData = new LiveData();
   const client = api({ liveData });
   const el = await mount(client);
+  const suggestions = await client.getContentSuggestions({}, true);
+  vi.mocked(client.getContentSuggestions).mockRejectedValue({ code: "connection.timed_out" });
   const timeout = { code: "connection.timed_out" };
   vi.mocked(client.getContentLanguages).mockRejectedValue(timeout);
   vi.mocked(client.getContentTranslationGaps).mockRejectedValue(timeout);
   liveData.refresh();
   const connection = page.getByText("Can't reach the box.", { exact: true });
   await expect.poll(() => connection.elements()).toHaveLength(1);
+  expect(el.shadowRoot!.querySelector("dashboard-content-suggestions-bar")!.error).toBe("");
   expect(shown(el)).toEqual(["Catalan", "English", "German"]);
   vi.mocked(client.getContentLanguages).mockResolvedValue({ ...CONFIG, languages: ["ca", "en"] });
   vi.mocked(client.getContentTranslationGaps).mockResolvedValue([{ language: "en", count: 0 }]);
+  vi.mocked(client.getContentSuggestions).mockResolvedValue({ ...suggestions, service: "on" });
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.poll(() => shown(el)).toEqual(["Catalan", "English"]);
   await expect.poll(() => rowOf(el, "en").textContent).toContain(t("content_gaps.none"));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("dashboard-content-suggestions-bar")!.service)
+    .toBe("on");
   expect(connection.elements()).toHaveLength(0);
 });

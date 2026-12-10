@@ -71,11 +71,13 @@ export abstract class PaymentSwitchPanel extends LitElement {
 
   #setReadError(failure: { error: unknown } | null): void {
     this.readError = failure;
-    this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#watch());
+    this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () =>
+      this.retryConnectionRead(),
+    );
   }
 
-  retryConnectionRead(): Promise<void> | undefined {
-    if (isUnreachableReadError(this.readError?.error)) return this.#watch();
+  retryConnectionRead(): Promise<void> {
+    return isUnreachableReadError(this.readError?.error) ? this.#watch() : Promise.resolve();
   }
 
   override disconnectedCallback(): void {

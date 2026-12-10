@@ -50,7 +50,7 @@ products, variants, options, extras, menus, set menus, sections, included folder
 photos and cancellation and discount reasons. Missing counts and **Translate all** leave
 regional versions out.
 
-If **Translations** loses the box connection, choose **Try again** to reload the affected language settings and missing counts.
+If **Translations** loses the box connection, choose **Try again** to reload the affected language settings, missing counts and suggestions.
 
 For example, with Spanish as the main language and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.

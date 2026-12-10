@@ -120,8 +120,10 @@ import type { ListLayout } from "./menu-list-layout.js";
 import { menuStatusChoices, menuStatusOptions } from "./menu-list-filter.js";
 import {
   clearStructureAddress,
+  listIdOf,
   MenuStructureAddress,
   ownedSections,
+  placesOf,
 } from "./menu-section-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
@@ -236,28 +238,6 @@ function ownedKeys(nodes: readonly MenuStructureNode[], parent = ""): string[] {
 function ownedSectionAt(structure: MenuStructure | null, key: string): string | undefined {
   const node = nodeAt(structure, key.split("/"));
   return node?.ref.kind === "section" && !node.includedMenuId ? node.ref.sectionId : undefined;
-}
-
-function listIdOf(structure: MenuStructure | null, trail: MenuStructureNode[]): string | null {
-  const last = trail.at(-1);
-  return last?.ref.kind === "section" ? last.ref.sectionId : (structure?.rootSectionId ?? null);
-}
-
-/** Every place `listId` appears in the structure, as that place's nodes. */
-function placesOf(structure: MenuStructure | null, listId: string): MenuStructureNode[][] {
-  if (!structure) return [];
-  if (listId === structure.rootSectionId) return [structure.nodes];
-  const find = (nodes: readonly MenuStructureNode[]): MenuStructureNode[] | undefined => {
-    for (const node of nodes) {
-      if (node.ref.kind !== "section" || node.includedMenuId) continue;
-      if (node.ref.sectionId === listId) return node.children ?? [];
-      const found = find(node.children ?? []);
-      if (found) return found;
-    }
-    return undefined;
-  };
-  const found = find(structure.nodes);
-  return found ? [found] : [];
 }
 
 @customElement("dashboard-menus-screen")
@@ -482,6 +462,7 @@ export class MenusScreen extends LitElement {
 
   @state() private loading = true;
   @state() private loadError: { error: unknown } | null = null;
+  @state() private retryingConnection = false;
   @state() private unavailableMenu = false;
 
   /** The menu being edited; null on the list. */
@@ -1150,10 +1131,6 @@ export class MenusScreen extends LitElement {
       // The controller reports read failures independently of write refusals.
     }
     if (again) await this.#menuReads.refresh();
-  }
-
-  #watchStructure(): Promise<void> {
-    return this.#watchMenu(true);
   }
 
   #followStatus(again = false): void {
@@ -2257,25 +2234,35 @@ export class MenusScreen extends LitElement {
       }`;
   }
 
-  #retryLoad(): Promise<void> {
-    this.#followStatus(true);
-    return this.#load();
+  #retryLoad(): Promise<unknown> {
+    if (this.menuId === null || !this.#editorConnection) {
+      this.#followStatus(true);
+      return this.#load();
+    }
+    this.retryingConnection = true;
+    return Promise.all([
+      this.#load(),
+      this.#watchMenu(true),
+      this.view === "preview" &&
+        this.renderRoot.querySelector("dashboard-menu-preview")?.retryPublicationConnection(),
+    ]).finally(() => (this.retryingConnection = false));
   }
 
-  #sharesEditorConnection(failure: { error: unknown } | null): boolean {
-    return isUnreachableReadError(this.loadError?.error) && isUnreachableReadError(failure?.error);
+  get #editorConnection(): boolean {
+    return this.retryingConnection || isUnreachableReadError(this.loadError?.error);
   }
 
   #renderLoadState() {
-    return this.loadError
+    const failure = this.retryingConnection
+      ? { error: { code: "connection.failed" } }
+      : this.loadError;
+    return failure
       ? html`<div data-test="load-error">
-          ${dashboardReadNotice(this.loadError.error, () => this.#retryLoad(), t("menus.load_error"))}
+          ${dashboardReadNotice(failure.error, () => this.#retryLoad(), t("menus.load_error"))}
         </div>`
       : nothing;
   }
 
-  /** Drawn whatever the structure's state, so a window closed by a refusal while another menu's
-   * structure is unread still says why. */
   #renderMemberError() {
     return this.memberError
       ? html`<p class="error" role="alert" data-test="member-error">${this.memberError}</p>`
@@ -2289,9 +2276,10 @@ export class MenusScreen extends LitElement {
     const structure = this.view === "structure" ? draft.structure : this.structure;
     const busy = this.busy || this.#structureSave.saving;
     const error =
-      this.structureError && !this.#sharesEditorConnection(this.structureError)
+      this.structureError &&
+      !(this.#editorConnection && isUnreachableReadError(this.structureError.error))
         ? html`<div data-test="structure-error">
-            ${dashboardReadNotice(this.structureError.error, () => this.#watchStructure(), t("menus.structure_error"))}
+            ${dashboardReadNotice(this.structureError.error, () => this.#watchMenu(true), t("menus.structure_error"))}
           </div>`
         : nothing;
     if (structure === null)
@@ -2787,7 +2775,8 @@ export class MenusScreen extends LitElement {
       .status=${this.status}
       .preview=${this.preview}
       .failed=${this.previewError !== null}
-      .connectionShown=${this.#sharesEditorConnection(this.previewError)}
+      .connectionShown=${this.#editorConnection}
+      .previewUnreachable=${isUnreachableReadError(this.previewError?.error)}
       .failureReason=${this.previewResetRequired ? codeMessage("menu.reset_required") : ""}
       .publishing=${this.publishing.has(this.menuId!)}
       .result=${this.publishResult}
@@ -2808,7 +2797,8 @@ export class MenusScreen extends LitElement {
 
   #renderHome() {
     const loadError =
-      this.homeLoadError && !this.#sharesEditorConnection(this.homeLoadError)
+      this.homeLoadError &&
+      !(this.#editorConnection && isUnreachableReadError(this.homeLoadError.error))
         ? html`<div data-test="home-load-error">
             ${dashboardReadNotice(this.homeLoadError.error, () => this.#watchHome(this.menuId!), t("home.error"))}
           </div>`
@@ -2860,7 +2850,11 @@ export class MenusScreen extends LitElement {
         }}
       ></dashboard-device-home-preview>`;
     if (!this.previewError) return this.#homePreviewRead.render("home-preview-loading");
-    if (this.#sharesEditorConnection(this.previewError)) return nothing;
+    if (
+      isUnreachableReadError(this.previewError.error) &&
+      (this.#editorConnection || isUnreachableReadError(this.homeLoadError?.error))
+    )
+      return nothing;
     return html`<div data-test="home-preview-error">
       ${dashboardReadNotice(this.previewError.error, () => this.#watchPreview(this.menuId!), this.previewResetRequired ? undefined : t("home.preview_error"))}
     </div>`;

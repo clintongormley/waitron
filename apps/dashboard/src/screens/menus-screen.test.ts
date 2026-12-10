@@ -11116,7 +11116,6 @@ it("retries the menu list and the open Structure read from one connection panel"
   setLocale("en-GB");
   const liveData = new LiveData();
   const client = api({ liveData });
-  const readMenu = client.getMenuRead.getMockImplementation()!;
   const el = await mount(client, LUNCH_PATH);
   await expect.poll(() => structure(el)).not.toBeNull();
   const timeout = { code: "connection.timed_out" };
@@ -11129,9 +11128,21 @@ it("retries the menu list and the open Structure read from one connection panel"
   client.listMenus.mockResolvedValue(
     menus.map((menu) => (menu.id === "menu-lunch" ? { ...menu, name: "New lunch" } : menu)),
   );
-  client.getMenuRead.mockImplementation(readMenu);
+  const settled = deferred<void>();
+  onTestFinished(() => settled.resolve());
+  client.getMenuRead.mockImplementation(async (id: string, parts: readonly MenuReadPart[]) => {
+    await settled.promise;
+    return menuReadFixture(client, id, parts, client.priceRows);
+  });
+  const retry = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="load-error"] [data-first-read-retry]',
+  )!;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(page.getByRole("heading", { name: "New lunch" })).toBeVisible();
+  expect(el.shadowRoot!.activeElement).toBe(retry);
+  expect(retry.loading).toBe(true);
+  expect(connection.elements()).toHaveLength(1);
+  settled.resolve();
   await expect.poll(() => connection.elements()).toHaveLength(0);
   expect(structure(el)).not.toBeNull();
 });
@@ -11142,7 +11153,8 @@ it.each(["home", "preview"])(
     setLocale("en-GB");
     const liveData = new LiveData();
     const client = api({ liveData });
-    await mount(client, `/menus/menu/menu-lunch/view/${view}`);
+    const publications = await client.getMenuPublications("menu-lunch");
+    const el = await mount(client, `/menus/menu/menu-lunch/view/${view}`);
     await expect
       .element(page.getByRole("heading", { name: "Lunch Menu", exact: true }))
       .toBeVisible();
@@ -11150,12 +11162,27 @@ it.each(["home", "preview"])(
     const timeout = { code: "connection.timed_out" };
     client.listMenus.mockRejectedValue(timeout);
     client.getMenuRead.mockRejectedValue(timeout);
+    if (view === "preview") client.getMenuPublications.mockRejectedValue(timeout);
     liveData.refresh();
     await expect
       .element(page.getByText("Can't reach the box.", { exact: true }).first())
       .toBeVisible();
-    await expect
-      .poll(() => page.getByRole("button", { name: "Try again", exact: true }).elements())
-      .toHaveLength(1);
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect.poll(() => retry.elements()).toHaveLength(1);
+    client.listMenus.mockResolvedValue(menus);
+    if (view === "preview") client.getMenuPublications.mockResolvedValue(publications);
+    const failedRead = client.getMenuRead.mock.calls.length;
+    await retry.click();
+    if (view === "home") {
+      await vi.waitFor(() =>
+        expect(client.getMenuRead.mock.calls.length).toBeGreaterThan(failedRead),
+      );
+      await el.updateComplete;
+      await expect.poll(() => retry.elements()).toHaveLength(1);
+      await expect.element(retry).toBeVisible();
+    } else {
+      await vi.waitFor(() => expect(client.getMenuPublications).toHaveBeenCalledTimes(4));
+      await expect.poll(() => retry.elements()).toHaveLength(1);
+    }
   },
 );

@@ -1,7 +1,7 @@
 import { formatAbsoluteDate, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches, wordsLocale } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches, wordsLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   bottomMessage,
@@ -256,7 +256,8 @@ export class MenuPublicationsPanel extends LitElement {
   @property({ attribute: false }) heading?: MenuPublicationHeading;
 
   @state() private answer: MenuPublicationsAnswer | null = null;
-  @state() private readError: string | null = null;
+  @property({ attribute: false }) connectionShown = false;
+  @state() private readError: { error: unknown } | null = null;
   /** A Cancel waiting for its confirmation; a refused one stays open with its refusal. */
   @state() private cancelling: Edition | null = null;
   @state() private cancelError: string | null = null;
@@ -303,7 +304,7 @@ export class MenuPublicationsPanel extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeOf(error);
+      this.readError = { error };
     },
     () => {
       this.readError = null;
@@ -367,6 +368,10 @@ export class MenuPublicationsPanel extends LitElement {
     void this.#load();
   }
 
+  retryConnectionRead(): Promise<void> | undefined {
+    if (isUnreachableReadError(this.readError?.error)) return this.#load();
+  }
+
   async #load(): Promise<void> {
     const menuId = this.menuId;
     this.#watching = menuId;
@@ -397,7 +402,7 @@ export class MenuPublicationsPanel extends LitElement {
       }
       return answer;
     } catch (error) {
-      if (current()) this.readError = codeOf(error);
+      if (current()) this.readError = { error };
       return null;
     }
   }
@@ -929,6 +934,10 @@ export class MenuPublicationsPanel extends LitElement {
 
   override render(): TemplateResult {
     const queued = this.answer?.editions.filter((edition) => edition.state === "queued") ?? [];
+    const warning =
+      this.readError && !(this.connectionShown && isUnreachableReadError(this.readError.error))
+        ? codeMessage(codeOf(this.readError.error))
+        : null;
     return html`<div class="content">
         <slot name="publish-note"></slot>
         ${
@@ -952,18 +961,18 @@ export class MenuPublicationsPanel extends LitElement {
                   .rowKey=${(edition: Edition) => edition.versionId}
                 ></wt-data-table>`
         }
-        ${this.readError === null ? nothing : html`<p class="late-refusal" role="alert" data-test="editions-error">${codeMessage(this.readError)}</p>`}
         ${
-          this.readError === null
-            ? nothing
-            : html`<div class="retry">
-                <wt-button
-                  data-test="editions-retry"
-                  variant="secondary"
-                  @click=${() => void this.#load()}
-                  >${t("menus.retry")}</wt-button
-                >
-              </div>`
+          warning !== null
+            ? html`<p class="late-refusal" role="alert" data-test="editions-error">${warning}</p>
+                <div class="retry">
+                  <wt-button
+                    data-test="editions-retry"
+                    variant="secondary"
+                    @click=${() => void this.#load()}
+                    >${t("menus.retry")}</wt-button
+                  >
+                </div>`
+            : nothing
         }
       </div>
       ${this.#renderDialog()} ${this.#renderSchedule()}

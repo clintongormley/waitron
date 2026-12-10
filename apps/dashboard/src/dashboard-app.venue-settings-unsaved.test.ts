@@ -1426,3 +1426,56 @@ it("shows an accepted Venue address while its follow-up read is still waiting", 
   await expect.poll(() => inViewMode(panel)).toBe(true);
   expect(savedStreet(panel)).toBe("Different street");
 });
+
+it("uses one Venue connection retry for the four failed settings reads", async () => {
+  const timeout = { code: "connection.timed_out" };
+  const api = {
+    liveData: new LiveData(),
+    getVenueDetails: vi
+      .fn()
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValue(venueDetailsFixture()),
+    getVenueDefaults: vi
+      .fn()
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValue({
+        takeawayVat: true,
+        defaultTakeawayVatRate: "10.00",
+        vatRates: ["10.00"],
+      }),
+    getPaymentSettings: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
+      tipsEnabled: true,
+      testProviders: false,
+      testProvidersAvailable: false,
+      revision: 1,
+    }),
+    getVenuePrivacy: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
+      privacyNoticeUrl: null,
+      privacyEmail: "privacy@example.com",
+    }),
+  } satisfies Partial<DashboardApi>;
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", api, [
+    "venue.view",
+    "hardware.manage",
+  ]);
+  const venueSettings = app.shadowRoot!.querySelector("dashboard-venue-settings-screen")!;
+  const connection = () =>
+    page
+      .getByText("Can't reach the box.", { exact: true })
+      .elements()
+      .filter((element) => element.checkVisibility());
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect.poll(connection).toHaveLength(1);
+  expect(retry.elements()).toHaveLength(1);
+  await retry.click();
+  await expect.element(page.getByText("privacy@example.com")).toBeVisible();
+  const venuePanels = venueSettings.shadowRoot!.querySelector('[slot="venue"]')!;
+  await expect
+    .poll(() =>
+      Array.from(venuePanels.children).filter((panel) =>
+        panel.shadowRoot?.querySelector(".settings-card"),
+      ),
+    )
+    .toHaveLength(4);
+  expect(connection()).toHaveLength(0);
+});

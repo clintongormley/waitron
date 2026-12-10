@@ -113,8 +113,11 @@ export class VenueDefaultsPanel extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("readOnly") && this.readOnly) this.#cancel();
   }
+  get #sharedConnection(): boolean {
+    return this.onConnectionFailure !== undefined && isUnreachableReadError(this.readError?.error);
+  }
   override updated(): void {
-    this.hidden = this.model?.takeawayVat === false && !this.readError;
+    this.hidden = this.model?.takeawayVat === false && (!this.readError || this.#sharedConnection);
   }
   #begin(): void {
     const model = this.model;
@@ -316,7 +319,7 @@ export class VenueDefaultsPanel extends LitElement {
     const editing = Boolean(this.draft);
     return html`${
       this.readError
-        ? this.onConnectionFailure && isUnreachableReadError(this.readError.error)
+        ? this.#sharedConnection
           ? nothing
           : dashboardReadNotice(this.readError.error, () => this.#load())
         : !model

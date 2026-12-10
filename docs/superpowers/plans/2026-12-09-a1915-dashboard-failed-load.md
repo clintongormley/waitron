@@ -16,6 +16,8 @@
 10 December 2026: after the owner asked for one Card readers panel, the watcher moved that retry
 from 2b into 2a (#5693).
 On 10 December at 13:32 the owner also moved the duplicate connection notices in Venue settings,
-Translations and the Menus editor into #5693. Each page has one Try again for the reads that
-lost the box. A section that fails for its own reason keeps its own message. The translation
-editor and the other menu preview and publication conversions stay in 2b.
+Translations and the Menus editor into #5693: “Each page shows one notice, and Try again retries
+the affected sections” (owner, Lane K questions.md, 10 December 13:32). The shared retry covers
+translation suggestions and the open menu’s publications read where they share the outage. A
+section that fails for its own reason keeps its own message. The translation editor and the
+remaining preview and publication notice conversions stay in 2b.

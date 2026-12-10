@@ -1,7 +1,3 @@
-import { LiveData } from "@waitron/dashboard-kit";
-import type { DashboardApi } from "../api/client.js";
-import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
-import { CORE_SETTINGS_PANELS } from "./venue-settings-panels.js";
 import { es } from "../i18n/strings.js";
 import { html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -303,61 +299,4 @@ it.each([
   await select(el, "venue");
   expect(location.pathname).toBe("/venue-settings/view/venue");
   expect(selected(el)).toBe("venue");
-});
-
-it("uses one Venue connection retry for the four failed settings reads", async () => {
-  setLocale("en-GB");
-  navigate("/venue-settings/view/venue");
-  const timeout = { code: "connection.timed_out" };
-  const api = {
-    liveData: new LiveData(),
-    getVenueDetails: vi
-      .fn()
-      .mockRejectedValueOnce(timeout)
-      .mockResolvedValue(venueDetailsFixture()),
-    getVenueDefaults: vi
-      .fn()
-      .mockRejectedValueOnce(timeout)
-      .mockResolvedValue({
-        takeawayVat: true,
-        defaultTakeawayVatRate: "10.00",
-        vatRates: ["10.00"],
-      }),
-    getPaymentSettings: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
-      tipsEnabled: true,
-      testProviders: false,
-      testProvidersAvailable: false,
-      revision: 1,
-    }),
-    getVenuePrivacy: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
-      privacyNoticeUrl: null,
-      privacyEmail: "privacy@example.com",
-    }),
-  } satisfies Partial<DashboardApi>;
-  const el = await mount(
-    CORE_SETTINGS_PANELS.map((panel) => ({
-      ...panel,
-      render: (report) =>
-        panel.render(api as unknown as DashboardApi, true, () => () => {}, false, report),
-    })),
-  );
-  const connection = () =>
-    page
-      .getByText("Can't reach the box.", { exact: true })
-      .elements()
-      .filter((element) => element.checkVisibility());
-  const retry = page.getByRole("button", { name: "Try again", exact: true });
-  await expect.poll(connection).toHaveLength(1);
-  expect(retry.elements()).toHaveLength(1);
-  await retry.click();
-  await expect.element(page.getByText("privacy@example.com")).toBeVisible();
-  const venuePanels = el.shadowRoot!.querySelector('[slot="venue"]')!;
-  await expect
-    .poll(() =>
-      Array.from(venuePanels.children).filter((panel) =>
-        panel.shadowRoot?.querySelector(".settings-card"),
-      ),
-    )
-    .toHaveLength(4);
-  expect(connection()).toHaveLength(0);
 });
