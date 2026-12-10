@@ -1710,6 +1710,24 @@ the existing collect route; collecting PART of it is not built, because `settleS
 whose payments do not add up to the amount due. The question stays open: if the asesor
 answers otherwise, this is what changes.
 
+**(c) A free dish that never came (added 2026-12-10, A1986, open).** On a takeaway receipt with two
+VAT rates, the price paid is shared over every dish, a free one included
+([Q29](#q29-how-a-discount-or-comp-appears-on-a-simplified-invoice-added-2026-09-26), the note of
+2026-11-23). If the guests leave without paying and only the free dish was never brought, closing the
+bill files nothing today, because that dish was charged at 0.00. The receipt's total is right, but the free
+dish keeps its share of the VAT. A €30.00 wine (21%) served, with a free €12.00 burger (10%) never
+brought, leaves 4.50 of VAT filed, where the wine alone is 5.21. The other way round, a €12.00 burger
+served and a free €30.00 wine never brought, it is 1.80, where the burger alone is 1.09. No enquiry
+has been sent.
+
+> **(c)** En una factura simplificada de comida para llevar con dos tipos de IVA, repartimos el precio
+> cobrado entre todos los productos, incluido el regalado. Si el cliente se marcha sin pagar y solo
+> quedó sin servir el producto regalado, el total de la factura no cambia, pero el reparto del IVA sí
+> cambiaría. Por ejemplo, un vino de 30,00 € (21 %) servido y una hamburguesa de 12,00 € (10 %)
+> regalada y no servida: la factura lleva 4,50 € de IVA, y el vino solo llevaría 5,21 €. Al revés,
+> servida la hamburguesa y no el vino regalado, lleva 1,80 € en lugar de 1,09 €. Hoy no emitimos
+> ninguna rectificación en ese caso. ¿Debemos rectificar la factura para corregir el IVA?
+
 ---
 
 ### Q29. How a discount or comp appears on a simplified invoice (added 2026-09-26)
