@@ -447,16 +447,21 @@ describe("a guest's share on a phone", () => {
   const panel = (el: TillGuestBill) => root(el).querySelector("wt-full-screen-panel")!;
   const body = (el: TillGuestBill) =>
     panel(el).shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  const percentHeights = (el: TillGuestBill) =>
+    [...root(el).querySelectorAll("[data-guest-tip]")].map(
+      (tile) => tile.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+    );
   /** Waits for the first measurement and both of `PanelKeysFit`'s steps. */
   async function fitted() {
     for (let step = 0; step < 3; step++) await measured();
   }
 
-  for (const size of [
-    [390, 844],
-    [390, 667],
-    [360, 640],
-    [844, 390],
+  for (const [tile, ...size] of [
+    [64, 390, 844],
+    [64, 360, 760],
+    [56, 390, 667],
+    [56, 360, 640],
+    [64, 844, 390],
   ] as const)
     for (const language of languages)
       it(`shows everything inside the screen and above the foot at ${size.join("×")} in ${language}`, async () => {
@@ -468,6 +473,9 @@ describe("a guest's share on a phone", () => {
         );
         await fitted();
         expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
+        expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(true);
+        expect(panel(el).hasAttribute("data-crowded")).toBe(false);
+        expect(percentHeights(el)).toEqual([tile, tile, tile]);
         const parts = [
           ...root(el).querySelectorAll<HTMLElement>(
             "h2, .venue, .when, wt-amount-block, [data-guest-share-tip], wt-choice-tile",
@@ -576,6 +584,37 @@ describe("a guest's share on a phone", () => {
         }
       });
   }
+
+  for (const [width, height, wordings] of [
+    [360, 760, languages],
+    [390, 760, ["en-GB", "es-ES"]],
+    [390, 780, ["en-GB", "es-ES"]],
+    [360, 800, ["en-GB", "es-ES"]],
+  ] as const)
+    for (const language of wordings)
+      it(`shows every tip above the foot, and the venue's name, at ${width}×${height} with text at 130% in ${language}`, async () => {
+        await usePhoneFont();
+        // Each share on a new screen: one that changes on the screen is measured again.
+        for (const share of [plain, typed, largest]) {
+          cleanupWidgets();
+          const el = await mountAt([width, height], share, { language }, 130);
+          await fitted();
+          const at = `share ${share.amount}, tip ${share.opens?.tip}`;
+          expectWholeTiles(el, at);
+          expect(body(el).scrollHeight, at).toBe(body(el).clientHeight);
+          expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility(), at).toBe(true);
+        }
+      });
+
+  it("leaves the venue's name out at 360×760 with text at 130% where a long table name would put a tip under the foot", async () => {
+    await usePhoneFont();
+    const over = { language: "es-ES", table: "Terrace beside the old fountain, under the vine" };
+    const el = await mountAt([360, 760], typed, over, 130);
+    await fitted();
+    expectWholeTiles(el, over.table);
+    expect(panel(el).hasAttribute("data-crowded")).toBe(true);
+    expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
+  });
 
   /** The space between the lowest ink of Custom amount's label and the tile's bottom border, and how
    * many lines the label takes. A text rectangle ends at the font's descent, not at the ink's. */

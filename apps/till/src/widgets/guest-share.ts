@@ -9,7 +9,6 @@ import { moneyPlus } from "../state/bill-payment.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, customGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { COMPACT_KEYS } from "./compact-keys.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 
 /** One guest's share of a bill split equally. */
@@ -82,26 +81,26 @@ export const guestShareStyles = css`
     font-size: var(--wt-font-size-md);
     color: var(--wt-color-text-muted);
   }
-  /* A short upright screen gives up space, never a size of type, so that every tile ends above the
-     foot; a phone held sideways has the room. */
-  @media ${unsafeCSS(COMPACT_KEYS)} and (min-height: 480.02px) {
-    .heading:has(.share-heading) {
+  /* Compact (PanelKeysFit) gives up space, never a size of type. A phone held sideways keeps the
+     full space. */
+  @media (min-height: 480.02px) {
+    [data-guest-share-step][data-compact] .heading {
       padding-block: calc(var(--wt-space-1) + var(--wt-space-1) / 2) var(--wt-space-1);
     }
-    h2.share-heading {
+    [data-guest-share-step][data-compact] h2.share-heading {
       line-height: 1.2;
     }
-    .share wt-amount-block {
+    [data-guest-share-step][data-compact] .share wt-amount-block {
       padding-block: var(--wt-space-1);
     }
-    .share-tip {
+    [data-guest-share-step][data-compact] .share-tip {
       padding-block-start: var(--wt-space-1);
     }
-    .share .tips {
+    [data-guest-share-step][data-compact] .share .tips {
       gap: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
       padding-block: calc(var(--wt-space-1) * 3 / 4);
     }
-    .share wt-choice-tile::part(button) {
+    [data-guest-share-step][data-compact] .share wt-choice-tile::part(button) {
       min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
     }
   }

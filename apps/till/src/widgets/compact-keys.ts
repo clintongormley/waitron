@@ -206,6 +206,8 @@ function errorRoom(field: WtPriceInput, text: string): number {
  * back while the screen keeps its size, so a notice clearing never resizes the keys under a finger;
  * a new screen size, such as the phone turning, takes the steps again from the start, as does the
  * panel leaving `panel`'s selector or the host being put back in the page.
+ * A panel with no keypad, such as a guest's share, draws both steps in its own styles; the first must
+ * change its content's size, or the second is never measured.
  */
 export class PanelKeysFit implements ReactiveController {
   readonly #host: LitElement;

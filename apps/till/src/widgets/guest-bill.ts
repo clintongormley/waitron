@@ -203,12 +203,13 @@ export class TillGuestBill extends LitElement {
   #headingFocus = false;
   #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
-  readonly #fit = new PanelKeysFit(this, compactKeys(this), {
+  readonly #compactKeys = compactKeys(this);
+  readonly #fit = new PanelKeysFit(this, this.#compactKeys, {
     panel: "[data-guest-custom-step]",
     content: ".custom",
     keys: "till-numeric-pad",
   });
-  readonly #shareFit = new PanelKeysFit(this, compactKeys(this), {
+  readonly #shareFit = new PanelKeysFit(this, this.#compactKeys, {
     panel: "[data-guest-share-step]",
     content: ".share",
   });
@@ -516,6 +517,7 @@ export class TillGuestBill extends LitElement {
       .bodyLabel=${bodyLabel[step]}
       ?data-guest-custom-step=${step === "custom"}
       ?data-guest-share-step=${step === "share"}
+      ?data-compact=${step === "share" && this.#shareFit.compactKeys}
       ?data-crowded=${(step === "custom" && this.#fit.crowded) || (step === "share" && this.#shareFit.crowded)}
     >
       <header slot="header">
