@@ -826,7 +826,8 @@ What each element sends, and what its code does not show at a glance:
   lockup's width from the height it wants.
 - `wt-sheet`: `heading` names the toggle, so it must be set; the app registers `chevron-down`.
   `wt-sheet-toggle` — `{ expanded }`.
-- `wt-step-sheet`: the sheet never changes `open` itself. A line marked `data-sheet-message` takes
+- `wt-step-sheet`: the sheet never changes `open` itself; `requestClose()` on an open sheet sends the
+  same `wt-step-sheet-dismiss` as Escape. A line marked `data-sheet-message` takes
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
   `data-sheet-start`, else the first enabled control. When a pointer action replaces the focused
   row, the sheet moves focus to the next step without a ring. `wt-step-sheet-dismiss` —

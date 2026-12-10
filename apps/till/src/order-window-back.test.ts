@@ -19,7 +19,7 @@ it("a till move undone while a leave question is open does not let the next Back
         request: () => new Promise((resolve) => (answer = () => resolve("kept"))),
       },
       () => false,
-      () => order,
+      () => true,
     ),
   );
   onTestFinished(() => {

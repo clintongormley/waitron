@@ -749,6 +749,11 @@ export class WtStepSheet extends LitElement {
     this.#opener = null;
   }
 
+  /** Asks the page to close an open sheet, as Escape does. */
+  requestClose(): void {
+    if (this.open) this.#dismiss("escape");
+  }
+
   #dismiss(reason: WtStepSheetDismissReason): void {
     this.dispatchEvent(
       new CustomEvent("wt-step-sheet-dismiss", {

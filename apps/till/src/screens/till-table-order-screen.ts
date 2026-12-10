@@ -1520,10 +1520,10 @@ export class TillTableOrderScreen extends LitElement {
 
   readonly #short = new ShortWindow(this);
   readonly #opening = new OrderOpeningPlace(this, () => this.#draftStore, this.#short);
-
   #kitchenNoteVisit = 0;
 
-  /** After `willUpdate`, which can close a step or change the pane, and before the render. */
+  /** After `willUpdate`, which can close a step or change the pane, and before the render, which
+   * removes a closed step. */
   protected override update(changed: PropertyValues<this>): void {
     closeHiddenDialogs(this, changed, (pane) => this.#requestPane(pane));
     this.#noteStepFocus();

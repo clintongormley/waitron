@@ -130,7 +130,7 @@ export class TillNavigation {
           },
         },
         () => this.#writingUrl,
-        () => (this.#currentPay() ? null : this.tableScreen()),
+        () => !this.#currentPay() && !!this.tableAddress() && !!this.tableScreen(),
       ),
     });
   }

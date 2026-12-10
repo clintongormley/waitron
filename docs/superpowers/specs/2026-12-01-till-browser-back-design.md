@@ -58,6 +58,9 @@ What the till does today (read from the code on 2026-12-01, not run):
    attendance questions, the profile page, Equipment, the Counter's menu, custom item and floor
    basket) and small dialogs (dish details and choosing extras, pickers, confirm questions such as
    "Discard changes?").
+   (10 December 2026, A1984: a window over a table's order adds no step; Back asks the latest one to
+   close and the address is put back, `apps/till/src/order-window-back.ts`. The builder's choice; the
+   owner has not been asked.)
 8. **Closing a dialog by any route removes its step**: Cancel, Escape, Back, and finishing it (Save,
    Done, a choice that closes it). Closing never leaves a step behind for Back to land on. A dialog
    that opens another dialog adds its own step on top, and closing the inner one returns to the

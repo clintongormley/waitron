@@ -526,6 +526,23 @@ describe("modal sheets", () => {
     expect(deepActive()).toBe(opener);
   });
 
+  it.each(["", "modal"])(
+    "asks its page to close on requestClose, only while open (%s)",
+    async (mode) => {
+      const el = await openSheet(mode);
+      const reasons: string[] = [];
+      el.addEventListener("wt-step-sheet-dismiss", (event) => {
+        reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+      });
+      el.requestClose();
+      expect(reasons).toEqual(["escape"]);
+      expect(el.open).toBe(true);
+      el.open = false;
+      el.requestClose();
+      expect(reasons).toEqual(["escape"]);
+    },
+  );
+
   it("asks to dismiss for a tap on the dimmed page, and tells the page nothing when it closes", async () => {
     const el = await openSheet("modal");
     const seen: string[] = [];
