@@ -5679,6 +5679,11 @@ export class TillApp extends LitElement {
     reopen: (billId) => void this.#onFindBillOpen(billId),
   });
 
+  /** Pay's card on the bill may have been charged, which leaves only the reader. */
+  #readerOnly(billId: string | undefined): boolean {
+    return this.#unknownCardOutcome.get(billId ?? "")?.submissionId !== undefined;
+  }
+
   /** Find a bill's window's red line: its own payment's refusal, else a payment on its bill whose
    * outcome is unknown. */
   #foundWindowError(): FoundBillError | undefined {
@@ -6877,8 +6882,7 @@ export class TillApp extends LitElement {
     if (view === undefined) return nothing;
     const reason = this.#equipmentFlow.payReaderReason();
     const canPayInParts = view.canPayInParts;
-    // A card that may have been charged leaves only the reader.
-    const readerOnly = this.#unknownCardOutcome.get(open.billId)?.submissionId !== undefined;
+    const readerOnly = this.#readerOnly(open.billId);
     const capabilities = readerOnly
       ? this.capabilities.filter((flag) => flag !== "hand-keyed-card-payment")
       : this.capabilities;
@@ -13193,7 +13197,7 @@ export class TillApp extends LitElement {
                   .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
                   .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
                   .busy=${this.findBillBusy}
-                  .cardUnanswered=${this.collectionBill !== null && this.#unknownCardOutcome.has(this.collectionBill.workingOrderId)}
+                  .cardUnanswered=${this.#readerOnly(this.collectionBill?.workingOrderId)}
                   .error=${this.#foundWindowError()}
                   .paymentSlip=${this.#foundSlipAction()}
                   .reopen=${this.#foundReopen.view(this.tables, this.zones)}
