@@ -228,6 +228,7 @@ describe("till-schedule-screen", () => {
     await vi.waitFor(() =>
       expect(root(el).querySelector<HTMLElement>("wt-button.accept")).toBeNull(),
     );
+    expect(root(el).querySelector('.notice[role="alert"]')?.textContent?.trim()).toBeTruthy();
   });
 
   it("renders my time off with its kind, dates and status", async () => {

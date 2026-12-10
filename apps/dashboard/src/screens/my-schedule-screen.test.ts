@@ -186,11 +186,15 @@ describe("my-schedule-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=accept-sw-mine]")).toBeNull();
   });
 
-  it("accepts a swap offered to me → calls acceptSwap and reloads the lists", async () => {
-    const api = stubApi();
+  it("accepts an offer with no return shift and reloads the lists", async () => {
+    const api = stubApi({
+      listMySwaps: vi.fn().mockResolvedValue([{ ...offeredToMe, toShiftId: null, toShift: null }]),
+    });
     const { el } = await mount(api);
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
+    const accept = el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]");
+    expect(accept).not.toBeNull();
+    accept!.click();
     await flush(el);
     expect(api.acceptSwap).toHaveBeenCalledWith("sw-offered");
     expect(api.listMyShifts).toHaveBeenCalledTimes(2);
@@ -211,6 +215,7 @@ describe("my-schedule-screen", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")).toBeNull(),
     );
+    expect(el.shadowRoot!.querySelector("[data-test=notice]")?.textContent?.trim()).toBeTruthy();
   });
 
   it("offers one of my shifts to a colleague → requestSwap with a null return leg, never a personId", async () => {

@@ -166,8 +166,7 @@ export class AttendanceApi extends DepartmentTransfersApi {
   /**
    * Request a swap → `POST /api/schedule/swaps`: offer one of MY shifts to a colleague; `toShiftId`
    * null is a one-sided give-away. A shift that is not mine rejects `swap.not_permitted`; a
-   * `toShiftId` that is not `toPersonId`'s rejects `swap.return_shift_not_owned`. A shift without an
-   * available published rota rejects `swap.shift_unavailable`.
+   * `toShiftId` that is not `toPersonId`'s rejects `swap.return_shift_not_owned`.
    */
   requestSwap(req: {
     fromShiftId: string;
@@ -178,8 +177,7 @@ export class AttendanceApi extends DepartmentTransfersApi {
   }
   /**
    * Accept a swap offered TO me → `POST /api/schedule/swaps/:swapId/accept`. A swap not offered to me
-   * rejects `swap.not_permitted`; one no longer `requested` `swap.not_acceptable`. Either shift being
-   * unavailable rejects `swap.shift_unavailable`.
+   * rejects `swap.not_permitted`; one no longer `requested` `swap.not_acceptable`.
    */
   async acceptSwap(swapId: string): Promise<void> {
     await this.#request<void>(`/api/schedule/swaps/${swapId}/accept`, "POST");
