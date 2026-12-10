@@ -8,7 +8,9 @@ export const offlineEnglish = {
   "trust.open_setup": "Show me how",
 } as const;
 
-export const offlineSpanish: Record<keyof typeof offlineEnglish, string> = {
+export type OfflineWords = Record<keyof typeof offlineEnglish, string>;
+
+export const offlineSpanish: OfflineWords = {
   "offline.title": "Este dispositivo no pudo conectarse con el servidor.",
   "offline.network": "Este dispositivo se conecta con el servidor a través de la red del local.",
   "offline.already_connected":
@@ -16,3 +18,26 @@ export const offlineSpanish: Record<keyof typeof offlineEnglish, string> = {
   "offline.opens_itself": "Punto de venta se abre solo cuando responde el servidor.",
   "trust.open_setup": "Ver cómo hacerlo",
 };
+
+export const offlineCatalan: OfflineWords = {
+  "offline.title": "Aquest dispositiu no s’ha pogut connectar al servidor.",
+  "offline.network": "Aquest dispositiu es connecta al servidor a través de la xarxa del local.",
+  "offline.already_connected":
+    "Si aquest dispositiu ja està connectat, pot ser que el servidor estigui apagat o que calgui tornar a instal·lar-ne el certificat.",
+  "offline.opens_itself": "El Punt de venda s’obre sol quan el servidor respon.",
+  "trust.open_setup": "Mostra’m com fer-ho",
+};
+
+export const offlineValencian: Partial<OfflineWords> = {
+  "offline.title": "Este dispositiu no s’ha pogut connectar al servidor.",
+  "offline.network": "Este dispositiu es connecta al servidor a través de la xarxa del local.",
+  "offline.already_connected":
+    "Si este dispositiu ja està connectat, pot ser que el servidor estiga apagat o que calga tornar a instal·lar-ne el certificat.",
+};
+
+export const offlinePagesWords = {
+  "en-GB": offlineEnglish,
+  "es-ES": offlineSpanish,
+  "ca-ES": offlineCatalan,
+  "ca-ES-valencia": { ...offlineCatalan, ...offlineValencian },
+} satisfies Record<string, OfflineWords>;

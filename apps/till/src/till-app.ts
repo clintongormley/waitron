@@ -142,6 +142,7 @@ import {
   type TransferSnapshot,
 } from "./state/department-transfer-monitor.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
+import { rememberOfflineLocale } from "./offline-locale.js";
 import { MakeNowController, watchMakeNow } from "./state/make-now-controller.js";
 import {
   BillDiscountsController,
@@ -1447,7 +1448,9 @@ export class TillApp extends LitElement {
     // Re-renders on a locale switch, so `keyed(currentLocale(), …)` recreates the shell's screens,
     // which read `t()` at render time.
     const applyLocale = () => {
-      document.documentElement.lang = currentLocale();
+      const locale = currentLocale();
+      document.documentElement.lang = locale;
+      rememberOfflineLocale(locale);
       this.requestUpdate();
     };
     applyLocale();

@@ -1,10 +1,12 @@
+import { FALLBACK_LOCALE, matchLocale } from "@waitron/shared";
 import { expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import type { WaitPage } from "../test/offline-navigation.js";
 import { es } from "./i18n/strings.js";
 import { buildOfflineWorker, buildRetiredOfflineWorker } from "./offline-worker.js";
 
-const worker = buildOfflineWorker("");
+const staged = ["en-GB", "es-ES"];
+const worker = buildOfflineWorker("", { offered: staged, fallback: FALLBACK_LOCALE, matchLocale });
 const retired = buildRetiredOfflineWorker();
 
 declare module "vitest/browser" {
@@ -13,8 +15,9 @@ declare module "vitest/browser" {
       worker: string,
       retired: string,
       path: string,
-      scenario: "reconnect" | "retire" | WaitPage,
+      scenario: "reconnect" | "retire" | "locale" | WaitPage,
       locale?: string,
+      displayedLocale?: string,
     ): Promise<unknown>;
   }
 }
@@ -86,4 +89,31 @@ it.each([
     });
   },
   60_000,
+);
+
+const releaseWorker = buildOfflineWorker("", {
+  offered: [...staged, "ca-ES", "ca-ES-valencia"],
+  fallback: FALLBACK_LOCALE,
+  matchLocale,
+});
+
+it.each([
+  ["saved language", releaseWorker, "es-ES", "ca-ES-valencia", "ca-ES-valencia"],
+  ["browser alias", releaseWorker, "ca-valencia", undefined, "ca-ES-valencia"],
+  ["staged browser fallback", worker, "ca-valencia", undefined, "en-GB"],
+  ["withdrawn saved language", worker, "es-MX", "ca-ES-valencia", "es-ES"],
+] as const)(
+  "opens a cold offline navigation with the %s",
+  async (_, script, browser, saved, lang) => {
+    expect(
+      await commands.probeOfflineNavigation(script, retired, "/pos/", "locale", browser, saved),
+    ).toEqual({
+      lang,
+      heading: {
+        "en-GB": "This device could not reach the box.",
+        "es-ES": es["offline.title"],
+        "ca-ES-valencia": "Este dispositiu no s’ha pogut connectar al servidor.",
+      }[lang],
+    });
+  },
 );

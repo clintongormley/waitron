@@ -336,3 +336,17 @@ describe.each(LANGUAGES)(
     });
   },
 );
+
+it.each([
+  ["ca-ES", "La impressora «Cuina» no ha pogut imprimir un tiquet"],
+  ["ca-ES-valencia", "La impressora «Cuina» no ha pogut imprimir un tiquet"],
+] as const)("keeps the printer name in the ticket failure in %s", (locale, main) => {
+  setLocale(locale);
+  expect(staffNoticeText({ code: "printer.ticket_failed", params: { printer: "Cuina" } })).toEqual({
+    main,
+    hint: "",
+  });
+  expect(staffNoticeText({ code: "storage.disk_full", params: {} }).hint).toBe(
+    "Avisa un responsable",
+  );
+});

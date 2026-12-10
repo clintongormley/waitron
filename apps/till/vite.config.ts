@@ -9,6 +9,8 @@ import {
   devServerProxy,
 } from "../../scripts/dev-server-proxy.js";
 import { viteNpmNotices } from "../../scripts/npm-bundle-notices.mjs";
+import { matchLocale } from "../../packages/shared/src/language-match.js";
+import { FALLBACK_LOCALE, SUPPORTED_LOCALE_CODES } from "../../packages/shared/src/locales.js";
 // By path: Vite bundles a relative import, but hands `@waitron/ui-core/theme` to Node, which
 // cannot resolve that package's `.js` specifiers to its `.ts` sources.
 import { parseBlock } from "../../packages/ui-core/src/theme/defaults.js";
@@ -65,7 +67,11 @@ function tillOfflineWorker(): PluginOption {
       this.emitFile({
         type: "asset",
         fileName: "offline-worker.js",
-        source: buildOfflineWorker(offlinePageStyles()),
+        source: buildOfflineWorker(offlinePageStyles(), {
+          offered: SUPPORTED_LOCALE_CODES,
+          fallback: FALLBACK_LOCALE,
+          matchLocale,
+        }),
       });
     },
   };

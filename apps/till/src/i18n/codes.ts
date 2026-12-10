@@ -5,6 +5,7 @@ import {
   PORTIONS_AT_ONCE,
   type RegionalStaffText,
 } from "@waitron/shared";
+import { catalanRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
 
@@ -1159,36 +1160,51 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "sale.charged_not_recorded": {
     en: "Card charged, but the sale is not recorded.",
     es: "Cobrado con tarjeta, pero la venta no se ha registrado.",
+    "ca-ES": "La targeta s’ha cobrat, però la venda no s’ha registrat.",
   },
   "clock.unusable": {
     en: "Can't be recorded: the box's clock is wrong.",
     es: "No se puede registrar: la hora del servidor es incorrecta.",
+    "ca-ES": "No s’ha pogut registrar perquè l’hora del servidor és incorrecta.",
   },
   "clock.unconfirmed": {
     en: "Can't be recorded: the box is waiting for its time to be confirmed.",
     es: "No se puede registrar: el servidor espera a que se confirme su hora.",
+    "ca-ES": "No s’ha pogut registrar perquè el servidor espera que se’n confirmi l’hora.",
+    "ca-ES-valencia": "No s’ha pogut registrar perquè el servidor espera que se’n confirme l’hora.",
   },
   "clock.set_refused": {
     en: "The box's clock was not set.",
     es: "No se ha puesto en hora el reloj del servidor.",
+    "ca-ES": "El rellotge del servidor no s’ha posat en hora.",
   },
   "clock.set_failed": {
     en: "The box could not set its clock. Nothing was changed.",
     es: "El servidor no ha podido poner su reloj en hora. No se ha cambiado nada.",
+    "ca-ES": "El servidor no ha pogut posar el rellotge en hora i no ha canviat res.",
   },
   "clock.check_expired": {
     en: "The time check took too long.",
     es: "La comprobación de la hora ha tardado demasiado.",
+    "ca-ES": "La comprovació de l’hora ha trigat massa.",
+    "ca-ES-valencia": "La comprovació de l’hora ha tardat massa.",
   },
   "box.shutdown_in_progress": {
     en: "This box is paused for shutdown.",
     es: "Este servidor está en pausa para apagarse.",
+    "ca-ES": "El servidor està en pausa mentre s’apaga.",
   },
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action. The till follows the main box once that box is taking sales.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. La caja seguirá al servidor principal cuando ese servidor acepte ventas.",
+    "ca-ES":
+      "El servidor ha rebutjat l’acció perquè està traspassant el local o ja l’ha traspassat.",
   },
-  "server.waiting_sales": { en: en["server.waiting_sales"], es: es["server.waiting_sales"] },
+  "server.waiting_sales": {
+    en: en["server.waiting_sales"],
+    es: es["server.waiting_sales"],
+    "ca-ES": catalanRecovery["server.waiting_sales"],
+  },
   "server.internal": {
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",

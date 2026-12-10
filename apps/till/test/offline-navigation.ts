@@ -9,11 +9,18 @@ const waitPageHeaders = {
   "standing down": "X-Waitron-Standing-Down",
 } as const;
 export type WaitPage = keyof typeof waitPageHeaders | "Primary";
-type Scenario = "reconnect" | "retire" | WaitPage;
+type Scenario = "reconnect" | "retire" | "locale" | WaitPage;
 
 export const probeOfflineNavigation: BrowserCommand<
-  [worker: string, retired: string, path: string, scenario: Scenario, locale?: string]
-> = async (context, worker, retired, path, scenario, locale = "en-GB") => {
+  [
+    worker: string,
+    retired: string,
+    path: string,
+    scenario: Scenario,
+    locale?: string,
+    displayedLocale?: string,
+  ]
+> = async (context, worker, retired, path, scenario, locale = "en-GB", displayedLocale) => {
   let state = "live";
   let script = worker;
   const server = createServer((request, response) => {
@@ -102,7 +109,21 @@ export const probeOfflineNavigation: BrowserCommand<
       return { controlled, sameDocument, registrations };
     }
 
+    if (displayedLocale !== undefined) {
+      await subject.evaluate(async (locale) => {
+        const cache = await window.caches.open("waitron-till-locale");
+        await cache.put("/pos/offline-locale", new Response(locale));
+      }, displayedLocale);
+    }
     state = "offline";
+    if (scenario === "locale") {
+      const reopened = await browser.newPage();
+      await reopened.goto(entry, { timeout: 8_000 });
+      return {
+        lang: await reopened.locator("html").getAttribute("lang"),
+        heading: await reopened.locator("h1").textContent(),
+      };
+    }
     try {
       await subject.reload();
     } catch (error) {

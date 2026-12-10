@@ -1558,6 +1558,14 @@ describe("till-app", () => {
     emit(screen, "wt-locale-selected", { code: next });
     await expect.poll(() => currentLocale()).toBe(next);
     expect(document.documentElement.lang).toBe(next);
+    await expect
+      .poll(async () => {
+        const reply = await caches.match("/pos/offline-locale", {
+          cacheName: "waitron-till-locale",
+        });
+        return reply?.text();
+      })
+      .toBe(next);
     await flush(el);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
     await question.updateComplete;

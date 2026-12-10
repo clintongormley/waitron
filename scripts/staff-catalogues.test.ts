@@ -97,6 +97,24 @@ function tillSignInAndShell(strings: Partial<Record<string, string>> = {}): Stri
   );
 }
 
+function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(recovery|offline|trust|staff_notice|server|cloud_emergency|update|disk_stop|payments_paused|box_time)\.|^invoice\.(office_(paper_out|hold)$|delivery_held_no_reason$|delivery_hold_)|^sale\.unconfirmed$|^bill_pay\.card_recovery_open$|^action\.open_drawer$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillRecoveryCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(clock\.|box\.shutdown_in_progress$|handover\.stepping_down$|server\.waiting_sales$|sale\.charged_not_recorded$)/.test(
+      code,
+    ),
+  ),
+);
+
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
@@ -199,6 +217,18 @@ const topics: {
     name: "Spanish till order counts",
     english: orderCounts(tillEnglish),
     base: orderCounts(tillSpanish),
+  },
+  {
+    name: "Catalan and Valencian till recovery and staff notices",
+    english: tillRecovery(tillEnglish),
+    base: tillRecovery(tillCatalogues["ca-ES"]),
+    overrides: tillRecovery(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till recovery refusals",
+    english: localizedCodeText(tillRecoveryCodes, "en"),
+    base: localizedCodeText(tillRecoveryCodes, "ca-ES"),
+    overrides: localizedCodeText(tillRecoveryCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till sign-in, pairing and shell",
