@@ -118,6 +118,7 @@ export class MyHoursPanel extends LitElement {
   #hours?: HoursApi;
   #own?: OwnAttendanceApi;
   #generation = 0;
+  #hoursReadId = 0;
   #initialized = false;
   #editorRevision = "";
   #editorQuestion: string | null = null;
@@ -267,6 +268,7 @@ export class MyHoursPanel extends LitElement {
   async #refresh() {
     if (!this.active || !this.#hours) return;
     const generation = this.#generation;
+    const read = ++this.#hoursReadId;
     this.reading = true;
     try {
       await this.#reads.inbox.watch("inbox", this.#hours.ownInboxQuery(), async (value) => {
@@ -275,11 +277,11 @@ export class MyHoursPanel extends LitElement {
         this.inbox = value;
         if (!value.prompts.length && !this.#commands.pending) this.questionsOpen = false;
       });
-      if (generation === this.#generation) await this.#watchHours();
+      if (generation === this.#generation && read === this.#hoursReadId) await this.#watchHours();
     } catch {
       /* QueryController owns read failures. */
     } finally {
-      if (generation === this.#generation) this.reading = false;
+      if (generation === this.#generation && read === this.#hoursReadId) this.reading = false;
     }
   }
   async #watchHours() {
@@ -320,15 +322,15 @@ export class MyHoursPanel extends LitElement {
     this.view = null;
     this.day = null;
     this.#release("day");
-    const generation = this.#generation,
-      selection = this.selection;
+    const generation = this.#generation;
+    const read = ++this.#hoursReadId;
     this.reading = true;
     try {
       await this.#watchHours();
     } catch {
       /* QueryController owns read failures. */
     } finally {
-      if (generation === this.#generation && selection === this.selection) this.reading = false;
+      if (generation === this.#generation && read === this.#hoursReadId) this.reading = false;
     }
   }
   async #openDay(event: CustomEvent<{ date: string }>) {

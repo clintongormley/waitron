@@ -835,6 +835,27 @@ it("month selections retire a held older summary", async () => {
   expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.kind).toBe("week");
   expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.workedMinutes).toBe(480);
 });
+it("keeps the first-read shapes when Month replaces a pending Week", async () => {
+  const month = deferred<unknown>();
+  const { el, paths } = await mount({
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("kind=week")) return new Promise(() => {});
+      if (url.includes("kind=month")) return month.promise;
+      return { available: false, canExportAll: false };
+    },
+  });
+  const shape = () => el.shadowRoot!.querySelector("wt-placeholder");
+  await expect.poll(shape).not.toBeNull();
+  await chooseOption(hoursRoot(el).querySelector('[name="hoursWindow"]')!, "month");
+  await expect.poll(() => paths.some((path) => path.includes("kind=month"))).toBe(true);
+  await el.updateComplete;
+  expect(shape()).not.toBeNull();
+  month.resolve(hoursView({ selection: { kind: "month" } }));
+  await ready(el);
+  expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.kind).toBe("month");
+  expect(shape()).toBeNull();
+});
 it("uses only a current proposal for acceptance or reasoned disagreement", async () => {
   const current = inbox();
   const item = hoursWithPending().pending.items[0]!;

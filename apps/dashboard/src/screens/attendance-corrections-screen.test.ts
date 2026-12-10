@@ -38,6 +38,16 @@ it("shows shared first-read shapes while the Hours lookups are pending", async (
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull());
 });
 
+it("keeps the loading shapes when Hours arrive before the staff list", async () => {
+  const people = deferred<typeof lookups>();
+  const { root } = await mount({ heldLookups: people.promise });
+  expect(root.querySelector("h1")?.textContent).toBe("Hours");
+  await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+  people.resolve(lookups);
+  await expect.poll(() => root.querySelector("dashboard-hours-record")).not.toBeNull();
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+});
+
 async function mount(
   options: {
     own?: boolean;
@@ -45,6 +55,7 @@ async function mount(
     empty?: boolean;
     live?: boolean;
     lookupFailure?: boolean;
+    heldLookups?: Promise<typeof lookups>;
     workerName?: string;
   } = {},
 ) {
@@ -113,7 +124,7 @@ async function mount(
       if (failRead && !path.endsWith("lookups")) throw new Error("offline");
       if (path.endsWith("lookups")) {
         if (lookupFailure) throw new Error("lookup offline");
-        return Response.json(data.lookups);
+        return Response.json(await (options.heldLookups ?? data.lookups));
       }
       if (path.includes("/hours?")) {
         const period = { start: "2026-10-01", end: "2026-11-01" };

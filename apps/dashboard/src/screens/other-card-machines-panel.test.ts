@@ -1,5 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { OtherCardMachinesView } from "../api/payments-api.js";
@@ -73,14 +73,23 @@ it("lists the stored machines and keeps Save quiet until the list changes", asyn
 });
 
 it("says so when there are no machines yet", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const answer = gate<OtherCardMachinesView>();
   const r = rig();
   r.api.getOtherCardMachines.mockReturnValue(answer.promise);
   const { el } = await mount(r);
   expect(el.shadowRoot!.querySelector(".empty-read-message")).toBeNull();
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull());
+  await vi.advanceTimersByTimeAsync(350);
+  expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
   const shapes = el.shadowRoot!.querySelector(".settings-card .read-list-shapes")!;
   expect(getComputedStyle(shapes).borderTopWidth).toBe("0px");
+  await vi.advanceTimersByTimeAsync(4_750);
+  const shape = el.shadowRoot!.querySelector("wt-placeholder")!.getBoundingClientRect();
+  const notice = el.shadowRoot!.querySelector('[data-stage="waiting"]')!.getBoundingClientRect();
+  expect(notice.top).toBeCloseTo(shape.top);
   answer.resolve({ otherCardMachines: [], revision: 0 });
   await expect.element(page.getByText("No other card machines yet.")).toBeVisible();
   await expect.element(save()).toBeDisabled();

@@ -108,6 +108,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
   readonly #dayRead = new FirstListRead(this, () => !this.#editor.open && this.#dayPending());
   #api?: AttendanceApi;
   #generation = 0;
+  #hoursReadId = 0;
+  #dayReadId = 0;
   #initialized = false;
   readonly #editor = new ManagerDayEditor(this, {
     api: () => this.#api!,
@@ -222,6 +224,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   async #watchHours(): Promise<void> {
     const generation = this.#generation;
     const date = this.periodDate;
+    const read = ++this.#hoursReadId;
     this.hoursReading = true;
     try {
       await this.#queries.watch(
@@ -242,12 +245,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
             this.#queries.release("day");
             this.view = null;
             this.selectedItemId = null;
+            this.reading = false;
             if (!this.#editor.open) this.personId = value.people[0]?.personId ?? "";
           }
         },
       );
     } finally {
-      if (generation === this.#generation && date === this.periodDate) this.hoursReading = false;
+      if (generation === this.#generation && read === this.#hoursReadId) this.hoursReading = false;
     }
   }
   get #periodLocked(): boolean {
@@ -496,6 +500,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (!this.personId || !/^\d{4}-\d{2}-\d{2}$/.test(this.date)) return;
     const generation = this.#generation;
     const [personId, date] = [this.personId, this.date];
+    const read = ++this.#dayReadId;
     this.reading = true;
     try {
       await this.#queries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
@@ -506,8 +511,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     } catch {
       /* QueryController publishes the read's failure. */
     } finally {
-      if (generation === this.#generation && this.personId === personId && this.date === date)
-        this.reading = false;
+      if (generation === this.#generation && read === this.#dayReadId) this.reading = false;
     }
   }
   #details(item: CorrectionItem): void {
@@ -578,7 +582,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     );
   }
   #hoursPending(): boolean {
-    return this.hours === null && this.hoursReading;
+    return (!this.lookups && !this.readError) || (this.hours === null && this.hoursReading);
   }
 
   #dayPending(): boolean {

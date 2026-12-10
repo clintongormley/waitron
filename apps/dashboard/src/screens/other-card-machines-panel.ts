@@ -127,6 +127,9 @@ export class OtherCardMachinesPanel extends LitElement {
         border: 0;
         padding: 0;
       }
+      .settings-card .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
+        inset-block-start: 0;
+      }
     `,
   ];
 

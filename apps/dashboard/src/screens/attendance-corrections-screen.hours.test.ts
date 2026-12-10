@@ -106,6 +106,43 @@ it("keeps the period and day in place without shapes during Refresh", async () =
   refresh.resolve(managerHours());
 });
 
+it.each([
+  ["period", "/hours?", "loading"],
+  ["day", "/day?", "day-loading"],
+] as const)(
+  "keeps the pending %s's shapes when Refresh replaces its read",
+  async (kind, path, id) => {
+    const m = await mountManagerHours();
+    const view = await record(m.root);
+    m.hold(path, new Promise(() => {}));
+    if (kind === "period") await click(m.root, '[data-step="previous"]');
+    else await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+    const shape = () => m.root.querySelector(`[data-test="${id}"] wt-placeholder`);
+    await expect.poll(shape).not.toBeNull();
+    const reads = () => m.reads.filter((read) => read.path.includes(path)).length;
+    const previous = reads();
+    await click(m.root, "[data-hours-refresh]");
+    await expect.poll(reads).toBe(previous + 1);
+    await m.el.updateComplete;
+    expect(shape()).not.toBeNull();
+  },
+);
+
+it("clears the pending day when a live update removes its person", async () => {
+  const m = await mountManagerHours({ live: true });
+  const view = await record(m.root);
+  await change(m.root, "attendancePerson", "retained");
+  await expect.poll(() => view.view?.personId).toBe("retained");
+  m.hold("/day?", new Promise(() => {}));
+  await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+  const shape = () => m.root.querySelector('[data-test="day-loading"] wt-placeholder');
+  await expect.poll(shape).not.toBeNull();
+  m.data.hours.people = m.data.hours.people.filter(({ personId }) => personId !== "retained");
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => view.view?.personId).toBe("worker");
+  expect(shape()).toBeNull();
+});
+
 it("keeps the existing unresolved hours view beside the read-only close date", async () => {
   const m = await mountManagerHours({
     monthClose: {
