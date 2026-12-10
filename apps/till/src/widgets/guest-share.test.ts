@@ -10,12 +10,12 @@ import type { GuestShare } from "./guest-share.js";
 import {
   cleanupWidgets,
   focusThroughTurns,
-  loadPhoneFont,
+  linesOf,
   measured,
   mountWidget,
   pageAt,
-  PHONE_FONT,
   resetPage,
+  usePhoneFont,
 } from "./test-helpers.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
@@ -444,6 +444,13 @@ describe("a guest's share on a phone", () => {
   }
   const footTop = (el: TillGuestBill) =>
     root(el).querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
+  const panel = (el: TillGuestBill) => root(el).querySelector("wt-full-screen-panel")!;
+  const body = (el: TillGuestBill) =>
+    panel(el).shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  /** Waits for the first measurement and both of `PanelKeysFit`'s steps. */
+  async function fitted() {
+    for (let step = 0; step < 3; step++) await measured();
+  }
 
   for (const size of [
     [390, 844],
@@ -453,19 +460,14 @@ describe("a guest's share on a phone", () => {
   ] as const)
     for (const language of languages)
       it(`shows everything inside the screen and above the foot at ${size.join("×")} in ${language}`, async () => {
-        const face = await loadPhoneFont();
-        onTestFinished(() => void document.fonts.delete(face));
+        await usePhoneFont();
         const el = await mountAt(
           size,
           { amount: "124.44", guest: 10, guests: 12, opens: { tip: "12.24" } },
           { language, total: "1493.28" },
         );
-        el.style.setProperty("--wt-font-family", PHONE_FONT);
-        await measured();
-        const body = root(el)
-          .querySelector("wt-full-screen-panel")!
-          .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
-        expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
+        await fitted();
+        expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
         const parts = [
           ...root(el).querySelectorAll<HTMLElement>(
             "h2, .venue, .when, wt-amount-block, [data-guest-share-tip], wt-choice-tile",
@@ -497,34 +499,44 @@ describe("a guest's share on a phone", () => {
           expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
       });
 
-  /** Checks that each tile is inside the screen and above the foot without scrolling, at least 44 px
-   * tall, holds its words, and breaks no line inside a word. */
+  /** Each word drawn in `part`. A no-break space joins a figure to its sign, so the two are one. */
+  function* wordsIn(part: Element) {
+    const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      for (const { 0: word, index } of node.data.matchAll(/[^ \n]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        yield { word, range };
+      }
+    }
+  }
+
+  /** Checks that each tile is in the body's visible part before any scrolling, above the foot and at
+   * least 44 px tall, and that none of its words breaks or runs into its end padding. */
   function expectWholeTiles(el: TillGuestBill, at: string) {
     const tiles = [...root(el).querySelectorAll<HTMLElement>("wt-choice-tile")];
     expect(tiles).toHaveLength(4);
+    expect(body(el).scrollTop, at).toBe(0);
+    const visible = body(el).getBoundingClientRect();
     for (const tile of tiles) {
       const button = tile.shadowRoot!.querySelector("button")!;
       const box = button.getBoundingClientRect();
       const named = `${at}: ${tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()}`;
       expect(box.height, named).toBeGreaterThanOrEqual(44);
+      expect(box.top, named).toBeGreaterThanOrEqual(visible.top);
+      expect(box.left, named).toBeGreaterThanOrEqual(visible.left);
+      expect(box.right, named).toBeLessThanOrEqual(visible.right);
+      expect(box.bottom, named).toBeLessThanOrEqual(visible.bottom);
       expect(box.bottom, named).toBeLessThanOrEqual(footTop(el));
       const { paddingInlineEnd, borderInlineEndWidth } = getComputedStyle(button);
       const end = box.right - parseFloat(paddingInlineEnd) - parseFloat(borderInlineEndWidth);
-      for (const part of button.querySelectorAll('[part="label"], [part="hint"]')) {
-        const words = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
-        while (words.nextNode()) {
-          const node = words.currentNode as Text;
-          // A no-break space joins a figure to its sign, so the two count as one word.
-          for (const word of node.data.matchAll(/[^ \n]+/g)) {
-            const range = document.createRange();
-            range.setStart(node, word.index);
-            range.setEnd(node, word.index + word[0].length);
-            const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
-            expect(lines.size, `${named}, "${word[0]}"`).toBe(1);
-            expect(range.getBoundingClientRect().right, named).toBeLessThanOrEqual(end + 0.5);
-          }
+      for (const part of button.querySelectorAll('[part="label"], [part="hint"]'))
+        for (const { word, range } of wordsIn(part)) {
+          expect(linesOf(range), `${named}, "${word}"`).toBe(1);
+          expect(range.getBoundingClientRect().right, named).toBeLessThanOrEqual(end + 0.5);
         }
-      }
     }
   }
   const plain = { amount: "24.44", opens: null };
@@ -533,10 +545,8 @@ describe("a guest's share on a phone", () => {
 
   for (const language of languages) {
     it(`shows every tip above the foot in whole words on a phone held sideways in ${language}`, async () => {
-      const face = await loadPhoneFont();
-      onTestFinished(() => void document.fonts.delete(face));
+      await usePhoneFont();
       const el = await mountAt([640, 360], typed, { language });
-      el.style.setProperty("--wt-font-family", PHONE_FONT);
       for (const [width, height] of [
         [640, 360],
         [667, 375],
@@ -552,31 +562,19 @@ describe("a guest's share on a phone", () => {
       }
     });
 
-    it(`shows every tip above the foot at 360×640 with text at 130% in ${language}`, async () => {
-      const face = await loadPhoneFont();
-      onTestFinished(() => void document.fonts.delete(face));
-      const el = await mountAt([360, 640], plain, { language }, 130);
-      el.style.setProperty("--wt-font-family", PHONE_FONT);
-      for (const share of [plain, typed, largest]) {
-        await setShare(el, share);
-        await measured();
-        await measured();
-        expectWholeTiles(el, `share ${share.amount}`);
-      }
-    });
-
-    it(`shows every tip above the foot in whole words at 640×360 with text at 130% in ${language}`, async () => {
-      const face = await loadPhoneFont();
-      onTestFinished(() => void document.fonts.delete(face));
-      const el = await mountAt([640, 360], plain, { language }, 130);
-      el.style.setProperty("--wt-font-family", PHONE_FONT);
-      for (const share of [plain, typed, largest]) {
-        await setShare(el, share);
-        await measured();
-        await measured();
-        expectWholeTiles(el, `share ${share.amount}`);
-      }
-    });
+    for (const size of [
+      [360, 640],
+      [640, 360],
+    ] as const)
+      it(`shows every tip above the foot in whole words at ${size.join("×")} with text at 130% in ${language}`, async () => {
+        await usePhoneFont();
+        const el = await mountAt(size, plain, { language }, 130);
+        for (const share of [plain, typed, largest]) {
+          await setShare(el, share);
+          await fitted();
+          expectWholeTiles(el, `share ${share.amount}`);
+        }
+      });
   }
 
   /** The space between the lowest ink of Custom amount's label and the tile's bottom border, and how
@@ -587,25 +585,18 @@ describe("a guest's share on a phone", () => {
     const { fontWeight, fontSize, fontFamily } = getComputedStyle(label);
     const canvas = document.createElement("canvas").getContext("2d")!;
     canvas.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-    const lines = new Set<number>();
     let ink = 0;
-    const words = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-    while (words.nextNode()) {
-      const node = words.currentNode as Text;
-      for (const word of node.data.matchAll(/[^ \n]+/g)) {
-        const range = document.createRange();
-        range.setStart(node, word.index);
-        range.setEnd(node, word.index + word[0].length);
-        const { top, bottom } = range.getBoundingClientRect();
-        const drawn = canvas.measureText(word[0]);
-        lines.add(Math.round(top));
-        ink = Math.max(ink, bottom - drawn.fontBoundingBoxDescent + drawn.actualBoundingBoxDescent);
-      }
+    for (const { word, range } of wordsIn(label)) {
+      const drawn = canvas.measureText(word);
+      const { bottom } = range.getBoundingClientRect();
+      ink = Math.max(ink, bottom - drawn.fontBoundingBoxDescent + drawn.actualBoundingBoxDescent);
     }
     const border = parseFloat(getComputedStyle(button).borderBlockEndWidth);
+    const words = document.createRange();
+    words.selectNodeContents(label);
     return {
       clear: button.getBoundingClientRect().bottom - border - ink,
-      lines: lines.size,
+      lines: linesOf(words),
     };
   }
 
@@ -615,14 +606,11 @@ describe("a guest's share on a phone", () => {
   ] as const)(
     "keeps Custom amount's words clear of its border at %i×%i, text scale 130",
     async (width, height) => {
-      const face = await loadPhoneFont();
-      onTestFinished(() => void document.fonts.delete(face));
+      await usePhoneFont();
       const el = await mountAt([width, height], typed, { language: "es-ES" }, 130);
-      el.style.setProperty("--wt-font-family", PHONE_FONT);
       for (const share of [typed, largest]) {
         await setShare(el, share);
-        await measured();
-        await measured();
+        await fitted();
         const { clear, lines } = underCustomLabel(el);
         expect(lines).toBe(2);
         expect(clear, `picked, share ${share.amount}`).toBeGreaterThanOrEqual(2);
@@ -635,18 +623,13 @@ describe("a guest's share on a phone", () => {
   );
 
   it("shares spare height out above the amount and above the tips at 360×640 with text at 130%", async () => {
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
+    await usePhoneFont();
     const el = await mountAt([360, 640], plain, {}, 130);
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    await measured();
-    await measured();
-    const panel = root(el).querySelector("wt-full-screen-panel")!;
-    const body = panel.shadowRoot!.querySelector('[part="body"]')!;
+    await fitted();
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
-    expect(panel.hasAttribute("data-crowded")).toBe(true);
+    expect(panel(el).hasAttribute("data-crowded")).toBe(true);
     const amount = box("wt-amount-block");
-    const aboveAmount = amount.top - body.getBoundingClientRect().top;
+    const aboveAmount = amount.top - body(el).getBoundingClientRect().top;
     const aboveTips = box("[data-guest-share-tip]").top - amount.bottom;
     expect(aboveAmount).toBeGreaterThan(12);
     expect(aboveTips).toBeCloseTo(aboveAmount, 0);
@@ -654,7 +637,7 @@ describe("a guest's share on a phone", () => {
     expect(underTiles).toBeGreaterThanOrEqual(8);
     expect(underTiles).toBeLessThan(aboveAmount);
     expect(box("[data-guest-tip]").top - box("[data-guest-share-tip]").bottom).toBeLessThan(4);
-    expect(body.scrollHeight).toBe(body.clientHeight);
+    expect(body(el).scrollHeight).toBe(body(el).clientHeight);
   });
 
   it.each([
