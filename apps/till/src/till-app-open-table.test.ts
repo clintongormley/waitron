@@ -21,7 +21,7 @@ import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { WireFormFactor, CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { PartyBill, TableState, TableParty } from "./api/floor-api.js";
-import type { TabLine } from "./api/kitchen-api.js";
+import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import type { MenuStateAnswer, TillMenuOffer, ZoneOffers } from "./api/menu-api.js";
 import { DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { ServerRouter } from "./api/server-router.js";
@@ -2610,22 +2610,38 @@ describe("A797 the view a handheld opens a table on", () => {
     expect(location.pathname).toBe("/pos/tabs/floor/zone/z1/table/t4/bill/wo-4");
   });
 
-  it("A1981 opens a paid bill on Order when its lines are refused", async () => {
-    const { el } = await mountApp({
-      smallScreen: true,
-      getPartyBills: vi
-        .fn()
-        .mockResolvedValue([
-          partyBillOf("v1", "wo-4", 1, { status: "settled", total: "3.00", hasPayments: true }),
-        ]),
-      getTabLines: vi.fn().mockRejectedValue({ code: "tab.not_open", status: 409 }),
-    });
-    const order = await openTable(el);
-    await resized(order);
-    expect(order.bills.map(({ status }) => status)).toEqual(["settled"]);
-    expect.soft(order.historyPane).toBe("order");
-    expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
-  });
+  const paidLines: TabLines = {
+    lines: [served],
+    revision: 1,
+    receiptTradingName: null,
+    settled: true,
+  };
+
+  it.each(["ready", "failed"] as const)(
+    "A1981 opens a paid bill on Order with a %s lines read",
+    async (result) => {
+      const getTabLines = vi.fn(async () => {
+        if (result === "failed") throw new TypeError("offline");
+        return paidLines;
+      });
+      const { el } = await mountApp({
+        smallScreen: true,
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            partyBillOf("v1", "wo-4", 1, { status: "settled", total: "3.00", hasPayments: true }),
+          ]),
+        getTabLines,
+      });
+      const order = await openTable(el);
+      await resized(order);
+      expect(order.bills.map(({ status }) => status)).toEqual(["settled"]);
+      expect(order.billLinesState).toBe(result);
+      expect(order.lines).toEqual(result === "ready" ? [served] : []);
+      expect.soft(shownView(order)).toBe("order");
+      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+    },
+  );
 
   it.each(["empty", "refused", "draft only"] as const)(
     "A1981 keeps Order while switching bills, then handles the %s answer",
@@ -2735,13 +2751,14 @@ describe("A797 the view a handheld opens a table on", () => {
         getPartyBills: vi.fn(async () =>
           which !== "new" || newBill.mock.calls.length > 0 ? [paid, other] : [paid],
         ),
-        getTabLines: vi.fn(async (id: string) => {
-          if (id === "wo-4") throw { code: "tab.not_open", status: 409 };
+        getTabLines: vi.fn(async (id: string): Promise<TabLines> => {
+          if (id === "wo-4") return paidLines;
+          if (which === "existing") await held;
           if (server.submitDraft.mock.calls.length > 0) {
             await held;
-            return { lines: [served], revision: 1 };
+            return { lines: [served], revision: 1, receiptTradingName: null };
           }
-          return { lines: [], revision: 0 };
+          return { lines: [], revision: 0, receiptTradingName: null };
         }),
         readCurrentOrders: vi.fn().mockResolvedValue(current({ groups: [], ungrouped: [] })),
       });
@@ -2755,10 +2772,28 @@ describe("A797 the view a handheld opens a table on", () => {
         await expect.poll(() => order.party?.revision).toBe(8);
         expect(foot("finish")?.checkVisibility()).toBe(true);
       }
-      await userEvent.click(foot("menu")!);
-
       const billId = which === "still owing" ? "wo-4" : "wo-5";
       const path = `/pos/tabs/floor/table/t4/bill/${billId}`;
+      if (which === "existing") {
+        try {
+          await userEvent.click(foot("menu")!);
+          await expect.poll(() => order.orderId).toBe(billId);
+          await expect.poll(() => api.getTabLines).toHaveBeenCalledWith(billId);
+          expect(order.billLinesState).toBe("pending");
+          await expect.poll(() => shownView(order)).toBe("menu");
+          expect(location.pathname).toBe(`${path}/pane/menu`);
+          history.back();
+          await expect.poll(() => shownView(order)).toBe("order");
+          await expect.poll(() => order.billDraftReady).toBe(true);
+          expect(order.billLinesState).toBe("pending");
+          expect(foot("finish")?.checkVisibility()).toBe(true);
+        } finally {
+          release();
+        }
+        await expect.poll(() => order.billLinesState).toBe("ready");
+      } else {
+        await userEvent.click(foot("menu")!);
+      }
       if (which === "on a narrow till") {
         await expect.poll(() => order.orderId).toBe(billId);
         await expect.poll(() => shownView(order)).toBe("menu");
@@ -2767,12 +2802,13 @@ describe("A797 the view a handheld opens a table on", () => {
         expect(location.pathname).toBe(path);
         return;
       }
-      await expect.poll(() => location.pathname).toBe(`${path}/pane/menu`);
+      if (which !== "existing")
+        await expect.poll(() => location.pathname).toBe(`${path}/pane/menu`);
       expect(order.orderId).toBe(billId);
       expect(newBill).toHaveBeenCalledTimes(which === "new" ? 1 : 0);
       if (which === "still owing") return;
 
-      history.back();
+      if (which !== "existing") history.back();
       await expect.poll(() => location.pathname).toBe(path);
       await expect.poll(() => foot("finish")?.checkVisibility()).toBe(true);
       await userEvent.click(foot("menu")!);
@@ -2828,9 +2864,9 @@ describe("A797 the view a handheld opens a table on", () => {
           getPartyBills: vi.fn(async () =>
             reuse || create.mock.calls.length > 0 ? [paid, empty] : [paid],
           ),
-          getTabLines: vi.fn(async (id: string) => {
-            if (id === "wo-4") throw { code: "tab.not_open", status: 409 };
-            return { lines: [], revision: 0 };
+          getTabLines: vi.fn(async (id: string): Promise<TabLines> => {
+            if (id === "wo-4") return paidLines;
+            return { lines: [], revision: 0, receiptTradingName: null };
           }),
           readCurrentOrders: vi.fn().mockResolvedValue(current({ groups: [], ungrouped: [] })),
         });

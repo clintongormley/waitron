@@ -55,7 +55,8 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
   const empty = screen.bills.filter((bill) => {
     const id = bill.workingOrderId;
     const sent =
-      hasSentDishes(screen.currentOrders, id) || (screen.orderId === id && screen.lines.length > 0);
+      hasSentDishes(screen.currentOrders, id) ||
+      (screen.orderId === id && screen.billLinesState === "ready" && screen.lines.length > 0);
     return !bill.holdsMoney && emptyOpenBill(bill, sent ? 1 : 0, 0);
   });
   if (
