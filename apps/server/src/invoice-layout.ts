@@ -674,7 +674,7 @@ function layoutClosing(facts: ReceiptFacts): ClosingPiece[] {
  *  closing block, kept whole on one page when it fits on one, and the footer message at the foot
  *  of the last page. */
 export function layoutA4Invoice(input: ReceiptDocumentInput): InvoicePage[] {
-  const facts = receiptFacts(input);
+  const facts = receiptFacts(input, "a4");
   const header = layoutInvoiceHeader(facts, input.logo);
   const pages: InvoicePageElement[][] = [header.elements];
   let page = header.elements;

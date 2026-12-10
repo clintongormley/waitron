@@ -263,7 +263,11 @@ function chargedFor({ line, figures }: FiguredLine): Decimal {
  * it, or one at 0.00 when none has, then any advance taken off the bill, printed as its own row. A
  * rate's line is the rate's figures less that advance's, so the advance stays shown as released.
  */
-function oneLineFigures(input: ReceiptDocumentInput, oneLine: OneLine): ReceiptFigures {
+function oneLineFigures(
+  input: ReceiptDocumentInput,
+  oneLine: OneLine,
+  paper: MoneyPaper,
+): ReceiptFigures {
   const { result, invoiceLocale: locale } = input;
   const label = receiptLabelsFor(locale);
   const advances = result.lines.filter((line) => line.advance !== undefined);
@@ -276,7 +280,7 @@ function oneLineFigures(input: ReceiptDocumentInput, oneLine: OneLine): ReceiptF
     kept[key] = { ...marked };
     delete kept[key].oneLine;
   }
-  const figures = receiptFigures({ ...input, result: kept });
+  const figures = receiptFigures({ ...input, result: kept }, paper);
   const item = oneLine === "takeaway" ? label.takeawayGoods : label.restaurantService;
   const rates: { rate?: string; base: Decimal; gross: Decimal }[] = result.vatBreakdown.flatMap(
     ({ rate, base, tax }) => {
@@ -334,9 +338,12 @@ function oneLineFigures(input: ReceiptDocumentInput, oneLine: OneLine): ReceiptF
   };
 }
 
-export function receiptFigures(input: ReceiptDocumentInput): ReceiptFigures {
+export function receiptFigures(
+  input: ReceiptDocumentInput,
+  paper: MoneyPaper = "roll",
+): ReceiptFigures {
   const oneLine = input.result.corrects?.oneLine ?? input.result.credits?.oneLine;
-  if (oneLine !== undefined) return oneLineFigures(input, oneLine);
+  if (oneLine !== undefined) return oneLineFigures(input, oneLine, paper);
   const { result, invoiceLocale: locale, namesLocale = locale } = input;
   const label = receiptLabelsFor(locale);
   const simplified = !printsAsFullInvoice(result.invoiceType);
@@ -384,9 +391,9 @@ export function receiptFigures(input: ReceiptDocumentInput): ReceiptFigures {
       ? customerOptionSnapshotLabels(dish.optionSnapshots ?? [], namesLocale)
       : [
           label.advanceOwnFigures
-            .replace("{base}", () => formatAmount(advance.base!, locale))
+            .replace("{base}", () => formatAmount(advance.base!, locale, paper))
             .replace("{rate}", () => formatVatRate(dish.vatRate!, locale))
-            .replace("{tax}", () => formatAmount(advance.tax!, locale)),
+            .replace("{tax}", () => formatAmount(advance.tax!, locale, paper)),
         ];
   };
 
@@ -687,9 +694,12 @@ export function printedTradingName(
     : undefined;
 }
 
-export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
+export function receiptFacts(
+  input: ReceiptDocumentInput,
+  paper: MoneyPaper = "roll",
+): ReceiptFacts {
   const { result, receipt, receiptHeader, invoiceLocale: locale } = input;
-  const figures = receiptFigures(input);
+  const figures = receiptFigures(input, paper);
   const issuer = result.issuer ?? input.issuer;
   const tradingName = printedTradingName(receiptHeader, issuer.venueName);
   const { headerSubtitle, phone, email, footerMessage } = receipt;

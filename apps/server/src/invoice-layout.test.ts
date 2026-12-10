@@ -747,6 +747,20 @@ describe("layoutA4Invoice", () => {
     expect(words).toContain(money("120.00"));
   });
 
+  it("uses the A4 minus in the advance's own base and VAT", () => {
+    const input = receiptCases.simplifiedAdvanceTakenOff();
+    const advance = input.result.lines[1]!.advance!;
+    advance.base = "-27.27";
+    advance.tax = "-2.73";
+    const words = texts(allElements(layoutA4Invoice(input))).map(({ text }) => text);
+    expect(words).toContain(
+      labels.advanceOwnFigures
+        .replace("{base}", "−27,27")
+        .replace("{rate}", "10\u00a0%")
+        .replace("{tax}", "−2,73"),
+    );
+  });
+
   it("puts the guests line under TOTAL and the footer message at the foot of the page", () => {
     const input = fixture();
     input.guests = 2;
