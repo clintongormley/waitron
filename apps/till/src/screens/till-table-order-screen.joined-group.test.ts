@@ -205,6 +205,19 @@ it.each([
   );
 });
 
+it("a dish going back to the only held Mains reads Mains, beside a new Mains course", async () => {
+  const el = await drafted(
+    [
+      { kind: "join", groupId: "g2" },
+      { kind: "new", slot: 1 },
+    ],
+    [held("g2", 2, "mains")],
+  );
+  expect(sentHeading(el, "g2")).toBe("Mains · Held");
+  expect(heading(el, "g2")).toBe("Mains");
+  expect(draftHeading(el, "new:1")).toBe("Mains · 1");
+});
+
 it("a held group alone in its courses carries no number beside a fired group of the same courses", async () => {
   const el = await reopened("g3", [fired("g2", 2, "mains"), held("g3", 3, "mains")]);
   expect(sentHeading(el, "g2")).toMatch(/^Mains · Fired/);

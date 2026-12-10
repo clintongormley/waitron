@@ -143,20 +143,14 @@ export function fireGroupNames(
   });
   const totals = new Map<string, number>();
   for (const base of bases) totals.set(base, (totals.get(base) ?? 0) + 1);
-  const held = [...joined.values()];
-  const taken = new Set([
-    ...bases,
-    ...held.map(({ group }) => group),
-    ...groups.flatMap((group, index) =>
-      held.filter((target) => sameCourses(group, target)).map(({ place }) => bases[index]! + place),
-    ),
-  ]);
+  const taken = new Set(bases);
   const counted = new Map<string, number>();
   return groups.map((group, index) => {
     const base = bases[index]!;
     let name = base;
-    if (totals.get(base)! > 1) {
-      let place = counted.get(base) ?? 0;
+    if (group.kind !== "join" && totals.get(base)! > 1) {
+      const alike = [...joined.values()].filter((target) => sameCourses(group, target)).length;
+      let place = counted.get(base) ?? (alike > 1 ? alike : 0);
       do name = `${base} · ${++place}`;
       while (taken.has(name));
       counted.set(base, place);

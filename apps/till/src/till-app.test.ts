@@ -9898,7 +9898,7 @@ describe("till-app", () => {
     expect(c.store.lines.map((line) => line.notOffered)).toEqual([undefined]);
   });
 
-  it("retrieve-order: an each quantity displays without trailing zeros; a weight keeps its decimals", async () => {
+  it("retrieve-order: an each quantity is held without trailing zeros; a weight keeps its decimals", async () => {
     const { el } = await mountApp({
       listDefaultZoneOffers: vi
         .fn()

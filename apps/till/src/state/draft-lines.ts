@@ -184,7 +184,7 @@ export function fromDraftLine(
  * By index, each line kept as no longer offered whose menu item `offers` holds again, rebuilt as
  * {@link fromDraftLine} would build it from the line as its draft saves it now. The quantity is the
  * one the kept line holds, whose trailing zeros were dropped when it was read, so a weighed dish
- * saved as "0.350" comes back as "0.35" where a fresh read shows "0.350". The saved line is
+ * saved as "0.350" is held as "0.35" where a fresh read holds "0.350". The saved line is
  * unchanged.
  */
 export function rebuildReturned(

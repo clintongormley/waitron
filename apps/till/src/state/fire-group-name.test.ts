@@ -104,16 +104,6 @@ describe("fireGroupNames", () => {
     ]);
   });
 
-  it("skips a number whose heading a held group already reads", () => {
-    const tillCourses = [...courses, { ...courses[1]!, id: "mains-one", name: "Mains · 1" }];
-    const lines = [line("mains", later(1)), line("mains", later(2))];
-    const held = [heldGroup("g-7", 7, "mains-one")];
-    expect(names(lines, held, tillCourses).map((group) => group.name)).toEqual([
-      "Mains · 2",
-      "Mains · 3",
-    ]);
-  });
-
   it("names a joined group by its courses in course order, as its sent heading does", () => {
     const held = [heldGroup("g-7", 7, "desserts", "starters")];
     expect(names([line("mains", join("g-7"))], held)).toEqual([
@@ -173,6 +163,21 @@ describe("fireGroupNames", () => {
       "Mains · 4",
     ]);
   });
+
+  it.each([
+    { held: ["mains"], dishes: ["mains"], read: ["Mains", "Mains · 1"] },
+    {
+      held: ["starters", "mains"],
+      dishes: ["starters", "mains"],
+      read: ["Starters + Mains", "Starters + Mains · 1"],
+    },
+  ])(
+    "gives $dishes going back to the only held $held no number beside a new group alike",
+    ({ held, dishes, read }) => {
+      const lines = [join("a"), later(1)].flatMap((at) => dishes.map((course) => line(course, at)));
+      expect(names(lines, [heldGroup("a", 4, ...held)]).map(({ name }) => name)).toEqual(read);
+    },
+  );
 
   it("leaves out a course it does not know, and keeps the number when it knows none", () => {
     const dish = [line("mains", join("g-7"))];
