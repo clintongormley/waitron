@@ -23,8 +23,8 @@ device to its chosen station are made here, without a ticket or kitchen-screen e
 device separately, even when they share a profile.
 
 In **Make now**, read a counted extra per portion. If **2 × Lime** appears under
-**2 × Croquette**, you need four limes in all. For a weighed extra, the weight is the total
-for the row.
+**2 × Croquette**, you need four limes in all. A measured extra shows the total recorded for that
+dish on the order.
 
 ## Retry a counter send after a lost reply {#counter-send-retry}
 

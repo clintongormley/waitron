@@ -6,7 +6,7 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 const root = join(import.meta.dirname, "..");
 const formatter = "packages/shared/src/quantity.ts";
 
-// A1913 keeps these direct joins as a baseline for later cuts. A second join in a file fails.
+// Keep the count of existing matches per file so any change in a file's count fails.
 const otherSurfaces = {
   "apps/customer-menu/src/customer-menu-dish.ts": 1,
   "apps/customer-menu/src/customer-menu-page.ts": 1,
@@ -25,12 +25,12 @@ const otherSurfaces = {
   "apps/till/src/widgets/portion-picker.ts": 1,
 };
 
-// Weaker than its name: checks a literal × or x between two expressions in one template.
-// This misses escaped or computed separators, translation placeholders, concatenation and
-// joins split across helpers or markup, such as receipt suffixes and the Counter preview.
+// Weaker than its name: checks a literal × or x between two template expressions on one line.
+// Expressions with braces, computed separators and joins split across helpers or markup
+// are outside the check. Receipt suffixes and the Counter preview fall into those gaps.
 const literalJoin = /\$\{([^{}\r\n]+)\}[ \t]*[×x][ \t]*\$\{([^{}\r\n]+)\}/g;
-const endsWithWidth = /(?:\b(?:w|cols|columns|width(?:Dots|Bytes)?)|Width(?:Dots|Bytes)?)$/;
-const endsWithHeight = /(?:\b(?:h|rows|height(?:Dots)?)|Height(?:Dots)?)$/;
+const endsWithWidth = /(?:\bwidth(?:Dots|Bytes)?|Width(?:Dots|Bytes)?)$/;
+const endsWithHeight = /(?:\bheight(?:Dots)?|Height(?:Dots)?)$/;
 
 it("uses the shared formatter for new quantity and name joins", () => {
   const actual = Object.fromEntries(

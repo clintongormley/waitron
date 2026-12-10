@@ -25,8 +25,8 @@ Los artículos que envíes desde ese dispositivo a su estación se preparan aqu�
 entrada en las pantallas de cocina. Configura cada dispositivo por separado, aunque compartan perfil.
 
 En **Preparar ahora**, si un extra se cuenta en unidades, la cantidad es por porción. Si
-**2 × Lima** aparece debajo de **2 × Croqueta**, necesitas cuatro limas en total. Si el extra
-va al peso, se indica el peso total de la fila.
+**2 × Lima** aparece debajo de **2 × Croqueta**, necesitas cuatro limas en total. Si el extra lleva
+una unidad de medida, se indica la cantidad total registrada para ese plato en el pedido.
 
 ## Reintenta un envío de mostrador si se pierde la respuesta {#counter-send-retry}
 
