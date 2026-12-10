@@ -120,6 +120,7 @@ here in words, so the build does not depend on the pictures.
     under it.
   - **Only past these limits**.
   - **Always is selected for a new reason.**
+  _2026-12-10 (A1949). The shared pick-one bar replaces the Approval label and radio buttons. The selected choice's hint sits below the bar._
 - The Note required switch follows, then Cancel and Save at the foot.
 
 **c5, Edit discount reason** (Friends and family).
@@ -130,6 +131,7 @@ here in words, so the build does not depend on the pictures.
 - Under the fields is the muted line "Leave a limit blank for none. The limit for all discounts on a
   bill applies too."
 - Choosing Always hides the two fields.
+  _2026-12-10 (A1949). The shared pick-one bar replaces the Approval radio buttons. The Limits hint sits below the bar, followed by both fields aligned with the bar._
 
 **c6, the refused delete** (Other, the only cancel reason that asks for a note).
 - **Title:** "Delete “Other”".
