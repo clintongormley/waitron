@@ -102,7 +102,6 @@ export function mountTenderRefundApi(
       "tender.refund_needs_correction": 409,
       "sale.correction_not_admitted": 409,
       "invoice_correction.refund_pending": 409,
-      "invoice_correction.chain_unsound": 409,
       "tender.refund_of_advance": 409,
       "tender.refund_unavailable": 409,
       "invoice_correction.already_open": 409,

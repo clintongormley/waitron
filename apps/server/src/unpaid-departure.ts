@@ -257,7 +257,7 @@ export async function leaveUnpaid(
 }
 
 /** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or
- * with `everyDish` all of them, telling the kitchen of the held ones too. */
+ * with `everyDish` all of them, correcting the hold paper of the held ones. */
 async function stopDepartureKitchen(
   tx: Transaction,
   cfg: DeviceRequestConfig,
@@ -323,7 +323,10 @@ async function stopDepartureKitchen(
   if (everyDish) {
     const groupIds = taken.flatMap(({ dish }) => dish.groupId ?? []);
     const groups = await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
-    hold = { groupOf: (dish) => groups.find((group) => group.id === dish.groupId) };
+    const onPaper = groups.filter(
+      (group) => group.state !== "held" || group.holdPrintedAt !== null,
+    );
+    hold = { groupOf: (dish) => onPaper.find((group) => group.id === dish.groupId) };
   }
   const cancelledBillIds = [...new Set(taken.map(({ dish }) => dish.workingOrderId))];
   for (const billId of cancelledBillIds) {

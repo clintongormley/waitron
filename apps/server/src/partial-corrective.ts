@@ -17,7 +17,11 @@ import {
 import { sendFiledCorrective } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
-import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
+import {
+  deviceMayPrintReceipts,
+  enqueueOriginalReceipt,
+  resolveReceiptPrinter,
+} from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -60,10 +64,22 @@ export async function filePartialCorrective(
   return { saleId: corrective.saleId, clock };
 }
 
+/** Whether a receipt's corrective prints at `cfg`'s device: its profile may print receipts and its
+ * receipt printer resolves. */
+export async function correctiveReceiptPrints(
+  tx: Transaction,
+  { origin }: DeviceRequestConfig,
+): Promise<boolean> {
+  return (
+    (await deviceMayPrintReceipts(tx, origin.deviceId)) &&
+    (await resolveReceiptPrinter(tx, origin)) !== undefined
+  );
+}
+
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective});
- * for a receipt's, when `printReceipt` and `cfg`'s device may print receipts, queues its original
- * on that device's receipt printer when one resolves.
+ * for a receipt's, when `printReceipt` and {@link correctiveReceiptPrints}, queues its original on
+ * that device's receipt printer.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -82,7 +98,7 @@ export async function deliverPartialCorrective(
     await sendFiledCorrective(tx, deps, cfg, request, saleId, request.delivery ?? undefined);
   else if (request.printReceipt)
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
-      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
+      if (!(await correctiveReceiptPrints(tx, cfg))) return;
       await enqueueOriginalReceipt(
         tx,
         cfg,

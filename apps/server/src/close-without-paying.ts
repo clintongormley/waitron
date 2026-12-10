@@ -7,7 +7,7 @@ import {
 } from "@waitron/adjustments";
 import { previewCorrectionAmounts, type CorrectionPreview } from "@waitron/core";
 import { sales, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
-import type { FiscalBackend, TrustedClock, TrustedReading } from "@waitron/fiscal";
+import type { TrustedReading } from "@waitron/fiscal";
 import {
   authorize,
   holds,
@@ -57,14 +57,18 @@ import {
   runServiceCommand,
   type FamilyBill,
 } from "./parties.js";
-import { deliverPartialCorrective, filePartialCorrective } from "./partial-corrective.js";
+import {
+  correctiveReceiptPrints,
+  deliverPartialCorrective,
+  filePartialCorrective,
+} from "./partial-corrective.js";
 import { billOwes } from "./party-close.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
-import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
+import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
   leaveUnpaid,
@@ -225,7 +229,7 @@ export interface PreparedClose {
  */
 export async function prepareCloseWithoutPaying(
   tx: Transaction,
-  deps: { admission: TradingAdmission; backend: FiscalBackend; clock: TrustedClock },
+  deps: CloseDeps,
   cfg: DeviceRequestConfig,
   billId: string,
   operatorId: string,
@@ -294,6 +298,11 @@ export async function prepareCloseWithoutPaying(
   const ending = served.dishes.length === 0 ? "cancel" : "unpaid";
   if (ending === "unpaid" && paid > 0 && unpaid <= 0) refusal = "bill.served_dishes_paid";
   if (refusal !== null) preview = null;
+  const correctedReceiptPrints =
+    preview !== null &&
+    (preview.fullInvoice === true
+      ? (await readShownCorrectiveDelivery(tx, deps, cfg, saleId))?.medium === "print"
+      : await correctiveReceiptPrints(tx, cfg));
 
   const sent = coming.dishes.filter((dish) => dish.released);
   const work = await dishKitchenItems(
@@ -317,7 +326,7 @@ export async function prepareCloseWithoutPaying(
     payments: kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     paid: centsToDecimal(paid),
     unpaid: centsToDecimal(unpaid),
-    correctedReceiptPrints: preview !== null,
+    correctedReceiptPrints,
     refusal: refusal === null ? null : { code: refusal },
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
   const authority = await readPersonAuthority(tx, operatorId);

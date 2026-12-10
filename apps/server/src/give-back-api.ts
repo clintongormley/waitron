@@ -76,7 +76,6 @@ export function mountGiveBackApi(
       "invoice_correction.not_settled": 409,
       "invoice_correction.money_short": 409,
       "invoice_correction.split_changed": 409,
-      "invoice_correction.chain_unsound": 409,
       "invoice_correction.not_open": 409,
       "invoice_correction.leg_too_large": 409,
       "invoice_correction.own_money_left": 409,
