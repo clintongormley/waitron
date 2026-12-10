@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import type { Place } from "../state/draft-place.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
@@ -63,21 +64,18 @@ const sentGroup = (group: OrderGroup) =>
     ),
   );
 
-/** One reopened dish, a main unless `courseId` says otherwise, put back in `groupId`. */
-async function reopened(
-  groupId: string,
+/** One new dish of `courseId` in each of `places`. */
+async function drafted(
+  places: Place[],
   groups: OrderGroup[],
   reminder: CurrentOrders["reminder"] = null,
   courseId = "mains",
 ) {
   const draft = new DraftStore();
-  draft.loadFrom("draft", [
-    {
-      product: { ...flan, courseId },
-      quantity: "1",
-      place: { kind: "join", groupId },
-    },
-  ]);
+  draft.loadFrom(
+    "draft",
+    places.map((place) => ({ product: { ...flan, courseId }, quantity: "1", place })),
+  );
   const { el } = await mount({
     draftStore: draft,
     courses: [...live, sharing],
@@ -95,10 +93,19 @@ async function reopened(
   return el;
 }
 
-const heading = (el: TillTableOrderScreen, groupId: string) =>
-  q(el, `[data-draft-group="join:${groupId}"] [data-draft-group-name]`)
+/** One reopened dish, a main unless `courseId` says otherwise, put back in `groupId`. */
+const reopened = (
+  groupId: string,
+  groups: OrderGroup[],
+  reminder?: CurrentOrders["reminder"],
+  courseId?: string,
+) => drafted([{ kind: "join", groupId }], groups, reminder, courseId);
+
+const draftHeading = (el: TillTableOrderScreen, key: string) =>
+  q(el, `[data-draft-group="${key}"] [data-draft-group-name]`)
     .textContent!.replace(/\s+/g, " ")
     .trim();
+const heading = (el: TillTableOrderScreen, groupId: string) => draftHeading(el, `join:${groupId}`);
 const spoken = (el: TillTableOrderScreen, groupId: string) =>
   q(el, `[data-draft-group="join:${groupId}"]`).getAttribute("aria-label");
 const sentHeading = (el: TillTableOrderScreen, groupId: string) =>
@@ -107,11 +114,11 @@ const sentHeading = (el: TillTableOrderScreen, groupId: string) =>
     .textContent!.replace(/\s+/g, " ")
     .trim();
 
-async function moveChoices(el: TillTableOrderScreen) {
+async function moveChoices(el: TillTableOrderScreen, kind: "join" | "new" = "join") {
   await tickToSelect(el);
   await userEvent.click(q(el, "[data-draft-move]"));
   await moveSheetShown(el.shadowRoot!);
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-move-to^='join:']")].map(
+  return [...el.shadowRoot!.querySelectorAll<HTMLElement>(`[data-draft-move-to^='${kind}:']`)].map(
     (choice) => moveChoiceText(choice),
   );
 }
@@ -176,6 +183,27 @@ it.each(["en", "es"] as const)(
     expect(choices[2]).toBe(joins("Drinks"));
   },
 );
+
+it.each([
+  { which: "two held Mains", held: ["Mains · 1", "Mains · 2"], fresh: ["Mains · 3", "Mains · 4"] },
+  { which: "one held Mains", held: ["Mains"], fresh: ["Mains · 1", "Mains · 2"] },
+])("two new Mains courses beside $which read $fresh", async ({ held: heldNames, fresh }) => {
+  const groups = heldNames.map((_, at) => held(`g${at + 2}`, at + 2, "mains"));
+  const el = await drafted(
+    [
+      { kind: "new", slot: 1 },
+      { kind: "new", slot: 2 },
+    ],
+    groups,
+  );
+  expect(groups.map(({ id }) => sentHeading(el, id))).toEqual(
+    heldNames.map((name) => `${name} · Held`),
+  );
+  expect(["new:1", "new:2"].map((key) => draftHeading(el, key))).toEqual(fresh);
+  expect(await moveChoices(el, "new")).toEqual(
+    fresh.map((name) => `${name} · ${en["table.group_held_later"]}`),
+  );
+});
 
 it("a held group alone in its courses carries no number beside a fired group of the same courses", async () => {
   const el = await reopened("g3", [fired("g2", 2, "mains"), held("g3", 3, "mains")]);

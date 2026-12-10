@@ -104,6 +104,16 @@ describe("fireGroupNames", () => {
     ]);
   });
 
+  it("skips a number whose heading a held group already reads", () => {
+    const tillCourses = [...courses, { ...courses[1]!, id: "mains-one", name: "Mains · 1" }];
+    const lines = [line("mains", later(1)), line("mains", later(2))];
+    const held = [heldGroup("g-7", 7, "mains-one")];
+    expect(names(lines, held, tillCourses).map((group) => group.name)).toEqual([
+      "Mains · 2",
+      "Mains · 3",
+    ]);
+  });
+
   it("names a joined group by its courses in course order, as its sent heading does", () => {
     const held = [heldGroup("g-7", 7, "desserts", "starters")];
     expect(names([line("mains", join("g-7"))], held)).toEqual([
@@ -129,6 +139,38 @@ describe("fireGroupNames", () => {
       ["a", "Joins Mains · 1"],
       ["b", "Joins Group 5"],
       ["c", "Joins Mains · 2"],
+    ]);
+  });
+
+  it.each([
+    { held: [["mains"], ["mains"]], dishes: ["mains"], read: ["Mains · 3", "Mains · 4"] },
+    { held: [["mains"]], dishes: ["mains"], read: ["Mains · 1", "Mains · 2"] },
+    {
+      held: [
+        ["starters", "mains"],
+        ["starters", "mains"],
+      ],
+      dishes: ["starters", "mains"],
+      read: ["Starters + Mains · 3", "Starters + Mains · 4"],
+    },
+    {
+      held: [["starters", "mains"]],
+      dishes: ["starters", "mains"],
+      read: ["Starters + Mains · 1", "Starters + Mains · 2"],
+    },
+  ])("two new groups of $dishes beside held $held read $read", ({ held, dishes, read }) => {
+    const groups = held.map((courseIds, at) => heldGroup(`g-${at}`, at + 4, ...courseIds));
+    const lines = [1, 2].flatMap((slot) => dishes.map((course) => line(course, later(slot))));
+    expect(names(lines, groups).map(({ name }) => name)).toEqual(read);
+  });
+
+  it("numbers new groups after the held ones when a dish goes back to a held one", () => {
+    const held = [heldGroup("a", 4, "mains"), heldGroup("b", 5, "mains")];
+    const lines = [line("mains", join("b")), line("mains", later(1)), line("mains", later(2))];
+    expect(names(lines, held).map(({ name }) => name)).toEqual([
+      "Mains · 2",
+      "Mains · 3",
+      "Mains · 4",
     ]);
   });
 

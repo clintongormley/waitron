@@ -122,6 +122,10 @@ export function goneGroupsText(
 
 const joinsNumber = (n: string) => fill(t("table.draft_joins_group"), { n });
 
+const sameCourses = ({ sections }: LayoutGroup, { courses }: JoinedGroupName): boolean =>
+  sections.length === courses.length &&
+  sections.every(({ course }) => course !== null && courses.includes(course.name));
+
 /** Each draft group's heading and pill, given the bill's draft groups in firing order and
  * {@link joinedGroupNames}. Dishes of just the courses they join name them once. */
 export function fireGroupNames(
@@ -135,14 +139,18 @@ export function fireGroupNames(
     const target = joined.get(group.groupId!);
     if (target === undefined)
       return `${course} · ${joinsNumber(String(group.displayNumber ?? "?"))}`;
-    const same =
-      group.sections.length === target.courses.length &&
-      group.sections.every(({ course: own }) => own && target.courses.includes(own.name));
-    return same ? course + target.place : `${course} · ${target.name}`;
+    return sameCourses(group, target) ? course + target.place : `${course} · ${target.name}`;
   });
   const totals = new Map<string, number>();
   for (const base of bases) totals.set(base, (totals.get(base) ?? 0) + 1);
-  const taken = new Set(bases);
+  const held = [...joined.values()];
+  const taken = new Set([
+    ...bases,
+    ...held.map(({ group }) => group),
+    ...groups.flatMap((group, index) =>
+      held.filter((target) => sameCourses(group, target)).map(({ place }) => bases[index]! + place),
+    ),
+  ]);
   const counted = new Map<string, number>();
   return groups.map((group, index) => {
     const base = bases[index]!;
