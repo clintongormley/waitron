@@ -52,7 +52,7 @@ the window). Each picture is in English and Spanish, light and dark, at 390 px; 
 | --- | --- |
 | The window | `till-find-bill-dialog` on `wt-dialog` (`apps/till/src/widgets/find-bill-dialog.ts:411-428`) |
 | Bill number, table, "€52.00 owed" | the window's summary (`find-bill-dialog.ts:478-482`); money by `formatMoney` (`:406`), DESIGN.md Formats → Money; "S/101" as the box sends it, Formats → Invoice and document numbers |
-| Full invoice instead, Defer payment, Reopen bill | `wt-choice-tile size="row"` (`find-bill-dialog.ts:486-527`), unchanged |
+| Full invoice instead, Defer payment, Reopen bill | `wt-choice-tile size="row"` (`find-bill-dialog.ts:486-527`), unchanged (10 Dec, review fix: Defer payment and Reopen bill are greyed while Pay offers only Charge on the bill) |
 | Back to results, **Pay €52.00**, the red line | `wt-form-actions` with `error` and `stacked` (`find-bill-dialog.ts:530-561`), DESIGN.md Patterns → Button row and Refusal line; words `find_bill.back` and `bill_pay.amount_pay`, "Pay {amount}" / "Cobrar {amount}" (`apps/till/src/i18n/strings.ts:2466`, `:5538`), an existing string |
 | Pay's screen: Back, "Pay", "S/101", To pay €52.00, the device button | `till-presented-pay-dialog` → `quietPay` (`presented-pay-dialog.ts:475-566`; `quiet-pay.ts:191`); back is `action.back` when no table name is given (`presented-pay-dialog.ts:483`); device button and sheet `payDeviceSheet` (`:486`; `pay-device-sheet.ts:37`), DESIGN.md Patterns → Top bar |
 | Charge, Cash, Other card machine | `quietTenderActions` (`presented-pay-dialog.ts:541-563`; `quiet-pay.ts:277`) |
