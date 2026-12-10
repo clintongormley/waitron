@@ -314,7 +314,7 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
 | 1.5 | Q19(e) | **R2**. |
 | 1.6 | Q22 | **S11**. |
 | 1.7 | Q27 | Part-payment mid-meal: **S3**. The daily cash report: dropped, no fiscal rule governs an internal report. |
-| 1.8 | Q28 | Invoice owed on a walkout: answered, yes. Recovering the VAT: **S6**. |
+| 1.8 | Q28 | Invoice owed on a walkout: answered, yes. Recovering the VAT: **S6**. *(2026-12-10: Q28 gained an open part (c).)* |
 | 1.9 | Q29 | Discount lines, cent rounding and split lines: answered (RD 1619/2012 art. 7.1; V0602-26). Free items and the whole-bill share: **S10**. |
 | 1.10 | Q42 | Invoice now, paid later: answered, lawful. Pro forma first and invoice on payment: answered, not lawful for a consumer and only within art. 11's deadline for a business. Deposits: **S8**. Unpaid debts: **S6**. |
 | 1.11 | A231 | **S4**. The research points to the day the meal ends (V1476-13, by analogy), not the day the bill was opened. |
@@ -1711,7 +1711,7 @@ whose payments do not add up to the amount due. The question stays open: if the 
 answers otherwise, this is what changes.
 
 **(c) A free dish that never came (added 2026-12-10, A1986, open).** On a takeaway receipt with two
-VAT rates, the price paid is shared over every dish, a free one included
+VAT rates, the price charged is shared over every dish by menu price, a free one included
 ([Q29](#q29-how-a-discount-or-comp-appears-on-a-simplified-invoice-added-2026-09-26), the note of
 2026-11-23). If the guests leave without paying and only the free dish was never brought, closing the
 bill files nothing today, because that dish was charged at 0.00. The receipt's total is right, but the free
@@ -1721,7 +1721,7 @@ served and a free €30.00 wine never brought, it is 1.80, where the burger alon
 has been sent.
 
 > **(c)** En una factura simplificada de comida para llevar con dos tipos de IVA, repartimos el precio
-> cobrado entre todos los productos, incluido el regalado. Si el cliente se marcha sin pagar y solo
+> facturado entre todos los productos, incluido el regalado, en proporción a sus precios de carta. Si el cliente se marcha sin pagar y solo
 > quedó sin servir el producto regalado, el total de la factura no cambia, pero el reparto del IVA sí
 > cambiaría. Por ejemplo, un vino de 30,00 € (21 %) servido y una hamburguesa de 12,00 € (10 %)
 > regalada y no servida: la factura lleva 4,50 € de IVA, y el vino solo llevaría 5,21 €. Al revés,

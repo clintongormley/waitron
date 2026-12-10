@@ -1047,7 +1047,8 @@ longer takes `standingCredit` just because the correction target is not the bill
 `earlierCorrectionsOf` finds nothing, it reverses the target's own lines, a payment-on-account line
 included, at the target's own total. This applies to every caller: Reopen bill, Nothing was served
 and `creditStandingAdvances`. An invoice that corrections already correct is still read by
-`standingCredit` without its deduction lines._
+`standingCredit` without its deduction lines._ _(2026-12-10, A1986: unless the lines without them do
+not come to the VAT figures at every rate; `standingCredit` then keeps them.)_
 
 ### Task 20b: what staff and the accountant see, and the words (after 20a)
 
