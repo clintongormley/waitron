@@ -14792,13 +14792,28 @@ describe("one table for every printer", () => {
     expect(dot).toBeVisible();
     expect(dot.getAttribute("aria-hidden")).toBe("true");
     expect(status.textContent?.trim()).toBe("Working");
-    const sharedGreen = document.createElement("span");
-    sharedGreen.style.backgroundColor = "var(--wt-color-success)";
-    el.parentElement!.appendChild(sharedGreen);
-    expect(getComputedStyle(dot).backgroundColor).toBe(
-      getComputedStyle(sharedGreen).backgroundColor,
-    );
-    sharedGreen.remove();
+  });
+
+  it.each([390, 1440])("keeps the printers' green and amber dots at %i px", async (width) => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(width, 900);
+    const working = { ...printers[0]!, lastPrintAt: "2026-11-25T18:00:00Z" };
+    const failed = { ...working, id: "failed", lastDeliveryFailure: "print_job.delivery_failed" };
+    const { el } = await mountTable({
+      listPrinters: vi.fn().mockResolvedValue([working, failed]),
+    });
+    expect(table(el).hasAttribute("phone-rows")).toBe(width === 390);
+    const dotColour = (id: string) =>
+      getComputedStyle(rowOf(el, id).querySelector("dashboard-status-dot")!).backgroundColor;
+
+    el.parentElement!.dataset.theme = "light";
+    expect.soft(dotColour(working.id)).toBe("rgb(45, 147, 75)");
+    expect.soft(dotColour(failed.id)).toBe("rgb(201, 138, 0)");
+
+    el.parentElement!.dataset.theme = "dark";
+    expect.soft(dotColour(working.id)).toBe("rgb(74, 192, 141)");
+    expect.soft(dotColour(failed.id)).toBe("rgb(242, 178, 76)");
   });
 
   it("opens with the frame's columns and describes what each printer prints", async () => {

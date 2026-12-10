@@ -26,6 +26,10 @@ export const printerListStyles = css`
     --wt-button-padding-inline: 0px;
     --wt-color-text: var(--wt-color-primary-text);
   }
+  #printers-table::part(printer-list-status) {
+    --wt-color-success: var(--wt-color-success-printer-dot);
+    --wt-color-warning: var(--wt-color-warning-printer-dot);
+  }
   #printers-table:not([phone-rows])::part(column-name) {
     min-inline-size: calc(var(--wt-space-6) * 5);
   }
