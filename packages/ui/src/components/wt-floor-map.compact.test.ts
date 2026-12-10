@@ -727,6 +727,25 @@ it.each(["rect", "round"] as const)(
   },
 );
 
+it("keeps a name alone on a ringed 30 px round table inside its ring", async () => {
+  const stool = (id: string, x: number, outline: FloorMapTable["outline"]): FloorMapTable => {
+    const t = table(id, x, 7, 3);
+    return { ...t, label: "B2", outline, placement: { ...t.placement, shape: "round" } };
+  };
+  const map = await tillMap([stool("late", 5, "overdue"), stool("plain", 24, null)]);
+  const box = button(map, "late").getBoundingClientRect();
+  expect([box.width, box.height]).toEqual([30, 30]);
+  const { text, size, lines, whole } = drawnName(map, "late");
+  expect([whole, lines]).toEqual([true, 1]);
+  expect(Math.abs(text.left + text.right - box.left - box.right) / 2).toBeLessThan(1);
+  expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2).toBeLessThan(1);
+  // The ring is drawn inside the table's border: a 4 px band, then a 1 px line.
+  const ring = button(map, "late").querySelector(".ring")!.getBoundingClientRect();
+  const across = 2 * Math.sqrt((ring.width / 2 - 5) ** 2 - (0.365 * size) ** 2);
+  expect((across - text.width) / 2).toBeGreaterThanOrEqual(1);
+  expect(drawnName(map, "plain").size).toBe(17);
+});
+
 it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
   const map = await tillMap([
     table("C1042", 5, 7, 4.2),

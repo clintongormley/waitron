@@ -510,7 +510,12 @@ export function renderCaption({
     const space = s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset);
     // Capitals and digits are about 3/4 of the font's size tall.
     const textHeight = circle ? 0.75 * (metrics?.nameSize ?? 0) : 0;
-    const clear = width * Math.sqrt(Math.max(0, 1 - (textHeight / height) ** 2)) - inset;
+    const ring = circle ? 2 * s.outlineInset : 0;
+    const nameWidth = metrics?.widthOf(name) || 1;
+    // The name's width once scaled to fit the ellipse (for a square table, the width) it has clear.
+    const clear =
+      nameWidth /
+      Math.hypot(nameWidth / (width - ring - inset), textHeight / (height - ring - inset));
     const fitted = Math.min(space - inset / 2, clear);
     const oneLine = oneLineName(Math.min(space, clear), fitted);
     // One word broken onto two lines can read as another table's number.
