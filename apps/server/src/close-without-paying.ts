@@ -23,8 +23,6 @@ import {
   decimal,
   decimalToCents,
   decimalToThousandths,
-  hasCode,
-  isAppError,
   sumDecimals,
   thousandthsToDecimal,
   type Decimal,
@@ -201,8 +199,7 @@ export interface CloseGroup {
 }
 
 export type CloseRight = "sale.void" | "sale.rectify";
-export type CloseRefusal =
-  "bill.served_dishes_paid" | "bill.receipt_not_reducible" | "adjustment.no_longer_applies";
+export type CloseRefusal = "bill.served_dishes_paid" | "bill.receipt_not_reducible";
 
 /** What the Close without paying window shows. */
 export interface CloseWithoutPayingView {
@@ -435,19 +432,11 @@ async function workOutWithNoReceipt(
   );
   const dishes = taken.map((dish) => ({ ...dish, chargeKept: false, menuLineId: null }));
   const ending = (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
-  let refusal: CloseRefusal | null = null;
-  if (ending === "unpaid")
-    try {
-      await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
-    } catch (error) {
-      if (!isAppError(error) || !hasCode(error, "adjustment.no_longer_applies")) throw error;
-      refusal = error.code;
-      await crystalliseBillDiscounts(tx, cfg, billId, { asked: false });
-    }
+  if (ending === "unpaid") await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
   // Not the lines' sum: a receipt row of several portions is rounded once.
   const total = decimalToCents(await storedOrderTotal(tx, billId));
   const unpaid = total - paid;
-  if (ending === "unpaid" && paid > 0 && unpaid <= 0) refusal = "bill.served_dishes_paid";
+  const covered = ending === "unpaid" && paid > 0 && unpaid <= 0;
   const left = {
     dishes: [],
     stored: await readStored(tx, billId),
@@ -469,7 +458,7 @@ async function workOutWithNoReceipt(
       ...comingOffGroups(dishes, cancelSlip),
       unpaid: centsToDecimal(unpaid),
       correctedReceiptPrints: false,
-      refusal: refusal && { code: refusal },
+      refusal: covered ? { code: "bill.served_dishes_paid" } : null,
     },
     customer: (await readOrderInvoiceChoice(tx, billId))!,
     rights: ["sale.void"],

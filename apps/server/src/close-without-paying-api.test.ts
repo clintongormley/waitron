@@ -455,29 +455,24 @@ describe("a bill with no receipt yet", () => {
     });
   });
 
-  it("says an amount off the bill no longer fits, and that the served dishes are paid before it", async () => {
+  it("refuses an amount off the bill that no longer fits, naming it, something paid or not", async () => {
     const bill = await soupServed();
-    const soup = (await rowNamed(bill, "Soup")).id;
-    await serve(bill, "Burger");
-    await sendDishes(bill, [{ name: "Paella" }]);
-    await hold({ lineId: soup, ...amountOff(100) });
-    await hold({ workingOrderId: bill.tabId, ...amountOff(2000), position: 2 });
-    const figures = {
-      ending: "unpaid",
-      served: group("0.00", ["Soup", "0.00"], ["Burger", "0.00"]),
-      sent: group("20.00", ["Paella", "20.00"]),
+    const held = await hold({ workingOrderId: bill.tabId, ...amountOff(1000) });
+    const refused = {
+      status: 409,
+      body: {
+        error: {
+          code: "adjustment.no_longer_applies",
+          params: {
+            workingOrderId: bill.tabId,
+            discounts: [{ discountId: held, why: "cut_down", amount: "10.00" }],
+          },
+        },
+      },
     };
-    expect(await read(bill)).toMatchObject({
-      ...figures,
-      unpaid: "0.00",
-      refusal: { code: "adjustment.no_longer_applies" },
-    });
+    expect(await ask(bill.tabId)).toMatchObject(refused);
     await payCash(bill, "5.00");
-    expect(await read(bill)).toMatchObject({
-      ...figures,
-      unpaid: "-5.00",
-      refusal: { code: "bill.served_dishes_paid" },
-    });
+    expect(await ask(bill.tabId)).toMatchObject(refused);
   });
 
   it("reading twice gives the same shown, until the invoice's customer changes", async () => {
