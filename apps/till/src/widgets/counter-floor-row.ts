@@ -26,12 +26,14 @@ interface CounterFloorRowOptions {
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
   const { label, open, amount, amountDue, action, menu, preview, minutesSince, unpaid } = options;
-  const dishes = order.items
-    .map(({ quantity, name }) => {
-      const count = quantityText(quantity);
-      return count === "1" ? name : formatQuantityName(count, name);
-    })
-    .join(", ");
+  const dishes = preview?.expanded
+    ? null
+    : order.items
+        .map(({ quantity, name }) => {
+          const count = quantityText(quantity);
+          return count === "1" ? name : formatQuantityName(count, name);
+        })
+        .join(", ");
   const minutes =
     minutesSince == null
       ? null
@@ -63,11 +65,15 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
           label ? html`<span class="order-name"> · ${label}</span>` : nothing
         }</span
       >
-      <span class="state">
-        <span class="dishes">${dishes}</span>${
-          meta ? html`<span class="elapsed">${dishes ? " · " : ""}${meta}</span>` : nothing
-        }
-      </span>
+      ${
+        dishes === null && !meta
+          ? nothing
+          : html`<span class="state">
+              ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
+                meta ? html`<span class="elapsed">${dishes ? " · " : ""}${meta}</span>` : nothing
+              }
+            </span>`
+      }
     </button>
     ${menu ?? nothing}
     ${

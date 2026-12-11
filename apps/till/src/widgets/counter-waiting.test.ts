@@ -258,6 +258,9 @@ describe("A738 order item previews", () => {
       orders: [{ ...paid, items: paidItems }],
     });
     const row = rowOf(el, paid.id);
+    expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
+      "Staff soup (Large), 2 × Staff water",
+    );
     await userEvent.click(row.querySelector<HTMLButtonElement>("button.summary")!);
     await el.updateComplete;
     expect(
@@ -267,9 +270,6 @@ describe("A738 order item previews", () => {
     ).toEqual(["1 × Staff soup (Large)", "2 × Staff water"]);
     expect(row.querySelector("[data-preview-extra]")?.textContent?.trim()).toBe(
       `+ ${fraction} kg × Staff cheese`,
-    );
-    expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
-      "Staff soup (Large), 2 × Staff water",
     );
   });
 
@@ -341,6 +341,7 @@ describe("A738 order item previews", () => {
     const summary = () => el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
     expect(summary()).not.toBeNull();
     expect(summary().getAttribute("aria-expanded")).toBe("false");
+    expect(summary().querySelector(".dishes")?.textContent).toBe("2 × Croquette, 2 × Staff water");
     await userEvent.click(summary());
     await el.updateComplete;
     expect(summary().getAttribute("aria-expanded")).toBe("true");
@@ -348,7 +349,7 @@ describe("A738 order item previews", () => {
     expect(preview.hidden).toBe(false);
     expect(preview.querySelectorAll("[data-preview-dish]")).toHaveLength(2);
     expect(preview.querySelector("[data-preview-dish]")!.textContent).toContain("2 × Croquette");
-    expect(summary().querySelector(".dishes")?.textContent).toContain("2 × Croquette");
+    expect(summary().querySelector(".dishes")).toBeNull();
     expect(
       [...preview.querySelectorAll("[data-preview-extra]")].map((extra) =>
         extra.textContent?.trim(),
@@ -360,6 +361,7 @@ describe("A738 order item previews", () => {
     await userEvent.click(summary());
     await el.updateComplete;
     expect(summary().getAttribute("aria-expanded")).toBe("false");
+    expect(summary().querySelector(".dishes")?.textContent).toBe("2 × Croquette, 2 × Staff water");
     summary().focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;

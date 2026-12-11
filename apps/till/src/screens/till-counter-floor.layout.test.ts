@@ -135,8 +135,6 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
   await list.updateComplete;
   const row = list.shadowRoot!.querySelector(".order")!;
   const summary = row.querySelector<HTMLButtonElement>(".summary")!;
-  await userEvent.click(summary);
-  await list.updateComplete;
   const dish = summary.querySelector(".dishes")!;
   expect(dish.scrollWidth).toBeGreaterThan(dish.clientWidth);
   const elapsed = summary.querySelector(".elapsed")!;
@@ -149,6 +147,11 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
   expect(amount.getBoundingClientRect().right).toBeLessThanOrEqual(
     el.getBoundingClientRect().right,
   );
+  await userEvent.click(summary);
+  await list.updateComplete;
+  expect(summary.querySelector(".dishes")).toBeNull();
+  expect(summary.querySelector(".elapsed")?.textContent).toBe("2 min");
+  expect(row.querySelector(".meta")?.textContent).toContain("€125.95");
 });
 
 it("keeps former order numbers away from the move and Pay controls in a till column", async () => {
