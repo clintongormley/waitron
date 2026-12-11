@@ -2415,9 +2415,7 @@ export class TillBillPayDialog extends LitElement {
     const reader =
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent =
-      reader === null || simulationOutcome !== undefined
-        ? null
-        : sentCard(reader, preview.charged!);
+      reader && simulationOutcome === undefined ? sentCard(reader, preview.charged!) : null;
     const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
     const own = ownInvoiceAt(this, preview.applied);
     const ownLine = own === null ? this.savedInvoice : own.line;
