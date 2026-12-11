@@ -66,6 +66,7 @@ type Method = "card" | "cash" | "manual";
 type Field = "tendered";
 
 const UNCONFIRMED = "deferred_close.payment_unconfirmed";
+const UNANSWERED_REFUSALS = new Set(["card_timeout", "sale.unconfirmed"]);
 /** Where a card payment with an unknown outcome is looked into, under the dashboard's own sign-in. */
 const CHECK_CARD_PAYMENTS = { code: UNCONFIRMED, recoveryUrl: "/check-card-payments" };
 
@@ -278,11 +279,12 @@ export class TillPresentedPayDialog extends LitElement {
     this.#cash.open(this.#leave, "[data-quiet-pay-cash]");
   }
 
-  /** A tap on greyed-out Cash or Other card machine starts nothing, and the red line says only
-   * that the payment could not be confirmed. */
+  /** A tap on greyed-out Cash or Other card machine starts nothing. A refusal saying only that the
+   * card or the box did not answer gives way to the sentence that the payment could not be
+   * confirmed; any other refusal stays. */
   #unlessBarred(open: () => void): void {
-    if (this.readerOnly) this.shownRefusal = null;
-    else open();
+    if (!this.readerOnly) open();
+    else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
   }
 
   #backFromCash(): void {

@@ -1139,6 +1139,31 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     },
   );
 
+  it("a tap after the box did not answer Check again says only that the payment could not be confirmed", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "sale.unconfirmed" } });
+    expect(actions(el).error).toBe(t("sale.unconfirmed"));
+
+    await pick(el, "cash");
+
+    expect(actions(el).error).toBe(said());
+  });
+
+  it.each([
+    { code: "sale.charged_not_recorded", reason: "disk_full", recoveryUrl: "/box-status" },
+    { code: "clock.unconfirmed" },
+  ])("a tap over the refusal $code keeps it, and its link, as it is", async (refusal) => {
+    const el = await mount({ readerOnly: true, refusal });
+    const before = actions(el).error;
+    const link = recovery(el)?.getAttribute("href");
+    expect(before).toBe(refusalText(refusal));
+
+    for (const method of ["cash", "manual"]) await pick(el, method);
+
+    expect(actions(el).error).toBe(before);
+    expect(recovery(el)?.getAttribute("href")).toBe(link);
+    expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+  });
+
   it("says only what failed once more when Check again gets no answer again after a tap", async () => {
     const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
     await pick(el, "cash");
