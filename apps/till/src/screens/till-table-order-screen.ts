@@ -278,7 +278,6 @@ export interface SubmitDraftDetail {
 }
 
 export interface Draft {
-  /** Whether the party already had a group when the first line was added. */
   readonly laterAddition: boolean;
 }
 

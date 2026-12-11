@@ -332,13 +332,13 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
     await flush(el);
 
     expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
+    const toast =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
+    expect(toast.open).toBe(false);
     const notice = el as unknown as { submittedNotice: string | null };
     notice.submittedNotice = t("station.notice.moved_to_counter", "es-ES");
     await flush(el);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!
-        .open,
-    ).toBe(true);
+    expect(toast.open).toBe(true);
     await expectNoA11yViolations(host);
   });
 });
