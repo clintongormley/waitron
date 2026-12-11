@@ -880,6 +880,45 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
   });
 
+  it("Stop these dishes and reopen refused below a payment with its own receipt keeps the dishes and the stop in the question, saying why", async () => {
+    const dishes = [{ lineId: "l-1", dishName: "Steak", quantity: "1", released: true }];
+    const splitAfterPrint = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "bill.unserved_dishes", status: 409, dishes, canStop: true })
+      .mockRejectedValueOnce({
+        code: "bill.below_advances",
+        status: 409,
+        advances: "10.00",
+        excess: "4.00",
+      });
+    const { el } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint,
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+    const stop = () =>
+      questionRoot(el).querySelector<HTMLElement & { disabled: boolean }>(
+        "[data-split-stop-unserved]",
+      );
+    await vi.waitFor(() => expect(stop()).toBeTruthy());
+    stop()!.click();
+
+    await vi.waitFor(() => expect(splitAfterPrint).toHaveBeenCalledTimes(2));
+    expect(splitAfterPrint.mock.calls[1]![1]).toMatchObject({ stopUnserved: true });
+    await vi.waitFor(() => expect(question(el)?.busy).toBe(false));
+    await question(el)!.updateComplete;
+    expect(questionRoot(el).querySelectorAll("[data-unserved-dish]")).toHaveLength(1);
+    expect(stop()!.disabled).toBe(false);
+    const actions = questionRoot(el).querySelector<HTMLElement & { error: string }>(
+      "wt-form-actions",
+    )!;
+    expect(actions.error).toBe(codeMessage("bill.below_advances"));
+    expect(actions.error).not.toBe(codeMessage("some.unmapped_code"));
+    expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
+  });
+
   it("a refusal answered after the window was closed through Back leaves a question asked since untouched", async () => {
     let refuse!: (error: unknown) => void;
     const { el, api } = await openLeftBill({
