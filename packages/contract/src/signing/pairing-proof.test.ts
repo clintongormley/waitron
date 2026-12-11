@@ -311,29 +311,33 @@ const demoVector = (action: string, args: unknown) => [
   now,
   args,
 ];
-const checkDemo = (envelope: ReturnType<typeof signed>) =>
-  verifyPairingDemoProof(envelope.payload, envelope.signature, v4.origin, "complete", now);
+const checkDemo = (
+  envelope: ReturnType<typeof signed>,
+  action: PairingDemoClaims["action"] = "complete",
+) => verifyPairingDemoProof(envelope.payload, envelope.signature, v4.origin, action, now);
 
-it.each([
+const demoRequests = [
   { ...v4, action: "start", args: [callback, state, challenge] },
   { ...v4, action: "redeem", args: [code, verifier] },
   { ...v4, action: "status", args: [] },
   { ...v4, action: "complete", args: demoProfile },
-] satisfies PairingDemoClaims[])("encodes the exact demo $action tuple", (request) => {
+] satisfies PairingDemoClaims[];
+
+it.each(demoRequests)("encodes the exact demo $action tuple", (request) => {
   expect(pairingDemoPayload(request).toString()).toBe(
     JSON.stringify(demoVector(request.action, request.args)),
   );
 });
 
-it("recovers the signed demo completion claims", () => {
-  const request: PairingDemoClaims = { ...v4, action: "complete", args: demoProfile };
-  const bytes = pairingDemoPayload(request);
-  expect(
-    checkDemo({
+it("recovers the signed claims throughout a demo setup attempt", () => {
+  for (const request of demoRequests) {
+    const bytes = pairingDemoPayload(request);
+    const envelope = {
       payload: bytes.toString("base64url"),
       signature: sign(null, bytes, keys.privateKey).toString("base64url"),
-    }),
-  ).toEqual(request);
+    };
+    expect(checkDemo(envelope, request.action)).toEqual(request);
+  }
 });
 
 it("refuses the other marker even with the verifier's own completion tuple", () => {
