@@ -19,12 +19,11 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
 import {
   cleanupWidgets,
-  loadPhoneFont,
   measured,
   mountWidget,
   pageAt,
-  PHONE_FONT,
   resetPage,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./guest-bill.js";
@@ -529,7 +528,7 @@ describe("till-guest-bill's tip", () => {
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
     expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "3.92" }]);
+    expect(tips).toEqual([{ amount: "3.92", percent: 10 }]);
     expect(handBacks).toEqual([]);
   });
 
@@ -638,7 +637,7 @@ describe("till-guest-bill's tip", () => {
     await el.updateComplete;
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "0.10" }]);
+    expect(tips).toEqual([{ amount: "0.10", percent: 10 }]);
   });
 
   it("moves focus from 5% to the tip's heading when the bill shrinks and 5% is left out, so Enter picks nothing", async () => {
@@ -960,11 +959,8 @@ describe("till-guest-bill on a sideways phone", () => {
   };
 
   it("keeps the foot's two buttons side by side and the same height under 620 px wide, the longer label wrapping in its half", async () => {
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
+    await usePhoneFont();
     const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" });
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    await measured();
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
       button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
@@ -977,11 +973,8 @@ describe("till-guest-bill on a sideways phone", () => {
   });
 
   it("keeps the foot's two buttons side by side and every key of the custom amount above the foot at 600×400 in English", async () => {
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
+    await usePhoneFont();
     const el = await mountAt(600, 400, view({ language: "en-GB", total: "73.20" }));
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    await measured();
     const sideBySide = () => {
       const [first, second] = footButtons(el);
       expect(second!.top).toBe(first!.top);
@@ -1008,11 +1001,8 @@ describe("till-guest-bill on a sideways phone", () => {
   });
 
   it("keeps the foot's two buttons side by side in equal halves, a label wrapping in its half, where the two cannot share the row on one line each at 620 px wide or more", async () => {
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
+    await usePhoneFont();
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    await measured();
     expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
@@ -1053,7 +1043,7 @@ describe("till-guest-bill on a sideways phone", () => {
   it("keeps the foot's two buttons side by side in every frame as the screen narrows past where they share the row on one line each", async () => {
     const errors = windowErrors();
     const el = await mountAt(844, 390, { ...fiveDishes, language: "ca-ES" }, 130);
-    await usePhoneFont(el);
+    await usePhoneFont();
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(false);
     const frames = await footFrames(el, () => page.viewport(640, 360));
     expect(frames.length).toBeGreaterThan(0);
@@ -1069,7 +1059,7 @@ describe("till-guest-bill on a sideways phone", () => {
     it(`draws the foot's two buttons side by side in every sideways frame with a row foot as the phone turns ${turned} with text at 130% in Catalan`, async () => {
       const errors = windowErrors();
       const el = await mountAt(from[0], from[1], { ...fiveDishes, language: "ca-ES" }, 130);
-      await usePhoneFont(el);
+      await usePhoneFont();
       const frames = await footFrames(el, async () => {
         await page.viewport(to[0], to[1]);
         await expect.poll(() => footBar(el).getAttribute("layout") === "row").toBe(to[0] > to[1]);
@@ -1088,7 +1078,7 @@ describe("till-guest-bill on a sideways phone", () => {
   it("gives each foot button its label on one line again, in every frame, when the guest picks a language whose labels share the row", async () => {
     const errors = windowErrors();
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
-    await usePhoneFont(el);
+    await usePhoneFont();
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
     const frames = await footFrames(el, () => pick(el, "en-GB"));
     expect(frames.filter((frame) => !sharesRow(frame))).toEqual([]);
@@ -1103,7 +1093,7 @@ describe("till-guest-bill on a sideways phone", () => {
 
   it("leaves the foot alone while the guest types, and while nothing changes, where its buttons take halves", async () => {
     const el = await mountAt(640, 360, view({ language: "ca-ES", total: "73.20" }), 130);
-    await usePhoneFont(el);
+    await usePhoneFont();
     await toCustomStep(el);
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
     const changes: MutationRecord[] = [];
@@ -1211,15 +1201,6 @@ describe("till-guest-bill on a sideways phone", () => {
     await measured();
   }
 
-  // Sideways, each foot label takes the width it needs, so the foot's height depends on the font:
-  // measure with a phone's, not the test machine's.
-  async function usePhoneFont(el: HTMLElement) {
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    await measured();
-  }
-
   for (const [width, height] of [
     [844, 390],
     [740, 360],
@@ -1232,7 +1213,7 @@ describe("till-guest-bill on a sideways phone", () => {
   ] as const) {
     it(`shows the custom amount's field and every key above the foot without scrolling at ${width}×${height}${width > height ? ", with a phone's font" : ""}`, async () => {
       const el = await mountAt(width, height);
-      if (width > height) await usePhoneFont(el);
+      if (width > height) await usePhoneFont();
       await toCustomStep(el);
       const pad = root(el).querySelector("till-numeric-pad")!;
       const zero = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!;
@@ -1276,7 +1257,7 @@ describe("till-guest-bill on a sideways phone", () => {
   ] as const) {
     it(`scrolls every key of the custom amount into view above a foot that stays put at ${width}×${height} with text at ${textScale}%${textScale !== 100 ? " and a phone's font" : ""}`, async () => {
       const el = await mountAt(width, height, fiveDishes, textScale);
-      if (textScale !== 100) await usePhoneFont(el);
+      if (textScale !== 100) await usePhoneFont();
       await toCustomStep(el);
       const keys = [
         ...root(el).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
@@ -1398,15 +1379,14 @@ describe("till-guest-bill on a sideways phone", () => {
         .querySelector("till-numeric-pad")!
         .shadowRoot!.querySelector('[data-key="0"]')!
         .getBoundingClientRect().height;
+    await usePhoneFont();
     const fresh = await mountAt(390, 740, view({ total: "73.20" }), 130);
-    await usePhoneFont(fresh);
     await toCustomStep(fresh);
     const freshHeight = keyHeight(fresh);
     cleanupWidgets();
     await resetPage();
 
     const el = await mountAt(390, 667, view({ total: "73.20" }), 130);
-    await usePhoneFont(el);
     await toCustomStep(el);
     expect(root(el).querySelector("[data-crowded]")).not.toBeNull();
     const parent = el.parentElement!;
@@ -1444,7 +1424,7 @@ describe("till-guest-bill on a sideways phone", () => {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
       it(`keeps every key ${clearOfFoot ? "above the foot" : "within 6 px of the foot's top"} and still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height || textScale !== 100 ? " and a phone's font" : ""} in ${language}`, async () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
-        if (width > height || textScale !== 100) await usePhoneFont(el);
+        if (width > height || textScale !== 100) await usePhoneFont();
         await toCustomStep(el);
         const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
         const type = async (keys: Iterable<string>) => {
@@ -1496,7 +1476,7 @@ describe("till-guest-bill on a sideways phone", () => {
   ] as const) {
     it(`${crowded ? "drops" : "keeps"} the line under the custom amount's heading, every key above the foot, at ${width}×${height} with text at ${textScale}%`, async () => {
       const el = await mountAt(width, height, view({ total: "73.20" }), textScale);
-      if (textScale !== 100) await usePhoneFont(el);
+      if (textScale !== 100) await usePhoneFont();
       await toCustomStep(el);
       const line = root(el).querySelector("[data-guest-custom-bill]")!;
       expect([line.checkVisibility(), root(el).querySelector("[data-crowded]") !== null]).toEqual([
@@ -1519,11 +1499,8 @@ describe("till-guest-bill on a sideways phone", () => {
   ] as const) {
     for (const language of guestLanguages) {
       it(`keeps each foot button one line and 52 px tall on every step, and every key of the custom amount above the foot, with a phone's font at ${width}×${height} in ${language}`, async () => {
-        const face = await loadPhoneFont();
-        onTestFinished(() => void document.fonts.delete(face));
+        await usePhoneFont();
         const el = await mountAt(width, height, view({ language, total: "73.20" }));
-        el.style.setProperty("--wt-font-family", PHONE_FONT);
-        await measured();
         const oneRowOfOneLine = () => {
           const [first, second] = [...footBar(el).querySelectorAll("wt-button")].map((button) =>
             button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
@@ -1611,11 +1588,8 @@ describe("till-guest-bill on a sideways phone", () => {
   ] as const) {
     for (const language of guestLanguages) {
       it(`draws the tip steps' headings at ${size} and keeps every tile and key above the foot, with a phone's font, at ${width}×${height} in ${language}`, async () => {
-        const face = await loadPhoneFont();
-        onTestFinished(() => void document.fonts.delete(face));
+        await usePhoneFont();
         const el = await mountAt(width, height, view({ language, total: "73.20" }));
-        el.style.setProperty("--wt-font-family", PHONE_FONT);
-        await measured();
         const footTop = () => footBar(el).getBoundingClientRect().top;
         await toTipStep(el);
         expect(getComputedStyle(heading(el)).fontSize).toBe(size);
@@ -1812,7 +1786,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(root(el).querySelector("[data-guest-custom-row] b")!.textContent!.trim()).toBe("€5.85");
     expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "5.85" }]);
+    expect(tips).toEqual([{ amount: "5.85", percent: null }]);
     expect(handBacks).toEqual([]);
   });
 
@@ -1907,7 +1881,7 @@ describe("till-guest-bill's custom amount", () => {
     await el.updateComplete;
     expect(foot(el)[0]).toMatchObject({ disabled: false });
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "6.35" }]);
+    expect(tips).toEqual([{ amount: "6.35", percent: null }]);
   });
 
   it("does on Enter at a keypad key what Done does, and nothing while Done is off", async () => {
@@ -1923,7 +1897,7 @@ describe("till-guest-bill's custom amount", () => {
     await type(el, "5");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(tips).toEqual([{ amount: "355.85" }]);
+    expect(tips).toEqual([{ amount: "355.85", percent: null }]);
     expect(handBacks).toEqual([]);
   });
 

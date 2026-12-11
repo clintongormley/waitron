@@ -464,11 +464,14 @@ describe("receipt labels", () => {
     );
   });
 
-  it("uses the Valencian heading, custom amount message and retry on the guest's bill and the other Catalan words", () => {
+  it("uses the Valencian heading, custom amount message, share words and retry on the guest's bill and the other Catalan words", () => {
     expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.guestBillLabels?.["ca-ES"],
       heading: "Ací té el seu compte",
       customInvalid: "Introduïsca un import, com ara 50 o 50,00",
+      shareHeading: "La seua part",
+      customOnShare: "La seua part és de {amount}. Tot el que hi ha per sobre és propina.",
+      customShareShort: "És menys que la seua part.",
       failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
     });
   });
@@ -514,6 +517,31 @@ describe("receipt labels", () => {
         expect(labels?.[key], key).toContain("{amount}");
     },
   );
+
+  it.each([...SPAIN.invoiceLocales, "en-GB"])(
+    "gives %s the words of a guest's share, each figure in its place, the bill a part of its own",
+    (locale) => {
+      const labels = SPAIN.guestBillLabels?.[locale];
+      for (const key of ["customOnShare", "customShareBill"] as const)
+        expect(labels?.[key], key).toContain("{amount}");
+      const [table, guest, bill, ...rest] = labels?.shareLine.split(" · ") ?? [];
+      expect(table).toBe(labels?.table);
+      expect(guest).toContain("{guest}");
+      expect(guest).toContain("{guests}");
+      expect(bill).toContain("{amount}");
+      expect(rest).toEqual([]);
+    },
+  );
+
+  it("words a guest's share in English as drawn", () => {
+    expect(SPAIN.guestBillLabels?.["en-GB"]).toMatchObject({
+      shareHeading: "Your share",
+      shareLine: "Table {table} · Guest {guest} of {guests} · bill {amount}",
+      customOnShare: "Your share is {amount}. Anything above it is a tip.",
+      customShareBill: "Share {amount}",
+      customShareShort: "That is less than your share.",
+    });
+  });
 
   it.each([...SPAIN.invoiceLocales, "en-GB"])(
     "keeps the never-translated Veri*Factu legend and QR caption out of %s",

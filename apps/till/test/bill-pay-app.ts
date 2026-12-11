@@ -650,8 +650,12 @@ async function settle(el: TillApp | TillBillPayDialog): Promise<void> {
 /** Splits the bill equally among `n` guests still to pay: on a table, on the Split equally
  * screen (its − and + set `n` beside the guests already paid, then Start); on Counter, with
  * its People stepper. Chooses Split equally first when neither is shown. `el` is the app or the Pay
- * dialog itself. */
-export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Promise<void> {
+ * dialog itself. The guest's share screen that follows is skipped, unless `guestAsked`. */
+export async function splitAmong(
+  el: TillApp | TillBillPayDialog,
+  n: number,
+  { guestAsked = false } = {},
+): Promise<void> {
   if (shareField(el) === null && splitScreen(el) === null) await openSplit(el);
   const screen = splitScreen(el);
   const stepper = shareField(el) ?? screen!.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
@@ -667,6 +671,16 @@ export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Pr
     await stepper.updateComplete;
   }
   screen?.shadowRoot!.querySelector<HTMLElement>("wt-button[data-split-start]")!.click();
+  await settle(el);
+  if (!guestAsked) await skipGuestShare(el);
+}
+
+/** Presses Skip on a guest's share screen when Pay shows one; otherwise does nothing. */
+export async function skipGuestShare(el: TillApp | TillBillPayDialog): Promise<void> {
+  const guest = payDialog(el).shadowRoot!.querySelector("till-guest-bill");
+  if (!guest?.share) return;
+  await guest.updateComplete;
+  guest.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
   await settle(el);
 }
 
@@ -770,7 +784,7 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
 
 /** Presses `selector` in the Pay window. Take payment first answers an unanswered own-receipt
  * question No, the answer that changes nothing else the payment sends; the question's own cases
- * answer it themselves. */
+ * answer it themselves. The next guest's button also skips that guest's share screen. */
 export async function press(el: TillApp, selector: string): Promise<void> {
   if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector)) {
     await reviewItems(el);
@@ -784,6 +798,7 @@ export async function press(el: TillApp, selector: string): Promise<void> {
     (selector === "[data-pay-continue]" ? inDialog(el, "[data-quiet-pay-card]") : null);
   control!.click();
   await flush(el);
+  if (selector === "[data-pay-next]" && dialog(el) !== null) await skipGuestShare(el);
 }
 
 export async function reviewItems(el: TillApp): Promise<void> {

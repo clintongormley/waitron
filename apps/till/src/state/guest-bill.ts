@@ -12,6 +12,7 @@ import {
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { BillBalance } from "../api/payments-api.js";
 import { dishAndExtraLineIds } from "../widgets/bill-discount-row.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { tabLineGross } from "./adjust-target.js";
@@ -231,6 +232,24 @@ export interface GuestBillFacts {
   table: string;
   languages: readonly string[];
   language: string;
+}
+
+/** What one guest's share of the bill shows around it: the venue, the table and the whole bill's
+ * total, in the guest's languages, with none of the bill's lines. */
+export function guestShareView(facts: GuestBillFacts, balance: BillBalance | null): GuestBillView {
+  const { read } = facts;
+  const ofBill = balance === null || read?.billId === balance.workingOrderId;
+  return {
+    venueName: (ofBill ? read?.receiptTradingName : null) ?? facts.legalName,
+    table: facts.table,
+    shownAt: "",
+    languages: facts.languages,
+    language: facts.language,
+    rows: [],
+    billDiscounts: [],
+    total: balance?.total ?? null,
+    failed: false,
+  };
 }
 
 export type GuestBillParty = Pick<

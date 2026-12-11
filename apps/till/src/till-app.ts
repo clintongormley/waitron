@@ -3034,11 +3034,14 @@ export class TillApp extends LitElement {
   #requestLeave(
     proceed: () => void | Promise<void>,
     reason: "navigation" | "signout" = "navigation",
+    kept: readonly object[] = [],
   ): void {
-    const except =
-      reason === "signout"
-        ? [this.#basketOwner, this.#tableDraftFlow.candidateOwner]
-        : [this.#basketOwner, this.#partylessOwner, this.#tableDraftFlow.candidateOwner];
+    const except = [
+      this.#basketOwner,
+      this.#tableDraftFlow.candidateOwner,
+      ...(reason === "signout" ? [] : [this.#partylessOwner]),
+      ...kept,
+    ];
     if (!this.leave.coordinator.isDirty(undefined, except)) {
       void proceed();
       return;
@@ -6549,6 +6552,15 @@ export class TillApp extends LitElement {
     const reason = this.#equipmentFlow.payReaderReason();
     const choice = this.#payInvoiceChoice(open);
     const printedTableBill = issuedTableBill(open, this.partyBills);
+    const guestFacts = {
+      read: this.#linesRead,
+      lines: this.tabLines,
+      revision: this.tabRevision,
+      legalName: this.issuer?.venueName ?? "",
+      table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
+      languages: this.receiptLanguages,
+      language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
+    };
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
@@ -6556,7 +6568,7 @@ export class TillApp extends LitElement {
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .printedTableBill=${printedTableBill}
-        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail)}
+        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
         .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
@@ -6575,15 +6587,8 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
-        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, {
-          read: this.#linesRead,
-          lines: this.tabLines,
-          revision: this.tabRevision,
-          legalName: this.issuer?.venueName ?? "",
-          table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
-          languages: this.receiptLanguages,
-          language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
-        })}
+        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, guestFacts)}
+        .guestFacts=${guestFacts}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };
@@ -6795,8 +6800,8 @@ export class TillApp extends LitElement {
       };
   }
 
-  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay): void {
-    this.#requestLeave(() => {
+  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay, dialog: EventTarget): void {
+    const reopen = () => {
       const current = this.#billPayingNow(open.id);
       if (
         current === null ||
@@ -6809,7 +6814,9 @@ export class TillApp extends LitElement {
       )
         return;
       this.#cancelCredit.openForPayment(current.billId, way);
-    });
+    };
+    // As on a bill not printed, leaving Whole bill does not ask about the guest's tip.
+    this.#requestLeave(reopen, "navigation", way.agreed === null ? [] : [dialog]);
   }
 
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {

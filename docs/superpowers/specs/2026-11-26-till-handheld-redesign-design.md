@@ -454,7 +454,13 @@ the top left and "Skip ›" (muted text) at the top right; the venue's name (mut
 in 24px bold, a muted line with the table, "Guest 1 of 3" and the bill; the share centred in 42px;
 "Leave a tip?" (muted) above the tip choices drawn as §7.11's step 2 (one under another, full
 width, 64px, the percentage at the left and its amount on the share at the right end), then "Custom
-amount"; one plain button at the foot, "No tip · hand back to your waiter". `ba` 2 draws the three
+amount" (2026-12-10, builder's choice, no frame: 56px tiles on a screen under 760px tall, or where 64px
+tiles do not fit; on a phone held sideways the tiles stay 64px, the percentages going across, each over
+its amount, with Custom amount in a row under them; where the tips still do not fit, the venue's name
+goes and tiles shrink to as little as 44px, and where they still do not fit on an upright phone, the
+table's name is cut to one line ending in "…", over the guest number and the bill, which always
+show in full, and where the guest number and the bill need both lines, the table's name is not shown); one plain button at the foot, "No tip · hand back to your waiter". (2026-12-09: "Done · hand back to
+your waiter" sits above it, off until a tip is chosen; owner: "Yes, add Done (Recommended)".) `ba` 2 draws the three
 percentages side by side; they follow step 2 so the two tip screens match (owner, 2026-11-26: "A", the column on both).
 
 **The dish rows** (`bb` 1): rows the full width, plain, with a line under each, at least 52px high.

@@ -95,6 +95,7 @@ import {
   till,
   type,
   guestsStillToPay,
+  skipGuestShare,
   splitAmong,
   splitStart,
   paidScreen,
@@ -434,6 +435,108 @@ describe("till-app: paying a table from a handheld", () => {
     expect(location.pathname).toBe(`${billPath}/payment/pay`);
     expect(inDialog(el, "till-split-equally")).toBeNull();
   });
+
+  it.each(["share", "split"] as const)(
+    "browser Forward past a left %s stays put, and Back still leads out of Pay",
+    async (left) => {
+      const { el } = await mountApp(onPhone());
+      const order = await openPhoneTable(el);
+      const billPath = location.pathname;
+      await pressPaySheet(el, order);
+      await choosePayWay(el, "share");
+      if (left === "share") await splitAmong(el, 3);
+      const here = left === "share" ? "split" : "pay";
+      const shown = () => inDialog(el, "till-split-equally") !== null;
+      history.back();
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/${here}`);
+      await expect.poll(shown).toBe(left === "share");
+
+      const arrived = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      history.forward();
+      await arrived;
+      await flush(el);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/${here}`);
+      expect(shown()).toBe(left === "share");
+
+      if (left === "share") {
+        history.back();
+        await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+        await expect.poll(shown).toBe(false);
+      }
+      history.back();
+      // The number of guests chosen in Split equally is asked about.
+      if (left === "share") await discardUnsavedLeave(el);
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(billPath);
+    },
+  );
+
+  it.each(["share", "items"] as const)(
+    "browser Forward from the receipt to a left %s asks before dropping a typed email address",
+    async (way) => {
+      const { el } = await mountApp(
+        onPhone({
+          takeBillPayment: vi.fn().mockResolvedValue(
+            takenOf(
+              {
+                method: "card",
+                entry: "reader",
+                applied: "120.00",
+                tendered: null,
+                change: null,
+              },
+              { received: "120.00", outstanding: "0.00", status: "settled" },
+              invoiceOf("120.00", "F2"),
+            ),
+          ),
+          getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+          getReceiptEmailDeliveries: vi.fn().mockResolvedValue({
+            current: null,
+            originalCompleted: false,
+            originalPrinterId: null,
+            history: [],
+            actions: {
+              print: null,
+              retryOriginal: null,
+              receiptInstead: null,
+              email: { designation: "original" },
+            },
+          }),
+        }),
+      );
+      const order = await openPhoneTable(el);
+      const billPath = location.pathname;
+      await pressPaySheet(el, order);
+      await choosePayWay(el, way);
+      await flush(el);
+      history.back();
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+      await choosePayMethod(el, "card");
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt`);
+      const receipt = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      const press = async (selector: string) => {
+        await expect.poll(() => receipt.shadowRoot!.querySelector(selector)).not.toBeNull();
+        receipt.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+        await flush(el);
+      };
+      await press("[data-paid-delivery]");
+      await press("[data-test=email-invoice]");
+      const form = () => receipt.shadowRoot!.querySelector("wt-invoice-email-dialog");
+      emit(form()!.shadowRoot!.querySelector("wt-input")!, "wt-change", {
+        value: "guest@example.com",
+      });
+      await flush(el);
+
+      history.forward();
+      await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt`);
+      expect(receipt.isConnected).toBe(true);
+      expect(form()).not.toBeNull();
+    },
+  );
 
   it("browser Back returns from Cash to the same guest's share", async () => {
     const { el } = await mountApp(onPhone());
@@ -1618,6 +1721,36 @@ describe("payment choices on an issued table bill", () => {
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(sent()).toEqual([]);
   });
+
+  it.each(["share", "contribution"] as const)(
+    "never turns the whole bill to the guest once a printed bill is reopened for %s",
+    async (way) => {
+      const { el } = await openPrintedPay(false, true, true);
+      const guest = () => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
+      await choosePayWay(el, way);
+      await expect.poll(() => reopenDialog(el)).not.toBeNull();
+      await reopenDialog(el)!.updateComplete;
+      reopenDialog(el)!
+        .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
+        .click();
+      if (way === "share") {
+        await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
+        await splitAmong(el, 2, { guestAsked: true });
+        await expect.poll(() => guest()?.share).toMatchObject({ guest: 1, guests: 2 });
+        await skipGuestShare(el);
+      } else {
+        await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+        await expect.poll(() => inDialog(el, "[data-amount-pay]")).not.toBeNull();
+        await type(el, "amount", "30");
+        await reviewAmount(el);
+      }
+      await flush(el);
+      expect(guest()).toBeNull();
+      await userEvent.click(await readyBillCharge(el));
+      await expect.poll(() => sent()).toHaveLength(1);
+      expect(sent()[0]).not.toHaveProperty("addedTip");
+    },
+  );
 
   it.each(["dishes", "bill", "balance"] as const)(
     "closes Pay on the cancelled bill when it cannot read the reopened %s",
@@ -4763,6 +4896,8 @@ describe("till-app: the next guest on a handheld", () => {
       } else await press(el, "[data-pay-next]");
       const sharePath = `${billPath}/payment/share`;
       await expect.poll(() => location.pathname).toBe(sharePath);
+      await flush(el);
+      await skipGuestShare(el);
       await expect
         .poll(
           () =>

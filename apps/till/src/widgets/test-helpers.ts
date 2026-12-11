@@ -371,6 +371,23 @@ export async function loadPhoneFont(): Promise<FontFace> {
   return face;
 }
 
+const phoneFontSheet = new CSSStyleSheet();
+phoneFontSheet.replaceSync(`[data-wt-theme-root] { --wt-font-family: ${PHONE_FONT} !important; }`);
+
+/** Draws every widget in {@link PHONE_FONT} until the test ends, one mounted later from its first
+ * frame: for a layout that depends on the font, which differs between test machines. */
+export async function usePhoneFont(): Promise<void> {
+  const face = await loadPhoneFont();
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, phoneFontSheet];
+  onTestFinished(() => {
+    document.fonts.delete(face);
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+      (sheet) => sheet !== phoneFontSheet,
+    );
+  });
+  await measured();
+}
+
 const fractionalGlyphs = new CSSStyleSheet();
 fractionalGlyphs.replaceSync("* { text-rendering: geometricPrecision; }");
 

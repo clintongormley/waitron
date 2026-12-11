@@ -199,19 +199,23 @@ function errorRoom(field: WtPriceInput, text: string): number {
 
 /**
  * A full-screen panel's keypad and figures, fitted above the foot one step a frame: while what must
- * fit ends under the foot, full-size keys turn compact, and then compact keys take the tighter
- * figures (`crowded`). What must fit is everything in the panel's body, its padding included, or,
+ * fit ends under the foot, full-size keys turn compact, then compact keys take the tighter
+ * figures (`crowded`), and then, where a screen draws it, the tightest (`tight`). What must fit is everything in the panel's body, its padding included, or,
  * where `keys` names an element, that element's content box, so its own padding may end under the
  * foot. It measures only when the panel, its body or its content changes size. Neither step goes
  * back while the screen keeps its size, so a notice clearing never resizes the keys under a finger;
  * a new screen size, such as the phone turning, takes the steps again from the start, as does the
  * panel leaving `panel`'s selector or the host being put back in the page.
+ * A panel with no keypad, such as a guest's share, draws the steps in its own styles. Where the
+ * screen's height has not already set the first, the first must change the size of the body or the
+ * content, or the second waits until something else does.
  */
 export class PanelKeysFit implements ReactiveController {
   readonly #host: LitElement;
   readonly #screen: MediaQueryController;
   #compact = false;
   #crowded = false;
+  #tight = false;
   #panel: HTMLElement | null = null;
   #frame = 0;
   readonly #observer = new ResizeObserver((entries) => this.#resized(entries));
@@ -242,6 +246,10 @@ export class PanelKeysFit implements ReactiveController {
     return this.#crowded;
   }
 
+  get tight(): boolean {
+    return this.#tight;
+  }
+
   hostConnected(): void {
     this.hostUpdated();
   }
@@ -261,6 +269,7 @@ export class PanelKeysFit implements ReactiveController {
     this.#panel = panel;
     this.#compact = false;
     this.#crowded = false;
+    this.#tight = false;
     if (panel === null) return;
     void (panel as LitElement).updateComplete.then(() => {
       if (panel !== this.#panel) return;
@@ -275,6 +284,7 @@ export class PanelKeysFit implements ReactiveController {
     if (entries.some(({ target }) => target === this.#panel)) {
       this.#compact = false;
       this.#crowded = false;
+      this.#tight = false;
       this.#host.requestUpdate();
     }
     // In the next frame: a step redrawn inside this observation is a ResizeObserver loop.
@@ -288,6 +298,7 @@ export class PanelKeysFit implements ReactiveController {
     if (!this.#overflows(body)) return;
     if (!this.compactKeys) this.#compact = true;
     else if (!this.#crowded) this.#crowded = true;
+    else if (!this.#tight) this.#tight = true;
     else return;
     this.#host.requestUpdate();
   }

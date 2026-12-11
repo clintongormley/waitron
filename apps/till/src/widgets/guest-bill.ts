@@ -6,8 +6,10 @@ import {
   unsafeCSS,
   type PropertyValues,
   type ReactiveController,
+  type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { GuestBillLabels } from "@waitron/country";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -38,11 +40,21 @@ import {
   customGuestTip,
   guestTipShown,
   type CustomGuestTip,
-  type GuestTipPercent,
 } from "../state/guest-tip.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
+import {
+  choiceDone,
+  guestShareBody,
+  guestShareHeading,
+  guestShareStyles,
+  openingChoice,
+  shareLabels,
+  type GuestShare,
+  type GuestTipChoice,
+  type GuestTipDone,
+} from "./guest-share.js";
 import {
   guestCustomEntry,
   guestTipChoices,
@@ -50,6 +62,8 @@ import {
   guestTipHeading,
   guestTipStyles,
 } from "./guest-tip-steps.js";
+
+type GuestStep = "bill" | "tip" | "custom" | "share";
 
 @customElement("till-guest-bill")
 export class TillGuestBill extends LitElement {
@@ -64,6 +78,7 @@ export class TillGuestBill extends LitElement {
         block-size: 100%;
       }
       header {
+        min-inline-size: 0;
         background: var(--wt-color-bg);
       }
       .top {
@@ -163,6 +178,7 @@ export class TillGuestBill extends LitElement {
         }
       }
     `,
+    guestShareStyles,
   ];
 
   @property({ attribute: false }) view!: GuestBillView;
@@ -172,19 +188,30 @@ export class TillGuestBill extends LitElement {
   @property({ type: Boolean }) tipOffered = false;
   /** Whether the tip's step is open, held by the host. */
   @property({ type: Boolean }) tipStep = false;
-  /** Whether the custom amount's step is open over the tip's, held by the host. */
+  /** Whether the custom amount's step is open, held by the host. */
   @property({ type: Boolean }) customStep = false;
-  @state() private tip: GuestTipPercent | null = null;
+  /** One guest's share to ask about in place of the whole bill, or null. It always offers a tip, and
+   * its tips are worked out on the share, so `tipOffered`, `tipStep` and a failed read do not matter. */
+  @property({ attribute: false }) share: GuestShare | null = null;
+  /** `custom` only on a share. */
+  @state() private tip: GuestTipChoice["tip"] = null;
   /** The total the guest typed on the custom amount's step, kept while they step back. */
   @state() private typed = "";
-  #shownStep?: "bill" | "tip" | "custom";
+  /** Whether this guest chose or typed anything, so a share's opening tip no longer replaces it. */
+  #touched = false;
+  #shownStep?: string;
   #headingFocus = false;
   #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
-  readonly #fit = new PanelKeysFit(this, compactKeys(this), {
+  readonly #compactKeys = compactKeys(this);
+  readonly #fit = new PanelKeysFit(this, this.#compactKeys, {
     panel: "[data-guest-custom-step]",
     content: ".custom",
     keys: "till-numeric-pad",
+  });
+  readonly #shareFit = new PanelKeysFit(this, this.#compactKeys, {
+    panel: "[data-guest-share-step]",
+    content: ".share",
   });
 
   constructor() {
@@ -200,22 +227,44 @@ export class TillGuestBill extends LitElement {
     return this.tipStep && this.#tipShown;
   }
 
-  get #onCustomStep(): boolean {
-    return this.#onTipStep && this.customStep;
+  get #step(): GuestStep {
+    if (this.share !== null) return this.customStep ? "custom" : "share";
+    if (!this.#onTipStep) return "bill";
+    return this.customStep ? "custom" : "tip";
+  }
+
+  /** What the tip is worked out on. */
+  get #tippedOn(): string | null {
+    return this.share === null ? this.view.total : this.share.amount;
+  }
+
+  #hold({ tip, typed }: GuestTipChoice, touched: boolean): void {
+    this.tip = tip;
+    this.typed = typed;
+    this.#touched = touched;
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.get("tipOffered") === true && !this.tipOffered) {
-      this.tip = null;
-      this.typed = "";
+    if (changed.has("share")) {
+      const last = changed.get("share");
+      if (last?.guest !== this.share?.guest || last?.guests !== this.share?.guests)
+        this.#hold({ tip: null, typed: "" }, false);
     }
-    if (this.view.total !== null && chosenGuestTip(this.view.total, this.tip) === null)
+    if (this.share !== null) {
+      if (!this.#touched) this.#hold(openingChoice(this.share), false);
+    } else if (changed.get("tipOffered") === true && !this.tipOffered)
+      this.#hold({ tip: null, typed: "" }, false);
+    const tippedOn = this.#tippedOn;
+    if (tippedOn !== null && this.tip !== "custom" && chosenGuestTip(tippedOn, this.tip) === null)
       this.tip = null;
-    const shown = this.#onCustomStep ? "custom" : this.#onTipStep ? "tip" : "bill";
+    const step = this.#step;
+    // The next guest's share is a new screen, whichever step the last guest left.
+    const shown = this.share === null ? step : `${step} ${this.share.guest}`;
     const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.
-    if (this.#shownStep !== undefined && shown !== this.#shownStep)
-      this.#headingFocus = !focused?.closest(".top");
+    // A share takes the place of a screen whose focused button is gone.
+    if (this.#shownStep === undefined) this.#headingFocus = this.share !== null;
+    else if (shown !== this.#shownStep) this.#headingFocus = !focused?.closest(".top");
     // Turning the phone redraws the heading, so focus on it must follow.
     else this.#headingFocus = focused?.id === "guest-bill-heading";
     this.#focusedPart = focused?.matches(
@@ -247,7 +296,7 @@ export class TillGuestBill extends LitElement {
     );
   }
 
-  #step(tip: boolean): void {
+  #openTip(tip: boolean): void {
     this.dispatchEvent(new CustomEvent("guest-bill-tip-step", { detail: { tip } }));
   }
 
@@ -260,34 +309,44 @@ export class TillGuestBill extends LitElement {
   }
 
   #done(): void {
-    this.tip = null;
-    this.typed = "";
+    this.#hold({ tip: null, typed: "" }, true);
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
   }
 
-  #tipDone(amount: string): void {
+  #tipDone(detail: GuestTipDone): void {
     this.dispatchEvent(
-      new CustomEvent("guest-bill-tip-done", { detail: { amount }, bubbles: true, composed: true }),
+      new CustomEvent("guest-bill-tip-done", { detail, bubbles: true, composed: true }),
     );
+  }
+
+  /** Hands back with the tip a share opened with, at its current amount, or with none. */
+  #skip(): void {
+    const opened =
+      this.share === null ? null : choiceDone(this.share.amount, openingChoice(this.share));
+    if (opened === null) this.#done();
+    else this.#tipDone(opened);
   }
 
   /** Step 3's Done, null while it stays off. */
   #customDone(custom: CustomGuestTip | null): (() => void) | null {
-    const tip = custom?.tip;
-    return custom === null ? null : tip ? () => this.#tipDone(tip) : () => this.#done();
+    const amount = custom?.tip;
+    if (custom === null) return null;
+    return amount ? () => this.#tipDone({ amount, percent: null }) : () => this.#done();
   }
 
   #foot(
-    labels: ReturnType<typeof guestBillLabelsFor>,
+    step: GuestStep,
+    labels: GuestBillLabels,
     sideways: boolean,
     customDone: (() => void) | null,
   ) {
-    if (this.#onCustomStep)
-      return guestTipFoot(labels, customDone, () => this.#custom(false), true, sideways);
-    if (this.#onTipStep) {
-      const tip = chosenGuestTip(this.view.total, this.tip);
-      const done = tip === null ? null : () => this.#tipDone(tip);
-      return guestTipFoot(labels, done, () => this.#step(false), false, sideways);
+    if (step === "custom")
+      return guestTipFoot(labels, customDone, () => this.#custom(false), step, sideways);
+    if (step !== "bill") {
+      const chosen = choiceDone(this.#tippedOn, { tip: this.tip, typed: this.typed });
+      const done = chosen === null ? null : () => this.#tipDone(chosen);
+      const other = step === "tip" ? () => this.#openTip(false) : () => this.#done();
+      return guestTipFoot(labels, done, other, step, sideways);
     }
     if (!this.#tipShown)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
@@ -296,13 +355,29 @@ export class TillGuestBill extends LitElement {
     const main = html`<wt-button
       variant="primary"
       data-guest-leave-tip
-      @click=${() => this.#step(true)}
+      @click=${() => this.#openTip(true)}
       >${labels.leaveTip}</wt-button
     >`;
     const other = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
       >${labels.noTip}</wt-button
     >`;
     return mainLast(sideways, main, other);
+  }
+
+  #tips(labels: GuestBillLabels, language: string) {
+    const total = this.#tippedOn;
+    const { tip, typed } = this;
+    const custom = tip === "custom";
+    const typedTip = custom ? (choiceDone(total, { tip, typed })?.amount ?? null) : null;
+    return guestTipChoices(
+      labels,
+      total,
+      custom ? null : tip,
+      language,
+      (percent) => this.#hold({ tip: percent, typed }, true),
+      () => this.#custom(true),
+      custom && (typedTip !== null || total === null) ? { amount: typedTip } : null,
+    );
   }
 
   #bill(language: string) {
@@ -370,35 +445,65 @@ export class TillGuestBill extends LitElement {
     </div>`;
   }
 
-  #heading(
-    step: "bill" | "tip" | "custom",
-    language: string,
-    labels: ReturnType<typeof guestBillLabelsFor>,
-  ) {
-    const { view } = this;
-    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
+  #heading(step: GuestStep, language: string, labels: GuestBillLabels) {
+    const { view, share } = this;
+    const opened = () =>
+      `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
     return html`<div class="heading" lang=${language} data-guest-part>
       ${
-        step === "bill"
-          ? html`<p class="venue" data-guest-venue>${view.venueName}</p>
-              <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
-              <p class="when" data-guest-when>
-                ${fill(labels.table, { table: view.table })} · ${opened}
-              </p>`
-          : // A heading element of its own for each step, not one whose words change in place.
-            keyed(step, guestTipHeading(labels, view.total, language, step === "custom"))
+        step === "share"
+          ? guestShareHeading(labels, view, share!, language)
+          : step === "bill"
+            ? html`<p class="venue" data-guest-venue>${view.venueName}</p>
+                <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
+                <p class="when" data-guest-when>
+                  ${fill(labels.table, { table: view.table })} · ${opened()}
+                </p>`
+            : // A heading element of its own for each step, not one whose words change in place.
+              keyed(step, guestTipHeading(labels, this.#tippedOn, language, step === "custom"))
       }
     </div>`;
   }
 
+  #body(
+    step: GuestStep,
+    labels: GuestBillLabels,
+    language: string,
+    heading: TemplateResult | typeof nothing,
+    custom: CustomGuestTip | null,
+    customDone: (() => void) | null,
+  ) {
+    if (step === "custom")
+      return html`${guestCustomEntry({
+        labels,
+        total: this.#tippedOn,
+        typed: this.typed,
+        tip: custom?.tip ?? null,
+        language,
+        compact: this.#fit.compactKeys,
+        heading,
+        done: customDone,
+        type: (typed) => this.#hold({ tip: this.tip, typed }, true),
+      })}`;
+    if (step === "share")
+      return guestShareBody(
+        labels,
+        this.#tippedOn,
+        language,
+        heading,
+        this.#tips(labels, language),
+      );
+    return html`${heading}${step === "tip" ? this.#tips(labels, language) : this.#bill(language)}`;
+  }
+
   override render() {
-    const { view } = this;
-    const tipStep = this.#onTipStep;
-    const step = this.#onCustomStep ? "custom" : tipStep ? "tip" : "bill";
-    const custom = step === "custom" ? customGuestTip(view.total, this.typed) : null;
+    const { view, share } = this;
+    const step = this.#step;
+    const custom = step === "custom" ? customGuestTip(this.#tippedOn, this.typed) : null;
     const customDone = this.#customDone(custom);
     const language = guestLanguage(view, this.picked);
-    const labels = guestBillLabelsFor(language);
+    const words = guestBillLabelsFor(language);
+    const labels = share === null ? words : shareLabels(words);
     const sideways = this.#landscape.matches;
     // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
     const heading = this.#heading(step, language, labels);
@@ -406,52 +511,37 @@ export class TillGuestBill extends LitElement {
       bill: labels.heading,
       tip: labels.tipHeading,
       custom: labels.customHeading,
+      share: labels.shareHeading,
     };
     return html`<wt-full-screen-panel
       .bodyLabel=${bodyLabel[step]}
       ?data-guest-custom-step=${step === "custom"}
-      ?data-crowded=${step === "custom" && this.#fit.crowded}
+      ?data-guest-share-step=${step === "share"}
+      ?data-compact=${step === "share" && this.#shareFit.compactKeys}
+      ?data-crowded=${(step === "custom" && this.#fit.crowded) || (step === "share" && this.#shareFit.crowded)}
+      ?data-tight=${step === "share" && this.#shareFit.tight}
     >
       <header slot="header">
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
           ${
-            tipStep
+            step === "tip" || step === "custom"
               ? nothing
-              : html`<wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
+              : html`<wt-button
+                  class="skip"
+                  variant="ghost"
+                  data-guest-skip
+                  ?disabled=${share !== null && share.amount === null && share.opens !== null}
+                  @click=${this.#skip}
                   >${t("guest_bill.skip")}</wt-button
                 >`
           }
         </div>
         ${sideways ? nothing : heading}
       </header>
-      ${sideways && step !== "custom" ? heading : nothing}
-      ${
-        step === "custom"
-          ? html`${guestCustomEntry({
-              labels,
-              total: view.total,
-              typed: this.typed,
-              tip: custom?.tip ?? null,
-              language,
-              compact: this.#fit.compactKeys,
-              heading: sideways ? heading : nothing,
-              done: customDone,
-              type: (typed) => (this.typed = typed),
-            })}`
-          : step === "tip"
-            ? html`${guestTipChoices(
-                labels,
-                view.total,
-                this.tip,
-                language,
-                (percent) => (this.tip = percent),
-                () => this.#custom(true),
-              )}`
-            : this.#bill(language)
-      }
+      ${this.#body(step, labels, language, sideways ? heading : nothing, custom, customDone)}
       <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
-        >${this.#foot(labels, sideways, customDone)}</wt-foot-button-bar
+        >${this.#foot(step, labels, sideways, customDone)}</wt-foot-button-bar
       >
     </wt-full-screen-panel>`;
   }

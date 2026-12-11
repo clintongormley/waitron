@@ -204,6 +204,9 @@ customers think they must pay one; including a compulsory tip is an abusive prac
 as the others and none pre-selected. Suggested amounts printed on a pre-bill or ticket carry the
 risk the Agència names, so they need the word voluntary, or should stay off paper.
 
+_2026-12-10: on a bill split equally, a share opens with its part of a tip the table chose already
+selected; the question is on the [adviser sheet](../2026-11-19-adviser-meeting.md), point 7._
+
 ## Q13(d)3. A service amount added by default — DROP
 
 No design proposes it. It would also fail in three separate ways:

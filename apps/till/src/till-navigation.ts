@@ -19,7 +19,8 @@ import {
   backTarget,
   historyStepAt,
   isPayChild,
-  PAY_CHILD_FROM,
+  opensOverPay,
+  payChildOpensFrom,
   isRefundPhase,
   noFoundDocument,
   retireDocumentStep,
@@ -429,18 +430,7 @@ export class TillNavigation {
       !refundFromOtherPhase
     )
       return false;
-    const allowed = PAY_CHILD_FROM[phase]
-      ? from === PAY_CHILD_FROM[phase]
-      : phase === "confirm"
-        ? from === "cash" || from === "other-card"
-        : phase === "qr"
-          ? from === "confirm" || from === "pay" || from === "second-card"
-          : from === "pay" ||
-            from === "share" ||
-            from === "items-review" ||
-            from === "amount-review" ||
-            refundFromOtherPhase ||
-            (phase === "second-card" && from === "other-card");
+    const allowed = payChildOpensFrom(phase, from, refundFromOtherPhase);
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;
   }
@@ -574,16 +564,17 @@ export class TillNavigation {
         step.retiredParent < pay.index - 1 &&
         previous?.epoch === pay.epoch &&
         previous.pathname === location.pathname) ||
-      ((phase === "share" || phase === "split" || isPayChild(phase)) &&
+      (opensOverPay(phase) &&
         step?.retiredParent !== undefined &&
         (location.pathname === from ||
           (phase === "items" &&
             location.pathname.startsWith(parent) &&
             isPayChild(location.pathname.slice(parent.length))))) ||
       (pay !== undefined &&
+        pay.phase !== "receipt" &&
         next?.epoch === pay.epoch &&
         next.parent === pay.index &&
-        isPayChild(next.payment) &&
+        opensOverPay(next.payment) &&
         location.pathname === parent + next.payment)
     );
   }
@@ -866,7 +857,7 @@ export class TillNavigation {
         child = ancestor;
       }
       if (
-        isPayChild(phase) &&
+        opensOverPay(phase) &&
         position.index > pay.index &&
         step.parent === pay.index &&
         pay.phase !== "receipt"
