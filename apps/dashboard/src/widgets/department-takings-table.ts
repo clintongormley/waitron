@@ -2,9 +2,11 @@ import { html } from "lit";
 import type { DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMoney } from "@waitron/shared";
 import type { DepartmentTakingsDto } from "../api/reporting-api.js";
+import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
 
 export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: string) {
@@ -29,7 +31,10 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       label: t("reports.department"),
       rowHeader: true,
       pinned: "start",
-      cell: (row) => (row.active === false ? `${name(row)} · ${t("reports.inactive")}` : name(row)),
+      cell: (row) =>
+        html`<span part="pinned-label"
+          >${row.active === false ? `${name(row)} · ${t("reports.inactive")}` : name(row)}</span
+        >`,
       sortValue: name,
     },
     ...methods.map(([key, label]): DataTableColumn<DepartmentTakingsDto> => {
@@ -53,8 +58,17 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       sortValue: (row) => row.billsClosed.count,
     },
   ];
-  return html`<h2>${title}</h2>
-    <p class="muted" data-test="department-note">${t("reports.department_note")}</p>
+  return html`<h2 aria-label=${title}>
+      ${title}
+      <wt-help-tooltip
+        mode="help-mode"
+        placement="inline"
+        aria-label=${title}
+        guide-href=${guideHref("sales.sort-report-tables")}
+        guide-label=${t("nav.sales")}
+        >${t("reports.department_note")}</wt-help-tooltip
+      >
+    </h2>
     <wt-data-table
       report
       data-test="department-table"

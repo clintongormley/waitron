@@ -1,6 +1,10 @@
 import { css } from "lit";
 
 export const tablePinningStyles = css`
+  :host([report]) [data-scroll-cue] {
+    container-type: inline-size;
+  }
+
   [data-scroll-cue][data-more-columns] {
     mask: linear-gradient(
         var(--fade-towards, to right),
@@ -25,10 +29,22 @@ export const tablePinningStyles = css`
     inset-inline-start: 0;
   }
 
+  :host([report]) [data-scroll-cue] [part~="pinned-label"] {
+    --pinned-label-room: max(40cqi, 100cqi - 12rem);
+  }
+
+  [data-scroll-cue] [part~="pinned-label"] {
+    display: block;
+    max-inline-size: var(--pinned-label-room, none);
+    overflow-wrap: anywhere;
+  }
+
   @media (width <= 768px) {
-    [data-scroll-cue] [data-pinned="start"] {
-      max-inline-size: max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)));
-      overflow-wrap: anywhere;
+    [data-scroll-cue] [part~="pinned-label"] {
+      max-inline-size: min(
+        var(--pinned-label-room, 100vw),
+        max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)))
+      );
     }
   }
 

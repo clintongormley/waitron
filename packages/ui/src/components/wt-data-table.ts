@@ -126,7 +126,7 @@ export interface DataTableColumn<Row> {
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
   choosable?: "shown" | "hidden";
-  /** Use `start` on the first column of a flat table with static rows or individual cell controls.
+  /** Use `start` on the first column of a flat table with static rows or cell controls and no totals.
    * Use `end` to hold the last column at the trailing edge. */
   pinned?: "start" | "end";
   /** Keep the whole cell outside row activation, including blank space beside its action. */

@@ -90,9 +90,6 @@ export class OverviewScreen extends LitElement {
       td.num {
         text-align: right;
       }
-      .muted {
-        color: var(--wt-color-text-muted);
-      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);

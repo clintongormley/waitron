@@ -3472,7 +3472,7 @@ export const en = {
   "reports.inactive": "Inactive",
   "reports.departments_empty": "No takings for this day.",
   "reports.department_note":
-    "Each bill counts under its invoice’s recorded department. Payments without an invoice stay Unallocated until the invoice is issued; earlier live reports update too. Tips are included in cash and card.",
+    "Bills count under the department on their invoice. Payments stay under Unallocated until you issue an invoice, which also updates earlier reports that are still open. Cash and card totals include tips.",
   "overview.title": "Today at a glance",
   "overview.takings_title": "Takings today",
   "overview.bills_closed": "Bills closed",
@@ -8906,7 +8906,7 @@ export const es: Record<StringKey, string> = {
   "reports.inactive": "Inactivo",
   "reports.departments_empty": "No hay cobros en este día.",
   "reports.department_note":
-    "Cada cuenta se asigna al departamento registrado en su factura. Los pagos sin factura quedan Sin asignar hasta que se emita; los informes anteriores sin cerrar también se actualizan. El efectivo y la tarjeta incluyen las propinas.",
+    "Cada cuenta se asigna al departamento que figura en su factura. Los pagos quedan en Sin asignar hasta que emitas la factura, lo que también actualiza los informes anteriores que siguen abiertos. Los importes en efectivo y con tarjeta incluyen las propinas.",
   "overview.title": "Hoy de un vistazo",
   "overview.takings_title": "Recaudación de hoy",
   "overview.bills_closed": "Cuentas cerradas",
