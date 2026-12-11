@@ -290,7 +290,7 @@ it("groups All zones collection by station, most urgent first, without repeating
     allZones: true,
     wideFloor: true,
     tablesAnswered: true,
-    counterReady: [{ id: "counter", name: "Counter", words: "1 order ready" }],
+    counterReady: [{ id: "counter", name: "Counter", count: 1, words: "1 order ready" }],
     incomingTransfers: [pendingTransfer],
     canCollectFloorJobs: true,
     api: { markServed, unmarkServed } as unknown as TillFloorScreen["api"],

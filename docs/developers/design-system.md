@@ -2535,6 +2535,14 @@ A tap on the row opens the order. The action and move menu handle their own taps
 Pass an expanded preview for a paid order or one closed with payment deferred. The shortened dish
 list shows while the preview is closed. Opening the preview shows the full list below the heading.
 
+Use `floorCounterCards(counters, select)` and `floorCounterCardStyles` in **All zones**. Pass the
+device's allowed counters with their Ready orders and Preparing and Parked counts. `select` opens
+that counter's list. Use `counterZoneSummaries` so the counts and the list use the same order rows.
+
+Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room-card
+alerts. Pass `words` when the dot conveys the alert on its own. Omit them when nearby text already
+names the alert, as in the other-zone strip.
+
 ### The order's sent rows (till)
 
 On the till's opened held or served group, More's tap area is 44 px wide and 24 px tall (WCAG

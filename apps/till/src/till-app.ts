@@ -69,6 +69,7 @@ import {
 import { tableBillRequests } from "./state/table-bill-request.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import { counterReadyZones } from "./state/counter-ready.js";
+import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import {
   rememberedFloorPlan,
   rememberedFloorZone,
@@ -12102,8 +12103,10 @@ export class TillApp extends LitElement {
         this.formFactor === "till"
           ? this.deviceZoneSelection?.startingZoneId
           : navigation?.startingZoneId;
+      const counterCards = counterZoneSummaries(counters, this.counterWaiting, this.heldOrders);
       return html`<till-floor-screen
-        .counterReady=${counterReadyZones(counters, this.counterWaiting, this.heldOrders)}
+        .counterCards=${counterCards}
+        .counterReady=${counterReadyZones(counterCards)}
         .incomingTransfers=${transfers ?? []}
         .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
         .allZones=${this.floorAllZones}
@@ -13339,7 +13342,7 @@ export class TillApp extends LitElement {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting, this.heldOrders)) : undefined}
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counterZoneSummaries(counters, this.counterWaiting, this.heldOrders))) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

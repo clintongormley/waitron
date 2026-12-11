@@ -1,0 +1,64 @@
+import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import { readyToHandOver } from "./counter-ready.js";
+
+export type CounterFloorOrder = CounterWaitingOrder | HeldOrderSummary;
+export type CounterSection = "ready" | "preparing" | "parked";
+
+export function isHeldCounterOrder(order: CounterFloorOrder): order is HeldOrderSummary {
+  return "partyId" in order;
+}
+
+export function counterFloorRows(
+  zoneId: string,
+  waiting: readonly CounterWaitingOrder[],
+  held: readonly HeldOrderSummary[],
+) {
+  const orders = new Map<string, CounterFloorOrder>();
+  for (const order of held) {
+    if (order.zoneId === zoneId && order.partyId === null) orders.set(order.id, order);
+  }
+  for (const order of waiting) {
+    if (order.zoneId === zoneId && order.collectedAt === null) orders.set(order.id, order);
+  }
+  return [...orders.values()].map((order) => ({ order, kind: sectionFor(order) }));
+}
+
+function sectionFor(order: CounterFloorOrder): CounterSection {
+  if (isHeldCounterOrder(order) && order.sentAt == null) return "parked";
+  return readyToHandOver(order) ? "ready" : "preparing";
+}
+
+function sectionTime(order: CounterFloorOrder, section: CounterSection): string {
+  if (section === "ready") return order.readyAt ?? order.sentAt ?? order.openedAt;
+  if (section === "preparing") return order.sentAt ?? order.openedAt;
+  return order.openedAt;
+}
+
+export function sortCounterSection(orders: CounterFloorOrder[], section: CounterSection): void {
+  orders.sort((left, right) => {
+    const time = sectionTime(left, section).localeCompare(sectionTime(right, section));
+    return (section === "ready" ? -time : time) || left.orderNumber - right.orderNumber;
+  });
+}
+
+export interface CounterZoneSummary {
+  id: string;
+  name: string;
+  ready: readonly Pick<CounterFloorOrder, "orderNumber" | "label" | "formerNumbers">[];
+  preparing: number;
+  parked: number;
+}
+
+export function counterZoneSummaries(
+  zones: readonly Pick<CounterZoneSummary, "id" | "name">[],
+  waiting: readonly CounterWaitingOrder[],
+  held: readonly HeldOrderSummary[],
+): CounterZoneSummary[] {
+  return zones.map(({ id, name }) => {
+    const rows = counterFloorRows(id, waiting, held);
+    const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
+    const parked = rows.filter(({ kind }) => kind === "parked").length;
+    sortCounterSection(ready, "ready");
+    return { id, name, ready, preparing: rows.length - ready.length - parked, parked };
+  });
+}

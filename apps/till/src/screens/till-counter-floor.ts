@@ -11,16 +11,20 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
+import { watchCounterOrders } from "../state/counter-ready.js";
+import {
+  counterFloorRows,
+  isHeldCounterOrder,
+  sortCounterSection,
+  type CounterFloorOrder,
+  type CounterSection,
+} from "../state/counter-zone-summaries.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import { orderColumnWidth } from "./order-column-styles.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
-
-type FloorOrder = CounterWaitingOrder | HeldOrderSummary;
-type CounterSection = "ready" | "preparing" | "parked";
 
 const headings = {
   ready: "counter.floor_ready",
@@ -78,7 +82,7 @@ class TillCounterSections extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) orders: Record<CounterSection, FloorOrder[]> = {
+  @property({ attribute: false }) orders: Record<CounterSection, CounterFloorOrder[]> = {
     ready: [],
     preparing: [],
     parked: [],
@@ -98,21 +102,6 @@ class TillCounterSections extends LitElement {
       </section>`;
     });
   }
-}
-
-function isHeld(order: FloorOrder): order is HeldOrderSummary {
-  return "partyId" in order;
-}
-
-function sectionFor(order: FloorOrder): CounterSection {
-  if (isHeld(order) && order.sentAt == null) return "parked";
-  return readyToHandOver(order) ? "ready" : "preparing";
-}
-
-function sectionTime(order: FloorOrder, section: CounterSection): string {
-  if (section === "ready") return order.readyAt ?? order.sentAt ?? order.openedAt;
-  if (section === "preparing") return order.sentAt ?? order.openedAt;
-  return order.openedAt;
 }
 
 @customElement("till-counter-floor")
@@ -216,8 +205,8 @@ export class TillCounterFloor extends LitElement {
     if (!this.live?.up) run();
   }
 
-  #row(order: FloorOrder, kind: CounterSection) {
-    if (isHeld(order))
+  #row(order: CounterFloorOrder, kind: CounterSection) {
+    if (isHeldCounterOrder(order))
       return html`<till-held-orders
         slot=${order.id}
         ?inert=${this.ordersUnreachable}
@@ -243,26 +232,19 @@ export class TillCounterFloor extends LitElement {
   }
 
   override render() {
-    const orders = new Map<string, FloorOrder>();
-    for (const order of this.parked) {
-      if (order.zoneId === this.zoneId && order.partyId === null) orders.set(order.id, order);
-    }
-    for (const order of this.waiting) {
-      if (order.zoneId === this.zoneId && order.collectedAt === null) orders.set(order.id, order);
-    }
-    const rows = [...orders.values()].map((order) => ({ order, kind: sectionFor(order) }));
-    const sections: Record<CounterSection, FloorOrder[]> = { ready: [], preparing: [], parked: [] };
+    const rows = counterFloorRows(this.zoneId, this.waiting, this.parked);
+    const sections: Record<CounterSection, CounterFloorOrder[]> = {
+      ready: [],
+      preparing: [],
+      parked: [],
+    };
     for (const { order, kind } of rows) sections[kind].push(order);
-    for (const kind of ["ready", "preparing", "parked"] as const) {
-      sections[kind].sort((left, right) => {
-        const time = sectionTime(left, kind).localeCompare(sectionTime(right, kind));
-        return (kind === "ready" ? -time : time) || left.orderNumber - right.orderNumber;
-      });
-    }
+    for (const kind of ["ready", "preparing", "parked"] as const)
+      sortCounterSection(sections[kind], kind);
     // Moving a slot keeps the order's dialog and preview in the same connected widget.
     rows.sort((left, right) => left.order.id.localeCompare(right.order.id));
     const showShapes =
-      orders.size === 0 &&
+      rows.length === 0 &&
       this.ordersUnread &&
       (this.ordersUnreachable || this.firstRead !== "quiet");
     const showWaiting =

@@ -147,7 +147,48 @@ describe("till-floor-screen: the map's Key", () => {
     expect(keys(el)[0]!.closest("[data-floor-overview]")).not.toBeNull();
   });
 
-  it("lines All zones' Key up with the room cards' end and off every card, even one with a long name and a badge", async () => {
+  it("puts busy and quiet counters after the room cards and opens the tapped counter", async () => {
+    await pageAt(1024, 768);
+    const el = await mount({
+      wideFloor: true,
+      allZones: true,
+      counterCards: [
+        {
+          id: "bar",
+          name: "Downstairs bar",
+          ready: [{ orderNumber: 42, label: "Anna" }],
+          preparing: 1,
+          parked: 2,
+        },
+        { id: "shop", name: "Upstairs bar", ready: [], preparing: 0, parked: 0 },
+      ],
+    });
+    const root = el.shadowRoot!;
+    const targets = root.querySelectorAll(
+      "[data-floor-overview-zone], [data-floor-overview-counter]",
+    );
+    expect(
+      [...targets].map(
+        (target) =>
+          target.getAttribute("data-floor-overview-zone") ??
+          target.getAttribute("data-floor-overview-counter"),
+      ),
+    ).toEqual(["z1", "z2", "bar", "shop"]);
+    const [bar, shop] = root.querySelectorAll("[data-floor-overview-counter]");
+    expect(bar!.textContent).toContain("Anna");
+    const counts = (card: Element) =>
+      [...card.querySelectorAll("dl > div > dd:first-of-type")].map((count) => count.textContent);
+    expect(counts(bar!)).toEqual(["1", "1", "2"]);
+    expect(counts(shop!)).toEqual(["0", "0", "0"]);
+    const selected: unknown[] = [];
+    el.addEventListener("counter-zone-selected", (event) =>
+      selected.push((event as CustomEvent).detail),
+    );
+    await userEvent.click(page.elementLocator(bar!.querySelector("button")!));
+    expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
+  });
+
+  it("lines All zones' Key up with the room cards' end and off every card, even one with a long name and an alert dot", async () => {
     await pageAt(1280, 800);
     const billed = {
       ...table("t3", "z2", 2),
@@ -161,7 +202,7 @@ describe("till-floor-screen: the map's Key", () => {
     });
     const cards = () => [...el.shadowRoot!.querySelectorAll(".overview-room")];
     await expect.poll(() => cards().length).toBe(2);
-    expect(cards()[1]!.querySelector(".floor-zone-mark")).not.toBeNull();
+    expect(cards()[1]!.querySelector('[data-floor-alert-dot][data-mark="bill"]')).not.toBeNull();
     const button = keyButton(keys(el)[0]!).getBoundingClientRect();
     expect(button.width).toBeGreaterThan(0);
     for (const card of cards())

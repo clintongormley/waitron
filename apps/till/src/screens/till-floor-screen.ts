@@ -32,9 +32,11 @@ import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
   floorColumns,
   floorOverview,
+  floorOverviewRooms,
   floorOverviewStyles,
   type OverviewRoom,
 } from "./floor-overview.js";
+import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
   AllZonesPaging,
@@ -403,6 +405,7 @@ export class TillFloorScreen extends LitElement {
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
+  @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
   @property({ attribute: false }) openCounterFromCue?: FloorChooserActions["openCounter"];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) refreshCounterOrders?: () => void;
@@ -929,15 +932,7 @@ export class TillFloorScreen extends LitElement {
           (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
       this.#showAllZones && roomKeys !== null && this.wideFloor
-        ? tabs
-            .filter(({ key }) => roomKeys.has(key))
-            .map((tab) => ({
-              ...tab,
-              tables: mapTables(
-                this.tables.filter(({ zoneId }) => zoneId === tab.key),
-                this.#drawnAt,
-              ),
-            }))
+        ? floorOverviewRooms(tabs, roomKeys, this.tables, this.#drawnAt)
         : undefined;
     return {
       tabs,
@@ -1186,14 +1181,14 @@ export class TillFloorScreen extends LitElement {
                         (table) => this.#card(table),
                       )}
                     </div>`
-                  : overviewRooms === undefined
-                    ? jobList
-                    : floorOverview(
-                        overviewRooms,
-                        this.#zone.marks,
-                        (key) => this.#selectZone(key),
-                        jobList,
-                      )
+                  : floorOverview(
+                      overviewRooms,
+                      this.#zone.marks,
+                      (key) => this.#selectZone(key),
+                      jobList,
+                      this.#showAllZones ? this.counterCards : [],
+                      this.openCounterFromCue ?? this.#openCounterFloor,
+                    )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#dialogs()}

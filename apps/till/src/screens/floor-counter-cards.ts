@@ -1,0 +1,118 @@
+import { css, html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import { cardFrameStyles } from "@waitron/ui";
+import { t } from "../i18n/t.js";
+import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
+import { namedOrderNumber, orderNumberStyles } from "../widgets/order-number.js";
+
+export function floorCounterCards(
+  counters: readonly CounterZoneSummary[],
+  select: (id: string) => void,
+) {
+  if (counters.length === 0) return nothing;
+  return html`<div class="floor-counter-cards">
+    ${repeat(
+      counters,
+      ({ id }) => id,
+      ({ id, name, ready, preparing, parked }) => html`
+        <article data-floor-overview-counter=${id} class="floor-counter-card">
+          <button type="button" @click=${() => select(id)}>
+            <span>${name}</span><wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+          </button>
+          <dl>
+            <div>
+              <dt>${t("floor.ready_title")}</dt>
+              <dd ?data-empty=${ready.length === 0}>${ready.length}</dd>
+              ${
+                ready.length === 0
+                  ? nothing
+                  : html`<dd class="floor-counter-names">
+                      ${ready.map(
+                        ({ orderNumber, label, formerNumbers }, index) =>
+                          html`${
+                            index === 0 ? nothing : ", "
+                          }${namedOrderNumber(orderNumber, label, { formerNumbers })}`,
+                      )}
+                    </dd>`
+              }
+            </div>
+            <div>
+              <dt>${t("counter.floor_preparing")}</dt>
+              <dd ?data-empty=${preparing === 0}>${preparing}</dd>
+            </div>
+            <div>
+              <dt>${t("counter.floor_parked_heading")}</dt>
+              <dd ?data-empty=${parked === 0}>${parked}</dd>
+            </div>
+          </dl>
+        </article>
+      `,
+    )}
+  </div>`;
+}
+
+export const floorCounterCardStyles = css`
+  ${orderNumberStyles}
+  .floor-counter-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12ch), 1fr));
+    align-content: start;
+    gap: var(--wt-space-3);
+    min-inline-size: 0;
+  }
+  .floor-counter-card {
+    ${cardFrameStyles}
+    position: relative;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .floor-counter-card button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-2);
+    inline-size: 100%;
+    min-block-size: var(--wt-tap-min);
+    padding: var(--wt-space-2) var(--wt-space-3);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--wt-font-weight-bold);
+    text-align: start;
+    cursor: pointer;
+  }
+  .floor-counter-card button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .floor-counter-card:has(button:focus-visible) {
+    outline: 2px solid var(--wt-color-focus);
+  }
+  .floor-counter-card wt-icon {
+    flex: none;
+    color: var(--wt-color-text-muted);
+  }
+  .floor-counter-card :is(dl, dd) {
+    margin: 0;
+  }
+  .floor-counter-card dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--wt-space-1) var(--wt-space-2);
+    padding: var(--wt-space-2) var(--wt-space-3);
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  .floor-counter-card dd {
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-counter-card .floor-counter-names {
+    grid-column: 1 / -1;
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+  }
+  .floor-counter-card :is([data-empty], .floor-counter-names) {
+    color: var(--wt-color-text-muted);
+  }
+`;

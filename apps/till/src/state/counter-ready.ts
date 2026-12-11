@@ -3,6 +3,7 @@ import type { TillLiveConnection } from "../api/live-connection.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderStateCounts } from "../api/orders-api.js";
 import { countText } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
+import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 
 export const COUNTER_REFRESH_INTERVAL_MS = 15_000;
 
@@ -24,27 +25,20 @@ export function readyToHandOver(order: CounterWaitingOrder | HeldOrderSummary): 
 export interface CounterReadyZone {
   id: string;
   name: string;
+  count: number;
   words: string;
 }
 
-export function counterReadyZones(
-  zones: readonly { id: string; name: string }[],
-  orders: readonly CounterWaitingOrder[],
-  held: readonly HeldOrderSummary[],
-): CounterReadyZone[] {
-  const counts = new Map<string, number>();
-  for (const order of [...orders, ...held]) {
-    const id = order.zoneId;
-    if (id !== null && readyToHandOver(order)) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  return zones.flatMap(({ id, name }) => {
-    const count = counts.get(id);
-    return count === undefined
+export function counterReadyZones(zones: readonly CounterZoneSummary[]): CounterReadyZone[] {
+  return zones.flatMap(({ id, name, ready }) => {
+    const count = ready.length;
+    return count === 0
       ? []
       : [
           {
             id,
             name,
+            count,
             words: countText(count, "floor.counter_ready_count", "floor.counter_ready_one"),
           },
         ];

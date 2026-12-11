@@ -1034,21 +1034,30 @@ it.each([false, true])(
       const chooser = await openZoneChooser(el);
       const mark = () =>
         chooser.querySelector('[data-floor-counter-zone="bar"] [data-mark="ready"]');
-      await vi.waitFor(() => expect(mark()?.textContent).toBe("1 ready to hand over"));
+      await vi.waitFor(() => expect(mark()?.textContent).toBe("1 ready"));
+      expect(getComputedStyle(mark()!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
       expect(listCounterWaiting).toHaveBeenCalledTimes(1);
 
       listCounterWaiting.mockResolvedValue([ready, hidden]);
       stream.event("ready");
       stream.event("change", JSON.stringify([{ type: "ticket_items" }]));
-      await vi.waitFor(() => expect(mark()?.textContent).toBe("2 ready to hand over"));
+      await vi.waitFor(() => expect(mark()?.textContent).toBe("2 ready"));
       expect(chooser.querySelector('[data-floor-counter-zone="shop"]')).toBeNull();
       await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
       const bar = page.getByRole("button", { name: /Bar.*1 ready to hand over/ });
+      const overview = el.shadowRoot!.querySelector("till-floor-screen")!.shadowRoot!;
+      const card = () => overview.querySelector('[data-floor-overview-counter="bar"]');
+      await vi.waitFor(() => {
+        expect(card()?.textContent ?? "").toContain("Pickup cake");
+        expect(card()?.textContent ?? "").toContain("Moved coffee");
+      });
+      expect(overview.querySelector('[data-floor-overview-counter="shop"]')).toBeNull();
       listWorkingOrders.mockResolvedValue([parkedOrder]);
       stream.event("change", JSON.stringify([{ type: "working_orders" }]));
       await expect.element(bar).toBeVisible();
       expect(page.getByRole("button", { name: /Shop.*ready to hand over/ }).query()).toBeNull();
-      await bar.click();
+      expect(card()?.textContent).not.toContain("Moved coffee");
+      await userEvent.click(page.elementLocator(card()!.querySelector("button")!));
       await expect.element(page.getByRole("heading", { name: "Ready to hand over" })).toBeVisible();
       await expect
         .element(page.getByRole("button", { name: "Handed over #41 Pickup cake", exact: true }))
@@ -2137,9 +2146,7 @@ describe("a handheld's zones", () => {
         expect(chooser.querySelector('[data-floor-zone="bar"]')).toBeNull();
         const bar = chooser.querySelector<HTMLButtonElement>('[data-floor-counter-zone="bar"]')!;
         await vi.waitFor(() =>
-          expect(bar.querySelector('[data-mark="ready"]')?.textContent).toBe(
-            "1 ready to hand over",
-          ),
+          expect(bar.querySelector('[data-mark="ready"]')?.textContent).toBe("1 ready"),
         );
         await userEvent.click(bar);
         await vi.waitFor(() => {
@@ -4186,12 +4193,16 @@ describe("a handheld's zones", () => {
       await page.viewport(1280, 760);
       const button = cards()[0]!;
       const map = root.querySelector("[data-floor-overview] wt-floor-map")!;
+      const counters = root.querySelector(".floor-counter-cards")!;
       const table = () => map.shadowRoot!.querySelector("[data-table-id='t-room']")!;
       await vi.waitFor(() => {
         const bounds = map.getBoundingClientRect();
         const work = root.querySelector(".floor-work")!.getBoundingClientRect();
         const shape = table().getBoundingClientRect();
-        expect(bounds.bottom).toBeGreaterThan(work.bottom - 24);
+        const counterBounds = counters.getBoundingClientRect();
+        expect(bounds.bottom).toBeGreaterThan(counterBounds.top - 32);
+        expect(bounds.bottom).toBeLessThan(counterBounds.top);
+        expect(counterBounds.bottom).toBeGreaterThan(work.bottom - 24);
         expect(shape.width).toBeGreaterThan(0);
         expect(shape.width).toBeCloseTo(shape.height);
         expect(shape.left).toBeGreaterThanOrEqual(bounds.left);
@@ -4315,11 +4326,9 @@ describe("a handheld's zones", () => {
         expect(readyBar(el)).toBeNull();
 
         const chooser = await openZoneChooser(el);
-        const mark = chooser.querySelector(
-          '[data-floor-zone="garden"] wt-lozenge[data-mark="ready"]',
-        );
-        expect(mark?.textContent).toMatch(/^Collect \d+ min ago$/);
-        expect(mark?.getAttribute("tone")).toBe("warning");
+        const mark = chooser.querySelector('[data-floor-zone="garden"] [data-mark="ready"]');
+        expect(mark?.textContent?.trim()).toMatch(/^Collect \d+ min ago$/);
+        expect(getComputedStyle(mark!).outlineStyle).toBe("solid");
         await userEvent.keyboard("{Escape}");
         await userEvent.click(cue()!);
         expect(await activeTab(el)).toBe("garden");
@@ -4387,9 +4396,9 @@ describe("a handheld's zones", () => {
       const readyShape = () => map.shadowRoot!.querySelector('[part="shape"][data-fill="ready"]');
       await vi.waitFor(() => expect(readyShape()).not.toBeNull());
       const readyColor = getComputedStyle(readyShape()!).backgroundColor;
-      const dot = scroller.querySelector("[data-floor-other-zone] > span")!;
-      expect(getComputedStyle(dot, "::before").backgroundColor).toBe(readyColor);
-      expect(getComputedStyle(dot, "::before").outlineStyle).toBe("solid");
+      const dot = scroller.querySelector("[data-floor-other-zone] [data-floor-alert-dot]")!;
+      expect(getComputedStyle(dot).backgroundColor).toBe(readyColor);
+      expect(getComputedStyle(dot).outlineStyle).toBe("solid");
       expect(readyRows(el).map((row) => row.dataset.jobTable)).toContain("t-room");
       expect(readyRows(el).map((row) => row.dataset.jobTable)).not.toContain("t-garden");
       const mapBox = map.getBoundingClientRect();
@@ -4405,13 +4414,11 @@ describe("a handheld's zones", () => {
       expect(map.getBoundingClientRect().top).toBe(mapBox.top);
       expect(bar.getBoundingClientRect().top).toBe(barBox.top);
       const chooser = await openZoneChooser(el);
-      const pill = chooser.querySelector<HTMLElementTagNameMap["wt-lozenge"]>(
-        '[data-floor-zone="garden"] wt-lozenge[data-mark="ready"]',
+      const chooserDot = chooser.querySelector(
+        '[data-floor-zone="garden"] [data-floor-alert-dot]',
       )!;
-      expect(pill.tone).toBe("warning");
-      const paint = getComputedStyle(pill.shadowRoot!.querySelector("span")!);
-      expect(paint.borderTopStyle).toBe("none");
-      expect(paint.outlineStyle).toBe("none");
+      expect(getComputedStyle(chooserDot).backgroundColor).toBe(readyColor);
+      expect(getComputedStyle(chooserDot).outlineColor).toBe(getComputedStyle(dot).outlineColor);
       await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
       await vi.waitFor(() =>
         expect(
