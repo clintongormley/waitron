@@ -12,6 +12,7 @@ import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.j
 import {
   isPhoneRowWidth,
   PHONE_ROW_MAX_WIDTH,
+  phoneJoinedRowInset,
   type PhoneRowSummary,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { navigationGuardFor } from "@waitron/ui/src/navigation-guard.js";
@@ -96,9 +97,9 @@ export class FloorPlansScreen extends LitElement {
       wt-data-table {
         max-inline-size: ${unsafeCSS(PHONE_ROW_MAX_WIDTH)};
       }
-      wt-data-table::part(zone-detail) {
+      wt-data-table::part(zone-row-content) {
         display: block;
-        padding-inline-start: var(--wt-space-3);
+        ${phoneJoinedRowInset}
         font-weight: var(--wt-font-weight-normal);
       }
       .title,
@@ -325,7 +326,7 @@ export class FloorPlansScreen extends LitElement {
     void this.updateComplete.then(() => {
       if (!this.isConnected) return;
       const probe = this.renderRoot.querySelector(".layout-probe")!;
-      // The layout swap changes the screen height. Only the probe's width affects the choice.
+      // The probe keeps its height when the screen swaps layouts.
       this.sizeObserver ??= new ResizeObserver(() => this.chooseLayout(probe));
       this.sizeObserver.observe(probe);
       this.chooseLayout(probe);
@@ -503,8 +504,10 @@ export class FloorPlansScreen extends LitElement {
       if (zone) {
         const { count, spareText } = this.zoneCounts(set, zone);
         return {
-          title: html`<span part="zone-detail">${zone.name}</span>`,
-          detail: html`<span part="zone-detail">${count}${spareText ? ` ${spareText}` : ""}</span>`,
+          title: html`<span part="zone-row-content">${zone.name}</span>`,
+          detail: html`<span part="zone-row-content"
+            >${count}${spareText ? ` ${spareText}` : ""}</span
+          >`,
         };
       }
       const periods = set.usedBy.map(({ name }) => name).join(", ") || t("floor_plans.not_used");

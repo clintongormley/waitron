@@ -89,6 +89,10 @@ export function renderPhoneRow(
   </span>`;
 }
 
+export const phoneJoinedRowInset = css`
+  padding-inline-start: var(--wt-space-3);
+`;
+
 export const phoneRowStyles = css`
   :host([phone-rows]) table {
     min-width: 0;

@@ -906,6 +906,9 @@ it("lets a viewer expand a set to read its zone counts with no edit links or men
   };
   expect(titleStart(zoneName)).toBeGreaterThan(titleStart(setName));
   expect(titleStart(zoneCounts)).toBe(titleStart(zoneName));
+  expect(Number(getComputedStyle(zoneName.firstElementChild!).fontWeight)).toBeLessThan(
+    Number(getComputedStyle(setName).fontWeight),
+  );
   expect(phone.querySelector("tbody a, wt-row-actions")).toBeNull();
 });
 
@@ -927,6 +930,8 @@ it("uses the available column width and returns focus to its department when the
   expect(phone.activeElement).toBe(toggle);
   expect(root.activeElement).toBe(phone.host);
   screen.style.width = "769px";
+  expect(phone.host.getBoundingClientRect().width).toBe(768);
+  expect(phone.host.hasAttribute("phone-rows")).toBe(true);
   await expect.poll(() => root.querySelector("table")).not.toBeNull();
   await expect.poll(() => root.activeElement).toBe(heading);
   await frames(2);

@@ -1070,9 +1070,10 @@ text inset. Phone rows use the regular vertical padding even if the table sets `
 Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional
 `disclosure.detail` stays beside the count. Use `disclosure.description` to name the row while leaving the count as the button’s label. The table keeps the row’s own
-action and uses the same expand and collapse state. Use `isPhoneRowWidth` from
-`wt-data-table-phone-row.ts` when a screen switches between a phone table and another layout.
-Limit that table to `PHONE_ROW_MAX_WIDTH` so it keeps its phone controls until the screen swaps it out. When the whole row toggles or the row has no
+action and uses the same expand and collapse state. Products Tree and Floor plans use
+`phoneJoinedRowInset` from `wt-data-table-phone-row.ts` to indent details below their parent rows.
+Floor plans uses `isPhoneRowWidth` to choose between its phone table and grid, and caps the phone table
+with `PHONE_ROW_MAX_WIDTH` so it keeps its controls until the grid replaces it. When the whole row toggles or the row has no
 children to show, the count is text.
 Headings remain accessible and appear when focused. Search,
 filters, sort and saved column choices still use the table’s regular columns. The column chooser

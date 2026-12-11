@@ -3,6 +3,7 @@ import type { Product } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
+import { phoneJoinedRowInset } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 
 export const productRowStyles = css`
   wt-data-table::part(thumb-frame),
@@ -84,7 +85,7 @@ export const productRowStyles = css`
   }
   wt-data-table[phone-rows]:not([data-list])::part(phone-variant-name),
   wt-data-table[phone-rows]:not([data-list])::part(phone-variant-status) {
-    padding-inline-start: var(--wt-space-3);
+    ${phoneJoinedRowInset}
   }
   wt-data-table[phone-rows]::part(price-unit) {
     white-space: nowrap;
