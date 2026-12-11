@@ -57,18 +57,20 @@ it.each([
 );
 
 it.each([
-  ["en", "Kitchen and Terrace"],
-  ["es", "Kitchen y Terrace"],
-  ["ca-ES", "Kitchen i Terrace"],
-  ["ca-ES-valencia", "Kitchen i Terrace"],
-  ["gl-ES", "Kitchen e Terrace"],
+  ["en", "Kitchen, Bar and Terrace"],
+  ["es", "Kitchen, Bar y Terrace"],
+  ["ca-ES", "Kitchen, Bar i Terrace"],
+  ["ca-ES-valencia", "Kitchen, Bar i Terrace"],
+  ["gl-ES", "Kitchen, Bar e Terrace"],
+  ["eu-ES", "Kitchen, Bar and Terrace"],
 ])("joins the linked screen names in the delete refusal in %s", (locale, names) => {
   setLocale(locale);
   const refusal = {
     code: "station.screen_in_use",
-    params: { count: 2 },
+    params: { count: 3 },
     targets: [
       { id: "kitchen", name: "Kitchen", profileId: "profile-kitchen" },
+      { id: "bar", name: "Bar", profileId: "profile-bar" },
       { id: "terrace", name: "Terrace", profileId: "profile-terrace" },
     ],
   };
@@ -83,6 +85,7 @@ it.each([
   expect(host.textContent).toContain(names);
   expect(Array.from(host.querySelectorAll("a"), (link) => link.textContent)).toEqual([
     "Kitchen",
+    "Bar",
     "Terrace",
   ]);
 });

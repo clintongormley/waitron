@@ -704,16 +704,20 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "route.released_at_closed_station": {
-    en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed or disabled. No route led to another station.",
-    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o desactivada. Ninguna ruta llevaba a otra estación.",
+    en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert.",
+    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o desactivada. Puede haber más platos afectados que no aparezcan en esta alerta.",
     "ca-ES":
-      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Cap ruta no duia a una altra estació.",
+      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguin en aquest avís.",
+    "ca-ES-valencia":
+      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguen en este avís.",
   },
   "route.waiting_at_closed_station": {
-    en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed or disabled. No route led to another station. The pass’s Fire sends side dishes to {station}.",
-    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o desactivada. Ninguna ruta llevaba a otra estación. La acción «Marchar» del pase envía las guarniciones a {station}.",
+    en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert. The pass’s Fire sends side dishes to {station}.",
+    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o desactivada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a {station}.",
     "ca-ES":
-      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Cap ruta no duia a una altra estació. Al passe, «Envia ara» envia les guarnicions a {station}.",
+      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguin en aquest avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
+    "ca-ES-valencia":
+      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguen en este avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
   },
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",

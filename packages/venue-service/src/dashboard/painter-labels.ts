@@ -9,9 +9,9 @@ type Department = Model["departments"][number];
 export function nameListFormatter(): Intl.ListFormat {
   const locale = currentLocale();
   const language = locale.split("-")[0];
-  if (language === "en" || language === "es") return new Intl.ListFormat(formatLocale(locale));
   // The Portuguese conjunction and comma pattern match Galician when Chromium lacks its list data.
-  return new Intl.ListFormat(language === "gl" ? [locale, "pt-PT"] : locale);
+  if (language === "gl") return new Intl.ListFormat([locale, "pt-PT"]);
+  return new Intl.ListFormat(language === "ca" ? locale : formatLocale(locale));
 }
 
 export function listOf(names: readonly string[]): string {
