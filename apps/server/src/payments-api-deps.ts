@@ -5,9 +5,7 @@ import type { PinThrottle, Permission } from "@waitron/identity";
 import type { CardProviderContribution, PaymentProvider } from "@waitron/payments";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
-import type { CardSimulatorSeat } from "./card-simulator.js";
 import type { TradingAdmission } from "./trading-admission.js";
-import type { OnboardingIntent } from "./trading-config.js";
 import type { TradingContext } from "./trading-context.js";
 
 /**
@@ -27,8 +25,6 @@ export interface PaymentsApiDeps {
   pool: CardProviderPool;
   providers: readonly CardProviderContribution[];
   simulator?: PaymentProvider;
-  cardSimulator?: CardSimulatorSeat;
-  onboardingIntent?: OnboardingIntent;
   fetch?: typeof fetch;
   /** Injected by tests; production gets one `createPinThrottle()` per mount. */
   pinThrottle?: PinThrottle;

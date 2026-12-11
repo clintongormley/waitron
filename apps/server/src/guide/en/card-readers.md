@@ -22,8 +22,7 @@ credentials and choose **Save**. For SumUp, enter your **API key**; if the key c
 merchant, choose one under **Merchant**. Saving takes you back to **Card readers**. More in
 [Set up a card provider](modules.md#set-up).
 
-On a Prepare box, to take payments through your provider's test account instead of the card
-simulator, see [Enable tips or a test account](modules.md#payment-settings).
+When you take a card payment at the till on a Demo or Prepare box, the box simulates the payment.
 
 ## Add a reader {#add-reader}
 

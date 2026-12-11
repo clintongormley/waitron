@@ -3180,66 +3180,50 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(readerRows(el)).toBe(0);
   });
 
-  it.each([undefined, "prepare"] as const)(
-    "offers one connection retry that reloads both card machine lists (%s)",
-    async (onboardingIntent) => {
-      const listReaders = vi.fn().mockRejectedValue({ code: "connection.failed" });
-      const getOtherCardMachines = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
-      const listPaymentProviders = vi.fn().mockRejectedValue({ code: "connection.failed" });
-      const listReaderHolders = vi.fn().mockRejectedValue({ code: "connection.failed" });
-      const getPaymentSettings = vi.fn().mockRejectedValue({ code: "connection.failed" });
-      const { el } = await mount(
-        liveApi({
-          listReaders,
-          getOtherCardMachines,
-          listPaymentProviders,
-          listReaderHolders,
-          getPaymentSettings,
-        }),
-        { onboardingIntent },
-      );
-      await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
-      await el.shadowRoot!.querySelector("dashboard-other-card-machines")!.updateComplete;
-      const retry = page.getByRole("button", { name: "Try again", exact: true });
-      expect(retry.elements()).toHaveLength(1);
-      expect(pageAlert(el)).toBeNull();
-      expect(page.getByText("Can't reach the box.", { exact: true }).elements()).toHaveLength(1);
+  it("offers one connection retry that reloads both card machine lists", async () => {
+    const listReaders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+    const getOtherCardMachines = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
+    const listPaymentProviders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+    const listReaderHolders = vi.fn().mockRejectedValue({ code: "connection.failed" });
+    const { el } = await mount(
+      liveApi({
+        listReaders,
+        getOtherCardMachines,
+        listPaymentProviders,
+        listReaderHolders,
+      }),
+    );
+    await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+    await el.shadowRoot!.querySelector("dashboard-other-card-machines")!.updateComplete;
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    expect(retry.elements()).toHaveLength(1);
+    expect(pageAlert(el)).toBeNull();
+    expect(page.getByText("Can't reach the box.", { exact: true }).elements()).toHaveLength(1);
 
-      listPaymentProviders.mockResolvedValue(PROVIDERS);
-      listReaderHolders.mockResolvedValue([]);
-      listReaders.mockResolvedValue(READERS);
-      getPaymentSettings.mockResolvedValue({
-        revision: 1,
-        tipsEnabled: true,
-        testProviders: false,
-        testProvidersAvailable: true,
-      });
-      let reply!: (view: OtherCardMachinesView) => void;
-      getOtherCardMachines.mockImplementation(
-        () =>
-          new Promise<OtherCardMachinesView>((resolve) => {
-            reply = resolve;
-          }),
-      );
-      await retry.click();
-      await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
-      expect(failBox(el)).not.toBeNull();
-      expect(page.getByText("Can't reach the box.", { exact: true }).elements()).toHaveLength(1);
-      reply({
-        revision: 1,
-        otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
-      });
-      await expect.element(page.getByRole("group", { name: "Bar terminal" })).toBeVisible();
-      await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
-      expect(listReaders).toHaveBeenCalledTimes(2);
-      expect(getOtherCardMachines).toHaveBeenCalledTimes(2);
-      if (onboardingIntent === "prepare")
-        await expect
-          .element(page.getByRole("switch", { name: t("payments.test_providers_label") }))
-          .toBeVisible();
-      expect(retry.elements()).toHaveLength(0);
-    },
-  );
+    listPaymentProviders.mockResolvedValue(PROVIDERS);
+    listReaderHolders.mockResolvedValue([]);
+    listReaders.mockResolvedValue(READERS);
+    let reply!: (view: OtherCardMachinesView) => void;
+    getOtherCardMachines.mockImplementation(
+      () =>
+        new Promise<OtherCardMachinesView>((resolve) => {
+          reply = resolve;
+        }),
+    );
+    await retry.click();
+    await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+    expect(failBox(el)).not.toBeNull();
+    expect(page.getByText("Can't reach the box.", { exact: true }).elements()).toHaveLength(1);
+    reply({
+      revision: 1,
+      otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
+    });
+    await expect.element(page.getByRole("group", { name: "Bar terminal" })).toBeVisible();
+    await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+    expect(listReaders).toHaveBeenCalledTimes(2);
+    expect(getOtherCardMachines).toHaveBeenCalledTimes(2);
+    expect(retry.elements()).toHaveLength(0);
+  });
 
   it("names Other card machines when that list alone fails", async () => {
     const { el } = await mount(
@@ -3315,34 +3299,22 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(text(pageAlert(el))).toBe(codeMessage("server.internal"));
   });
 
-  it("retries the remaining failed reads on Prepare after the reader list loads", async () => {
+  it("retries the other card machines after the reader list loads", async () => {
     const getOtherCardMachines = vi.fn().mockRejectedValue({ code: "connection.failed" });
-    const getPaymentSettings = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
-    const { el } = await mount(liveApi({ getOtherCardMachines, getPaymentSettings }), {
-      onboardingIntent: "prepare",
-    });
+    const { el } = await mount(liveApi({ getOtherCardMachines }));
     expect(readerRows(el)).toBe(READERS.length);
     expect(failBox(el)).toBeNull();
     const retry = page.getByRole("button", { name: "Try again", exact: true });
     expect(retry.elements()).toHaveLength(1);
     const notice = q(el, "[data-first-read-failed]")!;
-    const settings = q(el, "dashboard-payments-settings")!;
+    const readers = q(el, "[data-test=readers-section]")!;
     expect(
-      settings.getBoundingClientRect().top - notice.getBoundingClientRect().bottom,
+      readers.getBoundingClientRect().top - notice.getBoundingClientRect().bottom,
     ).toBeGreaterThanOrEqual(12);
 
     getOtherCardMachines.mockResolvedValue({ revision: 1, otherCardMachines: [] });
-    getPaymentSettings.mockResolvedValue({
-      revision: 1,
-      tipsEnabled: true,
-      testProviders: false,
-      testProvidersAvailable: true,
-    });
     await retry.click();
     await expect.element(page.getByText("No other card machines yet.")).toBeVisible();
-    await expect
-      .element(page.getByRole("switch", { name: t("payments.test_providers_label") }))
-      .toBeVisible();
     expect(retry.elements()).toHaveLength(0);
   });
 

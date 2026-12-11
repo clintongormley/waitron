@@ -17,7 +17,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "payment.provider_merchant_ambiguous": 409,
   "payment.provider_in_use": 409,
   "payment.provider_disabled": 409,
-  "payment.test_providers_prepare_only": 409,
   "module.disabled": 409,
   "settings.out_of_date": 409,
   "settings.invalid": 500,

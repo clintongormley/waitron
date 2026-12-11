@@ -78,7 +78,6 @@ import {
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import { readerDiscoveryStyles } from "./reader-discovery.styles.js";
-import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
   readerListNote,
@@ -339,9 +338,6 @@ export class PaymentsScreen extends LitElement {
 
   @property({ attribute: false }) simulatedCardPayments?: boolean;
 
-  /** Only a Prepare box offers the providers' test accounts, so only it draws their settings. */
-  @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
-
   @property({ attribute: false }) surface: "readers" | "checks" = "readers";
 
   /** This session may open Device profiles and change a profile's readers there. */
@@ -473,7 +469,6 @@ export class PaymentsScreen extends LitElement {
   #readErrorShown: ListReadFailure = null;
   #retryingReaderConnection = false;
   @state() private machinesUnreachable = false;
-  @state() private settingsUnreachable = false;
   @state() private retainingPartial = false;
   @state() private confirmingPartial: StuckBillPaymentRow | null = null;
   @state() private billPayments: StuckBillPaymentRow[] = [];
@@ -790,8 +785,6 @@ export class PaymentsScreen extends LitElement {
         this.#load(),
         connection &&
           this.renderRoot.querySelector("dashboard-other-card-machines")?.retryConnectionRead(),
-        connection &&
-          this.renderRoot.querySelector("dashboard-payments-settings")?.retryConnectionRead(),
       ]);
     } finally {
       this.#retryingReaderConnection = false;
@@ -2592,9 +2585,8 @@ export class PaymentsScreen extends LitElement {
 
   #renderReaders(): TemplateResult {
     const readerConnection = isUnreachableReadError(this.readersLoadError?.error);
-    const secondaryConnection = this.machinesUnreachable || this.settingsUnreachable;
     const error =
-      (readerConnection || secondaryConnection) && this.#readErrorShown === "unreachable"
+      (readerConnection || this.machinesUnreachable) && this.#readErrorShown === "unreachable"
         ? null
         : this.errorKey;
     const missing = error === "payments.linked_reader_missing";
@@ -2614,21 +2606,8 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${
-        !readerConnection && secondaryConnection
+        !readerConnection && this.machinesUnreachable
           ? dashboardReadNotice({ code: "connection.failed" }, () => this.#retryReaderReads(true))
-          : nothing
-      }
-      ${
-        this.onboardingIntent === "prepare"
-          ? html`<dashboard-payments-settings
-              .api=${this.api}
-              .onConnectionFailure=${(failed: boolean) => {
-                this.settingsUnreachable = failed;
-              }}
-              @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
-                this.simulatedCardPayments = event.detail;
-              }}
-            ></dashboard-payments-settings>`
           : nothing
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}

@@ -5,10 +5,10 @@ import * as payments from "./index.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-it("defaults providers to On and keeps both switches off before the first save", async () => {
+it("defaults providers to On and keeps tips off before the first save", async () => {
   expect(payments.PAYMENTS_SETTINGS).toBeDefined();
   expect(await payments.readPaymentsSettings(suite.db)).toEqual({
-    doc: { providers: {}, tipsEnabled: false, testProviders: false, otherCardMachines: [] },
+    doc: { providers: {}, tipsEnabled: false, otherCardMachines: [] },
     revision: 0,
   });
   expect(payments.PAYMENTS_SETTINGS.parse({ providers: { stripe: false, sumup: true } })).toEqual({
@@ -16,7 +16,6 @@ it("defaults providers to On and keeps both switches off before the first save",
     doc: {
       providers: { stripe: false, sumup: true },
       tipsEnabled: false,
-      testProviders: false,
       otherCardMachines: [],
     },
   });
@@ -36,13 +35,12 @@ it.each(
   expect(payments.PAYMENTS_SETTINGS.parse(value).ok).toBe(false);
 });
 
-it("saves both switches with the explicit provider choice", async () => {
+it("saves the tips setting with the explicit provider choice", async () => {
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, payments.PAYMENTS_SETTINGS, {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
-        testProviders: true,
         otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
       },
       expectedRevision: 0,
@@ -53,20 +51,16 @@ it("saves both switches with the explicit provider choice", async () => {
     doc: {
       providers: { stripe: false },
       tipsEnabled: true,
-      testProviders: true,
       otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
     },
     revision: 1,
   });
 });
 
-it.each([
-  ["tipsEnabled", "yes"],
-  ["testProviders", null],
-])("names a malformed %s switch", (field, value) => {
-  expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, [field]: value })).toEqual({
+it("names a malformed tips switch", () => {
+  expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, tipsEnabled: "yes" })).toEqual({
     ok: false,
-    field,
+    field: "tipsEnabled",
   });
 });
 
@@ -81,7 +75,7 @@ it("keeps a valid list of other card machines", () => {
   ];
   expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, otherCardMachines })).toEqual({
     ok: true,
-    doc: { providers: {}, tipsEnabled: false, testProviders: false, otherCardMachines },
+    doc: { providers: {}, tipsEnabled: false, otherCardMachines },
   });
 });
 

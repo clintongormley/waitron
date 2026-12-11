@@ -27,9 +27,6 @@ export class VenuePaymentsPanel extends PaymentSwitchPanel {
       }
     `,
   ];
-  protected readonly field = "tipsEnabled";
-  protected readonly conflictKey = "venue_settings.payments_refreshed";
-
   readonly #firstRead = new FirstListRead(this, () => this.draft === undefined && !this.readError, {
     reflectWaiting: true,
   });

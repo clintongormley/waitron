@@ -6,13 +6,10 @@ import type { StuckTenderRefundRow, TenderRefundView } from "./tender-refund-typ
 
 export interface PaymentSettingsEdit {
   tipsEnabled: boolean;
-  testProviders: boolean;
   revision: number;
 }
 
-export interface PaymentSettingsView extends PaymentSettingsEdit {
-  testProvidersAvailable: boolean;
-}
+export type PaymentSettingsView = PaymentSettingsEdit;
 
 export interface OtherCardMachine {
   id: string;

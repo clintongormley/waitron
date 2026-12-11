@@ -6,10 +6,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PaymentSettingsEdit, PaymentSettingsView } from "../api/payments-api.js";
+import type { PaymentSettingsView } from "../api/payments-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import {
   dashboardReadNotice,
@@ -17,26 +16,9 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
-type Field = "tipsEnabled" | "testProviders";
-
 export const paymentSwitchStyles = [switchHintStyles, dashboardReadNoticeStyles];
 
-/** A Prepare box alone may switch test accounts on, so a value read elsewhere is sent off. */
-function asRead(view: PaymentSettingsView): Omit<PaymentSettingsEdit, "revision"> {
-  return {
-    tipsEnabled: view.tipsEnabled,
-    testProviders: view.testProvidersAvailable && view.testProviders,
-  };
-}
-
-/**
- * One payment-settings switch with its own Save. The route saves both switches at once, so the
- * save sends the other switch as `asRead` gives it, under the revision read.
- */
 export abstract class PaymentSwitchPanel extends LitElement {
-  protected abstract readonly field: Field;
-  /** Said when a save is refused because the settings changed after they were read. */
-  protected abstract readonly conflictKey: StringKey;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) onConnectionFailure?: (
     failed: boolean,
@@ -100,7 +82,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
 
   #resetDraft(view: PaymentSettingsView): void {
     this.#read = view;
-    this.draft = asRead(view)[this.field];
+    this.draft = view.tipsEnabled;
     if (this.#scope === undefined) {
       const { scope } = draftScopeFor<boolean>(this, {
         id: this,
@@ -133,8 +115,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
     const generation = this.#generation;
     try {
       const saved = await this.api.savePaymentSettings({
-        ...asRead(this.#read),
-        [this.field]: draft,
+        tipsEnabled: draft,
         revision: this.#read.revision,
       });
       if (generation !== this.#generation) return;
@@ -150,9 +131,9 @@ export abstract class PaymentSwitchPanel extends LitElement {
           if (generation !== this.#generation) return;
           this.#received(view);
           this.#resetDraft(this.latest!);
-          this.draft = asRead({ ...view, [this.field]: draft })[this.field];
+          this.draft = draft;
           this.#scope?.changed();
-          this.saveError = this.conflictKey;
+          this.saveError = "venue_settings.payments_refreshed";
         } catch (refreshError) {
           if (generation === this.#generation) this.saveError = codeOf(refreshError);
         }
@@ -179,7 +160,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
   protected renderSwitch(label: string, hint: string) {
     return switchWithHint(
       html`<wt-switch
-        name=${this.field}
+        name="tipsEnabled"
         label=${label}
         description=${hint}
         .checked=${this.draft!}
@@ -193,7 +174,8 @@ export abstract class PaymentSwitchPanel extends LitElement {
   protected renderActions() {
     const action = saveActionState(this.#scope);
     const error = this.saveError;
-    const message = error === this.conflictKey ? t(this.conflictKey) : error && codeMessage(error);
+    const message =
+      error === "venue_settings.payments_refreshed" ? t(error) : error && codeMessage(error);
     return html`<wt-form-actions .error=${message}>
       <wt-button
         variant=${action.variant}

@@ -136,7 +136,7 @@ import {
   type StepDownResult,
 } from "./handover-stepdown.js";
 import { closeAll } from "./close-all.js";
-import { createCardSimulatorSeat } from "./card-simulator.js";
+import { buildCardProvider } from "./card-simulator.js";
 import { StripeReconciler } from "@waitron/payments-stripe";
 import {
   type CardProviderRuntimeDeps,
@@ -2712,11 +2712,11 @@ async function bootServer(
     log,
   );
   const { contentLanguageRules, contentLanguageNote } = await readVenueContentLanguagePolicy(db);
-  const cardSimulator = await createCardSimulatorSeat({
+  const cardSimulator = buildCardProvider(
     db,
-    onboardingIntent: config.onboardingIntent,
-    paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
-  });
+    config.onboardingIntent,
+    enabledAtStart.some((module) => module.name === "payments"),
+  );
   // One pool, shared by the pay route and the payments management surface below, so a reader added
   // or a credential rotated there evicts the exact provider the next sale uses.
   const cardPool =
@@ -2773,10 +2773,8 @@ async function bootServer(
       bookingPayments: enabledBookingPayments(enabledAtStart),
       tableRemovals,
       secureCookies,
-      get cardProvider() {
-        return cardSimulator.current();
-      },
-      refundSimulator: cardSimulator.forExistingPayments,
+      cardProvider: cardSimulator,
+      refundSimulator: cardSimulator,
       pool: cardPool,
       paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
       disk: diskFull,
@@ -3181,9 +3179,7 @@ async function bootServer(
         pool: cardPool,
         paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
         providers: CARD_PROVIDERS,
-        simulator: cardSimulator.forExistingPayments,
-        cardSimulator,
-        onboardingIntent: config.onboardingIntent,
+        simulator: cardSimulator,
         attendance: attendanceRecorder,
         clockUnconfirmed: startClockHolds,
       },
@@ -3546,9 +3542,7 @@ async function bootServer(
       readTradingAdmission: () => tradingAdmission.snapshot(),
       venueLocale,
       onboardingIntent: config.onboardingIntent,
-      get simulatedCardPayments() {
-        return cardSimulator.current() !== undefined;
-      },
+      simulatedCardPayments: cardSimulator !== undefined,
       changePosition: () => liveEvents.position,
       modules: enabledAtStart.map((m) => m.name),
       credentialKeyRing: ring,
@@ -4739,7 +4733,7 @@ async function bootServer(
   // Read once: rows naming this box as destination appear only in a promotion, which restarts it.
   const takenOverFrom = await readTakenOverFrom(db, tradingContext.nodeId);
   const refundProviderFor = refundProvidersOf({
-    simulator: cardSimulator.forExistingPayments,
+    simulator: cardSimulator,
     pool: cardPool,
   });
   jobRunner.add(
@@ -4752,7 +4746,7 @@ async function bootServer(
               db,
               pool: cardPool,
               contributions: CARD_PROVIDERS,
-              simulator: cardSimulator.forExistingPayments,
+              simulator: cardSimulator,
             }),
         owners: () => sweepOwners(tradingContext.nodeId, readSingletonRole(), takenOverFrom),
         settle: (stopSignal) =>

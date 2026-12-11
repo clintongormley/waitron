@@ -69,15 +69,12 @@ export function mountPaymentsProviderSettingsRoutes(
   ) => Promise<T>,
   requirePaymentsEnabled: (tx: Transaction) => Promise<void>,
 ): void {
-  const testProvidersAvailable = deps.onboardingIntent === "prepare";
   function paymentSettingsAnswer({
     doc,
     revision,
   }: Awaited<ReturnType<typeof readPaymentsSettings>>) {
     return {
       tipsEnabled: doc.tipsEnabled,
-      testProviders: doc.testProviders,
-      testProvidersAvailable,
       revision,
     };
   }
@@ -93,24 +90,18 @@ export function mountPaymentsProviderSettingsRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
-      const { tipsEnabled, testProviders } = body;
+      const { tipsEnabled } = body;
       if (typeof tipsEnabled !== "boolean")
         throw new AppError("management.request_invalid", { field: "tipsEnabled" });
-      if (typeof testProviders !== "boolean")
-        throw new AppError("management.request_invalid", { field: "testProviders" });
       const revision = requireRevision(body.revision);
-      const { saved, practiceChanged } = await gated(sessionId, async (tx, personId) => {
-        if (testProviders && !testProvidersAvailable)
-          throw new AppError("payment.test_providers_prepare_only", {});
+      const saved = await gated(sessionId, async (tx, personId) => {
         const { doc } = await readPaymentsSettings(tx);
-        const saved = await saveSettings(tx, PAYMENTS_SETTINGS, {
-          doc: { ...doc, tipsEnabled, testProviders },
+        return saveSettings(tx, PAYMENTS_SETTINGS, {
+          doc: { ...doc, tipsEnabled },
           expectedRevision: revision,
           personId,
         });
-        return { saved, practiceChanged: doc.testProviders !== testProviders };
       });
-      if (practiceChanged && testProvidersAvailable) await deps.cardSimulator?.reapply();
       return c.json(paymentSettingsAnswer(saved));
     }),
   );

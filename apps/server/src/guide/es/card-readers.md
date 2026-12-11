@@ -25,9 +25,8 @@ introduce tu **Clave de API**; si abarca más de un comercio, elige uno en **Com
 vuelves a **Lectores de tarjetas**. Más información en
 [Configurar un proveedor de tarjeta](modules.md#set-up).
 
-En un servidor configurado para Preparar, para cobrar con la cuenta de prueba de tu proveedor en
-lugar del simulador de tarjetas, consulta
-[Activar las propinas o una cuenta de prueba](modules.md#payment-settings).
+Cuando cobras con tarjeta en la caja de un servidor en modo Demostración o Preparación, el
+servidor simula el pago.
 
 ## Añadir un lector {#add-reader}
 

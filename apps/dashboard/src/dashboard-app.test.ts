@@ -10079,24 +10079,6 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     expect(payments.simulatedCardPayments).toBe(true);
   });
 
-  it.each(["prepare", "live"] as const)(
-    "hands the Card readers page the %s intent the session reads",
-    async (onboardingIntent) => {
-      history.replaceState(null, "", "/payments");
-      const { el } = await mountWidget<DashboardApp>("dashboard-app", {
-        api: Object.assign(faceApi(), {
-          getMe: vi.fn().mockResolvedValue({ ...meResponse, onboardingIntent }),
-        }),
-        request: stubRequest,
-      });
-      await flush(el);
-      const payments = el.shadowRoot!.querySelector<HTMLElement & { onboardingIntent?: string }>(
-        "dashboard-payments-screen",
-      )!;
-      expect(payments.onboardingIntent).toBe(onboardingIntent);
-    },
-  );
-
   it("follows a Go to from the Alerts face, keeping the event inside the shell", async () => {
     history.replaceState(null, "", "/alerts");
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {

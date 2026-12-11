@@ -199,14 +199,13 @@ it("refuses a menu colour no save would store", () => {
   );
 });
 
-it("carries tips and other card machines and keeps the destination's provider and practice choices", async () => {
+it("carries tips and other card machines and keeps the destination's provider choices", async () => {
   const otherCardMachines = [{ id: "m1", name: "Bar terminal", paysInto: "connected_account" }];
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, payments, {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
-        testProviders: true,
         otherCardMachines,
       },
       expectedRevision: 0,
@@ -222,7 +221,6 @@ it("carries tips and other card machines and keeps the destination's provider an
       doc: {
         providers: { sumup: false },
         tipsEnabled: false,
-        testProviders: true,
         otherCardMachines: [{ id: "m9", name: "Old", paysInto: "other" }],
       },
       expectedRevision: 1,
@@ -233,7 +231,6 @@ it("carries tips and other card machines and keeps the destination's provider an
   expect((await readSettings(suite.db, payments)).doc).toEqual({
     providers: { sumup: false },
     tipsEnabled: true,
-    testProviders: true,
     otherCardMachines,
   });
 });
@@ -261,7 +258,6 @@ it("refuses an imported payment document whose machine list is null and keeps th
   const stored = {
     providers: {},
     tipsEnabled: false,
-    testProviders: false,
     otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
   };
   await withTransaction(suite.db, (tx) =>

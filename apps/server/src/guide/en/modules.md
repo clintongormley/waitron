@@ -14,15 +14,12 @@ The **Enabled**, **Disabled** and **All** filters show a module's state separate
 configuration. **Add a module** shows disabled modules in the same list. Choose **All categories**
 to see all optional modules.
 
-## Enable tips or a test account {#payment-settings}
+## Enable tips {#payment-settings}
 
 Open **Venue settings → Venue** and find **Payments**. Turn on **Offer tips at the till** and
 choose **Save**. With tips on, **Pay** on a table's bill first shows the guest their bill.
 
-On a Prepare box, configure your provider's test credentials in **Modules** first. Open
-**Card readers** under **Hardware**. In **Settings** at the top of the page, turn on
-**Use card providers' test accounts** and choose **Save**.
-Turn it off to return to the card simulator.
+When you take a card payment at the till on a Demo or Prepare box, the box simulates the payment.
 
 ## Disconnect a card provider {#disconnect-provider}
 
