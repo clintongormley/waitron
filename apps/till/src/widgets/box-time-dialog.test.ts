@@ -630,7 +630,7 @@ describe("till-box-time-dialog", () => {
       expect(api.boxClockConfirm).not.toHaveBeenCalled();
     });
   });
-  it("words an administrator's refused PIN as sentences of its own, in each language", () => {
+  it("words an administrator's refused PIN as sentences naming no next step, in English and Spanish", () => {
     const keys = [
       "box_time.admin_refused.pin_invalid",
       "box_time.admin_refused.pin_throttled",
@@ -639,7 +639,7 @@ describe("till-box-time-dialog", () => {
     for (const words of [en, es])
       for (const key of keys) {
         expect(words[key], key).toMatch(/\.$/);
-        expect(words[key], key).not.toBe(words["pin.invalid"]);
+        expect(words[key], key).not.toMatch(/try again|int\u00e9ntalo|vuelve a intentarlo/i);
         expect(words[key], key).not.toMatch(/Choose someone|Elige a alguien/);
       }
   });

@@ -2181,8 +2181,8 @@ export const en = {
   "table.pick_on_bill": "{n} on the bill",
   "table.move_dishes_includes": "With {dishes}",
   // Errors
-  "pin.invalid": "Wrong PIN, try again",
-  "pin.throttled": "Too many wrong PINs. Wait a moment, then try again",
+  "pin.invalid": "Wrong PIN.",
+  "pin.throttled": "Too many wrong PINs.",
   "sale.error": "Request unsuccessful, please try again.",
   "sale.payment_in_flight": "A card payment for this order is in progress.",
   "sale.email_unavailable_print":
@@ -5260,8 +5260,8 @@ export const es: Record<StringKey, string> = {
   "table.move_dishes_table_destination": "a una cuenta nueva en {table}",
   "table.pick_on_bill": "{n} en la cuenta",
   "table.move_dishes_includes": "Con {dishes}",
-  "pin.invalid": "PIN incorrecto, inténtalo de nuevo",
-  "pin.throttled": "Demasiados PIN incorrectos. Espera un momento y vuelve a intentarlo",
+  "pin.invalid": "PIN incorrecto.",
+  "pin.throttled": "Demasiados PIN incorrectos.",
   "sale.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "sale.payment_in_flight": "Se está cobrando este pedido con tarjeta.",
   "sale.email_unavailable_print":

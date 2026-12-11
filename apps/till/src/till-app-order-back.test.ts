@@ -792,7 +792,6 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await expect
         .element(page.getByText(t("override.pin_invalid"), { exact: true }))
         .toBeVisible();
-      expect(page.getByText(t("pin.invalid")).elements()).toEqual([]);
       await expectStillAsked(asked);
 
       await typeStepPin(asked, "77");

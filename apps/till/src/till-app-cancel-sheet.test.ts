@@ -1665,7 +1665,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
   });
 
-  it("on a sideways phone scrolls the emptied dots to the top of the rows after a wrong PIN, the last key row wholly behind the buttons", async () => {
+  it("on a sideways phone scrolls the emptied dots into view after a wrong PIN, cutting no key row with the buttons", async () => {
     await page.viewport(844, 390);
     try {
       const { el, step } = await tappedRefusal({ code: "pin.invalid" });
@@ -1677,8 +1677,10 @@ describe("a table's dish cancel the box says would close the bill", () => {
       const at = JSON.stringify({ view, dots, actions, keys, scrollTop: rows.scrollTop });
       expect(step.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(0);
       expect(rows.scrollTop, at).toBeGreaterThan(0);
-      expect(Math.abs(dots.top - view.top), at).toBeLessThanOrEqual(1);
-      for (const key of keys.slice(-3)) expect(key.top, at).toBeGreaterThanOrEqual(actions.top);
+      expect(dots.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
+      expect(dots.bottom, at).toBeLessThanOrEqual(actions.top + 0.5);
+      for (const key of keys)
+        expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
     } finally {
       await page.viewport(1280, 900);
     }
@@ -1708,6 +1710,63 @@ describe("a table's dish cancel the box says would close the bill", () => {
       }
     },
   );
+
+  it.each([
+    ["while the approver waits", { code: "pin.throttled", retryAfterSeconds: 30 }],
+    ["after a wrong PIN", { code: "pin.invalid" }],
+  ])(
+    "cuts no key row with the buttons when the till turns to a sideways phone %s",
+    async (_, refusal) => {
+      await page.viewport(1280, 800);
+      try {
+        const { el, step } = await tappedRefusal(refusal);
+        await frames();
+        expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+        await page.viewport(844, 390);
+        await expect.poll(() => stepSheet(el).hasAttribute("data-sheet-panel")).toBe(false);
+        const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+        await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+        await frames(4);
+        const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+        const { actions, keys } = stepBoxes(el);
+        const at = JSON.stringify({ actions, keys, scrollTop: rows.scrollTop });
+        expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent, at).not.toBe("");
+        for (const key of keys)
+          expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it("leaves the rows where the person scrolled them when the till resizes after a typed digit cleared the wrong PIN", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el, step } = await tappedRefusal({ code: "pin.invalid" });
+      await frames();
+      await typeApproverPin(step, "5");
+      expect(step.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      const before = stepBoxes(el);
+      const key = before.keys.find(({ bottom }) => bottom > before.actions.top) ?? before.keys[0]!;
+      rows.scrollTop += key.top + key.height / 2 - before.actions.top;
+      await frames();
+      const scrolled = rows.scrollTop;
+      const height = rows.clientHeight;
+      await page.viewport(844, 396);
+      await frames(4);
+      expect(rows.clientHeight).not.toBe(height);
+      const { actions, keys } = stepBoxes(el);
+      const at = JSON.stringify({ actions, keys, scrolled, scrollTop: rows.scrollTop });
+      expect(
+        keys.some(({ top, bottom }) => top < actions.top && bottom > actions.top),
+        at,
+      ).toBe(true);
+      expect(rows.scrollTop, at).toBe(scrolled);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
 
   it("on a 390 × 844 phone leaves room under what is approved, the dish row whole above the step", async () => {
     await page.viewport(390, 844);

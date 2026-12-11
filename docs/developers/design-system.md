@@ -1853,6 +1853,12 @@ editor, below):
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
   Not covered: a button disabled only while a request is being sent, an action blocked by its own
   field checks on other screens, and the sign-in screens. Nothing guards it across screens.
+  **Exception: the manager's PIN's Authorise** (`till-supervisor-override-dialog`) stays `primary`
+  in its window, sheet and step forms, disabled while no PIN is typed or a wait after wrong PINs
+  runs; while the PIN is checked it shows a spinner instead (watcher, 2026-12-11 21:02, A1762 PR 7).
+  Guard: "draws an unavailable Authorise in the main colour in the %s" in
+  `apps/till/src/widgets/supervisor-override-dialog.test.ts`, the sheet and step forms as they open
+  only.
 
 The forms that follow the rule are listed in the A331
 [backlog](../backlog/dashboard.md#a-forms-save-stays-quiet-and-disabled-until-something-changes-a331-owner-2026-10-07)
@@ -2736,8 +2742,13 @@ both bubble and compose, so the host stops `override-confirm` where it handles i
 app's own `override-confirm` listener, the cash drawer's approval, hears it too.
 `requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
 digits before calling `proceed`; with none typed it does not ask.
-After a wrong PIN, where the rows around the step scroll, it scrolls them so the emptied dots
-start them.
+After a refusal, where the rows around the step scroll, it scrolls them so the buttons' top edge
+cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the emptied dots to the
+top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far
+enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
+just far enough that it lies wholly above; while the approver waits out too many wrong PINs it
+always scrolls on. While the refusal's line shows, it repeats that last check whenever the rows
+change size, as when the device turns.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 

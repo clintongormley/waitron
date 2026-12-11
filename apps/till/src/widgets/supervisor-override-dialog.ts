@@ -66,10 +66,17 @@ export function afterApproverRefused<
     : { ...open, busy: false, approval: undefined, ...closed, refusal: overrideErrorText(code) };
 }
 
+export function pinRefusalKey(
+  code: string,
+): "override.pin_invalid" | "override.pin_throttled" | null {
+  if (code === "pin.invalid") return "override.pin_invalid";
+  return code === "pin.throttled" ? "override.pin_throttled" : null;
+}
+
 /** It NEVER surfaces the raw code — a domain code is an internal contract, not UI copy. */
 export function overrideErrorText(code: string): string {
-  if (code === "pin.invalid") return t("override.pin_invalid");
-  if (code === "pin.throttled") return t("override.pin_throttled");
+  const pin = pinRefusalKey(code);
+  if (pin !== null) return t(pin);
   return code === "authorization.not_permitted" ? codeMessage(code) : t("override.error");
 }
 
@@ -282,6 +289,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   override disconnectedCallback(): void {
     this.coverUnderlay?.(false);
+    this.#refit.disconnect();
     this.pin = "";
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -335,11 +343,20 @@ export class TillSupervisorOverrideDialog extends LitElement {
       this.#focusEntry();
     if (this.#refusalFor(this.selected) === null) return;
     if (this.#wait.remaining === 0) this.#showDots();
-    else this.#uncutKeys();
+    this.#uncutKeys();
+    const rows = scrollersOf(this).find((scroller) => scroller !== null);
+    if (rows) this.#refit.observe(rows);
   }
 
-  /** The countdown makes the buttons taller; scrolls the rows just enough that no key row is cut
-   * by them, leaving Who approves, where the focus is, in view. */
+  // Turning the device resizes the rows, which moves the buttons' top edge across the pad.
+  readonly #refit = new ResizeObserver(() => {
+    if (this.#errorText() !== "") this.#uncutKeys();
+  });
+
+  /** Where the buttons' top edge cuts a key row, scrolls the rows just far enough that the row is
+   * whole: back with no wait running, where the rows are scrolled that far, so it lies below the
+   * edge and the dots above it move down rather than up out of view; otherwise on, so it lies
+   * above. */
   #uncutKeys(): void {
     const pad = this.renderRoot.querySelector("till-numeric-pad");
     const rows = pad === null ? undefined : scrollersOf(pad).at(-1);
@@ -349,11 +366,13 @@ export class TillSupervisorOverrideDialog extends LitElement {
     const cut = [...(pad.shadowRoot?.querySelectorAll("[data-key]") ?? [])]
       .map((key) => key.getBoundingClientRect())
       .find(({ top, bottom }) => top < line && bottom > line);
-    if (cut !== undefined) rows.scrollTop += cut.bottom - line;
+    if (cut === undefined) return;
+    if (this.#wait.remaining === 0 && rows.scrollTop >= line - cut.top)
+      rows.scrollTop -= line - cut.top;
+    else rows.scrollTop += cut.bottom - line;
   }
 
-  /** Scrolls the rows around a short step so the emptied dots start them: Who approves just above,
-   * and no key row cut by the buttons. */
+  /** Scrolls the rows around a short step so the emptied dots start them, as far as they scroll. */
   #showDots(): void {
     const dots = this.renderRoot.querySelector(".pin-dots");
     const rows = dots === null ? null : scrollersOf(dots).at(-1);

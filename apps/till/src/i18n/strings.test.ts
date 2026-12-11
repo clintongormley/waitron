@@ -517,6 +517,19 @@ describe("till messages name the problem or the available control", () => {
     expect(catalogues["es-ES"]?.[key]).toBe(spanish);
   });
 
+  it.each(["pin.invalid", "pin.throttled"] as const)(
+    "the sign-in's %s ends with a full stop and names no next step, in every language",
+    (key) => {
+      for (const locale of Object.keys(catalogues)) {
+        const text = t(key, locale);
+        expect(text, locale).toMatch(/\.$/);
+        expect(text, locale).not.toMatch(
+          /try again|wait a moment|inténtalo|vuelve a intentarlo|espera un moment|torna-ho a provar/i,
+        );
+      }
+    },
+  );
+
   it("says trading is stopped until the time zone is confirmed, and names no dashboard", () => {
     const english = catalogues["en-GB"]?.["venue.time_zone_confirm"];
     const spanish = catalogues["es-ES"]?.["venue.time_zone_confirm"];

@@ -854,7 +854,7 @@ describe("till-app: an adjustment someone must approve", () => {
     expect(sheet(el)).not.toBeNull();
   });
 
-  it("keeps the PIN prompt open after too many wrong PINs, saying to wait when the refusal carries no seconds", async () => {
+  it("keeps the PIN prompt open after too many wrong PINs, saying so when the refusal carries no seconds", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
       applyAdjustment: vi.fn().mockRejectedValue({ code: "pin.throttled", status: 429 }),

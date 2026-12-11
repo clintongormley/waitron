@@ -6633,7 +6633,7 @@ describe("till-app", () => {
     expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
   });
 
-  it("too many wrong override PINs keep the dialog open, telling the operator to wait when the refusal carries no seconds", async () => {
+  it("too many wrong override PINs keep the dialog open, saying so when the refusal carries no seconds", async () => {
     const openDrawer = vi
       .fn()
       .mockRejectedValueOnce({ code: "authorization.not_permitted" })
