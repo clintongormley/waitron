@@ -151,7 +151,6 @@ export const tillFloorScreenStyles = css`
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--wt-till-table-card-min-width), 1fr));
-    align-items: start;
     gap: var(--wt-space-3);
   }
 

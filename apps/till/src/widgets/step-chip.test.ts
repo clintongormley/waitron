@@ -44,7 +44,7 @@ async function mount(
     host,
     chip: root.querySelector<HTMLElement>(".step-chip")!,
     name: root.querySelector<HTMLElement>(".step-name")!,
-    done: root.querySelector<HTMLButtonElement>("button.step-done")!,
+    done: root.querySelector<HTMLElement>("[data-warning-snooze]")!,
   };
 }
 
@@ -85,16 +85,11 @@ describe("warningChip", () => {
     const nameStyle = getComputedStyle(name);
     expect(nameStyle.backgroundColor).toBe(tokens["--wt-color-tab-warning-tint"]);
     expect(nameStyle.color).toBe(tokens["--wt-color-text"]);
-    const doneStyle = getComputedStyle(done);
-    expect(doneStyle.backgroundColor).toBe(tokens["--wt-color-surface-raised"]);
-    expect(doneStyle.color).toBe(tokens["--wt-color-text"]);
-    expect(doneStyle.borderLeftColor).toBe(tokens["--wt-color-warning"]);
-    expect(doneStyle.borderLeftWidth).toBe("1px");
-    expect(doneStyle.borderLeftStyle).toBe("solid");
-    for (const style of [nameStyle, doneStyle]) {
-      expect(style.fontSize).toBe(tokens["--wt-font-size-sm"]);
-      expect(style.fontWeight).toBe(tokens["--wt-font-weight-bold"]);
-    }
+    expect(nameStyle.fontSize).toBe(tokens["--wt-font-size-sm"]);
+    expect(nameStyle.fontWeight).toBe(tokens["--wt-font-weight-bold"]);
+    expect(done.localName).toBe("wt-button");
+    expect(done.getAttribute("variant")).toBe("secondary");
+    expect(chip.contains(done)).toBe(false);
   });
 
   it("holds Snooze to the touch-target width even when its label is narrow", async () => {
@@ -107,7 +102,7 @@ describe("warningChip", () => {
     expect(box.height).toBeGreaterThanOrEqual(80);
   });
 
-  it("fits the Spanish action inside the chip at 320 px", async () => {
+  it("fits the Spanish warning, and its action under it, at 320 px", async () => {
     await page.viewport(320, 900);
     try {
       setLocale("es");
@@ -119,7 +114,8 @@ describe("warningChip", () => {
       expect(chipBox.right).toBeLessThanOrEqual(320);
       expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
       expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(chipBox.right);
-      expect(done.getBoundingClientRect().right).toBeLessThanOrEqual(chipBox.right);
+      expect(done.getBoundingClientRect().top).toBeGreaterThanOrEqual(chipBox.bottom);
+      expect(done.getBoundingClientRect().right).toBeLessThanOrEqual(320);
     } finally {
       await page.viewport(1280, 900);
     }

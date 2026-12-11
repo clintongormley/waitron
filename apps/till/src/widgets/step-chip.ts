@@ -66,22 +66,6 @@ export function warningChip(
     event.stopPropagation();
     if (!disabled) onAnswer(reply);
   };
-  if (replies.length === 1) {
-    const [reply] = replies as [WarningReply];
-    return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
-      ${words}
-      <button
-        type="button"
-        class="step-done"
-        data-warning-snooze
-        ?disabled=${disabled}
-        aria-label=${`${warningReplyText(reply)} · ${name}`}
-        @click=${click(reply)}
-      >
-        ${warningReplyText(reply)}
-      </button>
-    </span>`;
-  }
   return html`<span
     class="step-warning"
     data-chip="table-warning"
@@ -113,8 +97,7 @@ export const stepChipStyles = css`
     border-radius: var(--wt-radius-sm);
   }
 
-  .step-name,
-  .step-done {
+  .step-name {
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
   }
@@ -126,8 +109,6 @@ export const stepChipStyles = css`
     gap: var(--wt-space-1);
     padding: var(--wt-space-1) var(--wt-space-2);
     border-radius: inherit;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
     background: var(--wt-color-tab-warning-tint);
     color: var(--wt-color-text);
   }
@@ -138,35 +119,13 @@ export const stepChipStyles = css`
     gap: var(--wt-space-1);
   }
 
-  .step-time,
-  .step-done {
+  .step-time {
     white-space: nowrap;
   }
 
   .step-title wt-icon {
     flex: none;
     color: inherit;
-  }
-
-  .step-done {
-    flex: none;
-    min-width: var(--wt-tap-min);
-    min-height: var(--wt-tap-min);
-    margin: 0;
-    padding: 0 var(--wt-space-3);
-    border: none;
-    border-left: 1px solid var(--wt-color-warning);
-    border-radius: inherit;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    font-family: inherit;
-    cursor: pointer;
-  }
-
-  .step-chip > .step-name:only-child {
-    border-radius: inherit;
   }
 
   .step-warning {
@@ -184,9 +143,10 @@ export const stepChipStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .step-done:focus-visible {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
+  /* Narrow padding keeps "Snooze 5 min" on one line on the narrowest card the grid draws. */
+  .step-answers > wt-button {
+    --wt-button-padding-inline: var(--wt-space-2);
+    white-space: nowrap;
   }
 `;
 
@@ -208,7 +168,7 @@ export const warningCardStyles = css`
   }
 
   /* Above the cover, so Snooze and Checked take their own clicks. */
-  .step-card :is(.step-done, .step-answers) {
+  .step-card .step-answers {
     position: relative;
     z-index: 1;
   }
@@ -235,18 +195,6 @@ export const warningCardStyles = css`
     .step-card .step-name {
       font-weight: var(--wt-font-weight-medium);
       padding-inline: var(--wt-space-1);
-      border-radius: inherit;
-      border-bottom-left-radius: 0;
-      border-bottom-right-radius: 0;
-    }
-
-    .step-card .step-done {
-      padding-inline: var(--wt-space-2);
-      border-left: none;
-      border-top: 1px solid var(--wt-color-warning);
-      border-radius: inherit;
-      border-top-left-radius: 0;
-      border-top-right-radius: 0;
     }
 
     .step-card [data-warning-kind="quiet_table"] .step-name {

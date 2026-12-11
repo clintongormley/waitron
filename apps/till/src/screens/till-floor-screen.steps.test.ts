@@ -309,7 +309,9 @@ describe("till-floor-screen: a table's order warning", () => {
         expect(card.width).toBeLessThan(150);
         const name = stepChipOf(el, id)!.querySelector<HTMLElement>(".step-name")!;
         const done = doneOf(el, id)!.getBoundingClientRect();
-        const tap = parseFloat(getComputedStyle(doneOf(el, id)!).minHeight);
+        const tap = parseFloat(
+          getComputedStyle(doneOf(el, id)!.shadowRoot!.querySelector("button")!).minHeight,
+        );
         expect(tap).toBeGreaterThanOrEqual(44);
         expect(done.width).toBeGreaterThanOrEqual(tap);
         expect(done.height).toBeGreaterThanOrEqual(tap);
@@ -324,10 +326,11 @@ describe("till-floor-screen: a table's order warning", () => {
         const chip = stepChipOf(el, id)!;
         // clientWidth rounds to whole pixels.
         expect(Math.abs(chip.getBoundingClientRect().width - contentWidth)).toBeLessThanOrEqual(1);
-        expect(Math.abs(done.width - chip.clientWidth)).toBeLessThanOrEqual(1);
-        expect(Math.abs(name.getBoundingClientRect().width - chip.clientWidth)).toBeLessThanOrEqual(
-          1,
-        );
+        const words = chip.querySelector<HTMLElement>(".step-chip")!;
+        expect(Math.abs(words.getBoundingClientRect().width - contentWidth)).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(name.getBoundingClientRect().width - words.clientWidth),
+        ).toBeLessThanOrEqual(1);
         expect(done.bottom).toBeLessThanOrEqual(card.bottom);
       }
     });
@@ -388,7 +391,8 @@ describe("till-floor-screen: a table's order warning", () => {
           expect.soft(bounds.top).toBeGreaterThanOrEqual(name.bottom - 1);
           expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
         }
-        expect(stepChipOf(el, "t2")!.querySelectorAll("button")).toHaveLength(1);
+        expect(stepChipOf(el, "t2")!.querySelectorAll("[data-warning-snooze]")).toHaveLength(1);
+        expect(stepChipOf(el, "t2")!.querySelector("[data-warning-checked]")).toBeNull();
       },
     );
 
@@ -436,20 +440,80 @@ describe("till-floor-screen: a table's order warning", () => {
       },
     );
 
-    it("grows only the quiet card, not the cards beside it", async () => {
+    it("ends the cards in a row together, the quiet card's row as tall as that card", async () => {
       await page.viewport(800, 1280);
       const el = await mount([
         seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
         seated({ id: "t2", label: "T2" }),
-        seated({ id: "t3", label: "T3" }),
       ]);
-      const [quiet, beside, other] = ["t1", "t2", "t3"].map((id) =>
-        cardOf(el, id).getBoundingClientRect(),
-      );
+      const [quiet, beside] = ["t1", "t2"].map((id) => cardOf(el, id).getBoundingClientRect());
       expect(beside!.top).toBeCloseTo(quiet!.top, 0);
-      expect(beside!.height).toBeCloseTo(other!.height, 0);
-      expect(beside!.height).toBeLessThan(quiet!.height - 88);
+      expect(beside!.bottom).toBeCloseTo(quiet!.bottom, 0);
     });
+
+    it("draws Take the order's Snooze as Check the table's: a shared button under the words", async () => {
+      await page.viewport(800, 1280);
+      const el = await mount([
+        seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
+        seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
+      ]);
+      const [quiet, take] = ["t1", "t2"].map((id) => {
+        const snooze = doneOf(el, id)!;
+        expect(snooze.localName).toBe("wt-button");
+        expect(snooze.getAttribute("variant")).toBe("secondary");
+        expect(snooze.closest(".step-chip")).toBeNull();
+        const words = stepChipOf(el, id)!.querySelector(".step-name")!.getBoundingClientRect();
+        const bounds = snooze.getBoundingClientRect();
+        expect(bounds.top).toBeGreaterThanOrEqual(words.bottom);
+        return { bounds, card: cardOf(el, id).getBoundingClientRect() };
+      });
+      expect(cardOf(el, "t2").querySelector("button.step-done")).toBeNull();
+      expect(take!.bounds.height).toBeCloseTo(quiet!.bounds.height, 1);
+      expect(take!.bounds.left - take!.card.left).toBeCloseTo(
+        quiet!.bounds.left - quiet!.card.left,
+        1,
+      );
+    });
+
+    it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
+      "keeps Snooze 5 min on one line on the narrowest card the grid draws (%s)",
+      async (locale) => {
+        setLocale(locale);
+        const el = await mount([
+          seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
+          seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
+        ]);
+        el.style.display = "block";
+        el.style.width = "600px";
+        await el.updateComplete;
+        const grid = el.shadowRoot!.querySelector<HTMLElement>(".grid")!;
+        const probe = grid.appendChild(document.createElement("div"));
+        probe.style.width = "var(--wt-till-table-card-min-width)";
+        const narrowest = probe.getBoundingClientRect().width;
+        probe.remove();
+        el.style.width = `${600 - grid.getBoundingClientRect().width + narrowest}px`;
+        await el.updateComplete;
+        for (const id of ["t1", "t2"]) {
+          const card = cardOf(el, id);
+          expect(card.getBoundingClientRect().width).toBeCloseTo(narrowest, 0);
+          const style = getComputedStyle(card);
+          const contentRight =
+            card.getBoundingClientRect().left +
+            card.clientLeft +
+            card.clientWidth -
+            parseFloat(style.paddingRight) +
+            0.5;
+          const checked = cardOf(el, "t1").querySelector<HTMLElement>("[data-warning-checked]")!;
+          for (const button of [doneOf(el, id)!, checked]) {
+            const bounds = button.getBoundingClientRect();
+            expect.soft(bounds.height).toBeCloseTo(checked.getBoundingClientRect().height, 1);
+            expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
+            const inner = button.shadowRoot!.querySelector("button")!;
+            expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
+          }
+        }
+      },
+    );
 
     it.each([
       ["en", en],
