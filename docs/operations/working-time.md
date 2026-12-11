@@ -8,7 +8,7 @@ also signs you out.
 ## Fix a missing or incorrect time
 
 Answer working-time questions when you sign in. For an automatic clock-out, choose
-**That's right**, or **No, I left at…** to request another time. For another correction,
+**That's right**, or **Fix my hours** to request another time. For another correction,
 open **My hours**, select the day and choose **Fix my hours**. Enter the corrected times
 and the reason, then send the request.
 
