@@ -18,6 +18,9 @@ import {
   servedMenus,
   tokenColour,
   tokenLength,
+  discountKindRadio,
+  discountSheet as sheet,
+  tapDiscountKind,
 } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -36,7 +39,6 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
-import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { TillExtraCancelSheet } from "./widgets/extra-cancel-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -531,8 +533,6 @@ const documents = (el: TillApp) =>
 const inDocument = (el: TillApp, selector: string) =>
   documents(el)[0]!.shadowRoot!.querySelector<HTMLElement>(selector);
 
-const sheet = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
@@ -1495,7 +1495,7 @@ describe("till-app: comping a stored counter order", () => {
       ["l-other-extra", "€2.00"],
     ]);
     await tapSheet(el, '[data-discount-target="l-extra"]');
-    await tapSheet(el, '[data-kind="percent"]');
+    await tapDiscountKind(el, "percent", flush);
     await tapSheet(el, '[data-quick="50"]');
     expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)?.[1].lineId).toBe("l-extra");
     await tapSheet(el, '[data-discount-target="l-other-extra"]');
@@ -1533,7 +1533,7 @@ describe("till-app: comping a stored counter order", () => {
       ),
     ).toEqual(["l-1", "l-extra"]);
     await tapSheet(el, '[data-discount-target="l-extra"]');
-    await tapSheet(el, '[data-kind="percent"]');
+    await tapDiscountKind(el, "percent", flush);
     await tapSheet(el, '[data-quick="50"]');
     expect(api.previewAdjustment).toHaveBeenCalledWith(
       "wo-9",
@@ -1599,7 +1599,7 @@ describe("till-app: comping a stored counter order", () => {
     await press(el, inBasket(el, "[data-discount-bill]")!);
     await expect.poll(() => sheet(el)).not.toBeNull();
     await chooseReason(el, "Complaint");
-    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+    expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
 
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-9", {
       expectedEdit: null,
@@ -2546,7 +2546,7 @@ describe("till-app: comping a stored counter order", () => {
       await press(el, inBasket(el, "[data-discount-bill]")!);
       await expect.poll(() => sheet(el)).not.toBeNull();
       await chooseReason(el, "Complaint");
-      expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+      expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
       expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
       const confirm = await confirmSheet(el);
       expect(api.applyAdjustment).not.toHaveBeenCalled();
@@ -5097,7 +5097,7 @@ describe("till-app: unsaved adjustment inputs", () => {
     proof.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
     await expect.poll(() => approval(el)).toBeNull();
     expect(sheet(el)).not.toBeNull();
-    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+    expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
     expect(inSheet(el, "[data-discount-confirm]")).not.toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });

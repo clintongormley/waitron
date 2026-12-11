@@ -2514,6 +2514,24 @@ describe("keeping focus in the sheet", () => {
     expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
   });
 
+  it("draws the next step's focus ring when someone switches from pointer to keyboard", async () => {
+    const el = await openSheet("", '<wt-answer-row label="Complaint"></wt-answer-row>');
+    const answer = () => el.querySelector("wt-answer-row")!;
+    for (const [label, activate, focusVisible] of [
+      ["Free", () => userEvent.click(rowButton(answer())), false],
+      ["Percent", () => userEvent.keyboard("{Enter}"), true],
+    ] as const) {
+      answer().addEventListener("click", () => {
+        el.innerHTML = `<wt-answer-row label="${label}"></wt-answer-row>`;
+      });
+      await activate();
+      await el.updateComplete;
+      expect(answer().label).toBe(label);
+      expect(deepActive()).toBe(rowButton(answer()));
+      expect(rowButton(answer()).matches(":focus-visible")).toBe(focusVisible);
+    }
+  });
+
   it("moves focus to the new first row when the page replaces the focused row inside a group", async () => {
     const el = await openBetweenButtons(
       "",

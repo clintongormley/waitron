@@ -822,7 +822,8 @@ What each element sends, and what its code does not show at a glance:
   `wt-sheet-toggle` — `{ expanded }`.
 - `wt-step-sheet`: the sheet never changes `open` itself. A line marked `data-sheet-message` takes
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
-  `data-sheet-start`, else the first enabled control. `wt-step-sheet-dismiss` —
+  `data-sheet-start`, else the first enabled control. When a pointer action replaces the focused
+  row, the sheet moves focus to the next step without a ring. `wt-step-sheet-dismiss` —
   `{ reason: "escape" | "backdrop" | "swipe" | "close" }`; `wt-step-sheet-back` — `{}`; both bubble and
   compose. `name-detail` is read after `heading` in the dialog's name, for a title the page draws in
   the rows.

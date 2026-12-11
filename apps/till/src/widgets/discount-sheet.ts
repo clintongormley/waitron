@@ -3,9 +3,11 @@ import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { formatPercent } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
+import { holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-count-row.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -88,9 +90,8 @@ export class TillDiscountSheet extends LitElement {
       .tiles wt-choice-tile::part(button) {
         block-size: 100%;
       }
-      .kinds {
-        grid-auto-columns: minmax(0, 1fr);
-        grid-auto-flow: column;
+      [data-how-much] {
+        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
       }
       .quick {
         grid-auto-columns: minmax(0, 1fr);
@@ -151,6 +152,7 @@ export class TillDiscountSheet extends LitElement {
   /** The preview on hand when `#asked` was sent, which answers an earlier choice. */
   #stale: AdjustmentPreview | null = null;
   #key?: string;
+  #kindBar: HTMLElementTagNameMap["wt-segmented-control"] | null = null;
   /** The button's words, watched so the amount moves to its own line when they do not fit one. */
   #label: Element | null = null;
   readonly #labelResize = new ResizeObserver(() => requestAnimationFrame(() => this.#stack()));
@@ -240,6 +242,11 @@ export class TillDiscountSheet extends LitElement {
   }
 
   override updated(): void {
+    const kindBar = this.renderRoot.querySelector("wt-segmented-control");
+    if (kindBar !== this.#kindBar) {
+      this.#kindBar = kindBar;
+      if (kindBar) holdPressesWhileBusy(kindBar, () => this.busy);
+    }
     const label = this.renderRoot.querySelector("[data-discount-label]");
     if (label !== this.#label) {
       this.#labelResize.disconnect();
@@ -508,8 +515,7 @@ export class TillDiscountSheet extends LitElement {
         >${this.#buttonLabel(state, this.busy ? null : current)}</wt-button
       >`,
     });
-    // Each row's chosen tile stays enabled while the sheet is busy, so the focus on it is kept; it
-    // is marked busy and ignores presses.
+    // A selected tile keeps focus while busy, with activation held until the preview returns.
     return html`${
       extras.length === 0
         ? nothing
@@ -532,20 +538,26 @@ export class TillDiscountSheet extends LitElement {
     ${
       allowed.length < 2
         ? nothing
-        : html`<div class="tiles kinds" role="group" data-how-much aria-label=${t("comp.how_much")}>
-            ${allowed.map((kind) => {
-              const chosen = this.kind === kind;
-              return html`<wt-choice-tile
-                data-kind=${kind}
-                check-position="hidden"
-                .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
-                .selected=${chosen}
-                .disabled=${this.busy && !chosen}
-                .busy=${this.busy && chosen}
-                @click=${() => this.#pickKind(kind)}
-              ></wt-choice-tile>`;
-            })}
-          </div>`
+        : html`<wt-segmented-control
+            data-how-much
+            equal-width
+            hide-label
+            manual-activation
+            reselect
+            .label=${t("comp.how_much")}
+            .value=${this.kind}
+            .options=${allowed.map((kind) => ({
+              value: kind,
+              label: kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€",
+            }))}
+            @wt-change=${(event: CustomEvent<{ value: DiscountKind }>) => {
+              event.stopPropagation();
+              this.#pickKind(event.detail.value);
+              // The bar commits before emitting, even when the sheet has to refuse the choice.
+              (event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"]).value =
+                this.kind;
+            }}
+          ></wt-segmented-control>`
     }
     ${
       this.kind === "percent"

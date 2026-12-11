@@ -23,6 +23,9 @@ import type { AdjustmentReason } from "../api/payments-api.js";
 import type { GroupLine, GroupRelease } from "../api/kitchen-api.js";
 import type { BillEditState } from "../api/order-types.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { TillApp } from "../till-app.js";
+import type { DiscountKind } from "../state/discount-answers.js";
+import type { TillDiscountSheet } from "./discount-sheet.js";
 import type { TillCancelSheet } from "./cancel-sheet.js";
 import type { DocumentMember, ServedMenu } from "@waitron/shared";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
@@ -468,6 +471,21 @@ export function segmentedButton(
   value: string,
 ): HTMLButtonElement | null {
   return segmentedButtons(root, selector).find((button) => button.value === value) ?? null;
+}
+
+export const discountSheet = (app: TillApp) => app.shadowRoot!.querySelector("till-discount-sheet");
+
+export const discountKindRadio = (sheet: TillDiscountSheet, kind: DiscountKind) =>
+  segmentedButton(sheet.shadowRoot!, "[data-how-much]", kind)!;
+
+export async function tapDiscountKind(
+  app: TillApp,
+  kind: DiscountKind,
+  flush: (app: TillApp) => Promise<void>,
+): Promise<void> {
+  await userEvent.click(discountKindRadio(discountSheet(app)!, kind));
+  await flush(app);
+  await discountSheet(app)?.updateComplete;
 }
 
 /** The native text fields under `root` and inside every open shadow root below it, so a field drawn

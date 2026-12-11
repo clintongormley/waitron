@@ -1,13 +1,20 @@
 // Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
 import { formatMoney } from "@waitron/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commands, page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
-import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  discountKindRadio,
+  segmentedButtons,
+} from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
 
@@ -116,10 +123,10 @@ async function settle(el: TillDiscountSheet) {
     );
   }
 }
-async function tap(el: TillDiscountSheet, selector: string) {
+async function tap(el: TillDiscountSheet, choice: string | HTMLElement) {
   await settle(el);
-  const control = find(el, selector);
-  expect(control, selector).not.toBeNull();
+  const control = typeof choice === "string" ? find(el, choice) : choice;
+  expect(control).not.toBeNull();
   await userEvent.click(page.elementLocator(control!));
   await settle(el);
 }
@@ -207,7 +214,7 @@ it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops o
   el.busy = false;
   el.preview = preview({ billTotal: { before: "7.80", after: "0.00" } });
   await settle(el);
-  expect(find(el, "[data-kind]"), "a Free-only reason draws no kinds row").toBeNull();
+  expect(find(el, "[data-how-much]"), "a Free-only reason draws no kinds row").toBeNull();
   expect(find(el, "[data-discount-fact]")!.textContent!.trim()).toBe(
     "The bill goes from €7.80 to €0.00",
   );
@@ -268,16 +275,14 @@ it("a Free-only reason needing a note sends from its few words, its button sayin
 it("leaves out the kinds a reason lacks, and opens on its first kind", async () => {
   const { el, previews } = await mount();
   await tap(el, '[data-reason="Regular"]');
-  const group = find(el, '[role="group"][data-how-much]')!;
-  expect(group.getAttribute("aria-label")).toBe(t("comp.how_much"));
-  expect(find(el, '[data-kind="free"]'), "Free, which Regular lacks, is left out").toBeNull();
+  await expect.element(page.getByRole("radiogroup", { name: "How much" })).toBeInTheDocument();
+  const radios = segmentedButtons(root(el), "[data-how-much]");
   expect(
-    [...group.querySelectorAll("[data-kind]")].map((kind) => kind.getAttribute("data-kind")),
-  ).toEqual(["percent", "amount"]);
-  expect(tile(el, '[data-kind="percent"]').selected).toBe(true);
-  expect(tile(el, '[data-kind="percent"]').disabled).toBe(false);
-  expect(tile(el, '[data-kind="amount"]').disabled).toBe(false);
-  expect(find(el, '[data-kind="percent"]')!.getAttribute("check-position")).toBe("hidden");
+    radios.map((radio) => [radio.value, radio.getAttribute("aria-checked"), radio.disabled]),
+  ).toEqual([
+    ["percent", "true", false],
+    ["amount", "false", false],
+  ]);
   expect(previews).toEqual([]);
   expect(
     button(el).hasAttribute("disabled") || (button(el) as { disabled?: boolean }).disabled,
@@ -294,7 +299,6 @@ it.each([
     const { el } = await mount({ target: single, reasons: [only] });
     await tap(el, '[data-reason="Only"]');
     expect(find(el, "[data-how-much]"), "no row of one kind").toBeNull();
-    expect(find(el, "[data-kind]")).toBeNull();
     expect(find(el, shown)).not.toBeNull();
     expect(find(el, "[data-discount-confirm]")).not.toBeNull();
   },
@@ -304,7 +308,7 @@ it("offers only the quick percentages at or under the reason's limit, then … f
   const { el } = await mount();
   await tap(el, '[data-reason="Complaint"]');
   await answer(el, preview());
-  await tap(el, '[data-kind="percent"]');
+  await tap(el, discountKindRadio(el, "percent"));
   const quick = [...root(el).querySelectorAll("[data-quick]")].map((node) =>
     node.getAttribute("data-quick"),
   );
@@ -334,7 +338,7 @@ it("lets the quick tiles a limit leaves fill the whole row", async () => {
 it("€ shows its typed field at once, and Enter asks its preview", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  await tap(el, '[data-kind="amount"]');
+  await tap(el, discountKindRadio(el, "amount"));
   const field = find(el, 'wt-price-input[name="amount"]')!;
   expect((field as unknown as { label: string }).label).toBe(t("adjust.amount"));
   expect(find(el, "[data-quick]")).toBeNull();
@@ -383,7 +387,7 @@ async function type(el: TillDiscountSheet, name: string, value: string) {
 it.each([
   {
     kind: "€",
-    open: '[data-kind="amount"]',
+    open: "amount",
     name: "amount",
     value: "99",
     error: () =>
@@ -391,7 +395,7 @@ it.each([
   },
   {
     kind: "€",
-    open: '[data-kind="amount"]',
+    open: "amount",
     name: "amount",
     value: "abc",
     error: () => t("adjust.amount_invalid"),
@@ -415,7 +419,7 @@ it.each([
   async ({ open, name, value, error }) => {
     const { el, previews, confirms } = await mount({ target: single });
     await tap(el, '[data-reason="Regular"]');
-    await tap(el, open);
+    await tap(el, open === "amount" ? discountKindRadio(el, open) : open);
     const field = await type(el, name, value);
     expect(field.error).toBe(error());
     expect(disabled(el)).toBe(true);
@@ -427,7 +431,7 @@ it.each([
 it("a typed value put right enables the button and clears the field's message; emptied, it greys the button with no message", async () => {
   const { el } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  await tap(el, '[data-kind="amount"]');
+  await tap(el, discountKindRadio(el, "amount"));
   let field = await type(el, "amount", "99");
   expect([field.error !== "", disabled(el)]).toEqual([true, true]);
   field = await type(el, "amount", "3");
@@ -439,7 +443,7 @@ it("a typed value put right enables the button and clears the field's message; e
 it("the button stays disabled while the typed value is empty, and Enter says nothing under the field", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  await tap(el, '[data-kind="amount"]');
+  await tap(el, discountKindRadio(el, "amount"));
   expect(disabled(el)).toBe(true);
   const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
   field.dispatchEvent(
@@ -493,7 +497,7 @@ describe("the button's amount on a 390 px phone", () => {
   it("says a typed € amount once when the box takes off exactly that", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Regular"]');
-    await tap(el, '[data-kind="amount"]');
+    await tap(el, discountKindRadio(el, "amount"));
     const field = find(el, 'wt-price-input[name="amount"]')!;
     field.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "5" }, bubbles: true, composed: true }),
@@ -545,7 +549,7 @@ it("a changed choice after a preview asks again instead of confirming", async ()
   const { el, previews, confirms } = await mount();
   await tap(el, '[data-reason="Complaint"]');
   await answer(el, preview());
-  await tap(el, '[data-kind="percent"]');
+  await tap(el, discountKindRadio(el, "percent"));
   expect(previews).toHaveLength(1);
   expect(buttonText(el)).not.toContain("−");
   await tap(el, '[data-quick="10"]');
@@ -578,7 +582,7 @@ it("a typed percentage that fails its check does not confirm the preview of the 
   const { el, previews, confirms } = await mount();
   await tap(el, '[data-reason="Complaint"]');
   await answer(el, preview());
-  await tap(el, '[data-kind="percent"]');
+  await tap(el, discountKindRadio(el, "percent"));
   await tap(el, '[data-quick="20"]');
   await answer(el, preview({ reduction: "1.56" }));
   await tap(el, "[data-quick-more]");
@@ -593,39 +597,58 @@ it("a typed percentage that fails its check does not confirm the preview of the 
   expect(field.error).toBe(t("adjust.percent_invalid"));
 });
 
-it("sends nothing for a tile tapped while a preview is out: the sheet holds the tap, the chosen tile is busy and the others disabled", async () => {
-  const { el, previews } = await mount();
-  await tap(el, '[data-reason="Complaint"]');
-  el.busy = true;
-  await settle(el);
-  const free = tile(el, '[data-kind="free"]');
-  const percent = tile(el, '[data-kind="percent"]');
-  expect([free.busy, free.disabled, percent.busy, percent.disabled]).toEqual([
-    true,
-    false,
-    false,
-    true,
-  ]);
-  const row = find(el, "[data-how-much]")!;
-  const taps = () => {
-    for (const each of [free, percent]) each.shadowRoot!.querySelector("button")!.click();
-  };
-  const seen: string[] = [];
-  const intoRow = () => seen.push("into the row");
-  const pastTile = () => seen.push("past the tile");
-  row.addEventListener("click", intoRow, { capture: true });
-  taps();
-  row.removeEventListener("click", intoRow, { capture: true });
-  // Without the sheet's hold, the chosen tile's own busy state still stops its tap.
-  sheet(el).busy = false;
-  await sheet(el).updateComplete;
-  row.addEventListener("click", pastTile);
-  taps();
-  await settle(el);
-  expect(seen).toEqual([]);
-  expect(previews).toHaveLength(1);
-  expect(free.selected).toBe(true);
-});
+it.each([
+  ["Space", () => userEvent.keyboard("{ >}"), () => userEvent.keyboard("{/ }")],
+  [
+    "pointer",
+    () => commands.mouseDownOn('[data-how-much] button[value="free"]'),
+    () => commands.mouseUp(),
+  ],
+] as const)(
+  "keeps Free checked and focused when a %s press crosses the preview on a reopened bar",
+  async (gesture, press, release) => {
+    const { el, previews } = await mount();
+    await tap(el, '[data-reason="Regular"]');
+    sheet(el).shadowRoot!.querySelector<HTMLButtonElement>(".back")!.click();
+    await settle(el);
+    await tap(el, '[data-reason="Complaint"]');
+    const free = discountKindRadio(el, "free");
+    const percent = discountKindRadio(el, "percent");
+    free.focus();
+    el.busy = true;
+    await settle(el);
+    expect(sheet(el).shadowRoot!.querySelector(".sheet")!.getAttribute("aria-busy")).toBe("true");
+    const bar = root(el).querySelector("wt-segmented-control")!;
+    const clicks = vi.fn();
+    bar.addEventListener("click", clicks, { capture: true });
+    await userEvent.click(free);
+    await userEvent.keyboard("{Enter}");
+    expect(clicks).not.toHaveBeenCalled();
+    expect(bar.shadowRoot!.activeElement).toBe(free);
+
+    bar.value = percent.value;
+    bar.dispatchEvent(new CustomEvent("wt-change", { detail: { value: percent.value } }));
+    await settle(el);
+    expect([free.getAttribute("aria-checked"), percent.getAttribute("aria-checked")]).toEqual([
+      "true",
+      "false",
+    ]);
+    const { x, y, width, height } = free.getBoundingClientRect();
+    await press();
+    try {
+      el.busy = false;
+      el.refusal = "management.request_invalid";
+      await settle(el);
+      if (gesture === "pointer")
+        expect(bar.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2)).toBe(free);
+    } finally {
+      await release();
+    }
+    await settle(el);
+    expect(previews).toHaveLength(1);
+    expect(bar.shadowRoot!.activeElement).toBe(free);
+  },
+);
 
 it("Dish and extras swaps the target for the chosen extra", async () => {
   const { el, previews } = await mount({ target: withExtras });
@@ -755,7 +778,6 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
   const bacon: AdjustTarget = { ...cheese, lineId: "bacon", name: "Bacon", total: "1.50" };
   const named = (host: Element | null | undefined) =>
     host?.getAttribute("data-discount-target") ??
-    host?.getAttribute("data-kind") ??
     host?.getAttribute("data-quick") ??
     (host?.hasAttribute("data-quick-more") ? "…" : undefined);
   const focused = (el: TillDiscountSheet) => {
@@ -794,23 +816,20 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
     expect(focused(el)).toEqual([id, "button"]);
   });
 
-  it("a kind tile and a quick percentage", async () => {
+  it("a quick percentage", async () => {
     const { el } = await mount({ target: single });
     await tap(el, '[data-reason="Complaint"]');
     await answer(el, preview());
-    await choose(el, '[data-kind="percent"]', "{Enter}");
-    expect(focused(el)).toEqual(["percent", "button"]);
-    expect(await choose(el, '[data-quick="20"]', "{Enter}")).toEqual(["percent", "20"]);
+    await tap(el, discountKindRadio(el, "percent"));
+    expect(await choose(el, '[data-quick="20"]', "{Enter}")).toEqual(["20"]);
     expect(focused(el)).toEqual(["20", "button"]);
-    await choose(el, '[data-kind="free"]', " ");
-    expect(focused(el)).toEqual(["free", "button"]);
   });
 
   it("the … tile, with a typed percentage, keeps its focus and the typed value while a preview is read", async () => {
     const { el, previews } = await mount({ target: single });
     await tap(el, '[data-reason="Complaint"]');
     await answer(el, preview());
-    await tap(el, '[data-kind="percent"]');
+    await tap(el, discountKindRadio(el, "percent"));
     await tap(el, "[data-quick-more]");
     const field = () =>
       find<HTMLElement & { value: string }>(el, 'wt-price-input[name="percent"]')!;
@@ -834,7 +853,8 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
     await new Promise((done) => setTimeout(done, 150));
     await settle(el);
     expect(focused(el)).toEqual(["…", "button"]);
-    expect(busyTiles(el)).toEqual(["percent", "…"]);
+    expect(busyTiles(el)).toEqual(["…"]);
+    expect(discountKindRadio(el, "percent").getAttribute("aria-checked")).toBe("true");
     expect([tile(el, "[data-quick-more]").selected, field().value]).toEqual([true, "15"]);
     expect(previews).toHaveLength(2);
     el.busy = false;
@@ -1047,26 +1067,50 @@ it("goes back to the reasons when the reason being used is no longer offered", a
   expect(find(el, '[data-reason="Complaint"]')).not.toBeNull();
 });
 
+it("moves focus between discount kinds with arrows and commits with Enter or Space", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  const free = discountKindRadio(el, "free");
+  const percent = discountKindRadio(el, "percent");
+  const bar = find(el, "[data-how-much]")!;
+  free.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(bar.shadowRoot!.activeElement).toBe(percent);
+  expect(free.getAttribute("aria-checked")).toBe("true");
+  expect(previews).toHaveLength(1);
+  await userEvent.keyboard("{Enter}");
+  await settle(el);
+  expect(percent.getAttribute("aria-checked")).toBe("true");
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(bar.shadowRoot!.activeElement).toBe(free);
+  expect(previews).toHaveLength(1);
+  await userEvent.keyboard(" ");
+  await settle(el);
+  expect(free.getAttribute("aria-checked")).toBe("true");
+  expect(previews).toHaveLength(1);
+});
+
 it("Free after a percentage asks the box about Free again", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Complaint"]');
   await answer(el, preview());
-  await tap(el, '[data-kind="percent"]');
+  await tap(el, discountKindRadio(el, "percent"));
   await tap(el, '[data-quick="10"]');
   await answer(el, preview({ reduction: "1.40" }));
-  await tap(el, '[data-kind="free"]');
+  await tap(el, discountKindRadio(el, "free"));
   expect(previews).toEqual([
     { action: "comp", reasonId: "Complaint", note: null },
     { action: "discount_percent", reasonId: "Complaint", note: null, percentBp: 1000 },
     { action: "comp", reasonId: "Complaint", note: null },
   ]);
-  expect(tile(el, '[data-kind="free"]').selected).toBe(true);
+  expect(discountKindRadio(el, "free").getAttribute("aria-checked")).toBe("true");
 });
 
 it("a key typed into the € field asks nothing, and Enter routed to its keypad asks", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  await tap(el, '[data-kind="amount"]');
+  await tap(el, discountKindRadio(el, "amount"));
   const field = find(el, 'wt-price-input[name="amount"]')!;
   field.dispatchEvent(
     new KeyboardEvent("keydown", { key: "4", bubbles: true, composed: true, cancelable: true }),
