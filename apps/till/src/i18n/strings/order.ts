@@ -708,11 +708,14 @@ export const valencianOrderEntry = {
   "table.cancel_sent": "Es trau del compte.",
   "table.cancel_started": "L’estació ja l’ha començat a preparar. Vols cancel·lar-lo i tirar-lo?",
   "table.change_draft_gone": "Comanda nova ja no està en esta taula i {dish} no hi ha tornat.",
+  "table.change_not_saved": "No s’ha guardat el canvi a {line} de la taula {table}. {reason}",
+  "table.change_not_saved_no_table": "No s’ha guardat el canvi a {line}. {reason}",
   "table.change_paid": "Ja hi ha un pagament en este compte i {dish} no pot tornar a Comanda nova.",
   "table.change_unconfirmed":
-    "El servidor no ha respost al canvi a {line} de la taula {table}. Pot ser que s’haja desat.",
+    "El servidor no ha respost al canvi a {line} de la taula {table}. Pot ser que s’haja guardat.",
   "table.change_unconfirmed_no_table":
-    "El servidor no ha respost al canvi a {line}. Pot ser que s’haja desat.",
+    "El servidor no ha respost al canvi a {line}. Pot ser que s’haja guardat.",
+  "table.change_unsaved": "No s’ha pogut guardar Comanda nova i {dish} no hi ha tornat.",
   "table.close_bill_paid": "Este compte ja té un pagament i no es pot tancar.",
   "table.confirm_different_people":
     "Confirma que els comptes resultants són de persones diferents. Un compte de més de {amount} necessita una factura completa, llevat que es repartisca realment entre persones.",
@@ -723,6 +726,11 @@ export const valencianOrderEntry = {
   "table.draft_recount": "La comanda d’esta taula ha canviat.",
   "table.draft_replaced_groups":
     "Han canviat estos grups: {groups}. Els plats afectats s’han reordenat.",
+  "table.draft_save_failed": "No s’ha guardat el teu últim canvi a la comanda.",
+  "table.draft_taken_over_unsaved":
+    "{name} s’ha fet càrrec de la comanda. El teu últim canvi no s’ha guardat.",
+  "table.draft_taken_over_unsaved_unnamed":
+    "Una altra persona s’ha fet càrrec de la comanda. El teu últim canvi no s’ha guardat.",
   "table.edit_conflicts": "Hi ha comandes sense enviar que impedixen este canvi.",
   "table.fire_group_title": "Vols enviar este grup ara?",
   "table.flag_choices":
@@ -748,6 +756,7 @@ export const valencianOrderEntry = {
   "table.round_unconfirmed": "El servidor no ha respost. Pot ser que els plats s’hagen afegit.",
   "table.row_serve": "Servix",
   "table.row_serve_n": "Servix-ne {n}",
+  "table.saved_dishes": "Plats guardats",
   "table.serve_group": "Servix-ho tot",
   "table.split_bill_gone": "{bill} ja no està en esta taula o s’ha pagat.",
   "table.split_group_line": "Dividix la quantitat",
