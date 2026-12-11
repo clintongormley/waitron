@@ -373,8 +373,7 @@ export class RoutingGrid extends LitElement {
         block-size: 1px;
       }
       /* Drawn inside the cell, so the outline never covers a neighbour. */
-      .cell:hover,
-      .cell:focus-visible {
+      .cell:is(:hover, :focus-visible) {
         outline: var(--wt-focus-ring);
         outline-offset: calc(var(--wt-focus-offset) * -1);
       }
