@@ -2839,7 +2839,6 @@ describe("a presented bill on a handheld", () => {
     expect(presented(el)!.refusal).toEqual({ code });
   });
 
-  /** Whether the presented Pay offers Charge, Cash and Other card machine. */
   /** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */
   const tenders = (el: TillApp) =>
     ["card", "cash", "manual"].map((way) => {

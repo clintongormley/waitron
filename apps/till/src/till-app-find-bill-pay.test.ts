@@ -1014,7 +1014,6 @@ it("Charge on a bill that owes less at the box than Pay shows sends no payment, 
   expect(posts[0]!.body).toMatchObject({ entry: "reader", applied: "32.00" });
 });
 
-/** Whether Pay offers Charge, Cash and Other card machine. */
 /** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */
 const offered = (shown: Element) =>
   ["card", "cash", "manual"].map((way) => {
