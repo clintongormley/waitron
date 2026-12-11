@@ -2744,8 +2744,10 @@ A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.
 - `approvalStepStyles` goes in the sheet's styles. Without it the rows keep their end padding and
   the pad's keys show below the stuck buttons.
 - `leaveApproval(root, reason, proceed)` takes the sheet's `wt-step-sheet-dismiss` reason and calls
-  the step's `requestLeave` with it: a swipe down as a tap outside, `"close"` as Cancel, and an
-  Escape, a tap outside or the browser's Back (`"navigation"`) as itself.
+  the step's `requestLeave` with it: a swipe down as a tap outside; an Escape, a tap outside or the
+  browser's Back (`"navigation"`) as itself, each asking first when digits are typed; and `"close"`
+  (the close button of a modal form-layout sheet, which these sheets do not draw) as `"cancel"`,
+  which drops them without asking.
   Route the sheet's dismiss through it while the step shows, or a dismiss drops typed digits
   without the question.
 - `new ApprovalPlacement(host, () => this.approval !== null)` decides where the step is drawn:

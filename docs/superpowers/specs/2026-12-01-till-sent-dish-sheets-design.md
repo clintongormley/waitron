@@ -322,7 +322,8 @@ dialog's `#approvalText`). Never "hand the device to someone" (spec §7.14's rul
 drawing c5's. Its leave button is **Cancel**, at the bottom beside **Authorise** (owner, 11 Dec
 14:08); it returns to the step before, and the sheet's top Back is not drawn on this step. Escape,
 a tap outside and a swipe down close the whole sheet, asking first when digits are typed, and so does the
-browser's Back (the watcher, 11 Dec 12:49), which since #5707 asks the latest open window to close.
+browser's Back over a table's order (the watcher, 11 Dec 12:49), where since #5707 it asks the latest
+open window to close.
 While the box checks the PIN, none of them closes the sheet. A wrong PIN there says only "Wrong PIN." and a
 throttle "Too many wrong PINs.", followed by "PIN entry is locked for {n} s." while the box makes
 that approver wait (lane rule 4). The discounts check keeps its own PIN window.
