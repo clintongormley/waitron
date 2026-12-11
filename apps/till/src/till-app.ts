@@ -11696,6 +11696,7 @@ export class TillApp extends LitElement {
     await this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.#closeBillRefunding(false, true);
     this.#navigation.retirePayChild("refund");
+    this.#tableTip.seen(result.balance.payments);
     if (this.activeTabId === open.billId) this.billBalance = result.balance;
     const paying = open.payId === undefined ? null : this.#billPayingNow(open.payId);
     const before = (paying?.balance ?? open.live?.balance)?.status;

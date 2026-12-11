@@ -12,6 +12,7 @@ import {
   discardUnsavedLeave,
   deviceSheetOpen,
   dialog,
+  emit,
   equipmentWith,
   flush,
   inDialog,
@@ -56,7 +57,13 @@ import { fill, setLocale, t } from "./i18n/t.js";
 import { moneyPlus, refundableOf } from "./state/bill-payment.js";
 import type { TillApp } from "./till-app.js";
 import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import "./till-app.js";
 
 const TOTAL = "73.30";
@@ -1914,6 +1921,57 @@ describe("each guest's tip on the dishes they pay for, the tip agreed on the who
   });
 });
 
+describe("a tip given back on a payment for dishes paid for under the agreed tip", () => {
+  it("counts as unpaid again once the refund is answered", async () => {
+    const taken = cardPaymentOf({ id: "pay-1", applied: "10.00", tip: "1.62" });
+    const box = boxOf([], [taken]);
+    const refund = {
+      id: "refund-1",
+      paymentId: "pay-1",
+      submissionId: "refund-submission",
+      appliedAmount: "0.00",
+      tipAmount: "1.62",
+      reason: "Charged twice",
+      state: "completed" as const,
+      createdAt: "2026-09-30T20:10:00.000Z",
+      completedAt: "2026-09-30T20:10:00.000Z",
+    };
+    const refundBillPayment = vi.fn(async () => ({
+      refund,
+      balance: { ...(await box.api.getBillBalance()), payments: [{ ...taken, refunds: [refund] }] },
+    }));
+    const el = await openPay(box, {
+      api: {
+        refundBillPayment,
+        listAdjustmentReasons: vi
+          .fn()
+          .mockResolvedValue([{ ...cancelReason, id: "Charged twice", name: "Charged twice" }]),
+      },
+    });
+    // The payment stands for one taken for dishes under the agreement, which the till records.
+    const table = dialog(el)!.tableTip;
+    table.agree({ kind: "total", tip: "6.70", before: [] });
+    table.itemsPaid("wo-4", taken, "wo-4", "wo-11");
+    expect(toScale(table.itemsTips, 2)).toBe("1.62");
+
+    await vi.waitFor(() => expect(inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull());
+    inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+    await flush(el);
+    const refunding = el.shadowRoot!.querySelector("till-bill-refund-dialog")!;
+    const combo = refunding.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'wt-combobox[name="reason"]',
+    )!;
+    await expect.poll(() => combo.options.length).toBeGreaterThan(0);
+    emit(combo, "wt-change", { value: combo.options[0]!.value });
+    await flush(el);
+    refunding.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
+    await flush(el);
+
+    await expect.poll(() => refundBillPayment).toHaveBeenCalledOnce();
+    await expect.poll(() => toScale(table.itemsTips, 2)).toBe("0.00");
+  });
+});
+
 describe("the tip agreed on the whole bill, as dishes are paid for and the box answers", () => {
   /** The whole bill's guest types that they pay €79.90 on the €73.20 bill, a tip of €6.70. */
   async function agreeTotal(el: TillApp): Promise<void> {
@@ -1975,7 +2033,9 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(moneyPlus(box.tips()[0]!, moneyPlus("2.54", "2.54"))).toBe("6.70");
   });
 
-  it("keeps the agreement, the refused card's tip uncounted, when the box keeps the dishes on their own bill", async () => {
+  /** The Cake and the Wine's €1.62 card, under the €6.70 agreed, charges nothing, and the box keeps
+   * them on their own bill wo-11, leaving the rest of the bill on wo-5. */
+  async function keptOnOwnBill(api: object = {}) {
     const box = itemsBoxOf();
     const party = box.api.getPartyBills.getMockImplementation()!;
     const source = box.api.getBillBalance.getMockImplementation()!;
@@ -2013,18 +2073,28 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     const getBillBalance = vi.fn(async (id: string) =>
       id === "wo-11" ? kept : id === "wo-5" ? await rest() : await source(),
     );
-    const el = await openPay(box, { api: { getBillBalance } });
+    const el = await openPay(box, { api: { getBillBalance, ...api } });
     await agreeTotal(el);
     await payCakeAndWine(el);
     await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-11");
     await flush(el);
 
+    return { box, el, kept, getBillBalance };
+  }
+
+  const restBill = balanceOf({ workingOrderId: "wo-5", total: "55.50", outstanding: "55.50" });
+  /** Guest 1 of 2's part of the agreed tip on the rest of the bill, wo-5. */
+  const firstOfTwo = (el: TillApp) =>
+    new ShareGuests(() => dialog(el)!.tableTip).share("27.75", { paidCount: 0 }, "2", restBill)
+      .opens;
+
+  it("keeps the agreement, the refused card's tip uncounted, when the box keeps the dishes on their own bill", async () => {
+    const { el } = await keptOnOwnBill();
+
     const table = dialog(el)!.tableTip;
     expect(table.on("wo-5")).toMatchObject({ kind: "total", tip: "6.70" });
     expect(table.on("wo-11")).toBeNull();
-    const restBill = balanceOf({ workingOrderId: "wo-5", total: "55.50", outstanding: "55.50" });
-    const guests = new ShareGuests(() => table);
-    expect(guests.share("27.75", { paidCount: 0 }, "2", restBill).opens).toEqual({ tip: "3.35" });
+    expect(firstOfTwo(el)).toEqual({ tip: "3.35" });
   });
 
   it("carries the agreement to the bill the box reopens a printed bill as", async () => {
@@ -2058,7 +2128,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
 
   describe("on two bills of one table", () => {
     async function twoBills() {
-      const { closeBillPay, emit, tableOrder } = await import("../test/bill-pay-app.js");
+      const { closeBillPay, tableOrder } = await import("../test/bill-pay-app.js");
       const box = itemsBoxOf();
       const source = box.api.getBillBalance.getMockImplementation()!;
       const second = await source();
