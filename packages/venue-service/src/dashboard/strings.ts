@@ -115,7 +115,7 @@ const en = {
   "special.no_dates": "Add dates to paint them.",
   "special.every_year": "Every year",
   "special.repeats_summary": "every year",
-  "special.repeat_crosses_start": "The hours for {date} do not fit that business-day start.",
+  "special.repeat_crosses_start": "The hours for {date} do not fit the new business-day start.",
   "special.holiday_note":
     "With Every year on, a date on a holiday repeats on that holiday, whatever its date that year.",
   "special.leap": "Repeats only in leap years",
@@ -1225,7 +1225,7 @@ const es: Record<keyof typeof en, string> = {
   "special.every_year": "Cada año",
   "special.repeats_summary": "cada año",
   "special.repeat_crosses_start":
-    "El horario del {date} no encaja con esa hora de inicio de la jornada.",
+    "El horario del {date} no encaja con la nueva hora de inicio de la jornada.",
   "special.holiday_note":
     "Con Cada año activado, una fecha en un festivo se repite en ese festivo, caiga en la fecha que caiga ese año.",
   "special.leap": "Se repite solo en años bisiestos",
