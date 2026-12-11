@@ -137,6 +137,25 @@ describe("the dishes paid for under the agreed tip", () => {
     expect(table.itemsTips).toBe("0");
   });
 
+  it("leave the agreement in place while Pay shows a bill they were put on, whose payments count", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.62", "failed"), "wo-5", "wo-11");
+    guests.table.showing("wo-11");
+    guests.agree("3.00", null, []);
+    guests.waiterTip(true);
+    guests.table.paid("wo-11", dishes("1.62"));
+    guests.table.itemsPaid("wo-11", dishes("0.40"), "wo-11", "wo-12");
+    guests.table.paid("wo-12", dishes("0.10"));
+    guests.table.paid("wo-9", dishes("2.00"));
+    guests.table.showing("wo-5");
+
+    const rest = { ...bill, workingOrderId: "wo-5" };
+    expect(opens(guests, rest)).toEqual({ tip: "1.53" });
+    expect(guests.table.on("wo-11")).toBeNull();
+    guests.table.showing("wo-9");
+    expect(opens(guests, rest)).toBeNull();
+  });
+
   it("carry the agreement to the bill the box reopened a printed one as, and to no other", () => {
     const guests = agreed(null);
     guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-5");

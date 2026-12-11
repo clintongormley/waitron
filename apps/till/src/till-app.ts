@@ -11082,7 +11082,9 @@ export class TillApp extends LitElement {
             open.billId,
             result.payment,
             result.sourceBalance?.workingOrderId ?? open.billId,
+            result.paidOn,
           );
+        else this.#tableTip.paid(open.billId, result.payment);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);

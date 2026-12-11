@@ -92,11 +92,14 @@ export function agreedItemsTip(
 
 /** The tip the table agreed on the bill Pay last showed, which outlasts Pay closing, and the
  * payments for dishes taken from that bill since: they leave on bills of their own, so their tips
- * never show on its payments. */
+ * never show on its payments. Pay may show one of those bills, as where the box kept dishes whose
+ * card charged nothing on theirs, without the agreement going. */
 export class TableTip {
   #billId: string | null = null;
   #agreed: AgreedTip | null = null;
   #items = new Map<string, BillPaymentView>();
+  #dishesBills = new Set<string>();
+  #shown: string | null = null;
 
   /** What was agreed on bill `billId`, null on any other. */
   on(billId: string | undefined): AgreedTip | null {
@@ -105,12 +108,15 @@ export class TableTip {
 
   /** Pay shows bill `billId`: nothing agreed on another is kept for it. */
   showing(billId: string): void {
-    if (billId !== this.#billId) this.#start(billId, null);
+    this.#shown = billId;
+    if (billId !== this.#billId && !this.#dishesBills.has(billId)) this.#start(billId, null);
   }
 
-  /** The guest agreed `agreed`, or nothing, on the bill Pay shows. */
+  /** The guest agreed `agreed`, or nothing, on the bill Pay shows; on a bill of dishes paid for
+   * under the agreement, that leaves the agreement as it was. */
   agree(agreed: AgreedTip | null): void {
-    this.#start(this.#billId, agreed);
+    if (this.#shown === null || !this.#dishesBills.has(this.#shown))
+      this.#start(this.#billId, agreed);
   }
 
   /** A printed bill was reopened as `billId` to be paid in parts under `agreed`; only the
@@ -120,12 +126,20 @@ export class TableTip {
     else this.#start(billId, agreed);
   }
 
-  /** Dishes of bill `from` were paid for by `payment`, and the box left the rest of the bill on
-   * `rest`, which is another where it reopened a printed one. */
-  itemsPaid(from: string, payment: BillPaymentView, rest: string): void {
-    if (from !== this.#billId || this.#agreed === null) return;
+  /** Dishes of bill `from` were paid for by `payment` on bill `on`, and the box left the rest of
+   * the bill on `rest`, which is another where it reopened a printed one. */
+  itemsPaid(from: string, payment: BillPaymentView, rest: string, on?: string): void {
+    if (this.#agreed === null) return;
+    if (from === this.#billId) this.#billId = rest;
+    else if (!this.#dishesBills.has(from)) return;
     this.#items.set(payment.id, payment);
-    this.#billId = rest;
+    if (on !== undefined) this.#dishesBills.add(on);
+  }
+
+  /** `payment`, for anything but dishes, was taken on bill `billId`. */
+  paid(billId: string, payment: BillPaymentView): void {
+    if (this.#agreed !== null && this.#dishesBills.has(billId))
+      this.#items.set(payment.id, payment);
   }
 
   /** The box shows `payments` so, on whichever bill it read them. */
@@ -148,5 +162,6 @@ export class TableTip {
     this.#billId = billId;
     this.#agreed = agreed;
     this.#items.clear();
+    this.#dishesBills.clear();
   }
 }

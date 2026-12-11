@@ -55,6 +55,7 @@ import type { CapabilityFlag } from "./layout.js";
 import { fill, setLocale, t } from "./i18n/t.js";
 import { moneyPlus, refundableOf } from "./state/bill-payment.js";
 import type { TillApp } from "./till-app.js";
+import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import "./till-app.js";
 
@@ -1972,6 +1973,58 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(share(el)?.share?.opens).toEqual({ tip: "2.54" });
     expect(box.tips()).toEqual(["1.62"]);
     expect(moneyPlus(box.tips()[0]!, moneyPlus("2.54", "2.54"))).toBe("6.70");
+  });
+
+  it("keeps the agreement, the refused card's tip uncounted, when the box keeps the dishes on their own bill", async () => {
+    const box = itemsBoxOf();
+    const party = box.api.getPartyBills.getMockImplementation()!;
+    const source = box.api.getBillBalance.getMockImplementation()!;
+    let declined = false;
+    const failed = cardPaymentOf({ id: "pay-1", applied: "17.70", tip: "1.62", state: "failed" });
+    const kept = balanceOf({
+      workingOrderId: "wo-11",
+      total: "17.70",
+      outstanding: "17.70",
+      status: "open",
+      payments: [failed],
+    });
+    const rest = async () => ({ ...(await source()), workingOrderId: "wo-5" });
+    box.api.payForItems.mockImplementationOnce(async () => {
+      declined = true;
+      return {
+        billId: "wo-11",
+        payment: { ...takenOf(failed, kept), outcome: "declined" },
+        sourceBalance: await rest(),
+      };
+    });
+    box.api.getPartyBills.mockImplementation(async () =>
+      declined
+        ? [
+            billOf({ workingOrderId: "wo-5", billNumber: 2, total: "55.50", outstanding: "55.50" }),
+            billOf({
+              workingOrderId: "wo-11",
+              billNumber: 3,
+              total: "17.70",
+              outstanding: "17.70",
+            }),
+          ]
+        : await party(),
+    );
+    const getBillBalance = vi.fn(async (id: string) =>
+      id === "wo-11" ? kept : id === "wo-5" ? await rest() : await source(),
+    );
+    const el = await openPay(box, { api: { getBillBalance } });
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-11");
+    await flush(el);
+
+    const table = dialog(el)!.tableTip;
+    expect(table.on("wo-5")).toMatchObject({ kind: "total", tip: "6.70" });
+    expect(table.on("wo-11")).toBeNull();
+    const restBill = balanceOf({ workingOrderId: "wo-5", total: "55.50", outstanding: "55.50" });
+    const guests = new ShareGuests(() => table);
+    expect(guests.share("27.75", { paidCount: 0 }, "2", restBill).opens).toEqual({ tip: "3.35" });
   });
 
   it("carries the agreement to the bill the box reopens a printed bill as", async () => {
