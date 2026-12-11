@@ -2851,8 +2851,7 @@ export const en = {
   "split.done":
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.done_paid": "Receipt cancelled. The bill is paid, with a new receipt.",
-  "split.done_paid_full":
-    "Invoice to {customer} cancelled with a corrective invoice. The bill is paid, with a new invoice.",
+  "split.done_paid_full": "Invoice to {customer} cancelled. The bill is paid, with a new invoice.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
   "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
   "refund_payout.no_drawer": "This device has no cash drawer assigned.",
@@ -5940,7 +5939,7 @@ export const es: Record<StringKey, string> = {
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.done_paid": "Ticket anulado. La cuenta está pagada, con un ticket nuevo.",
   "split.done_paid_full":
-    "Factura a {customer} anulada con una factura rectificativa. La cuenta está pagada, con una factura nueva.",
+    "Factura a {customer} anulada. La cuenta está pagada, con una factura nueva.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
   "refund_payout.no_drawer": "Este dispositivo no tiene un cajón asignado.",

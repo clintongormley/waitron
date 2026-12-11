@@ -101,12 +101,12 @@ describe("the notice that Reopen bill left the new bill already paid", () => {
     [
       "en-GB",
       "Receipt cancelled. The bill is paid, with a new receipt.",
-      "Invoice to {customer} cancelled with a corrective invoice. The bill is paid, with a new invoice.",
+      "Invoice to {customer} cancelled. The bill is paid, with a new invoice.",
     ],
     [
       "es-ES",
       "Ticket anulado. La cuenta está pagada, con un ticket nuevo.",
-      "Factura a {customer} anulada con una factura rectificativa. La cuenta está pagada, con una factura nueva.",
+      "Factura a {customer} anulada. La cuenta está pagada, con una factura nueva.",
     ],
   ])("says the bill is paid, not reopened, in %s", (locale, receipt, invoice) => {
     expect(catalogues[locale]?.["split.done_paid"]).toBe(receipt);
