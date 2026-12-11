@@ -1105,15 +1105,22 @@ incident that outlives the data it explains and that it can show the tax office.
 what is recorded and by whom, how a person adds an incident the box cannot see (a break-in), what
 the box adds by itself, and how the record reaches the tax office.
 
-## A dish cancelled a day after a bill's payments: its receipt carries only the issue date
+## Receipts issued a day after the meal ended that still carry only the issue date
 
-Cancelling a dish so that a bill paid into the day before is paid exactly issues its receipt with
-the issue date alone: the cancel's issue (`line-cancel-api.ts`) passes no payment moment, unchanged
-since #5662. Tried on #5763's branch, 11 December: 6.00 paid on 10 December, the Burger cancelled
-on 11 December, an F2 of 6.00 filed 11-12-2026 with no sale date, whether or not the bill was
-opened on the 10th. LATER-SALE-DATE's decision below dates only card recovery and payments
-completed later by their acceptance, so whether this one should carry the payments' day is open
-(lane L's review of #5763).
+LATER-SALE-DATE (below) says the meal ends at the first of printing the bill, the last payment or
+the close of the business day, and its plan's worked example 3 (a dish removed on Wednesday from a
+bill paid on Monday) files Monday as the sale date. These paths still file the issue date alone:
+
+- **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
+  (`line-cancel-api.ts`) passes no payment moment, unchanged since #5662. Tried on #5763's branch,
+  11 December: 6.00 paid on 10 December, the Burger cancelled on 11 December, an F2 of 6.00 filed
+  11-12-2026 with no sale date, whether or not the bill was opened on the 10th.
+- **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt is issued
+  when the card completes, with no meal end from the printed bill (read, not run).
+- **Pay for items' own new bill** is dated when it is paid, although its dishes were printed
+  earlier (read, not run).
+- **A reopened bill its payments do not cover exactly**, printed or paid on a later day, takes no
+  meal end from the original printing (read, not run).
 
 ## Decisions and deliberate limits
 
@@ -1534,9 +1541,12 @@ tap just after midnight still files the earlier day. The owner's answers relayed
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the
 VAT return and the export, and "(a) By meal date" for how the export picks such an invoice.
 [Plan](../superpowers/plans/2026-11-15-later-sale-date.md)._
-_2026-12-11 (A1986): the receipt Reopen bill issues when the payments cover the reopened bill
-exactly, and the one Close without paying files for a bill with no receipt yet, pass that moment
-too (lane L's review of #5763)._
+_2026-12-11 (A1986): the receipt Close without paying files for a bill with no receipt yet passes
+that moment too, leaving out payments that paid an advance with their own receipt (lane L's review
+of #5763). The receipt Reopen bill issues when the payments cover the reopened bill exactly, and the
+rest's receipt Pay for items issues on a printed bill when it is paid in cash or by a hand-keyed
+card, take the earlier of that moment and when the printed bill's meal ended (its receipt's sale
+date, else its issue), since printing came first (#5763's review)._
 _2026-11-21: since the corrections report's PR 1, such an invoice counts in that day's period on
 the VAT return only when issued within that period; otherwise it is on the corrections list of the
 period it was issued in
