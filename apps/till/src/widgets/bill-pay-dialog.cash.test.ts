@@ -163,7 +163,7 @@ it.each([false, true])(
     )!;
     expect(receipt.value).toBe("part");
     await pressCashKeys(el, ["2", "0", ".", "2", "5"]);
-    expect(receipt.label).toBe("Does this payer want their own receipt for this amount?");
+    expect(receipt.label).toBe("Receipt for this amount");
     expect(
       segmentedButtons(el.shadowRoot!, "[data-amount-receipt] wt-segmented-control").map(
         (button) => [button.value, button.textContent!.trim(), button.getAttribute("aria-checked")],

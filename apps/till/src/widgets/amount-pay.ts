@@ -6,7 +6,6 @@ import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { typedMoney } from "../state/bill-payment.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { ownMayBeInvoice, type OwnReceiptView } from "./pay-own-invoice.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   amountEntry,
@@ -77,7 +76,8 @@ export const amountPayStyles = css`
   }
 `;
 
-interface AmountPaySource extends OwnReceiptView {
+interface AmountPaySource {
+  busy: boolean;
   balance: BillBalance | null;
   billName: string;
   ownReceiptOffered: boolean;
@@ -115,9 +115,6 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
   const title = t("bill_pay.way_contribution");
   const question = t("bill_pay.amount_question");
   const receipt = offersOwnReceipt(source, amount ?? "0");
-  const receiptLabel = t(
-    ownMayBeInvoice(source, amount ?? "0") ? "bill_pay.own_invoice" : "bill_pay.own_receipt",
-  );
   const entry = amountEntry({
     name: "amount",
     label: question,
@@ -167,7 +164,7 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
                   name="ownReceipt"
                   equal-width
                   hide-label
-                  .label=${receiptLabel}
+                  .label=${t("bill_pay.receipt_for_amount")}
                   .options=${[
                     { value: "part", label: t("bill_pay.amount_part_payment") },
                     { value: "separate", label: t("bill_pay.amount_separate_receipt") },
