@@ -608,7 +608,7 @@ it.each([
   ],
 ] as const)(
   "keeps Free checked and focused when a %s press crosses the preview on a reopened bar",
-  async (_, press, release) => {
+  async (gesture, press, release) => {
     const { el, previews } = await mount();
     await tap(el, '[data-reason="Regular"]');
     sheet(el).shadowRoot!.querySelector<HTMLButtonElement>(".back")!.click();
@@ -635,11 +635,17 @@ it.each([
       "true",
       "false",
     ]);
+    const { x, y, width, height } = free.getBoundingClientRect();
     await press();
-    el.busy = false;
-    el.refusal = "management.request_invalid";
-    await settle(el);
-    await release();
+    try {
+      el.busy = false;
+      el.refusal = "management.request_invalid";
+      await settle(el);
+      if (gesture === "pointer")
+        expect(bar.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2)).toBe(free);
+    } finally {
+      await release();
+    }
     await settle(el);
     expect(previews).toHaveLength(1);
     expect(bar.shadowRoot!.activeElement).toBe(free);
