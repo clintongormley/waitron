@@ -314,10 +314,7 @@ describe("unansweredCard", () => {
     [{ submissionId: "sub-1", cause: "reader" }, "find_bill.reader_unanswered"],
     [{ submissionId: "sub-1" }, "sale.unconfirmed"],
     [{ submissionId: "sub-1", fromWindow: true, windowCause: "reader" }, "sale.unconfirmed"],
-    [
-      { submissionId: "sub-1", cause: "reader", fromWindow: true },
-      "find_bill.reader_unanswered",
-    ],
+    [{ submissionId: "sub-1", cause: "reader", fromWindow: true }, "find_bill.reader_unanswered"],
     [{ fromWindow: true, windowCause: "reader" }, "find_bill.reader_unanswered"],
     [{ fromWindow: true }, "sale.unconfirmed"],
     [{ submissionId: "sub-1", cause: "pending" }, "deferred_close.payment_unconfirmed"],
