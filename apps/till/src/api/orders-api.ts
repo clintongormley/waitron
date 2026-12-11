@@ -56,9 +56,9 @@ export interface OrderPreviewItem {
   extras: { lineId: string; name: string; quantity: string }[];
 }
 /** `GET /api/orders/counter-waiting`: a counter order the counter is still waiting on. A `placed`
- * one was sent and not paid, and was handed over when `collectedAt` is set; a `settled` one was paid,
- * or closed as a deferred payment (`closedDeferred`), and not handed over. `canHandOver` says
- * whether `TillApi.markCollected` would accept it now. */
+ * order was sent and still needs paying. A `settled` order was paid or closed as a deferred payment
+ * (`closedDeferred`) and still needs handing over.
+ * `canHandOver` describes the order's eligibility for `TillApi.markCollected`. */
 export interface CounterWaitingOrder {
   items: OrderPreviewItem[];
   id: string;
@@ -485,12 +485,11 @@ export class OrdersApi extends FloorApi {
     return this.#request(`/api/working-orders/${id}/rounds`, "POST", request);
   }
   /**
-   * Hand a fired order to the customer → `POST /api/orders/:id/collect`: a settled one, or a counter
-   * order sent without payment in a mode that pays after sending. NON-FISCAL: it stamps
-   * `collected_at`, which drops the order off the station queue — DISTINCT from `collectOrder`,
-   * the fiscal placed → settled collect. Any other or absent id rejects `working_order.not_settled`,
-   * an already-collected order `working_order.already_collected`, and one never fired
-   * `ticket.not_fired`. With a `submissionId`, a repeat of it is answered as the first was, and the
+   * Hand a settled, fired order to the customer → `POST /api/orders/:id/collect`. This stamps
+   * `collected_at`, which drops the order off the station queue. `collectOrder` takes the payment.
+   * An unpaid or absent order rejects `working_order.not_settled`, a collected order
+   * `working_order.already_collected`, and one without a ticket `ticket.not_fired`.
+   * With a `submissionId`, a repeat of it is answered as the first was, and the
    * same id on a different command of the order is `submission.id_reused`.
    */
   async markCollected(id: string, submissionId?: string, options: ReadOptions = {}): Promise<void> {

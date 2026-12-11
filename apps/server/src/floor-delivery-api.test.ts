@@ -21,12 +21,12 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { kitchenNotices } from "@waitron/venue-service";
 import { mountTillApi } from "./till-api.js";
+import { seedHandOverBeforePayment } from "./testing/bill-venue.js";
 import { billRow, inTx, OPERATOR, pay, setupPartyVenue } from "./testing/party-venue.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createOpenOrder } from "./working-order-open.js";
-import { handOverOrder } from "./working-order-counter.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -242,10 +242,8 @@ it("keeps the delivery in place when the order, source or destination refuses th
   });
   await refuses(from, to, "table.needs_moving");
 
-  await inTx(venue, async (tx) => {
-    await tx.delete(floorResetTables).where(eq(floorResetTables.tableId, to));
-    await handOverOrder(tx, venue.cfg, id);
-  });
+  await inTx(venue, (tx) => tx.delete(floorResetTables).where(eq(floorResetTables.tableId, to)));
+  await seedHandOverBeforePayment(venue, id);
   await refuses(from, to, "working_order.out_of_date");
   expect(await floor()).toContainEqual(expect.objectContaining({ id: from, pendingDeliveries: 0 }));
 });

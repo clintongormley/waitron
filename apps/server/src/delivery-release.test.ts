@@ -17,6 +17,7 @@ import { releaseDeliveries } from "./delivery-release.js";
 import { readOrderHeader } from "./kitchen-ticket-items.js";
 import { listOrders } from "./orders-list.js";
 import { readReceiptOrder } from "./receipt-order.js";
+import { seedHandOverBeforePayment } from "./testing/bill-venue.js";
 import {
   billRow,
   inTx,
@@ -285,7 +286,7 @@ describe("an order whose delivery table was let go", () => {
     );
     const deps = { db: v.db, backend: v.backend, clock: v.clock };
     await placeOrder({ ...deps, admission: testTradingAdmission() }, v.cfg, id, OPERATOR);
-    await inTx(v, (tx) => handOverOrder(tx, v.cfg, id));
+    await seedHandOverBeforePayment(v, id);
     await inTx(v, (tx) => releaseDeliveries(tx, t7, "Terrace 7"));
 
     expect(await inTx(v, async (tx) => (await readOrderHeader(tx, id)).tableLabel)).toBeNull();

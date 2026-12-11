@@ -85,14 +85,12 @@ it("sorts Ready orders from both reads together and keeps unsent orders in Parke
 
   const movedList = el.shadowRoot!.querySelector("till-held-orders")!;
   await movedList.updateComplete;
-  const retrieved: string[] = [];
-  el.addEventListener("retrieve-order", (event) =>
-    retrieved.push((event as CustomEvent).detail.id),
-  );
+  const retrieved: unknown[] = [];
+  el.addEventListener("retrieve-order", (event) => retrieved.push((event as CustomEvent).detail));
   const pay = movedList.shadowRoot!.querySelector<HTMLElement>("[data-waiting-pay]")!;
   expect(pay.textContent).toContain("3.90");
   await userEvent.click(pay);
-  expect(retrieved).toEqual([moved.id]);
+  expect(retrieved).toEqual([{ id: moved.id, ready: true, pay: true }]);
   expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);
 });
 
@@ -233,7 +231,7 @@ it("offers Pay for a sent order whose last dish was cancelled with its €9 char
   const opened: unknown[] = [];
   el.addEventListener("retrieve-order", (event) => opened.push((event as CustomEvent).detail));
   await userEvent.click(pay!);
-  expect(opened).toEqual([{ id: cancelled.id }]);
+  expect(opened).toEqual([{ id: cancelled.id, ready: true, pay: true }]);
 });
 
 it("shows time from Send for Ready drinks that needed no preparation", async () => {

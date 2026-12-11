@@ -30,6 +30,7 @@ import {
   seedPendingCardPayment,
   takeBillPayment,
 } from "./testing/bill-payment-fixture.js";
+import { seedHandOverBeforePayment } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import {
@@ -46,7 +47,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { printSaleReceipt } from "./till-sale.js";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { offerProducts } from "./testing/zone-offers.js";
-import { handOverOrder, listCounterWaiting } from "./working-order-counter.js";
+import { listCounterWaiting } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 import { listHeldOrders } from "./working-order-held-read.js";
 import { listStationQueues } from "./working-order-station-queue.js";
@@ -550,7 +551,7 @@ describe("Pay for items on a sent Counter order", () => {
   it("a handed-over original keeps the paid part off the kitchen screen", async () => {
     const orderId = await sentOrder("Burger", "Paella");
     const { stationId } = (await kitchenItemOf(await lineOf(orderId, "Burger")))!;
-    await inTx(v, (tx) => handOverOrder(tx, v.cfg, orderId));
+    await seedHandOverBeforePayment(v, orderId);
 
     const paid = await payInCash(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00");
 

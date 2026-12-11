@@ -18,6 +18,7 @@ export interface PayWaitingOrderDetail {
   id: string;
   serviceMode: CounterWaitingOrder["serviceMode"];
   openOnly?: true;
+  ready?: true;
 }
 
 export function counterHandOverButton(
@@ -94,6 +95,7 @@ export class TillCounterWaiting extends LitElement {
         id: order.id,
         serviceMode: order.serviceMode,
         ...(openOnly ? { openOnly } : {}),
+        ...(this.ready ? { ready: true } : {}),
       } satisfies PayWaitingOrderDetail);
     const handOver = counterHandOverButton(scope, this.ready ? "secondary" : "primary", () =>
       this.#emit("hand-over-order", { id: order.id }),

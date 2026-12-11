@@ -35,7 +35,6 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import { listHeldOrders } from "./working-order-held-read.js";
-import { markCollected } from "./working-order-counter.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { parkOrder } from "./working-order-open.js";
@@ -50,7 +49,7 @@ import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.j
 import { createTable } from "./testing/live-table.js";
 import { serveLine } from "./testing/serve-line.js";
 import { routeProductTo } from "./testing/zone-offers.js";
-import { inTx, provisionBillVenue } from "./testing/bill-venue.js";
+import { inTx, provisionBillVenue, seedHandOverBeforePayment } from "./testing/bill-venue.js";
 import type { BillVenue } from "./testing/bill-venue.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { dishCounts, readOrderStateCounts } from "./order-state-counts.js";
@@ -621,7 +620,7 @@ describe("readOrderStateCounts", () => {
     );
     expect(await countsOf([id])).toEqual(new Map([[id, { ...zero, ordered: 1, waiting: 1 }]]));
 
-    await markCollected({ db: venue.db }, venue.cfg, id);
+    await seedHandOverBeforePayment(venue, id);
     expect(await countsOf([id])).toEqual(new Map([[id, { ...zero, ordered: 1 }]]));
   });
 

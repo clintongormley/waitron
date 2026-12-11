@@ -20,7 +20,13 @@ import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { parkOrder } from "./working-order-open.js";
-import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  inTx,
+  provisionBillVenue,
+  seedHandOverBeforePayment,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -77,10 +83,7 @@ describe("cancelling a counter order the kitchen already has", () => {
         await inTx(venue, (tx) =>
           tx.update(ticketItems).set({ firedAt: null }).where(eq(ticketItems.id, item!.id)),
         );
-      if (stage === "collected")
-        expect(
-          (await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {})).status,
-        ).toBe(200);
+      if (stage === "collected") await seedHandOverBeforePayment(venue, id);
       const printerId = await inTx(venue, async (tx) => {
         const printer = await createPrinter(tx, {
           name: `Kitchen ${randomUUID().slice(0, 8)}`,
@@ -165,9 +168,7 @@ describe("cancelling a counter order whose receipt nobody paid and nothing was s
     const tillDeps = { ...deps(), admission: testTradingAdmission() };
     await issueOrderInvoice(tillDeps, venue.cfg, id, venue.operatorId);
     await placeOrder(tillDeps, venue.cfg, id, venue.operatorId);
-    expect(
-      (await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {})).status,
-    ).toBe(200);
+    await seedHandOverBeforePayment(venue, id);
     const [line] = await venue.db
       .select({ id: workingOrderLines.id })
       .from(workingOrderLines)
