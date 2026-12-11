@@ -230,13 +230,12 @@ describe("CustomerChangeFlow", () => {
     ["email.test_timeout", ["data-end-line-send-again", "data-end-line-print"]],
     ["mail.relay_refused", ["data-end-line-send-again", "data-end-line-print"]],
     ["mail.address_refused", ["data-end-line-print"]],
-    ["mail.relay_allowance_exhausted", ["data-end-line-print"]],
+    ["mail.relay_allowance_exhausted", ["data-end-line-send-again", "data-end-line-print"]],
   ] as const)
     it(`offers ${controls.length === 1 ? "only to print" : "to send and print"} a corrective whose email failed with ${emailFailure}, under its cause`, async () => {
       const read = deliveries([], true);
-      // The box itself stops offering the email again after these two (`invoice-delivery-status.ts`).
-      if (["mail.address_refused", "mail.relay_allowance_exhausted"].includes(emailFailure))
-        read.actions.retryOriginal = null;
+      // The box itself stops offering the email again after this one (`invoice-delivery-status.ts`).
+      if (emailFailure === "mail.address_refused") read.actions.retryOriginal = null;
       const getTransactionDeliveries = vi.fn().mockResolvedValue(read);
       const { opener, screen } = flow({ getTransactionDeliveries });
       opener.start({ saleId: "sale-1", view: changeView() });
@@ -527,10 +526,15 @@ describe("CustomerChangeFlow", () => {
     });
 
     /**
-     * A move whose new invoice F/8 the box answered as queued for email, opened on a ticket that
-     * reads F/8's deliveries itself; `read` hands the flow that ticket's next read.
+     * A move whose new invoice F/8 the box answered as `sent`, queued for email unless given,
+     * opened on a ticket that reads F/8's deliveries itself; `read` hands the flow that ticket's
+     * next read.
      */
-    async function movedQueued(api: Record<string, unknown>, ticketStatus?: unknown) {
+    async function movedQueued(
+      api: Record<string, unknown>,
+      ticketStatus?: unknown,
+      sent: Record<string, unknown> | null = queuedEmail,
+    ) {
       const made = flow(api);
       let status = ticketStatus;
       made.deps.ticketDeliveries.mockImplementation((saleId: string) =>
@@ -543,7 +547,7 @@ describe("CustomerChangeFlow", () => {
           detail: {
             kind: "reissued",
             corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
-            invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: queuedEmail },
+            invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent },
           },
         }),
       );
@@ -570,6 +574,246 @@ describe("CustomerChangeFlow", () => {
       expect(controlsOn(opener, opened)).toEqual([]);
       await vi.advanceTimersByTimeAsync(20_000);
       expect(getTransactionDeliveries).not.toHaveBeenCalled();
+    });
+
+    const allowance =
+      "The email could not be sent: this venue has used its email allowance in Waitron Cloud.";
+    const usedUp = {
+      ...queuedEmail,
+      status: "failed",
+      emailFailure: "mail.relay_allowance_exhausted",
+    };
+    const again = { ...queuedEmail, id: "delivery-2" };
+    const movedLine = (sent: string) =>
+      `Invoice F/8 for Other SL ${sent}. Corrective invoice R/1 cancels F/7.`;
+
+    const issued = movedLine("has been issued");
+    const print = {
+      id: "delivery-3",
+      medium: "receipt",
+      designation: "original",
+      status: "queued",
+      printerHold: null,
+    };
+    const copyFailed = {
+      ...settled({ ...usedUp, id: "delivery-3", designation: "duplicate" }),
+      originalCompleted: true,
+      history: [
+        { ...usedUp, id: "delivery-3", designation: "duplicate" },
+        { ...again, status: "sent" },
+        usedUp,
+      ],
+    };
+
+    for (const [first, sent, reads] of [
+      ["is being emailed", queuedEmail, []],
+      ["could not be emailed", queuedEmail, [usedUp]],
+      ["is printing", { ...print, id: "delivery-1", status: "sending" }, []],
+    ] as const)
+      for (const [newer, after] of [
+        [
+          "an email that is sent",
+          [again, { ...again, status: "sending" }, { ...again, status: "sent" }].map((read) =>
+            settled(read),
+          ),
+        ],
+        [
+          "an email that ends unknown, then one that is sent",
+          [
+            settled({ ...again, status: "unknown" }),
+            settled({ ...again, id: "delivery-3", status: "sent" }),
+          ],
+        ],
+        [
+          "an email replaced by a print that comes out",
+          [again, print, { ...print, status: "sending" }, { ...print, status: "sent" }].map(
+            (read) => settled(read),
+          ),
+        ],
+        ["a print that fails", [settled(print), settled({ ...print, status: "failed" })]],
+        ["a failed copy of an invoice already delivered", [copyFailed]],
+      ] as const)
+        it(`says only that an invoice that ${first} was issued once the ticket reads ${newer}`, async () => {
+          const getTransactionDeliveries = vi.fn();
+          const { opener, opened, read } = await movedQueued(
+            { getTransactionDeliveries },
+            undefined,
+            sent,
+          );
+          for (const status of reads) read(settled(status));
+          expect(opener.lineFor(opened) + opener.partsFor(opened).failure).not.toBe(issued);
+          for (const status of after) {
+            read(status);
+            expect(opener.lineFor(opened)).toBe(issued);
+            expect(opener.partsFor(opened).failure).toBe("");
+          }
+          await vi.advanceTimersByTimeAsync(20_000);
+          expect(getTransactionDeliveries).not.toHaveBeenCalled();
+        });
+
+    it("shows the cause each time a newer email fails, until the next attempt or the invoice is delivered", async () => {
+      const { deps, opener, opened, read } = await movedQueued({});
+      const shows = (failure: string) => {
+        expect(opener.lineFor(opened)).toBe(issued);
+        expect(opener.partsFor(opened).failure).toBe(failure);
+      };
+      read(settled(usedUp));
+      shows(allowance);
+      for (const [attempt, failure] of [
+        [again, ""],
+        [{ ...usedUp, id: "delivery-2" }, allowance],
+        [{ ...again, id: "delivery-3", status: "unknown" }, ""],
+        [{ ...usedUp, id: "delivery-4" }, allowance],
+      ] as const) {
+        read(settled(attempt));
+        shows(failure);
+      }
+      const draws = vi.mocked(deps.host.requestUpdate).mock.calls.length;
+      read(settled({ ...usedUp, id: "delivery-4" }));
+      expect(deps.host.requestUpdate).toHaveBeenCalledTimes(draws);
+      // An earlier email whose outcome was unknown can still be reported sent.
+      read({ ...settled({ ...usedUp, id: "delivery-4" }), originalCompleted: true });
+      shows("");
+    });
+
+    for (const [how, sent, reads] of [
+      ["was answered unknown", { ...queuedEmail, status: "unknown" }, []],
+      ["is read as unknown", queuedEmail, [{ ...queuedEmail, status: "unknown" }]],
+    ] as const)
+      it(`shows the cause of a newer email that fails when the change's own email ${how}`, async () => {
+        const { opener, opened, read } = await movedQueued({}, undefined, sent);
+        for (const status of reads) read(settled(status));
+        expect(opener.lineFor(opened)).toBe(issued);
+        expect(opener.partsFor(opened).failure).toBe("");
+        read(settled({ ...usedUp, id: "delivery-2" }));
+        expect(opener.lineFor(opened)).toBe(issued);
+        expect(opener.partsFor(opened).failure).toBe(allowance);
+      });
+
+    const ownPrint = { ...print, id: "delivery-1" };
+    for (const [end, line, failure] of [
+      ["sent", movedLine("has been printed"), ""],
+      [
+        "failed",
+        "Corrective invoice R/1 cancels F/7.",
+        "Invoice F/8 for Other SL has been issued but could not be sent.",
+      ],
+    ] as const)
+      it(`follows the change's own print to ${end} through the ticket's reads`, async () => {
+        const getTransactionDeliveries = vi.fn();
+        const { deps, opener, opened, read } = await movedQueued(
+          { getTransactionDeliveries },
+          undefined,
+          ownPrint,
+        );
+        expect(opener.lineFor(opened)).toBe(movedLine("is printing"));
+        const draws = vi.mocked(deps.host.requestUpdate).mock.calls.length;
+        read(settled({ ...ownPrint, status: "sending" }));
+        expect(deps.host.requestUpdate).toHaveBeenCalledTimes(draws);
+        expect(opener.lineFor(opened)).toBe(movedLine("is printing"));
+        read(settled({ ...ownPrint, status: end }));
+        expect(opener.lineFor(opened)).toBe(line);
+        expect(opener.partsFor(opened).failure).toBe(failure);
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      });
+
+    it("follows the change's own print by its own reads while the ticket shows the bill it moved", async () => {
+      const getTransactionDeliveries = vi
+        .fn()
+        .mockResolvedValueOnce(settled({ ...ownPrint, status: "sending" }))
+        .mockResolvedValue(settled({ ...ownPrint, status: "sent" }));
+      const { deps, opener, screen } = flow({ getTransactionDeliveries });
+      deps.openInvoice.mockResolvedValue(false);
+      const stayed = (shownReceipt = { saleId: "sale-1" });
+      opener.start({ saleId: "sale-1", view: changeView() });
+      screen()!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "reissued",
+            corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
+            invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: ownPrint },
+          },
+        }),
+      );
+      await vi.waitFor(() => expect(opener.lineFor(stayed)).toBe(movedLine("is printing")));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
+      expect(opener.lineFor(stayed)).toBe(movedLine("is printing"));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(opener.lineFor(stayed)).toBe(movedLine("has been printed"));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(getTransactionDeliveries).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps saying a corrective printed again from under the line is printing, reading no deliveries for it", async () => {
+      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([]));
+      const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+      const { opener, screen } = flow({ getTransactionDeliveries, reprintTransaction });
+      opener.start({ saleId: "sale-1", view: changeView() });
+      const shown = (shownReceipt = { saleId: "sale-1" });
+      screen()!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "details",
+            corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme", sent: failedEmail },
+          },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(controlsOn(opener, shown)).toEqual([
+          "data-end-line-send-again",
+          "data-end-line-print",
+        ]),
+      );
+      const container = document.createElement("div");
+      render(opener.partsFor(shown).controls, container);
+      container.querySelector<HTMLElement>("[data-end-line-print]")!.click();
+      const printing = "Corrective invoice R/1 for Acme is printing.";
+      await vi.waitFor(() => expect(opener.lineFor(shown)).toBe(printing));
+      expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-r1");
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(opener.lineFor(shown)).toBe(printing);
+    });
+
+    it("names no address for another attempt whose address the read withholds", async () => {
+      const sent = { ...again, status: "sent", invoiceRecipientEmail: undefined };
+      const { opener, shown } = await correctiveQueued({
+        getTransactionDeliveries: vi.fn().mockResolvedValue(settled(sent)),
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(opener.lineFor(shown)).toBe("Corrective invoice R/1 for Acme has been issued.");
+    });
+
+    it("keeps saying an invoice the change did not send was issued when the ticket's email of it fails", async () => {
+      const { opener, opened, read } = await movedQueued({}, undefined, null);
+      read(settled(usedUp));
+      expect(opener.lineFor(opened)).toBe(issued);
+      expect(opener.partsFor(opened).failure).toBe("");
+    });
+
+    it("redraws nothing and reads nothing when the ticket reads the same settled email again", async () => {
+      const getTransactionDeliveries = vi.fn();
+      const { deps, opener, opened, read } = await movedQueued({ getTransactionDeliveries });
+      read(settled(usedUp));
+      const parts = opener.partsFor(opened);
+      const draws = vi.mocked(deps.host.requestUpdate).mock.calls.length;
+      read(settled(usedUp));
+      // Change customer's answer can say failed where the delivery read leaves the attempt unknown.
+      read(settled({ ...queuedEmail, status: "unknown" }));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(opener.partsFor(opened)).toBe(parts);
+      expect(deps.host.requestUpdate).toHaveBeenCalledTimes(draws);
+      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+    });
+
+    it("keeps saying the invoice was emailed when a later copy fails", async () => {
+      const { opener, opened, read } = await movedQueued({});
+      read(settled({ ...queuedEmail, status: "sent" }));
+      read(settled({ ...usedUp, id: "delivery-2", designation: "duplicate" }));
+      expect(opener.partsFor(opened).failure).toBe("");
+      expect(opener.lineFor(opened)).toBe(movedLine("has been emailed to billing@acme.test"));
     });
 
     it("draws the ticket's read that settled before the line showed", async () => {

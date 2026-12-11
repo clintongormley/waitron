@@ -201,7 +201,7 @@ function historyLines(
 }
 
 function emailLabel(status: OrderDeliveries): StringKey {
-  // Not from the resend offer, which the server withholds after some refusals (`RESEND_REFUSALS`).
+  // Not from the resend offer, which the server withholds after `mail.address_refused`.
   const ended = status.current?.status === "failed" || status.current?.status === "unknown";
   if (!status.originalCompleted && status.current?.medium === "email" && ended) {
     return "orders.email_other";

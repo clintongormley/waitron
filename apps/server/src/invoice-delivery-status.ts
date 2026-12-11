@@ -33,12 +33,6 @@ export const invoiceDeliveryMailJoin = and(
   eq(outgoingMail.dedupeKey, sql`'invoice:' || ${invoiceDeliveries.id}`),
 );
 
-/** Email refusals an unchanged resend meets again: neither the queue nor a person resends them. */
-export const RESEND_REFUSALS: ReadonlySet<OutgoingMailFailureCode> = new Set([
-  "mail.address_refused",
-  "mail.relay_allowance_exhausted",
-]);
-
 type InvoiceDeliveryAttemptRow = InvoiceDelivery & {
   mailDueAt?: string | null;
   mailFailureCode?: OutgoingMailFailureCode | null;
@@ -519,8 +513,7 @@ function deliveryStatus(
     ? null
     : (
           current.medium === "email"
-            ? emailAvailable &&
-              !(latest?.mailFailureCode != null && RESEND_REFUSALS.has(latest.mailFailureCode))
+            ? emailAvailable && latest?.mailFailureCode !== "mail.address_refused"
             : current.medium === "a4"
               ? retryA4 !== undefined || printers.some((printer) => printer.kind === "a4")
               : receiptRetryable

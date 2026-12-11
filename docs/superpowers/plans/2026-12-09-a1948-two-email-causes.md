@@ -1,7 +1,9 @@
 # A1948: say when R/2 was not emailed because the address was refused or the Cloud allowance is used up
 
-Status: built; in review, with the review's fixes (2026-12-09) beyond §5: no automatic retry and no Send the email again after either cause, and the end line follows a queued email to its result. Follow-up to #5477 (landed `4cc6197fd4`). Fiscal lane: the owner lands it.
+Status: landed (#5658, `9ecf9610ae`), with the review's fixes (2026-12-09) beyond §5: no automatic retry and no Send the email again after either cause, and the end line follows a queued email to its result. Follow-up to #5477 (landed `4cc6197fd4`). Fiscal lane: the owner lands it.
 It changes the database's starting setup, so every venue is reset when it lands.
+Since 2026-12-10 Send the email again is offered after a used-up allowance:
+[plan](2026-12-09-a1948-send-again.md).
 
 ## 1. Outcome
 

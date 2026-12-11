@@ -791,7 +791,7 @@ describe("readInvoiceDeliveries", () => {
 
     it.each([
       ["mail.address_refused", null],
-      ["mail.relay_allowance_exhausted", null],
+      ["mail.relay_allowance_exhausted", { medium: "email" }],
       ["email.test_refused", { medium: "email" }],
     ] as const)(
       "after a %s refusal offers the email retry %j, keeping print and email",
