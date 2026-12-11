@@ -486,8 +486,8 @@ export class TillCancelCreditDialog extends LitElement {
     const unservedInFooter =
       unserved !== null &&
       this.forPayment &&
-      this.shownRefusal?.canStop !== true &&
-      servableDishes(unserved, this.canMarkServed).length === 0;
+      !this.canMarkServed &&
+      this.shownRefusal?.canStop !== true;
     const error = unservedInFooter ? reopenUnservedText(unserved) : this.#bottomMessage();
     return html`<div class="body">
       <p data-cancel-credit-scope>${this.#scopeText()}</p>

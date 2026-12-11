@@ -5,6 +5,7 @@ import { setContentLanguages } from "@waitron/ui";
 import {
   descriptionFor,
   dishLine,
+  reopenUnservedText,
   servedOfText,
   snapshotDescriptionFor,
   trimQuantity,
@@ -29,6 +30,12 @@ it("trims a negative quantity, drops a bare point, and leaves a whole zero alone
   expect(trimQuantity("-0.50")).toBe("-0.5");
   expect(trimQuantity("2.")).toBe("2");
   expect(trimQuantity("0")).toBe("0");
+});
+
+it("names two unserved dishes in the plural even when they share one row", () => {
+  expect(reopenUnservedText([{ dishName: "Beer", quantity: "2.000" }])).toBe(
+    "This bill cannot be reopened because these dishes are not marked served: 2 × Beer.",
+  );
 });
 
 it("keeps a stored receipt name in a language the venue has since disabled", () => {

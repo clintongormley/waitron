@@ -513,9 +513,10 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(asked).toEqual([{ items: [{ lineId: "l-1", quantity: "1" }] }]);
   });
 
-  it("offers no Mark served when every dish is held", async () => {
+  it.each([false, true])("names the hold when every dish is held (Pay: %s)", async (forPayment) => {
     const el = await mount({
       mode: "split",
+      forPayment,
       refusal: { code: "bill.unserved_dishes", dishes: [held] },
       canMarkServed: true,
     });

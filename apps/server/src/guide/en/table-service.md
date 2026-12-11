@@ -1546,7 +1546,7 @@ bills, the dishes get a receipt of their own. On a till that takes orders, choos
 instead** for a receipt. The choice applies to this payment and the bill keeps its own. If the card
 is declined or no payment is taken, choose again before you try the card again.
 On a till that takes orders, choose **Change** beside the receipt language if the venue offers
-more than one. On a payments-only till, the saved details are read-only.
+more than one. On a till that only takes payments, the saved details are read-only.
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for

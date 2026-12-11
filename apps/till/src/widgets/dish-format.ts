@@ -78,7 +78,9 @@ export function reopenUnservedText(
   dishes: readonly { dishName: string; quantity: string }[],
 ): string {
   if (dishes.length === 0) return t("split.unserved");
-  return fill(t(dishes.length === 1 ? "split.payment_unserved_one" : "split.payment_unserved"), {
+  const single =
+    dishes.length === 1 && compareDecimal(decimal(dishes[0]!.quantity), decimal("1")) === 0;
+  return fill(t(single ? "split.payment_unserved_one" : "split.payment_unserved"), {
     dishes: conjunctionList(dishes.map(unservedDishText), currentLocale()),
   });
 }
