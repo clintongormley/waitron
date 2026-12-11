@@ -1,4 +1,4 @@
-import { css } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 
 export const kitchenExtraStyles = css`
   .dish-extras {
@@ -9,3 +9,7 @@ export const kitchenExtraStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 `;
+
+export function kitchenExtraLine(label: string, detail: TemplateResult | typeof nothing = nothing) {
+  return html`<span class="modifier">+ ${label}${detail}</span>`;
+}

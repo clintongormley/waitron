@@ -4,7 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import type { MadeHereItem } from "../api/client.js";
 import { dishLine, extraLine } from "./dish-format.js";
-import { kitchenExtraStyles } from "./kitchen-extra-styles.js";
+import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import { optionAnswers } from "./option-snapshot.js";
 
 @customElement("till-make-now")
@@ -44,11 +44,6 @@ export class TillMakeNow extends LitElement {
       .dish-extras {
         margin-block-start: var(--wt-space-1);
       }
-      .detail {
-        display: block;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       button {
         min-height: var(--wt-tap-min);
         padding: var(--wt-space-2) var(--wt-space-3);
@@ -69,23 +64,21 @@ export class TillMakeNow extends LitElement {
     return html`<section role="region" aria-labelledby="make-now-heading">
       <h2 id="make-now-heading" aria-live="polite">${t("make_now.title")}</h2>
       <ul role="list">
-        ${this.items.map(
-          (item) =>
-            html`<li>
-              <span>${dishLine(item, item.name)}</span>
-              ${optionAnswers(item.optionSnapshots, { reads: "staff" }).map(
-                (answer) => html`<span class="detail">${answer}</span>`,
-              )}
-              ${
-                item.extras.length === 0
-                  ? nothing
-                  : html`<span class="dish-extras">
-                      ${item.extras.map((extra) => html`<span>+ ${extraLine(extra)}</span>`)}
-                    </span>`
-              }
-              ${item.note ? html`<span class="detail">${item.note}</span>` : nothing}
-            </li>`,
-        )}
+        ${this.items.map((item) => {
+          const answers = optionAnswers(item.optionSnapshots, { reads: "staff" });
+          return html`<li>
+            <span>${dishLine(item, item.name)}</span>
+            ${
+              answers.length === 0 && item.extras.length === 0 && !item.note
+                ? nothing
+                : html`<span class="dish-extras">
+                    ${answers.map((answer) => html`<span>${answer}</span>`)}
+                    ${item.extras.map((extra) => kitchenExtraLine(extraLine(extra)))}
+                    ${item.note ? html`<span>${item.note}</span>` : nothing}
+                  </span>`
+            }
+          </li>`;
+        })}
       </ul>
       <button
         type="button"

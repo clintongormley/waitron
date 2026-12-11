@@ -36,14 +36,22 @@ describe("till-make-now", () => {
     expect(el.shadowRoot!.textContent).toContain("Size: Large");
     expect(el.shadowRoot!.textContent).not.toContain("Glass size");
     const dish = el.shadowRoot!.querySelector("li")!.firstElementChild!;
-    const extra = [...el.shadowRoot!.querySelectorAll("li span")].find(
-      (line) => line.childElementCount === 0 && line.textContent?.trim() === "+ Lime",
-    )!;
-    expect.soft(getComputedStyle(dish).fontWeight).toBe(getComputedStyle(extra).fontWeight);
-    expect(extra.getBoundingClientRect().left - dish.getBoundingClientRect().left).toBeCloseTo(
-      parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3")),
+    const lineStyle = getComputedStyle(dish);
+    expect(lineStyle.fontWeight).toBe(lineStyle.getPropertyValue("--wt-font-weight-normal").trim());
+    const detailLines = [...el.shadowRoot!.querySelectorAll("li span")].filter(
+      (line) => line.childElementCount === 0 && line !== dish,
     );
-    expect(el.shadowRoot!.textContent).toContain("Cold");
+    expect(detailLines.map((line) => line.textContent?.trim())).toEqual([
+      "Size: Large",
+      "+ Lime",
+      "Cold",
+    ]);
+    const inset = parseFloat(lineStyle.getPropertyValue("--wt-space-3"));
+    for (const line of detailLines) {
+      expect
+        .soft(line.getBoundingClientRect().left - dish.getBoundingClientRect().left)
+        .toBeCloseTo(inset);
+    }
     const dismissed = vi.fn();
     el.addEventListener("dismiss", dismissed);
     el.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();

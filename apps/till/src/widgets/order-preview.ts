@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { decimal, divideDecimal, perDishOptionQuantity, QUANTITY_SCALE } from "@waitron/shared";
 import { dishQuantityText, kitchenExtraLabel } from "./dish-format.js";
-import { kitchenExtraStyles } from "./kitchen-extra-styles.js";
+import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 
 export const orderPreviewStyles = css`
@@ -39,6 +39,7 @@ export const orderPreviewStyles = css`
   }
   .order-preview .dish-extras {
     margin-block-start: var(--wt-space-1);
+    font-variant-numeric: tabular-nums;
   }
   .order-preview .preview-note {
     white-space: pre-wrap;
@@ -77,7 +78,7 @@ export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult
                             ),
                           },
                     );
-                    return html`<li data-preview-extra>+ ${label}</li>`;
+                    return html`<li data-preview-extra>${kitchenExtraLine(label)}</li>`;
                   })}
                 </ul>`
           }

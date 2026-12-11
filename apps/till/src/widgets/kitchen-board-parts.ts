@@ -21,7 +21,7 @@ import type { OverviewRow } from "../state/kitchen-overview.js";
 import { extraNutrition } from "./diet-badges.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { kitchenExtraLabel, quantityText } from "./dish-format.js";
-import { kitchenExtraStyles } from "./kitchen-extra-styles.js";
+import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { optionAnswers } from "./option-snapshot.js";
 
@@ -414,16 +414,16 @@ export function dishModifiers(item: DishLines, prefix: string): TemplateResult |
   if (modifiers.length === 0 && answers.length === 0) return nothing;
   return html`<span class="${prefix}-modifiers dish-extras">
     ${answers.map((answer) => html`<span class="modifier-answer">${answer}</span>`)}
-    ${modifiers.map(
-      (modifier, i) =>
-        html`<span class="modifier"
-          >${`+ ${kitchenExtraLabel(modifier)}`}${extraNutrition(
-            modifier,
-            `item-modifier-allergens-${item.id}-${i}`,
-            `item-modifier-diet-${item.id}-${i}`,
-            { icons: true },
-          )}</span
-        >`,
+    ${modifiers.map((modifier, i) =>
+      kitchenExtraLine(
+        kitchenExtraLabel(modifier),
+        extraNutrition(
+          modifier,
+          `item-modifier-allergens-${item.id}-${i}`,
+          `item-modifier-diet-${item.id}-${i}`,
+          { icons: true },
+        ),
+      ),
     )}
   </span>`;
 }
