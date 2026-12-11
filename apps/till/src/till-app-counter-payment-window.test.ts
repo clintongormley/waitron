@@ -1537,6 +1537,10 @@ it.each(["cash", "reader"] as const)(
       await pressCashFoot(tender);
     } else {
       await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!);
+      const approve = () =>
+        tender.shadowRoot!.querySelector<HTMLElement>("[data-demo-reader-captured]");
+      await expect.poll(approve).not.toBeNull();
+      await userEvent.click(approve()!);
     }
     await expect.poll(() => vi.mocked(send).mock.calls.length).toBe(1);
     expect(api.markCollected).not.toHaveBeenCalled();
@@ -1654,6 +1658,7 @@ it("hands over a Ready order only after cash and card together pay the full amou
   await type(el, "amount", "25");
   inDialog(el, 'input[name="method"][value="card"]')!.click();
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-captured]");
   expect(vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request.method)).toEqual([
     "cash",
     "card",
