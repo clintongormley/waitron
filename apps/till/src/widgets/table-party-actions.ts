@@ -52,7 +52,7 @@ export function allergySummary(allergy: PartyAllergyRead | null): string {
       ].join(", ") || t("allergy.banner")
     : snapshot?.answer === "none"
       ? t("allergy.none")
-      : "";
+      : t("allergy.unknown");
 }
 
 export function partyActionRow<Action extends string>(
@@ -66,6 +66,7 @@ export function partyActionRow<Action extends string>(
     type="button"
     data-row-choice
     data-action=${action}
+    ?data-has-value=${value !== null && value !== ""}
     ?disabled=${disabled}
     @click=${(event: Event) => choose(event, action)}
   >
@@ -115,11 +116,10 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
-  /* The value takes nearly all the room the label leaves, and never less than a third of the row,
-     so the label wraps only when it does not fit beside that third. */
-  [data-row-choice] wt-menu-row::part(trailing) {
-    flex: 1000 1 0;
+  [data-row-choice][data-has-value] wt-menu-row::part(trailing) {
+    flex: 0 1 auto;
     justify-content: end;
+    max-inline-size: 50%;
     min-inline-size: calc(100% / 3);
     overflow-wrap: anywhere;
   }

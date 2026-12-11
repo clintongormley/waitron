@@ -144,19 +144,6 @@ export const orderColumnStyles = css`
     border-bottom: none;
   }
 
-  .columns .order-lead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-    padding-block: var(--wt-space-2);
-  }
-
-  /* Out of the pane's flow, so its gap opens no space either. */
-  .columns .order-lead:empty {
-    display: none;
-  }
-
   .columns .draft-pane {
     --order-pane-inset: ${WIDE_ORDER_INLINE};
     grid-row: 3;

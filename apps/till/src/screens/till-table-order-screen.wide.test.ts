@@ -838,13 +838,13 @@ describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => 
       });
       await drawn(el);
       await document.fonts.ready;
-      const head = headOf(el);
       const bar = box(root(el).querySelector("[data-order-top-bar]")!);
       const topBar = root(el).querySelector("[data-order-top-bar]")!;
+      const order = box(pane(el));
       expect(root(el).querySelectorAll("[data-party-menu]")).toHaveLength(1);
-      expect(bar.left).toBeCloseTo(box(head).left, 0);
-      expect(bar.right).toBeCloseTo(box(head).right, 0);
-      expect(bar.bottom).toBeCloseTo(box(head).top, 0);
+      expect(bar.left).toBeCloseTo(order.left, 0);
+      expect(bar.right).toBeCloseTo(order.right, 0);
+      expect(bar.bottom).toBeCloseTo(order.top, 0);
       const picker = topBar.querySelector("[data-bill-switcher]")!;
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(topBar.querySelector("[data-table-menu]")!);
@@ -904,12 +904,30 @@ describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => 
     return { pane: box(scroller).top, content: Math.min(...tops) };
   }
 
+  it.runIf(handheld).each([390, 1180])(
+    "starts the dining lead immediately below the title at %i px when the table is quiet",
+    async (width) => {
+      const { el } = await inWideShell(width, 844, {
+        handheld,
+        ...paying(),
+        tables: [quiet],
+        dining: "eat_in",
+        diningChoice: "open",
+      });
+      await showView(el, "order", { ifShown: true });
+      await drawn(el);
+      const dining = root(el).querySelector<HTMLElement>(".order-lead")!;
+      expect(dining.getBoundingClientRect().top).toBeCloseTo(box(topBar(el)).bottom, 0);
+    },
+  );
+
   it.runIf(handheld)(
     "at 1280 × 800 an order lead with no dining choice leaves no space at the top of the rows",
     async () => {
       const { el } = await inWideShell(1280, 800, { handheld, ...paying(), tables: [quiet] });
       await drawn(el);
       expect(root(el).querySelector(".order-lead")).toBeNull();
+      expect(headOf(el).getBoundingClientRect().height).toBe(0);
       const { pane: top, content } = await contentTop(el);
       expect(content).toBeCloseTo(top, 0);
     },
@@ -1482,7 +1500,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
   it.each([
     {
       sent: 9,
-      height: 804,
+      height: 789,
       pane: "fitting when the first is added",
       before: (area: HTMLElement, first: boolean) => {
         // Whether the pane scrolls by the second addition depends on the font's row height.

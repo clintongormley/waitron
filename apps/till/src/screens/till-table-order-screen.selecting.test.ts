@@ -882,7 +882,7 @@ it("Move to's rows put their icon and words where the bills sheet puts New bill'
   const bills = await mount({
     orderId: "wo-1",
     party: switcherParty,
-    bills: [partyBill("wo-1", 1, "38.50")],
+    bills: [partyBill("wo-1", 1, "38.50"), partyBill("wo-2", 2, "12.00")],
   });
   await leaveMenuSheet(bills.el);
   const switcher = q(bills.el, "[data-bill-switcher]");

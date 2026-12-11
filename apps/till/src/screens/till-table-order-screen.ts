@@ -2161,7 +2161,7 @@ export class TillTableOrderScreen extends LitElement {
     return billActionRow(
       "table.new_bill_menu",
       (event) => this.#fromMenu(event, () => this.#dispatch("new-bill", {})),
-      { action: "new-bill", direct: true, disabled: this.newBillBusy },
+      { action: "new-bill", disabled: this.newBillBusy },
     );
   }
 

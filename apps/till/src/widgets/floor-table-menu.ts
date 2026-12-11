@@ -173,8 +173,11 @@ export const floorTableMenuStyles = css`
   .floor-table-menu::part(trigger) {
     display: none;
   }
-  :is(.floor-table-menu, .party-menu)::part(rows) {
-    padding-inline: var(--wt-space-4);
+  .floor-table-menu[data-occupied] {
+    --wt-menu-sheet-panel-breakpoint: Infinity;
+  }
+  :is(.table-menu-header, .table-menu-primary, .floor-table-menu .table-warning-bands) {
+    margin-inline: var(--wt-space-4);
   }
   .table-menu-header {
     display: flex;
@@ -221,7 +224,7 @@ export const floorTableMenuStyles = css`
   :is(.floor-table-menu, .party-menu) [data-finish-table] {
     display: block;
     inline-size: auto;
-    margin-block-start: var(--wt-space-2);
+    margin: var(--wt-space-2) var(--wt-space-4) 0;
   }
   :is(.floor-table-menu, .party-menu) [data-finish-table]::part(button) {
     inline-size: 100%;

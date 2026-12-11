@@ -188,13 +188,18 @@ export class TillTableWarningBand extends LitElement {
 
   override render() {
     clearTimeout(this.#timer);
-    if (this.party === null) return nothing;
+    if (this.party === null) {
+      this.removeAttribute("data-warning-visible");
+      return nothing;
+    }
     const tables = partyRows(this.tables, this.party);
     const now = Date.now();
     const next = Math.min(...tables.map((table) => nextMapJobMinute(table, now, "table-warning")));
     if (this.isConnected && Number.isFinite(next))
       this.#timer = setTimeout(() => this.requestUpdate(), delayUntil(next));
-    return tableWarningBand(tables, now, this.canSnoozeWarnings);
+    const band = tableWarningBand(tables, now, this.canSnoozeWarnings);
+    this.toggleAttribute("data-warning-visible", band !== nothing);
+    return band;
   }
 }
 

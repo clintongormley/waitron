@@ -130,7 +130,7 @@ export class WtMenuRow extends LitElement {
 
   private renderRow() {
     const leading = html`<slot name="leading"></slot>`;
-    const label = html`<span class="label">${this.label}</span>`;
+    const label = html`<span class="label" part="label">${this.label}</span>`;
     const marks = this.busy
       ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
       : html`${this.chevron ? html`<wt-icon part="chevron" name="chevron-right" size="lg"></wt-icon>` : nothing}

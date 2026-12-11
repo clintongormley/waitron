@@ -54,6 +54,7 @@ async function openMenu(el: TillTableOrderScreen) {
 it("opens the table-wide note from its menu under Allergies", async () => {
   const { el } = await mount({ party, kitchenNote: "Together", draftStore: null });
   new LeaveController(el);
+  expect(orderNote(el)?.querySelector(".note-label")?.textContent).toBe("Kitchen note");
   await openMenu(el);
   const choice = menuNote(el);
   expect(choice).not.toBeNull();

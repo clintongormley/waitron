@@ -927,7 +927,7 @@ till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. A `wt-step-
 Set `--wt-step-sheet-panel-top` to a window y, such as the top of the column the sheet is beside, to
 keep a `wt-step-sheet`'s wide panel's top a gap below it; the till's `orderSheetPlacement` sets it.
 Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up with a step's Back.
-Change the space under the last row on the `rows` part, not the `sheet` part. A sheet without
+Change the space under the last row on the `rows` part. Style a `wt-step-sheet` title through its `heading` part, exported by `wt-row-actions` for menu sheets. A sheet without
 `sheet-heading` takes its name from `sheet-label`, or from the trigger's `label`. To stop the sheet
 above a bottom bar, set `--wt-menu-sheet-bottom-offset` to the distance from the bar's top to the
 bottom of the viewport, and add `dock-to-bar` to keep the wide panel there too. A `wt-combobox` in a

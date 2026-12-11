@@ -3734,6 +3734,7 @@ describe("till-app: a bill paid more than it comes to", () => {
       kept
         ? billOf({ total: "10.00", outstanding: "0.00", status: "settled", hasPayments: true })
         : overpaidRow,
+      billOf({ workingOrderId: "wo-check", billNumber: 2, total: "3.00", outstanding: "3.00" }),
     ]);
     const keepOverpaidAsTip = vi.fn(async () => {
       kept = true;

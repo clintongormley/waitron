@@ -88,7 +88,11 @@ export class TableOrderBillDocuments {
         ? verb("merge", "table.action_merge_bills")
         : nothing,
       this.options.movable() ? verb("move-bill", "table.action_move_bill") : nothing,
-      action("name-bill", "table.action_name_bill", () => this.options.openBillNaming()),
+      billActionRow(
+        "table.action_name_bill",
+        (event) => this.options.fromMenu(event, () => this.options.openBillNaming()),
+        { action: "name-bill", value: shown.billName ?? "" },
+      ),
       this.options.adjustable() && host.lines.length > 0
         ? discountBillRow(
             billName(host.billPanelPartyName, shown),

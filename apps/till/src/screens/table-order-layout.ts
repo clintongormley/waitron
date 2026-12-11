@@ -33,6 +33,22 @@ export const orderLayoutStyles = css`
     min-width: 0;
   }
 
+  .order-lead {
+    display: flex;
+    align-items: center;
+    padding-block: var(--wt-space-2);
+    background: var(--wt-color-surface);
+  }
+
+  .screen:not(.columns) till-order-kitchen-note {
+    margin-inline: calc(${WIDE_ORDER_INLINE} - var(--order-pane-inset));
+  }
+
+  .screen:not(.columns) .order-lead {
+    margin-inline: calc(-1 * var(--order-pane-inset));
+    padding-inline: ${WIDE_ORDER_INLINE};
+  }
+
   .screen {
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
     --order-title-end: ${ORDER_END};

@@ -133,8 +133,12 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
     ${
       options.nested
         ? html`<button slot="opener" type="button" data-row-choice data-open-table-menu>
-              <wt-menu-row label=${heading} .value=${seated ?? ""} chevron>
-                <wt-icon slot="leading" name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+              <wt-menu-row
+                label=${heading}
+                .value=${seated === undefined ? "" : `· ${seated}`}
+                chevron
+              >
+                <wt-icon slot="leading" name="menu-account" size="lg" aria-hidden="true"></wt-icon>
               </wt-menu-row>
             </button>
             <header class="table-order-menu-heading">
@@ -156,7 +160,6 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         : nothing
     }
     <div data-table-menu-table>
-      ${options.newBill}
       ${
         party === null
           ? note
@@ -166,7 +169,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
             ${billRequestRow(requested, commandBusy, requestBill)}`
       }
       ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
-      ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
+      ${hasSplit ? row("split-table", "table.action_split_table") : nothing} ${options.newBill}
     </div>
     ${party === null ? nothing : finishTableButton(options.finish)}
   </wt-row-actions> `;
@@ -185,6 +188,17 @@ const partyMenuStyles = css`
   .party-menu::part(popup) {
     text-wrap: wrap;
   }
+  [data-open-table-menu] {
+    background: var(--wt-color-surface-lifted);
+  }
+  [data-open-table-menu] wt-menu-row::part(label) {
+    flex: 0 1 auto;
+    font-weight: var(--wt-font-weight-bold);
+  }
+  [data-open-table-menu] wt-menu-row::part(trailing) {
+    flex: 1;
+    justify-content: space-between;
+  }
   .table-order-menu-heading {
     display: flex;
     align-items: center;
@@ -194,8 +208,14 @@ const partyMenuStyles = css`
     margin: 0;
     overflow-wrap: anywhere;
   }
+  .table-order-menu-heading h2 {
+    font-size: var(--wt-font-size-lg);
+  }
   .table-order-menu-heading p {
     color: var(--wt-color-text-muted);
+  }
+  [data-back-to-bill-menu] wt-icon {
+    color: var(--wt-color-primary-text);
   }
   [data-back-to-bill-menu] {
     inline-size: var(--wt-tap-min);

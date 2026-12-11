@@ -199,6 +199,8 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   ).toBe("home");
   const bill = bar.querySelector<HTMLElement>("[data-table-menu]")!;
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+  const billHeading = actionSheetPart(bill.shadowRoot!, "sheet").querySelector("h2")!;
+  expect(getComputedStyle(billHeading).textTransform).toBe("none");
   await userEvent.click(bill.querySelector<HTMLElement>("[data-open-table-menu]")!);
 
   const table = partyMenu(el);
@@ -206,8 +208,13 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   expect(getComputedStyle(actionSheetPart(bill.shadowRoot!)).opacity).toBe("0");
   expect(table.querySelector('[data-action="guests"]')?.checkVisibility()).toBe(true);
   expect(table.querySelector("[data-table-summary]")?.textContent?.trim() ?? "").toBe("");
-  const rows = [...table.querySelectorAll("[data-table-menu-table] wt-menu-row")];
+  const rows = [
+    ...table.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+      "[data-table-menu-table] wt-menu-row",
+    ),
+  ];
   expect(rows.length).toBeGreaterThan(5);
+  expect(rows[0]!.value).toBe("Not reviewed");
   expect(
     rows.map((row) => row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name")),
   ).toEqual([
@@ -518,12 +525,32 @@ describe("Table and bill actions", () => {
         expect(padding(actionSheetPart(popup, "rows"))).toEqual(
           padding(actionSheetPart(floorPopup.querySelector("[popover]"), "rows")),
         );
-        expect(padding(actionSheetPart(popup, "rows"))).not.toEqual(["0px", "0px"]);
+        expect(padding(actionSheetPart(popup, "rows"))).toEqual(["0px", "0px"]);
       } finally {
         await page.viewport(...before);
       }
     },
   );
+
+  it("keeps the Spanish naming labels on one line beside a short name at 390 px", async () => {
+    setLocale("es");
+    await page.viewport(390, 844);
+    try {
+      const el = await mountScreen({ party: { ...switcherParty, name: "Ana" } });
+      const table = await openTableActions(el);
+      for (const row of [
+        item(el, '[data-action="name-bill"]'),
+        table.querySelector('[data-action="name"]'),
+      ]) {
+        const label = row!.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        expect(text.getClientRects()).toHaveLength(1);
+      }
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
 
   it.each([320, 390])(
     "keeps a third of a %i px phone's Name row for a long name beside the Spanish label",
@@ -668,7 +695,9 @@ describe("Table and bill actions", () => {
       await commands.parkPointer();
       const title = picker.querySelector('[slot="trigger"]')!;
       const icon = title.querySelector("wt-icon")!;
-      expect(getComputedStyle(icon).color).toBe(getComputedStyle(title).color);
+      expect(getComputedStyle(icon).color).toBe(
+        tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+      );
       expect(icon.getBoundingClientRect()).toMatchObject({ width: 14, height: 14 });
       expect(title.getBoundingClientRect().left).toBeGreaterThan(0);
       await userEvent.keyboard("{Escape}");
@@ -920,9 +949,7 @@ describe("Table and bill actions", () => {
         expect(bottom).toBe(innerHeight);
       };
       await vi.waitFor(insideOrder);
-      await expect
-        .element(page.getByRole("dialog", { name: "Bill 2 · Clint · €54.00" }))
-        .toBeVisible();
+      await expect.element(page.getByRole("dialog", { name: "Bill 2 · €54.00" })).toBeVisible();
 
       await page.viewport(390, 844);
       await expect.poll(bounds).toEqual([0, 390, 844]);
@@ -1053,7 +1080,7 @@ describe("Table and bill actions", () => {
     const el = await mountScreen();
 
     expect(billActionsOf(el)).toEqual({
-      name: "Bill 2 · Clint · €54.00",
+      name: "Bill 2 · €54.00",
       items: [
         "Print the bill",
         "Full invoice",
@@ -1248,7 +1275,7 @@ describe("Table and bill actions", () => {
   it("names the bill menu in Spanish", async () => {
     setLocale("es");
     const el = await mountScreen();
-    expect(billActionsOf(el).name).toBe("Cuenta 2 · Clint · 54,00 €");
+    expect(billActionsOf(el).name).toBe("Cuenta 2 · 54,00 €");
     expect(menu(el).getAttribute("label")).toBe("Acciones de cuenta");
   });
 

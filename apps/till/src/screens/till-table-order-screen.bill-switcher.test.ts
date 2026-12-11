@@ -147,11 +147,21 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(items(el)).toEqual(["Bill 1 €13.60", "Bill 2 €54.00", "New bill"]);
   });
 
-  it("uses the bill name on the title and keeps its amount in the bill menu", async () => {
+  it("uses the bill name on the title and in the naming row, with the bill number and amount in the menu heading", async () => {
     const el = await mountScreen(three, "wo-2");
 
     expect(closedLabel(el)).toBe("4 · Clint");
-    expect(billHeading(el)).toBe("Bill 2 · Clint · €54.00");
+    expect(billHeading(el)).toBe("Bill 2 · €54.00");
+    const nameRow = billMenu(el).querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      '[data-action="name-bill"] wt-menu-row',
+    );
+    expect(nameRow?.value).toBe("Clint");
+    const title = switcher(el)!.querySelector(".bill-switcher-trigger")!;
+    const table = title.querySelector(".bill-switcher-table")!;
+    const name = title.querySelector(".bill-switcher-name")!;
+    expect(Number(getComputedStyle(table).fontWeight)).toBeGreaterThan(
+      Number(getComputedStyle(name).fontWeight),
+    );
   });
 
   it("says Deferred payment, with no ✓, for a bill closed as a deferred payment", async () => {
@@ -329,8 +339,13 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const arrow = picker.querySelector('[slot="trigger"] wt-icon[name="dropdown-chevron"]')!;
       expect(label.textContent).toBe(billName);
       expect(table.textContent).toBe("4 ·");
-      expect(billHeading(el)).toBe(`Bill 2 · ${billName} · €54.00`);
-      expect(getComputedStyle(label).fontWeight).toBe("600");
+      expect(billHeading(el)).toBe("Bill 2 · €54.00");
+      expect(
+        billMenu(el).querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+          '[data-action="name-bill"] wt-menu-row',
+        )?.value,
+      ).toBe(billName);
+      expect(getComputedStyle(label).fontWeight).toBe("400");
       expect(getComputedStyle(label).textOverflow).toBe("ellipsis");
       expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
       expect(table.scrollWidth).toBe(table.clientWidth);
@@ -380,7 +395,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       );
       const rows = [...picker.querySelectorAll<HTMLElement>("[data-switch-bill]")];
       expect(heading?.textContent).toBe("Bills · 4");
-      expect(getComputedStyle(heading!).textTransform).toBe("uppercase");
+      expect(getComputedStyle(heading!).textTransform).toBe("none");
       expect(getComputedStyle(actionSheetPart(picker.shadowRoot!, "handle")).width).toBe("40px");
       expect(rows.map((row) => row.getBoundingClientRect().height)).toEqual([52, 52, 52]);
       expect(getComputedStyle(rows[0]!).borderBlockEndWidth).toBe("1px");
@@ -600,7 +615,7 @@ it("switches the mounted bill by keyboard, updates its label and returns focus t
   await el.updateComplete;
   expect(picked).toEqual([{ workingOrderId: "wo-2", keepOrder: true }]);
   expect(closedLabel(el)).toBe("4 · Clint");
-  expect(billHeading(el)).toBe("Bill 2 · Clint · €54.00");
+  expect(billHeading(el)).toBe("Bill 2 · €54.00");
   expect(host.querySelector('[data-switch-bill="wo-2"]')!.getAttribute("aria-checked")).toBe(
     "true",
   );
@@ -658,7 +673,7 @@ describe("A797 slice 11: the switcher marks another bill holding this person's u
     )!;
     expect(rowMark.textContent!.trim()).toBe("Unsent");
     expect(rowMark.querySelector("wt-icon")!.getAttribute("aria-hidden")).toBe("true");
-    expect(items(el)[1]).toBe("Bill 2 · Clint €54.00 Unsent Ana has an unsent order: 2 items");
+    expect(items(el)[1]).toBe("Bill 2 · Clint €54.00 Unsent Your unsent order: 2 items");
   });
 
   it("another person's draft on Bill 2 draws no mark", async () => {

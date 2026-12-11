@@ -6,7 +6,7 @@ import { decimal, formatMoney } from "@waitron/shared";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import { tablesLabel } from "../widgets/table-targets.js";
 import type { StringKey } from "../i18n/strings.js";
-import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   amountToPay,
   billLabel,
@@ -15,6 +15,7 @@ import {
   stillOwed,
 } from "../state/bill-state.js";
 import { dropdownBoxChevron } from "../widgets/dropdown-box-styles.js";
+import { unsentDescription } from "../state/unsent-description.js";
 import { tableActionIcon } from "../widgets/table-party-actions.js";
 import { checkColumnRowStyles } from "./check-column-rows.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
@@ -57,7 +58,12 @@ function othersUnsent(
   );
 }
 
-function billUnsentDetails(bill: PartyBill, party: TableParty, marked: boolean): TemplateResult {
+function billUnsentDetails(
+  bill: PartyBill,
+  party: TableParty,
+  marked: boolean,
+  personId: string,
+): TemplateResult {
   const unsent = party.unsentDrafts.filter((draft) => draft.billId === bill.workingOrderId);
   return html`${
     marked
@@ -67,14 +73,7 @@ function billUnsentDetails(bill: PartyBill, party: TableParty, marked: boolean):
       : nothing
   }
   ${unsent.map(
-    (draft) =>
-      html`<span class="bill-row-unsent"
-        >${named(
-          draft.ownerName,
-          countText(draft.lineCount, "floor.unsent_owner", "floor.unsent_owner_one"),
-          countText(draft.lineCount, "floor.unsent", "floor.unsent_one"),
-        )}</span
-      >`,
+    (draft) => html`<span class="bill-row-unsent">${unsentDescription(draft, personId)}</span>`,
   )}`;
 }
 
@@ -145,7 +144,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
             <wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>
             <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
             </wt-menu-row>
-            ${billUnsentDetails(bill, party, marked.includes(bill))}
+            ${billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
           </button>`,
       )}
       <button
@@ -173,11 +172,13 @@ export function billActionRow(
     hook,
     disabled = false,
     direct = false,
+    value = "",
   }: {
     action?: string;
     hook?: "discount" | "invoice" | "receipt" | "cancel-credit" | "reopen";
     disabled?: boolean;
     direct?: boolean;
+    value?: string;
   },
 ): TemplateResult {
   return html`<button
@@ -193,7 +194,9 @@ export function billActionRow(
     ?disabled=${disabled}
     @click=${choose}
   >
-    <wt-menu-row label=${t(key)} ?chevron=${!direct}>${tableActionIcon(key)}</wt-menu-row>
+    <wt-menu-row label=${t(key)} .value=${value} ?chevron=${!direct}
+      >${tableActionIcon(key)}</wt-menu-row
+    >
   </button>`;
 }
 
@@ -219,6 +222,7 @@ export function billActions(
   payOwes?: string | null,
 ): TemplateResult {
   const owed = owes(bill, payOwes);
+  const number = billNumberLabel(bill);
   return html`<wt-row-actions
     slot="action"
     class="bill-menu table-action-sheet"
@@ -227,7 +231,7 @@ export function billActions(
     panel
     iconSize="lg"
     label=${t("table.bill_actions")}
-    sheet-heading=${owed === undefined ? billLabel(bill) : `${billLabel(bill)} · ${owed}`}
+    sheet-heading=${owed === undefined ? number : `${number} · ${owed}`}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       if (event.target !== event.currentTarget) return;
       (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
@@ -243,6 +247,13 @@ export const billControlStyles = css`
   ${actionChoiceStyles}
   :is(.bill-switcher, .bill-menu, .party-menu) {
     --wt-menu-sheet-panel-breakpoint: Infinity;
+  }
+  :is(.bill-switcher, .bill-menu, .party-menu)::part(heading) {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
   }
   :is(.bill-switcher, .bill-menu, .party-menu)::part(popup) {
     background-clip: content-box;
@@ -299,6 +310,9 @@ export const billControlStyles = css`
     overflow-wrap: anywhere;
   }
   .bill-switcher-menu wt-menu-row::part(trailing) {
+    flex: 1000 1 0;
+    justify-content: end;
+    min-inline-size: calc(100% / 3);
     white-space: nowrap;
   }
   .bill-switcher-menu wt-menu-row::part(check) {
@@ -358,6 +372,11 @@ export const billControlStyles = css`
     gap: var(--wt-space-1);
     min-inline-size: 0;
     white-space: nowrap;
+  }
+  .bill-switcher-name,
+  .bill-switcher-trigger > wt-icon {
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
   }
   .bill-switcher-name {
     overflow: hidden;

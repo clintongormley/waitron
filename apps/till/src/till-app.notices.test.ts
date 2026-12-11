@@ -35,6 +35,7 @@ import {
   till as billPayTill,
   type as typePay,
 } from "../test/bill-pay-app.js";
+import { checkBill, tabBill } from "../test/party-app-fixture.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import {
@@ -209,9 +210,9 @@ describe("a poll beside an open order", () => {
   });
 
   it.each([
-    ["till", 1280, "[data-bill-switcher]", "wide panel"],
-    ["till", 1280, "[data-table-menu]", "wide panel"],
-    ["till", 1024, "[data-bill-switcher]", "wide panel"],
+    ["till", 1280, "[data-bill-switcher]", "order column"],
+    ["till", 1280, "[data-table-menu]", "order column"],
+    ["till", 1024, "[data-bill-switcher]", "order column"],
     ["phone-portrait", 390, "[data-bill-switcher]", "bottom sheet"],
   ] as const)(
     "keeps %s %i px %s open in %s mode when a paper-out notice arrives",
@@ -230,6 +231,7 @@ describe("a poll beside an open order", () => {
       const { el } = await mountOrderApp(
         {
           getDeviceEquipment,
+          getPartyBills: async () => [tabBill, checkBill],
           getTill: vi.fn().mockResolvedValue(orderTill("pos")),
           getDeviceIdentity: vi.fn().mockResolvedValue(TILL_IDENTITY),
         },
@@ -251,10 +253,11 @@ describe("a poll beside an open order", () => {
       expect(popup.matches(":popover-open")).toBe(true);
       const sheet = actionSheetPart(popup, "sheet");
       const panel = sheet.getBoundingClientRect();
-      if (placement === "wide panel") {
-        expect(panel.width).toBeGreaterThan(0);
-        expect(panel.width).toBeLessThanOrEqual(420);
-        expect(panel.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
+      if (placement === "order column") {
+        const pane = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+        expect(panel.left).toBeCloseTo(pane.left);
+        expect(panel.right).toBeCloseTo(pane.right);
+        expect(panel.bottom).toBeCloseTo(innerHeight);
       } else expect(panel).toMatchObject({ left: 0, right: width });
       expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         notice.getBoundingClientRect().bottom,
