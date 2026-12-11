@@ -332,11 +332,12 @@ describe.each(["light", "dark"] as const)(
       ["nothing chosen", null],
       ["an agreed part of a typed tip", { tip: "1.62" }],
     ] as const)("has no violations with %s", async (_, opens) => {
-      const { host } = await mountWidget<TillGuestBill>(
+      const { el, host } = await mountWidget<TillGuestBill>(
         "till-guest-bill",
         { view: splitBill, share: { amount: "17.70", items: true, opens } },
         theme,
       );
+      expect(el.shadowRoot!.querySelector("[data-guest-share-step]")).not.toBeNull();
       await expectNoA11yViolations(host);
     });
   },
