@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   LEFT_WITHOUT_PAYING_REASON,
   lineGross,
@@ -82,8 +82,6 @@ import {
   type UnpaidDepartureDeps,
 } from "./unpaid-departure.js";
 import { takeUnservedDishesOff, type DishTakenOff } from "./unserved-dishes-off.js";
-import { priceTabRound, type TabRoundLine } from "./working-order-open.js";
-import type { WorkingOrderLineInsert } from "./working-order-pricing.js";
 import { holdCancellations } from "./working-order-removal.js";
 import "./errors.js";
 
@@ -195,7 +193,8 @@ export interface CloseDish {
   lineId: string | null;
   name: string;
   quantity: string;
-  amount: Decimal;
+  /** Null for a dish saved and not sent: it was never priced on the bill. */
+  amount: Decimal | null;
   /** An unserved dish that comes off service only ({@link DishComingOff.chargeKept}). */
   chargeKept: boolean;
 }
@@ -316,7 +315,7 @@ export async function prepareCloseWithoutPaying(
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   const money = await readPaid(tx, billId);
-  const saved = await savedDishes(tx, cfg, partyId, billId);
+  const saved = await savedDishes(tx, partyId, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
       ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
@@ -324,11 +323,7 @@ export async function prepareCloseWithoutPaying(
   const { held } = worked.figures;
   const figures = {
     ...worked.figures,
-    held: {
-      ...held,
-      total: centsToDecimal(centsOf([held.total, ...saved.map(({ amount }) => amount)])),
-      dishes: [...held.dishes, ...saved],
-    },
+    held: { ...held, dishes: [...held.dishes, ...saved] },
     payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     paid: centsToDecimal(money.paid),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
@@ -526,72 +521,41 @@ const comingOffGroups = (
   held: { ...comingOffGroup(dishes.filter(({ released }) => !released)), cancelSlip: slips.held },
 });
 
-/** The dishes saved on the bill and not sent. */
-async function savedDishes(
-  tx: Transaction,
-  cfg: DeviceRequestConfig,
-  partyId: string,
-  billId: string,
-): Promise<CloseDish[]> {
+/** The dishes saved on the bill and not sent, which closing it discards without billing. */
+async function savedDishes(tx: Transaction, partyId: string, billId: string): Promise<CloseDish[]> {
   const draft = await readDraftRound(tx, partyId, billId);
-  if (draft === null || draft.lines.length === 0) return [];
-  const quote = (lines: TabRoundLine[]) =>
-    priceTabRound(tx, cfg, billId, lines, "quote").then(
-      ({ rows }) => quotedDishes(rows),
-      (error: unknown) => {
-        if (error instanceof AppError) return null;
-        throw error;
-      },
-    );
-  const lines = draft.lines.map(({ pricing }) => pricing);
-  const all = await quote(lines);
-  if (all !== null) return all;
-  const dishes: CloseDish[] = [];
-  // A line refused on its own adds nothing to the bill.
-  for (const line of lines) dishes.push(...((await quote([line])) ?? [await unsellable(tx, line)]));
-  return dishes;
-}
-
-function quotedDishes(rows: readonly WorkingOrderLineInsert[]): CloseDish[] {
-  return rows.flatMap((dish) =>
-    dish.parentLineId == null
-      ? [
-          {
-            lineId: null,
-            name: staffPresentationName({ ...dish, variantName: dish.variantName ?? null }),
-            quantity: thousandthsToDecimal(dish.quantity),
-            amount: centsToDecimal(
-              rows
-                .filter((row) => row === dish || row.parentLineId === dish.id)
-                .reduce((sum, { lineTotal }) => sum + lineTotal, 0),
-            ),
-            chargeKept: false,
-          },
-        ]
-      : [],
+  const lines = (draft?.lines ?? []).map(({ pricing }) => pricing);
+  if (lines.length === 0) return [];
+  const dishNames = new Map(
+    (
+      await tx
+        .select({ id: menuItems.id, name: products.name })
+        .from(menuItems)
+        .innerJoin(products, eq(products.id, menuItems.productId))
+        .where(inArray(menuItems.id, [...new Set(lines.map(({ menuItemId }) => menuItemId))]))
+    ).map(({ id, name }) => [id, name]),
   );
-}
-
-async function unsellable(tx: Transaction, line: TabRoundLine): Promise<CloseDish> {
-  const [product] = await tx
-    .select({ name: products.name })
-    .from(menuItems)
-    .innerJoin(products, eq(products.id, menuItems.productId))
-    .where(eq(menuItems.id, line.menuItemId));
-  const [variant] =
-    line.variantId === undefined
+  const variantIds = [...new Set(lines.flatMap(({ variantId }) => variantId ?? []))];
+  const variantNames = new Map(
+    variantIds.length === 0
       ? []
-      : await tx
-          .select({ name: products.name })
-          .from(products)
-          .where(eq(products.id, line.variantId));
-  return {
+      : (
+          await tx
+            .select({ id: products.id, name: products.name })
+            .from(products)
+            .where(inArray(products.id, variantIds))
+        ).map(({ id, name }) => [id, name]),
+  );
+  return lines.map((line) => ({
     lineId: null,
-    name: staffPresentationName({ name: product!.name, variantName: variant?.name ?? null }),
+    name: staffPresentationName({
+      name: dishNames.get(line.menuItemId)!,
+      variantName: line.variantId === undefined ? null : variantNames.get(line.variantId)!,
+    }),
     quantity: thousandthsToDecimal(decimalToThousandths(decimal(line.quantity))),
-    amount: centsToDecimal(0),
+    amount: null,
     chargeKept: false,
-  };
+  }));
 }
 
 const centsOf = (amounts: readonly Decimal[]) =>
