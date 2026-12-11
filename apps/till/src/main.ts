@@ -15,6 +15,7 @@ import {
 import { TillApi } from "./api/client.js";
 import { withDevDeviceHeader } from "./api/dev-device.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
+import { installCancelledTap } from "./cancelled-tap.js";
 import { diag, setReportBuild } from "./diagnostics.js";
 import { installPressBuzz } from "./press-buzz.js";
 import { watchKeyboardInsets } from "./state/keyboard-inset.js";
@@ -40,6 +41,7 @@ startThemeChoice(document.documentElement);
 
 installErrorCapture(window, diag);
 installPressBuzz(document);
+installCancelledTap(document);
 watchKeyboardInsets(window, document.documentElement);
 
 const app = document.querySelector<HTMLElement>("#app")!;

@@ -4,7 +4,7 @@ export function preventTouchContextMenu(event: PointerEvent): void {
 }
 
 export const LONG_PRESS_MS = 500;
-const TOUCH_DRAG_MS = 250;
+export const TOUCH_DRAG_MS = 250;
 export const DOUBLE_TAP_MS = 300;
 export const SLOP_PX = 8;
 export const DOUBLE_TAP_PX = 24;

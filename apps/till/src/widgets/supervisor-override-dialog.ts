@@ -427,6 +427,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     const disabled = this.pin === "" || locked;
     return html`<wt-button
       class="authorize"
+      data-buzz-on-click
       variant=${this.sheet && disabled ? "secondary" : "primary"}
       ?disabled=${disabled}
       @click=${() => this.#confirm()}

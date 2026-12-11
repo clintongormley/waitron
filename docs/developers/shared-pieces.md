@@ -162,6 +162,7 @@ see [Primitives](design-system.md#primitives).
   Use `HorizontalSwipe` for stepping between days, as Opening hours and the rota do.
   Use `preventTouchContextMenu` when a touch hold has its own action. The Till dish tile cancels the
   native menu for every input directly.
+  Use `TOUCH_DRAG_MS` and `SLOP_PX` rather than copying their numbers when judging a touch yourself, as the till's `cancelled-tap.ts` does.
   [Source](../../packages/ui/src/gestures.ts)
 - Use `itemEditLink` for Edit and other links slotted directly into `wt-row-actions`. Pass the destination and an `open` handler for an ordinary click. The menu can focus the anchor directly, and the browser handles new-tab gestures. [Source](../../packages/ui/src/item-edit-link.ts)
 - Use `parentLink` for the parent page in the Menus, Set menus and Device profiles editors. It gives the parent a named navigation landmark and a link at least 44 px tall. The screen places it beside or above its title. [Source](../../apps/dashboard/src/widgets/parent-link.ts)

@@ -856,6 +856,7 @@ export class TillLockScreen extends LitElement {
         </wt-button>
         <wt-button
           class="submit"
+          data-buzz-on-click
           size="lg"
           variant="primary"
           ?disabled=${this.pin.length < MIN_PIN_LENGTH || throttled}

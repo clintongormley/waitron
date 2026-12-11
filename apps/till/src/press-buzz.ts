@@ -18,7 +18,9 @@ export function pressBuzz(nav: Vibrator = navigator, isOn: () => boolean = press
 }
 
 /** Buzzes as a finger lands on an enabled button. One inside `data-buzz-on-click` buzzes instead
- * for a pointer's click, unless a handler calls `preventDefault` on it. */
+ * for a pointer's click, unless a handler calls `preventDefault` on it. The same marker makes
+ * `installCancelledTap` click such a button for a short, small press the browser cancels as a
+ * scroll. */
 export function installPressBuzz(
   root: EventTarget,
   nav: Vibrator = navigator,
