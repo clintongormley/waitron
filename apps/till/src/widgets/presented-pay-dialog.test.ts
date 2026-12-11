@@ -1287,6 +1287,20 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     },
   );
 
+  it("shows Check again, not Try again, and no link while the Demo card reader's payment waits for its answer", async () => {
+    const el = await mount({
+      readerOnly: true,
+      fixedReader: { name: t("card.instant_simulator") },
+      pendingSimulationOutcome: "attempting",
+    });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(recovery(el)).toBeNull();
+    await take(el);
+    expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
+  });
+
   it("keeps Check card payments / sign in where the till has no reader to Check again on", async () => {
     const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
 

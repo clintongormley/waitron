@@ -216,8 +216,8 @@ import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppSheets } from "./till-app-styles.js";
-import type { FindBillCloseDetail } from "./widgets/find-bill-dialog.js";
-import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
+import type { FindBillCloseDetail, FindBillPayDetail } from "./widgets/find-bill-dialog.js";
+import { sendWholePayment } from "./state/whole-payment.js";
 import { FoundBillPay, foundPayView, type FoundBillError } from "./state/found-bill-pay.js";
 import {
   answerReader,
@@ -5596,31 +5596,11 @@ export class TillApp extends LitElement {
   }
 
   /** A hand-keyed card's listed machine, once taken, is the one Other card machine offers next. */
-  async #sendWholePayment(
-    api: TillApi,
-    billId: string,
-    payment: WholePayment,
-  ): Promise<TillSaleResult> {
-    const { tender, expectedEdit, shownInvoice } = payment;
-    const dining = () => payment.dining ?? this.#tableBillDining(billId);
-    const result = await (payment.closeZeroOnReader
-      ? api.closeZeroBillOnReader(billId, { expectedEdit, dining: dining(), shownInvoice })
-      : payment.presented
-        ? api.collectOrder(billId, tender, undefined, expectedEdit, shownInvoice)
-        : api.recordSale(
-            [],
-            tender,
-            billId,
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-            expectedEdit,
-            dining(),
-            shownInvoice,
-          ));
-    if (tender.method === "card")
-      tillStorage.rememberOtherCardMachine(this.issuer?.nif, tender.otherCardMachineId);
+  async #sendWholePayment(api: TillApi, billId: string, payment: WholePayment) {
+    const dining = () => this.#tableBillDining(billId);
+    const result = await sendWholePayment(api, billId, payment, dining);
+    if (payment.tender.method === "card")
+      tillStorage.rememberOtherCardMachine(this.issuer?.nif, payment.tender.otherCardMachineId);
     return result;
   }
 

@@ -207,6 +207,7 @@ async function findBill(
     getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("52.00")),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     pay: box.pay.bind(box),
+    pendingSimulationOutcome: box.pendingSimulationOutcome.bind(box),
     collectOrder: box.collectOrder.bind(box),
     cancelBillReaderPayment: box.cancelBillReaderPayment.bind(box),
     ...apiOver,
@@ -1108,6 +1109,34 @@ it("a reader timeout whose resend the reader then declines leaves S/101 reading 
   await flush(el);
   expect(windowOf(el)!.error).toBeUndefined();
   expect(redLine(await openPay(el))).toBe("");
+});
+
+it("the Demo card reader's No answer choice on Pay over the window goes to the box, and Check again resends the same payment with it", async () => {
+  const { el, posts } = await findBill(
+    [() => readerAnswer("pending"), () => receivedCard("reader")],
+    { cardProvider: "simulator", activeReaders: [], defaultReaderId: null },
+  );
+  const shown = await openPay(el);
+  const press = async (button: string) => {
+    shown.shadowRoot!.querySelector<HTMLElement>(`[${button}]`)!.click();
+    await flush(el);
+  };
+
+  await press("data-quiet-pay-card");
+  expect(posts).toEqual([]);
+  await press("data-demo-reader-attempting");
+  await vi.waitFor(() => expect(offered(shown)).toEqual(["on", "greyed", "greyed"]));
+  expect(posts[0]!.body).toMatchObject({ entry: "reader", simulationOutcome: "attempting" });
+  expect(shown.shadowRoot!.querySelector("[data-quiet-pay-card]")!.textContent!.trim()).toBe(
+    t("bill_pay.recheck"),
+  );
+  expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
+
+  await press("data-quiet-pay-card");
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.body).toEqual(posts[0]!.body);
 });
 
 it("after a reader timeout whose resend the box refuses as already in progress, a declined new Charge gives Pay every way back and S/101 reads as unconfirmed no longer", async () => {
