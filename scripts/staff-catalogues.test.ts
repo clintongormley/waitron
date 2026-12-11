@@ -190,6 +190,22 @@ const tillOrderCodes = Object.fromEntries(
   ),
 );
 
+function tillKitchen(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(station|station_today|kitchen_screen|kitchen_allergy|pass|expo|counter|waiting)\.|^(zone\.unavailable|bill_pay\.amount_pay)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillKitchenCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(station|kitchen_screen)\.|^(device\.forbidden_station|route\.station_inactive)$/.test(code),
+  ),
+);
+
 const tillRecoveryCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(clock\.|box\.shutdown_in_progress$|handover\.stepping_down$|server\.waiting_sales$|sale\.charged_not_recorded$)/.test(
@@ -286,8 +302,9 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
   });
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry help in %s", (locale) => {
-  for (const key of ["help.counter.park", "help.menu.dishes", "help.order.send"] as const) {
+it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in %s", (locale) => {
+  for (const key of Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[]) {
+    if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;
     expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
   }
 });
@@ -431,6 +448,18 @@ const topics: {
     base: localizedCodeText(tillCodeTables[table], "ca-ES"),
     overrides: localizedCodeText(tillCodeTables[table], "ca-ES-valencia"),
   })),
+  {
+    name: "Catalan and Valencian till Counter and kitchen",
+    english: tillKitchen(tillEnglish),
+    base: tillKitchen(tillCatalogues["ca-ES"]),
+    overrides: tillKitchen(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till kitchen refusals",
+    english: localizedCodeText(tillKitchenCodes, "en"),
+    base: localizedCodeText(tillKitchenCodes, "ca-ES"),
+    overrides: localizedCodeText(tillKitchenCodes, "ca-ES-valencia"),
+  },
   {
     name: "Catalan and Valencian till recovery and staff notices",
     english: tillRecovery(tillEnglish),

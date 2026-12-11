@@ -2,6 +2,7 @@ import { dietName } from "@waitron/shared";
 import { hoursViewEnglish, hoursViewSpanish } from "@waitron/workforce/hours-strings";
 import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 import { catalanFloor, valencianFloor } from "./strings/floor.js";
+import { catalanKitchen, valencianKitchen } from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { catalanRecovery, valencianRecovery } from "./strings/recovery.js";
 import { catalanTableAllergies, valencianTableAllergies } from "./strings/table-allergies.js";
@@ -6089,6 +6090,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...catalanRecovery,
     ...catalanFloor,
     ...catalanOrderEntry,
+    ...catalanKitchen,
     ...catalanTableAllergies,
   },
   "ca-ES-valencia": {
@@ -6096,6 +6098,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...valencianRecovery,
     ...valencianFloor,
     ...valencianOrderEntry,
+    ...valencianKitchen,
     ...valencianTableAllergies,
   },
 };
