@@ -350,6 +350,7 @@ describe("till-floor-screen: the map's Key", () => {
     await userEvent.keyboard("{Tab}");
     button.focus();
     expect(getComputedStyle(card).outlineStyle).toBe("solid");
+    expect(getComputedStyle(button).outlineStyle).toBe("none");
     await userEvent.click(button);
     expect(el.shadowRoot!.activeElement).toBe(button);
     expect(getComputedStyle(card).outlineStyle).toBe("none");

@@ -1350,7 +1350,7 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
       ).toBeLessThanOrEqual(1);
 
       amount.focus();
-      await userEvent.keyboard("0.0001");
+      await userEvent.keyboard("0.0001{ArrowLeft}{ArrowRight}");
       await keypad.updateComplete;
       const field = ringCut(keypad);
       expect(field.ring).toBeGreaterThan(0);

@@ -96,6 +96,7 @@ export const floorCounterCardStyles = css`
     padding-block: var(--wt-space-2);
     padding-inline: var(--counter-card-compact-inset, var(--counter-card-inset, var(--wt-space-4)));
     border: 0;
+    outline: none;
     background: transparent;
     color: inherit;
     font: inherit;
