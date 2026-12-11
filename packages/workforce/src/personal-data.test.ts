@@ -872,9 +872,17 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     for (const value of COLLEAGUE_ROTA_VALUES) expect(theirs).toContain(value);
   });
 
-  it("keeps a shift moved to someone else after her swap out of her rota", async () => {
+  it("keeps a reassigned shift out of her rota when a decided swap still references it", async () => {
     const people = await seedAll(suite.db);
     const { draft } = await seedRota(suite.db, people);
+    await suite.db
+      .update(shiftSwaps)
+      .set({
+        status: "rejected",
+        decidedByPersonId: people.manager.id,
+        decidedAt: "2026-02-02T10:00:00.000Z",
+      })
+      .where(eq(shiftSwaps.fromShiftId, draft));
     const fourth = await seedPerson(suite.db, "Fourth Waiter");
     await withTransaction(suite.db, (tx) =>
       new WorkforceBackend().updateShift(tx, { shiftId: draft, personId: fourth }),
@@ -883,7 +891,16 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     const text = JSON.stringify(rota);
     for (const value of DRAFT_SHIFT_VALUES) expect(text).not.toContain(value);
     expect(rota.shifts).toEqual([MARTA_ROTA.shifts[0], MARTA_ROTA.shifts[2]]);
-    expect(rota.swaps).toEqual(MARTA_ROTA.swaps);
+    const [decided, ...otherSwaps] = MARTA_ROTA.swaps;
+    expect(rota.swaps).toEqual([
+      {
+        ...decided,
+        status: "rejected",
+        decidedBy: "Luis Manager",
+        decidedAt: "2026-02-02T10:00:00.000Z",
+      },
+      ...otherSwaps,
+    ]);
     // Positive control: the fourth person's rota now holds the moved shift.
     const theirs = rotaOf(await download(fourth));
     expect(theirs).toContain("2026-02-14T04:41:00+01:00");

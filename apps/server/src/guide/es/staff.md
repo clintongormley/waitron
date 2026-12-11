@@ -294,6 +294,18 @@ En un día especial, las fechas que siguen su temporada muestran los bloques de 
 
 Si las fechas especiales tienen distintos inicios de jornada, usa la escala horaria junto a cada fecha. **Copiar a…** conserva las horas de los bloques. Si un bloque cruza el inicio de la jornada en una fecha seleccionada, quita esa fecha de la selección y píntala por separado.
 
+Antes de aprobar un cambio de turno, abre **Aprobaciones** en el panel y comprueba la fecha y el
+horario de cada turno de la solicitud. Si un turno termina al día siguiente, verás **(+1)** junto a
+la hora de fin.
+Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario**, en la caja o
+en el panel. Mientras se edita cualquiera de las dos semanas, en **Mi horario** verás **El
+cuadrante de este turno se está modificando.** debajo de la fecha y el horario publicados.
+**Aceptar** en **Mi horario** y **Aprobar** y
+**Rechazar** en **Aprobaciones** vuelven cuando se publiquen los dos turnos sin cambios. Si
+gestionas el cuadrante y guardas un cambio de persona u horario en cualquiera de los turnos, o
+eliminas uno, la solicitud desaparece del horario de ambas personas. Esto también retira las
+solicitudes pendientes de aprobación.
+
 ## Horas y descansos {#hours}
 
 Si aparece **Comprueba tus horas**, revisa los fichajes de cada día. Si falta algún fichaje, pulsa

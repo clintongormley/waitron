@@ -22,17 +22,15 @@ const en = {
   "staffing.shift.delete_question": "Delete this shift?",
   "staffing.shift.delete_irreversible": "This can't be undone.",
   "staffing.shift.swap_heading": "Open swap request",
-  "staffing.shift.swap_changed":
-    "The swap request was made for the previous person and time. Save this change?",
-  "staffing.shift.swap_delete":
-    "Deleting this shift cancels requests offering it; requests taking it in return lose their return shift.",
+  "staffing.shift.swap_changed": "Saving this change withdraws the open swap.",
+  "staffing.shift.swap_delete": "Deleting this shift withdraws its open swaps.",
 
   "staffing.rota.change_week": "Change this week",
   "staffing.rota.change_error": "Could not change this week: {reason}",
   "staffing.rota.open_swap_one":
-    "1 swap request is open for this week; it stays attached to its shift.",
+    "1 swap request is open for this week. Open swap requests pause while the rota is in draft.",
   "staffing.rota.open_swaps":
-    "{count} swap requests are open for this week; they stay attached to their shifts.",
+    "{count} swap requests are open for this week. Open swap requests pause while the rota is in draft.",
 
   "staffing.rota.labour_count": "{count} labour warnings",
   "staffing.rota.labour_one": "1 labour warning",
@@ -295,17 +293,15 @@ const es: Record<keyof typeof en, string> = {
   "staffing.shift.delete_question": "¿Eliminar este turno?",
   "staffing.shift.delete_irreversible": "Esta acción no se puede deshacer.",
   "staffing.shift.swap_heading": "Solicitud de cambio abierta",
-  "staffing.shift.swap_changed":
-    "La solicitud de cambio se hizo para la persona y el horario anteriores. ¿Guardar este cambio?",
-  "staffing.shift.swap_delete":
-    "Eliminar este turno cancela las solicitudes que lo ofrecen; las que lo toman a cambio pierden su turno de vuelta.",
+  "staffing.shift.swap_changed": "Guardar este cambio retira el cambio de turno pendiente.",
+  "staffing.shift.swap_delete": "Eliminar este turno retira sus cambios de turno pendientes.",
 
   "staffing.rota.change_week": "Cambiar esta semana",
   "staffing.rota.change_error": "No se pudo cambiar esta semana: {reason}",
   "staffing.rota.open_swap_one":
-    "Hay 1 solicitud de cambio abierta para esta semana; sigue vinculada a su turno.",
+    "Hay 1 solicitud de cambio abierta para esta semana. Las solicitudes de cambio abiertas se pausan mientras el cuadrante está en borrador.",
   "staffing.rota.open_swaps":
-    "Hay {count} solicitudes de cambio abiertas para esta semana; siguen vinculadas a sus turnos.",
+    "Hay {count} solicitudes de cambio abiertas para esta semana. Las solicitudes de cambio abiertas se pausan mientras el cuadrante está en borrador.",
 
   "staffing.rota.labour_count": "{count} avisos laborales",
   "staffing.rota.labour_one": "1 aviso laboral",

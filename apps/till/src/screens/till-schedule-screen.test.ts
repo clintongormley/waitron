@@ -29,13 +29,23 @@ const swaps: MySwap[] = [
     requestedByPersonId: "col1",
     fromShiftId: "s2",
     toPersonId: "me",
-    toShiftId: null,
+    toShiftId: "s1",
+    fromShift: {
+      startsAt: "2026-12-07T21:00:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-12-08T00:00:00Z",
+      endsOffsetMinutes: 120,
+    },
+    toShift: shifts[0]!,
     status: "requested",
     createdAt: "2026-05-01T10:00:00Z",
     direction: "offered_to_me",
+    paused: false,
   },
   {
     id: "sw-accepted",
+    fromShift: null,
+    toShift: null,
     requestedByPersonId: "col1",
     fromShiftId: "s3",
     toPersonId: "me",
@@ -43,9 +53,12 @@ const swaps: MySwap[] = [
     status: "accepted",
     createdAt: "2026-05-01T09:00:00Z",
     direction: "offered_to_me",
+    paused: false,
   },
   {
     id: "sw-mine",
+    fromShift: null,
+    toShift: null,
     requestedByPersonId: "me",
     fromShiftId: "s1",
     toPersonId: "col1",
@@ -53,6 +66,7 @@ const swaps: MySwap[] = [
     status: "requested",
     createdAt: "2026-05-02T09:00:00Z",
     direction: "requested_by_me",
+    paused: false,
   },
 ];
 
@@ -158,10 +172,14 @@ describe("till-schedule-screen", () => {
     const api = stubApi({
       listMySwaps: vi
         .fn()
-        .mockResolvedValue([{ ...swaps[0], id: "sw-x", requestedByPersonId: "ghost" }]),
+        .mockResolvedValue([
+          { ...swaps[0], id: "sw-x", requestedByPersonId: "ghost", toShiftId: null, toShift: null },
+        ]),
     });
     const { el } = await mount(api);
-    expect(root(el).textContent).toContain("ghost");
+    const row = root(el).querySelector(".swap");
+    expect(row?.textContent).toContain("ghost");
+    expect(row?.textContent).not.toContain("Return shift");
   });
 
   it("shows only swaps offered to me that are still requested, each with an Accept control", async () => {
@@ -172,15 +190,54 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelector('[data-swap="sw-accepted"]')).toBeNull();
     expect(root(el).querySelector('[data-swap="sw-mine"]')).toBeNull();
     expect(root(el).textContent).toContain("Colega");
+    const offer = swapRows[0]!.textContent?.replace(/\s+/g, " ");
+    expect(offer).toContain("Mon 7 Dec 22:00–02:00 (+1)");
+    expect(offer).toContain("Return shift: Mon 4 May 09:00–17:00");
+    const nameStyle = getComputedStyle(swapRows[0]!.firstElementChild!);
+    for (const part of swapRows[0]!.querySelectorAll(".shift-part")) {
+      const shiftStyle = getComputedStyle(part);
+      expect(parseFloat(shiftStyle.fontSize)).toBeLessThan(parseFloat(nameStyle.fontSize));
+      expect(shiftStyle.color).not.toBe(nameStyle.color);
+    }
   });
 
-  it("Accept calls acceptSwap for that swap and reloads the lists", async () => {
-    const api = stubApi();
+  it.each([
+    { paused: true, reason: "The rota for this shift is being changed." },
+    { paused: false, reason: "Shift time unavailable" },
+  ])(
+    "explains the unavailable offer (paused: $paused) and restores Accept on reopening",
+    async ({ paused, reason }) => {
+      const api = stubApi({
+        listMySwaps: vi
+          .fn()
+          .mockResolvedValueOnce([{ ...swaps[0], fromShift: null, paused }])
+          .mockResolvedValue([swaps[0]]),
+      });
+      const { el } = await mount(api);
+      expect(root(el).querySelector(".swap")!.textContent).toContain(reason);
+      expect(root(el).querySelector("wt-button.accept")).toBeNull();
+      const parent = el.parentElement!;
+      el.remove();
+      parent.append(el);
+      await vi.waitFor(() => expect(root(el).querySelector("wt-button.accept")).not.toBeNull());
+    },
+  );
+
+  it.each([
+    ["swap.shift_unavailable", [{ ...swaps[0], toShift: null }]],
+    ["swap.not_found", []],
+  ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
+    const api = stubApi({
+      acceptSwap: vi.fn().mockRejectedValue({ code }),
+      listMySwaps: vi.fn().mockResolvedValueOnce([swaps[0]]).mockResolvedValue(refreshed),
+    });
     const { el } = await mount(api);
+
     root(el).querySelector<HTMLElement>("wt-button.accept")!.click();
-    await flush(el);
-    expect(api.acceptSwap).toHaveBeenCalledWith("sw-offered");
-    expect(api.listMySwaps).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(root(el).querySelector<HTMLElement>("wt-button.accept")).toBeNull(),
+    );
+    expect(root(el).querySelector('.notice[role="alert"]')?.textContent?.trim()).toBeTruthy();
   });
 
   it("renders my time off with its kind, dates and status", async () => {

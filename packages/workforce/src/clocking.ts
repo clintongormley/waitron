@@ -28,8 +28,10 @@ export type {
   CorrectionDecisionInput,
 } from "./corrections.js";
 import { recordAutomaticClose, confirmAutomaticEntry } from "./automatic-entries.js";
+import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
 import { shifts } from "./schema/shifts.js";
+import { withdrawOpenSwaps } from "./shift-swaps.js";
 import type { AutomaticCloseInput, AutomaticConfirmationInput } from "./automatic-entries.js";
 export type { AutomaticCloseInput, AutomaticConfirmationInput } from "./automatic-entries.js";
 import {
@@ -453,19 +455,33 @@ export class WorkforceBackend {
       input.startsAt ?? shift.startsAt,
       input.endsAt ?? shift.endsAt,
     );
+    const personId = input.personId ?? shift.personId;
+    const startsOffsetMinutes = input.startsOffsetMinutes ?? shift.startsOffsetMinutes;
+    const endsOffsetMinutes = input.endsOffsetMinutes ?? shift.endsOffsetMinutes;
     await tx.execute(sql`
       update shifts set
-        person_id = ${input.personId ?? shift.personId},
+        person_id = ${personId},
         starts_at = ${startsAt},
-        starts_offset_minutes = ${input.startsOffsetMinutes ?? shift.startsOffsetMinutes},
+        starts_offset_minutes = ${startsOffsetMinutes},
         ends_at = ${endsAt},
-        ends_offset_minutes = ${input.endsOffsetMinutes ?? shift.endsOffsetMinutes}
+        ends_offset_minutes = ${endsOffsetMinutes}
       where id = ${input.shiftId}`);
+    if (
+      personId !== shift.personId ||
+      Date.parse(startsAt) !== Date.parse(shift.startsAt) ||
+      startsOffsetMinutes !== shift.startsOffsetMinutes ||
+      Date.parse(endsAt) !== Date.parse(shift.endsAt) ||
+      endsOffsetMinutes !== shift.endsOffsetMinutes
+    ) {
+      await withdrawOpenSwaps(tx, sql`select ${input.shiftId}`);
+    }
   }
 
   /** Deletes a shift on a DRAFT version. Same guards as `updateShift`. */
   async removeShift(tx: Transaction, input: { shiftId: string }): Promise<void> {
     await this.shiftForWrite(tx, input.shiftId);
+    // An open exchange would otherwise become a giveaway when its return shift is deleted.
+    await withdrawOpenSwaps(tx, sql`select ${input.shiftId}`);
     await tx.execute(sql`delete from shifts where id = ${input.shiftId}`);
   }
 
@@ -567,17 +583,13 @@ export class WorkforceBackend {
         and prior.period_end = target.period_end
         and prior.status = 'published'
         and prior.id <> ${versionId}`);
-    if (rows.length === 0) return;
-    // `as prior`: SQLite refuses the alias without the keyword.
-    await tx.execute(sql`
-      update roster_versions as prior
-      set status = 'superseded'
-      from roster_versions target
-      where target.id = ${versionId}
-        and prior.period_start = target.period_start
-        and prior.period_end = target.period_end
-        and prior.status = 'published'
-        and prior.id <> ${versionId}`);
+    const prior = rows[0];
+    if (prior === undefined) return;
+    await withdrawOpenSwaps(tx, sql`select id from shifts where roster_version_id = ${prior.id}`);
+    await tx
+      .update(rosterVersions)
+      .set({ status: "superseded" })
+      .where(eq(rosterVersions.id, prior.id));
   }
 
   private async currentState(tx: Transaction, personId: string): Promise<ShiftState> {

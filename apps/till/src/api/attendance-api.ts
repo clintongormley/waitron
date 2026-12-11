@@ -38,7 +38,7 @@ export interface MyShift {
 }
 /**
  * One swap I'm party to (`GET /api/schedule/swaps`). `direction` says which side I'm on:
- * `offered_to_me` (I can accept it while `status === "requested"`) or `requested_by_me`.
+ * `offered_to_me` or `requested_by_me`.
  */
 export interface MySwap {
   id: string;
@@ -49,7 +49,15 @@ export interface MySwap {
   status: "requested" | "accepted" | "approved" | "rejected";
   createdAt: string;
   direction: "offered_to_me" | "requested_by_me";
+  paused: boolean;
+  fromShift: ShiftTiming | null;
+  toShift: ShiftTiming | null;
 }
+
+type ShiftTiming = Pick<
+  MyShift,
+  "startsAt" | "startsOffsetMinutes" | "endsAt" | "endsOffsetMinutes"
+>;
 /** One of my absences, any status (`GET /api/schedule/absences`). */
 export interface MyAbsence {
   id: string;

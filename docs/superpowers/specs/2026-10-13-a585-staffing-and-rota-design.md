@@ -366,6 +366,8 @@ on the till; a labour-cost estimate; planned versus actual by staff role; shift 
    still waiting for a decision onto the copy of its shift, and warns that the week has open
    requests; deleting or moving a shift that has one warns first. Decided swaps stay with the old
    shifts as history.
+   **2026-12-10, A1990:** The owner chose to pause swaps while the week is in draft. See the
+   [draft-rota decision and plan](../plans/2026-12-10-d-a1990-pause-shift-swaps.md).
 6. **Each person's running total** (owner, 2026-10-13: "we do need to keep a running total compared
    to the hours they should have worked … we need to incorporate annual leave into this count too").
    Hours clocked and rostered against the hours the person should have worked so far, with approved

@@ -247,3 +247,8 @@ The till's screen also owns its commands and day editor; the dashboard's uses
 uses too. Both
 send an answer only when `currentItem` finds the request in a fresh read of its day still showing
 what its card showed, and open a finished day only when `finishedDayCurrent` finds it still finished.
+
+Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
+for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
+together as separate groups so a phone can wrap between them.
+Both staff schedules use `hasSwapShiftTimes` from the same file before drawing Accept for an offer.

@@ -1,5 +1,5 @@
-import { formatBusinessDate, formatDateRange, formatTimeRange } from "@waitron/shared";
-import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
+import { formatDateRange } from "@waitron/shared";
+import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -73,16 +73,6 @@ export function scheduleWindow(now: Date, days: number): { from: string; to: str
   const to = new Date(now);
   to.setDate(to.getDate() + days);
   return { from: localIsoDate(now), to: localIsoDate(to) };
-}
-
-/**
- * The LOCAL wall date+time of an instant, recovered by shifting the UTC instant by its stored wall
- * offset and reading the UTC components — the same `(instant + offset)` recovery the server's window
- * uses.
- */
-function wallClock(iso: string, offsetMinutes: number): { date: string; time: string } {
-  const shifted = new Date(Date.parse(iso) + offsetMinutes * 60_000);
-  return { date: shifted.toISOString().slice(0, 10), time: shifted.toISOString().slice(11, 16) };
 }
 
 /**
@@ -162,6 +152,10 @@ export class TillScheduleScreen extends LitElement {
       .meta {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      .shift-part {
+        display: inline-block;
+        max-inline-size: 100%;
       }
 
       .form {
@@ -371,7 +365,10 @@ export class TillScheduleScreen extends LitElement {
     ]);
   }
 
-  async #act(fn: () => Promise<void>, refused: (error: unknown) => void): Promise<void> {
+  async #act(
+    fn: () => Promise<void>,
+    refused: (error: unknown) => void | Promise<void>,
+  ): Promise<void> {
     if (!this.isConnected || this.busy) return;
     const connection = this.#connection;
     this.busy = true;
@@ -382,7 +379,7 @@ export class TillScheduleScreen extends LitElement {
       await this.#reload();
     } catch (error) {
       if (!this.isConnected || connection !== this.#connection) return;
-      refused(error);
+      await refused(error);
     } finally {
       if (this.isConnected && connection === this.#connection) this.busy = false;
     }
@@ -391,7 +388,11 @@ export class TillScheduleScreen extends LitElement {
   #accept(swapId: string): void {
     void this.#act(
       () => this.api.acceptSwap(swapId),
-      (error) => (this.noticeCode = (error as { code?: string }).code ?? "server.internal"),
+      async (error) => {
+        const code = (error as { code?: string }).code ?? "server.internal";
+        this.noticeCode = code;
+        if (code === "swap.shift_unavailable" || code === "swap.not_found") await this.#reload();
+      },
     );
   }
 
@@ -507,13 +508,16 @@ export class TillScheduleScreen extends LitElement {
   }
 
   #shiftLabel(shift: MyShift): string {
-    const start = wallClock(shift.startsAt, shift.startsOffsetMinutes);
-    const end = shortAttendanceLabel(
-      storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
-      start.date,
-    );
-    const time = `${formatBusinessDate(start.date, currentLocale())} ${formatTimeRange(start.time, end)}`;
+    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+    const time = `${date} ${timeRange}`;
     return shift.description ? `${time} · ${shift.description}` : time;
+  }
+
+  #swapShift(shift: MySwap["fromShift"]) {
+    if (!shift) return t("schedule.shift_time_unavailable");
+    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+    return html`<span class="shift-part">${date}</span>
+      <span class="shift-part">${timeRange}</span>`;
   }
 
   override render() {
@@ -602,15 +606,38 @@ export class TillScheduleScreen extends LitElement {
                 ${offered.map(
                   (swap) =>
                     html`<li class="swap" data-swap=${swap.id}>
-                      <span class="meta">${this.#personName(swap.requestedByPersonId)}</span>
-                      <wt-button
-                        class="accept"
-                        variant="primary"
-                        ?disabled=${this.busy}
-                        @click=${() => this.#accept(swap.id)}
-                      >
-                        ${t("schedule.accept")}
-                      </wt-button>
+                      <div>
+                        ${this.#personName(swap.requestedByPersonId)}
+                        ${
+                          swap.fromShift || !swap.paused
+                            ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
+                            : nothing
+                        }
+                        ${
+                          swap.toShiftId !== null && (swap.toShift || !swap.paused)
+                            ? html`<div class="meta">
+                                ${t("schedule.return_shift")}: ${this.#swapShift(swap.toShift)}
+                              </div>`
+                            : nothing
+                        }
+                        ${
+                          swap.paused
+                            ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>`
+                            : nothing
+                        }
+                      </div>
+                      ${
+                        !swap.paused && hasSwapShiftTimes(swap)
+                          ? html`<wt-button
+                              class="accept"
+                              variant="primary"
+                              ?disabled=${this.busy}
+                              @click=${() => this.#accept(swap.id)}
+                            >
+                              ${t("schedule.accept")}
+                            </wt-button>`
+                          : nothing
+                      }
                     </li>`,
                 )}
               </ul>`

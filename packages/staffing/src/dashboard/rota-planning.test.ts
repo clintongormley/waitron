@@ -151,6 +151,9 @@ describe("planning warnings and publication", () => {
       week: "2026-11-30",
     });
     expect(el.shadowRoot!.textContent).toContain("1 swap request is open for this week");
+    expect(el.shadowRoot!.textContent).toContain(
+      "Open swap requests pause while the rota is in draft.",
+    );
   });
   it("previews a candidate's rest warning in the real picker and clears it without rules", async () => {
     const { el } = await mount();

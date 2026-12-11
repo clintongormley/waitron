@@ -296,7 +296,7 @@ export const QUERY_DEPENDENCIES = {
   listAccessRoles: ["roles", "person_roles"],
   getStaffRoster: ["persons"],
   listPendingAbsences: ["absences"],
-  listPendingSwaps: ["shift_swaps", "shifts"],
+  listPendingSwaps: ["shift_swaps", "shifts", "roster_versions"],
   listMenus: ["menus", "sections", "section_members"],
   getMenuStructure: ["sections", "section_members", "menus"],
   getMenuStructures: ["sections", "section_members", "menus"],
@@ -416,7 +416,7 @@ export const QUERY_DEPENDENCIES = {
     "settings.business_day",
     "settings.venue",
   ],
-  listMySwaps: ["shift_swaps", "shifts"],
+  listMySwaps: ["shift_swaps", "shifts", "roster_versions"],
   getPlannedVsActual: [
     "roster_versions",
     "settings.business_day",

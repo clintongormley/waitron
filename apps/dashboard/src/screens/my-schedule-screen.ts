@@ -2,9 +2,8 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { formatDateRange, formatTimeRange } from "@waitron/shared";
-import { formatBusinessDate } from "@waitron/dashboard-kit";
-import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/dashboard-modules";
+import { formatDateRange } from "@waitron/shared";
+import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -26,7 +25,6 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { wallClock } from "../date-utils.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import {
   absenceKindName,
@@ -111,6 +109,10 @@ export class MyScheduleScreen extends LitElement {
       .meta {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      .shift-part {
+        display: inline-block;
+        max-inline-size: 100%;
       }
 
       .form {
@@ -311,7 +313,10 @@ export class MyScheduleScreen extends LitElement {
 
   /** A failed refresh after the write is a load failure, which the list's own controller has
    * already recorded in `failed`, so only the write's own failure reaches `refused`. */
-  async #act(write: () => Promise<void>, refused: (error: unknown) => void): Promise<void> {
+  async #act(
+    write: () => Promise<void>,
+    refused: (error: unknown) => void | Promise<void>,
+  ): Promise<void> {
     if (this.busy) return;
     const connection = this.#connection;
     this.busy = true;
@@ -320,7 +325,7 @@ export class MyScheduleScreen extends LitElement {
       try {
         await write();
       } catch (error) {
-        if (this.isConnected && connection === this.#connection) refused(error);
+        if (this.isConnected && connection === this.#connection) await refused(error);
         return;
       }
       if (!this.isConnected || connection !== this.#connection) return;
@@ -333,7 +338,13 @@ export class MyScheduleScreen extends LitElement {
   #accept(swapId: string): void {
     void this.#act(
       () => this.api.acceptSwap(swapId),
-      (error) => (this.noticeCode = codeOf(error)),
+      async (error) => {
+        const code = codeOf(error);
+        this.noticeCode = code;
+        if (code === "swap.shift_unavailable" || code === "swap.not_found") {
+          await this.#loadLists().catch(() => {});
+        }
+      },
     );
   }
 
@@ -430,13 +441,16 @@ export class MyScheduleScreen extends LitElement {
   }
 
   #shiftLabel(shift: MyShift): string {
-    const start = wallClock(shift.startsAt, shift.startsOffsetMinutes);
-    const end = shortAttendanceLabel(
-      storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
-      start.date,
-    );
-    const time = `${formatBusinessDate(start.date)} ${formatTimeRange(start.time, end)}`;
+    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+    const time = `${date} ${timeRange}`;
     return shift.description ? `${time} · ${shift.description}` : time;
+  }
+
+  #swapShift(shift: MySwap["fromShift"]) {
+    if (!shift) return t("myschedule.shift_time_unavailable");
+    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+    return html`<span class="shift-part">${date}</span>
+      <span class="shift-part">${timeRange}</span>`;
   }
 
   override render(): TemplateResult {
@@ -534,14 +548,31 @@ export class MyScheduleScreen extends LitElement {
       swap.direction === "offered_to_me"
         ? this.#personName(swap.requestedByPersonId)
         : this.#personName(swap.toPersonId);
-    const acceptable = swap.direction === "offered_to_me" && swap.status === "requested";
+    const acceptable =
+      swap.direction === "offered_to_me" &&
+      swap.status === "requested" &&
+      !swap.paused &&
+      hasSwapShiftTimes(swap);
     return html`<li data-test=${`swap-${swap.id}`}>
-      <span
-        >${other} ·
+      <div>
+        ${other} ·
         <span class="meta"
           >${swapDirectionName(swap.direction)} · ${swapStatusName(swap.status)}</span
-        ></span
-      >
+        >
+        ${
+          swap.fromShift || !swap.paused
+            ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
+            : nothing
+        }
+        ${
+          swap.toShiftId !== null && (swap.toShift || !swap.paused)
+            ? html`<div class="meta">
+                ${t("approvals.return_shift")}: ${this.#swapShift(swap.toShift)}
+              </div>`
+            : nothing
+        }
+        ${swap.paused ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>` : nothing}
+      </div>
       ${
         acceptable
           ? html`<wt-button

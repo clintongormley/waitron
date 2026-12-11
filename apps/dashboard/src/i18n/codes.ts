@@ -1752,6 +1752,10 @@ export const CODE_MESSAGES: Readonly<
     en: "The shift offered in return is not that colleague's. Choose one of their shifts",
     es: "El turno ofrecido a cambio no es de ese compañero. Elige uno de sus turnos",
   },
+  "swap.shift_unavailable": {
+    en: "The rota for this shift is being changed.",
+    es: "El cuadrante de este turno se está modificando.",
+  },
   "swap.not_acceptable": {
     en: "That swap can no longer be accepted",
     es: "Ese cambio de turno ya no se puede aceptar",

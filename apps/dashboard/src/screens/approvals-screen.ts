@@ -1,3 +1,4 @@
+import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -10,6 +11,11 @@ import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
 import { personNameMap, resolvePersonName } from "../person-utils.js";
+
+function shiftLabel(shift: PendingSwap["fromShift"]): TemplateResult {
+  const { date, timeRange } = formatScheduledShift(shift, currentLocale());
+  return html`<span class="shift-part">${date}</span> <span class="shift-part">${timeRange}</span>`;
+}
 
 @customElement("dashboard-approvals-screen")
 export class ApprovalsScreen extends LitElement {
@@ -54,8 +60,23 @@ export class ApprovalsScreen extends LitElement {
         display: flex;
         gap: var(--wt-space-2);
       }
+      .swap {
+        flex-wrap: wrap;
+      }
+      .swap > :first-child {
+        flex: 1 1 min-content;
+      }
+      .shift-part {
+        white-space: nowrap;
+      }
       .muted {
         color: var(--wt-color-text-muted);
+      }
+      .swap .muted {
+        font-size: var(--wt-font-size-sm);
+      }
+      .swap-pause {
+        max-inline-size: 45%;
       }
       .error {
         color: var(--wt-color-danger);
@@ -180,26 +201,41 @@ export class ApprovalsScreen extends LitElement {
               : html`<ul>
                   ${swaps.map(
                     (s) =>
-                      html`<li data-test=${`swap-${s.id}`}>
-                        <span
-                          >${this.#name(s.requestedByPersonId)} → ${this.#name(s.toPersonId)}</span
-                        >
-                        <span class="actions">
-                          <wt-button
-                            variant="primary"
-                            data-test=${`approve-swap-${s.id}`}
-                            ?disabled=${this.busy}
-                            @click=${() => void this.#decideSwap(s.id, "approved")}
-                            >${t("approvals.approve")}</wt-button
-                          >
-                          <wt-button
-                            variant="secondary"
-                            data-test=${`reject-swap-${s.id}`}
-                            ?disabled=${this.busy}
-                            @click=${() => void this.#decideSwap(s.id, "rejected")}
-                            >${t("approvals.reject")}</wt-button
-                          >
+                      html`<li class="swap" data-test=${`swap-${s.id}`}>
+                        <span>
+                          ${this.#name(s.requestedByPersonId)} → ${this.#name(s.toPersonId)}
+                          <br />
+                          <span class="muted">${shiftLabel(s.fromShift)}</span>
+                          ${
+                            s.toShift
+                              ? html`<br /><span class="muted">
+                                    ${t("approvals.return_shift")}: ${shiftLabel(s.toShift)}
+                                  </span>`
+                              : nothing
+                          }
                         </span>
+                        ${
+                          s.paused
+                            ? html`<span class="muted swap-pause"
+                                >${codeMessage("swap.shift_unavailable")}</span
+                              >`
+                            : html`<span class="actions">
+                                <wt-button
+                                  variant="primary"
+                                  data-test=${`approve-swap-${s.id}`}
+                                  ?disabled=${this.busy}
+                                  @click=${() => void this.#decideSwap(s.id, "approved")}
+                                  >${t("approvals.approve")}</wt-button
+                                >
+                                <wt-button
+                                  variant="secondary"
+                                  data-test=${`reject-swap-${s.id}`}
+                                  ?disabled=${this.busy}
+                                  @click=${() => void this.#decideSwap(s.id, "rejected")}
+                                  >${t("approvals.reject")}</wt-button
+                                >
+                              </span>`
+                        }
                       </li>`,
                   )}
                 </ul>`

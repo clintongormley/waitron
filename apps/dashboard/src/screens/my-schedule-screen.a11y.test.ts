@@ -34,6 +34,9 @@ const swaps: MySwap[] = [
     status: "requested",
     createdAt: "2026-05-01T10:00:00Z",
     direction: "offered_to_me",
+    paused: false,
+    fromShift: shifts[0]!,
+    toShift: null,
   },
 ];
 const absences: MyAbsence[] = [

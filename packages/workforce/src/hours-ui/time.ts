@@ -1,6 +1,8 @@
 import { html } from "lit";
-import { formatBusinessDate } from "@waitron/shared";
+import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
 import type { AttendanceChange } from "../attendance-contract.js";
+import type { PersonSwapRow } from "../schedule-reads.js";
+import type { ShiftTiming } from "../shift-swaps.js";
 
 export function storedAttendanceTime(at: string, offset: number): string {
   const wall = new Date(Date.parse(at) + offset * 60_000).toISOString();
@@ -14,6 +16,22 @@ export function attendanceDaySuffix(date: string, workDate: string): string {
 
 export function shortAttendanceLabel(stored: string, workDate: string): string {
   return `${stored.slice(11, 16)}${attendanceDaySuffix(stored.slice(0, 10), workDate)}`;
+}
+
+export function formatScheduledShift(shift: ShiftTiming, locale: string) {
+  const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
+  const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
+  const day = start.slice(0, 10);
+  return {
+    date: formatBusinessDate(day, locale),
+    timeRange: formatTimeRange(start.slice(11, 16), shortAttendanceLabel(end, day)),
+  };
+}
+
+export function hasSwapShiftTimes(
+  swap: Pick<PersonSwapRow, "fromShift" | "toShiftId" | "toShift">,
+) {
+  return swap.fromShift !== null && (swap.toShiftId === null || swap.toShift !== null);
 }
 
 export function shortAttendanceTime(at: string, offset: number, workDate: string) {

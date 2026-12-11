@@ -1,6 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
@@ -12,7 +13,7 @@ useLocale("es-ES");
 const staff: PersonSummary[] = [
   {
     personId: "p1",
-    displayName: "Ana",
+    displayName: "Ana Ruiz",
     roleIds: ["staff"],
     status: "active",
     hasPassword: false,
@@ -21,7 +22,7 @@ const staff: PersonSummary[] = [
   },
   {
     personId: "p2",
-    displayName: "Beto",
+    displayName: "Beto García",
     roleIds: ["staff"],
     status: "active",
     hasPassword: false,
@@ -30,6 +31,13 @@ const staff: PersonSummary[] = [
   },
 ];
 const swap: PendingSwap = {
+  fromShift: {
+    startsAt: "2026-12-07T21:00:00Z",
+    startsOffsetMinutes: 60,
+    endsAt: "2026-12-08T00:00:00Z",
+    endsOffsetMinutes: 120,
+  },
+  toShift: null,
   id: "sw1",
   requestedByPersonId: "p1",
   fromShiftId: "s1",
@@ -37,6 +45,7 @@ const swap: PendingSwap = {
   toShiftId: null,
   status: "accepted",
   createdAt: "2026-03-02T00:00:00Z",
+  paused: false,
 };
 const absence: PendingAbsence = {
   id: "ab1",
@@ -66,18 +75,102 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe("approvals-screen", () => {
-  it("loads and renders the two queues, resolving person names via listStaff", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+  it("keeps shift details readable beside actions and the pause explanation on a phone", async ({
+    onTestFinished,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    const paused = {
+      ...swap,
+      id: "sw2",
+      paused: true,
+      fromShift: {
+        ...swap.fromShift,
+        startsAt: "2026-12-11T09:00:00Z",
+        endsAt: "2026-12-11T14:00:00Z",
+        endsOffsetMinutes: 60,
+      },
+    };
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValue([swap, paused]),
+    });
+    const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    host.style.paddingInline = "var(--wt-space-4)";
     await flush(el);
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(1);
-    const text = el.shadowRoot!.textContent ?? "";
-    expect(text).toContain("Ana"); // requester name resolved
-    expect(text).toContain("Vacaciones"); // absence kind, es
+    expect(el.shadowRoot!.textContent).toContain("Vacaciones");
     expect(el.shadowRoot!.querySelector("[data-test=absence-ab1]")?.textContent).toContain(
       "2–4\u00a0mar\u00a02026",
     );
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
+    expect(row.textContent).toContain("Ana Ruiz → Beto García");
+    expect(row.textContent).not.toContain("Turno a cambio");
+    const parts = [...row.querySelectorAll(".shift-part")];
+    expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
+    const [pausedDate, pausedHours] = el.shadowRoot!.querySelectorAll(
+      "[data-test=swap-sw2] .shift-part",
+    );
+    expect(pausedDate!.getBoundingClientRect().top).toBe(pausedHours!.getBoundingClientRect().top);
+    const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
+    const gutter = parseFloat(getComputedStyle(host).paddingInlineEnd);
+    for (const width of [390, 320]) {
+      await page.viewport(width, 844);
+      const right = width - gutter;
+      expect(
+        row.querySelector("[data-test=reject-swap-sw1]")!.getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(right);
+      for (const part of parts) {
+        expect(parseFloat(getComputedStyle(part).fontSize)).toBeLessThan(namesSize);
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        const rects = [...range.getClientRects()];
+        expect(rects).toHaveLength(1);
+        expect(rects[0]!.right).toBeLessThanOrEqual(right);
+      }
+    }
+  });
+
+  it("shows both shifts when the recipient offers one in return", async () => {
+    const exchange = {
+      ...swap,
+      toShiftId: "s2",
+      toShift: {
+        startsAt: "2026-12-08T23:00:00Z",
+        startsOffsetMinutes: 60,
+        endsAt: "2026-12-09T12:15:00Z",
+        endsOffsetMinutes: 60,
+      },
+    };
+    const api = stubApi({ listPendingSwaps: vi.fn().mockResolvedValue([exchange]) });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
+    expect(row.textContent?.replace(/\s+/g, " ")).toContain(
+      "Turno a cambio: mié 9 dic 00:00–13:15",
+    );
+  });
+
+  it("explains why a paused swap cannot be decided and brings back both actions on publication", async () => {
+    const api = Object.assign(
+      stubApi({
+        listPendingSwaps: vi
+          .fn()
+          .mockResolvedValueOnce([{ ...swap, paused: true }])
+          .mockResolvedValue([swap]),
+      }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
+    expect(row.textContent).toContain(codeMessage("swap.shift_unavailable"));
+    expect(row.querySelectorAll("wt-button")).toHaveLength(0);
+
+    api.liveData.invalidate([{ type: "roster_versions", id: "new-rota" }]);
+    await vi.waitFor(() => expect(row.querySelectorAll("wt-button")).toHaveLength(2));
+    expect(row.textContent).not.toContain(codeMessage("swap.shift_unavailable"));
   });
 
   it("approves a swap → calls decideSwap and reloads both queues", async () => {
@@ -315,6 +408,7 @@ it("starts one stream with both queues while names are pending, then shows named
     expect(streams).toHaveLength(1);
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"absences"');
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shift_swaps"');
+    expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shifts"');
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
     finish(staff);
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Ana"));

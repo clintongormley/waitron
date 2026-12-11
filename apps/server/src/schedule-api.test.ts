@@ -278,6 +278,10 @@ describe("mountScheduleApi — swaps", () => {
     const byId = new Map(rows.map((r) => [r.id, r.direction]));
     expect(byId.get(mine)).toBe("requested_by_me");
     expect(byId.get(toMe)).toBe("offered_to_me");
+    expect(rows.find((row) => row.id === toMe)).toMatchObject({
+      fromShift: { startsAt: "2026-05-06T09:00:00Z" },
+      toShift: null,
+    });
   });
 
   it("POST /api/schedule/swaps files a give-away as the SESSION's person (201 { swapId })", async () => {
@@ -448,6 +452,24 @@ describe("mountScheduleApi — swaps", () => {
       sql`select status from shift_swaps where id = ${swapId}`,
     );
     expect(row.rows[0]!.status).toBe("accepted");
+  });
+
+  it("409s when accepting an offer from a week being changed", async () => {
+    const fromShiftId = await insertShift(
+      colleague,
+      "2026-05-09T09:00:00Z",
+      "2026-05-09T17:00:00Z",
+    );
+    const swapId = await insertSwap({ requestedBy: colleague, fromShiftId, toPerson: me });
+    await suite.db.insert(rosterVersions).values({
+      periodStart: "2026-01-01",
+      periodEnd: "2026-12-31",
+    });
+    const res = await send(mountApp(), "POST", `/api/schedule/swaps/${swapId}/accept`, {
+      cookie: await cookieFor(me, "1111"),
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.shift_unavailable" } });
   });
 
   it("403s (swap.not_permitted) accepting a swap offered to SOMEONE ELSE", async () => {
