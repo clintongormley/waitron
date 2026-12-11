@@ -242,8 +242,8 @@ export const en = {
   "give_back.done_card": "{amount} is refunded to card {card}.",
   "give_back.refunded_card": "{amount} refunded on card {card}",
   "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
-  "give_back.print_later": "You can print the refund receipt from Find a bill.",
-  "give_back.print_later_invoice": "You can print the refund invoice from Find a bill.",
+  "give_back.print_later": "Receipt correction: available in Find a bill. It was not printed.",
+  "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
     "The refund invoice is printing on the receipt printer, instead of A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -3280,9 +3280,8 @@ export const es: Record<StringKey, string> = {
   "give_back.done_card": "Se han devuelto {amount} a la tarjeta {card}.",
   "give_back.refunded_card": "{amount} devueltos a la tarjeta {card}",
   "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
-  "give_back.print_later": "Puedes imprimir el ticket de la devolución desde Buscar cuenta.",
-  "give_back.print_later_invoice":
-    "Puedes imprimir la factura de la devolución desde Buscar cuenta.",
+  "give_back.print_later": "Corrección de ticket: está en Buscar cuenta. No se ha impreso.",
+  "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
     "La factura de la devolución se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.printed_on_receipt_not_a4":

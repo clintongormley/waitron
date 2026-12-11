@@ -2128,7 +2128,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
-  it("says a card correction's receipt prints from Find a bill, and a cash one's prints itself", async () => {
+  it("says a card correction's receipt correction is in Find a bill, unprinted, and a cash one's says nothing", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2137,6 +2137,9 @@ describe("sending", () => {
     const onCard = await press(card, "card-1");
     await vi.waitFor(() => expect(outcomeText(onCard)).toContain("€5.00 refunded on card ··4242"));
     expect(outcomeText(onCard)).toContain(t("give_back.print_later"));
+    expect(outcomeText(onCard)).toContain(
+      "Receipt correction: available in Find a bill. It was not printed.",
+    );
     cleanupWidgets();
     localStorage.clear();
     const cash = fakeGiveBackApi();
@@ -2148,14 +2151,14 @@ describe("sending", () => {
     expect(outcomeText(inCash)).not.toContain(t("give_back.print_later"));
   });
 
-  it("says a full invoice's card correction prints from Find a bill as its corrective invoice", async () => {
+  it("says a full invoice's card correction is in Find a bill as its invoice correction", async () => {
     const api = fakeGiveBackApi();
     answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
     const el = await press(api, "card-1");
     await vi.waitFor(() => expect(outcomeText(el)).toContain(t("give_back.print_later")));
     el.fullInvoice = true;
     await el.updateComplete;
-    expect(outcomeText(el)).toContain("You can print the refund invoice from Find a bill.");
+    expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
   });
 
