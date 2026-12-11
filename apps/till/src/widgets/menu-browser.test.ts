@@ -853,6 +853,21 @@ describe("set-menu folders", () => {
       expect(store.lines).toMatchObject([{ quantity: "1", setMenuId: daily.menuId }]);
     });
 
+    it("says no edit was refused when a locked order's folder dish goes to a new round", async () => {
+      const { el, store, tapDish } = await mountCorrectedFolder(declared({}, true), true);
+      await tapDish();
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      const openRoundFor = vi.fn();
+      el.openRoundFor = openRoundFor;
+      const refused = vi.fn();
+      el.addEventListener("order-edit-refused", refused);
+      store.lockEdits();
+      await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+      expect(openRoundFor).toHaveBeenCalledOnce();
+      expect(refused).not.toHaveBeenCalled();
+    });
+
     it("adds a folder dish with its choices from a corrected offer", async () => {
       const { el, store, tapDish } = await mountCorrectedFolder(declared({}, true), true);
       await tapDish();
@@ -909,6 +924,17 @@ describe("till-menu-browser", () => {
     el.menu = lunch();
     await el.updateComplete;
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
+  });
+
+  it("says no edit was refused when a locked order's dish goes to a new round", async () => {
+    const openRoundFor = vi.fn();
+    const { el, store } = await mount({ openRoundFor });
+    const refused = vi.fn();
+    el.addEventListener("order-edit-refused", refused);
+    store.lockEdits();
+    await tap(el, entry(el, "structure", "Agua"));
+    expect(openRoundFor).toHaveBeenCalledOnce();
+    expect(refused).not.toHaveBeenCalled();
   });
 
   describe("layout", () => {
@@ -1963,6 +1989,24 @@ describe("till-menu-browser", () => {
       picker.dispatchEvent(new CustomEvent("wt-modifier-confirm", { detail }));
       await el.updateComplete;
       expect(store.lines).toEqual([{ product: smallCoffee, quantity: "1", note: "corto" }]);
+    });
+
+    it("says a locked order refused a dish's options added after a new round became possible", async () => {
+      const { el, store } = await served();
+      await search(el, "cortado");
+      await tap(el, groupEntry(el, "menu-drinks", "Cortado"));
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      const openRoundFor = vi.fn();
+      el.openRoundFor = openRoundFor;
+      const refused = vi.fn();
+      el.addEventListener("order-edit-refused", refused);
+      store.lockEdits();
+      const detail: ModifierConfirmDetail = { product: smallCoffee, note: "corto" };
+      picker.dispatchEvent(new CustomEvent("wt-modifier-confirm", { detail }));
+      await el.updateComplete;
+      expect(store.lines).toEqual([]);
+      expect(openRoundFor).not.toHaveBeenCalled();
+      expect(refused).toHaveBeenCalledOnce();
     });
 
     it("keeps a sold-out product greyed in its group and leaves out one not sold separately", async () => {

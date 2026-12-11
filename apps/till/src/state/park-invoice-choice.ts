@@ -77,6 +77,13 @@ export function unlessWithinLimit(
     : error;
 }
 
+/** Whether {@link unlessWithinLimit} takes `error` down for `store`'s totals. */
+export const withinLimit = (
+  error: CounterError | undefined,
+  store: { expectedTotal: Decimal; total: Decimal },
+): boolean =>
+  error !== undefined && unlessWithinLimit(error, store.expectedTotal, store.total) === undefined;
+
 /** `error`, unless it is an over-limit refusal, which a chosen full invoice answers. */
 export function withoutOverLimit(error: CounterError | undefined): CounterError | undefined {
   return typeof error === "object" && ("overLimit" in error || "orderOverLimit" in error)

@@ -1,6 +1,6 @@
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { tabbables } from "@waitron/ui/src/tabbable.js";
@@ -6638,5 +6638,358 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(extraSheet(el)).toBeNull();
     expect(counter(el).store.lines).toHaveLength(0);
     expect(counter(el).heldOrders).toEqual([]);
+  });
+});
+
+describe("till-app: a dish tapped on a locked Counter order", () => {
+  const kilogram = { ...unit, id: "unit-kg", precision: 3, hardwareUnit: null };
+  const tortilla = {
+    ...menuOffer("mi-tortilla", "Tortilla"),
+    menuId: "cat-default",
+    productId: "tortilla",
+    variants: [
+      {
+        ...menuOffer("mi-tortilla", "Large"),
+        id: "tortilla-large",
+        menuPrice: null,
+        pricingUnit: "each" as const,
+        available: true,
+      },
+    ],
+  };
+  const offered = [
+    ...heldOrder(4).lines.map((line) => ({
+      ...menuOffer(line.product!.menuItemId!, line.product!.name),
+      menuId: "cat-default",
+      productId: line.product!.id,
+      unit: productUnit(line.product!),
+    })),
+    {
+      ...menuOffer("mi-jamon", "Jamón"),
+      menuId: "cat-default",
+      productId: "jamon",
+      unit: kilogram,
+    },
+    tortilla,
+  ];
+  const menu: ZoneOffers = {
+    ...offers,
+    context: { ...offers.context, serviceMode: "ticket_then_pay" },
+    defaultMenuId: "cat-default",
+    menus: servedMenus(
+      [{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }],
+      offered,
+    ),
+    offers: offered,
+  };
+
+  const browser = (el: TillApp) =>
+    counter(el).shadowRoot!.querySelector<HTMLElement>("till-menu-browser")!;
+  const tile = (el: TillApp, name: string) =>
+    [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]')].find(
+      (found) => found.textContent!.includes(name),
+    )!;
+  const weighing = (el: TillApp) =>
+    browser(el)
+      .shadowRoot!.querySelector("till-tender-pay.weigh")
+      ?.shadowRoot!.querySelector("till-numeric-pad") != null;
+
+  /** The phone's Counter with wo-9 loaded and its menu opened over the order. */
+  async function phoneCounter(overrides: Record<string, unknown> = {}): Promise<TillApp> {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(1280, 900));
+    const el = await placeCounter({
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(menu),
+      listZoneOffers: vi.fn().mockResolvedValue(menu),
+      ...overrides,
+    });
+    const menuButton = [...counter(el).shadowRoot!.querySelectorAll("till-tender-pay")]
+      .map((pay) => pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]'))
+      .find((found) => found !== null)!;
+    await userEvent.click(menuButton);
+    await flush(el);
+    expect(tile(el, "Croquetas")).toBeDefined();
+    return el;
+  }
+
+  async function tap(el: TillApp, name: string): Promise<void> {
+    await userEvent.click(tile(el, name));
+    await flush(el);
+  }
+
+  async function addFromInfo(el: TillApp, name: string): Promise<void> {
+    tile(el, name).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
+    );
+    await flush(el);
+    const info = browser(el).shadowRoot!.querySelector("till-product-info")!;
+    await userEvent.click(info.shadowRoot!.querySelector<HTMLElement>("[data-add]")!);
+    await flush(el);
+    expect(browser(el).shadowRoot!.querySelector("till-product-info")).toBeNull();
+  }
+
+  const weighPay = (el: TillApp) =>
+    browser(el).shadowRoot!.querySelector<HTMLElement>("till-tender-pay.weigh")!;
+
+  /** Jamón, weighed, with Tortilla's sizes as its options. */
+  function weighedOptionsMenu(): Record<string, unknown> {
+    const sized = {
+      ...menu,
+      offers: menu.offers.map((offer) =>
+        offer.productId === "jamon"
+          ? {
+              ...offer,
+              variants: tortilla.variants.map((variant) => ({
+                ...variant,
+                unit: kilogram,
+                pricingUnit: "weight" as const,
+              })),
+            }
+          : offer,
+      ),
+    };
+    return {
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(sized),
+      listZoneOffers: vi.fn().mockResolvedValue(sized),
+    };
+  }
+
+  /** Weighs 0.25 of Jamón and presses the pad's Add, which opens its options. */
+  async function weighedOptions(el: TillApp): Promise<HTMLElement> {
+    await tap(el, "Jamón");
+    const pad = weighPay(el).shadowRoot!.querySelector("till-numeric-pad")!;
+    for (const key of "0.25") {
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await flush(el);
+    }
+    await userEvent.click(weighPay(el).shadowRoot!.querySelector<HTMLElement>(".add")!);
+    await flush(el);
+    return weighPay(el).shadowRoot!.querySelector<HTMLElement>("till-modifier-picker")!;
+  }
+
+  async function confirmLarge(el: TillApp, picker: HTMLElement): Promise<void> {
+    await userEvent.click(
+      picker.shadowRoot!.querySelector<HTMLElement>("#variant-tortilla-large")!,
+    );
+    await flush(el);
+    await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
+    await flush(el);
+  }
+
+  async function addLarge(el: TillApp): Promise<void> {
+    await tap(el, "Tortilla");
+    const picker = browser(el).shadowRoot!.querySelector<HTMLElement>("till-modifier-picker")!;
+    expect(banner(el)).toBeNull();
+    picker.shadowRoot!.querySelector<HTMLElement>("#variant-tortilla-large")!.click();
+    await flush(el);
+    picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    await flush(el);
+  }
+
+  it("adds a dish and a dish's options while the order takes edits, with no refusal", async () => {
+    const el = await phoneCounter();
+    await tap(el, "Croquetas");
+    await addLarge(el);
+    expect(counter(el).store.lines).toHaveLength(4);
+    expect(banner(el)).toBeNull();
+    await tap(el, "Jamón");
+    expect(weighing(el)).toBe(true);
+  });
+
+  it("says the order can't be changed when a plain dish is tapped", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("says the order can't be changed when a weighed dish is tapped", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await tap(el, "Jamón");
+    expect(weighing(el)).toBe(false);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("says the order can't be changed when a dish's options are added", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await addLarge(el);
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("says why a held basket takes no dish", async () => {
+    const el = await phoneCounter();
+    counter(el).store.holdEditsUntilLoad();
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
+  });
+
+  it("keeps the lost Send's own words over a refused dish", async () => {
+    const el = await phoneCounter({
+      placeOrder: vi.fn().mockRejectedValue(new TypeError("Network reply lost")),
+    });
+    emit(counter(el), "place-order");
+    await flush(el);
+    expect(counter(el).store.editsLocked).toBe(true);
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
+  });
+
+  it("raises no refusal for a dish refused only while the order is sending", async () => {
+    const el = await phoneCounter();
+    const refused = vi.fn();
+    counter(el).addEventListener("order-edit-refused", refused);
+    const store = counter(el).store;
+    store.sending = true;
+    expect(store.editsLocked).toBe(false);
+    await tap(el, "Croquetas");
+    expect(store.lines).toHaveLength(2);
+    expect(refused).not.toHaveBeenCalled();
+    expect(banner(el)).toBeNull();
+    store.sending = false;
+    await tap(el, "Croquetas");
+    expect(store.lines).toHaveLength(3);
+  });
+
+  it("says the order can't be changed when Add is pressed in a dish's information", async () => {
+    const el = await phoneCounter();
+    const refused = vi.fn();
+    counter(el).addEventListener("order-edit-refused", refused);
+    counter(el).store.lockEdits();
+    await addFromInfo(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(refused).toHaveBeenCalledOnce();
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("opens a dish's options from its information while the order is locked", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await addFromInfo(el, "Tortilla");
+    expect(browser(el).shadowRoot!.querySelector("till-modifier-picker")).not.toBeNull();
+    expect(banner(el)).toBeNull();
+  });
+
+  it("adds a dish from its information while the order takes edits", async () => {
+    const el = await phoneCounter();
+    await addFromInfo(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(3);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("says the order can't be changed, once, when a weighed dish's options are added after it locks", async () => {
+    const el = await phoneCounter(weighedOptionsMenu());
+    const refused = vi.fn();
+    counter(el).addEventListener("order-edit-refused", refused);
+    const picker = await weighedOptions(el);
+    counter(el).store.lockEdits();
+    await flush(el);
+    await confirmLarge(el, picker);
+    expect(weighPay(el).shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(refused).toHaveBeenCalledOnce();
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("adds a weighed dish's options while the order takes edits", async () => {
+    const el = await phoneCounter(weighedOptionsMenu());
+    const refused = vi.fn();
+    counter(el).addEventListener("order-edit-refused", refused);
+    await confirmLarge(el, await weighedOptions(el));
+    expect(counter(el).store.lines).toHaveLength(3);
+    expect(refused).not.toHaveBeenCalled();
+    expect(banner(el)).toBeNull();
+  });
+
+  it("takes the refusal down when the lock ends, and the next dish adds", async () => {
+    const el = await phoneCounter();
+    const unlock = counter(el).store.lockEdits();
+    await tap(el, "Croquetas");
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+    unlock();
+    await flush(el);
+    expect(banner(el)).toBeNull();
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(3);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("takes a held basket's refusal down when the hold ends", async () => {
+    const el = await phoneCounter();
+    counter(el).store.holdEditsUntilLoad("card_unanswered");
+    await tap(el, "Croquetas");
+    expect(banner(el)?.textContent).toContain(t("held.card_unanswered"));
+    counter(el).store.endEditsHold();
+    await flush(el);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("takes the refusal down when the Counter reads the order again", async () => {
+    const reload = deferred<ReturnType<typeof heldOrder>>();
+    const reread = vi.fn().mockResolvedValueOnce(heldOrder(4)).mockReturnValueOnce(reload.promise);
+    const el = await phoneCounter({
+      retrieveWorkingOrder: reread,
+      switchDining: vi.fn().mockResolvedValue({ revision: 5 }),
+    });
+    counter(el).store.holdEditsUntilLoad();
+    emit(counter(el), "dining-change", { dining: "takeaway" });
+    await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(2));
+    await tap(el, "Croquetas");
+    expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
+    reload.resolve(heldOrder(5));
+    await flush(el);
+    expect(counter(el).store.editsLocked).toBe(false);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("leaves a banner that replaced the refusal when the lock ends", async () => {
+    const el = await phoneCounter();
+    const unlock = counter(el).store.lockEdits();
+    await tap(el, "Croquetas");
+    emit(counter(el), "custom-item-error", "custom_item.order_sending");
+    await flush(el);
+    unlock();
+    await flush(el);
+    expect(banner(el)?.textContent).toContain(t("custom_item.order_sending"));
+  });
+
+  it("leaves the same words when another path said them again before the hold ended", async () => {
+    const el = await phoneCounter();
+    counter(el).store.holdEditsUntilLoad();
+    await tap(el, "Croquetas");
+    expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
+    emit(counter(el), "custom-item-error", "held.reread_failed");
+    counter(el).store.endEditsHold();
+    await flush(el);
+    expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
+  });
+
+  it("keeps the refusal when a lock is released and another taken at once", async () => {
+    const el = await phoneCounter();
+    const unlock = counter(el).store.lockEdits();
+    await tap(el, "Croquetas");
+    unlock();
+    const relock = counter(el).store.lockEdits();
+    await flush(el);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+    relock();
+    await flush(el);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("leaves a banner already showing when the lock ends", async () => {
+    const el = await phoneCounter();
+    emit(counter(el), "custom-item-error", "custom_item.order_sending");
+    await flush(el);
+    const unlock = counter(el).store.lockEdits();
+    await tap(el, "Croquetas");
+    unlock();
+    await flush(el);
+    expect(banner(el)?.textContent).toContain(t("custom_item.order_sending"));
   });
 });

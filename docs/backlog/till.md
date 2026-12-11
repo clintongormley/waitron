@@ -692,15 +692,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
   shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
   (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
 
-## A dish tapped on a locked Counter order adds nothing, silently (left open by A1983)
-
-On a locked Counter order a dish tap adds nothing and nothing says so. A plain dish is not added, a
-weighed dish does not ask for its amount, and Add in a dish's options sheet closes the sheet and adds
-nothing. Measured on the full Counter screen with the order's edits locked; `addMerging` in
-`apps/till/src/state/working-order.ts` and `selectWeighedDish` in
-`apps/till/src/widgets/tender-pay-weighed-dish.ts` return without telling their caller. Whether a
-person meets that lock while ordering is not measured.
-
 ## A1984. A quieter order screen on the phone
 
 The same design at every width: the tablet and till order column is the phone screen, piece for

@@ -16,6 +16,7 @@ import {
 } from "./last-orders-line.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { pressBuzz } from "../press-buzz.js";
+import { sayEditRefused } from "./order-edit-refused.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
@@ -476,6 +477,7 @@ export class TillMenuBrowser extends LitElement {
     this.pickerProduct = undefined;
     if (setMenu !== undefined) this.#pickSetMenu(setMenu, detail);
     else this.#addDish(detail.product, detail.quantity ?? "1", detail);
+    if (setMenu === undefined || !this.openRoundFor) sayEditRefused(this, this.store);
   }
 
   #sectionName(section: SectionNode): string {
@@ -600,7 +602,9 @@ export class TillMenuBrowser extends LitElement {
   #tap(event: Event, take: () => void): void {
     const locked = this.store.sending || this.store.editsLocked;
     take();
-    if (locked && this.pickerProduct === undefined) event.preventDefault();
+    if (!locked || this.pickerProduct !== undefined) return;
+    event.preventDefault();
+    if (!this.openRoundFor) sayEditRefused(this, this.store);
   }
 
   #dishTile(product: TillProduct): TemplateResult {
@@ -948,7 +952,7 @@ export class TillMenuBrowser extends LitElement {
                 event.stopPropagation();
                 const current = this.#currentInfoOffer(event.detail);
                 this.infoProduct = undefined;
-                if (current) this.#pick(current);
+                if (current) this.#tap(event, () => this.#pick(current));
               }}
             ></till-product-info>`
           : nothing
