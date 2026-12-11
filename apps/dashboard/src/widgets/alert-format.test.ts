@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { LiveData } from "@waitron/dashboard-kit";
+import { LiveData, t as tKit } from "@waitron/dashboard-kit";
+import "@waitron/venue-service/dashboard";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView } from "../api/servers-api.js";
+import { alertMessage } from "../i18n/alerts.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
@@ -129,6 +131,20 @@ it.each([
   setLocale(locale);
   expect(goToLabel("backup")).toBe(label);
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "uses the Prep stations page name in the closed-station alerts and destination in %s",
+  (locale) => {
+    setLocale(locale);
+    const pageName = tKit("nav.prep_stations");
+    expect(tKit("prep.title")).toBe(pageName);
+    expect(goToLabel("prep-stations")).toBe("Ves a Estacions de preparació");
+    const params = { dishes: "Steak", orderNumber: 42, station: "Grill" };
+    for (const code of ["route.released_at_closed_station", "route.waiting_at_closed_station"]) {
+      expect(alertMessage(code, params, locale)).toContain(pageName);
+    }
+  },
+);
 
 it("names a destination whose screen name is hyphenated by its navigation label", () => {
   setLocale("en-GB");

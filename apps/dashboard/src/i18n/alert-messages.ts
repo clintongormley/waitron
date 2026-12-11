@@ -73,26 +73,50 @@ export const ALERT_MESSAGES: Readonly<
   "station.printer_down": {
     en: "{station}'s printer {printer} has printed nothing since something sent to it got stuck, so {station}'s tickets may not be reaching it. Fix the printer; while {station} is open, closing it on the Prep stations page sends its new work elsewhere (the page shows where).",
     es: "La impresora {printer} de {station} no ha impreso nada desde que se atascó algo que se le envió, así que puede que las comandas de {station} no le lleguen. Arregla la impresora; mientras {station} esté abierta, cerrarla en la página de Estaciones de preparación envía su trabajo nuevo a otro sitio (la página indica adónde).",
+    "ca-ES":
+      "La impressora {printer} de {station} no ha tornat a imprimir des que s’hi va encallar una feina. Pot ser que no li arribin les comandes de {station}. Repara la impressora. Si {station} és oberta, tancar-la a Estacions de preparació envia les comandes noves a la destinació que indica la pàgina.",
+    "ca-ES-valencia":
+      "La impressora {printer} de {station} no ha tornat a imprimir des que s’hi va encallar una faena. Pot ser que no li arriben les comandes de {station}. Repara la impressora. Si {station} està oberta, tancar-la a Estacions de preparació envia les comandes noves a la destinació que indica la pàgina.",
   },
   "station.default_printer_down": {
     en: "{printer}, the printer of the default station {station}, has printed nothing since something sent to it got stuck. The default station cannot be closed: fix the printer, and until then read {station}'s tickets on its station screen or on the till's station view.",
     es: "La impresora {printer} de la estación predeterminada {station} no ha impreso nada desde que se atascó algo que se le envió. La estación predeterminada no se puede cerrar: arregla la impresora y, mientras tanto, consulta las comandas de {station} en su pantalla de estación o en la vista de estación del TPV.",
+    "ca-ES":
+      "La impressora {printer} de l’estació predeterminada {station} no ha tornat a imprimir des que s’hi va encallar una feina. L’estació predeterminada no es pot tancar. Repara la impressora i, mentrestant, consulta les comandes de {station} a la pantalla de l’estació o a la vista d’estació de la caixa.",
+    "ca-ES-valencia":
+      "La impressora {printer} de l’estació predeterminada {station} no ha tornat a imprimir des que s’hi va encallar una faena. L’estació predeterminada no es pot tancar. Repara la impressora i, mentrestant, consulta les comandes de {station} a la pantalla de l’estació o a la vista d’estació de la caixa.",
   },
   "station.screens_dark": {
     en: "{station} has dishes waiting, and none of its station screens has checked in for over three minutes. Check the screen; until then, read its tickets on the till's station view. Closing {station} on the Prep stations page sends new work elsewhere, but does not move the dishes already waiting.",
     es: "{station} tiene platos pendientes y ninguna de sus pantallas de estación se ha conectado en más de tres minutos. Revisa la pantalla; mientras tanto, consulta sus comandas en la vista de estación del TPV. Cerrar {station} en la página de Estaciones de preparación envía el trabajo nuevo a otro sitio, pero no mueve los platos que ya esperan.",
+    "ca-ES":
+      "{station} té plats pendents i cap de les seves pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
+    "ca-ES-valencia":
+      "{station} té plats pendents i cap de les seues pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
   },
   "station.default_screens_dark": {
     en: "{station}, the default station, has dishes waiting, and none of its station screens has checked in for over three minutes. Check the screen; until then, read its tickets on the till's station view.",
     es: "{station}, la estación predeterminada, tiene platos pendientes y ninguna de sus pantallas de estación se ha conectado en más de tres minutos. Revisa la pantalla; mientras tanto, consulta sus comandas en la vista de estación del TPV.",
+    "ca-ES":
+      "{station}, l’estació predeterminada, té plats pendents i cap de les seves pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
+    "ca-ES-valencia":
+      "{station}, l’estació predeterminada, té plats pendents i cap de les seues pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
   },
   "kitchen_screen.pass_dark": {
     en: "Pass {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",
     es: "El pase {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísalo; mientras tanto, usa la vista de pase del TPV.",
+    "ca-ES":
+      "El passe {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa’l. Mentrestant, fes servir la vista del passe de la caixa.",
+    "ca-ES-valencia":
+      "El passe {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa’l. Mentrestant, usa la vista del passe de la caixa.",
   },
   "kitchen_screen.pass_monitor_dark": {
     en: "Pass display (view only) {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",
     es: "La pantalla de pase (solo lectura) {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísala; mientras tanto, usa la vista de pase del TPV.",
+    "ca-ES":
+      "La pantalla del passe (només consulta) {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa-la. Mentrestant, fes servir la vista del passe de la caixa.",
+    "ca-ES-valencia":
+      "La pantalla del passe (només consulta) {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa-la. Mentrestant, usa la vista del passe de la caixa.",
   },
   "backup.destination_overdue": {
     en: "Backups to “{destination}” are overdue, or the destination could not be checked.",
@@ -665,21 +689,35 @@ export const ALERT_MESSAGES: Readonly<
   "route.dish_not_sent": {
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
     es: "No se pudieron enviar a una estación de preparación estos platos del pedido pagado {orderNumber}: {dishes}. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
+    "ca-ES":
+      "No s’han pogut enviar a cap estació de preparació aquests plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació és tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
+    "ca-ES-valencia":
+      "No s’han pogut enviar a cap estació de preparació estos plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació està tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
     variants: {
       allergyUnanswered: {
         mode: "replace",
         en: "The dishes on paid order {orderNumber} were held because the table's allergy question was unanswered: {dishes}.",
         es: "Los platos del pedido pagado {orderNumber} quedaron pendientes porque faltaba responder a la pregunta sobre alergias de la mesa: {dishes}.",
+        "ca-ES":
+          "Els plats de la comanda pagada {orderNumber} han quedat en espera perquè faltava respondre a la pregunta sobre al·lèrgies de la taula: {dishes}.",
       },
     },
   },
   "route.released_at_closed_station": {
     en: "Order {orderNumber}: {dishes} went to {station}, which is closed or disabled, and the prep station rules sent them nowhere else. If nobody is making them there, move them to another station from the till (Move to station…), or open {station} for today on the Prep stations page. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",
     es: "Pedido {orderNumber}: {dishes} se enviaron a {station}, que está cerrada o deshabilitada, y las reglas de las estaciones de preparación no los enviaron a ningún otro sitio. Si nadie los está preparando allí, pásalos a otra estación desde el TPV (Cambiar de estación…) o abre {station} por hoy en la página de Estaciones de preparación. Los platos que queden más tarde en una estación cerrada no se añaden a esta alerta mientras esté abierta, así que puede haber más.",
+    "ca-ES":
+      "Comanda {orderNumber}: s’han enviat {dishes} a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Si ningú no els prepara allà, mou-los des de la caixa amb «Mou a una altra estació…» o obre {station} per avui a Estacions de preparació. Els plats que més tard quedin en una estació tancada no s’afegiran a aquest avís mentre sigui obert. Pot haver-n’hi més.",
+    "ca-ES-valencia":
+      "Comanda {orderNumber}: s’han enviat {dishes} a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Si ningú no els prepara allà, mou-los des de la caixa amb «Mou a una altra estació…» o obri {station} per a hui a Estacions de preparació. Els plats que més tard queden en una estació tancada no s’afegiran a este avís mentre estiga obert. Pot haver-n’hi més.",
   },
   "route.waiting_at_closed_station": {
     en: "Order {orderNumber}: {dishes} are waiting for the pass at {station}, which is closed or disabled, and the prep station rules sent them nowhere else. Before the pass fires them, move the dishes to another station from the till (Move to station…), or open {station} for today on the Prep stations page. Sides that go with a dish cannot be moved: the pass's Fire sends them to {station}. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",
     es: "Pedido {orderNumber}: {dishes} están esperando al pase en {station}, que está cerrada o deshabilitada, y las reglas de las estaciones de preparación no los enviaron a ningún otro sitio. Antes de que el pase los marche, pasa los platos a otra estación desde el TPV (Cambiar de estación…) o abre {station} por hoy en la página de Estaciones de preparación. Las guarniciones que acompañan a un plato no se pueden mover: al marcharlas, el pase las envía a {station}. Los platos que queden más tarde en una estación cerrada no se añaden a esta alerta mientras esté abierta, así que puede haber más.",
+    "ca-ES":
+      "Comanda {orderNumber}: {dishes} esperen que el passe els enviï a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Abans que el passe els enviï, mou-los des de la caixa amb «Mou a una altra estació…» o obre {station} per avui a Estacions de preparació. Les guarnicions que acompanyen un plat no es poden moure. Al passe, «Envia ara» les envia a {station}. Els plats que més tard quedin en una estació tancada no s’afegiran a aquest avís mentre sigui obert. Pot haver-n’hi més.",
+    "ca-ES-valencia":
+      "Comanda {orderNumber}: {dishes} esperen que el passe els envie a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Abans que el passe els envie, mou-los des de la caixa amb «Mou a una altra estació…» o obri {station} per a hui a Estacions de preparació. Les guarnicions que acompanyen un plat no es poden moure. Al passe, «Envia ara» les envia a {station}. Els plats que més tard queden en una estació tancada no s’afegiran a este avís mentre estiga obert. Pot haver-n’hi més.",
   },
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",

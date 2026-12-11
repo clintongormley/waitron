@@ -777,6 +777,10 @@ const topics: {
     ...dashboardAlertTopic(/^(backup|start|storage|restore)\./),
   },
   {
+    name: "Catalan and Valencian Dashboard kitchen alerts",
+    ...dashboardAlertTopic(/^(station|kitchen_screen|route)\./),
+  },
+  {
     name: "Catalan and Valencian Dashboard Card reader refusals",
     english: dashboardCardReaderCodeText("en"),
     base: dashboardCardReaderCodeText("ca-ES"),

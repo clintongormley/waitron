@@ -16,6 +16,6 @@ In the Catalan and Valencian Dashboard previews, staff can read why a dish staye
 
 ## Kitchen notice contract decision
 
-Lane H's #5755 renders regional names from the existing `KitchenAllergyBlock` avoids and clashes using `allergenLabel` (`widgets/kitchen-allergy-block.ts:44–62` at `9d29c77100`). The two server route tests in `till-api.allergy-kitchen.test.ts` pass on this base and compare those blocks in Station, Pass, view-only Pass, and changed notices. A search for the block and both queue item types in Dashboard and its modules found no reader. Confirm with the watcher that this fulfils group 6 when #5755 lands, then update the existing language backlog entry and group 6 of the rollout plan to describe what the tests now prove. The alert batch uses the existing alert facts.
+Lane H's #5755 reached main at `41e65f0f68`. It renders regional names from the existing `KitchenAllergyBlock` avoids and clashes using `allergenLabel` in `widgets/kitchen-allergy-block.ts`. The server route tests in `till-api.allergy-kitchen.test.ts` compare those blocks in Station, Pass, view-only Pass, and corrected notices. A search for the block and both queue item types in Dashboard and its modules found no reader. The watcher confirmed on 11 December at 16:07 that the existing response and #5755 cover group 6. Record that in the existing language backlog entry and group 6 of the rollout plan. The alert batch uses the existing alert facts.
 
 Estimate 45–70 lines of copy and 35–55 lines of tests. One pull request within the three-hour budget.

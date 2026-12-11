@@ -145,6 +145,25 @@ it("names unanswered allergy information when a paid order could not be sent", (
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "distinguishes routing and unanswered allergies for a paid order in %s",
+  (locale) => {
+    const params = { dishes: "Steak", orderNumber: 42 };
+    const routing = alertMessage("route.dish_not_sent", params, locale);
+    const allergy = alertMessage(
+      "route.dish_not_sent",
+      { ...params, allergyUnanswered: true },
+      locale,
+    );
+    expect(routing).toContain("comanda pagada 42");
+    expect(routing).toContain("Steak");
+    expect(routing).toContain("sense destinació");
+    expect(allergy).toBe(
+      "Els plats de la comanda pagada 42 han quedat en espera perquè faltava respondre a la pregunta sobre al·lèrgies de la taula: Steak.",
+    );
+  },
+);
+
 it("explains a release into a closed station in English and Spanish", () => {
   const params = {
     station: "Upstairs bar",
