@@ -2723,6 +2723,40 @@ the same `noticeLine` and `noticeLineStyles`.
 primitive. On the lock screen it is drawn with `panel` and replaces the sign-in; on the shell it is
 a strip in the waiting line's place.
 
+### The approval step (till)
+
+`till-supervisor-override-dialog` (`apps/till/src/widgets/supervisor-override-dialog.ts`) is
+app-owned, not a `wt-*` primitive. With `step` it draws no window of its own, only **Who
+approves**, the PIN pad, and **Cancel** and **Authorise** stuck to the foot of the rows of the
+`wt-step-sheet` that holds it. It takes `authorizers` (the people listed in **Who approves**),
+`error` (the box's refusal of the last PIN sent, for the approver it names), `reason` (a line above
+**Who approves**) and `busy` (while the host checks a PIN: **Authorise** shows it and nothing more is
+sent). It sends `override-confirm` with `{ personId, pin }`, and `override-cancel` from **Cancel**;
+both bubble and compose, so the host stops `override-confirm` where it handles it, or the till
+app's own `override-confirm` listener, the cash drawer's approval, hears it too.
+`requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
+digits before calling `proceed`; with none typed it does not ask.
+
+A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
+
+- `approvalStep({ approval, what, busy })` draws `what` as a muted line (none when it is empty),
+  then the step, from the `ApprovalAsked` the host passes in.
+- `approvalStepStyles` goes in the sheet's styles. Without it the rows keep their end padding and
+  the pad's keys show below the stuck buttons.
+- `leaveApproval(root, reason, proceed)` takes the sheet's `wt-step-sheet-dismiss` reason and calls
+  the step's `requestLeave` with it, an Escape or a tap outside as itself and any other as Cancel.
+  Route the sheet's dismiss through it while the step shows, or a dismiss drops typed digits
+  without the question.
+- `new ApprovalPlacement(host, () => this.approval !== null)` decides where the step is drawn:
+  hand `wt-step-sheet` `.anchor=${placement.anchor(this.anchor)}`. Where the sheet draws a side
+  panel beside the anchor and that panel's height limit leaves its rows less than 240 px, it gives
+  no anchor, so the step rises from the bottom. It decides again when the window resizes; the step
+  keeps its approver, digits and focus.
+
+The dish Cancel, Discount and extra's Cancel sheets use all four. Tests:
+`approval-step.unsaved.test.ts`, the "approval step" cases of `cancel-sheet.test.ts`,
+`discount-sheet.test.ts` and `extra-cancel-sheet.test.ts`, and `supervisor-override-dialog.test.ts`.
+
 ### Periods page
 
 The M1 cases in `periods-list.test.ts` check that the table and its cells fit at 1280 px in English

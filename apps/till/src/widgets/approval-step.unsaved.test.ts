@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
 import { LeaveController } from "@waitron/ui";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -22,11 +21,11 @@ const cheese: AdjustTarget = {
   extra: true,
 };
 
-@customElement("approval-leave-test-app")
 class ApprovalLeaveApp extends LitElement {
+  static override properties = { sheet: {}, busy: { type: Boolean } };
   readonly leave = new LeaveController(this);
-  @property() sheet: "till-discount-sheet" | "till-extra-cancel-sheet" = "till-discount-sheet";
-  @property({ type: Boolean }) busy = false;
+  sheet: "till-discount-sheet" | "till-extra-cancel-sheet" = "till-discount-sheet";
+  busy = false;
   closed = 0;
   override render() {
     const approval = { authorizers: [{ personId: "m-1", displayName: "Marta" }], error: null };
@@ -48,6 +47,7 @@ class ApprovalLeaveApp extends LitElement {
     }${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
+customElements.define("approval-leave-test-app", ApprovalLeaveApp);
 
 usePressClock();
 beforeEach(() => setLocale("en"));
