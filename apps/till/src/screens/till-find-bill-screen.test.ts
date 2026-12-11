@@ -1038,8 +1038,8 @@ it.each([
   ["en-GB", "Receipt correction", "Replacement receipt correction", "Invoice correction"],
   [
     "es-ES",
-    t("find_page.correction", "es-ES"),
-    t("find_page.replacement", "es-ES"),
+    "Corrección de ticket",
+    "Corrección de ticket por sustitución",
     "Corrección de factura",
   ],
 ] as const)(
@@ -1209,12 +1209,14 @@ it.each(["en-GB", "es-ES"] as const)(
           orderNumber: null,
           customerName: "Acme SL",
           methods: [],
+          staff: null,
         }),
         transactionRow({
           transactionId: "receipt",
           type: "replacement",
           customerName: null,
           methods: [],
+          staff: null,
         }),
       ]),
     );
@@ -1225,8 +1227,8 @@ it.each(["en-GB", "es-ES"] as const)(
     for (const id of ["full", "receipt"])
       expect(words(row(el, id).querySelector("[data-way] .detail"))).not.toContain(unpaid);
     expect(words(row(el, "full").querySelector("[data-place]"))).toBe("Acme SL");
-    expect(words(row(el, "full").querySelector("[data-way] .detail"))).toBe("Alex");
-    expect(words(row(el, "receipt").querySelector("[data-way] .detail"))).toBe("Alex");
+    expect(words(row(el, "full").querySelector("[data-way] .detail"))).toBe("");
+    expect(words(row(el, "receipt").querySelector("[data-way] .detail"))).toBe("");
   },
 );
 it.each(["en-GB", "es-ES"] as const)(
@@ -1239,6 +1241,7 @@ it.each(["en-GB", "es-ES"] as const)(
           type: "correction",
           customerName: null,
           methods: [],
+          staff: null,
           amount: "-4.00",
         }),
         transactionRow({
@@ -1246,6 +1249,7 @@ it.each(["en-GB", "es-ES"] as const)(
           type: "full-correction",
           customerName: "Acme SL",
           methods: [],
+          staff: null,
           amount: "-4.00",
         }),
         transactionRow({
@@ -1255,6 +1259,7 @@ it.each(["en-GB", "es-ES"] as const)(
           orderNumber: null,
           customerName: "Acme SL",
           methods: [],
+          staff: null,
           amount: "-4.00",
         }),
       ]),
@@ -1263,14 +1268,14 @@ it.each(["en-GB", "es-ES"] as const)(
     await ready(el);
     await el.updateComplete;
     const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
-    expect(detail("receipt")).toBe("Alex");
+    expect(detail("receipt")).toBe("");
     expect(detail("invoice")).toBe("Acme SL");
-    expect(detail("placed")).toBe("Alex");
+    expect(detail("placed")).toBe("");
   },
 );
 it.each([
   ["en-GB", "Credit of a receipt"],
-  ["es-ES", t("find_page.receipt-credit", "es-ES")],
+  ["es-ES", "Abono de un ticket"],
 ] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {
   const { el } = await mount(
     answering([transactionRow({ transactionId: "k", type: "receipt-credit", amount: "-9.00" })]),
