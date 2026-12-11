@@ -42,7 +42,8 @@ import {
   type CarriedRevision,
 } from "../state/floor-today.js";
 import { drawnGroupKey, seatsFor, totalSeats } from "../state/floor-map.js";
-import type { Renaming, RenameShown, TillFloorScreen } from "./till-floor-screen.js";
+import type { TillFloorScreen } from "./till-floor-screen.js";
+import type { Renaming, RenameShown } from "./till-floor-table-dialogs.js";
 
 import { floorLayoutBanner } from "./till-floor-map-panel.js";
 
