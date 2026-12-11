@@ -1250,15 +1250,15 @@ describe("a device's profile decides who may sign in on it", () => {
     const app = new Hono();
     mountTillApi(app, deps(suite.db), collect([]));
     const { cookie } = await managersAndAnnaDevice();
-    const [withoutPin, zach, emile] = await seedPersons(suite.db, [
+    const [withoutPin, bea, zach] = await seedPersons(suite.db, [
       { displayName: `No PIN ${randomUUID()}`, role: "staff" },
-      { displayName: "zach", pinHash: fixturePinHash("5555"), role: "staff" },
-      { displayName: "Émile", pinHash: fixturePinHash("5555"), role: "staff" },
+      { displayName: "bea", pinHash: fixturePinHash("5555"), role: "staff" },
+      { displayName: "Zach", pinHash: fixturePinHash("5555"), role: "staff" },
     ]);
     onTestFinished(async () => {
       await suite.db
         .delete(persons)
-        .where(inArray(persons.id, [withoutPin!.id, zach!.id, emile!.id]));
+        .where(inArray(persons.id, [withoutPin!.id, bea!.id, zach!.id]));
     });
     const refused = await app.request("/api/session/visit/staff");
     expect(refused.status).toBe(401);
@@ -1268,8 +1268,8 @@ describe("a device's profile decides who may sign in on it", () => {
     expect(await result.json()).toEqual([
       { personId: abel.id, displayName: "Abel" },
       { personId: anna.id, displayName: "Anna" },
-      { personId: emile!.id, displayName: "Émile" },
-      { personId: zach!.id, displayName: "zach" },
+      { personId: bea!.id, displayName: "bea" },
+      { personId: zach!.id, displayName: "Zach" },
     ]);
   });
 

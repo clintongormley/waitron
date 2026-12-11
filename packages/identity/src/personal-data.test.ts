@@ -384,10 +384,14 @@ describe("IDENTITY_PERSONAL_DATA", () => {
     ]);
   });
 
-  it("exports an idle till visit with its expiry as the end time", async () => {
+  it("exports when till visits end through Done or inactivity", async () => {
     const { marta } = await seedBoth();
     const openedAt = at(2021, 34);
     const expiry = at(2021, 35);
+    await suite.db
+      .update(tillSessions)
+      .set({ visitExpiresAt: at(2021, 15) })
+      .where(eq(tillSessions.openedAt, at(2021, 13)));
     await suite.db
       .update(tillSessions)
       .set({ visitExpiresAt: expiry })
@@ -396,6 +400,12 @@ describe("IDENTITY_PERSONAL_DATA", () => {
       { device: "marta-Bar tablet", openedAt: at(2021, 13), endedAt: at(2021, 14) },
       { device: "marta-Kitchen phone", openedAt, endedAt: expiry },
     ]);
+    await suite.db
+      .update(tillSessions)
+      .set({ visitExpiresAt: "2026-10-24T10:00:01.000Z" })
+      .where(eq(tillSessions.openedAt, openedAt));
+    const { signIn } = await downloadParsed(marta.personId);
+    expect(signIn).toHaveProperty("deviceSessions.1.endedAt", null);
   });
 
   it("declares its two files", () => {

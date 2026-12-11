@@ -940,7 +940,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (tested)",
     actions: [],
     basis:
-      "Personal settings and visit activity require the device that owns the session. till-api.sign-in.test.ts.",
+      "Personal settings and visit activity require the session's device. The device-proof sweep below covers absent and foreign proof.",
     routes: [
       "PUT /api/session/locale",
       "POST /api/session/visit/activity",
