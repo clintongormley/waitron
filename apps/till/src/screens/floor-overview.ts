@@ -120,18 +120,18 @@ export const floorOverviewStyles = css`
   .overview-maps {
     display: grid;
     align-content: start;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--wt-space-4);
   }
   .overview-maps > :is(.overview-room, .floor-counter-cards) {
-    grid-column: span 3;
+    grid-column: span 6;
   }
-  /* Let two counters share the final row with a room without squeezing their labels. */
+  /* Leave room for both the map's table numbers and the two counters' headings. */
   .overview-room:nth-child(odd):has(+ .floor-counter-cards > :nth-child(2)) {
-    grid-column: span 2;
+    grid-column: span 5;
   }
   .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) {
-    grid-column: span 4;
+    grid-column: span 7;
   }
   .overview-room,
   .floor-work {

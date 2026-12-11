@@ -216,9 +216,19 @@ describe("till-floor-screen: the map's Key", () => {
     async (locale) => {
       setLocale(locale);
       await pageAt(1024, 768);
+      const barTables = [3, 10, 17].map((x, index) =>
+        table(String(7 + index), "z3", x, true, {
+          x,
+          y: 3,
+          width: 3,
+          height: 3,
+          shape: "round",
+          rotation: 0,
+        }),
+      );
       const el = await mount({
         zones: [...zones, zone("z3", "Bar seating", 2)],
-        tables: [...tables, table("t4", "z3", 4)],
+        tables: [...tables, ...barTables],
         allZones: true,
         wideFloor: true,
         counterCards: counters,
@@ -226,6 +236,14 @@ describe("till-floor-screen: the map's Key", () => {
       await document.fonts.ready;
       const root = el.shadowRoot!;
       const room = root.querySelector(".overview-room:last-of-type")!;
+      const map = room.querySelector("wt-floor-map")!;
+      await expect
+        .poll(() =>
+          [...map.shadowRoot!.querySelectorAll('[part="name"]')].map((name) =>
+            name.textContent?.trim(),
+          ),
+        )
+        .toEqual(["7", "8", "9"]);
       const roomTitle = getComputedStyle(room.querySelector("button")!);
       const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
       for (const card of [busy!, quiet!]) {

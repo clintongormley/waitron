@@ -55,12 +55,15 @@ export const floorCounterCardStyles = css`
   ${orderNumberStyles}
   .floor-counter-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
     gap: var(--wt-space-4);
     min-inline-size: 0;
   }
   :host(:not([data-wide-floor])) .floor-counter-cards {
     margin: var(--wt-space-3) var(--wt-space-4) 0;
+  }
+  :host([data-wide-floor]) .floor-counter-cards {
+    --counter-card-inset: var(--wt-space-3);
   }
   .floor-counter-card {
     ${cardFrameStyles}
@@ -75,10 +78,10 @@ export const floorCounterCardStyles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--wt-space-2);
+    gap: var(--wt-space-1);
     inline-size: 100%;
     min-block-size: var(--wt-tap-min);
-    padding: var(--wt-space-2) var(--wt-space-4);
+    padding: var(--wt-space-2) var(--counter-card-inset, var(--wt-space-4));
     border: 0;
     background: transparent;
     color: inherit;
@@ -117,7 +120,7 @@ export const floorCounterCardStyles = css`
     grid-template-columns: minmax(0, 1fr) auto;
     align-content: start;
     gap: var(--wt-space-1) var(--wt-space-2);
-    padding: var(--wt-space-2) var(--wt-space-4);
+    padding: var(--wt-space-2) var(--counter-card-inset, var(--wt-space-4));
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
   }
   .floor-counter-card dd {
