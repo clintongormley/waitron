@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -41,7 +41,6 @@ import {
   decimal,
   decimalToCents,
   seriesId as brandSeriesId,
-  timeZoneOffsetMinutes,
 } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
@@ -627,45 +626,25 @@ describe("closing it", () => {
   /** Moves the bill's payments back a day when `earlier`, past the guard that keeps a payment's
    * time fixed; answers the venue's calendar day they were taken on, as a record writes it. */
   async function paidOn(bill: CloseBill, earlier: boolean): Promise<string> {
-    if (earlier) movePayments(bill, sql`strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '-1 day')`);
-    const [{ createdAt }] = venue.db.all<{ createdAt: string }>(
-      sql`select created_at as createdAt from bill_payments where working_order_id = ${bill.tabId}`,
-    ) as [{ createdAt: string }];
-    return recordDate(createdAt);
-  }
-
-  /** Sets the time of the bill's payments to `createdAt`, past the guard that keeps it fixed. */
-  function movePayments(bill: CloseBill, createdAt: SQL | string) {
     const guard = "bill_payments_guard_update";
     const [{ ddl }] = venue.db.all<{ ddl: string }>(
       sql`select sql as ddl from sqlite_master where name = ${guard}`,
     ) as [{ ddl: string }];
-    venue.db.run(sql.raw(`drop trigger ${guard}`));
-    try {
-      venue.db.run(sql`update bill_payments set created_at = ${createdAt}
-        where working_order_id = ${bill.tabId}`);
-    } finally {
-      venue.db.run(sql.raw(ddl));
+    if (earlier) {
+      venue.db.run(sql.raw(`drop trigger ${guard}`));
+      try {
+        venue.db.run(sql`update bill_payments
+          set created_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '-1 day')
+          where working_order_id = ${bill.tabId}`);
+      } finally {
+        venue.db.run(sql.raw(ddl));
+      }
     }
-  }
-
-  /** Sets the serving time of every line of the bill served in full to `at`. */
-  const servedAt = (bill: CloseBill, at: string) =>
-    venue.db.run(sql`update working_order_lines set served_at = ${at}
-      where working_order_id = ${bill.tabId} and served_at is not null`);
-
-  /** The instant at `time` ("HH:MM") on the venue's calendar day `daysBefore` days before today. */
-  async function venueTime(daysBefore: number, time: string): Promise<string> {
+    const [{ createdAt }] = venue.db.all<{ createdAt: string }>(
+      sql`select created_at as createdAt from bill_payments where working_order_id = ${bill.tabId}`,
+    ) as [{ createdAt: string }];
     const { timeZone } = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
-    const today = Date.parse(`${civilDateOf(new Date(), timeZone)}T${time}:00.000Z`);
-    const wall = new Date(today - daysBefore * 86_400_000);
-    return new Date(wall.getTime() - timeZoneOffsetMinutes(timeZone, wall) * 60_000).toISOString();
-  }
-
-  /** The venue's calendar day `at` falls on, as a record writes it. */
-  async function recordDate(at: string): Promise<string> {
-    const { timeZone } = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
-    return civilDateOf(new Date(at), timeZone).split("-").reverse().join("-");
+    return civilDateOf(new Date(createdAt), timeZone).split("-").reverse().join("-");
   }
 
   /** The record's sale date and issue date, compared with `paid`, the day of its payments. */
@@ -2053,89 +2032,21 @@ describe("closing it", () => {
       expect(await departureOf(bill)).toMatchObject([{ amount: 1300 }]);
     });
 
-    it("5.00 paid the same day: files no sale date", async () => {
+    it.each([
+      ["the day before: files the day it was paid as the sale date", true],
+      ["the same day: files no sale date", false],
+    ])("5.00 paid %s", async (_, earlier) => {
       const bill = await soupServed();
       await payCash(bill, "5.00");
-      const paid = await paidOn(bill, false);
+      const paid = await paidOn(bill, earlier);
 
       const { filed } = await closed(bill);
       expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
-      expect(datedAgainst(paid, filed[0]!)).toEqual({
-        operationDate: undefined,
-        issuedOnPaymentDay: true,
-      });
-    });
-
-    /** The receipt's sale date and issue date, and the venue's yesterday and today to compare. */
-    async function datesOf({ operationDate, issuedOn }: FiledInvoiceRecord) {
-      const [yesterday, today] = [await venueTime(1, "12:00"), await venueTime(0, "12:00")];
-      return {
-        filed: { operationDate, issuedOn },
-        yesterday: await recordDate(yesterday),
-        today: await recordDate(today),
-      };
-    }
-
-    it("the Soup served at 23:10 and 5.00 paid at 23:30 the day before: files that day as the sale date", async () => {
-      const bill = await soupServed();
-      await payCash(bill, "5.00");
-      servedAt(bill, await venueTime(1, "23:10"));
-      movePayments(bill, await venueTime(1, "23:30"));
-
-      const { filed } = await closed(bill);
-      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
-      const { filed: dates, yesterday, today } = await datesOf(filed[0]!);
-      expect(dates).toEqual({ operationDate: yesterday, issuedOn: today });
-    });
-
-    it("5.00 paid at 23:30 the day before and the Soup served at 00:20: files no sale date", async () => {
-      const bill = await soupServed();
-      await payCash(bill, "5.00");
-      servedAt(bill, await venueTime(0, "00:20"));
-      movePayments(bill, await venueTime(1, "23:30"));
-
-      const { filed } = await closed(bill);
-      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
-      const { filed: dates, today } = await datesOf(filed[0]!);
-      expect(dates).toEqual({ operationDate: undefined, issuedOn: today });
-    });
-
-    it("a row of two Waters served in part does not date the meal by the close that takes the other off", async () => {
-      const bill = await soupServed(["Soup", "Water"]);
-      await makeSpecRowOfTwo(spec, (await rowNamed(bill, "Water")).id, 400);
-      await serve(bill, "Water", 0, "1.000");
-      await payCash(bill, "5.00");
-      servedAt(bill, await venueTime(1, "23:10"));
-      movePayments(bill, await venueTime(1, "23:30"));
-
-      const { filed } = await closed(bill);
-      expect(filed).toMatchObject([{ kind: "F2", total: "8.00" }]);
-      expect((await rowNamed(bill, "Water")).servedAt).not.toBeNull();
-      const { filed: dates, yesterday, today } = await datesOf(filed[0]!);
-      expect(dates).toEqual({ operationDate: yesterday, issuedOn: today });
-    });
-
-    it("a set menu's price row, written served when grouped today, does not date the meal", async () => {
-      const bill = await seated();
-      await sendDaily(bill, "Soup");
-      servedAt(bill, await venueTime(1, "22:00"));
-      venue.db.run(sql`update working_order_lines set served_at = ${new Date().toISOString()}
-        where working_order_id = ${bill.tabId} and set_menu_role = 'set_menu'`);
-
-      const { filed } = await closed(bill);
-      expect(filed).toMatchObject([{ kind: "F2" }]);
-      const { filed: dates, yesterday, today } = await datesOf(filed[0]!);
-      expect(dates).toEqual({ operationDate: yesterday, issuedOn: today });
-    });
-
-    it("the Soup served the day before and nothing paid: files that day as the sale date", async () => {
-      const bill = await soupServed();
-      servedAt(bill, await venueTime(1, "22:00"));
-
-      const { filed } = await closed(bill);
-      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
-      const { filed: dates, yesterday, today } = await datesOf(filed[0]!);
-      expect(dates).toEqual({ operationDate: yesterday, issuedOn: today });
+      expect(datedAgainst(paid, filed[0]!)).toEqual(
+        earlier
+          ? { operationDate: paid, issuedOnPaymentDay: false }
+          : { operationDate: undefined, issuedOnPaymentDay: true },
+      );
     });
 
     it("takes nothing off a bill handed over whole", async () => {

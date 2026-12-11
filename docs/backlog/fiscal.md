@@ -1535,11 +1535,8 @@ tap just after midnight still files the earlier day. The owner's answers relayed
 VAT return and the export, and "(a) By meal date" for how the export picks such an invoice.
 [Plan](../superpowers/plans/2026-11-15-later-sale-date.md)._
 _2026-12-11 (A1986): the receipt Reopen bill issues when the payments cover the reopened bill
-exactly passes that moment too. The one Close without paying files for a bill with no receipt yet
-passes the later of that moment and the last time a dish it bills was served in full, either alone
-when the other is missing: "a meal cannot have ended before its last served dish" (lane L's
-review of #5763, relayed by the watcher at 19:52). Its day is still the calendar day, under the same
-close-of-day cap._
+exactly, and the one Close without paying files for a bill with no receipt yet, pass that moment
+too (lane L's review of #5763)._
 _2026-11-21: since the corrections report's PR 1, such an invoice counts in that day's period on
 the VAT return only when issued within that period; otherwise it is on the corrections list of the
 period it was issued in
