@@ -20,6 +20,7 @@ export const orderLayoutStyles = css`
   }
 
   .draft-pane {
+    --order-pane-inset: var(--order-end-reach);
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-3);
@@ -42,6 +43,10 @@ export const orderLayoutStyles = css`
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
       padding-inline: ${PHONE_ORDER_INLINE};
+    }
+
+    .screen:not(.columns) .draft-pane {
+      --order-pane-inset: calc(var(--order-end-reach) + ${PHONE_ORDER_INLINE});
     }
 
     .screen:not(.columns) till-sent-orders {

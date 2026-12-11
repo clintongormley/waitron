@@ -146,7 +146,6 @@ export function revealLastNewRow(screen: Element, root: ParentNode): void {
   if (dock === null || top === null || last === undefined) return;
   const scroller = scrollAreaOf(screen);
   const below = last.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-  // On a short display a draft with no earlier content can scroll its headings before its dishes.
   const start = firstDrawn(top)?.hasAttribute("data-draft-sections") ? baskets[0]! : top;
   const room = start.getBoundingClientRect().top - orderAreaTop(root, scroller);
   if (below > 0 && room > 0) scroller.scrollTop += Math.min(below, room);

@@ -17,7 +17,7 @@ export function orderColumnWidth(column: string) {
 }
 
 /** The order column's width, footer spacing and type, and the keyboard
- * band, for the table order and the Counter alike, so the two cannot drift. `column` names the box
+ * band, shared by the table order and the Counter. `column` names the box
  * whose children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`; `grid`
  * names `KeyboardBand`’s grid, as specific as the grid's own rules. */
 export function orderColumnShared(column: string, foot: string, grid: string) {
@@ -156,6 +156,7 @@ export const orderColumnStyles = css`
   }
 
   .columns .draft-pane {
+    --order-pane-inset: ${WIDE_ORDER_INLINE};
     grid-row: 3;
     min-height: 0;
     overflow-y: auto;

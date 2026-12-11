@@ -105,6 +105,7 @@ export const tableOrderScreenStyles = css`
 
   .screen {
     --screen-inline: ${ORDER_INLINE};
+    --order-amount-inset: calc(var(--wt-space-3) + var(--wt-space-2));
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-4);
@@ -237,7 +238,12 @@ export const tableOrderScreenStyles = css`
   }
 
   .order-dock [data-party-outstanding-row] {
-    padding: var(--wt-space-2);
+    padding-block: var(--wt-space-2);
+    padding-inline: var(--order-amount-inset);
+  }
+
+  .draft-pane :is(.bill-order-totals, .total-row) {
+    padding-inline: max(0px, calc(var(--order-amount-inset) - var(--order-pane-inset)));
   }
 
   .total-row .label {
