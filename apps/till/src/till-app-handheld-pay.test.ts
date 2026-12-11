@@ -1922,7 +1922,7 @@ describe("payment choices on an issued table bill", () => {
     await userEvent.click(root.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!);
     await expect
       .poll(() => root.querySelector("wt-form-actions")?.error)
-      .toBe("This bill cannot be reopened because these dishes are not marked served: Steak.");
+      .toBe("This bill cannot be reopened because this dish is not marked served: Steak.");
     expect(root.querySelector("[data-split-unserved]")).toBeNull();
     expect(root.querySelector("[data-split-stop-unserved]")).toBeNull();
     expect(

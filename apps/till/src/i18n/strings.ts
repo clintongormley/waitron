@@ -2769,6 +2769,8 @@ export const en = {
   "split.confirm": "Reopen bill",
   "split.payment_unserved":
     "This bill cannot be reopened because these dishes are not marked served: {dishes}.",
+  "split.payment_unserved_one":
+    "This bill cannot be reopened because this dish is not marked served: {dishes}.",
   "split.unserved": "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
   "split.unserved_held":
     "Some dishes on this bill are still on hold, so the bill cannot be reopened yet.",
@@ -5803,6 +5805,8 @@ export const es: Record<StringKey, string> = {
   "split.confirm": "Reabrir cuenta",
   "split.payment_unserved":
     "La cuenta no se puede reabrir porque estos platos no están marcados como servidos: {dishes}.",
+  "split.payment_unserved_one":
+    "La cuenta no se puede reabrir porque este plato no está marcado como servido: {dishes}.",
   "split.unserved":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",
   "split.unserved_held":

@@ -1,11 +1,12 @@
 import {
   compareDecimal,
+  conjunctionList,
   decimal,
   resolveEnabledContentText,
   resolveSnapshotText,
 } from "@waitron/shared";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 /** "2.000" → "2", "0.320" → "0.32"; a bare integer is untouched. */
 export function trimQuantity(quantity: string): string {
@@ -71,6 +72,15 @@ export function unservedDishText(dish: { dishName: string; quantity: string }): 
   return compareDecimal(decimal(dish.quantity), decimal("1")) === 0
     ? dish.dishName
     : dishQuantityText(dish.dishName, dish.quantity);
+}
+
+export function reopenUnservedText(
+  dishes: readonly { dishName: string; quantity: string }[],
+): string {
+  if (dishes.length === 0) return t("split.unserved");
+  return fill(t(dishes.length === 1 ? "split.payment_unserved_one" : "split.payment_unserved"), {
+    dishes: conjunctionList(dishes.map(unservedDishText), currentLocale()),
+  });
 }
 
 /** Mark served refuses a dish still held in its group (`group.line_held`), so only released

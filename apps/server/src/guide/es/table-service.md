@@ -1642,7 +1642,7 @@ En las demás cuentas, los platos llevan un ticket propio. En un punto de venta 
 otro cliente o **Ticket en su lugar** para un ticket. La elección vale para este cobro y la cuenta
 conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo
 de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket
-si el local ofrece más de uno.
+si el local ofrece más de uno. En un dispositivo que solo cobra, los datos guardados se pueden consultar.
 
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos

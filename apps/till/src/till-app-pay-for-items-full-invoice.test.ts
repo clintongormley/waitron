@@ -32,7 +32,6 @@ import {
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { fill as fillIn, setLocale, t } from "./i18n/t.js";
-import { codeMessage } from "./i18n/codes.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
 import type { TillApi } from "./api/client.js";
@@ -244,13 +243,15 @@ describe("till-app: Pay for items on a printed full invoice", () => {
   it("shows the Items quote refusal before a payments-only till can collect money", async () => {
     const { el, api } = await pickTarta(printedForPayment, {
       getTill: paymentsOnlyTill(),
-      previewItemPayment: vi
-        .fn()
-        .mockRejectedValue({ code: "bill.unserved_dishes", status: 409, dishes: [] }),
+      previewItemPayment: vi.fn().mockRejectedValue({
+        code: "bill.unserved_dishes",
+        status: 409,
+        dishes: [{ lineId: "l-4", dishName: "Tarta", quantity: "1", released: true }],
+      }),
     });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error)
-      .toBe(codeMessage("bill.unserved_dishes"));
+      .toBe("This bill cannot be reopened because this dish is not marked served: Tarta.");
     expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     expect(api.payForItems).not.toHaveBeenCalled();
   });

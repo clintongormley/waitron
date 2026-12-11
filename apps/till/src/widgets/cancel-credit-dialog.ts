@@ -1,5 +1,4 @@
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
-import { conjunctionList } from "@waitron/shared";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -8,7 +7,7 @@ import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitr
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { trackDialog } from "./track-dialog.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, isTakePaymentRefusal, type DialogRefusal } from "../state/bill-payment.js";
@@ -16,7 +15,12 @@ import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { CancelFiled } from "../api/orders-api.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import { servableDishes, serveListed, unservedDishText } from "./dish-format.js";
+import {
+  reopenUnservedText,
+  servableDishes,
+  serveListed,
+  unservedDishText,
+} from "./dish-format.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 
@@ -484,15 +488,7 @@ export class TillCancelCreditDialog extends LitElement {
       this.forPayment &&
       this.shownRefusal?.canStop !== true &&
       servableDishes(unserved, this.canMarkServed).length === 0;
-    let error = this.#bottomMessage();
-    if (unservedInFooter) {
-      error =
-        unserved.length === 0
-          ? t("split.unserved")
-          : fill(t("split.payment_unserved"), {
-              dishes: conjunctionList(unserved.map(unservedDishText), currentLocale()),
-            });
-    }
+    const error = unservedInFooter ? reopenUnservedText(unserved) : this.#bottomMessage();
     return html`<div class="body">
       <p data-cancel-credit-scope>${this.#scopeText()}</p>
       ${this.mode === "split" ? nothing : this.#reasonField(fieldError)}
