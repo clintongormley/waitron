@@ -1009,7 +1009,7 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "Corrective receipt", "Replacement corrective receipt", "Invoice correction"],
+  ["en-GB", "Receipt correction", "Replacement receipt correction", "Invoice correction"],
   [
     "es-ES",
     t("find_page.correction", "es-ES"),
@@ -1034,8 +1034,8 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "Replacement invoice correction", "Replacement corrective receipt"],
-  ["es-ES", "Corrección de factura por sustitución", "Ticket rectificativo por sustitución"],
+  ["en-GB", "Replacement invoice correction", "Replacement receipt correction"],
+  ["es-ES", "Corrección de factura por sustitución", "Corrección de ticket por sustitución"],
 ] as const)(
   "in %s, labels a full invoice's replacement %s and a receipt's replacement %s",
   async (language, invoice, receipt) => {
@@ -1751,8 +1751,8 @@ it.each([
     "kind",
     "type",
     "corrective",
-    ["Any kind", "Sale", "Full invoice", "Corrective or credit", "Refund"],
-    "Corrective or credit",
+    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund"],
+    "Correction or credit",
   ],
 ])(
   "the %s chip's choice reads the list again once with it",

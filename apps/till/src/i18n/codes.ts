@@ -518,7 +518,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "series.no_corrective_for_node": {
     en: "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
-    es: "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
+    es: "Este servidor no tiene una serie para corregir facturas simplificadas. No se ha registrado la corrección. Es un fallo de Waitron.",
   },
   "sale.total_exceeds_simplified_limit": {
     en: "This order is over the limit for a simplified invoice.",
@@ -542,7 +542,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "fiscal.taxpayer_domicile_missing": {
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
-    es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
+    es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni corregir una factura completa.",
   },
   "invoice.recipient_invalid": {
     en: "The customer's invoice details are invalid.",
@@ -674,7 +674,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "sale.correction_history_unusable": {
     en: "The earlier corrections to this receipt or invoice cannot be read, so what you asked for cannot be done.",
-    es: "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
+    es: "No se pueden leer las correcciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
   },
   "give_back.changed": {
     en: "What can be refunded on this receipt changed since it was checked. Nothing has been refunded.",
@@ -694,7 +694,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "sale.correction_not_admitted": {
     en: "This invoice cannot be corrected.",
-    es: "Esta factura no se puede rectificar.",
+    es: "Esta factura no se puede corregir.",
   },
   "sale.reissue_not_admitted": {
     en: "This receipt cannot be made a full invoice.",
@@ -710,7 +710,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "sale.correction_not_whole": {
     en: "This invoice was corrected while you were working.",
-    es: "Esta factura se ha rectificado mientras trabajabas.",
+    es: "Esta factura se ha corregido mientras trabajabas.",
   },
   "sale.correction_unsupported": {
     en: "The till cannot cancel or credit this invoice this way.",
@@ -1392,7 +1392,7 @@ const DEFERRED_TAKEN = {
 };
 const DEFERRED_CORRECTED = {
   en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
-  es: "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado.",
+  es: "La factura de esta cuenta se ha corregido, así que no se puede cerrar como pago aplazado.",
 };
 
 /** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
@@ -1413,26 +1413,26 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
 
 const FIGURES_UNCHECKED = {
   en: "This invoice's filed figures cannot be checked, so it cannot be corrected.",
-  es: "No se pueden comprobar las cifras presentadas de esta factura, así que no se puede rectificar.",
+  es: "No se pueden comprobar las cifras presentadas de esta factura, así que no se puede corregir.",
 };
 
 /** Why `sale.correction_not_admitted` refused, by its `reason`. */
 const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
   unsupported: {
     en: "Invoices cannot be corrected at this venue.",
-    es: "En este local no se pueden rectificar facturas.",
+    es: "En este local no se pueden corregir facturas.",
   },
   missing: {
     en: "This invoice has no filing record, so it cannot be corrected.",
-    es: "Esta factura no tiene registro presentado, así que no se puede rectificar.",
+    es: "Esta factura no tiene registro presentado, así que no se puede corregir.",
   },
   voided: {
     en: "This invoice was cancelled, so there is nothing left to correct.",
-    es: "Esta factura se anuló, así que no queda nada por rectificar.",
+    es: "Esta factura se anuló, así que no queda nada por corregir.",
   },
   not_simplified: {
     en: "This invoice cannot be corrected here.",
-    es: "Aquí no se puede rectificar esta factura.",
+    es: "Aquí no se puede corregir esta factura.",
   },
   credit: {
     en: "This credit cannot be refunded. It was issued when the receipt became a full invoice.",
