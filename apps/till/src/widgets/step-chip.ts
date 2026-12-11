@@ -17,6 +17,7 @@ export type TableWarningAnswer = { tableId: string; partyId: string; dueAt: stri
 
 export function warningAnswerDetail(table: TableState, reply: WarningReply): TableWarningAnswer {
   const at = { tableId: table.id, partyId: table.party!.id };
+  // Two identical branches: one spread of the union does not narrow to TableWarningAnswer.
   return reply.answer === "checked"
     ? { ...at, ...reply.warning, answer: reply.answer }
     : { ...at, ...reply.warning, answer: reply.answer };
