@@ -106,7 +106,8 @@ export class TableTip {
     return billId === this.#billId ? this.#agreed : null;
   }
 
-  /** Pay shows bill `billId`: nothing agreed on another is kept for it. */
+  /** Pay shows bill `billId`: nothing agreed on another is kept, unless `billId` is one that
+   * dishes paid for under the agreement were put on. */
   showing(billId: string): void {
     this.#shown = billId;
     if (billId !== this.#billId && !this.#dishesBills.has(billId)) this.#start(billId, null);
