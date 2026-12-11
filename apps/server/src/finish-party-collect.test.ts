@@ -977,7 +977,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
     expect(await counterWaitingIn(pickup.id, soldAtCounter)).toBe(false);
   });
 
-  it("lists an explicitly moved presented bill at the first counter after payment", async () => {
+  it("lists a moved presented bill at its chosen counter before and after payment", async () => {
     const t = await table([{ name: "Burger" }], "fire", [], [null]);
     const billId = t.billIds[0]!;
     await placeByHand(venue, billId);
@@ -1012,23 +1012,23 @@ describe("a bill sent to the counter waits there until handed over", () => {
     expect(await billRow(billId)).toMatchObject({
       status: "placed",
       partyId: null,
-      zoneId: venue.tables.zoneId,
+      zoneId: chosen,
     });
-    expect(await counterWaitingIn(venue.tables.zoneId, billId)).toBe(true);
+    expect(await counterWaitingIn(venue.tables.zoneId, billId)).toBe(false);
     expect(await counterWaitingIn(first, billId)).toBe(false);
-    expect(await counterWaitingIn(chosen, billId)).toBe(false);
-    const crossZone = await withZones([chosen], () =>
+    expect(await counterWaitingIn(chosen, billId)).toBe(true);
+    const crossZone = await withZones([venue.tables.zoneId], () =>
       cashPayment(venue, venue.cookie.staff, billId, "12.00"),
     );
     expect(crossZone).toMatchObject({
       status: 403,
-      json: { code: "service_zone.not_allowed", params: { zoneId: venue.tables.zoneId } },
+      json: { code: "service_zone.not_allowed", params: { zoneId: chosen } },
     });
-    await withZones([venue.tables.zoneId], () => pay(billId, "12.00"));
-    expect(await billRow(billId)).toMatchObject({ status: "settled", zoneId: venue.tables.zoneId });
+    await withZones([chosen], () => pay(billId, "12.00"));
+    expect(await billRow(billId)).toMatchObject({ status: "settled", zoneId: chosen });
     expect(await counterWaitingIn(venue.tables.zoneId, billId)).toBe(false);
-    expect(await counterWaitingIn(first, billId)).toBe(true);
-    expect(await counterWaitingIn(chosen, billId)).toBe(false);
+    expect(await counterWaitingIn(first, billId)).toBe(false);
+    expect(await counterWaitingIn(chosen, billId)).toBe(true);
   });
 
   it("shows on the pass, the station, Waiting orders and Find a bill, then leaves them all on hand over", async () => {

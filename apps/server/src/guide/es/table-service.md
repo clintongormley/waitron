@@ -613,10 +613,10 @@ mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entre
 el pedido en **Estaciones**.
 
 Cuando muevas una cuenta de mesa impresa a un mostrador, abre ese mostrador para cobrarla y
-entregar el pedido. Toca **Cobrar** en **Listos para entregar** para hacerlo en un solo paso. Si el
-cliente paga desde **En preparación** en un mostrador que cobra primero y usa números de recogida,
-la caja imprime un resguardo con su número. Si paga desde **Listos para entregar**, conserva la
-factura que ya tiene.
+entregar el pedido. Toca **Cobrar** en **Listos para entregar** para hacerlo en un solo paso. En un
+mostrador que cobra primero y usa números de recogida, la caja imprime un resguardo con el número
+si el cliente paga todo lo que queda mientras se prepara la comida. Si paga desde **Listos para
+entregar**, conserva la factura que ya tiene.
 
 ## Devolución desde un ticket {#give-money-back}
 

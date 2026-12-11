@@ -1436,7 +1436,7 @@ describe("a presented party bill leaves its party", () => {
     expect(label).toBe("Table presented 3 A");
     expect(await lineRows(second)).toEqual(lines.map((line) => ({ ...line, groupId: null })));
     expect(await ticketsOf(second)).toEqual(tickets);
-    expect(await zoneOf(v, second)).toBe(v.tables.zoneId);
+    expect(await zoneOf(v, second)).toBe(v.counter.zoneId);
   });
 });
 

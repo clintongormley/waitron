@@ -583,9 +583,10 @@ till you can still find its receipt in **Find a bill**. If the department has no
 **Collect** on the order in **Stations**.
 
 When you move a printed table bill to a counter, open that counter to take payment and hand over
-the order. Tap **Pay** under **Ready to hand over** to do both in one step. If the guest pays from
-**Preparing** at a pay-first counter that uses collection numbers, the till prints a number slip
-for them. Paying from **Ready to hand over** leaves them with the invoice they already have.
+the order. Tap **Pay** under **Ready to hand over** to do both in one step. At a pay-first counter
+that uses collection numbers, the till prints a number slip if the guest pays the full balance
+while the food is still being prepared. Paying from **Ready to hand over** leaves them with the
+invoice they already have.
 
 ## Refund from a receipt {#give-money-back}
 
