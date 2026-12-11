@@ -35,6 +35,16 @@ const ongoing: AlertView = {
   area: "backup",
   screen: "backup",
 };
+const filingCase: AlertView = {
+  key: "fiscal.filing_cases_open",
+  kind: "ongoing",
+  code: "fiscal.filing_cases_open",
+  params: { count: 1, registroId: "3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23" },
+  severity: "error",
+  since: open.since,
+  area: "fiscal",
+  screen: "fiscal-filing",
+};
 
 function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}): DashboardApi {
   return {
@@ -183,7 +193,7 @@ describe("dashboard-alerts-screen", () => {
     {
       count: 1,
       allowed: true,
-      href: "/fiscal-filing/case/record%2F1",
+      href: "/fiscal-filing/case/3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23",
       message: "This filing case needs a decision.",
     },
     { count: 1, allowed: false, href: null, message: "This filing case needs a decision." },
@@ -197,14 +207,8 @@ describe("dashboard-alerts-screen", () => {
     "renders the filing summary for $count case(s) with Fiscal filing access $allowed",
     async ({ count, allowed, href, message }) => {
       const alert: AlertView = {
-        key: "fiscal.filing_cases_open",
-        kind: "ongoing",
-        code: "fiscal.filing_cases_open",
-        params: count === 1 ? { count, registroId: "record/1" } : { count },
-        severity: "error",
-        since: open.since,
-        area: "fiscal",
-        screen: "fiscal-filing",
+        ...filingCase,
+        params: count === 1 ? filingCase.params : { count },
       };
       const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
       const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
@@ -1028,8 +1032,9 @@ describe("searching and filtering the alerts", () => {
     handledAt: "2026-09-14T14:00:00.000Z",
     handledBy: "Jordi",
   };
-  async function mountAlerts(): Promise<AlertsScreen> {
+  async function mountAlerts(openAlerts = [open, ongoing]): Promise<AlertsScreen> {
     const api = stubApi({
+      listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: openAlerts }),
       listHandledAlerts: vi
         .fn()
         .mockResolvedValue({ visible: true, alerts: [handled, handledBackup] }),
@@ -1063,6 +1068,12 @@ describe("searching and filtering the alerts", () => {
     expect(rowKeys(el, "open-alerts-table")).toEqual(["backup.disabled:local"]);
     await search(el, "open-alerts-table", "problem");
     expect(rowKeys(el, "open-alerts-table")).toEqual(["incident:i1"]);
+  });
+
+  it("finds the single-case alert by the words shown in its message", async () => {
+    const el = await mountAlerts([open, filingCase]);
+    await search(el, "open-alerts-table", "filing case");
+    expect(rowKeys(el, "open-alerts-table")).toEqual(["fiscal.filing_cases_open"]);
   });
 
   it("narrows the handled alerts to those whose wording or handler matches the search", async () => {
