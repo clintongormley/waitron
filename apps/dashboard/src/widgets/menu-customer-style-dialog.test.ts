@@ -544,15 +544,12 @@ it("focuses the logo control when a style save refuses its image", async () => {
   await expect
     .element(page.elementLocator(replace.shadowRoot!.querySelector("button")!), { timeout: 1000 })
     .toHaveAccessibleDescription("This logo is unavailable.");
-  await expect
-    .element(page.getByText("This logo is unavailable.", { exact: true }))
-    .toHaveLength(1);
+  expect(message.elements()).toHaveLength(1);
   const line = logo.shadowRoot!.querySelector('[data-test="image-error"]');
   expect(line).toBe(message.element());
   const remove = logo.shadowRoot!.querySelector('[data-test="remove-image"]')!;
-  expect(line!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    remove.getBoundingClientRect().bottom,
-  );
+  const gap = line!.getBoundingClientRect().top - remove.getBoundingClientRect().bottom;
+  expect(gap).toBeCloseTo(4);
 });
 
 it("shows a single logo refusal while saving a named style copy", async () => {

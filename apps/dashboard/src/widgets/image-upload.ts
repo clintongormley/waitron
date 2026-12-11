@@ -149,7 +149,7 @@ export class ImageUpload extends LitElement {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-3);
+        column-gap: var(--wt-space-3);
       }
       :host([venue-logo]) .logo.empty {
         grid-template-columns: minmax(0, calc(var(--wt-space-6) * 8));
