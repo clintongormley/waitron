@@ -17,7 +17,7 @@ import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles
 import { t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
 import type {
   GiveBackAsk,
   GiveBackLine,
@@ -135,6 +135,7 @@ export class TillGiveBackDialog extends LitElement {
   @property() orderLabel = "";
   @property() namesLocale = "";
   @property({ type: Boolean }) fullInvoice = false;
+  @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) fill: GiveBackFill | null = null;
   @state() private view: GiveBackView | null = null;
   @state() private loadRefusal: Refusal | null = null;
@@ -872,6 +873,7 @@ export class TillGiveBackDialog extends LitElement {
       },
       underWay === null ? undefined : this.#underWay(underWay),
       this.fullInvoice,
+      this.receiptPrinter,
     );
   }
   #underWayOf(step: Step | null): InvoiceCorrectionView | null {

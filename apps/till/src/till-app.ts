@@ -329,6 +329,7 @@ import "./widgets/bill-refund-dialog.js";
 import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import "./widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "./widgets/give-back-dialog.js";
+import { NO_RECEIPT_PRINTER } from "./widgets/give-back-steps.js";
 import { GiveBackSession } from "./state/give-back.js";
 import type { RefundableTender } from "./api/tender-refund-types.js";
 import {
@@ -5389,6 +5390,7 @@ export class TillApp extends LitElement {
       .invoiceNumber=${this.result?.invoiceNumber ?? ""}
       .orderLabel=${this.result?.orderLabel ?? ""}
       .fullInvoice=${standsAsFullInvoice(this.result)}
+      .receiptPrinter=${this.#mayPrintReceipt ? this.deviceEquipment?.roles.find((role) => role.role === "receipt") : NO_RECEIPT_PRINTER}
       .namesLocale=${this.result?.namesLocale ?? this.result?.locale ?? ""}
       .session=${open.session}
       .corrections=${open.corrections}

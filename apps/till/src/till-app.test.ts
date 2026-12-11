@@ -93,6 +93,7 @@ import { dialogOpenUnder } from "./widgets/track-dialog.js";
 import type { TillTicketView } from "./screens/till-ticket-view.js";
 import type { TillGiveBackDialog } from "./widgets/give-back-dialog.js";
 import { GiveBackSession } from "./state/give-back.js";
+import { NO_RECEIPT_PRINTER } from "./widgets/give-back-steps.js";
 import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import { TenderRefundSession } from "./state/tender-refund.js";
 import {
@@ -26246,6 +26247,23 @@ describe("A737 post-invoice refund integration", () => {
       emit(window, "give-back-close");
       await flush(el);
       expect(giveBack(el)).toBeNull();
+    });
+
+    it.each([
+      [true, "this device's receipt printer"],
+      [false, "no receipt printer"],
+    ])("hands the window, where print-receipt is %s, %s", async (prints, said) => {
+      const role = roleOf("receipt", null, [BAR_PRINTER]);
+      const capabilities = till.capabilities.filter((each) => prints || each !== "print-receipt");
+      const { el } = await open({
+        readGiveBack: vi.fn().mockResolvedValue(VIEW),
+        getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
+        getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [role] }),
+      });
+      const window = await openGiveBack(el);
+      expect(window.receiptPrinter).toEqual(
+        said === "no receipt printer" ? NO_RECEIPT_PRINTER : role,
+      );
     });
 
     it("leaves the receipt with the window closed", async () => {

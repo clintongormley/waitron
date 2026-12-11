@@ -139,6 +139,10 @@ export const giveBackDialogStyles = css`
     text-align: center;
   }
 
+  [data-outcome]:focus {
+    outline: none;
+  }
+
   [data-outcome][data-completed] > p {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);

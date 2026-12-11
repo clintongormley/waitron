@@ -28,7 +28,8 @@ import {
 } from "../state/give-back.js";
 import { recoveryLink, recoveryRefusalText, type RecoveryRefusal } from "./recovery-refusal.js";
 import type { TillApi } from "../api/client.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
+import { receiptPrinterNote } from "../screens/receipt-printer-note.js";
 import type { HoldReloadDetail } from "../screens/till-station-screen.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refusalOf } from "../state/bill-payment.js";
@@ -309,15 +310,41 @@ export function resultHeading(outcome: GiveBackOutcome): StringKey {
   return positive(completedTotal(outcome)) ? "give_back.result_partial" : "give_back.result_failed";
 }
 
-/** What went back, what waits, and why anything did not, from the write's answer. Says nothing of a
- * receipt's own corrective (an R5). A full invoice's, including a receipt's correction filed against
- * the full invoice it was made into, says it is in Find a bill unless the box is sending or has sent
- * its corrective invoice. */
+/** What a device that may not print receipts has to print a receipt on. */
+export const NO_RECEIPT_PRINTER: RoleEquipment = {
+  role: "receipt",
+  selection: "default",
+  chosenId: null,
+  resolved: null,
+  chosen: null,
+  default: null,
+  choices: [],
+};
+
+const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined) =>
+  receiptPrinterNote(
+    {
+      result: { invoiceType: "R5" },
+      receiptEquipment: receiptPrinter,
+      loading: false,
+      readFailed: false,
+      blocked: false,
+      listOpen: false,
+      read: () => {},
+    },
+    "original",
+  );
+
+/** What went back, what waits, and why anything did not, from the write's answer. Of a receipt's own
+ * corrective (an R5), says only why this device cannot print it. A full invoice's, including a receipt's correction filed against
+ * the full invoice it was made into, says it is in Find a bill unless the box is sending or has sent its
+ * corrective invoice. */
 function outcomeLines(
   { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
   underWay: boolean,
   fullInvoice: boolean,
+  receiptPrinter: RoleEquipment | undefined,
 ) {
   const amounts = (state: string, kinds: readonly string[]) =>
     sumOf(
@@ -411,6 +438,7 @@ function outcomeLines(
           : html`<p>${lead}</p>`
     }
     ${details.map((line) => html`<p>${line}</p>`)}
+    ${corrected.length > 0 && !filedInvoice ? correctiveReceiptNote(receiptPrinter) : nothing}
   </div>`;
 }
 
@@ -465,8 +493,9 @@ export function doneStep(
   on: { close: () => void; findBill: () => void; checkAgain: () => void },
   underWay?: TemplateResult,
   fullInvoice = false,
+  receiptPrinter?: RoleEquipment,
 ) {
-  const body = outcomeLines(step, way, underWay !== undefined, fullInvoice);
+  const body = outcomeLines(step, way, underWay !== undefined, fullInvoice, receiptPrinter);
   if (underWay !== undefined) return { body: html`${body}${underWay}` };
   if (fullyRefunded(step.outcome))
     return {
