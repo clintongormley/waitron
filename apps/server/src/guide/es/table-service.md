@@ -1171,8 +1171,9 @@ aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron
 reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
 la cocina había empezado o terminado, que se queda en ella y se cobra. Para quitar ese cobro, toca
 el plato entre los platos enviados, arriba del pedido, pulsa **Más** (⋮) al final de su fila y elige
-**Descuento…**. Si lo ya pagado es exactamente lo que queda por cobrar, se emite al momento el ticket
-nuevo y la cuenta queda pagada.
+**Descuento…**. **Parar estos platos y reabrir** se rechaza cuando un pago con su propio ticket
+supera lo que queda. Si lo ya pagado es exactamente el total de la cuenta reabierta, se emite al
+momento el ticket nuevo y la cuenta queda pagada.
 
 Si los clientes se van antes de que se sirva nada, abre **⋮** y elige **No se sirvió nada**. Se
 ofrece en una cuenta impresa que no ha recibido ningún pago.

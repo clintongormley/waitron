@@ -1315,7 +1315,8 @@ owner's "yes", lane L `questions.md`, 16:43). It stops those dishes in the kitch
 the reopened bill, except a dish the kitchen had started or finished, which keeps its charge there
 (watcher, 22:42). On the till, that dish's ⋮ sheet among the sent dishes offers **Discount…**, as for any dish cancelled with its charge kept, which takes the charge off with a reason (A1599). An extra of that dish the kitchen had not started comes off. The stop is not offered on a bill holding a payment, one given back in full included.
 (2026-12-10: it is; the payments move to the reopened bill, and when they come to exactly what is left
-on it, its receipt is issued and it is settled at once. Watcher, lane C `questions.md`, 01:56 and 05:54.)
+on it, its receipt is issued and it is settled at once. Watcher, lane C `questions.md`, 01:56 and 05:54.
+It is refused, `bill.below_advances`, when a payment with its own receipt is more than what is left.)
 A dish held in an unsent group is stopped without being fired; D4 still applies to **Mark served**._
 
 _2026-11-26: **Reopen bill**, **Pay for items** on a printed bill and a cancel that files a corrective
@@ -1346,8 +1347,8 @@ invoice instead. When the payments cover the served dishes, the close is refused
   for what is left. A discount that no longer fits refuses the close, as it refuses printing._
 - _A receipt already: one corrective takes the charged dishes nobody was served off it. A set menu with
   any dish served stays at its whole price, and the close is refused when charged dishes must come off
-  a receipt that spreads its amounts across VAT rates, or one whose payment on account leaves no room
-  for the correction (both the lane watcher's choices, lane C `questions.md`, 9 December 23:07 and 10
+  a receipt that spreads its amounts across VAT rates, or, depending on the order of its dishes, one
+  with a payment on account (both the lane watcher's choices, lane C `questions.md`, 9 December 23:07 and 10
   December 01:32)._
 
 _**Reopen bill** afterwards leaves off the dishes whose charge came off, started or not, with
