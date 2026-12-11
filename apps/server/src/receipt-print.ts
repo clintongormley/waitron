@@ -31,6 +31,7 @@ import { profileAllows, readPrinterEquipment, readPrinterRoles } from "@waitron/
 import type { PrinterEquipment, ProfilePrinterRole } from "@waitron/layouts";
 import { readKitchenLanguage } from "./kitchen-language.js";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
+import { readOrderStateCounts } from "./order-state-counts.js";
 import { readReceiptLanguage } from "@waitron/menu";
 import { deviceOrigin, resolveReceiptTrim } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
@@ -373,20 +374,29 @@ export async function enqueueSaleReceipt(
   ticket: TillSaleResult,
   saleId: string,
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
+  collectionTicket: "always" | "while-preparing" = "always",
 ): Promise<void> {
   await optionalDocument(tx, "enqueueSaleReceipt", saleId, async () => {
     const [sale] = await tx
       .select({ workingOrderId: sales.workingOrderId })
       .from(sales)
       .where(eq(sales.id, saleId));
-    const context = sale?.workingOrderId
-      ? await VENUE_SERVICE.findOrderContext(tx, sale.workingOrderId)
-      : null;
-    if (context?.serviceMode === "prepay") {
-      await enqueueCollectionTicket(tx, cfg, context.zoneId, ticket.orderNumber, printers);
+    if (sale?.workingOrderId != null) {
+      const context = await VENUE_SERVICE.findOrderContext(tx, sale.workingOrderId);
+      if (
+        context?.serviceMode === "prepay" &&
+        (collectionTicket === "always" || (await stillPreparing(tx, sale.workingOrderId)))
+      ) {
+        await enqueueCollectionTicket(tx, cfg, context.zoneId, ticket.orderNumber, printers);
+      }
     }
     await reserveStagedInvoiceDelivery(tx, saleId);
   });
+}
+
+async function stillPreparing(tx: Transaction, orderId: string): Promise<boolean> {
+  const counts = (await readOrderStateCounts(tx, [orderId])).get(orderId)!;
+  return counts.waiting > 0 || counts.held > 0 || counts.unsent > 0;
 }
 
 /** A collection number is a separate document, never a fiscal receipt or a drawer command. */

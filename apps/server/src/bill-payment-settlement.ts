@@ -385,7 +385,8 @@ async function issueOrSettleWhenFullyPaid(
     );
     await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
-    if (!zero) await enqueueSaleReceipt(tx, cfg, ticket, issued.saleId, options.printers);
+    if (!zero)
+      await enqueueSaleReceipt(tx, cfg, ticket, issued.saleId, options.printers, "while-preparing");
     return { invoice: ticket, figures };
   }
 

@@ -764,8 +764,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 
 - The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
   Counter alerts (§3), the one check and allergies (§5), the zone list and All zones (§7), and the
-  joined receipt (§8). The zone-list work also puts printed table bills moved to a counter in that
-  counter's Ready list for payment and hand-over (§6).
+  joined receipt (§8).
 - After A1984's shared column exists, use it for the Counter's order screen (§4) with the Counter's
   own footer and ⋮ rows (owner's choice, spec §2).
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
@@ -790,7 +789,13 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - **Collecting a dish with a held extra (TILL-REDESIGN-1 5b.1b, owner, 2026-11-28).**
   “Leave it.” Staff collect the dish once its extra is ready too.
 
-- **A1031 pickup counter (watcher, 2026-11-25).** A detached table bill still waiting for handover lists at the first active counter in the sale's department after payment, including when staff moved it by hand at a later counter. With no active counter it uses the recorded zone. Whether a later counter can keep that pickup is an owner's choice.
+- **A1031 pickup counter (watcher, 2026-11-25, and owner, 2026-12-11 16:00).** A printed table bill
+  whose dishes have been sent stays at the counter it was moved to for payment and hand-over. The
+  owner agreed that "it stays at the counter it was moved to" (Lane F questions, 11 December).
+  A printed pay-first table bill with dishes still to send keeps table service so payment sends
+  them (watcher, 11 December 17:06). A table bill
+  detached by finishing the table and still waiting for hand-over lists at the first active counter
+  in the sale's department, or in its recorded zone if there is no active counter.
 
 - **On the voids and comps report, choosing a reason narrows the list, not the totals below it (A958,
   left open by A758-3; kept by the watcher 2026-11-24, not asked).** With

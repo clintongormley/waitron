@@ -6,14 +6,28 @@ import { readBillEditState } from "./bill-editing.js";
 import { getBillBalance } from "./bill-balance.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import { issueOrderInvoice } from "./testing/issue-order.js";
+import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { floorZones, refunds as refundRows, saleLines, sales } from "@waitron/db";
+import {
+  deviceProfiles,
+  floorZones,
+  printJobs,
+  refunds as refundRows,
+  saleLines,
+  sales,
+} from "@waitron/db";
+import {
+  readBusinessDayScheduleRevision,
+  replaceZoneClosedWeek,
+  setProfileServiceScope,
+  setZoneSalePolicyOverride,
+} from "@waitron/venue-service";
 import { insertTabRound, parkOrder, priceTabRound } from "./working-order-open.js";
+import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { createTable } from "./testing/live-table.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
@@ -41,6 +55,8 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionBillVenue(db);
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name in ('Counter till', 'Cash till')`);
     ticketThenPayZone = (
       await inTx(venue, (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" }))
     ).zoneId;
@@ -256,6 +272,13 @@ function kitchenItems(billId: string): { items: number; fired: number } {
   return row!;
 }
 
+function collectionSlips() {
+  return venue.db
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(eq(printJobs.printoutKind, "collection_ticket"));
+}
+
 /** Moves the party's bill to the counter, in `zoneId`. */
 function toCounter(
   party: { partyId: string; tabId: string },
@@ -286,6 +309,196 @@ async function prepayOrder(...names: string[]): Promise<string> {
 }
 
 describe("a bill moved between service modes sends each dish to the kitchen once", () => {
+  it("moves a printed pay-first table bill and sends its waiting dish on payment", async () => {
+    const party = await seatedWith(venue);
+    const id = party.tabId;
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(floorZones)
+        .set({ tablePayFirst: true })
+        .where(eq(floorZones.id, venue.zoneId));
+      const round = await priceTabRound(tx, venue.cfg, id, [
+        { menuItemId: venue.offerFor("Croquettes"), quantity: "1" },
+      ]);
+      await insertTabRound(tx, venue.cfg, round, round.rows);
+    });
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        tx.update(floorZones).set({ tablePayFirst: false }).where(eq(floorZones.id, venue.zoneId)),
+      );
+    });
+
+    const printed = await post(`/api/parties/${party.partyId}/end-meal`, {
+      billId: id,
+      expectedPartyRevision: revisionOf(party.partyId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, id))],
+      submissionId: randomUUID(),
+      printAnyway: true,
+    });
+    expect(printed).toMatchObject({ status: 200, json: { owed: "10.00" } });
+    expect(await toCounter(party, prepayZone)).toMatchObject({ status: 200 });
+    expect(venue.db.all(sql`select zone_id from working_orders where id = ${id}`)).toEqual([
+      { zone_id: venue.zoneId },
+    ]);
+    expect(
+      await send(venue.app, venue.cookie, "GET", "/api/bills?owed=true&counter=true"),
+    ).toMatchObject({
+      status: 200,
+      json: { rows: expect.arrayContaining([expect.objectContaining({ workingOrderId: id })]) },
+    });
+    expect(kitchenItems(id)).toEqual({ items: 0, fired: 0 });
+    expect(await cashContribution(id, "10.00")).toMatchObject({
+      status: 200,
+      json: { invoice: { invoiceNumber: printed.json.invoiceNumber } },
+    });
+    expect(kitchenItems(id)).toEqual({ items: 1, fired: 1 });
+  });
+
+  it.each([
+    { section: "Ready", ready: 2, waiting: 0, slips: 0 },
+    { section: "Preparing", ready: 1, waiting: 1, slips: 1 },
+  ])(
+    "pays a printed table bill from $section at the numbered counter it moved to",
+    async ({ ready, waiting, slips }) => {
+      const party = await seatedWith(venue, "Octopus", "Tarta");
+      const id = party.tabId;
+      const edit = await inTx(venue, (tx) => readBillEditState(tx, id));
+      const printed = await post(`/api/parties/${party.partyId}/end-meal`, {
+        billId: id,
+        expectedPartyRevision: party.revision,
+        expectedEdits: [edit],
+        submissionId: randomUUID(),
+        printAnyway: true,
+      });
+      expect(printed).toMatchObject({ status: 200, json: { owed: "38.00" } });
+      const saleId = printed.json.saleId as string;
+      const invoiceNumber = printed.json.invoiceNumber as string;
+      const original = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, saleId));
+      expect(original).toMatchObject([{ receiptCopy: false }]);
+
+      const destination = await inTx(venue, async (tx) => {
+        const zone = await seedZone(tx, { name: `Collection ${id}`, displayOrder: 100 });
+        await offerProducts(tx, { zone: { zoneId: zone.id }, paidWhen: "prepay" });
+        await setZoneSalePolicyOverride(tx, zone.id, "collectionNumber", "numbered");
+        await replaceZoneClosedWeek(
+          tx,
+          zone.id,
+          Array.from({ length: 7 }, (_, weekday) => ({
+            weekday,
+            ranges: [{ startsAt: "05:00", endsAt: "05:00" }],
+          })),
+          await readBusinessDayScheduleRevision(tx),
+        );
+        const items = await tx.all<{ id: string }>(sql`select t.id from ticket_items t
+        join working_order_lines l on l.id = t.working_order_line_id
+        where l.working_order_id = ${id} order by l.line_no`);
+        for (const item of items.slice(0, ready)) {
+          await advanceTicketItem(tx, item.id, "preparing");
+          await advanceTicketItem(tx, item.id, "ready");
+        }
+        return zone;
+      });
+      expect(await toCounter(party, destination.id)).toMatchObject({ status: 200 });
+
+      const scopes = { orderDepartmentId: null, orderStartingZoneId: null, orderZoneIds: null };
+      onTestFinished(async () => {
+        await venue.db
+          .update(deviceProfiles)
+          .set(scopes)
+          .where(sql`${deviceProfiles.name} in ('Counter till', 'Cash till')`);
+      });
+      await inTx(venue, async (tx) => {
+        for (const [name, zoneId] of [
+          ["Counter till", ticketThenPayZone],
+          ["Cash till", destination.id],
+        ] as const) {
+          const [profile] = await tx
+            .select({ id: deviceProfiles.id })
+            .from(deviceProfiles)
+            .where(eq(deviceProfiles.name, name));
+          await setProfileServiceScope(tx, profile!.id, {
+            departmentId: destination.departmentId,
+            startingZoneId: zoneId,
+            allowedZoneIds: [zoneId],
+          });
+        }
+      });
+      const waitingRow = async (cookie: string) => {
+        const result = await send(venue.app, cookie, "GET", "/api/orders/counter-waiting");
+        expect(result.status).toBe(200);
+        return (result.json as unknown as { id: string }[]).find((row) => row.id === id);
+      };
+      expect(await waitingRow(venue.cookieNoCard)).toMatchObject({
+        zoneId: destination.id,
+        status: "placed",
+        total: "38.00",
+        invoiceNumber,
+        counts: { ordered: 2, held: 0, unsent: 0, ready, waiting },
+      });
+      expect(await waitingRow(venue.cookie)).toBeUndefined();
+
+      const before = await collectionSlips();
+      const payment: Body = {
+        kind: "contribution",
+        amount: "38.00",
+        method: "cash",
+        tendered: "38.00",
+        applied: "38.00",
+        tip: "0.00",
+      };
+      expect(await pay(id, payment)).toMatchObject({
+        status: 403,
+        json: { code: "service_zone.not_allowed" },
+      });
+      expect(await pay(id, payment, { cookie: venue.cookieNoCard })).toMatchObject({
+        status: 200,
+        json: { invoice: { invoiceNumber, total: "38.00" } },
+      });
+      expect(await collectionSlips()).toHaveLength(before.length + slips);
+      expect(fiscalRecordCount(venue, id)).toBe(1);
+      expect(kitchenItems(id)).toEqual({ items: 2, fired: 2 });
+      expect(await waitingRow(venue.cookieNoCard)).toMatchObject({
+        zoneId: destination.id,
+        status: "settled",
+        canHandOver: true,
+      });
+      expect(await waitingRow(venue.cookie)).toBeUndefined();
+      if (waiting === 0) {
+        const route = `/api/orders/${id}/collect`;
+        expect(await post(route, {}, venue.cookie)).toMatchObject({ status: 403 });
+        expect(await post(route, {}, venue.cookieNoCard)).toMatchObject({ status: 200 });
+        expect(await waitingRow(venue.cookieNoCard)).toBeUndefined();
+      }
+    },
+  );
+
+  it("prints one number slip when a guest pays an invoiced counter order with an unsent dish", async () => {
+    await inTx(venue, (tx) =>
+      setZoneSalePolicyOverride(tx, prepayZone, "collectionNumber", "numbered"),
+    );
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        setZoneSalePolicyOverride(tx, prepayZone, "collectionNumber", null),
+      );
+    });
+    const id = await prepayOrder("Octopus");
+    await printOrderForTest(
+      {
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+      },
+      venue.cfg,
+      id,
+      venue.operatorId,
+    );
+    expect(kitchenItems(id)).toEqual({ items: 0, fired: 0 });
+    const before = await collectionSlips();
+    expect(await cardContribution(id, "20.00")).toMatchObject({ status: 200 });
+    expect(await collectionSlips()).toHaveLength(before.length + 1);
+  });
+
   it("settles a table bill whose dish was sent, moved to a pay-first counter while its card is at the reader, with one invoice", async () => {
     const firstParty = await seatedWith(venue, "Octopus");
     expect(kitchenItems(firstParty.tabId)).toEqual({ items: 1, fired: 1 });
