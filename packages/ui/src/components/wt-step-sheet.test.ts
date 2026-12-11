@@ -2514,21 +2514,22 @@ describe("keeping focus in the sheet", () => {
     expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
   });
 
-  it.each([
-    ["a click", false],
-    ["Enter", true],
-  ])("moves focus to the next step after %s with the right ring", async (_gesture, keyboard) => {
+  it("draws the next step's focus ring when someone switches from pointer to keyboard", async () => {
     const el = await openSheet("", '<wt-answer-row label="Complaint"></wt-answer-row>');
-    const reason = el.querySelector("wt-answer-row")!;
-    reason.addEventListener("click", () => {
-      el.innerHTML = '<wt-answer-row label="Free"></wt-answer-row>';
-    });
-    if (keyboard) await userEvent.keyboard("{Enter}");
-    else await userEvent.click(rowButton(reason));
-    await el.updateComplete;
-    const free = rowButton(el.querySelector("wt-answer-row")!);
-    expect(deepActive()).toBe(free);
-    expect(free.matches(":focus-visible")).toBe(keyboard);
+    const answer = () => el.querySelector("wt-answer-row")!;
+    for (const [label, activate, focusVisible] of [
+      ["Free", () => userEvent.click(rowButton(answer())), false],
+      ["Percent", () => userEvent.keyboard("{Enter}"), true],
+    ] as const) {
+      answer().addEventListener("click", () => {
+        el.innerHTML = `<wt-answer-row label="${label}"></wt-answer-row>`;
+      });
+      await activate();
+      await el.updateComplete;
+      expect(answer().label).toBe(label);
+      expect(deepActive()).toBe(rowButton(answer()));
+      expect(rowButton(answer()).matches(":focus-visible")).toBe(focusVisible);
+    }
   });
 
   it("moves focus to the new first row when the page replaces the focused row inside a group", async () => {
