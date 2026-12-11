@@ -188,7 +188,12 @@ export class TillFindBillScreen extends LitElement {
   @state() private owedTotal = 0;
   /** A page past those shown is being read, so Show more is busy. */
   @state() private owedLoading = false;
-  @state() private owedError: { page: "list" | "more"; view: FailedReadView } | null = null;
+  /** `through` is the last page the failed read was to show, which Try again reads up to. */
+  @state() private owedError: {
+    page: "list" | "more";
+    view: FailedReadView;
+    through: number;
+  } | null = null;
   #owedPage = 0;
   /** The last page of bills the read under way shows. */
   #owedAsking: number | null = null;
@@ -249,8 +254,8 @@ export class TillFindBillScreen extends LitElement {
     void this.#reread(true);
     void this.#loadOwed(false, this.#owedAsking ?? this.#owedPage);
   }
-  /** Reads the next page of bills with `more`; otherwise every page to `through`, shown together
-   * once the last answers. */
+  /** Reads from the next page of bills with `more`, otherwise from the first, through to `through`
+   * (with `more`, at least the next page), shown together once the last answers. */
   async #loadOwed(more = false, through = 0): Promise<void> {
     this.#owedController?.abort();
     this.#owedController = undefined;
@@ -260,7 +265,7 @@ export class TillFindBillScreen extends LitElement {
     if (!this.active || !this.api) return;
     const first = more ? this.#owedPage + 1 : 0;
     const controller = (this.#owedController = new AbortController());
-    this.#owedAsking = more ? first : through;
+    this.#owedAsking = more ? Math.max(first, through) : through;
     this.owedLoading = this.#owedAsking > this.#owedPage;
     const read: FindBillPage<BillRow>[] = [];
     try {
@@ -285,6 +290,7 @@ export class TillFindBillScreen extends LitElement {
       this.owedError = {
         page: nothingShown ? "list" : "more",
         view: failedTillRead(error, "find_page.load_failed"),
+        through: this.#owedAsking!,
       };
       if (nothingShown) {
         this.owed = [];
@@ -385,7 +391,8 @@ export class TillFindBillScreen extends LitElement {
               ? findBillPageRow({
                   failed,
                   loading: this.owedLoading,
-                  read: () => this.#owedShowMore(),
+                  read: () =>
+                    failed ? void this.#loadOwed(true, error.through) : this.#owedShowMore(),
                 })
               : nothing
           }
