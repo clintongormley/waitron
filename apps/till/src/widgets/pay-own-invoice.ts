@@ -1,4 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
+import type { WtSegmentedControl } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import type { PayItemsInvoice } from "../state/pay-for-items.js";
@@ -47,19 +50,10 @@ export function ownMayBeInvoice(view: OwnReceiptView, applied: string): boolean 
   );
 }
 
-/** Whether a part payer wants their own receipt; after Yes, inside the question, the till's invoice
- * line for that receipt alone (only that line after An amount's choice). */
 export function renderOwnReceiptChoice(
   view: OwnReceiptView,
   asked: OwnReceiptAnswer,
-  radio: (
-    name: string,
-    value: string,
-    label: string,
-    checked: boolean,
-    pick: () => void,
-  ) => TemplateResult,
-  answer: (yes: boolean) => void,
+  answer: (separate: boolean) => boolean,
   raise: (name: OwnInvoiceEvent, receiptAllowed: boolean) => void,
 ): TemplateResult | typeof nothing {
   const allowed = receiptAllowed(view, asked.applied);
@@ -76,26 +70,29 @@ export function renderOwnReceiptChoice(
         )
       : nothing;
   if (asked.switched) return ownLine;
-  // Yes may lead to either; both answers name the final document the bill is set for.
-  const asks = ownMayBeInvoice(view, asked.applied)
-    ? "bill_pay.own_invoice"
-    : "bill_pay.own_receipt";
-  const final = view.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
-  const answers = [
-    {
-      value: "yes",
-      yes: true,
-      label: t(asks === final ? `${asks}_yes` : "bill_pay.own_invoice_yes_final_receipt"),
-    },
-    { value: "no", yes: false, label: t(`${final}_no`) },
-  ];
-  return html`<fieldset class="choice" data-pay-own-receipt ?disabled=${view.busy}>
-    <legend>${t(asks)}<span class="required" aria-hidden="true">&#8288;*</span></legend>
-    <div class="options">
-      ${answers.map(({ value, yes, label }) =>
-        radio("ownReceipt", value, label, asked.answer === yes, () => answer(yes)),
-      )}
-    </div>
+  const question = t(
+    ownMayBeInvoice(view, asked.applied) ? "bill_pay.own_invoice" : "bill_pay.own_receipt",
+  );
+  const selected = asked.answer === null ? "" : asked.answer ? "separate" : "part";
+  return html`<div class="choice" data-pay-own-receipt>
+    <p>${question}<span class="required" aria-hidden="true">&#8288;*</span></p>
+    <wt-segmented-control
+      name="ownReceipt"
+      hide-label
+      equal-width
+      .label=${question}
+      .options=${[
+        { value: "part", label: t("bill_pay.amount_part_payment") },
+        { value: "separate", label: t("bill_pay.amount_separate_receipt") },
+      ]}
+      .value=${live(selected)}
+      .disabled=${view.busy}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        if (!answer(event.detail.value === "separate"))
+          (event.currentTarget as WtSegmentedControl).value = selected;
+      }}
+    ></wt-segmented-control>
     ${ownLine}
-  </fieldset>`;
+  </div>`;
 }

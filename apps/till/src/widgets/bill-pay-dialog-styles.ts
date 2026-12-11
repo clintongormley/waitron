@@ -124,6 +124,10 @@ export const billPayDialogStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  [data-pay-own-receipt] > p {
+    margin: 0 0 var(--wt-space-2);
+  }
+
   .required,
   .field-error {
     color: var(--wt-color-danger);

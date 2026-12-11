@@ -1,7 +1,7 @@
 import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -364,10 +364,9 @@ describe("A part payer's own receipt", () => {
       ...over,
     });
   }
+  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
   const answer = async (el: TillBillPayDialog, value: "yes" | "no") => {
-    el.shadowRoot!.querySelector<HTMLElement>(
-      `input[name="ownReceipt"][value="${value}"]`,
-    )!.click();
+    segmentedButton(el.shadowRoot!, receiptBar, value === "yes" ? "separate" : "part")!.click();
     await el.updateComplete;
   };
   const ownLine = (el: TillBillPayDialog) =>
@@ -408,9 +407,7 @@ describe("A part payer's own receipt", () => {
       };
     });
     el.quoteContext = "table bill";
-    await expect
-      .poll(() => el.shadowRoot!.querySelector('input[name="ownReceipt"][value="yes"]'))
-      .not.toBeNull();
+    await expect.poll(() => segmentedButton(el.shadowRoot!, receiptBar, "separate")).not.toBeNull();
     return el;
   }
   /** The one invoice line Pay draws; fails when it draws none or more than one. */
@@ -493,8 +490,8 @@ describe("A part payer's own receipt", () => {
     const seen = confirmed(el);
     await answer(el, "yes");
     expect(ownLine(el)).toBeNull();
-    const legend = el.shadowRoot!.querySelector("[data-pay-own-receipt] legend")!;
-    expect(legend.textContent).toContain(t("bill_pay.own_receipt"));
+    const question = el.shadowRoot!.querySelector("[data-pay-own-receipt] > p")!;
+    expect(question.textContent).toContain(t("bill_pay.own_receipt"));
     await confirm(el);
     expect(seen).toEqual([{ ownReceipt: true }]);
   });
@@ -503,7 +500,10 @@ describe("A part payer's own receipt", () => {
     const el = await paying();
     await answer(el, "yes");
     const question = el.shadowRoot!.querySelector("[data-pay-own-receipt]")!;
-    expect(question.tagName).toBe("FIELDSET");
+    const name = t("bill_pay.own_invoice");
+    await expect
+      .element(page.elementLocator(el).getByRole("radiogroup", { name, exact: true }))
+      .toBeVisible();
     expect(question.contains(ownLine(el))).toBe(true);
   });
 

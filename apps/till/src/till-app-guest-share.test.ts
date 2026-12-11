@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { decimal, equalShare, formatMoney, sumDecimals, toScale } from "@waitron/shared";
 import {
+  answerOwnReceipt,
   balanceOf,
   bill120,
   billOf,
@@ -552,8 +553,10 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await expect.poll(() => quietPay(el)).not.toBeNull();
     expect(guest(el)).toBeNull();
     const payCash = async () => {
-      await expect.poll(() => inDialog(el, 'input[name="ownReceipt"]')).not.toBeNull();
-      inDialog(el, 'input[name="ownReceipt"][value="no"]')!.click();
+      await expect
+        .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+        .not.toBeNull();
+      await answerOwnReceipt(el, "no");
       await choosePayMethod(el, "cash");
       await takeCash(el, { tendered: "40" });
       await expect.poll(() => paidScreen(el)).not.toBeNull();

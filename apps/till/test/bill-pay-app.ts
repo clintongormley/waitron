@@ -5,6 +5,7 @@ import type { WtShareList, WtStepper } from "@waitron/ui";
 import {
   adjustmentStubs,
   draftServer,
+  segmentedButton,
   servedMenus,
   type DraftServer,
 } from "../src/widgets/test-helpers.js";
@@ -902,27 +903,15 @@ export async function answerOwnReceipt(
   answer: "yes" | "no",
   options: { ifUnanswered?: boolean } = {},
 ): Promise<void> {
-  const receipt = dialog(el)?.shadowRoot?.querySelector<
-    HTMLElementTagNameMap["wt-segmented-control"]
-  >("[data-amount-receipt] wt-segmented-control");
-  if (receipt) {
-    await receipt.updateComplete;
-    const wanted = answer === "yes" ? "separate" : "part";
-    if (!options.ifUnanswered && receipt.value !== wanted) {
-      receipt.shadowRoot!.querySelector<HTMLElement>(`button[value="${wanted}"]`)!.click();
-      await flush(el);
-    }
-    return;
-  }
-  const radios = [
-    ...(dialog(el)?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[name="ownReceipt"]') ??
-      []),
-  ];
-  if (options.ifUnanswered === true && (radios.length === 0 || radios.some((r) => r.checked)))
-    return;
-  const radio = radios.find((r) => r.value === answer);
-  expect(radio).toBeDefined();
-  radio!.click();
+  const root = dialog(el)!.shadowRoot!;
+  const selector = 'wt-segmented-control[name="ownReceipt"]';
+  const receipt = root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(selector);
+  if (options.ifUnanswered && (receipt === null || receipt.value !== "")) return;
+  expect(receipt).not.toBeNull();
+  await receipt!.updateComplete;
+  const wanted = answer === "yes" ? "separate" : "part";
+  if (receipt!.value === wanted) return;
+  segmentedButton(root, selector, wanted)!.click();
   await flush(el);
 }
 

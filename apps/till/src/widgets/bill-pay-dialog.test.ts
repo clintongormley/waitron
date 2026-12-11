@@ -12,6 +12,8 @@ import {
   quantityButton,
   PHONE_FONT,
   resetPage,
+  segmentedButton,
+  segmentedButtons,
   tokenColour,
 } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
@@ -4196,28 +4198,65 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     });
   }
   const question = (el: TillBillPayDialog) => root(el).querySelector("[data-pay-own-receipt]");
-  const answers = (el: TillBillPayDialog) =>
-    [...root(el).querySelectorAll<HTMLInputElement>('input[name="ownReceipt"]')].map((radio) => ({
-      value: radio.value,
-      checked: radio.checked,
-    }));
+  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
+  const answers = (el: TillBillPayDialog) => segmentedButtons(root(el), receiptBar);
+  const selected = (el: TillBillPayDialog) =>
+    answers(el).map((button) => button.getAttribute("aria-checked"));
+  async function pickReceipt(el: TillBillPayDialog, value: "part" | "separate") {
+    segmentedButton(root(el), receiptBar, value)!.click();
+    await el.updateComplete;
+  }
 
   it.each(PART_WAYS)(
     "asks on $way with neither answer chosen, and takes nothing until answered",
     async ({ choice }) => {
       const el = await confirming(choice);
 
-      expect(text(question(el)!.querySelector("legend"))).toContain(t("bill_pay.own_receipt"));
-      expect(answers(el)).toEqual([
-        { value: "yes", checked: false },
-        { value: "no", checked: false },
+      const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
+      const options = answers(el);
+      expect(options.map((option) => [option.value, option.getAttribute("aria-checked")])).toEqual([
+        ["part", "false"],
+        ["separate", "false"],
       ]);
       expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
+      button(el, "[data-pay-confirm]").click();
+      expect(confirmed).toEqual([]);
       expect(
         root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay-confirm]")!.variant,
       ).toBe("secondary");
     },
   );
+
+  it.each(["busy", "closed"] as const)(
+    "keeps the answer unset on a tap while %s",
+    async (state) => {
+      const el = await confirming({ kind: "contribution", amount: "30.00" });
+      const separate = segmentedButton(root(el), receiptBar, "separate")!;
+      if (state === "busy") el.busy = true;
+      else root(el).querySelector("wt-dialog")!.dispatchEvent(new CustomEvent("wt-close"));
+
+      separate.click();
+      await el.updateComplete;
+      expect(selected(el)).toEqual(["false", "false"]);
+      expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
+    },
+  );
+
+  it("asks again after going back from confirmation", async () => {
+    const el = await confirming({ kind: "contribution", amount: "30.00" });
+    const { asked, preview } = el;
+    await pickReceipt(el, "separate");
+    await click(el, "[data-pay-back]");
+    el.asked = null;
+    el.preview = null;
+    await el.updateComplete;
+    el.asked = asked;
+    el.preview = preview;
+    await el.updateComplete;
+
+    expect(selected(el)).toEqual(["false", "false"]);
+    expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
+  });
 
   it("asks only for the receipt about cash with change, with tips on: no tip from the change, no Tip row", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
@@ -4234,17 +4273,17 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     expect(root(el).querySelector("[data-pay-tip]")).toBeNull();
   });
 
-  it("Yes sends ownReceipt, No sends without it", async () => {
+  it("Separate receipt sends ownReceipt, Part payment sends without it", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" });
     const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
 
-    await pick(el, "ownReceipt", "yes");
+    await pickReceipt(el, "separate");
     expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
     expect(
       root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay-confirm]")!.variant,
     ).toBe("primary");
     await click(el, "[data-pay-confirm]");
-    await pick(el, "ownReceipt", "no");
+    await pickReceipt(el, "part");
     await click(el, "[data-pay-confirm]");
 
     expect(confirmed[0]).toMatchObject({ ownReceipt: true });
@@ -4253,15 +4292,15 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
 
   it("asks again, unanswered, for the next payer", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" });
-    await pick(el, "ownReceipt", "yes");
+    await pickReceipt(el, "separate");
 
     el.paymentAccepted();
     await el.updateComplete;
 
-    expect(answers(el).map(({ checked }) => checked)).toEqual([false, false]);
+    expect(selected(el)).toEqual(["false", "false"]);
   });
 
-  it.each(["yes", "no"] as const)(
+  it.each(["separate", "part"] as const)(
     "own receipt %s leaves the slip for after payment",
     async (answer) => {
       const print = vi.fn();
@@ -4287,12 +4326,12 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
       const slip = "[data-print-payment-slip]";
 
-      await pick(el, "ownReceipt", answer);
+      await pickReceipt(el, answer);
       expect(root(el).querySelector(slip)).toBeNull();
       await click(el, "[data-pay-confirm]");
       await click(el, "[data-demo-reader-captured]");
       expect(confirmed).toEqual([
-        { simulationOutcome: "captured", ...(answer === "yes" ? { ownReceipt: true } : {}) },
+        { simulationOutcome: "captured", ...(answer === "separate" ? { ownReceipt: true } : {}) },
       ]);
       expect(print).not.toHaveBeenCalled();
 
@@ -4349,99 +4388,59 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
   });
 
-  it.each(["en", "es"] as const)("words the question and its answers in %s", async (locale) => {
-    setLocale(locale);
-    try {
-      const el = await confirming({ kind: "contribution", amount: "30.00" });
-      const labels = [...question(el)!.querySelectorAll("label")].map((label) => text(label));
-      expect(labels).toEqual(
-        locale === "es"
-          ? [es["bill_pay.own_receipt_yes"], es["bill_pay.own_receipt_no"]]
-          : [t("bill_pay.own_receipt_yes"), t("bill_pay.own_receipt_no")],
-      );
-    } finally {
-      setLocale("en");
-    }
-  });
-
   it.each([
     [
       "en",
-      "Does this payer want their own receipt or invoice for this amount?",
-      [
-        "Yes, a separate receipt or invoice. The final invoice deducts this payment.",
-        "No, include it on the final invoice",
-      ],
+      "Does this payer want their own receipt for this amount?",
+      ["Part payment", "Separate receipt"],
     ],
     [
       "es",
-      "¿Quiere quien paga su propio ticket o factura por este importe?",
-      [
-        "Sí, un ticket o factura propios. La factura final descuenta este pago.",
-        "No, inclúyelo en la factura final",
-      ],
+      "¿Quiere quien paga su propio ticket por este importe?",
+      ["Pago parcial", "Ticket propio"],
     ],
-  ] as const)(
-    "on a bill set for a full invoice, asks for a receipt or invoice in %s, and Yes sends ownReceipt",
-    async (locale, legend, labels) => {
-      setLocale(locale);
-      try {
-        const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
-          savedInvoice: {
-            name: "Acme SL",
-            delivery: { by: "email", address: "acme@example.es" },
-            receiptAllowed: true,
-          },
-        });
-        const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
+  ] as const)("words the question and its answers in %s", async (locale, words, labels) => {
+    setLocale(locale);
+    const el = await confirming({ kind: "contribution", amount: "30.00" });
+    expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
+    expect(answers(el).map((button) => text(button))).toEqual(labels);
+  });
 
-        expect(text(question(el)!.querySelector("legend"))).toBe(`${legend}\u2060*`);
-        expect([...question(el)!.querySelectorAll("label")].map((label) => text(label))).toEqual(
-          labels,
-        );
-        await pick(el, "ownReceipt", "yes");
-        await click(el, "[data-pay-confirm]");
-        expect(confirmed).toEqual([{ ownReceipt: true }]);
-      } finally {
-        setLocale("en");
-      }
+  it.each([
+    ["en", "Does this payer want their own receipt or invoice for this amount?"],
+    ["es", "¿Quiere quien paga su propio ticket o factura por este importe?"],
+  ] as const)(
+    "asks for a receipt or invoice in %s on a bill set for a full invoice",
+    async (locale, words) => {
+      setLocale(locale);
+      const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
+        savedInvoice: {
+          name: "Acme SL",
+          delivery: { by: "email", address: "acme@example.es" },
+          receiptAllowed: true,
+        },
+      });
+      const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
+
+      expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
+      await pickReceipt(el, "separate");
+      await click(el, "[data-pay-confirm]");
+      expect(confirmed).toEqual([{ ownReceipt: true }]);
     },
   );
 
   it.each([
-    [
-      "en",
-      "Does this payer want their own receipt or invoice for this amount?",
-      [
-        "Yes, their own receipt or invoice. The final receipt deducts this payment.",
-        "No, include it on the final receipt",
-      ],
-    ],
-    [
-      "es",
-      "¿Quiere quien paga su propio ticket o factura por este importe?",
-      [
-        "Sí, su propio ticket o factura. El ticket final descuenta este pago.",
-        "No, inclúyelo en el ticket final",
-      ],
-    ],
+    ["en", "Does this payer want their own receipt or invoice for this amount?"],
+    ["es", "¿Quiere quien paga su propio ticket o factura por este importe?"],
   ] as const)(
-    "on a bill set for a receipt where Full invoice is offered, asks for a receipt or invoice in %s, its No keeping the final receipt",
-    async (locale, legend, labels) => {
+    "asks for a receipt or invoice in %s when Full invoice is offered",
+    async (locale, words) => {
       setLocale(locale);
-      try {
-        const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
-          invoiceChoiceOffered: true,
-          ownInvoice: { line: null },
-        });
-
-        expect(text(question(el)!.querySelector("legend"))).toBe(`${legend}\u2060*`);
-        expect([...question(el)!.querySelectorAll("label")].map((label) => text(label))).toEqual(
-          labels,
-        );
-      } finally {
-        setLocale("en");
-      }
+      const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
+        invoiceChoiceOffered: true,
+        ownInvoice: { line: null },
+      });
+      expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
     },
   );
 });
