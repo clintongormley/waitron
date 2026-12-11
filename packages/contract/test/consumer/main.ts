@@ -22,6 +22,7 @@ import {
   createLeaseIssuer,
   verifyLease,
   validateSpanishNif,
+  RELAY_FAILED_REASONS,
   type PairingDemoClaims,
   type PairingV4Action,
   type PairingV4Claims,
@@ -290,3 +291,4 @@ assert.doesNotMatch(
   readFileSync(fileURLToPath(import.meta.resolve("@waitron/contract/spanish-nif")), "utf8"),
   /^\s*import\b|\bfrom\s+["']/m,
 );
+assert.deepEqual(RELAY_FAILED_REASONS, ["payload_unavailable", "refused", "recipient_refused"]);

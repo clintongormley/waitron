@@ -1,10 +1,12 @@
-# Shared Cloud signing formats and the Spanish tax number check
+# Shared Cloud signing formats, the Spanish tax number check and the relay's failure reasons
 
 Use `@waitron/contract` inside Waitron when you need the bytes that a box and Cloud
-sign and verify, or Waitron's check of a Spanish tax number. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`, `waitron-cloud-pair-demo-v1`,
+sign and verify, Waitron's check of a Spanish tax number, or the reasons Cloud's email relay gives
+for a failed message. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`, `waitron-cloud-pair-demo-v1`,
 `waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1`,
-`waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats for Node.js,
-and, for Node.js or a browser, the check Waitron uses for a Spanish tax number.
+`waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats and the relay's
+failure reasons for Node.js, and, for Node.js or a browser, the check Waitron uses for a Spanish
+tax number.
 It has no runtime dependencies on other Waitron packages.
 
 Use `pairingPayload` and `verifyPairingProof` for v3 pairing requests. Pass an empty
@@ -129,6 +131,12 @@ where `normalized` is the number in upper case without spaces or hyphens and `ki
 `{ valid: false, reason }`, where `reason` is `empty`, `format` or `checksum`.
 In browser code import it from `@waitron/contract/spanish-nif` (`@waitron-io/contract/spanish-nif`
 from the registry): that entry point loads none of the signing code, which needs `node:crypto`.
+
+## Relayed email failures
+
+`RELAY_FAILED_REASONS` lists the reasons Cloud's email relay may give when it reports a relayed
+message's state as `failed`, and `RelayFailedReason` is their type. `recipient_refused` means the
+receiving mail server refused the recipient's address.
 
 ## Checks
 

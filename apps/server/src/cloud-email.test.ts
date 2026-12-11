@@ -816,40 +816,44 @@ it.each([
 );
 
 it.each([
-  ["accepted", "queued"],
-  ["failed", "refused"],
-  ["cancelled", "paused"],
-  [null, "unknown"],
-] as const)("checks a typed attempt once when Cloud reports %s", async (state, expected) => {
-  const messageId = randomUUID();
-  const f = await installationFixture(undefined, {
-    email: async (_v, _saved, _req, res) => {
-      if (state === null) res.writeHead(403);
-      res.end(
-        JSON.stringify(
-          state === null
-            ? { error: "grant_unavailable" }
-            : {
-                version: 1,
-                messageId,
-                state,
-                statusRevision: 2,
-                expiresAt: message().expiresAt,
-                reason: state === "cancelled" ? "paid_mail_paused" : null,
-              },
-        ),
-      );
-    },
-  });
-  try {
-    expect(await f.client.checkPaidMailRetry?.(messageId)).toEqual({ status: expected });
-    const requests = f.requests.filter((v) => String(v[2]).startsWith("email-"));
-    expect(requests.map((v) => v[2])).toEqual(["email-status"]);
-    expect(JSON.parse(String(requests[0]![7]))).toEqual({ version: 1, messageId });
-  } finally {
-    await f.close();
-  }
-});
+  ["accepted", null, "queued"],
+  ["failed", null, "refused"],
+  ["failed", "recipient_refused", "refused"],
+  ["cancelled", "paid_mail_paused", "paused"],
+  [null, null, "unknown"],
+] as const)(
+  "checks a typed attempt once when Cloud reports %s (%s)",
+  async (state, reason, expected) => {
+    const messageId = randomUUID();
+    const f = await installationFixture(undefined, {
+      email: async (_v, _saved, _req, res) => {
+        if (state === null) res.writeHead(403);
+        res.end(
+          JSON.stringify(
+            state === null
+              ? { error: "grant_unavailable" }
+              : {
+                  version: 1,
+                  messageId,
+                  state,
+                  statusRevision: 2,
+                  expiresAt: message().expiresAt,
+                  reason,
+                },
+          ),
+        );
+      },
+    });
+    try {
+      expect(await f.client.checkPaidMailRetry?.(messageId)).toEqual({ status: expected });
+      const requests = f.requests.filter((v) => String(v[2]).startsWith("email-"));
+      expect(requests.map((v) => v[2])).toEqual(["email-status"]);
+      expect(JSON.parse(String(requests[0]![7]))).toEqual({ version: 1, messageId });
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it.each([
   "refused",
@@ -947,6 +951,41 @@ it("honours the relay wait before its first status read", async () => {
   });
   try {
     expect(await f.client.sendEmail(grant(), id, payload)).toEqual({ status: "sent" });
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
+  ["recipient_refused", "mail.address_refused"],
+  ["refused", "mail.relay_refused"],
+  ["payload_unavailable", "mail.relay_refused"],
+] as const)("records a status read failed for %s as %s", async (reason, failureCode) => {
+  const id = randomUUID(),
+    payload = message();
+  const f = await installationFixture(undefined, {
+    emailConfiguration: true,
+    email: async (v, _s, _req, res) => {
+      const submit = v[2] === "email-submit";
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          state: submit ? "queued" : "failed",
+          statusRevision: submit ? 1 : 2,
+          expiresAt: payload.expiresAt,
+          reason: submit ? null : reason,
+        }),
+      );
+    },
+  });
+  try {
+    expect(await f.client.sendEmail(grant(), id, payload)).toEqual({
+      status: "rejected",
+      failureCode,
+      serverRefused: true,
+    });
+    expect(f.requests.filter((v) => v[2] === "email-status")).toHaveLength(1);
   } finally {
     await f.close();
   }

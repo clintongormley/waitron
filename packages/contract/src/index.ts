@@ -60,3 +60,4 @@ export {
   type SignedMembershipDocument,
 } from "./membership-document.js";
 export { validateSpanishNif, type SpanishNifKind, type SpanishNifResult } from "./spanish-nif.js";
+export { RELAY_FAILED_REASONS, type RelayFailedReason } from "./relay-message.js";

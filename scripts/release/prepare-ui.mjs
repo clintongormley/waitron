@@ -223,7 +223,7 @@ export async function prepareUi({
       packageName === "contract"
         ? `# @waitron-io/contract
 
-Use these Node signing formats and the Spanish tax number check, validateSpanishNif, in a registry consumer. In browser code import the check from @waitron-io/contract/spanish-nif, which loads none of the signing code. Release ${releaseVersion} comes from @waitron/contract@${source.version} at ${source.commit}.
+Use these Node signing formats, the Spanish tax number check, validateSpanishNif, and the relay's failure reasons, RELAY_FAILED_REASONS, in a registry consumer. In browser code import the check from @waitron-io/contract/spanish-nif, which loads none of the signing code. Release ${releaseVersion} comes from @waitron/contract@${source.version} at ${source.commit}.
 Supply trusted issuer keys to verifyLease; authenticate readMachineClaims results with verifyMachine before use.
 See the [source guide](https://github.com/${source.repository}/tree/${source.commit}/packages/contract/README.md).
 `

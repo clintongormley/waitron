@@ -10,6 +10,7 @@ import type { CloudInstallationCredentials, SavedCloudState } from "./cloud-clie
 import { machinePayload, readCloudInstallationView } from "./cloud-installation.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 
+import type { RelayFailedReason } from "@waitron/contract";
 import { AppError, isUuid } from "@waitron/shared";
 import "./errors.js";
 
@@ -443,7 +444,7 @@ export type CloudEmailOutcome =
   | { status: "paused" }
   | {
       status: "rejected";
-      failureCode: "mail.relay_refused" | "mail.relay_allowance_exhausted";
+      failureCode: "mail.relay_refused" | "mail.relay_allowance_exhausted" | "mail.address_refused";
       serverRefused: true;
     }
   | { status: "unknown"; failureCode: "mail.relay_unknown" };
@@ -459,6 +460,8 @@ const refused = (): CloudEmailOutcome => ({
   serverRefused: true,
 });
 const PAID_MAIL_PAUSED = "paid_mail_paused";
+const RECIPIENT_REFUSED: RelayFailedReason = "recipient_refused";
+type SendOutcome = PaidMailRetryOutcome | { status: "recipient_refused" };
 const REFUSALS: Record<number, readonly string[]> = {
   400: ["invalid_message"],
   401: ["invalid_proof"],
@@ -569,6 +572,8 @@ export async function sendCloudEmail(
       failureCode: "mail.relay_allowance_exhausted",
       serverRefused: true,
     };
+  if (status === "recipient_refused")
+    return { status: "rejected", failureCode: "mail.address_refused", serverRefused: true };
   return status === "refused" ? refused() : unknown();
 }
 
@@ -581,6 +586,21 @@ export function sendCloudMailRetry(
   return sendCloudMail(state, grant, messageId, message, true);
 }
 
+function sendCloudMail(
+  state: SavedCloudState,
+  grant: CloudEmailGrant,
+  messageId: string,
+  message: CloudEmail,
+  typedRetry: true,
+): Promise<PaidMailRetryOutcome>;
+function sendCloudMail(
+  state: SavedCloudState,
+  grant: CloudEmailGrant,
+  messageId: string,
+  message: CloudEmail,
+  typedRetry: false,
+  signal?: AbortSignal,
+): Promise<SendOutcome>;
 async function sendCloudMail(
   state: SavedCloudState,
   grant: CloudEmailGrant,
@@ -588,7 +608,7 @@ async function sendCloudMail(
   message: CloudEmail,
   typedRetry: boolean,
   signal?: AbortSignal,
-): Promise<PaidMailRetryOutcome> {
+): Promise<SendOutcome> {
   const paid = requiresPaidGrant(message);
   if (
     !state.view?.registration ||
@@ -663,6 +683,8 @@ async function sendCloudMail(
       if (receipt.state === "accepted") return { status: "queued" };
       if (paid && receipt.state === "cancelled" && receipt.reason === PAID_MAIL_PAUSED)
         return { status: "paused" };
+      if (receipt.state === "failed" && receipt.reason === RECIPIENT_REFUSED)
+        return { status: "recipient_refused" };
       if (["failed", "expired", "cancelled"].includes(String(receipt.state)))
         return { status: "refused" };
       if (!["queued", "sending"].includes(String(receipt.state))) return { status: "unknown" };
