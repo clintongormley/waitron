@@ -372,7 +372,26 @@ describe("till-floor-screen: the map's Key", () => {
         tables: [...tables, ...barTables],
         allZones: true,
         wideFloor: true,
-        counterCards: counters,
+        now: 2_000,
+        counterCards: [
+          {
+            ...counters[0]!,
+            timedPreparing: [
+              {
+                id: "waiting-43",
+                orderNumber: 43,
+                label: null,
+                since: 0,
+                preparationTiming: {
+                  overdueAt: 500,
+                  forgottenAt: 1_500,
+                  forgottenStationName: "Bar",
+                },
+              },
+            ],
+          },
+          counters[1]!,
+        ],
       });
       await document.fonts.ready;
       const root = el.shadowRoot!;
@@ -393,8 +412,12 @@ describe("till-floor-screen: the map's Key", () => {
         return range.getBoundingClientRect().top;
       };
       const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
+      expect(busy!.querySelector('[data-floor-alert-dot][data-mark="forgotten"]')).not.toBeNull();
       for (const card of [busy!, quiet!]) {
         const title = card.querySelector<HTMLElement>(".floor-counter-title")!;
+        expect
+          .soft(card.querySelector("wt-icon")!.getBoundingClientRect().right)
+          .toBeLessThan(card.getBoundingClientRect().right);
         expect.soft(getComputedStyle(title).fontSize).toBe(roomTitleStyle.fontSize);
         expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitleStyle.fontWeight);
         expect.soft(Math.abs(firstLineTop(title) - firstLineTop(roomTitle))).toBeLessThanOrEqual(2);

@@ -90,10 +90,11 @@ export const floorCounterCardStyles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--wt-space-1);
+    gap: var(--counter-card-heading-gap, var(--wt-space-1));
     inline-size: 100%;
     min-block-size: var(--wt-tap-min);
-    padding: var(--wt-space-2) var(--counter-card-inset, var(--wt-space-4));
+    padding-block: var(--wt-space-2);
+    padding-inline: var(--counter-card-heading-inset, var(--counter-card-inset, var(--wt-space-4)));
     border: 0;
     background: transparent;
     color: inherit;
@@ -112,7 +113,7 @@ export const floorCounterCardStyles = css`
   .floor-counter-heading {
     display: flex;
     align-items: center;
-    gap: var(--wt-space-2);
+    gap: var(--counter-card-heading-gap, var(--wt-space-2));
     min-inline-size: 0;
   }
   .floor-counter-title {

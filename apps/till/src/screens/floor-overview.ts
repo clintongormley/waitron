@@ -106,6 +106,24 @@ export const floorOverviewStyles = css`
     gap: var(--wt-space-4);
     padding-block: var(--wt-space-3);
   }
+  .screen:has(> [data-floor-overview]) {
+    container: floor-overview / inline-size;
+  }
+  @container floor-overview (inline-size <= 72rem) {
+    /* A room's table names and two Counter headings share the space left by the jobs. */
+    [data-floor-overview]:has(
+      .overview-room:nth-child(odd) + .floor-counter-cards > :nth-child(2)
+    ) {
+      grid-template-columns:
+        minmax(0, 1fr)
+        min(44%, var(--wt-till-ticket-column-width) - 3 * var(--wt-space-4));
+    }
+    .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) {
+      column-gap: var(--wt-space-3);
+      --counter-card-heading-inset: var(--wt-space-1);
+      --counter-card-heading-gap: calc(var(--wt-space-1) / 2);
+    }
+  }
   .overview-maps-area {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
