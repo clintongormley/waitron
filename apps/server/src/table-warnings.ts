@@ -130,11 +130,45 @@ export async function snoozeTableWarning(
   dueAt: string,
   nowMs: number,
 ): Promise<void> {
-  const warning = (await readTableWarnings(tx, [tableId], nowMs)).get(partyId);
-  if (warning?.kind !== kind || warning.dueAt !== dueAt) return;
+  if (!(await isWarningDue(tx, tableId, partyId, kind, dueAt, nowMs))) return;
   const until = new Date(nowMs + 5 * 60_000).toISOString();
   await tx
     .update(parties)
     .set(kind === "no_order_yet" ? { noOrderSnoozedUntil: until } : { quietSnoozedUntil: until })
     .where(eq(parties.id, partyId));
+}
+
+export async function checkQuietTable(
+  tx: Transaction,
+  tableId: string,
+  partyId: string,
+  dueAt: string,
+  nowMs: number,
+): Promise<void> {
+  if (!(await isWarningDue(tx, tableId, partyId, "quiet_table", dueAt, nowMs))) return;
+  await restartQuietCountdown(tx, partyId, nowMs);
+}
+
+export async function restartQuietCountdown(
+  tx: Transaction,
+  partyId: string,
+  nowMs: number,
+): Promise<void> {
+  const at = new Date(nowMs).toISOString();
+  await tx
+    .update(parties)
+    .set({ quietActivityAt: sql`max(coalesce(${parties.quietActivityAt}, ${at}), ${at})` })
+    .where(eq(parties.id, partyId));
+}
+
+async function isWarningDue(
+  tx: Transaction,
+  tableId: string,
+  partyId: string,
+  kind: TableWarning["kind"],
+  dueAt: string,
+  nowMs: number,
+): Promise<boolean> {
+  const warning = (await readTableWarnings(tx, [tableId], nowMs)).get(partyId);
+  return warning?.kind === kind && warning.dueAt === dueAt;
 }

@@ -80,3 +80,33 @@ it.each([
     }
   },
 );
+
+it("Checked clears the quiet warning and refuses a deadline it cannot read", async () => {
+  const v = await provisionBillVenue(suite.db);
+  const { partyId, tableId } = await seatedWith(v);
+  await inTx(v, async (tx) => {
+    await tx
+      .update(parties)
+      .set({ openedAt: "2026-11-28T20:00:00.000Z" })
+      .where(eq(parties.id, partyId));
+    await tx.update(departments).set({ noOrderWarnMinutes: null });
+  });
+  const route = `/api/tables/${tableId}/warnings/quiet_table/checked`;
+  const warning = { kind: "quiet_table", dueAt: "2026-11-28T20:20:00.000Z" };
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:25:00.000Z"));
+  try {
+    for (const deadline of [{}, { dueAt: null }, { dueAt: 5 }, { dueAt: "soon" }]) {
+      expect(await send(v.app, v.cookie, "POST", route, { partyId, ...deadline })).toEqual({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "dueAt" } },
+      });
+    }
+    expect((await floorRow(v, tableId)).signals).toContainEqual(warning);
+    expect((await send(v.app, v.cookie, "POST", route, { partyId, ...warning })).status).toBe(204);
+    expect((await floorRow(v, tableId)).signals).not.toContainEqual(
+      expect.objectContaining({ kind: "quiet_table" }),
+    );
+  } finally {
+    now.mockRestore();
+  }
+});

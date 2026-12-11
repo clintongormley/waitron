@@ -81,7 +81,7 @@ import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requestLocale } from "./login-locale.js";
 import { requireSession, assertStillSignedIn, assertRequestDevice } from "./till-session.js";
-import { snoozeTableWarning } from "./table-warnings.js";
+import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
@@ -447,6 +447,22 @@ export function mountTillTableRoutes(
       await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ tableId }]);
         await snoozeTableWarning(tx, tableId, partyId, kind, dueAt, Date.now());
+      });
+      return c.body(null, 204);
+    }),
+  );
+
+  app.post("/api/tables/:id/warnings/quiet_table/checked", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const tableId = requireTargetTable(c.req.param("id"), "tableId");
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
+      const partyId = body.partyId.toLowerCase();
+      const dueAt = new Date(requireShownDueAt(body.dueAt)).toISOString();
+      await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ tableId }]);
+        await checkQuietTable(tx, tableId, partyId, dueAt, Date.now());
       });
       return c.body(null, 204);
     }),

@@ -172,6 +172,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/tables/:id/seat (withTableIds)                | body tables            | refuses POST /api/tables/:id/seat (other tables)     |
  * | POST /api/tables/:id/move-delivery                      | order, source, target  | refuses POST /api/tables/:id/move-delivery           |
  * | POST /api/tables/:id/warnings/:kind/snooze | table | refuses POST /api/tables/:id/warnings/:kind/snooze |
+ * | POST /api/tables/:id/warnings/quiet_table/checked | table | refuses POST /api/tables/:id/warnings/quiet_table/checked |
  * | POST /api/tables/:id/cleared                            | table                  | refuses POST /api/tables/:id/cleared                 |
  * | POST /api/tables/:id/today/move                         | table                  | refuses POST /api/tables/:id/today/move              |
  * | POST /api/tables/:id/today/rotate                       | table                  | refuses POST /api/tables/:id/today/rotate            |
@@ -834,6 +835,13 @@ const ROUTES: readonly Row[] = [
     "POST /api/tables/:id/warnings/:kind/snooze",
     "POST",
     (x) => `/api/tables/${x.deliTable}/warnings/no_order_yet/snooze`,
+    (x) => ({ partyId: x.deliParty, dueAt: new Date().toISOString() }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/tables/:id/warnings/quiet_table/checked",
+    "POST",
+    (x) => `/api/tables/${x.deliTable}/warnings/quiet_table/checked`,
     (x) => ({ partyId: x.deliParty, dueAt: new Date().toISOString() }),
     deliTableZone,
   ],
