@@ -79,6 +79,11 @@ async function answer(app: ApprovalLeaveApp, decision: "keep" | "discard") {
   q.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
   await expect.poll(() => q.open).toBe(false);
 }
+/** What the till does on the browser's Back while the sheet is the latest window open. */
+async function back(app: ApprovalLeaveApp, sheet: ApprovalLeaveApp["sheet"]) {
+  const host = app.shadowRoot!.querySelector(sheet)!;
+  await host.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
+}
 async function escape(form: TillSupervisorOverrideDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!.focus();
   await userEvent.keyboard("{Escape}");
@@ -110,6 +115,37 @@ it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
     await app.updateComplete;
     await form.updateComplete;
     await escape(form);
+    expect((await question(app)).open).toBe(false);
+    expect(app.closed).toBe(0);
+  },
+);
+
+it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
+  "%s: the browser's Back with digits typed asks first, and closes the sheet only on Discard",
+  async (sheet) => {
+    const { app, form } = await mountStep(sheet);
+    await typeApproverPin(form, "12");
+    await back(app, sheet);
+    expect((await question(app)).open).toBe(true);
+    expect(app.closed).toBe(0);
+    await answer(app, "keep");
+    expect(app.closed).toBe(0);
+    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(2);
+    await back(app, sheet);
+    await answer(app, "discard");
+    await expect.poll(() => app.closed).toBe(1);
+  },
+);
+
+it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
+  "%s: the browser's Back while the PIN is checked closes nothing and asks nothing",
+  async (sheet) => {
+    const { app, form } = await mountStep(sheet);
+    await typeApproverPin(form, "12");
+    app.busy = true;
+    await app.updateComplete;
+    await form.updateComplete;
+    await back(app, sheet);
     expect((await question(app)).open).toBe(false);
     expect(app.closed).toBe(0);
   },

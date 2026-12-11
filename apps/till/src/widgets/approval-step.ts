@@ -64,7 +64,11 @@ export function leaveApproval(
 ): void {
   const step = root.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
   if (step === null) proceed();
-  else step.requestLeave(reason === "escape" || reason === "backdrop" ? reason : "cancel", proceed);
+  else
+    step.requestLeave(
+      reason === "escape" || reason === "backdrop" || reason === "navigation" ? reason : "cancel",
+      proceed,
+    );
 }
 
 /** Whether `sheet`, drawn as a side panel, leaves the step too little room. The room is what the
