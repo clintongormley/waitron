@@ -77,9 +77,13 @@ export class AlertsScreen extends LitElement {
       }
       @container (min-width: 48rem) {
         wt-data-table::part(alert-message) {
+          /* Reserve both sides of four cells and the scroll container's border. */
           max-inline-size: min(
             60ch,
-            calc(60cqi - var(--alerts-label-columns-width) - 6 * var(--wt-space-3))
+            calc(
+              60cqi - var(--alerts-label-columns-width) - 8 *
+                var(--wt-table-cell-padding-inline, var(--wt-space-3)) - 2px
+            )
           );
         }
         wt-data-table::part(alert-actions) {
