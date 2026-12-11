@@ -235,7 +235,7 @@ describe("till-table-order-screen: the party's bills", () => {
     row(el, "wo-check")!.click();
     row(el, "wo-tab")!.click();
 
-    expect(asked).toEqual([{ workingOrderId: "wo-check" }]);
+    expect(asked).toEqual([{ workingOrderId: "wo-check", keepOrder: true }]);
   });
 
   it("marks the bill on screen and leaves payment to Pay below", async () => {
@@ -278,7 +278,7 @@ describe("till-table-order-screen: paying a bill by its state", () => {
 
     row(el, "wo-placed")!.click();
 
-    expect(asked).toEqual([{ workingOrderId: "wo-placed" }]);
+    expect(asked).toEqual([{ workingOrderId: "wo-placed", keepOrder: true }]);
   });
 
   it("shows Pay on a presented bill on screen", async () => {

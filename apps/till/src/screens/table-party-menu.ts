@@ -6,7 +6,6 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { tableWarning } from "../state/table-signals.js";
 import {
   detailsHeading,
   groupName,
@@ -28,7 +27,7 @@ import {
 export type TablePartyAction =
   "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
 
-export function orderMenuTable(
+function orderMenuTable(
   tables: readonly TableState[],
   activeTableId: string | undefined,
   party: TableParty | null,
@@ -67,7 +66,6 @@ interface TablePartyMenuOptions {
   heading: string;
   nested: boolean;
   party: TableParty | null;
-  table?: TableState | undefined;
   allergy: PartyAllergyRead | null;
   kitchenNote: string | null | undefined;
   kitchenNoteBusy: boolean;
@@ -76,13 +74,12 @@ interface TablePartyMenuOptions {
   newBill: TemplateResult | typeof nothing;
   choose(event: Event, action: TablePartyAction): void;
   place(): void;
-  canSnoozeWarnings: boolean;
   requestBill(requested: boolean): void;
   finish(): void;
 }
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
-  const { heading, table, party, allergy, requested, commandBusy } = options;
+  const { heading, party, allergy, requested, commandBusy } = options;
   const seated =
     party?.openedAt === undefined
       ? undefined
@@ -120,7 +117,6 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
     data-move-split
     ?data-keep-open=${options.nested}
     bottom-sheet
-    ?focus-sheet=${options.canSnoozeWarnings && table !== undefined && tableWarning(table.signals) !== undefined}
     panel
     label=${options.nested ? heading : t("table.actions_title")}
     sheet-heading=${options.nested ? nothing : heading}

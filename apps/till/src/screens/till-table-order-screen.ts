@@ -159,7 +159,6 @@ import { openingTablePane, paidTableFoot, tableOrderFoot } from "./table-order-f
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
 import {
-  orderMenuTable,
   orderShortTableHeading,
   orderTableHeading,
   tablePartyMenu,
@@ -2102,6 +2101,10 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
+  keepOrderForBill(workingOrderId: string): void {
+    if (workingOrderId !== this.orderId) this.#billPickedOnOrder = workingOrderId;
+  }
+
   #billPicker(): TemplateResult | typeof nothing {
     const draft = this.#draftStore;
     const hideAmount =
@@ -2123,10 +2126,9 @@ export class TillTableOrderScreen extends LitElement {
       newBillBusy: this.newBillBusy,
       place: () => this.#placeOrderPanels(),
       onSwitch: (workingOrderId) =>
-        this.#actionWindow.leavingActions(() => {
-          this.#billPickedOnOrder = workingOrderId;
-          this.#dispatch("switch-bill", { workingOrderId });
-        }),
+        this.#actionWindow.leavingActions(() =>
+          this.#dispatch("switch-bill", { workingOrderId, keepOrder: true }),
+        ),
       onNewBill: () => this.#actionWindow.leavingActions(() => this.#dispatch("new-bill", {})),
     });
   }
@@ -2172,7 +2174,6 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderTopBar(inert: boolean, columns: boolean): TemplateResult {
     const party = this.party;
-    const table = orderMenuTable(this.tables, this.activeTableId, party);
     const bill =
       party === null
         ? undefined
@@ -2181,7 +2182,6 @@ export class TillTableOrderScreen extends LitElement {
       heading: this.tableHeading,
       nested: bill !== undefined,
       party,
-      table: party !== null && table?.party?.id === party.id ? table : undefined,
       allergy: this.#allergy() ?? null,
       kitchenNote: party === null ? this.#draftStore?.kitchenNote : this.kitchenNote,
       kitchenNoteBusy: this.busy,
@@ -2190,7 +2190,6 @@ export class TillTableOrderScreen extends LitElement {
       newBill: party !== null && this.#shownBills().length === 0 ? this.#newBillAction() : nothing,
       choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
       place: () => this.#placeOrderPanels(),
-      canSnoozeWarnings: this.canSnoozeWarnings,
       requestBill: (requested) => this.#dispatch("request-bill", { requested }),
       finish: () => {
         this.renderRoot

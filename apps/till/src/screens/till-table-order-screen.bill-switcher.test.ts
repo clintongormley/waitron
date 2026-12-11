@@ -462,11 +462,11 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       if (width === 390) expect(sheet.width).toBe(innerWidth);
       else expect(sheet.width).toBeLessThanOrEqual(width);
       await userEvent.click(host.querySelector<HTMLElement>('[data-switch-bill="wo-3"]')!);
-      expect(switched).toEqual([{ workingOrderId: "wo-3" }]);
+      expect(switched).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);
       await userEvent.click(trigger);
       await userEvent.click(host.querySelector<HTMLElement>("[data-new-bill]")!);
       expect(created).toEqual([{}]);
-      expect(switched).toEqual([{ workingOrderId: "wo-3" }]);
+      expect(switched).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);
     } finally {
       await resetPage();
     }
@@ -587,14 +587,18 @@ it("switches the mounted bill by keyboard, updates its label and returns focus t
   const popup = host.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   const picked = capture(el, "switch-bill");
   el.addEventListener("switch-bill", (event) => {
-    el.orderId = (event as CustomEvent<{ workingOrderId: string }>).detail.workingOrderId;
+    const { workingOrderId, keepOrder } = (
+      event as CustomEvent<{ workingOrderId: string; keepOrder: boolean }>
+    ).detail;
+    if (keepOrder) el.keepOrderForBill(workingOrderId);
+    el.orderId = workingOrderId;
   });
   await userEvent.click(trigger);
   expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
   expect(el.shadowRoot!.activeElement).toBe(host.querySelector('[data-switch-bill="wo-1"]'));
   await userEvent.keyboard("{ArrowDown}{Enter}");
   await el.updateComplete;
-  expect(picked).toEqual([{ workingOrderId: "wo-2" }]);
+  expect(picked).toEqual([{ workingOrderId: "wo-2", keepOrder: true }]);
   expect(closedLabel(el)).toBe("4 · Clint");
   expect(billHeading(el)).toBe("Bill 2 · Clint · €54.00");
   expect(host.querySelector('[data-switch-bill="wo-2"]')!.getAttribute("aria-checked")).toBe(

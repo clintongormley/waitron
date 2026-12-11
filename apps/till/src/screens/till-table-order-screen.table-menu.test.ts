@@ -29,6 +29,7 @@ import {
   leaveMenuSheet,
   menuOf,
   resized,
+  shownView,
 } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 
@@ -241,8 +242,32 @@ it("keeps the bill picker on the title and switches to the chosen order", async 
   await userEvent.click(trigger);
   await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-1"]')!);
 
-  expect(picked).toEqual([{ workingOrderId: "wo-1" }]);
+  expect(picked).toEqual([{ workingOrderId: "wo-1", keepOrder: true }]);
   expect(menu(el).shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+});
+
+it("an unconfirmed title pick does not change how a later empty bill opens", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 844);
+  try {
+    const el = await mountScreen({
+      bills: [partyBill("wo-1", 1, "0.00"), partyBill("wo-2", 2, "3.00")],
+      draftStore: new DraftStore(),
+    });
+    await resized(el);
+    expect(shownView(el)).toBe("order");
+    const picker = el.shadowRoot!.querySelector("[data-bill-switcher]")!;
+    await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+    await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-1"]')!);
+    expect(el.orderId).toBe("wo-2");
+
+    el.orderId = "wo-1";
+    el.lines = [];
+    await resized(el);
+    expect(shownView(el)).toBe("menu");
+  } finally {
+    await page.viewport(...viewport);
+  }
 });
 
 it("offers a new bill from the first bill's menu", async () => {
@@ -304,6 +329,11 @@ describe("Table and bill actions", () => {
         el.canSnoozeWarnings = true;
         await el.updateComplete;
         await band.updateComplete;
+        const withSnoozeRights = await openTableActions(el);
+        const back = withSnoozeRights.querySelector("[data-back-to-bill-menu]")!;
+        await expect.poll(() => back.matches(":focus")).toBe(true);
+        await userEvent.keyboard("{Escape}");
+        await userEvent.keyboard("{Escape}");
         const snoozes = capture(el, "table-warning-snooze");
         await userEvent.click(band.shadowRoot!.querySelector("[data-warning-snooze]")!);
         expect(snoozes).toEqual([
