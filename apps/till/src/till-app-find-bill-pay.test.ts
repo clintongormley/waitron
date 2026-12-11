@@ -360,7 +360,7 @@ it("Cancel payment asks the box to stop that submission, and a decline then says
   expect(pay(el)).toBe(shown);
 });
 
-it("a reader timeout marks the bill: the window, also once reopened from Find a bill, says the card reader did not answer, and the next Charge resends the same submission", async () => {
+it("a reader timeout marks the bill: the window, also once reopened from Find a bill, says the card reader did not answer, and the next Check again resends the same submission", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
     () => receivedCard("reader"),
@@ -605,7 +605,7 @@ it("a resend of a reader timeout that the box then leaves unanswered makes S/101
   expect(windowOf(el)!.error).toBe("sale.unconfirmed");
 });
 
-it("a reader send with no answer from the box marks the bill: Pay and the window say the payment is unconfirmed, and the next Charge resends the same submission", async () => {
+it("a reader send with no answer from the box marks the bill: Pay and the window say the payment is unconfirmed, and the next Check again resends the same submission", async () => {
   const { el, posts } = await findBill([
     () => {
       throw new TypeError("Failed to fetch");
@@ -632,7 +632,7 @@ it("a reader send with no answer from the box marks the bill: Pay and the window
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
 });
 
-it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and takes only Charge, Cash and Other card machine greyed, and Charge resends the same submission", async () => {
+it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and takes only Check again, Cash and Other card machine greyed, and Check again resends the same submission", async () => {
   const { el, posts } = await findBill([
     refusal("server.internal", 500),
     () => receivedCard("reader"),
@@ -1027,7 +1027,7 @@ const offered = (shown: Element) =>
 const redLine = (shown: Element) =>
   shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
 
-it("after a reader timeout, Pay over the window takes only Charge, labelled Check again, Cash and Other card machine greyed, also once S/101 is opened again, and Check again resends the same submission", async () => {
+it("after a reader timeout, Pay over the window takes only the reader's button, labelled Check again, Cash and Other card machine greyed, also once S/101 is opened again, and Check again resends the same submission", async () => {
   const { el, posts } = await findBill(
     [() => readerAnswer("timeout"), () => receivedCard("reader")],
     {},
@@ -1170,7 +1170,7 @@ it.each([
   ["got no reply from the box", lostReply, "sale.unconfirmed"],
   ["the reader did not answer", () => readerAnswer("timeout"), "card_timeout"],
 ] as const)(
-  "after a Charge that %s, a resend the box answers as still pending makes Pay and the window say only that the payment could not be confirmed, and Pay takes only Charge, Cash and Other card machine greyed",
+  "after a Charge that %s, a resend the box answers as still pending makes Pay and the window say only that the payment could not be confirmed, and Pay takes only Check again, Cash and Other card machine greyed",
   async (_, first, refused) => {
     const { el, posts } = await findBill([first, () => readerAnswer("pending")]);
     const shown = await openPay(el);
@@ -1573,7 +1573,7 @@ it.each([
   ["the reader", () => vi.fn().mockResolvedValue(windowReaderTimeout)],
   ["the box", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
 ])(
-  "after Pay's reader timeout on S/101, a reader card from the table's Pay window that %s did not answer leaves Pay over Find a bill taking only Charge",
+  "after Pay's reader timeout on S/101, a reader card from the table's Pay window that %s did not answer leaves Pay over Find a bill taking only Check again",
   async (_, sending) => {
     const takeBillPayment = sending();
     const { el, api } = await payTimedOut({
@@ -1740,7 +1740,7 @@ it("a card from the table's Pay window that the reader leaves unanswered after t
   await vi.waitFor(() => expect(redLine(windowOf(el)!)).toBe(t("find_bill.reader_unanswered")));
 });
 
-it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill taking only Charge on that bill", async () => {
+it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill taking only Check again on that bill", async () => {
   const reopened = {
     ...waiting,
     workingOrderId: "wo-53",
