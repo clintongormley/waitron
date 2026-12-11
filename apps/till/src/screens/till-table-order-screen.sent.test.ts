@@ -103,6 +103,16 @@ it("leaves out the empty basket below the sent dishes", async () => {
   expect(basket?.checkVisibility() ?? false).toBe(false);
 });
 
+it.each([390, 1280])("at %i px, the pay-first heading names an empty new order", async (width) => {
+  const { el } = await sent({ tablePayFirst: true }, width);
+  el.style.width = `${width}px`;
+  await resized(el);
+  await showView(el, "order", { ifShown: true });
+  const heading = find(el, "#draft-title");
+  expect(heading.checkVisibility()).toBe(true);
+  expect(heading.textContent?.trim()).toBe("New order");
+});
+
 it.each([
   ["en", "Bill 2", "Bill 3 · Clint"],
   ["es", "Cuenta 2", "Cuenta 3 · Clint"],

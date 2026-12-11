@@ -249,6 +249,10 @@ export const tableOrderScreenStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  .draft-pane .bill-order-totals [data-last] dd {
+    font-size: inherit;
+  }
+
   .sent-fallback {
     border: var(--wt-field-line-width) solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);

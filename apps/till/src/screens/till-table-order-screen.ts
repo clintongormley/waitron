@@ -2159,7 +2159,11 @@ export class TillTableOrderScreen extends LitElement {
         ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
-          ${!this.tablePayFirst && draft.lineCount > 0 ? nothing : draftTitle(this.tablePayFirst)}
+          ${
+            !this.tablePayFirst && draft.lineCount > 0
+              ? nothing
+              : draftTitle(this.tablePayFirst && draft.lineCount > 0)
+          }
           ${this.#roundControl(draft)} ${this.#takeOver.panels(draft)} ${this.#retainedDraftPanel()}
         </div>
         ${this.#orderSummary(draft)}

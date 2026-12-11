@@ -315,6 +315,10 @@ export const billMoneyNoticeStyles = css`
     color: var(--wt-color-text);
   }
 
+  .bill-order-totals [data-last] dd {
+    font-size: var(--wt-font-size-xl);
+  }
+
   .bill-order-totals p {
     color: var(--wt-color-text-muted);
     margin: 0 0 var(--wt-space-2);

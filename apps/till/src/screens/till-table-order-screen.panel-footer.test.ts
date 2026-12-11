@@ -565,6 +565,9 @@ describe("A803 pay scope", () => {
     const { el } = await mountFooter(partPaid);
     await resized(el);
     expect(await footParts(el)).toEqual(["bill still to pay", "table still to pay", "foot pay"]);
+    const [whole, , remaining] = el.shadowRoot!.querySelectorAll("[data-bill-totals] dd");
+    expect(remaining?.textContent?.trim()).toBe("€8.00");
+    expect(getComputedStyle(remaining!).fontSize).toBe(getComputedStyle(whole!).fontSize);
   });
 
   it("draws, on a handheld, what the table still owes and one Pay", async () => {
