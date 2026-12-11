@@ -19,3 +19,5 @@ A tap or mouse click activates a control without leaving a focus ring. Tab and k
 4. Capture real tap and Tab on a pick-one bar, button, switch and list row in both apps and themes. Use the till's Discount and sent-dish sheets and More menu, and the dashboard's device profiles. Add before-and-after pictures for the table search and invalid field, a WebKit look at the till's focus transfer, and a setup field check. Lane P reviews the pictures. Put `Design rule change: focus rings show for the keyboard only` in the PR and follow the usual finish and landing checks.
 
 Expected size is 40–90 added product lines and 90–140 added test lines, with fewer lines if existing selectors suffice. Keep picture artifacts outside Git.
+
+The watcher cleared this plan at 13:25 on 11 December. Include the standalone box forms by inlining the same import-free field focus helper. Check box pointer and keyboard focus in Chromium and keep the forced-colours editing cue. Cover dashboard module screens, leave selection rings alone, and reuse the CSS template scanner in the root guard.

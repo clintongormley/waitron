@@ -1,6 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { visuallyHiddenStyles } from "./base-styles.js";
 import "./components/wt-icon.js";
+import { trackFieldPointerFocus } from "./field-pointer-focus.js";
+
+if (typeof document !== "undefined") trackFieldPointerFocus();
 
 export interface InheritedFieldValue {
   value: string;
@@ -186,7 +189,7 @@ export const fieldStyles = css`
   .field[data-invalid]:focus-within {
     box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
   }
-  .field[data-invalid]:where(:has(.field-control:focus-visible)) {
+  .field[data-invalid]:where(:has(.field-control:focus-visible:not([data-pointer-focus]))) {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
   }

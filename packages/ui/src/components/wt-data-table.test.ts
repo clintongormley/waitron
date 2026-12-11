@@ -6267,11 +6267,10 @@ test("the chooser's button and boxes draw the focus ring when focused", async ()
   expect(getComputedStyle(trigger(el)).outlineColor).toBe("rgb(4, 5, 6)");
 });
 
-test("a focused table search paints the shared focus ring and keeps its primary border", async () => {
+test("a keyboard-focused table search shows its primary border", async () => {
   const el = await table({ searchable: true, searchLabel: "Search users" });
   host.style.setProperty("--wt-color-field-line", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
-  host.style.setProperty("--wt-focus-ring", "3px solid rgb(7, 8, 9)");
   const search = tableSearchInput(el.shadowRoot!);
   const searchBox = search.getRootNode() as ShadowRoot;
   const searchFrame = searchBox.querySelector('[part="field"]')!;
@@ -6279,10 +6278,7 @@ test("a focused table search paints the shared focus ring and keeps its primary 
   search.focus();
   expect(search.matches(":focus-visible")).toBe(true);
   expect(getComputedStyle(searchFrame).borderColor).toBe("rgb(4, 5, 6)");
-  const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(searchBox.host);
-  expect(outlineColor).toBe("rgb(7, 8, 9)");
-  expect(outlineStyle).toBe("solid");
-  expect(outlineWidth).toBe("3px");
+  expect(getComputedStyle(searchBox.host).outlineStyle).toBe("none");
 });
 
 const wide = "A long cell that keeps its table wider than the box around it";

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 /**
@@ -219,4 +219,29 @@ describe.each(GROUPS)("%s views", (_group, dirs) => {
     expect(blockCount).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
+});
+
+test("shared controls reserve focus rings for visible keyboard focus", () => {
+  const offenders: string[] = [];
+  for (const dir of ["packages/ui/src", "packages/ui-core/src"]) {
+    for (const file of sourceFilesIn(repoRoot, dir)) {
+      if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
+      for (const block of cssBlocks(readFileSync(join(repoRoot, file), "utf8"))) {
+        const css = block.body.replace(/\/\*[\s\S]*?\*\//g, " ");
+        for (const [, selector, declarations] of css.matchAll(/([^;{}]+)\{([^{}]*)\}/g)) {
+          const ringToken = /var\(\s*--wt-focus-ring\s*[,)]/.test(declarations!);
+          const outline = /(?:^|;)\s*outline\s*:\s*(?!(?:none|0)(?:\s|;|$))[^;\s]/.test(
+            declarations!,
+          );
+          if (
+            (/:focus(?![\w-])/.test(selector!) && (ringToken || outline)) ||
+            (/:focus-within(?![\w-])/.test(selector!) && ringToken)
+          ) {
+            offenders.push(`${file}:${block.line} ${selector!.trim()}`);
+          }
+        }
+      }
+    }
+  }
+  expect(offenders).toEqual([]);
 });

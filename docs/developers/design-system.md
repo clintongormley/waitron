@@ -1190,8 +1190,7 @@ action and uses the same expand and collapse state. Products Tree and Floor plan
 Floor plans uses `isPhoneRowWidth` to choose between its phone table and grid, and caps the phone table
 with `PHONE_ROW_MAX_WIDTH` so it keeps its controls until the grid replaces it. When the whole row toggles or the row has no
 children to show, the count is text.
-Headings remain accessible and appear when focused. Search,
-filters, sort and saved column choices still use the table’s regular columns. The column chooser
+Headings remain accessible and appear when focused. The search field indicates focus with its own border. Filters, search, sort and saved column choices still use the table’s regular columns. The column chooser
 appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
 table while retaining its search, sort, filters and column choices. The fixed phone summary keeps
 its heading and pinned end columns regardless of that list.
