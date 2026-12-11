@@ -1089,6 +1089,7 @@ Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-O
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
 redesign. Sent-dish removal uses the Cancel sheet (2026-12-06, A1762 PRs 5b-1 at a table and 5b-2 at the Counter).
 Every way to give a discount, on a table or the Counter (a dish's or set menu's Discount…, whose sheet also offers a dish's extras, Discount the bill, Give a different discount), uses the Discount sheet (2026-12-07, A1762 PR 6a-1; 2026-12-08, PRs 6a-2 and 6b-1). An extra's Cancel on the Counter opens a small Cancel sheet that asks why, and the adjustment window is gone (2026-12-09, A1762 PR 6b-2).
+A manager's PIN for a cancel or a discount is asked inside the sheet (2026-12-11, A1762 PR 7).
 
 
 ### Installed modules release removed tables (A894, owner decision 2026-10-19)

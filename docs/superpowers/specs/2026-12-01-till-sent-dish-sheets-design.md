@@ -318,6 +318,14 @@ Asked inside the same sheet, as a step with Back, only when the signed-in person
 do it alone (today's approval flow, `till-app.ts` `cancellingItem.approval` and the adjustment
 dialog's `#approvalText`). Never "hand the device to someone" (spec §7.14's rule).
 
+**2026-12-11 (A1762 PR 7):** the approval step in the Cancel, Discount and extra's Cancel sheets is
+drawing c5's. Its leave button is **Cancel**, at the bottom beside **Authorise** (owner, 11 Dec
+14:08); it returns to the step before, and the sheet's top Back is not drawn on this step. Escape
+and a tap outside close the whole sheet, asking first when digits are typed; the watcher's answer
+(11 Dec 12:49) puts the browser's Back with them. A wrong PIN there says only "Wrong PIN." and a
+throttle "Too many wrong PINs.", followed by "PIN entry is locked for {n} s." while the box makes
+that approver wait (lane rule 4). The discounts check keeps its own PIN window.
+
 ### 8. Several dishes ticked (9d-3)
 
 When 9d-3's selection foot offers Cancel and Discount for ticked sent dishes, they open these same

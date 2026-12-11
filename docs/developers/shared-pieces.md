@@ -141,6 +141,15 @@ see [Primitives](design-system.md#primitives).
 ## Confirmations and recovery
 
 - `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it, or replace the refusal list with its own words and Try again. A failed preview uses the shared panel in the dialog body. Its Try again asks for the preview again while Cancel stays in the footer. Set `nameInHeading` to name the item in the question. It draws its `irreversible` sentence bold, and an optional `note` draws any other closing line plain, just before it. A close-only refusal can name a primary action with `blockedPrimary`, while the safe button gets focus. Use `confirmDescription` to give the native Delete button the same explanation that appears beside an unfinished choice. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
+- `till-supervisor-override-dialog` asks someone allowed to approve for their PIN. Drawn plain, it is
+  a window over the page, as the discounts check and a late send use. With `sheet` (a heading and a
+  prompt) it is a full-screen sheet of its own, as a Counter custom item and a give-back use. With
+  `step` it draws no window: it is one step of a sheet the host owns, with **Who approves**, the PIN
+  pad, and **Cancel** and **Authorise** at the bottom, and a refused PIN says **Wrong PIN.** or
+  **Too many wrong PINs.**, the latter followed by the seconds left while the box makes that
+  approver wait. Use `step` when a sheet needs an approval to finish what it is doing;
+  [`approvalStep`](../../apps/till/src/widgets/approval-step.ts) draws it inside the dish Cancel,
+  Discount and extra's Cancel sheets. [Source](../../apps/till/src/widgets/supervisor-override-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)
 - `wt-stop-screen` covers the screen when a condition blocks work. Select **Show disk warning**.
 - Use `ProblemReportController` to open **Report a problem**. The app supplies the entry, report details, translated words and Cloud access where available. The controller handles the draft, preview and download through `wt-report-dialog`. The shared UI guard checks literal dialog tags and named imports of the report builders through `@waitron/diagnostics` and its subpaths. It can miss namespace or relative imports, re-exports, dynamic imports, computed names and constructed markup. The UI demo is outside the scan. [Source](../../packages/ui/src/problem-report.ts)

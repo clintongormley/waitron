@@ -29,8 +29,9 @@ discount limit, ask someone with **Approve discounts** to enter their PIN.
 
 Choose a reason in **Discount…** when you make an item free or take money off. With **Apply discounts**,
 you can apply it within the reason's limits and the bill's discount limit. If you need approval,
-choose someone with **Approve discounts** and ask them to enter their PIN. They can also apply their
-own discounts past those limits. By default, all staff can apply discounts within the limits, and
+the sheet then asks **Who approves** and their PIN: choose someone with **Approve discounts** and ask
+them to enter it. **Cancel** there returns to the step before, and no discount is applied. They can
+also apply their own discounts past those limits. By default, all staff can apply discounts within the limits, and
 supervisors, managers and administrators can approve them.
 
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
@@ -520,7 +521,8 @@ and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a re
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
 them with the button. Any other reason sends the cancel with one tap. If the sheet stops instead
 and shows the bill's total before and after, tap the button to send the cancel. Removing a started
-dish's charge may need the PIN of someone with **Approve discounts**.
+dish's charge may need the PIN of someone with **Approve discounts**. The sheet then asks **Who
+approves** and their PIN. **Cancel** there returns to the step before, and nothing is cancelled.
 
 **Back**, named after the dish, returns to the dish's **More** (⋮) sheet; from **Why?** it returns
 to the answers. Escape or a tap outside the sheet closes it and leaves the dish as it is.
