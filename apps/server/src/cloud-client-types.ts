@@ -29,6 +29,7 @@ export interface CloudConnectionOptions {
     callback: string;
     readProfile(): Promise<CloudSignInProfile>;
     setup?: boolean;
+    demo?: boolean;
     currentNodeId?(): string | undefined;
   };
   validateEmergencySpare?: (spare: EmergencySpare) => Promise<boolean>;

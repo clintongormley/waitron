@@ -58,11 +58,13 @@ export function mountSetupCloudSignIn(
   authorize: () => Promise<void>,
   prepareAdmin: (input: unknown, saved?: PreparedSetupAdmin) => PreparedSetupAdmin,
   log: Logger,
+  allowDemo = false,
 ): void {
   const run = createErrorBoundary(
     {
       "setup.owner_required": 403,
       "setup.request_invalid": 400,
+      "setup.mode_not_allowed": 409,
       "person.email_invalid": 400,
       "cloud.request_invalid": 400,
       "cloud.not_configured": 409,
@@ -137,11 +139,17 @@ export function mountSetupCloudSignIn(
           );
           return c.body(null, 204);
         }
+        const demo = input.setupIntent === "demo" && input.prepare === undefined;
+        const prepare = input.prepare === true && input.setupIntent === undefined;
         if (
-          input.prepare !== true ||
-          Object.keys(input).some((key) => !["tab", "prepare", "admin"].includes(key))
+          (!demo && !prepare) ||
+          Object.keys(input).some(
+            (key) => !["tab", "prepare", "setupIntent", "admin"].includes(key),
+          )
         )
           throw new AppError("cloud.request_invalid", {});
+        if (demo && !allowDemo)
+          throw new AppError("setup.mode_not_allowed", { installationOrigin: "usb" });
         const token = session ?? randomBytes(32).toString("base64url");
         setCookie(c, COOKIE, token, {
           path: "/",
@@ -152,7 +160,7 @@ export function mountSetupCloudSignIn(
         });
         return c.json(
           await deps.connection.startSignIn(
-            { kind: "setup", tab: input.tab, session: token },
+            { kind: "setup", tab: input.tab, session: token, ...(demo && { setupIntent: "demo" }) },
             authorize,
             (saved) => {
               if (input.admin !== undefined) return prepareAdmin(input.admin, saved);
@@ -166,7 +174,7 @@ export function mountSetupCloudSignIn(
   }
 }
 
-export function setupCloudBinding(c: Context, deps: SetupCloudSignIn | undefined) {
+export function setupCloudBinding(c: Context, deps: SetupCloudSignIn | undefined, demo = false) {
   if (
     !deps ||
     !onSetupOrigin(c, deps) ||
@@ -176,7 +184,8 @@ export function setupCloudBinding(c: Context, deps: SetupCloudSignIn | undefined
     return;
   const tab = c.req.header("X-Waitron-Setup-Cloud-Tab");
   const session = sessionFrom(c);
-  if (session && cloudSignInId(tab)) return { kind: "setup" as const, tab, session };
+  if (session && cloudSignInId(tab))
+    return { kind: "setup" as const, tab, session, ...(demo && { setupIntent: "demo" as const }) };
 }
 
 export async function recordSetupCloudPublication(
@@ -186,8 +195,8 @@ export async function recordSetupCloudPublication(
   log: Logger,
   staffEmail?: true,
 ): Promise<boolean | undefined> {
-  if (!deps || cfg.environment !== "preproduction" || cfg.onboardingIntent === "demo") return;
-  const binding = setupCloudBinding(c, deps);
+  if (!deps || cfg.environment !== "preproduction") return;
+  const binding = setupCloudBinding(c, deps, cfg.onboardingIntent === "demo");
   if (!binding) return;
   try {
     return await deps.connection.publishSetupSignIn(

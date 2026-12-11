@@ -975,7 +975,12 @@ export class SetupApp extends LitElement {
     }
     if (!data) return false;
     const { mode, locale, admin } = data;
-    if (mode !== "prepare" && (mode !== "live" || !this.developmentMode)) return false;
+    if (
+      mode !== "prepare" &&
+      !(mode === "demo" && this.installationOrigin !== "usb") &&
+      !(mode === "live" && this.developmentMode)
+    )
+      return false;
     if (typeof locale === "string") {
       this.#localeChosen = true;
       setLocale(locale);
@@ -1023,7 +1028,11 @@ export class SetupApp extends LitElement {
     if (!admin) return;
     let authorizationUrl: string | undefined;
     try {
-      ({ authorizationUrl } = await this.api.startCloudSignIn(tab, admin));
+      ({ authorizationUrl } = await this.api.startCloudSignIn(
+        tab,
+        admin,
+        this.draft.mode === "demo",
+      ));
     } catch (error) {
       const refusal = error as ApiError | undefined;
       if (
@@ -1702,6 +1711,7 @@ export class SetupApp extends LitElement {
       destination === "venue" &&
       !this.#cloudOfferedAfterAdmin &&
       (this.draft.mode === "prepare" ||
+        (this.draft.mode === "demo" && this.installationOrigin !== "usb") ||
         (this.draft.mode === "live" && this.developmentMode && !this.draft.configurationImport))
     ) {
       this.cloudSignInError = false;
@@ -2224,9 +2234,10 @@ export class SetupApp extends LitElement {
     try {
       const request = assembleBody(submitted);
       if (this.cloudStaffEmailCheck !== "available") delete request.cloudStaffEmail;
+      if (request.mode === "demo" && this.#cloudSignInTab) request.demoCloudSignIn = true;
       const locale = currentLocale();
       const cloudSignInTab =
-        request.mode === "prepare"
+        request.mode === "prepare" || request.mode === "demo"
           ? (this.#cloudAdminTab ?? this.#cloudSignInTab)
           : this.#cloudSignInTab;
       const cloudSignInArgs: [string?] = cloudSignInTab ? [cloudSignInTab] : [];

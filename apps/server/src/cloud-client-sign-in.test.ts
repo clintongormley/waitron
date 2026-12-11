@@ -14,6 +14,7 @@ async function installedSignInFixture(setup = false, provisional = false) {
   let challenge = "";
   let registered = false;
   let loseComplete = false;
+  let refuseComplete = false;
   let loseRedeem = false;
   let expiredRequest: unknown;
   let wrongLogin = false;
@@ -68,6 +69,11 @@ async function installedSignInFixture(setup = false, provisional = false) {
         return;
       }
     } else if (action === "complete") {
+      if (refuseComplete) {
+        res.writeHead(503);
+        res.end("{}");
+        return;
+      }
       registered = true;
       attemptState = "complete";
       if (loseComplete) {
@@ -123,6 +129,9 @@ async function installedSignInFixture(setup = false, provisional = false) {
     loseComplete: () => {
       loseComplete = true;
     },
+    refuseComplete: () => {
+      refuseComplete = true;
+    },
     wrongLogin: () => {
       wrongLogin = true;
     },
@@ -145,15 +154,21 @@ async function rememberSetupStaffEmail(stateDir: string) {
   await writeFile(path, JSON.stringify(saved), { mode: 0o600 });
 }
 
-it.each([false, true])(
-  "files early setup only after local publication (provisional IDs: %s)",
-  async (provisional) => {
+it.each([
+  { provisional: false, setupIntent: undefined },
+  { provisional: true, setupIntent: undefined },
+  { provisional: false, setupIntent: "demo" as const },
+])(
+  "files early setup only after local publication ($setupIntent, provisional IDs: $provisional)",
+  async ({ provisional, setupIntent }) => {
     const f = await installedSignInFixture(true, provisional);
     try {
       const client = f.client();
-      const binding = { ...f.binding, kind: "setup" as const };
+      const binding = { ...f.binding, kind: "setup" as const, setupIntent };
+      const format =
+        setupIntent === "demo" ? "waitron-cloud-pair-demo-v1" : "waitron-cloud-pair-v5";
       const { authorizationUrl } = await client.startSignIn(binding, f.authorize);
-      expect(f.requests[0]?.[0]).toBe("waitron-cloud-pair-v5");
+      expect(f.requests[0]?.[0]).toBe(format);
       const query = new URL(authorizationUrl!).searchParams;
       const reply = {
         requestId: query.get("request_id")!,
@@ -187,11 +202,82 @@ it.each([false, true])(
       ]);
       expect(await f.options.readVenueId()).toBe(f.venueId);
       expect(await restarted.emailRelayEnabled()).toBe(provisional);
+      expect(f.requests.map((request) => [request[0], request[5]])).toEqual(
+        Array.from({ length: 5 }, () => [format, "test"]),
+      );
     } finally {
       await f.close();
     }
   },
 );
+
+it("keeps an expired Demo on its saved sign-in when Cloud has no completed registration", async () => {
+  const f = await installedSignInFixture(true);
+  try {
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+    const query = new URL((await setup.startSignIn(binding, f.authorize)).authorizationUrl!)
+      .searchParams;
+    await setup.returnSignIn(
+      binding,
+      { requestId: query.get("request_id")!, state: query.get("state")!, code: f.code },
+      f.authorize,
+    );
+    await setup.publishSetupSignIn(binding, f.nodeId);
+    const dashboard = f.restartAsPublished();
+    f.refuseComplete();
+    await expect(dashboard.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    vi.setSystemTime(Date.now() + 600_001);
+
+    await expect(dashboard.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
+      code: "cloud.request_unavailable",
+    });
+    expect(f.requests.map((request) => request[2])).toEqual([
+      "start",
+      "redeem",
+      "status",
+      "complete",
+      "status",
+    ]);
+  } finally {
+    vi.useRealTimers();
+    await f.close();
+  }
+});
+
+it("replaces a Prepare attempt with a Demo attempt only in its original browser and tab", async () => {
+  const f = await installedSignInFixture(true);
+  try {
+    const setup = f.client();
+    const prepare = { ...f.binding, kind: "setup" } as const;
+    const demo = { ...prepare, setupIntent: "demo" } as const;
+    const first = new URL((await setup.startSignIn(prepare, f.authorize)).authorizationUrl!)
+      .searchParams;
+    const oldReturn = {
+      requestId: first.get("request_id")!,
+      state: first.get("state")!,
+      code: f.code,
+    };
+    await setup.returnSignIn(prepare, oldReturn, f.authorize);
+    await expect(
+      setup.startSignIn({ ...demo, tab: randomUUID() }, f.authorize),
+    ).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    await expect(
+      setup.startSignIn({ ...demo, session: randomUUID() }, f.authorize),
+    ).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    const changed = await setup.startSignIn(demo, f.authorize);
+    expect(changed.authorizationUrl).toContain("/login");
+    await expect(setup.returnSignIn(prepare, oldReturn, f.authorize)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+  } finally {
+    await f.close();
+  }
+});
 
 it.each(["restart sign-in", "retry callback"])(
   "recovers a lost setup redemption reply on %s",

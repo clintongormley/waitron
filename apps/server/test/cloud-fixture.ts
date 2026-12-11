@@ -82,7 +82,12 @@ export async function cloudFixture(
         Buffer.from(signature, "base64url"),
       ),
     ).toBe(true);
-    if (["waitron-cloud-pair-v4", "waitron-cloud-pair-v5"].includes(values[0]!) && accountPairing) {
+    if (
+      ["waitron-cloud-pair-v4", "waitron-cloud-pair-v5", "waitron-cloud-pair-demo-v1"].includes(
+        values[0]!,
+      ) &&
+      accountPairing
+    ) {
       const saved = JSON.parse(await readFile(join(stateDir, "cloud/connection.json"), "utf8"));
       expect(req.url).toBe(`/api/pairing/${values[2]}`);
       expect(saved.publicKey).toBe(values[4]);
