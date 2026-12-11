@@ -4342,7 +4342,7 @@ export const es: Record<StringKey, string> = {
   "tender.tip_not_recorded":
     "Esta cuenta no admite propina. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "profile.payment_recovery":
-    "No se puede cambiar de perfil mientras hay un cobro con tarjeta en curso en este dispositivo.",
+    "No se puede cambiar de perfil durante un cobro con tarjeta en este dispositivo.",
   "profile.order_open": "No se puede cambiar de perfil mientras hay un pedido abierto.",
   "profile.draft_unsaved": "No se pudo guardar el último cambio del pedido.",
   "profile.draft_replaced":
