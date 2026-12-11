@@ -691,12 +691,24 @@ it("explains that the venue menu format is unsupported in both languages", () =>
   );
 });
 
-it("says no prep station can make one of the dishes, in both locales", () => {
+it("says no prep station can make one of the dishes", () => {
   expect(codeMessage("station.no_default", "en")).toBe(
     "No prep station can make one of these dishes.",
   );
   expect(codeMessage("station.no_default", "es")).toBe(
     "Ninguna estación de preparación puede preparar uno de estos platos.",
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("words the no-prep-station refusal in %s", (locale) => {
+  expect(codeMessage("station.no_default", locale)).toBe(
+    "Cap estació de preparació no pot fer un d’aquests plats.",
+  );
+});
+
+it("uses the till's Valencian wording when a device cannot use a station", () => {
+  expect(codeMessage("device.forbidden_station", "ca-ES-valencia")).toContain(
+    "Este dispositiu no pot fer servir esta estació",
   );
 });
 

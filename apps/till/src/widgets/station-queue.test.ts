@@ -1758,6 +1758,8 @@ describe("till-station-queue — kitchen notices strip", () => {
   it.each([
     ["en-GB", "Cancel: Gherkins"],
     ["es-ES", "Quitar: Gherkins"],
+    ["ca-ES", "Treu: Gherkins"],
+    ["ca-ES-valencia", "Lleva: Gherkins"],
   ])("names the extra a change took off the dish (%s)", async (locale, shown) => {
     const previousLocale = currentLocale();
     setLocale(locale);

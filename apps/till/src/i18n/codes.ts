@@ -1004,7 +1004,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "station.no_default": {
     en: "No prep station can make one of these dishes.",
     es: "Ninguna estación de preparación puede preparar uno de estos platos.",
-    "ca-ES": "Hi ha un plat que cap estació de preparació pot fer.",
+    "ca-ES": "Cap estació de preparació no pot fer un d’aquests plats.",
   },
   "ticket.already_started": {
     en: "This item has already been started, so it can no longer be changed.",
@@ -1188,7 +1188,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES":
       "Aquest dispositiu no pot fer servir aquesta estació: pot ser que el plat s’hagi traslladat o que hagin canviat les estacions del dispositiu.",
     "ca-ES-valencia":
-      "Este dispositiu no pot usar esta estació: pot ser que el plat s’haja traslladat o que hagen canviat les estacions del dispositiu.",
+      "Este dispositiu no pot fer servir esta estació: pot ser que el plat s’haja traslladat o que hagen canviat les estacions del dispositiu.",
   },
   "device.forbidden_action": {
     en: "This device's profile doesn't allow that.",
