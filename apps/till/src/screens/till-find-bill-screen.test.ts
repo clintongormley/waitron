@@ -1,3 +1,4 @@
+import { formatRelativeDay } from "@waitron/shared";
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -144,7 +145,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(topBar(el).subtitle).not.toBe(t("find_page.paid_today", "en-GB"));
     const dates = await openSheet(el, "days");
     const todayRow = dates.querySelector('[data-choice="today"]')!;
-    expect(rowLabel(todayRow)).toBe(t("find_page.today", language));
+    expect(rowLabel(todayRow)).toBe(formatRelativeDay(0, language));
     await userEvent.click(todayRow);
     await pick(el, "kind", "corrective");
     expect(topBar(el).subtitle).toBe(t("find_page.issued_today", language));
