@@ -21,12 +21,14 @@ type PhoneRowToggle = { expanded: boolean; toggle: () => void };
 
 const PHONE_WIDTH_REM = 48;
 
+export function isPhoneRowWidth(width: number): boolean {
+  return width <= PHONE_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+}
+
 export function measurePhoneRows(table: HTMLElement, enabled: boolean): boolean {
   const width = enabled ? table.getBoundingClientRect().width : 0;
   if (enabled && width === 0) return false;
-  const narrow =
-    enabled &&
-    width <= PHONE_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const narrow = enabled && isPhoneRowWidth(width);
   const previous = table.hasAttribute("phone-rows");
   table.toggleAttribute("phone-rows", narrow);
   return narrow !== previous;

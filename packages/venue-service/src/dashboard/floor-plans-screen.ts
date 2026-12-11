@@ -6,6 +6,14 @@ import { styleMap } from "lit/directives/style-map.js";
 import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
+import "@waitron/ui/src/components/wt-data-table.js";
+import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
+import {
+  isPhoneRowWidth,
+  type PhoneRowSummary,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import { navigationGuardFor } from "@waitron/ui/src/navigation-guard.js";
 import {
   codeOf,
   currentLocale,
@@ -46,6 +54,7 @@ import { t } from "./strings.js";
 type Department = FloorPlanSetsModel["departments"][number];
 type FloorPlanSet = Department["sets"][number];
 type Zone = Department["zones"][number];
+type SetRow = { set: FloorPlanSet; zone?: Zone };
 type SetTarget = { departmentId: string; setId: string };
 type Deletion = SetTarget & {
   /** The latest impact read; an answer to an earlier one is ignored. */
@@ -78,15 +87,9 @@ export class FloorPlansScreen extends LitElement {
       :host {
         display: block;
         min-width: 0;
-        container-type: inline-size;
       }
       .layout-probe {
         block-size: 0;
-      }
-      @container (width >= 600px) {
-        .layout-probe {
-          display: none;
-        }
       }
       .title,
       .department-heading,
@@ -96,8 +99,7 @@ export class FloorPlansScreen extends LitElement {
         gap: var(--wt-space-2);
       }
       h1,
-      h2,
-      h3 {
+      h2 {
         margin: 0;
       }
       .lead {
@@ -126,7 +128,6 @@ export class FloorPlansScreen extends LitElement {
         flex: none;
       }
       .grid,
-      .card,
       .skeleton-grid {
         background: var(--wt-color-surface);
         border: 1px solid var(--wt-color-border);
@@ -171,8 +172,7 @@ export class FloorPlansScreen extends LitElement {
       td {
         padding: 0;
       }
-      .periods-cell,
-      .card .periods {
+      .periods-cell {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
       .set-heading {
@@ -189,13 +189,6 @@ export class FloorPlansScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
         overflow-wrap: anywhere;
-      }
-      .default {
-        border: 1px solid var(--wt-color-field-line);
-        border-radius: var(--wt-radius-sm);
-        padding: calc(var(--wt-space-1) / 2) calc(var(--wt-space-1) * 1.5);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       .summary-label {
         font-size: var(--wt-font-size-sm);
@@ -280,30 +273,6 @@ export class FloorPlansScreen extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
-      .cards {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-3);
-      }
-      .card .set-heading {
-        padding: var(--wt-space-1) var(--wt-space-2) 0 var(--wt-space-4);
-      }
-      .card .summary-label {
-        margin: 0 0 var(--wt-space-2);
-      }
-      .card .zone-row {
-        border-block-start: 1px solid var(--wt-color-border);
-      }
-      .card .zone-row:last-child {
-        border-radius: 0 0 var(--wt-radius-lg) var(--wt-radius-lg);
-      }
-      .card .zone-name {
-        font-weight: var(--wt-font-weight-medium);
-      }
-      .card .count {
-        margin-inline-start: auto;
-        text-align: end;
-      }
       .empty {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
@@ -346,6 +315,7 @@ export class FloorPlansScreen extends LitElement {
     void this.updateComplete.then(() => {
       if (!this.isConnected) return;
       const probe = this.renderRoot.querySelector(".layout-probe")!;
+      // The layout swap changes the screen height. Only the probe's width affects the choice.
       this.sizeObserver ??= new ResizeObserver(() => this.chooseLayout(probe));
       this.sizeObserver.observe(probe);
       this.chooseLayout(probe);
@@ -383,11 +353,11 @@ export class FloorPlansScreen extends LitElement {
   }
 
   private chooseLayout(probe: Element) {
-    const narrow = getComputedStyle(probe).display !== "none";
+    const narrow = isPhoneRowWidth(probe.getBoundingClientRect().width);
     if (narrow === this.narrow) return;
     const root = this.shadowRoot!;
     const heading = root.activeElement
-      ?.closest(".grid, .cards")
+      ?.closest(".grid, wt-data-table")
       ?.closest("section")
       ?.querySelector("h2");
     this.narrow = narrow;
@@ -397,10 +367,8 @@ export class FloorPlansScreen extends LitElement {
       });
   }
 
-  private setName(set: FloorPlanSet) {
-    return html`${set.name}${
-      set.isDefault ? html` <span class="default">${t("floor_plans.default")}</span>` : nothing
-    }`;
+  private defaultMark(set: FloorPlanSet) {
+    return set.isDefault ? html`<wt-lozenge>${t("floor_plans.default")}</wt-lozenge>` : nothing;
   }
 
   private periods(set: FloorPlanSet) {
@@ -420,7 +388,7 @@ export class FloorPlansScreen extends LitElement {
     </div>`;
   }
 
-  private zoneRow(department: Department, set: FloorPlanSet, zone: Zone, showZone = false) {
+  private zoneCounts(set: FloorPlanSet, zone: Zone) {
     const { onPlan, spare } = set.layouts.find((layout) => layout.zoneId === zone.id)!;
     const count = !zone.tableCount
       ? t("floor_plans.no_tables")
@@ -429,20 +397,29 @@ export class FloorPlansScreen extends LitElement {
         : t("floor_plans.none_on_plan");
     const spareText =
       zone.tableCount && spare ? format("floor_plans.spare", { m: String(spare) }) : "";
-    const content = html` ${showZone ? html`<span class="zone-name">${zone.name}</span>` : nothing}
-      <span class=${onPlan ? "count" : "count muted"}
-        >${count}${spareText ? html` <span class="muted">${spareText}</span>` : nothing}</span
-      >`;
+    return { onPlan, count, spareText };
+  }
+
+  private zoneLinkLabel(department: Department, set: FloorPlanSet, zone: Zone) {
+    const { count, spareText } = this.zoneCounts(set, zone);
+    return format("floor_plans.zone_layout", {
+      department: department.name,
+      zone: zone.name,
+      set: set.name,
+      counts: spareText ? `${count} ${spareText}` : count,
+    });
+  }
+
+  private zoneRow(department: Department, set: FloorPlanSet, zone: Zone) {
+    const { onPlan, count, spareText } = this.zoneCounts(set, zone);
+    const content = html`<span class=${onPlan ? "count" : "count muted"}
+      >${count}${spareText ? html` <span class="muted">${spareText}</span>` : nothing}</span
+    >`;
     if (this.readOnly) return html`<div class="zone-row">${content}</div>`;
     return html`<a
       class="zone-row"
       href=${layoutPath(set.id, zone.id)}
-      aria-label=${format(showZone ? "floor_plans.card_layout" : "floor_plans.zone_layout", {
-        department: department.name,
-        zone: zone.name,
-        set: set.name,
-        counts: spareText ? `${count} ${spareText}` : count,
-      })}
+      aria-label=${this.zoneLinkLabel(department, set, zone)}
       >${content}<wt-icon name="chevron-right" aria-hidden="true"></wt-icon
     ></a>`;
   }
@@ -464,7 +441,7 @@ export class FloorPlansScreen extends LitElement {
                 html`<th scope="col" aria-labelledby=${`floor-plan-set-${set.id}`}>
                   <div class="set-heading">
                     <span class="set-title" id=${`floor-plan-set-${set.id}`}
-                      >${this.setName(set)}</span
+                      >${set.name} ${this.defaultMark(set)}</span
                     >
                     ${this.actions(department, set)}
                   </div>
@@ -499,29 +476,61 @@ export class FloorPlansScreen extends LitElement {
     </div>`;
   }
 
-  private cards(department: Department) {
-    return html`<div class="cards">
-      ${repeat(
-        department.sets,
-        (set) => set.id,
-        (set) =>
-          html` <article class="card">
-            <div class="set-heading">
-              <h3 class="set-title">${this.setName(set)}</h3>
-              ${this.actions(department, set)}
-            </div>
-            <div class="periods">
-              <p class="summary-label">${t("period.title")}</p>
-              ${this.periods(set)}
-            </div>
-            ${repeat(
-              department.zones,
-              (zone) => zone.id,
-              (zone) => this.zoneRow(department, set, zone, true),
-            )}
-          </article>`,
-      )}
-    </div>`;
+  private phoneSets(department: Department) {
+    const { sets, zones } = department;
+    const rows = sets.flatMap<SetRow>((set) => [{ set }, ...zones.map((zone) => ({ set, zone }))]);
+    const columns: DataTableColumn<SetRow>[] = [
+      { key: "set", label: t("floor_plans.set"), cell: ({ set, zone }) => zone?.name ?? set.name },
+    ];
+    if (!this.readOnly)
+      columns.push({
+        key: "actions",
+        label: t("venue.actions"),
+        pinned: "end",
+        cell: ({ set, zone }) => (zone ? nothing : this.actions(department, set)),
+      });
+    const phoneRow: PhoneRowSummary<SetRow> = ({ set, zone }) => {
+      if (zone) {
+        const { count, spareText } = this.zoneCounts(set, zone);
+        return { title: zone.name, detail: spareText ? `${count} ${spareText}` : count };
+      }
+      const periods = set.usedBy.map(({ name }) => name).join(", ") || t("floor_plans.not_used");
+      const zoneSummary = zones.map(
+        (zone) => `${zone.name} (${this.zoneCounts(set, zone).onPlan})`,
+      );
+      return {
+        title: set.name,
+        end: this.defaultMark(set),
+        detail: format("floor_plans.phone_summary", { periods, zones: zoneSummary.join(", ") }),
+        disclosure: {
+          label:
+            zones.length === 1
+              ? t("floor_plans.one_zone")
+              : format("floor_plans.zone_count", { n: String(zones.length) }),
+          description: set.name,
+        },
+      };
+    };
+    return html`<wt-data-table
+      aria-label=${department.name}
+      initiallyCollapsed
+      .rows=${rows}
+      .columns=${columns}
+      .phoneRow=${phoneRow}
+      .rowKey=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id) : set.id)}
+      .rowParent=${({ set, zone }: SetRow) => (zone ? set.id : null)}
+      .rowJoinsParent=${({ zone }: SetRow) => zone !== undefined}
+      .rowActivation=${({ zone }: SetRow) => (zone && !this.readOnly ? "click" : "none")}
+      .rowHref=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id) : null)}
+      .rowClick=${({ set, zone }: SetRow) => {
+        if (!zone) return;
+        const href = layoutPath(set.id, zone.id);
+        const guard = navigationGuardFor(window);
+        if (guard) void guard.write(href);
+        else location.assign(href);
+      }}
+      .rowClickLabel=${({ set, zone }: SetRow) => (zone ? this.zoneLinkLabel(department, set, zone) : "")}
+    ></wt-data-table>`;
   }
 
   private department(department: Department) {
@@ -561,7 +570,7 @@ export class FloorPlansScreen extends LitElement {
                 ${emptyReadMessage(t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set"))}
               </div>`
             : this.narrow
-              ? this.cards(department)
+              ? this.phoneSets(department)
               : this.grid(department, headingId)
       }
     </section>`;

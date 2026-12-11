@@ -32,11 +32,16 @@ async function mount(state: string, theme: "light" | "dark") {
       "load-failed": "[data-test=read-error]",
       empty: "[data-test=no-departments]",
       loading: "wt-placeholder",
-      phone: "h3",
+      phone: "wt-data-table[phone-rows]",
       "no-table-service": 'a[href="/venue-operations/department/deli"]',
     }[state] ?? "table";
   await expect.poll(() => screen.shadowRoot!.querySelector(done)).not.toBeNull();
   await screen.updateComplete;
+  if (state === "phone") {
+    const table = screen.shadowRoot!.querySelector("wt-data-table[phone-rows]")!;
+    table.shadowRoot!.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!.click();
+    await expect.poll(() => table.shadowRoot!.querySelector('tr[aria-level="2"]')).not.toBeNull();
+  }
   if (state === "confirmation") {
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=make-default-set]")!.click();
     await expect

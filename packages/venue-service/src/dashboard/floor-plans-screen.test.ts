@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, setHelpMode } from "@waitron/ui";
+import { frames } from "@waitron/ui/src/test-helpers.js";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import { casaMarina } from "./floor-plans-fixture.js";
 import { VenueServiceApi } from "./client.js";
@@ -710,13 +711,18 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
   let model = casaMarina();
   model.departments[0]!.sets[1]!.name = "Summer terrace";
   const { root, screen } = await mountScreen({ page: () => model });
-  expect(menuItems(root, "dinner").map((item) => text(item))).toEqual([
+  const phone = await phoneTable(root, "Restaurant");
+  const actions = page.getByRole("button", { name: "Summer terrace, Restaurant: Acciones" });
+  await actions.click({ timeout: 2000 });
+  await expect.element(page.getByRole("button", { name: "Renombrar…" })).toBeVisible();
+  expect(phone.querySelectorAll('tr[aria-level="2"]')).toHaveLength(0);
+  expect(menuItems(phone, "dinner").map((item) => text(item))).toEqual([
     VENUE_SERVICE_STRINGS.es["floor_plans.rename"],
     VENUE_SERVICE_STRINGS.es["floor_plans.copy"],
     VENUE_SERVICE_STRINGS.es["floor_plans.make_default"],
     VENUE_SERVICE_STRINGS.es["floor_plans.delete"],
   ]);
-  askDefault(root);
+  askDefault(phone);
   const heading = VENUE_SERVICE_STRINGS.es["floor_plans.default_heading"].replace(
     "{set}",
     "Summer terrace",
@@ -810,53 +816,90 @@ it("scrolls extra desktop columns inside the department, even with long set name
   expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth);
 });
 
+async function phoneTable(root: ShadowRoot, department: string) {
+  const table = () => section(root, department).querySelector("wt-data-table[phone-rows]");
+  await expect.poll(table).not.toBeNull();
+  return table()!.shadowRoot!;
+}
+
 it.each(["en", "es"] as const)(
-  "at 390 px in %s gives each set a card and keeps its links in order within the page",
+  "at 390 px in %s lists one row per set and opens only that set's zone plans",
   async (locale) => {
     setLocale(locale);
-    const before = [window.innerWidth, window.innerHeight] as const;
     await page.viewport(390, 844);
-    onTestFinished(() => page.viewport(...before));
     const model = casaMarina();
     const longName = "SaturdayAndSundayBrunchWithTheTerraceOpenThroughoutLunch";
     model.departments[0]!.sets[0]!.usedBy[0]!.name = longName;
     const { screen, root } = await mountScreen({ model });
-    await expect.poll(() => root.querySelector("table")).toBeNull();
-    const restaurant = section(root, "Restaurant");
-    expect([...(restaurant?.querySelectorAll("h3") ?? [])].map(text)).toEqual([
-      locale === "en" ? "Standard Default" : "Standard Predeterminado",
+    const phone = await phoneTable(root, "Restaurant");
+    const rows = [...phone.querySelectorAll('tr[aria-level="1"]')];
+    expect(rows.map((row) => text(row.querySelector('[part="phone-row-title"]')!))).toEqual([
+      "Standard",
       "Dinner",
       "Private party",
     ]);
-    const chip = restaurant.querySelector<HTMLAnchorElement>('a[href="/periods/period/lunch"]')!;
-    expect(text(chip)).toBe(longName);
-    expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
-    expect(
-      [...restaurant.querySelectorAll("a")].slice(0, 4).map((link) => link.getAttribute("href")),
-    ).toEqual([
-      "/periods/period/lunch",
-      "/floor-plan/set/standard/zone/inside?back=%2Ffloor-plans",
-      "/floor-plan/set/standard/zone/terrace?back=%2Ffloor-plans",
-      "/periods/period/dinner-period",
-    ]);
-    chip.focus();
-    await userEvent.tab();
-    expect(root.activeElement?.getAttribute("href")).toBe(
-      "/floor-plan/set/standard/zone/inside?back=%2Ffloor-plans",
+    expect(text(rows[0]!.querySelector("wt-lozenge")!)).toBe(
+      locale === "en" ? "Default" : "Predeterminado",
     );
+    const details = rows.map((row) => text(row.querySelector('[part="phone-row-detail"]')!));
+    expect(details[0]).toBe(
+      `${locale === "en" ? "Periods" : "Periodos"}: ${longName} · ${locale === "en" ? "Zones" : "Zonas"}: Inside (12), Terrace (10)`,
+    );
+    expect(details[2]).toContain(VENUE_SERVICE_STRINGS[locale]["floor_plans.not_used"]);
+    expect(phone.querySelector("tbody a[href]")).toBeNull();
+    const toggle = rows[1]!.querySelector<HTMLElement>('wt-button[part="phone-row-toggle"]')!;
+    expect(text(toggle)).toBe(locale === "en" ? "2 zones" : "2 zonas");
+    expect(toggle.getAttribute("aria-description")).toBe("Dinner");
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      [...phone.querySelectorAll("tbody a.row-activate")].map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
+      "/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans",
+    ]);
+    expect(text(phone.querySelector('tr[aria-level="2"] + tr')!)).toContain("Terrace");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => phone.querySelector("tbody a[href]")).toBeNull();
+    expect(phone.activeElement).toBe(toggle);
     expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 );
 
+it("lets a viewer expand a set to read its zone counts with no edit links or menus", async () => {
+  await page.viewport(390, 844);
+  const { root } = await mountScreen({ readOnly: true });
+  const phone = await phoneTable(root, "Restaurant");
+  phone.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!.click();
+  await expect.poll(() => phone.querySelectorAll('tr[aria-level="2"]').length).toBe(2);
+  const terrace = phone.querySelector('tr[aria-level="2"] + tr')!;
+  expect(text(terrace.querySelector('[part="phone-row-title"]')!)).toBe("Terrace");
+  expect(text(terrace.querySelector('[part="phone-row-detail"]')!)).toBe("8 on the plan · 8 spare");
+  expect(phone.querySelector("tbody a, wt-row-actions")).toBeNull();
+});
+
 it("uses the available column width and returns focus to its department when the layout changes", async () => {
   const { screen, root } = await mountScreen();
-  expect(root.querySelector("table")).not.toBeNull();
   const link = grid(root).querySelector<HTMLAnchorElement>('a[href*="/standard/zone/inside"]')!;
+  const heading = section(root, "Restaurant").querySelector("h2");
+  const errors: string[] = [];
+  const record = (event: ErrorEvent) => errors.push(event.message);
+  addEventListener("error", record);
+  onTestFinished(() => removeEventListener("error", record));
   link.focus();
-  screen.style.width = "390px";
-  await expect.poll(() => root.querySelector("table")).toBeNull();
-  expect(root.activeElement).toBe(section(root, "Restaurant").querySelector("h2"));
-  screen.style.width = "";
+  screen.style.width = "768px";
+  const phone = await phoneTable(root, "Restaurant");
+  expect(root.querySelector("table")).toBeNull();
+  expect(root.activeElement).toBe(heading);
+  const toggle = phone.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!;
+  toggle.focus();
+  expect(phone.activeElement).toBe(toggle);
+  expect(root.activeElement).toBe(phone.host);
+  screen.style.width = "769px";
   await expect.poll(() => root.querySelector("table")).not.toBeNull();
+  await expect.poll(() => root.activeElement).toBe(heading);
+  await frames(2);
+  expect(errors).toEqual([]);
 });
