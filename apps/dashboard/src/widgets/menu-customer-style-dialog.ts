@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import {
   menuFontFamily,
@@ -74,7 +75,7 @@ type Draft = {
 @customElement("dashboard-menu-customer-style-dialog")
 export class MenuCustomerStyleDialog extends LitElement {
   static override styles = [
-    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     colourValueStyles,
     fixLineStyles,
@@ -189,6 +190,7 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   @query("wt-modal") private modal!: HTMLElementTagNameMap["wt-modal"];
   @state() private styles?: CustomerMenuStyle[] | null;
+  @state() private loadError: unknown;
   @state() private choice: string | null = null;
   @state() private copyName: string | null = null;
   @state() private managing?: CustomerMenuStyleCommand["action"];
@@ -270,13 +272,17 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   async #load(): Promise<void> {
     this.styles = undefined;
+    this.loadError = undefined;
     try {
       const styles = await this.readApi.getCustomerStyles(this.menuId);
       if (!this.isConnected) return;
       this.styles = styles;
       if (this.open) this.#reset(this.styleId);
-    } catch {
-      if (this.isConnected) this.styles = null;
+    } catch (error) {
+      if (this.isConnected) {
+        this.loadError = error;
+        this.styles = null;
+      }
     }
   }
 
@@ -645,10 +651,11 @@ export class MenuCustomerStyleDialog extends LitElement {
     const selected = this.#selected;
     if (!selected) {
       return this.styles !== undefined
-        ? html`<p role="alert">${t("customer_menu.style.load_error")}</p>
-            <wt-button variant="secondary" @click=${() => void this.#load()}
-              >${t("menus.retry")}</wt-button
-            >`
+        ? dashboardReadNotice(
+            this.loadError,
+            () => this.#load(),
+            t("customer_menu.style.load_error"),
+          )
         : this.#firstRead.render();
     }
     if (this.#previewDraft?.source !== this.draft) {

@@ -2,6 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanMenuPublishing = {
   "menu_publications.heading": "Versions programades",
+  "menu_publications.load_failed": "No s’han pogut carregar les publicacions.",
   "menu_publications.version_column": "Versió",
   "menu_publications.time_column": "Es publica",
   "menu_publications.state_column": "Estat",

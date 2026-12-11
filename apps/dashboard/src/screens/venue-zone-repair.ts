@@ -18,6 +18,10 @@ import { t, fill } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { guideHref } from "../help-guide.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 
 type Draft = { timeZone: string; confirmed: boolean };
 
@@ -26,6 +30,7 @@ export class VenueZoneRepair extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -73,9 +78,9 @@ export class VenueZoneRepair extends LitElement {
   @state() private complete = false;
   @state() private ready = false;
   @state() private uncertain = false;
-  @state() private loadError = "";
+  @state() private loadError: { error: unknown } | null = null;
   @state() private actionError = "";
-  @state() private previewError = "";
+  @state() private previewError: { error: unknown } | null = null;
   @state() private fieldError = "";
   #scope?: DraftScope<Draft>;
   #generation = 0;
@@ -106,9 +111,9 @@ export class VenueZoneRepair extends LitElement {
       this.busy = false;
       this.uncertain = false;
       this.actionError = "";
-      this.loadError = "";
+      this.loadError = null;
       this.fieldError = "";
-      this.previewError = "";
+      this.previewError = null;
       this.ready = false;
       this.complete = this.admission.state === "restart_required";
       if (this.canConfigure && !this.complete && this.admission.state !== "unchecked")
@@ -165,7 +170,7 @@ export class VenueZoneRepair extends LitElement {
       read = ++this.#read;
     this.loading = true;
     this.previewLoading = false;
-    this.loadError = "";
+    this.loadError = null;
     try {
       let view: ZoneRepairView;
       try {
@@ -203,8 +208,7 @@ export class VenueZoneRepair extends LitElement {
         if (this.draft.timeZone && (changed || !this.preview)) void this.#previewChoice();
       }
     } catch (error) {
-      if (this.#active(generation) && read === this.#read)
-        this.loadError = codeMessage(codeOf(error));
+      if (this.#active(generation) && read === this.#read) this.loadError = { error };
     } finally {
       if (this.#active(generation) && read === this.#read) this.loading = false;
     }
@@ -230,7 +234,7 @@ export class VenueZoneRepair extends LitElement {
     const generation = this.#generation,
       read = ++this.#read;
     this.preview = undefined;
-    this.previewError = "";
+    this.previewError = null;
     this.previewLoading = false;
     if (!this.draft.timeZone || !this.view?.choices.includes(this.draft.timeZone)) return;
     this.previewLoading = true;
@@ -251,8 +255,7 @@ export class VenueZoneRepair extends LitElement {
         this.preview = view.preview;
       } else this.preview = view.preview;
     } catch (error) {
-      if (this.#active(generation) && read === this.#read)
-        this.previewError = codeMessage(codeOf(error));
+      if (this.#active(generation) && read === this.#read) this.previewError = { error };
     } finally {
       if (this.#active(generation) && read === this.#read) this.previewLoading = false;
     }
@@ -350,8 +353,8 @@ export class VenueZoneRepair extends LitElement {
           : nothing
       }
       ${this.admission.state === "unchecked" ? html`<p role="status">${t("venue.time_zone_wait")}</p>` : nothing}
-      ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${t("zone_repair.load_failed")} ${this.loadError}</p>` : nothing}
-      ${(this.loadError || this.uncertain) && this.canConfigure ? html`<wt-button data-test="retry-status" variant="secondary" ?disabled=${this.loading} @click=${() => void this.#loadStatus()}>${t("zone_repair.check_status")}</wt-button>` : nothing}
+      ${this.loadError ? html`<div data-test="load-error">${dashboardReadNotice(this.loadError.error, this.canConfigure ? () => this.#loadStatus() : undefined, t("zone_repair.load_failed"))}</div>` : nothing}
+      ${!this.loadError && this.uncertain && this.canConfigure ? html`<wt-button data-test="retry-status" variant="secondary" ?disabled=${this.loading} @click=${() => void this.#loadStatus()}>${t("zone_repair.check_status")}</wt-button>` : nothing}
       ${this.loading && !this.view ? html`<p role="status">${t("zone_repair.loading")}</p>` : nothing}
       ${
         this.canConfigure && this.view?.eligible && !this.complete
@@ -401,13 +404,11 @@ export class VenueZoneRepair extends LitElement {
               ${this.previewLoading ? html`<p role="status">${t("zone_repair.loading")}</p>` : nothing}
               ${
                 this.previewError
-                  ? html`<p class="error" role="alert">${this.previewError}</p>
-                      <wt-button
-                        variant="secondary"
-                        data-test="retry-preview"
-                        @click=${() => void this.#previewChoice()}
-                        >${t("zone_repair.retry_preview")}</wt-button
-                      >`
+                  ? dashboardReadNotice(
+                      this.previewError.error,
+                      () => this.#previewChoice(),
+                      t("zone_repair.preview_load_failed"),
+                    )
                   : nothing
               }
               <wt-switch

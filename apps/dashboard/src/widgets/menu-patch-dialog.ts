@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -138,7 +139,7 @@ const targetOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
 /** @fires wt-menu-patched - `detail` is the `MenuPatchResult`, after a patch is put live. */
 @customElement("dashboard-menu-patch-dialog")
 export class MenuPatchDialog extends LitElement {
-  static override styles = [menuPatchDialogStyles, FirstListRead.styles];
+  static override styles = [menuPatchDialogStyles, dashboardReadNoticeStyles];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
@@ -156,7 +157,7 @@ export class MenuPatchDialog extends LitElement {
 
   @state() private live: PatchDraftAnswer | null = null;
   @state() private notPublished = false;
-  @state() private readError: string | null = null;
+  @state() private readError: { error: unknown } | null = null;
   readonly #firstRead = new FirstListRead(
     this,
     () => this.open && this.live === null && !this.notPublished && this.readError === null,
@@ -208,7 +209,7 @@ export class MenuPatchDialog extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readError = codeOf(error);
+      this.readError = { error };
     },
     () => {
       this.readError = null;
@@ -1020,9 +1021,8 @@ export class MenuPatchDialog extends LitElement {
         ${codeMessage("menu_patch.not_published")}
       </p>`;
     if (this.readError !== null)
-      return html`<div class="error" data-test="read-error">
-        <span>${codeMessage(this.readError)}</span>
-        <wt-button @click=${() => void this.#load(this.menuId)}>${t("menus.retry")}</wt-button>
+      return html`<div data-test="read-error">
+        ${dashboardReadNotice(this.readError.error, () => this.#load(this.menuId), t("menus.structure_error"))}
       </div>`;
     if (this.live === null) return this.#firstRead.render();
     if (this.step === "review") return this.#renderReview();

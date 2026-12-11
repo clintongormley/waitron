@@ -235,6 +235,9 @@ it("keeps only refused edits for a retry when the refresh also fails", async () 
   await save.click();
   await expect.element(starter).toHaveAttribute("aria-invalid", "true");
   await expect.element(sharing).toHaveValue("5.25");
+  await expect
+    .element(dishes.getByRole("alert").getByText("The set menu could not be loaded."))
+    .toHaveAttribute("data-danger-title");
   await expect.element(dishes.getByRole("button", { name: "Try again" })).toBeVisible();
   api.readSetMenu.mockResolvedValue({
     ...details,

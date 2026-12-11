@@ -46,20 +46,24 @@ async function openVariants() {
   await expect.element(variantsDialog()).toBeVisible();
 }
 
-it("offers Try again when the products to add cannot be loaded", async () => {
-  const { api } = await mountDishes();
-  api.listLibraryProducts.mockRejectedValueOnce(new Error("offline"));
-  await openAdd();
-  await expect
-    .element(choices().getByRole("alert"))
-    .toHaveTextContent("The products could not be loaded.");
-  expect(page.getByRole("checkbox", { name: "Wine" }).elements()).toHaveLength(0);
+it.each([
+  [{ code: "connection.timed_out" }, "Can't reach the box."],
+  [new Error("offline"), "The products could not be loaded."],
+] as const)(
+  "offers Try again when the products to add cannot be loaded (%s)",
+  async (failure, message) => {
+    const { api } = await mountDishes();
+    api.listLibraryProducts.mockRejectedValueOnce(failure);
+    await openAdd();
+    await expect.element(choices().getByRole("alert")).toHaveTextContent(message);
+    expect(page.getByRole("checkbox", { name: "Wine" }).elements()).toHaveLength(0);
 
-  await choices().getByRole("button", { name: "Try again" }).click();
-  await expect.element(page.getByRole("checkbox", { name: "Wine" })).toBeVisible();
-  expect(choices().getByRole("alert").elements()).toHaveLength(0);
-  expect(api.listLibraryProducts).toHaveBeenCalledTimes(2);
-});
+    await choices().getByRole("button", { name: "Try again" }).click();
+    await expect.element(page.getByRole("checkbox", { name: "Wine" })).toBeVisible();
+    expect(choices().getByRole("alert").elements()).toHaveLength(0);
+    expect(api.listLibraryProducts).toHaveBeenCalledTimes(2);
+  },
+);
 
 it("asks about variants only for products that have them, and a re-ticked variant stays in", async () => {
   const { api } = await mountDishes();

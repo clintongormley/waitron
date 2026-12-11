@@ -22,12 +22,18 @@ export function dashboardReadError(error: unknown, subject?: string) {
   };
 }
 
-export function dashboardReadNotice(error: unknown, retry?: () => void, subject?: string) {
+export function dashboardReadNotice(
+  error: unknown,
+  retry?: () => void,
+  subject?: string,
+  retrying = false,
+) {
   const { message, unreachable } = dashboardReadError(error, subject);
   return firstReadNotice(
     unreachable ? "unreachable" : { failed: message },
     readStateCopy(currentLocale()),
     retry,
     true,
+    retrying,
   );
 }

@@ -1,3 +1,5 @@
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -12,6 +14,7 @@ import { hoursText } from "./strings.js";
 export class AttendanceQuestions extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: flex;
@@ -105,13 +108,14 @@ export class AttendanceQuestions extends LitElement {
   @property({ type: Boolean }) canRetry = false;
   @property({ type: Boolean }) reading = false;
   @property() error = "";
+  @property({ attribute: false }) readError?: { message: string; unreachable: boolean };
 
   #t(key: Parameters<typeof hoursText>[1]): string {
     return hoursText(this.locale, key);
   }
 
-  #emit(event: Event, type: string, detail: unknown = null): void {
-    event.stopPropagation();
+  #emit(event: Event | null, type: string, detail: unknown = null): void {
+    event?.stopPropagation();
     if (
       !this.isConnected ||
       this.busy ||
@@ -181,6 +185,8 @@ export class AttendanceQuestions extends LitElement {
         item.status === "waiting-worker" ? item.requestEntryIds : [],
       ),
     );
+    const failure = this.readError;
+    const checkResponse = this.canRetryRead && !failure;
     const content = html`<div class="content">
       ${
         this.inDialog
@@ -191,16 +197,17 @@ export class AttendanceQuestions extends LitElement {
             </header>`
       }
       ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), () => this.#emit(null, "retry-attendance"), true, this.busy || this.reading) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt, pendingProposalEntries))}
     </div>`;
     return html`
       ${this.inDialog ? content : html`<main>${content}</main>`}
       ${
-        this.inDialog && !this.canRetry && !this.canRetryRead
+        this.inDialog && !this.canRetry && !checkResponse
           ? nothing
           : html`<wt-foot-button-bar>
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
-              ${this.canRetryRead ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
+              ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${
                 this.inDialog
                   ? nothing

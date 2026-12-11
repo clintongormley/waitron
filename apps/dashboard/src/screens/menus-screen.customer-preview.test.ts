@@ -226,39 +226,100 @@ describe("the customer menu Online preview", () => {
     }
   });
 
-  it("offers Retry in the phone preview when loading settings fails", async () => {
-    const viewport = [innerWidth, innerHeight] as const;
-    await page.viewport(390, 800);
-    try {
-      const getSettings = vi
-        .fn()
-        .mockReturnValueOnce(new Response(null, { status: 503 }))
-        .mockImplementation(() =>
+  it.each([false, true])(
+    "keeps a working phone preview after a settings failure (offline: %s)",
+    async (offline) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 800);
+      try {
+        const getSettings = vi.fn().mockImplementation(() =>
           Response.json({
             styleId: null,
             online: { enabled: false, address: null, photos: "large" },
             print: DEFAULT_CUSTOMER_MENU_PRINT,
           }),
         );
-      const { el } = await open(
-        () => Response.json(published()),
-        "light",
-        () => status,
-        getSettings,
-      );
-      await expect
-        .element(page.getByText("Could not load the Online settings."), { timeout: 2000 })
-        .toBeVisible();
-      await expect.element(page.getByRole("button", { name: "Roast pepper" })).toBeVisible();
-      expect(customerPage(el)?.shadowRoot?.querySelector(".dish img")).toBeNull();
-      await page.getByRole("button", { name: "Try again", exact: true }).click();
-      await vi.waitFor(() =>
-        expect(customerPage(el)?.shadowRoot?.querySelector(".dish img")).toBeTruthy(),
-      );
-    } finally {
-      await page.viewport(...viewport);
-    }
+        getSettings.mockImplementationOnce(() => {
+          if (offline) throw new TypeError("Network unavailable");
+          return new Response(null, { status: 503 });
+        });
+        const readPreview = vi.fn(() => Response.json(published()));
+        const { el } = await open(readPreview, "light", () => status, getSettings);
+        await expect
+          .element(
+            page.getByText(
+              offline ? "Can't reach the box." : "The Online settings could not be loaded.",
+            ),
+            { timeout: 2000 },
+          )
+          .toBeVisible();
+        await expect.element(page.getByRole("button", { name: "Roast pepper" })).toBeVisible();
+        expect(customerPage(el)?.shadowRoot?.querySelector(".dish img")).toBeNull();
+        await page.getByRole("button", { name: "Try again", exact: true }).click();
+        await vi.waitFor(() =>
+          expect(customerPage(el)?.shadowRoot?.querySelector(".dish img")).toBeTruthy(),
+        );
+        expect(readPreview).toHaveBeenCalledTimes(1);
+      } finally {
+        await page.viewport(...viewport);
+      }
+    },
+  );
+
+  it("keeps the preview's own refusal when Online settings lose the connection", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
+    await open(
+      () => Response.json({ error: { code: "menu.not_found" } }, { status: 404 }),
+      "light",
+      () => status,
+      () => {
+        throw new TypeError("Network unavailable");
+      },
+    );
+    await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+    await expect.element(page.getByText(/That menu could not be found/)).toBeVisible();
+    expect(page.getByRole("button", { name: "Try again", exact: true }).all()).toHaveLength(2);
   });
+
+  it.each([390, 1280])(
+    "retries Online settings and the preview from one notice at %i px",
+    async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      onTestFinished(() => page.viewport(...viewport));
+      await page.viewport(width, 900);
+      const preview = vi
+        .fn(() => Response.json(published()))
+        .mockImplementationOnce(() => {
+          throw new TypeError("Network unavailable");
+        });
+      const settings = vi
+        .fn(() =>
+          Response.json({
+            styleId: null,
+            online: { enabled: false, address: null, photos: "large" },
+            print: DEFAULT_CUSTOMER_MENU_PRINT,
+          }),
+        )
+        .mockImplementationOnce(() => {
+          throw new TypeError("Network unavailable");
+        });
+      const { el } = await open(preview, "light", () => status, settings);
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      await expect.element(retry.first()).toBeVisible();
+      const settingsPanel = el.shadowRoot!.querySelector(".online-settings");
+      const previewPanel = el.shadowRoot!.querySelector("dashboard-menu-online-preview")!;
+      await vi.waitFor(() => expect(previewPanel.connectionFailed).toBe(true));
+      await previewPanel.updateComplete;
+      expect(settingsPanel?.querySelector("[data-stage=unreachable]")).toBeTruthy();
+      expect(retry.all()).toHaveLength(1);
+      await retry.click();
+      await expect.element(page.getByRole("heading", { name: "Lunch for guests" })).toBeVisible();
+      expect(settings).toHaveBeenCalledTimes(2);
+      expect(preview).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("shows a phone list and a computer grid with dish declarations and a set-menu summary", async () => {
     const viewport = [innerWidth, innerHeight] as const;
@@ -740,6 +801,7 @@ describe("the customer menu Online preview", () => {
       first.resolve(Response.json({ error: { code: "menu.not_found" } }, { status: 404 }));
       const retry = page.getByRole("button", { name: "Try again", exact: true });
       await expect.element(retry).toBeVisible();
+      expect(panel?.shadowRoot?.querySelector("[data-first-read-retry]")).not.toBeNull();
       await expectNoA11yViolations(host);
       await retry.click();
       await expect.element(page.getByText("This menu has never been published.")).toBeVisible();

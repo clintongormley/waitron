@@ -525,7 +525,6 @@ export class MenusScreen extends LitElement {
   @state() private statuses: Record<string, MenuStatus> | null = null;
   @state() private statusesError = false;
   @state() private statusesResetRequired = false;
-  /** The code the failed read of every menu's state named, or "" when it named none. */
   @state() private statusesErrorCode = "";
   @state() private statusesUnreachable = false;
   /** The open menu's publication state, followed while its editor is shown: on the Preview tab
@@ -533,7 +532,6 @@ export class MenusScreen extends LitElement {
   @state() private status: MenuStatus | null = null;
   @state() private statusError = false;
   @state() private statusResetRequired = false;
-  /** Null until the open menu's preview is read, which happens only on the Preview tab. */
   @state() private preview: MenuPreview | null = null;
   @state() private previewError: { error: unknown } | null = null;
   @state() private previewResetRequired = false;
@@ -669,7 +667,6 @@ export class MenusScreen extends LitElement {
   readonly #listLayout = new MenuListLayout(this, (layout) => (this.layout = layout));
   #rows: MenuRow[] = [];
   #sectionNames = new Map<string, string>();
-  /** The list {@link path} names. */
   #onMenu: string[] = [];
   /** The products the add-products window's own list already holds, which it does not offer. */
   #pickerHeld: string[] = [];
@@ -695,11 +692,13 @@ export class MenusScreen extends LitElement {
     () => this.canOpenCloudServices,
   );
   @state() private menuCloud: CustomerMenuCloudStatus | null = null;
+  @state() private menuCloudError: { error: unknown } | null = null;
   readonly #menuCloudQuery = new DashboardQueries(
     this,
     () => this.api,
-    () => {
+    (error) => {
       this.menuCloud = null;
+      this.menuCloudError = { error };
     },
   );
   #watchMenuCloud(): void {
@@ -709,6 +708,7 @@ export class MenusScreen extends LitElement {
         [],
         (value) => {
           this.menuCloud = value;
+          this.menuCloudError = null;
         },
         { passive: true },
       )
@@ -3457,7 +3457,7 @@ export class MenusScreen extends LitElement {
                   online: this.#onlineSave,
                   busy: this.busy,
                   cloud: this.menuCloud,
-                  cloudFailed: this.#menuCloudQuery.failing("getCustomerMenuCloudStatus"),
+                  cloudFailure: this.menuCloudError,
                   retryCloud: () => this.#watchMenuCloud(),
                 })
               : nothing

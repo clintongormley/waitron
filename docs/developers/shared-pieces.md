@@ -208,19 +208,21 @@ already considering a request.
 
 [Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
 question cards in both apps. The till opens it before work and offers **Answer later**. The dashboard
-opens it from the question strip in **My hours**. Each app sends answers through its own attendance API.
+opens it from the question strip in **My hours**. Pass a failed inbox read as `readError` with its
+message and connection flag. Each app sends answers through its own attendance API.
 
 Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
 block sending if a newer revision arrives. Both apps use the same editor for a manager's proposals,
-opened on the whole day. The till supplies its dialog tracking.
+opened on the whole day. Pass `receiptReadError` when the response-status read fails. Its **Try again**
+reads the receipt. The till supplies its dialog tracking.
 
 Both apps draw **To approve** with
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
 the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
 take-the-worker's-time buttons, and **Finished days** with each day's worked total and
-**Approve all**. It reads nothing and sends events. Its read-failure, unanswered-command and
-uncertain-answer lines send the correction dialog's `retry-attendance` and
+**Approve all**. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a
+connection failure. Its failed-load panel and command recovery controls send the correction dialog's `retry-attendance` and
 `retry-attendance-command`, so one `onApprovalEvents` call answers both. The till's
 `till-hours-approval-screen` and the dashboard's `dashboard-hours-approval-screen` own the reads.
 The till's screen also owns its commands and day editor; the dashboard's uses

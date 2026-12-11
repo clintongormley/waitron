@@ -1,3 +1,7 @@
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -79,7 +83,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     periodStepperStyles,
     attendanceDisputeStyles,
     attendanceCorrectionsStyles,
-    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     emptyReadMessageStyles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
@@ -104,7 +108,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private view: AttendanceDayView | null = null;
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
-  @state() private readError = "";
+  @state() private readError: { error: unknown } | null = null;
   readonly #hoursRead = new FirstListRead(this, () => !this.#editor.open && this.#hoursPending());
   readonly #dayRead = new FirstListRead(this, () => !this.#editor.open && this.#dayPending());
   #api?: AttendanceApi;
@@ -131,10 +135,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this,
     () => this.liveData,
     (error) => {
-      this.readError = codeMessage(codeOf(error));
+      this.readError = { error };
     },
     () => {
-      this.readError = "";
+      this.readError = null;
     },
   );
 
@@ -198,7 +202,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.queue = [];
     this.personId = "";
     this.#editor.close();
-    this.readError = "";
+    this.readError = null;
     try {
       await Promise.all([this.#watchLookups(), this.#watchHours()]);
     } catch {
@@ -673,11 +677,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
             </section>`
           : nothing
       }
-      ${this.readError ? html`<p class="error" data-read-error role="alert">${this.readError}</p>` : nothing}
+      ${this.readError ? html`<div data-read-error>${dashboardReadNotice(this.readError.error, () => editor.retryRead(), t("attendance.corrections_load_failed"), commands.busy)}</div>` : nothing}
       ${commands.actionError ? html`<p class="error" data-action-error role="alert">${commands.actionError}</p>` : nothing}
       ${editor.staleNotice()}
       ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
-      ${this.readError || commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
+      ${!this.readError && commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
       ${commands.retry ? html`<wt-button data-retry-command variant="primary" .disabled=${commands.busy} @click=${() => commands.retryCommand()}>${t("attendance.retry_response")}</wt-button>` : nothing}
       ${this.exportError ? html`<p class="error" role="alert" data-export-error>${this.exportError}</p>` : nothing}
       <dashboard-attendance-export-dialog

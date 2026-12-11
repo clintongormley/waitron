@@ -3,6 +3,7 @@ import type { CustomerMenuStyleAppearance, MenuStatus, PrintSection } from "@wai
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import { createRef, ref } from "lit/directives/ref.js";
 import type { DashboardApi } from "../api/client.js";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
 import type { CustomerStyleChange, MenuOnlineSave } from "./menu-online-save.js";
@@ -27,7 +28,7 @@ export function renderCustomerOnlineEditor({
   online,
   busy = false,
   cloud = null,
-  cloudFailed = false,
+  cloudFailure = null,
   retryCloud = () => {},
 }: {
   api: DashboardApi;
@@ -40,13 +41,14 @@ export function renderCustomerOnlineEditor({
   online: MenuOnlineSave;
   busy?: boolean;
   cloud?: CustomerMenuCloudStatus | null;
-  cloudFailed?: boolean;
+  cloudFailure?: { error: unknown } | null;
   retryCloud?: () => void;
 }) {
   const standaloneSet = online.printOnly;
   const readApi = api.background ?? api;
   const photos = online.draft?.photos ?? "none";
   const print = online.mode === "print" ? online.draft?.print : undefined;
+  const preview = createRef<HTMLElementTagNameMap["dashboard-menu-online-preview"]>();
   const reloadPreview = (event: Event) =>
     void (event.currentTarget as HTMLElement)
       .querySelector("dashboard-menu-online-preview")
@@ -102,11 +104,15 @@ export function renderCustomerOnlineEditor({
               previewHref,
               openPreview,
               cloud,
-              cloudFailed,
+              cloudFailure,
               retryCloud,
+              () => {
+                if (preview.value?.connectionFailed) void preview.value.reload();
+              },
             )
       }
       <dashboard-menu-online-preview
+        ${ref(preview)}
         .api=${readApi}
         .menuId=${menuId}
         .status=${status}
@@ -120,6 +126,7 @@ export function renderCustomerOnlineEditor({
         .paperBounds=${print ? printBounds : undefined}
         .printAppearance=${online.draftAppearance}
         .waitingForSettings=${online.loading || (standaloneSet && !print)}
+        .settingsConnectionFailed=${online.settingsConnectionFailed}
         .savedStyleId=${online.savedStyleId}
         .draftAppearance=${prepareMenuAppearance(WAITRON_DEFAULTS, online.draftAppearance)}
       ></dashboard-menu-online-preview>

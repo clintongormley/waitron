@@ -118,6 +118,8 @@ Si **Impresora portátil** está activada, elige **Etiqueta QR…** en el menú 
 etiqueta en ella. El personal escanea la etiqueta para recoger la impresora. En Chrome en un teléfono
 Android, **Pegatina NFC…** escribe una pegatina a la que basta acercar el teléfono.
 
+Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la etiqueta desde este ordenador.
+
 ## Cola de impresión {#print-queue}
 
 Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impresora para ver juntos sus trabajos. En un teléfono, desliza la tabla hacia un lado para ver las fechas. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora

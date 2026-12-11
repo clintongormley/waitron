@@ -1,3 +1,8 @@
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "./dashboard-read-notice.js";
 import { formatAbsoluteDate, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -203,6 +208,7 @@ function repeatedTime(params: Record<string, unknown>): RepeatedTime | null {
 export class MenuPublicationsPanel extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     publishWarningStyles,
     css`
       /* The preview panel lets its text break anywhere, which would also let the table squeeze
@@ -222,9 +228,6 @@ export class MenuPublicationsPanel extends LitElement {
       }
       slot:not([name]) + h2 {
         margin-block-start: var(--wt-space-4);
-      }
-      .retry {
-        display: flex;
       }
       wt-dialog[data-test="schedule-dialog"] {
         --wt-dialog-max-width: min(90vw, var(--wt-modal-compact-width));
@@ -936,7 +939,7 @@ export class MenuPublicationsPanel extends LitElement {
     const queued = this.answer?.editions.filter((edition) => edition.state === "queued") ?? [];
     const readError =
       this.readError && !(this.connectionShown && isUnreachableReadError(this.readError.error))
-        ? codeMessage(codeOf(this.readError.error))
+        ? this.readError
         : null;
     return html`<div class="content">
         <slot name="publish-note"></slot>
@@ -957,21 +960,16 @@ export class MenuPublicationsPanel extends LitElement {
                   aria-label=${t("menu_publications.heading")}
                   noMatchesMessage=${tableNoMatches()}
                   .rows=${queued}
+                  .readError=${readError ? { ...dashboardReadError(readError.error, t("menu_publications.load_failed")), retry: () => this.#load() } : undefined}
                   .columns=${this.#columns(this.answer!.timeZone)}
                   .rowKey=${(edition: Edition) => edition.versionId}
                 ></wt-data-table>`
         }
         ${
-          readError !== null
-            ? html`<p class="late-refusal" role="alert" data-test="editions-error">${readError}</p>
-                <div class="retry">
-                  <wt-button
-                    data-test="editions-retry"
-                    variant="secondary"
-                    @click=${() => void this.#load()}
-                    >${t("menus.retry")}</wt-button
-                  >
-                </div>`
+          readError !== null && queued.length === 0
+            ? html`<div data-test="editions-error">
+                ${dashboardReadNotice(readError.error, () => this.#load(), t("menu_publications.load_failed"))}
+              </div>`
             : nothing
         }
       </div>

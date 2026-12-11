@@ -385,7 +385,7 @@ it("Open day on a chosen empty day sends one whole-day proposal, and closes the 
     ],
     reason: "Forgot the whole shift",
   });
-  await expect.poll(() => alerts(m)).toContain("connect");
+  await expect.poll(() => alerts(m)).toContain("Can't reach the box.");
 });
 
 it("choosing the manager's own day sends them to My hours and opens no editor", async () => {
@@ -840,12 +840,12 @@ it("starts one stream despite failed lookups, hiding self-actions and the choose
   }
 });
 
-it("a failed lookup can be retried from the queue's Retry read", async () => {
+it("a failed lookup can be retried from the queue's Try again", async () => {
   const m = await mount({ lookupFailure: true });
   await expect.poll(() => m.queue.readError).not.toBe("");
   expect(m.view.textContent).not.toContain("Reading the hours to approve");
   m.allowLookups();
-  await press(m.view, "Retry read");
+  await press(m.view, "Try again");
   await expect.poll(() => m.view.textContent).toContain("Ana Worker");
   expect(m.queue.readError).toBe("");
 });
@@ -945,14 +945,14 @@ it("a finished day whose read fails says so as the opening's failure and leaves 
     .toEqual([{ days: [{ personId: "worker", date: "2026-10-14", digest: finishedDay.digest }] }]);
 });
 
-it("a failed queue read holds Approve all disabled until Retry read reads it again", async () => {
+it("a failed queue read holds Approve all disabled until Try again reads it again", async () => {
   const m = await mount({ live: true, items: [], finishedDays: [finishedDay] });
   m.failReads();
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => m.queue.readError).not.toBe("");
   await expect.poll(() => approveAll(m).disabled).toBe(true);
   m.failReads(false);
-  await press(m.view, "Retry read");
+  await press(m.view, "Try again");
   await expect.poll(() => m.queue.readError).toBe("");
   await expect.poll(() => approveAll(m).disabled).toBe(false);
   await userEvent.click(approveAll(m));
@@ -961,13 +961,13 @@ it("a failed queue read holds Approve all disabled until Retry read reads it aga
     .toEqual([{ days: [{ personId: "worker", date: "2026-10-14", digest: finishedDay.digest }] }]);
 });
 
-it("Retry read reads again a lookups read that failed after the page loaded", async () => {
+it("Try again reads a lookups read that failed after the page loaded", async () => {
   const m = await mount({ live: true });
   m.failLookups();
   m.liveData!.invalidate([{ type: "persons" }]);
   await expect.poll(() => m.queue.readError).not.toBe("");
   m.allowLookups();
-  await press(m.view, "Retry read");
+  await press(m.view, "Try again");
   await expect.poll(() => m.queue.readError).toBe("");
 });
 

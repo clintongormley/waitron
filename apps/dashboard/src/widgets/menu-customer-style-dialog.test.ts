@@ -554,26 +554,30 @@ it("shows a single logo refusal while saving a named style copy", async () => {
   await expect.poll(() => formErrorOf(el)).toBe("This logo is unavailable.");
 });
 
-it("offers Try again when the style cannot be read, and shows the style once it loads", async () => {
-  const retry = gate<CustomerMenuStyle>();
-  const reads = [Promise.reject<CustomerMenuStyle>(new Error("connection.failed")), retry.promise];
-  const { el, getCustomerStyle } = await mount({ getCustomerStyle: () => reads.shift()! });
-  await openEditor();
-  await expect
-    .element(page.getByRole("alert").getByText("Could not load the customer menu style."))
-    .toBeVisible();
-  expect(colourField("Page colour").query()).toBeNull();
-  await expect.element(saveButton()).toBeDisabled();
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-placeholder")?.checkVisibility()).toBe(true),
-  );
-  expect(page.getByText("Could not load the customer menu style.").query()).toBeNull();
-  retry.resolve(stored({ pageColor: "#abcdef" }));
-  await expect.element(colourField("Page colour")).toHaveValue("#abcdef");
-  expect(getCustomerStyle).toHaveBeenLastCalledWith("menu");
-  expect(el.shadowRoot!.querySelector(".style-name")?.textContent).toContain("Default");
-});
+it.each([
+  [{ code: "connection.timed_out" }, "Can't reach the box."],
+  [new Error("offline"), "The customer menu style could not be loaded."],
+] as const)(
+  "offers Try again when the style cannot be read, and shows the style once it loads (%s)",
+  async (failure, message) => {
+    const retry = gate<CustomerMenuStyle>();
+    const reads = [Promise.reject<CustomerMenuStyle>(failure), retry.promise];
+    const { el, getCustomerStyle } = await mount({ getCustomerStyle: () => reads.shift()! });
+    await openEditor();
+    await expect.element(page.getByRole("alert").getByText(message)).toBeVisible();
+    expect(colourField("Page colour").query()).toBeNull();
+    await expect.element(saveButton()).toBeDisabled();
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-placeholder")?.checkVisibility()).toBe(true),
+    );
+    expect(page.getByText(message).query()).toBeNull();
+    retry.resolve(stored({ pageColor: "#abcdef" }));
+    await expect.element(colourField("Page colour")).toHaveValue("#abcdef");
+    expect(getCustomerStyle).toHaveBeenLastCalledWith("menu");
+    expect(el.shadowRoot!.querySelector(".style-name")?.textContent).toContain("Default");
+  },
+);
 
 it("does not apply a style read that finishes after the dialog was removed", async () => {
   const read = gate<CustomerMenuStyle>();

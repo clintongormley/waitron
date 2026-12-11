@@ -145,8 +145,9 @@ it("offers export again after Retry recovers a failed lookups read", async () =>
       return Promise.reject({ code: "connection.lost" });
     return request(path, ...args);
   };
-  await expect.poll(() => m.root.querySelector("[data-retry-read]")).toBeTruthy();
-  await click(m.root, "[data-retry-read]");
+  const retry = "[data-read-error] [data-first-read-retry]";
+  await expect.poll(() => m.root.querySelector(retry)).toBeTruthy();
+  await click(m.root, retry);
   await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
 });
