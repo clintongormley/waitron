@@ -22,6 +22,7 @@ import {
   unservedDishText,
 } from "./dish-format.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
+import { checkWords, type ListedDiscount } from "../state/discount-check-words.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 
 /** `split` also puts the bill's dishes on a new bill. */
@@ -41,11 +42,14 @@ export interface CancelCreditDone {
 /** A dish `bill.served_dishes` names as served or charged. */
 export type ServedDish = Omit<MealEndUnservedDish, "released">;
 
-/** A refusal; `bill.unserved_dishes`, and a stop's `bill.below_advances`, carry the dishes listed,
- * and `canStop` when Reopen bill may stop them instead; `bill.served_dishes` carries `served`. */
+/** A refusal; `bill.unserved_dishes`, and a stop's `bill.below_advances` or
+ * `adjustment.no_longer_applies`, carry the dishes listed, and `canStop` when Reopen bill may stop
+ * them instead; `bill.served_dishes` carries `served`. */
 export interface CancelCreditRefusal extends DialogRefusal {
   /** The permission an `authorization.not_permitted` names. */
   permission?: string;
+  /** The discounts an `adjustment.no_longer_applies` names. */
+  discounts?: readonly ListedDiscount[];
   dishes?: readonly MealEndUnservedDish[];
   canStop?: boolean;
   served?: readonly ServedDish[];
@@ -57,15 +61,21 @@ export interface CancelCreditContinue {
   stopUnserved?: true;
 }
 
+const STOP_REFUSALS: ReadonlySet<string> = new Set([
+  "bill.below_advances",
+  "adjustment.no_longer_applies",
+]);
+
 /** The refusal the dialog shows for `error`, keeping `bill.unserved_dishes`' dishes and `canStop`,
- * and `bill.served_dishes`' dishes. A stop refused as `bill.below_advances` keeps the dishes the
- * refusal it answered (`listed`) showed, so their choices stay in the window. */
+ * and `bill.served_dishes`' dishes. A stop refused as `bill.below_advances` or
+ * `adjustment.no_longer_applies` keeps the dishes the refusal it answered (`listed`) showed, so
+ * their choices stay in the window. */
 export function cancelCreditRefusalOf(
   error: unknown,
-  refusal: DialogRefusal,
+  refusal: DialogRefusal & Pick<CancelCreditRefusal, "discounts">,
   listed: CancelCreditRefusal | null = null,
 ): CancelCreditRefusal {
-  if (refusal.code === "bill.below_advances" && listed?.dishes !== undefined)
+  if (STOP_REFUSALS.has(refusal.code) && listed?.dishes !== undefined)
     return { ...refusal, dishes: listed.dishes, canStop: listed.canStop === true };
   const { dishes, canStop } = (error ?? {}) as { dishes?: unknown; canStop?: unknown };
   if (!Array.isArray(dishes)) return refusal;
@@ -284,7 +294,7 @@ export class TillCancelCreditDialog extends LitElement {
     return this.#refusalOnReason() ? t("cancel_credit.reason_invalid") : null;
   }
 
-  #refusalText(refusal: DialogRefusal): string {
+  #refusalText(refusal: CancelCreditRefusal): string {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
     // Reopen bill asks no approver, so only Take payments has words of its own.
@@ -292,6 +302,10 @@ export class TillCancelCreditDialog extends LitElement {
       return isTakePaymentRefusal(refusal)
         ? t("take_payment.not_permitted")
         : codeMessage("server.internal");
+    if (refusal.code === "adjustment.no_longer_applies" && refusal.discounts?.length)
+      return refusal.discounts
+        .map((one) => checkWords({ why: "cut_down", ...one }, null, null).sentence)
+        .join(" ");
     const refusals: Record<string, StringKey> = TEXT[this.mode].refusals;
     if (!Object.hasOwn(refusals, refusal.code)) return codeMessage(refusal.code);
     const key = refusals[refusal.code]!;

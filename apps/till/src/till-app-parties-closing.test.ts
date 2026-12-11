@@ -1232,6 +1232,41 @@ describe("till-app: reopening a printed bill", () => {
     expect(bottom(el)).not.toBe(codeMessage("some.unmapped_code"));
   });
 
+  it("Stop these dishes and reopen refused because an amount off would be cut down keeps the dishes and their buttons, naming the discount", async () => {
+    const server = unservedServer(true, async () => {
+      throw {
+        code: "adjustment.no_longer_applies",
+        status: 409,
+        workingOrderId: "wo-split",
+        discounts: [
+          {
+            discountId: "d-1",
+            why: "cut_down",
+            on: { kind: "dish", targetName: "Steak" },
+            action: "discount_amount",
+            percentBp: null,
+            amount: "5.00",
+          },
+        ],
+      };
+    });
+    const { el } = await openSplit(server);
+    await confirmSplit(el);
+    stopButton(el)!.click();
+    await flush(el, 8);
+
+    expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
+    const box = dialog(el)!.shadowRoot!.querySelector("[data-split-unserved]");
+    expect(box).not.toBeNull();
+    expect([...box!.querySelectorAll("[data-unserved-dish]")]).toHaveLength(unserved.length);
+    const markServed = box!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-split-mark-served]",
+    );
+    expect(markServed!.disabled).toBe(false);
+    expect((stopButton(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
+    expect(bottom(el)).toBe("The €5.00 off the Steak is more than the dish costs.");
+  });
+
   it("when Stop these dishes and reopen got no answer and a smaller new bill appeared, says it reopened", async () => {
     const server = unservedServer(true, async () => {
       server.stoppedBehindTheScenes();
