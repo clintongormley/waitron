@@ -325,6 +325,23 @@ describe.each(["light", "dark"] as const)("a guest's share a11y (%s theme)", (th
   });
 });
 
+describe.each(["light", "dark"] as const)(
+  "the dishes one guest pays for a11y (%s theme)",
+  (theme) => {
+    it.each([
+      ["nothing chosen", null],
+      ["an agreed part of a typed tip", { tip: "1.62" }],
+    ] as const)("has no violations with %s", async (_, opens) => {
+      const { host } = await mountWidget<TillGuestBill>(
+        "till-guest-bill",
+        { view: splitBill, share: { amount: "17.70", items: true, opens } },
+        theme,
+      );
+      await expectNoA11yViolations(host);
+    });
+  },
+);
+
 it.each([
   [390, 844],
   [360, 640],

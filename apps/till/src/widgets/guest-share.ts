@@ -11,15 +11,16 @@ import { chosenGuestTip, customGuestTip, type GuestTipPercent } from "../state/g
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 
-/** One guest's share of a bill split equally. */
-export interface GuestShare {
+/** One guest's share of a bill: their place where it is split equally, or `items` where it is the
+ * dishes they pay for. */
+export type GuestShare = {
   /** Null while the share is not known. */
   amount: string | null;
-  guest: number;
-  guests: number;
   /** The tip the screen opens with already chosen, and the one Skip hands back. */
   opens: GuestTipPart | null;
-}
+} & (
+  { guest: number; guests: number; items?: never } | { items: true; guest?: never; guests?: never }
+);
 
 /** A choice of tip: a percentage, or `custom`, what `typed` is above the bill or share. */
 export interface GuestTipChoice {
@@ -199,11 +200,11 @@ export const guestShareStyles = css`
 export function guestShareHeading(
   labels: GuestBillLabels,
   view: Pick<GuestBillView, "venueName" | "table" | "total">,
-  { guest, guests }: GuestShare,
+  { guest, guests, items }: GuestShare,
   language: string,
 ): TemplateResult {
   // While the bill's total is unknown, its part of the line is left out.
-  const parts = labels.shareLine
+  const parts = (items ? labels.itemsLine : labels.shareLine)
     .split(" · ")
     .filter((part) => view.total !== null || !part.includes("{amount}"));
   const words = {
