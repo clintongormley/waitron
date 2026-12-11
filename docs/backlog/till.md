@@ -731,12 +731,14 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
-## Windows on the floor, the Counter and inside Pay take no history step (left open by A1984, #5707)
+## Windows inside Pay, the Counter's menu and the floor basket take no history step (left open by A1984 and A2014)
 
 Decision 7 of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog a
-history step. A1984 built it for windows over a table's order only
-(`apps/till/src/order-window-steps.ts`); a window on the floor, on the Counter or inside Pay adds
-no step of its own.
+history step. A1984 built it for windows over a table's order, and A2014 for windows on the floor and
+the Counter (`apps/till/src/order-window-steps.ts`). Still with no step of their own: windows inside
+Pay and inside the Counter's own payment (its cash and card windows, collecting an order and the paid
+pane); the Counter's phone menu and the floor basket, which are full-screen pages rather than windows;
+and windows inside a destination such as Find a bill or Hours.
 
 ## Decisions and deliberate limits
 

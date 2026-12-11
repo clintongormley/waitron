@@ -25,9 +25,15 @@ function isOrderWindow(each: Element): each is OrderWindow {
   return each instanceof WtDialog || each instanceof WtRowActions || each instanceof WtStepSheet;
 }
 
+/** Whether Pay, or the Counter's own payment, draws `each`. */
 function insidePay(each: Element): boolean {
-  for (let at = renderedParent(each); at; at = renderedParent(at))
-    if (at instanceof Element && at.localName === "till-bill-pay-dialog") return true;
+  let tender = false;
+  for (let at = renderedParent(each); at; at = renderedParent(at)) {
+    if (!(at instanceof Element)) continue;
+    if (at.localName === "till-bill-pay-dialog") return true;
+    if (tender && at.localName === "till-counter-screen") return true;
+    tender ||= at.localName === "till-tender-pay";
+  }
   return false;
 }
 

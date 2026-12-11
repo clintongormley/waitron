@@ -160,6 +160,10 @@ export class TillNavigation {
     this.#afterRemoval(() => this.#write(changes, replace));
   }
 
+  /** Writes the room shown, in place of a window's step it is on. */
+  writeZone = (changes: Record<string, string | null>): void =>
+    this.#afterRemoval(() => this.#write({ ...changes, ...noWindow }, !!this.read(windowKey)));
+
   // Programmatic writes already apply their destination; only traversal restores it.
   #write(changes: Record<string, string | null>, replace: boolean): void {
     this.#writingUrl = true;
@@ -207,6 +211,7 @@ export class TillNavigation {
         true,
       ),
     );
+    this.#windowSteps.schedule();
   }
 
   tableAddress(): TableAddress | undefined {
@@ -220,7 +225,7 @@ export class TillNavigation {
   hasTableAddress(): boolean {
     return (
       this.read("till-tab") === "order" ||
-      Object.keys(noTable).some((key) => this.read(key) !== null)
+      Object.keys(noTable).some((key) => key !== windowKey && this.read(key) !== null)
     );
   }
 
