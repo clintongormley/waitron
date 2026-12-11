@@ -76,6 +76,8 @@ export function carryRevisions(
   ]);
 }
 
+export const FLOOR_JOIN_SEPARATOR = " + ";
+
 export function shownName(table: TableState): string {
   return table.today?.name ?? table.label;
 }

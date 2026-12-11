@@ -122,6 +122,46 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
 });
 
+it("keeps the elapsed time beside the first line of a long transfer invitation", async () => {
+  await pageAt(390, 844);
+  try {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tablesAnswered: true,
+      handheld: true,
+      useFloorFooter: true,
+      now,
+    });
+    el.incomingTransfers = [
+      {
+        ...pendingTransfer,
+        summary: {
+          orderNumber: 12,
+          tabLabel: null,
+          sourceDepartmentName: "Terrace by the garden and the private dining room",
+          destinationDepartmentName: "Restaurant",
+        },
+      },
+    ];
+    await el.updateComplete;
+    const title = el.shadowRoot!.querySelector("[data-transfer-job] .floor-job-title")!;
+    const age = title.querySelector(".floor-job-time")!;
+    expect(age.textContent).toBe("2 min ago");
+    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const lines = range.getClientRects();
+    expect(lines.length).toBeGreaterThan(1);
+    const firstLine = lines[0]!;
+    const ageBounds = age.getBoundingClientRect();
+    expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
+    expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+  } finally {
+    cleanupWidgets();
+    await resetPage();
+  }
+});
+
 it.each([
   [390, 844, "es-ES"],
   [1024, 768, "es-ES"],
@@ -504,6 +544,62 @@ it("ticks the minutes of a second job even when collection leads the same table"
   }
 });
 
+it.each([
+  [390, 844, "es-ES", "hace 33 min"],
+  [1280, 900, "en-GB", "33 min ago"],
+] as const)(
+  "keeps the elapsed time beside the first line of a long job at %i px",
+  async (width, height, locale, elapsed) => {
+    const priorLocale = currentLocale();
+    await pageAt(width, height);
+    try {
+      setLocale(locale);
+      const reminder = {
+        groupId: "mains",
+        courseName: "Mains for the birthday party at the garden table",
+        dueAt: new Date(now - 33 * 60_000).toISOString(),
+      };
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        tables: [seated({}, { reminder, reminderDishCount: 4 })],
+        zones: [zone],
+        tablesAnswered: true,
+        handheld: width === 390,
+        wideFloor: width === 1280,
+        useFloorFooter: true,
+        canChangeToday: true,
+        now,
+      });
+      const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
+      const age = title.querySelector(".floor-job-time")!;
+      expect(age.textContent).toBe(elapsed);
+      const range = document.createRange();
+      const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+      range.selectNodeContents(heading);
+      const lines = range.getClientRects();
+      expect(lines.length).toBeGreaterThan(1);
+      const firstLine = lines[0]!;
+      const ageBounds = age.getBoundingClientRect();
+      expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
+      expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+
+      el.tables = [
+        seated({}, { reminder: { ...reminder, courseName: "BirthdayDinnerSpecial".repeat(4) } }),
+      ];
+      await el.updateComplete;
+      const longTitle = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
+      const longHeading = longTitle.querySelector(".floor-job-heading")!;
+      const longAge = longTitle.querySelector(".floor-job-time")!;
+      const rowEnd = longTitle.closest("button")!.getBoundingClientRect().right;
+      expect(longHeading.getBoundingClientRect().right).toBeLessThanOrEqual(rowEnd);
+      expect(longAge.getBoundingClientRect().right).toBeLessThanOrEqual(rowEnd);
+    } finally {
+      setLocale(priorLocale);
+      cleanupWidgets();
+      await resetPage();
+    }
+  },
+);
+
 it("shows the dishes the Fire job will release instead of the party totals", async () => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     tables: [
@@ -569,6 +665,12 @@ it("keeps the collection colour when its minutes warn and shows clearing with a 
   const collection = root.querySelector('[data-job="ready"]')!;
   const edge = () => getComputedStyle(collection).borderInlineStartColor;
   const minutes = collection.querySelector(".floor-job-time")!;
+  const heading = collection.querySelector(".floor-job-heading")!;
+  const headingText = document.createRange();
+  headingText.selectNodeContents(heading);
+  expect(
+    minutes.getBoundingClientRect().left - headingText.getBoundingClientRect().right,
+  ).toBeCloseTo(8);
   const fresh = edge();
   expect(getComputedStyle(minutes).color).toBe(fresh);
   expect(getComputedStyle(collection).borderInlineStartWidth).toBe("6px");
@@ -609,6 +711,44 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
     range.selectNodeContents(detail);
     const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
     expect(rects.at(-1)!.top).toBeCloseTo(rects[0]!.top, 0);
+  } finally {
+    cleanupWidgets();
+    document.fonts.delete(phoneFont);
+    setLocale(priorLocale);
+    await resetPage();
+  }
+});
+
+it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async () => {
+  const priorLocale = currentLocale();
+  const phoneFont = await loadPhoneFont();
+  try {
+    setLocale("es-ES");
+    await pageAt(320, 844);
+    const since = new Date(now - 133 * 60_000).toISOString();
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [seated({ signals: [noOrderWarning(since)] })],
+      zones: [zone],
+      handheld: true,
+      useFloorFooter: true,
+      canSnoozeWarnings: true,
+      now,
+    });
+    host.id = "app";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    await expect.element(page.getByRole("button", { name: /Posponer 5 min/ })).toBeVisible();
+    const title = el.shadowRoot!.querySelector('[data-job="table-warning"] .floor-job-title')!;
+    const age = title.querySelector(".floor-job-time")!;
+    expect(age.textContent).toBe("hace 2 h 13 min");
+    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+    expect(heading.textContent).toBe("Tomar nota");
+    const word = document.createRange();
+    word.setStart(heading, 0);
+    word.setEnd(heading, "Tomar".length);
+    expect(word.getClientRects()).toHaveLength(1);
+    const ageBounds = age.getBoundingClientRect();
+    expect(ageBounds.top).toBeGreaterThanOrEqual(word.getBoundingClientRect().bottom);
+    expect(ageBounds.right).toBeLessThan(title.closest("button")!.getBoundingClientRect().right);
   } finally {
     cleanupWidgets();
     document.fonts.delete(phoneFont);

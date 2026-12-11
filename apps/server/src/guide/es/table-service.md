@@ -828,8 +828,9 @@ los platos sin enviar antes de cobrar de nuevo.
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
 En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
-volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la vista,
-si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
+volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la
+vista, si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
+Para las mesas unidas, el acceso directo junta sus nombres cortos con **+**, como en **✎ T4 + T5**.
 En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
 
 ## Abrir Mesas o la carta cuando el servidor tarda {#floor-first-read}
@@ -1405,8 +1406,9 @@ si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pendiente de recoger para marcarla como recogida.
 
 En una pantalla ancha, puedes ver las tareas de la sala al lado del mapa. En una pantalla
-estrecha, abre **Lista** para verlas. **Para recoger** agrupa las mesas por estación de preparación
-y muestra primero la mesa que más lleva esperando en cada grupo. Cuando hayas servido
+estrecha, abre **Lista** para verlas. En **Para recoger**, consulta el tiempo al lado del nombre
+de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por estación de
+preparación, con la espera más larga primero. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
 **Deshacer**. En **Otras tareas**, comprueba el pase y el número de platos en la fila y toca
@@ -1415,8 +1417,9 @@ el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
-Toca una fila de **Aceptar traspaso** para revisar la solicitud. Búscala en **Otras tareas** o
-encima de las mesas si usas **Mapa** en una pantalla estrecha.
+Toca una fila de **Aceptar traspaso** para revisar la solicitud. El tiempo junto al título
+indica cuánto lleva esperando. Busca la fila en **Otras tareas** o encima de las mesas si usas
+**Mapa** en una pantalla estrecha.
 
 Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Las tareas de recogida se
 agrupan por estación de preparación en todas las salas, empezando por la estación cuyos platos más

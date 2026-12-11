@@ -778,9 +778,10 @@ Send or remove the unsent dishes before taking the next payment.
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
 On a narrow Tables screen, tap a table on **Map** or its **Not sent** row in **List** to reopen your
-unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes are saved
-only on this device or when Tables could not refresh. On a wide handheld Tables screen, use **✎** to
-return to any table where you have unsent dishes.
+unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes
+are saved only on this device, or when Tables could not refresh. For tables pushed together, the
+shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
+use **✎** to return to any table where you have unsent dishes.
 
 ## Open Tables or the menu when the box is slow {#floor-first-read}
 
@@ -1321,7 +1322,9 @@ of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
 On a wide screen, you can see the room's jobs beside its map. On a narrow screen, open **List**
-to see them. **To collect** groups the tables by prep station and puts the longest wait first in each group. When you've served all the table's ready dishes, tap
+to see them. In **To collect**, check the time beside the table name to see how long its dishes
+have been ready. The rows are grouped by prep station, with the longest wait first. When you've
+served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
 In **Other jobs**, check the course and dish count on the row, then tap **Fire** to send those
@@ -1329,8 +1332,9 @@ dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment fo
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
-Tap an **Accept transfer** row to review the request. Find it under **Other jobs** or above the
-map if you are using **Map** on a narrow screen.
+Tap an **Accept transfer** row to review the request. The time beside its title shows how
+long the request has been waiting. Find the row under **Other jobs** or above the map if you are
+using **Map** on a narrow screen.
 
 If you cover several rooms, choose **All zones** in the zone menu. Collect jobs are grouped by
 prep station across rooms, starting with the station whose food has waited longest. On a wide

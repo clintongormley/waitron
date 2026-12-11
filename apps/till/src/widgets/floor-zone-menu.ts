@@ -10,13 +10,14 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import { clockTime, countText, fill, t } from "../i18n/t.js";
 import {
   groupName,
+  FLOOR_JOIN_SEPARATOR,
   joinMembersById,
   shownName,
   sparesOf,
   takenOffOf,
   tightName,
 } from "../state/floor-today.js";
-import { FLOOR_JOIN_SEPARATOR, seatsFor } from "../state/floor-map.js";
+import { seatsFor } from "../state/floor-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { FloorMenuLayer } from "./floor-menu-layers.js";
 

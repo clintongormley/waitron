@@ -62,6 +62,20 @@ function action(text: string, name: string, run: () => void, disabled = false): 
   >`;
 }
 
+function jobTitle(
+  title: string | TemplateResult,
+  time: string | undefined,
+  room: TemplateResult | typeof nothing = nothing,
+): TemplateResult {
+  const heading =
+    typeof title === "string" && time !== undefined
+      ? html`<span class="floor-job-heading">${title}${room}</span>`
+      : html`${title}${room}`;
+  return html`<span class="floor-job-title"
+    >${heading}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
+  >`;
+}
+
 function row(
   table: TableState,
   kind: string,
@@ -88,11 +102,7 @@ function row(
       aria-disabled=${actions.offline ? "true" : nothing}
       @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
-      <span class="floor-job-title"
-        >${title}${kind === "ready" ? roomLabel : nothing}${
-          time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`
-        }</span
-      >
+      ${jobTitle(title, time, kind === "ready" ? roomLabel : nothing)}
       <span class="floor-job-detail">${detail}${kind === "ready" ? nothing : roomLabel}</span>
     </button>
     ${button}
@@ -373,6 +383,12 @@ export function transferJobs(
       ({ id, summary, createdAt }) => {
         const since = Date.parse(createdAt);
         const time = Number.isFinite(since) ? elapsedAgo(since, now) : undefined;
+        const title =
+          summary === undefined
+            ? t("department_transfer.incoming_notice")
+            : fill(t("department_transfer.accept_from"), {
+                department: summary.sourceDepartmentName,
+              });
         return html`<li class="floor-job" data-transfer-job=${id}>
           <button
             class="floor-job-open"
@@ -389,9 +405,7 @@ export function transferJobs(
               );
             }}
           >
-            <span class="floor-job-title"
-              >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
-            >
+            ${jobTitle(title, time)}
             <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
             ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
           </button>
@@ -574,6 +588,24 @@ export const floorJobListStyles = css`
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
+  .floor-job-title:has(> .floor-job-heading) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    column-gap: var(--wt-space-2);
+  }
+  .floor-job-heading {
+    flex: 1 1 min-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+  }
+  .floor-job-heading + .floor-job-time {
+    flex: none;
+    margin-inline-start: 0;
+  }
   .floor-job-title:has(.floor-booking-name) {
     --floor-job-time-gap: var(--wt-space-2);
     display: flex;
@@ -601,7 +633,6 @@ export const floorJobListStyles = css`
   }
   [data-transfer-job] .floor-job-time {
     color: var(--wt-color-text-muted);
-    margin-inline-start: 0;
   }
   .floor-job-detail {
     display: block;

@@ -179,8 +179,9 @@ it.each([
     const job = page.getByRole("button", { name: /from Terrace bar.* 2 min/ });
     await expect.element(job, { timeout: 2000 }).toBeVisible();
     const title = job.element().querySelector(".floor-job-title")!;
+    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
     const text = document.createRange();
-    text.selectNodeContents(title);
+    text.selectNodeContents(heading);
     const firstLine = text.getClientRects()[0]!;
     expect(title.getBoundingClientRect().height).toBeGreaterThan(firstLine.height * 1.5);
     const chevron = job.element().querySelector("wt-icon")!.getBoundingClientRect();

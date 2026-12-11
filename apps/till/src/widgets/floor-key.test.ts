@@ -175,6 +175,8 @@ describe("till-floor-key", () => {
     await pageAt(390, 844);
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     await openKey(el);
+    const panel = sheet(el).shadowRoot!.querySelector('[part="sheet"]')!;
+    await Promise.all(panel.getAnimations().map((animation) => animation.finished));
     const rows = [...rowsOf(el, "colours"), ...rowsOf(el, "borders")];
     for (const row of rows) {
       const box = row.getBoundingClientRect();
