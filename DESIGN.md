@@ -743,7 +743,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Printers and Devices use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Printers, Devices and Periods use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **A row that opens and has nothing else to do:** a dashboard row whose only action is opening
   its item has no ⋮ menu; it ends with a › chevron (the shared `chevron-right` icon, large)
@@ -773,6 +773,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Owner decision:** 10 Dec 2026 21:03, "Land, keep printer dots"
   (`~/waitron-campaign-shared/desk/done/20261210-2058-d-a1920-printers-devices.md`), on #5726's
   pictures and its `Design rule change:` lines.
+- **Periods on a phone:** a running period's **Now** sits at the end of its row, in the status place,
+  never after the name; **Closed now** stays beside the department's name, and an empty department
+  shows **No periods** under its name.
+- **Owner decision:** 11 Dec 2026 17:40, "Row's end, as built (Recommended)"
+  (`~/waitron-campaign-shared/desk/done/20261211-1740-d-a1920-now-position.md`); Closed now and No
+  periods, the Periods spec (`docs/superpowers/specs/2026-12-01-periods-headings-and-now.md` §1–§2).
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
 - **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
@@ -1164,9 +1170,11 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   one-of-each round 10.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
-- **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`,
-  `phone-390-2130`; delete windows `mockups/2026-11-29-seasons-periods/` `p3`, `p4`, `p5`. Spec:
-  `2026-12-01-periods-headings-and-now.md`. Approved 1 Dec. Set aside for the headings: `p1`.
+- **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
+  on a phone `~/waitron-campaign-d/receipts/a1920/periods-phone/after-r2/en-light-390.png`; delete
+  windows `mockups/2026-11-29-seasons-periods/` `p3`, `p4`, `p5`. Spec:
+  `2026-12-01-periods-headings-and-now.md`. Approved 1 Dec; the phone's "Now" at the row's end, 11
+  Dec (List rows). Set aside: `p1` for the headings; `phone-390-2130` for where "Now" sits.
 - **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
   `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov.
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`, `list-390`,

@@ -76,10 +76,11 @@ Desktop (`desktop-2130.png`, `desktop-1430.png`):
 - **"Closed now":** after the department's name in its band, `--wt-color-text-muted`, normal
   weight, a step smaller than the name.
 
-Phone (`phone-390-2130.png`):
+Phone (`phone-390-2130.png`, except where "Now" sits):
 
-- "Now" after the name in the card's title line, the same label as on desktop, and the same 4 px
-  bar on the card's leading edge.
+- "Now" at the end of the period's row, where the shared phone row puts every list's status, the
+  same label as on desktop (owner, 11 December 2026 17:40, "Row's end, as built (Recommended)",
+  desk `done/20261211-1740-d-a1920-now-position.md`; it replaces the frame's place after the name).
 - "Closed now" after the department's heading, muted and normal weight, as on desktop.
 
 Wording: **Now** / **Ahora**, **Closed now** / **Cerrado ahora**.
