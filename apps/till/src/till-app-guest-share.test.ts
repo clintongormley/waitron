@@ -1905,7 +1905,6 @@ describe("each guest's tip on the dishes they pay for, the tip agreed on the who
     await pressPayDish(el, 2);
     await reviewItemsOnly(el);
     await itemsAsked(el, "25.50");
-    console.log("DEBUG", JSON.stringify(share(el)!.share), JSON.stringify(dialog(el)!.balance));
     expect(chosen(el)).toBe("custom");
     await tap(el, "[data-guest-tip-done]");
     await charge(el);
