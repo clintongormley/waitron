@@ -122,13 +122,15 @@ it("picking an empty bill from the title keeps the phone on Order", async () => 
   const { order } = await orderOnPhone({
     getPartyBills: vi.fn().mockResolvedValue([tabBill, empty]),
   });
-  const picker = order.shadowRoot!.querySelector("[data-bill-switcher]")!;
-  await userEvent.click(picker.shadowRoot!.querySelector("button")!);
-  await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-new"]')!);
+  const billPicker = order.shadowRoot!.querySelector("[data-bill-switcher]")!;
+  await userEvent.click(billPicker.shadowRoot!.querySelector("button")!);
+  await userEvent.click(billPicker.querySelector<HTMLElement>('[data-switch-bill="wo-new"]')!);
   await expect.poll(() => order.orderId).toBe("wo-new");
   await expect.poll(() => order.billLinesState).toBe("ready");
+  await expect.poll(() => order.billDraftReady).toBe(true);
+  await order.updateComplete;
   expect(order.lines).toEqual([]);
-  await expect.poll(() => shownView(order)).toBe("order");
+  expect(shownView(order)).toBe("order");
 });
 
 async function openBillSheet(el: TillApp, order: TillTableOrderScreen): Promise<void> {

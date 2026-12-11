@@ -311,7 +311,7 @@ describe("Split a table's panel, untouched", () => {
     await click(screen, '[data-bill-switcher] [data-switch-bill="other"]');
     await expect
       .poll(() => app.commands)
-      .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other" } }]);
+      .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other", keepOrder: true } }]);
     expect((await question(app)).open).toBe(false);
   });
 
@@ -393,7 +393,7 @@ describe.each(changes)("Split a table's panel with %s", (_, change, expectChange
     await answer(app, "discard");
     await expect
       .poll(() => app.commands)
-      .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other" } }]);
+      .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other", keepOrder: true } }]);
     expect(app.protectionAtSubmit).toEqual([false]);
     expect(q(screen, "[data-action-panel]")).toBeNull();
   });

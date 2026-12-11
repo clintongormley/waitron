@@ -205,6 +205,13 @@ function shownName(product: TillProduct): string {
 
 export type ActionVerb = TableVerb | "merge" | "move-dishes";
 
+export type SwitchBillDetail = {
+  workingOrderId: string;
+  menu?: boolean;
+  pick?: MenuPick;
+  keepOrder?: boolean;
+};
+
 export type MoveDishesDetail = {
   lineIds: string[];
   toBillId: string | null;
@@ -1920,7 +1927,11 @@ export class TillTableOrderScreen extends LitElement {
   #openNextRound(billId: string | undefined, pick?: MenuPick): void {
     const detail = { menu: pick === undefined, pick };
     if (billId === undefined) this.#dispatch("new-bill", detail);
-    else this.#dispatch("switch-bill", { workingOrderId: billId, ...detail });
+    else
+      this.#dispatch("switch-bill", {
+        workingOrderId: billId,
+        ...detail,
+      } satisfies SwitchBillDetail);
   }
 
   /** A line's name and quantity, its staff answers, its extras and its note. A dish or pick the
@@ -2133,7 +2144,10 @@ export class TillTableOrderScreen extends LitElement {
       place: () => this.#placeOrderPanels(),
       onSwitch: (workingOrderId) =>
         this.#actionWindow.leavingActions(() =>
-          this.#dispatch("switch-bill", { workingOrderId, keepOrder: true }),
+          this.#dispatch("switch-bill", {
+            workingOrderId,
+            keepOrder: true,
+          } satisfies SwitchBillDetail),
         ),
       onNewBill: () => this.#actionWindow.leavingActions(() => this.#dispatch("new-bill", {})),
     });

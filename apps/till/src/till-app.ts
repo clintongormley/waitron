@@ -453,6 +453,7 @@ import type {
   MealEndDeclinedDetail,
   TableRelocationOpenDetail,
   SplitRefusal,
+  SwitchBillDetail,
   TakeOverDraftDetail,
   TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
@@ -9333,14 +9334,8 @@ export class TillApp extends LitElement {
   }
 
   async #onSwitchBill(event: Event): Promise<void> {
-    const { workingOrderId, menu, pick, keepOrder } = (
-      event as CustomEvent<{
-        workingOrderId: string;
-        menu?: boolean;
-        pick?: MenuPick;
-        keepOrder?: boolean;
-      }>
-    ).detail;
+    const { workingOrderId, menu, pick, keepOrder } = (event as CustomEvent<SwitchBillDetail>)
+      .detail;
     const current = this.#tableOpener.nextRoundPick(pick);
     const shown = await this.#switchToBill(workingOrderId, menu, keepOrder);
     if (shown) {
