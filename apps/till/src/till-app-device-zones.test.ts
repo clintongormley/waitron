@@ -1033,30 +1033,33 @@ it.each([false, true])(
         { smallScreen },
       );
       await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
-      const chooser = await openZoneChooser(el);
+      let chooser = await openZoneChooser(el);
       const mark = () =>
         chooser.querySelector('[data-floor-counter-zone="bar"] [data-mark="ready"]');
       await vi.waitFor(() => expect(mark()?.textContent).toBe("1 ready"));
       expect(getComputedStyle(mark()!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
       expect(listCounterWaiting).toHaveBeenCalledTimes(1);
+      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      const overview = el.shadowRoot!.querySelector("till-floor-screen")!.shadowRoot!;
+      const card = () => overview.querySelector('[data-floor-overview-counter="bar"]');
+      const counts = () =>
+        [...(card()?.querySelectorAll("dl > div > dd:first-of-type") ?? [])].map(
+          (count) => count.textContent,
+        );
+      await vi.waitFor(() => expect(counts()).toEqual(["1", "1", "1"]));
+      chooser = await openZoneChooser(el);
 
       listCounterWaiting.mockResolvedValue([ready, hidden]);
       stream.event("ready");
       stream.event("change", JSON.stringify([{ type: "ticket_items" }]));
       await vi.waitFor(() => expect(mark()?.textContent).toBe("2 ready"));
       expect(chooser.querySelector('[data-floor-counter-zone="shop"]')).toBeNull();
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await userEvent.keyboard("{Escape}");
       const bar = page.getByRole("button", { name: /Bar.*1 ready to hand over/ });
-      const overview = el.shadowRoot!.querySelector("till-floor-screen")!.shadowRoot!;
-      const card = () => overview.querySelector('[data-floor-overview-counter="bar"]');
       await vi.waitFor(() => {
         expect(card()?.textContent ?? "").toContain("Pickup cake");
         expect(card()?.textContent ?? "").toContain("Moved coffee");
-        expect(
-          [...(card()?.querySelectorAll("dl > div > dd:first-of-type") ?? [])].map(
-            (count) => count.textContent,
-          ),
-        ).toEqual(["2", "0", "1"]);
+        expect(counts()).toEqual(["2", "0", "1"]);
       });
       expect(overview.querySelector('[data-floor-overview-counter="shop"]')).toBeNull();
       listWorkingOrders.mockResolvedValue([parkedOrder]);
@@ -1330,8 +1333,13 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await openZoneChooser(el);
     await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
     const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
-    const bar = floor.shadowRoot!.querySelector('[data-floor-overview-counter="bar"]');
-    expect(bar?.querySelector("dl > div:last-child > dd")?.textContent).toBe("1");
+    await vi.waitFor(() =>
+      expect(
+        floor.shadowRoot!.querySelector(
+          '[data-floor-overview-counter="bar"] dl > div:last-child > dd',
+        )?.textContent,
+      ).toBe("1"),
+    );
   });
 
   it("clears the basket refusal but leaves any other message", async () => {

@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from "lit";
+import { heldOrdersOutsideBasket } from "../state/counter-zone-summaries.js";
 import "./till-counter-floor.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 
@@ -10,7 +11,7 @@ export function counterFloorView(
     .zoneId=${screen.selectedServiceZoneId}
     .live=${screen.live}
     .refresh=${screen.refreshFloorOrders}
-    .parked=${screen.heldOrders.filter((order) => order.id !== screen.store.id)}
+    .parked=${heldOrdersOutsideBasket(screen.heldOrders, screen.store.id)}
     .tables=${screen.tables}
     .zones=${screen.zones}
     .waiting=${screen.counterWaiting}

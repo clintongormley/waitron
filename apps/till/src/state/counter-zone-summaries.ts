@@ -8,6 +8,10 @@ export function isHeldCounterOrder(order: CounterFloorOrder): order is HeldOrder
   return "partyId" in order;
 }
 
+export function heldOrdersOutsideBasket(held: readonly HeldOrderSummary[], openOrderId: string) {
+  return held.filter(({ id }) => id !== openOrderId);
+}
+
 export function counterFloorRows(
   zoneId: string,
   waiting: readonly CounterWaitingOrder[],
@@ -55,9 +59,9 @@ export function counterZoneSummaries(
   held: readonly HeldOrderSummary[],
   openOrderId: string,
 ): CounterZoneSummary[] {
-  const parkedOrders = held.filter(({ id }) => id !== openOrderId);
+  const otherHeld = heldOrdersOutsideBasket(held, openOrderId);
   return zones.map(({ id, name }) => {
-    const rows = counterFloorRows(id, waiting, parkedOrders);
+    const rows = counterFloorRows(id, waiting, otherHeld);
     const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
     const parked = rows.filter(({ kind }) => kind === "parked").length;
     sortCounterSection(ready, "ready");
