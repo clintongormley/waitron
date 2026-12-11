@@ -613,9 +613,10 @@ export class TillFindBillScreen extends LitElement {
   #subtitle(): string {
     if (this.#searching && this.found !== null)
       return countText(this.found, "find_page.found", "find_page.found_one");
-    if (this.dates.preset !== "custom") return label(`paid_${this.dates.preset}`);
+    const period = this.kind === "corrective" ? "issued" : "paid";
+    if (this.dates.preset !== "custom") return label(`${period}_${this.dates.preset}`);
     if (this.dateInvalid) return label("custom");
-    return fill(label("paid_custom"), {
+    return fill(label(`${period}_custom`), {
       range: formatDateRange(this.dateFrom, this.dateTo, currentLocale()),
     });
   }

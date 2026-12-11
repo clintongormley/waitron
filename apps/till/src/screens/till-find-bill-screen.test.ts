@@ -440,6 +440,32 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
+it("a list of corrections or credits says Issued for its period; every other kind says Paid", async () => {
+  const { el, fetcher } = await mount();
+  await ready(el);
+  await pick(el, "kind", "corrective");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(topBar(el).subtitle).toBe("Issued today");
+  await choose(el, "custom");
+  await el.updateComplete;
+  for (const [name, value] of [
+    ["from", "2026-10-25"],
+    ["to", "2026-10-26"],
+  ])
+    dateFilter(el)
+      .shadowRoot!.querySelector(`wt-input[name="${name}"]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  await vi.waitFor(() =>
+    expect(topBar(el).subtitle).toBe("Issued 25\u00a0– 26\u00a0Oct\u00a02026"),
+  );
+  await choose(el, "today");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Issued today"));
+  await pick(el, "kind", "any");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Paid today"));
+});
 it("a row opens on a click only while the screen is active and not busy", async () => {
   const { el } = await mount();
   await ready(el);
