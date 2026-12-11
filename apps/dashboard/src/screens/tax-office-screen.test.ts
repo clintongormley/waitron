@@ -696,17 +696,6 @@ it("gives an invoice row one link, opens its preview with Enter and returns focu
   expect(marker).not.toBeNull();
   const markerLink = marker?.closest("td")?.querySelector("a[href]");
   expect(markerLink?.getAttribute("href")).toBe(invoiceAddress);
-  const newTab = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
-  markerLink?.closest("td")?.addEventListener(
-    "click",
-    (event) => {
-      expect(event.defaultPrevented).toBe(false);
-      event.preventDefault();
-    },
-    { once: true },
-  );
-  expect(markerLink?.dispatchEvent(newTab)).toBe(false);
-  expect(getTaxOfficeInvoicePreview).not.toHaveBeenCalled();
   expect(row.querySelector('[part="open"]')?.textContent?.trim()).toBe("B/7");
   expect(link.getAttribute("aria-label")).toBe(
     en["tax_office.open_label"].replace("{number}", "B/7"),

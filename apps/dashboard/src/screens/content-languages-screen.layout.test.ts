@@ -94,7 +94,7 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(row.querySelector('[part~="required-language"]')?.textContent).toContain(
           fill("venue_languages.required_in", { area }),
         );
-        expect(!!row.querySelector("[data-test=edit-translations-ca]")).toBe(width !== 390);
+        expect(!!row.querySelector('td:last-child [part="row-link-chevron"]')).toBe(width !== 390);
         expect(getComputedStyle(row.querySelector('[part~="required-language"]')!).display).toBe(
           width === 390 ? "block" : "inline-flex",
         );

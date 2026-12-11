@@ -1676,10 +1676,10 @@ describe("dashboard Orders", () => {
     );
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const actions = [...table.shadowRoot!.querySelectorAll("wt-row-actions")].map((menu) =>
-      menu.getAttribute("label"),
-    );
-    expect(actions).toEqual([]);
+    expect(table.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
+    expect(
+      table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+    ).toBeNull();
     const markers = [
       ...table.shadowRoot!.querySelectorAll('tbody td:last-child wt-icon[name="chevron-right"]'),
     ];

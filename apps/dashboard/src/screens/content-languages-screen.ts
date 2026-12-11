@@ -494,12 +494,6 @@ export class ContentLanguagesScreen extends LitElement {
     </wt-button>`;
   }
 
-  #editAll(code: string) {
-    return html`<wt-button variant="link" inert data-test=${`edit-translations-${code}`}
-      >${t("content_languages.edit_all")}</wt-button
-    >`;
-  }
-
   #languageColumns(
     config: ContentLanguages,
     rules: TranslationLanguageRules,
@@ -568,11 +562,7 @@ export class ContentLanguagesScreen extends LitElement {
         pinned: "end",
         align: "end",
         cell: (code) =>
-          this.#count(code) === 0
-            ? rowLinkChevron()
-            : this.narrow
-              ? this.#missing(code, rules)
-              : this.#editAll(code),
+          this.narrow && this.#count(code) ? this.#missing(code, rules) : rowLinkChevron(),
       },
     ];
   }

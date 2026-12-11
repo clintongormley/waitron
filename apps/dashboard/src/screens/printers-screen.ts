@@ -3574,15 +3574,19 @@ export class PrintersScreen extends LitElement {
 
   #printerColumns(rows: PrinterTableRow[]): DataTableColumn<PrinterTableRow>[] {
     const agentOptions = this.#printerAgentOptions(rows);
-    const key = JSON.stringify([currentLocale(), agentOptions]);
+    const hasMenu = this.canManage || rows.some(({ kind }) => kind === "receipt");
+    const key = JSON.stringify([currentLocale(), agentOptions, hasMenu]);
     if (key !== this.#printerColumnKey) {
       this.#printerColumnKey = key;
-      this.#printerColumnList = this.#buildPrinterColumns(agentOptions);
+      this.#printerColumnList = this.#buildPrinterColumns(agentOptions, hasMenu);
     }
     return this.#printerColumnList;
   }
 
-  #buildPrinterColumns(agentOptions: PrinterFilterOptions): DataTableColumn<PrinterTableRow>[] {
+  #buildPrinterColumns(
+    agentOptions: PrinterFilterOptions,
+    hasMenu: boolean,
+  ): DataTableColumn<PrinterTableRow>[] {
     const idOf = printerRowId;
     const paperOf = (r: PrinterTableRow) =>
       r.kind === "receipt" ? r.printer.paperWidth : r.row.media;
@@ -3703,7 +3707,8 @@ export class PrintersScreen extends LitElement {
       },
       {
         key: "actions",
-        label: t("printers.actions"),
+        label: t(hasMenu ? "printers.actions" : "printers.open"),
+        hideHeadingLabel: !hasMenu,
         pinned: "end",
         cell: (r) =>
           r.kind === "receipt"

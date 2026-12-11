@@ -107,6 +107,12 @@ export const phoneRowStyles = css`
     padding-inline: 0;
   }
 
+  :host([phone-rows]) td[data-actions]:has(> [part~="row-link-chevron"]) {
+    min-inline-size: var(--wt-tap-min);
+    text-align: center;
+    vertical-align: middle;
+  }
+
   :host([phone-rows]) td[data-actions]::before {
     border-inline-start: 0;
   }

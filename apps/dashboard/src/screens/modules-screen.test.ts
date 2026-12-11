@@ -216,12 +216,16 @@ it("confirms provider Off separately from configuration and keeps attached-reade
 it("shows a linked chevron when Configure is the provider's only action", async () => {
   const el = await mount(
     modulesClient({
+      listModules: vi
+        .fn()
+        .mockResolvedValue([{ id: "sumup", category: "card-provider", enabled: true }]),
       listPaymentProviders: vi
         .fn()
         .mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]),
     }),
   );
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  expect(table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]')).toBeNull();
   const row = table.shadowRoot!.querySelector('tr[data-row-key="card-provider:sumup"]')!;
   expect(row.querySelector("wt-row-actions")).toBeNull();
   const marker = row.querySelector('td:last-child wt-icon[name="chevron-right"]');

@@ -161,7 +161,22 @@ export function columnGroups(columns: readonly { group?: string }[], leadingCell
   </tr>`;
 }
 
-export function headingLabel(column: { key: string; label: string; hideHeadingLabel?: boolean }) {
+export function headingLabel(column: {
+  key: string;
+  label: string;
+  hideHeadingLabel?: boolean;
+  pinned?: "start" | "end";
+  sortValue?: unknown;
+}) {
+  if (
+    column.key === "actions" &&
+    column.pinned === "end" &&
+    column.sortValue === undefined &&
+    !column.hideHeadingLabel
+  ) {
+    return html`<wt-icon name="kebab"></wt-icon
+      ><span class="visually-hidden">${column.label}</span>`;
+  }
   return html`<span
     part=${`column-heading-${column.key}`}
     class=${column.hideHeadingLabel ? "visually-hidden" : "heading-label"}

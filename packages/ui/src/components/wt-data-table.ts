@@ -2694,10 +2694,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 withHeadingHelp(
                   column,
                   column.sortValue === undefined
-                    ? column.key === "actions" && column.pinned === "end"
-                      ? html`<wt-icon name="kebab"></wt-icon
-                          ><span class="visually-hidden">${column.label}</span>`
-                      : headingLabel(column)
+                    ? headingLabel(column)
                     : html`<button
                         class="sort"
                         part=${`column-sort-${column.key}`}

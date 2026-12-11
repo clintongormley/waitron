@@ -395,7 +395,10 @@ it("shows the main and required languages, and warns above the rows about missin
   );
   expect(rows(el)[2]!.textContent).toContain("Blank names use English");
   expect(q(el, "[data-test=missing-translations-en-GB]")).toBeNull();
-  expect(q(el, "[data-test=edit-translations-en]")!.textContent!.trim()).toBe("Edit all");
+  const openAll = rowOf(el, "en").querySelector('td:last-child [part="row-link-chevron"]');
+  expect(openAll?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
+    "/translations/language/en",
+  );
   expect(q(el, "[data-test=missing-translations-ca]")!.textContent!.trim()).toBe("2 missing");
 });
 
@@ -984,7 +987,6 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     expect(opener.getAttribute("aria-label")).toBe(
       `${t("content_languages.edit_all")}: ${name("en")}`,
     );
-    expect(q(el, "[data-test=edit-translations-en]")).toBeNull();
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
     target.rowClick = opens;

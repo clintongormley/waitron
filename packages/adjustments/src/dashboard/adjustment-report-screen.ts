@@ -749,7 +749,7 @@ export class AdjustmentReportScreen extends LitElement {
         sortValue: (row) => row.approvalsGiven,
         cell: (row) => (row.approvalsGiven === null ? NONE : count(row.approvalsGiven)),
       },
-      rowLinkColumn(t("adjustment_report.column.action")),
+      rowLinkColumn(t("adjustment_report.view_entries")),
     ];
   }
 

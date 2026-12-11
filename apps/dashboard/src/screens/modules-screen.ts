@@ -387,7 +387,7 @@ export class ModulesScreen extends LitElement {
         : "modules.needs_setup",
     );
   }
-  #columns(): DataTableColumn<ModuleRow>[] {
+  #columns(rows: readonly ModuleRow[]): DataTableColumn<ModuleRow>[] {
     return [
       {
         key: "name",
@@ -415,6 +415,11 @@ export class ModulesScreen extends LitElement {
       {
         key: "actions",
         label: t("staff.actions"),
+        hideHeadingLabel: !rows.some((row) =>
+          row.category === "module"
+            ? this.canManageModules
+            : this.#providerConnected(row) || this.#canSwitchProvider(row),
+        ),
         pinned: "end",
         cell: (row) =>
           row.category === "module" && this.canManageModules
@@ -440,17 +445,26 @@ export class ModulesScreen extends LitElement {
       row.category === "card-provider" && this.panels.some((panel) => panel.providerId === row.id)
     );
   }
-  #providerActions(row: ModuleRow) {
-    const panel = this.#hasPanel(row);
-    const connected = this.providers?.some(
-      (provider) => provider.providerId === row.id && provider.state === "connected",
+  #providerConnected(row: ModuleRow): boolean {
+    return (
+      this.providers?.some(
+        (provider) => provider.providerId === row.id && provider.state === "connected",
+      ) ?? false
     );
-    if (!panel && !connected) return nothing;
-    const canSwitch =
-      panel &&
+  }
+  #canSwitchProvider(row: ModuleRow): boolean {
+    return (
+      this.#hasPanel(row) &&
       this.canManageProviders &&
       this.menu?.find((module) => module.id === "payments" && module.category === "module")
-        ?.enabled !== false;
+        ?.enabled !== false
+    );
+  }
+  #providerActions(row: ModuleRow) {
+    const panel = this.#hasPanel(row);
+    const connected = this.#providerConnected(row);
+    if (!panel && !connected) return nothing;
+    const canSwitch = this.#canSwitchProvider(row);
     if (panel && !canSwitch && !connected) return rowLinkChevron();
     const switchModule = canSwitch
       ? html`<wt-button
@@ -590,7 +604,7 @@ export class ModulesScreen extends LitElement {
               .rows=${rows ?? []}
               .loading=${rows === undefined}
               .loadingMessage=${text("modules.loading")}
-              .columns=${this.#columns()}
+              .columns=${this.#columns(rows ?? [])}
               .rowKey=${(row: ModuleRow) => `${row.category}:${row.id}`}
               .rowClick=${(row: ModuleRow, opener: HTMLElement) => this.#openProvider(row, opener)}
               .rowHref=${(row: ModuleRow) => (this.#hasPanel(row) ? this.#providerHref(row) : null)}

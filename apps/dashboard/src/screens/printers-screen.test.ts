@@ -15676,13 +15676,23 @@ describe("one table for every printer", () => {
     },
   );
 
-  it("a role without hardware.manage sees A4 printers with no row menu and no Edit in their details", async () => {
-    const { el } = await mountTable({}, false);
+  it("lets a view-only role open an office printer from a 44 px target on the phone list", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    const { el } = await mountTable({ listPrinters: vi.fn().mockResolvedValue([]) }, false);
+    const subject = table(el);
+    await vi.waitFor(() => expect(subject.hasAttribute("phone-rows")).toBe(true));
     for (const id of ["pp1", "pp2", "pp3"]) expect(menuIn(el, id), id).toBeNull();
-    expect(table(el).columns.map(({ key }) => key)).toContain("actions");
+    expect(
+      subject.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+    ).toBeNull();
     const cell = printerRowLink(el, "pp1").closest("tr")!.querySelector("td:last-child")!;
     expect(cell.querySelector('wt-icon[name="chevron-right"]')).not.toBeNull();
-    await userEvent.click(cell.querySelector("a")!);
+    const endLink = cell.querySelector("a.pinned-row-link")!;
+    expect(endLink.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    expect(endLink.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await userEvent.click(endLink);
     await flush(el);
     expect(inDetails(el, "[data-test=edit-page-printer-details]")).toBeNull();
   });
