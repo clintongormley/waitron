@@ -8,6 +8,8 @@ import {
   enumType,
   flag,
   id,
+  json,
+  jsonShapeCheck,
   label,
   newId,
   nowIso,
@@ -66,6 +68,7 @@ export const printJobs = table(
     claimedBy: id("claimed_by").references(() => printAgents.id),
     // Office pages are rendered on request. Thermal jobs carry their ESC/POS bytes.
     payload: binary("payload"),
+    reprintDocument: json<unknown>("reprint_document"),
     // Drawer pulses share transport delivery but are claimed once and cannot be resent.
     kind: label("kind").$type<"document" | "drawer" | "a4">().notNull().default("document"),
     // Null for other documents and drawer jobs; false for a receipt original, true for a copy.
@@ -117,6 +120,10 @@ export const printJobs = table(
       sql`(${t.lastDeliveryFailure} is null) = (${t.lastDeliveryFailureAt} is null)`,
     ),
     check("print_jobs_payload_ck", sql`(${t.kind} = 'a4') = (${t.payload} is null)`),
+    check(
+      "print_jobs_reprint_document_ck",
+      sql`${t.reprintDocument} is null or (${jsonShapeCheck(t.reprintDocument, "object")})`,
+    ),
     check("print_jobs_a4_sale_ck", sql`${t.kind} <> 'a4' or ${t.saleId} is not null`),
     check("print_jobs_page_document_ck", enumCheck(t.pageDocument)),
     check("print_jobs_page_designation_ck", enumCheck(t.pageDesignation)),

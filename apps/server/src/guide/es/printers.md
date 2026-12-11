@@ -159,19 +159,24 @@ el resultado, comprueba si el cajón se abrió antes de volver a abrirlo.
 
 Si moviste efectivo a mano, [regístralo en la caja](table-service.md#drawer-cash-entry).
 
-Si un trabajo se envió a una impresora de tickets, **Reimprimir** ofrece impresoras de tickets.
-Si el original ya se imprimió, obtendrás un duplicado. Para imprimir en A4 una copia de una
-factura enviada a una impresora de tickets, usa **Pedidos**.
-También puedes reimprimir una comanda de estación o un justificante de devolución en una
-impresora al menos igual de ancha. Una impresión que espera en una impresora deshabilitada, o en una impresora USB o Bluetooth que
-ningún agente ve, se puede mover igual, y allí se cancela. Las demás impresiones solo se reimprimen en su propia impresora. Reimprime un justificante
-de pago desde aquí mientras sus datos sigan disponibles. Puedes reimprimir un justificante de
-devolución durante siete días. Elige **Trabajos de impresión anteriores**
-para encontrar un trabajo anterior a los últimos 100.
+Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. Si ya se imprimió
+el original, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una
+impresora de tickets, usa **Pedidos**.
+
+Al elegir impresora para una comanda o un aviso de corrección de cocina, puedes encontrar
+opciones con papel más estrecho. Para un justificante de devolución, elige una impresora con
+papel al menos tan ancho como el de la impresión original. Puedes reimprimir un justificante de
+devolución durante siete días. Las demás impresiones solo se reimprimen en su impresora original.
+
+Puedes trasladar una impresión en espera en una impresora deshabilitada o que ningún agente ve.
+Al trasladarla, la cola cancela la impresión en la primera impresora. Puedes reimprimir un
+justificante de pago desde aquí mientras sus datos sigan disponibles. Elige **Trabajos de
+impresión anteriores** para encontrar un trabajo anterior a los últimos 100.
 
 Si la cola indica que los datos guardados de una impresión han caducado, abre **Pedidos**
-para imprimir el ticket o la factura desde la venta. Ya no puedes reimprimir desde ese trabajo
-comandas de estación, recibos de devolución, comprobantes de pago ni informes si sus datos se han eliminado.
+para imprimir el ticket o la factura desde la venta. Solo puedes reimprimir comandas, avisos
+de corrección, justificantes de devolución o de pago e informes mientras el trabajo conserve
+sus datos.
 
 ## Agentes de impresión {#print-agents}
 

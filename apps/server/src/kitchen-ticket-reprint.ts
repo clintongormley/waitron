@@ -176,6 +176,7 @@ export async function reprintOrderTickets(
       continue;
     }
     same.bytes = joinKitchenTickets(same.bytes, hold.bytes);
+    same.document = { ...same.document, parts: [same.document.parts[0], hold.document.parts[0]] };
     same.stationIds = [...new Set([...same.stationIds, ...hold.stationIds])];
     same.lineIds = [...new Set([...same.lineIds, ...hold.lineIds])];
   }

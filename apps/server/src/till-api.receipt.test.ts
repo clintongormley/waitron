@@ -1925,6 +1925,7 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
       expect(jobs[0]!.claimTokenHash).toBeNull();
       expect(jobs[0]!.printerHold).toBeNull();
       expect(jobs[0]).toMatchObject({
+        reprintDocument: null,
         pageDocument: null,
         pageLanguage: null,
         pageDesignation: null,
@@ -1938,6 +1939,7 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
           "printerId",
           "saleId",
           "payload",
+          "reprintDocument",
           "kind",
           "receiptCopy",
           "pageDocument",

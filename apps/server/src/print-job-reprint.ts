@@ -30,6 +30,7 @@ import {
 import { expireInvoiceDeliveryClaims, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readA4QueueInvoice } from "./print-job-a4.js";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
+import { renderSavedKitchenPrintDocument } from "./kitchen-ticket-document.js";
 import { enqueueInvoiceReceipt, type LayOutSaleReceipt } from "./receipt-print.js";
 
 /** Whether an agent can reach `printer` now. */
@@ -72,16 +73,12 @@ export function isStuckJob(
 
 export type ReprintRule = "any" | "wide_enough" | "own";
 
-/**
- * Which other printers a printout may go to: a sale's receipt or invoice, laid out again, any; a
- * kitchen ticket or refund receipt whose bytes name `widthDots`, one at least as wide; anything
- * else none.
- */
 export function reprintRule(
   saleId: string | null,
   widthDots: number | null,
+  laysOutAgain = false,
 ): { rule: ReprintRule; fits: (printerDots: number) => boolean } {
-  if (saleId !== null) return { rule: "any", fits: () => true };
+  if (saleId !== null || laysOutAgain) return { rule: "any", fits: () => true };
   if (widthDots === null) return { rule: "own", fits: () => false };
   return { rule: "wide_enough", fits: (printerDots) => printerDots >= widthDots };
 }
@@ -107,11 +104,7 @@ export function isCompletedReceiptOriginal(job: {
   );
 }
 
-/**
- * Resend a job on `printerId`, as {@link reprintRule} allows: a receipt or full invoice laid out
- * again for it, as a marked copy if its original printed; a kitchen ticket or refund receipt
- * centred on it. A job {@link isStuckJob} says is stuck is ended there so it never prints twice.
- */
+/** End a stuck job in the same transaction as its replacement so both copies cannot print. */
 export async function reprintJobOn(
   tx: Transaction,
   layOut: LayOutSaleReceipt,
@@ -130,6 +123,7 @@ export async function reprintJobOn(
         deletedAt: printers.deletedAt,
         transport: printers.transport,
         localKey: printers.localKey,
+        ...receiptRollColumns,
       },
     })
     .from(printJobs)
@@ -140,8 +134,18 @@ export async function reprintJobOn(
   assertPrintPayload(job);
   const completedOriginal = isCompletedReceiptOriginal(job);
   const targetId = printerId ?? job.printerId;
-  if (!completedOriginal && targetId === job.printerId)
-    return resendInvoicePrintJob(tx, layOut, jobId, personId, now);
+  if (!completedOriginal && targetId === job.printerId) {
+    const payload = renderSavedKitchenPrintDocument(job.reprintDocument, found.printer);
+    return resendInvoicePrintJob(
+      tx,
+      layOut,
+      jobId,
+      personId,
+      now,
+      undefined,
+      payload === undefined ? undefined : { printerId: targetId, payload },
+    );
+  }
   if (completedOriginal && found.printer.deletedAt !== null)
     throw new AppError("printer.not_found", { id: job.printerId });
   const resendable = completedOriginal || canResendPrintJob(job);
@@ -163,26 +167,11 @@ export async function reprintJobOn(
       personId,
       now,
     );
-  const printerDots = textGrid(target.paperWidth, target.resolution).widthDots;
-  let payload: Uint8Array;
-  if (job.saleId !== null) {
-    payload = await layOut(tx, job.saleId, job.receiptCopy === true, target, job.pageLanguage);
-  } else {
-    const linked =
-      job.tenderRefundId !== null ||
-      (
-        await tx.execute<{ linked: number }>(
-          sql`select ${linkedKitchenPrintoutSql(job.resendOf ?? job.id)} as linked`,
-        )
-      ).rows[0]?.linked === 1;
-    const area = linked && job.payload !== null ? readPrintArea(job.payload) : null;
-    const { rule, fits } = reprintRule(null, area?.widthDots ?? null);
-    if (rule === "own" || area === null)
-      throw new AppError("print_job.own_printer_only", { id: jobId });
-    if (!fits(printerDots))
-      throw new AppError("print_job.printer_unsuitable", { id: jobId, printerId: targetId });
-    payload = area.centredOn(printerDots);
-  }
+  const payload =
+    job.saleId === null
+      ? (renderSavedKitchenPrintDocument(job.reprintDocument, target) ??
+        (await centreStoredPrintout(tx, job, target)))
+      : await layOut(tx, job.saleId, job.receiptCopy === true, target, job.pageLanguage);
   if (stuck) {
     if (!(await endMovedPrintJob(tx, jobId)))
       throw new AppError("print_job.not_resendable", { id: jobId });
@@ -192,6 +181,26 @@ export async function reprintJobOn(
     printerId: targetId,
     payload,
   });
+}
+
+async function centreStoredPrintout(
+  tx: Transaction,
+  job: typeof printJobs.$inferSelect,
+  target: { id: string } & EscSetting,
+): Promise<Uint8Array> {
+  const linked =
+    job.tenderRefundId !== null ||
+    (
+      await tx.execute<{ linked: number }>(
+        sql`select ${linkedKitchenPrintoutSql(job.resendOf ?? job.id)} as linked`,
+      )
+    ).rows[0]?.linked === 1;
+  const area = linked && job.payload !== null ? readPrintArea(job.payload) : null;
+  if (area === null) throw new AppError("print_job.own_printer_only", { id: job.id });
+  const printerDots = textGrid(target.paperWidth, target.resolution).widthDots;
+  if (printerDots < area.widthDots)
+    throw new AppError("print_job.printer_unsuitable", { id: job.id, printerId: target.id });
+  return area.centredOn(printerDots);
 }
 
 async function reprintA4Invoice(
