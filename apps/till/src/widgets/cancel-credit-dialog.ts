@@ -1,4 +1,5 @@
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
+import { conjunctionList } from "@waitron/shared";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -7,7 +8,7 @@ import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitr
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { trackDialog } from "./track-dialog.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, isTakePaymentRefusal, type DialogRefusal } from "../state/bill-payment.js";
@@ -478,10 +479,24 @@ export class TillCancelCreditDialog extends LitElement {
     const fieldError = this.#reasonError(own);
     const unserved = this.#unservedShown();
     const served = this.shownRefusal?.served;
+    const unservedInFooter =
+      unserved !== null &&
+      this.forPayment &&
+      this.shownRefusal?.canStop !== true &&
+      servableDishes(unserved, this.canMarkServed).length === 0;
+    let error = this.#bottomMessage();
+    if (unservedInFooter) {
+      error =
+        unserved.length === 0
+          ? t("split.unserved")
+          : fill(t("split.payment_unserved"), {
+              dishes: conjunctionList(unserved.map(unservedDishText), currentLocale()),
+            });
+    }
     return html`<div class="body">
       <p data-cancel-credit-scope>${this.#scopeText()}</p>
       ${this.mode === "split" ? nothing : this.#reasonField(fieldError)}
-      ${unserved === null ? nothing : this.#unservedBody(unserved)}
+      ${unserved === null || unservedInFooter ? nothing : this.#unservedBody(unserved)}
       ${served === undefined ? nothing : this.#servedBody(served)}
       ${
         this.mode === "split"
@@ -490,7 +505,7 @@ export class TillCancelCreditDialog extends LitElement {
               ${t(this.customer === null ? "cancel_credit.approval_next" : "cancel_credit.approval_full")}
             </p>`
       }
-      <wt-form-actions ?stacked=${this.#phone.matches} .error=${this.#bottomMessage()}
+      <wt-form-actions ?stacked=${this.#phone.matches} .error=${error}
         >${recoveryLink(this.shownRefusal)}
         <wt-button
           slot="cancel"

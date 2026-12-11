@@ -1914,8 +1914,19 @@ describe("payment choices on an issued table bill", () => {
     const root = reopenDialog(el)!.shadowRoot!;
     await reopenDialog(el)!.updateComplete;
     await userEvent.click(root.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!);
-    await expect.poll(() => text(root.querySelector("[data-split-unserved]"))).toContain("Steak");
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe("This bill cannot be reopened because these dishes are not marked served: Steak.");
+    expect(root.querySelector("[data-split-unserved]")).toBeNull();
     expect(root.querySelector("[data-split-stop-unserved]")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-cancel-credit-confirm]")
+        ?.disabled,
+    ).toBe(true);
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-cancel-credit-close]")
+        ?.disabled,
+    ).toBe(false);
     expect(tableOrder(el).orderId).toBe("wo-4");
     expect(splitAfterPrint).toHaveBeenCalledExactlyOnceWith("wo-4", {
       signal: expect.any(AbortSignal),

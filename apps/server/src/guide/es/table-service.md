@@ -1636,9 +1636,9 @@ mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves prime
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
 En un punto de venta que toma pedidos, elige **Factura completa en su lugar** debajo de las opciones de cobro ([Emitir una factura completa](table-service.md#full-invoice)).
-Los artículos cobrados aparte con **Artículos** llevan un ticket propio, salvo que Cobrar muestre
-**Factura completa** y el cliente, como en una factura completa impresa: entonces llevan una factura
-completa para ese cliente. En un punto de venta que toma pedidos, elige **Cambiar** para indicar
+Cuando cobras algunos platos con **Artículos**, llevan una factura completa para el cliente de
+la cuenta si ya se imprimió una factura completa o si la cuenta reabierta tiene factura completa.
+En las demás cuentas, los platos llevan un ticket propio. En un punto de venta que toma pedidos, elige **Cambiar** para indicar
 otro cliente o **Ticket en su lugar** para un ticket. La elección vale para este cobro y la cuenta
 conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo
 de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket
@@ -1656,8 +1656,7 @@ devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**.
 indica cuántas personas quedan por pagar, incluida esta.
 En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** te piden que
 confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas solo algunos platos
-en **Artículos**, la revisión avisa de que una factura rectificativa anulará la factura impresa.
-La cuenta se reabre al cobrar.
+en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
 En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
 **Quedará por pagar**. Si el comensal quiere un documento por separado, elige **Ticket propio** en
