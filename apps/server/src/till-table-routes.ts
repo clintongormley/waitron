@@ -440,10 +440,7 @@ export function mountTillTableRoutes(
       const tableId = requireTargetTable(c.req.param("id"), "tableId");
       const kind = c.req.param("kind");
       if (kind !== "no_order_yet" && kind !== "quiet_table") throw invalid("kind");
-      const body = asObject(await readRawJsonBody<unknown>(c));
-      if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
-      const partyId = body.partyId.toLowerCase();
-      const dueAt = new Date(requireShownDueAt(body.dueAt)).toISOString();
+      const { partyId, dueAt } = shownWarning(await readRawJsonBody<unknown>(c));
       await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ tableId }]);
         await snoozeTableWarning(tx, tableId, partyId, kind, dueAt, Date.now());
@@ -456,10 +453,7 @@ export function mountTillTableRoutes(
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const tableId = requireTargetTable(c.req.param("id"), "tableId");
-      const body = asObject(await readRawJsonBody<unknown>(c));
-      if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
-      const partyId = body.partyId.toLowerCase();
-      const dueAt = new Date(requireShownDueAt(body.dueAt)).toISOString();
+      const { partyId, dueAt } = shownWarning(await readRawJsonBody<unknown>(c));
       await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ tableId }]);
         await checkQuietTable(tx, tableId, partyId, dueAt, Date.now());
@@ -697,4 +691,13 @@ export function mountTillTableRoutes(
       return c.json(bills);
     }),
   );
+}
+
+function shownWarning(raw: unknown): { partyId: string; dueAt: string } {
+  const body = asObject(raw);
+  if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
+  return {
+    partyId: body.partyId.toLowerCase(),
+    dueAt: new Date(requireShownDueAt(body.dueAt)).toISOString(),
+  };
 }

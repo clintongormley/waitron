@@ -95,17 +95,39 @@ it("Checked clears the quiet warning and refuses a deadline it cannot read", asy
   const warning = { kind: "quiet_table", dueAt: "2026-11-28T20:20:00.000Z" };
   const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:25:00.000Z"));
   try {
-    for (const deadline of [{}, { dueAt: null }, { dueAt: 5 }, { dueAt: "soon" }]) {
+    for (const deadline of [
+      {},
+      { dueAt: null },
+      { dueAt: 5 },
+      { dueAt: "soon" },
+      { dueAt: "2026-10-22" },
+    ]) {
       expect(await send(v.app, v.cookie, "POST", route, { partyId, ...deadline })).toEqual({
         status: 400,
         json: { code: "management.request_invalid", params: { field: "dueAt" } },
       });
     }
+    for (const party of [{}, { partyId: 5 }, { partyId: "x" }]) {
+      expect(await send(v.app, v.cookie, "POST", route, { ...party, ...warning })).toEqual({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "partyId" } },
+      });
+    }
+    expect(await send(v.app, v.cookie, "POST", route, [])).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "body" } },
+    });
     expect((await floorRow(v, tableId)).signals).toContainEqual(warning);
     expect((await send(v.app, v.cookie, "POST", route, { partyId, ...warning })).status).toBe(204);
-    expect((await floorRow(v, tableId)).signals).not.toContainEqual(
-      expect.objectContaining({ kind: "quiet_table" }),
-    );
+    const quiet = async () =>
+      (await floorRow(v, tableId)).signals.find(({ kind }) => kind === "quiet_table");
+    expect(await quiet()).toBeUndefined();
+    now.mockReturnValue(Date.parse("2026-11-28T20:30:00.000Z"));
+    expect(await quiet()).toBeUndefined();
+    now.mockReturnValue(Date.parse("2026-11-28T20:44:59.999Z"));
+    expect(await quiet()).toBeUndefined();
+    now.mockReturnValue(Date.parse("2026-11-28T20:45:00.000Z"));
+    expect(await quiet()).toEqual({ kind: "quiet_table", dueAt: "2026-11-28T20:45:00.000Z" });
   } finally {
     now.mockRestore();
   }
