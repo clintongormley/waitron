@@ -112,6 +112,21 @@ function button(screen: FiscalFilingScreen, name: string): HTMLElement {
 }
 
 describe("vf-fiscal-filing-screen", () => {
+  it("shows loading shapes only while the first filing overview is pending", async () => {
+    let answer!: (value: FilingOverviewAnswer) => void;
+    const mounted = mount(vi.fn(() => new Promise((resolve) => (answer = resolve))));
+    const screen = hosts.at(-1)!.querySelector("vf-fiscal-filing-screen")!;
+    try {
+      await expect
+        .poll(() => screen.shadowRoot!.querySelector(".read-list-shapes"), { timeout: 700 })
+        .not.toBeNull();
+    } finally {
+      answer(overview());
+      await mounted;
+    }
+    expect(screen.shadowRoot!.querySelector(".read-list-shapes")).toBeNull();
+  });
+
   it("shows every part's figures and when it was read, and the first read is passive", async () => {
     vi.setSystemTime(new Date("2026-11-10T12:00:00Z"));
     const answer = overview();

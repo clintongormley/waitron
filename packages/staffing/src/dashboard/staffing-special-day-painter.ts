@@ -56,7 +56,13 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
   Draft,
   SpecialDayStaffingEdit
 > {
-  static override styles = [baseStyles, periodColourStyles, paintRowStyles, painterStyles];
+  static override styles = [
+    baseStyles,
+    StaffingPainterBase.loadingStyles,
+    periodColourStyles,
+    paintRowStyles,
+    painterStyles,
+  ];
 
   @property() specialDayId = "";
   protected get identity(): string {
@@ -186,7 +192,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     if (!read)
       return this.loadError
         ? html`<p class="message" role="alert" data-test="load-error">${this.loadError}</p>`
-        : html`<p class="message" data-test="loading">${t("staffing.painter.loading")}</p>`;
+        : this.loadingFeedback();
     if (!read.areas.length)
       return html`<p class="message" data-test="no-areas">${t("staffing.painter.no_areas")}</p>`;
     if (!read.dates.length)
