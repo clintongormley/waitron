@@ -667,7 +667,7 @@ export class TillFloorScreen extends LitElement {
             moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
             snooze: this.canSnoozeWarnings
-              ? (table, warning) => this.#onWarningSnooze(table, warning)
+              ? (table, warning, answer) => this.#onWarningSnooze(table, warning, answer)
               : undefined,
           });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
@@ -899,13 +899,13 @@ export class TillFloorScreen extends LitElement {
       open: (shown) => this.#tableDialogs.openTable(shown),
       leaveHere: (shown) => this.#tableDialogs.leaveHere(shown),
       markWaiting: (kind, shown) => this.#tableDialogs.markWaiting(kind, shown),
-      snooze: (shown, warning) => this.#onWarningSnooze(shown, warning),
+      snooze: (shown, warning, answer) => this.#onWarningSnooze(shown, warning, answer),
     });
   }
 
-  #onWarningSnooze(table: TableState, warning: TableWarning): void {
+  #onWarningSnooze(table: TableState, warning: TableWarning, answer?: "checked"): void {
     if (this.offlineAt !== undefined) return;
-    this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning));
+    this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning, answer));
   }
 }
 

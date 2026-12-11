@@ -1,4 +1,4 @@
-import { css, html, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { warningElapsed, warningLabel, type TableWarning } from "../state/table-signals.js";
@@ -13,8 +13,12 @@ export interface TableWarningSnooze {
   answer?: "snooze" | "checked";
 }
 
-export function snoozeWarningDetail(table: TableState, warning: TableWarning): TableWarningSnooze {
-  return { tableId: table.id, partyId: table.party!.id, ...warning };
+export function snoozeWarningDetail(
+  table: TableState,
+  warning: TableWarning,
+  answer?: "checked",
+): TableWarningSnooze {
+  return { tableId: table.id, partyId: table.party!.id, ...warning, ...(answer && { answer }) };
 }
 
 export function warningChip(
@@ -22,6 +26,7 @@ export function warningChip(
   now: number,
   onSnooze: () => void,
   disabled = false,
+  onChecked?: () => void,
 ): TemplateResult {
   const label = warningLabel(warning);
   return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
@@ -45,6 +50,23 @@ export function warningChip(
     >
       ${t("floor.snooze_warning")}
     </button>
+    ${
+      onChecked === undefined
+        ? nothing
+        : html`<button
+            type="button"
+            class="step-done"
+            data-warning-checked
+            ?disabled=${disabled}
+            aria-label=${`${t("floor.checked_warning")} · ${label}`}
+            @click=${(event: Event) => {
+              event.stopPropagation();
+              onChecked();
+            }}
+          >
+            ${t("floor.checked_warning")}
+          </button>`
+    }
   </span>`;
 }
 
@@ -106,6 +128,10 @@ export const stepChipStyles = css`
     color: var(--wt-color-text);
     font-family: inherit;
     cursor: pointer;
+  }
+
+  .step-chip .step-done:has(+ .step-done) {
+    border-radius: 0;
   }
 
   .step-done:focus-visible {

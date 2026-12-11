@@ -47,7 +47,7 @@ interface ListActions {
   moveDelivery?: (table: TableState) => void;
   moveBooking?: FloorBookingMove;
   moving: (table: TableState) => boolean;
-  snooze?: (table: TableState, warning: TableWarning) => void;
+  snooze?: (table: TableState, warning: TableWarning, answer?: "checked") => void;
 }
 
 type RowActions = Pick<ListActions, "open" | "rooms" | "offline">;
@@ -330,7 +330,7 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                         actions.moving(table),
                       )
                     : warning && actions.snooze
-                      ? actionFor(t("floor.snooze_warning"), () => actions.snooze!(table, warning))
+                      ? warningAnswers(table, warning, actions.snooze, actionFor)
                       : kind === "delivery" &&
                           actions.moveDelivery &&
                           table.movableDeliveries?.length
@@ -340,6 +340,19 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
           },
         )}
       </ul> `;
+}
+
+function warningAnswers(
+  table: TableState,
+  warning: TableWarning,
+  snooze: NonNullable<ListActions["snooze"]>,
+  actionFor: (text: string, run: () => void) => TemplateResult,
+): TemplateResult {
+  const later = actionFor(t("floor.snooze_warning"), () => snooze(table, warning));
+  if (warning.kind !== "quiet_table") return later;
+  return html`<div class="floor-job-answers">
+    ${later}${actionFor(t("floor.checked_warning"), () => snooze(table, warning, "checked"))}
+  </div>`;
 }
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
@@ -582,6 +595,13 @@ export const floorJobListStyles = css`
   }
   .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
     --wt-button-padding-inline: var(--wt-space-2);
+  }
+  .floor-job-answers {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    padding: 0 var(--wt-space-3) var(--wt-space-2);
   }
   .floor-job-open {
     align-self: stretch;

@@ -5,7 +5,7 @@ import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "../widge
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { mapLook } from "../state/floor-look.js";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
@@ -177,6 +177,27 @@ describe("till-floor-screen: a table's order warning", () => {
       { partyId: "p9", kind: "no_order_yet", dueAt: "2026-10-22T20:00:00.000Z", tableId: "t9" },
     ]);
     expect(opened).toEqual([]);
+  });
+
+  it("offers Checked beside Snooze on a quiet table's chip, and sends each answer", async () => {
+    const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
+    const opened = record(el, "open-table");
+    const sent = record(el, "table-warning-snooze");
+    const checked = cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
+    expect(checked.getAttribute("aria-label")).toBe("Checked · Check the table");
+    expect(checked.previousElementSibling).toBe(doneOf(el));
+    await userEvent.click(doneOf(el)!);
+    await userEvent.click(checked);
+    const warning = { partyId: "p9", kind: "quiet_table", dueAt: inMinutes(0), tableId: "t9" };
+    expect(sent).toEqual([warning, { ...warning, answer: "checked" }]);
+    expect(sent[0]).not.toHaveProperty("answer");
+    expect(opened).toEqual([]);
+  });
+
+  it("keeps Take the order's chip to Snooze alone", async () => {
+    const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
+    expect(doneOf(el)).not.toBeNull();
+    expect(cardOf(el).querySelector("[data-warning-checked]")).toBeNull();
   });
 
   it.each(["no_order_yet", "quiet_table"] as const)(

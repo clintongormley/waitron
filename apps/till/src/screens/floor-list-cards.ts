@@ -48,7 +48,7 @@ interface CardOptions {
   open(table: TableState): void;
   leaveHere(table: TableState): void;
   markWaiting(kind: Waiting, table: TableState): void;
-  snooze(table: TableState, warning: TableWarning): void;
+  snooze(table: TableState, warning: TableWarning, answer?: "checked"): void;
 }
 
 interface CardMark {
@@ -312,6 +312,9 @@ function marks(
           options.drawnAt,
           () => options.snooze(table, warning),
           options.offline,
+          warning.kind === "quiet_table"
+            ? () => options.snooze(table, warning, "checked")
+            : undefined,
         ),
       });
     } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });

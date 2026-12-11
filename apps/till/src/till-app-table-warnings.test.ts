@@ -172,22 +172,12 @@ const warningRow = (floor: TillFloorScreen | null) =>
 const snoozeButton = (floor: TillFloorScreen | null) =>
   warningRow(floor)?.querySelector("wt-button") ?? null;
 
-/** No button draws Checked yet, so Checked is the row's own warning event carrying that answer. */
 async function press(floor: TillFloorScreen, answer: "snooze" | "checked"): Promise<void> {
   if (answer === "snooze") return userEvent.click(snoozeButton(floor)!);
-  snoozeButton(floor)!.dispatchEvent(
-    new CustomEvent("table-warning-snooze", {
-      detail: {
-        tableId: "t9",
-        partyId: "p9",
-        kind: "quiet_table",
-        dueAt: "2000-01-01T00:00:00.000Z",
-        answer,
-      },
-      bubbles: true,
-      composed: true,
-    }),
+  const checked = [...warningRow(floor)!.querySelectorAll("wt-button")].find(
+    (button) => button.textContent!.trim() === t("floor.checked_warning"),
   );
+  return userEvent.click(checked!);
 }
 
 it.each(["no_order_yet", "quiet_table"] as const)(
