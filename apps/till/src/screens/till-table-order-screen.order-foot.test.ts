@@ -323,6 +323,23 @@ describe("the order foot's Send", () => {
 });
 
 describe("the order foot's Pay", () => {
+  it.each([390, 1280])(
+    "keeps a disabled Send after Pay on an empty pay-first order at %i px",
+    async (width) => {
+      const { el } = await inWindow(width, 844, [], {
+        tablePayFirst: true,
+        takesPayment: true,
+        party: footerParty,
+        bills: [footerBill],
+      });
+      const pay = foot(el, "pay")!;
+      const send = foot(el, "send");
+      expect(send?.textContent?.trim()).toBe("Send");
+      expect(send?.shadowRoot?.querySelector("button")?.disabled).toBe(true);
+      expect(pay.compareDocumentPosition(send!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
+
   it("offers Pay for an open bill without a separate Charge section", async () => {
     const { el } = await mountFooter({ fullInvoices: true });
     const root = el.shadowRoot!;

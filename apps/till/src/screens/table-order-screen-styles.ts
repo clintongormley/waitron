@@ -105,7 +105,7 @@ export const tableOrderScreenStyles = css`
 
   .screen {
     --screen-inline: ${ORDER_INLINE};
-    --order-amount-inset: calc(var(--wt-space-3) + var(--wt-space-2));
+    --order-row-inset: calc(var(--wt-space-3) + var(--wt-space-2));
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-4);
@@ -239,11 +239,11 @@ export const tableOrderScreenStyles = css`
 
   .order-dock [data-party-outstanding-row] {
     padding-block: var(--wt-space-2);
-    padding-inline: var(--order-amount-inset);
+    padding-inline: var(--order-row-inset);
   }
 
   .draft-pane :is(.bill-order-totals:not([data-overpaid]), .total-row) {
-    --amount-inset-adjustment: calc(var(--order-amount-inset) - var(--order-pane-inset));
+    --amount-inset-adjustment: calc(var(--order-row-inset) - var(--order-pane-inset));
     margin-inline: min(0px, var(--amount-inset-adjustment));
     padding-inline: max(0px, var(--amount-inset-adjustment));
   }
@@ -410,6 +410,17 @@ export const tableOrderScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
     letter-spacing: var(--wt-letter-spacing-caps);
     text-transform: uppercase;
+  }
+
+  .draft-title:not([data-empty]) {
+    margin-inline: calc(-1 * var(--order-pane-inset));
+    padding-inline: var(--order-row-inset);
+    background: var(--wt-color-surface);
+  }
+
+  /* The order pane still needs its accessible name and return-focus target when empty. */
+  .draft-title[data-empty] {
+    ${visuallyHiddenStyles}
   }
 
   .draft-title[data-pay-first] {

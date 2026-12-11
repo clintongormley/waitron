@@ -56,6 +56,13 @@ it.each([
     const drawn = title.getBoundingClientRect();
     expect(drawn.width).toBeGreaterThan(1);
     expect(drawn.height).toBeGreaterThan(1);
+    el.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
+    const style = getComputedStyle(title);
+    const dock = q(el, "[data-order-dock]");
+    const edge =
+      dock.getBoundingClientRect().left + parseFloat(getComputedStyle(dock).borderInlineStartWidth);
+    expect(drawn.left + parseFloat(style.paddingInlineStart) - edge).toBeCloseTo(20, 0);
+    expect(style.backgroundColor).toBe("rgb(4, 5, 6)");
     expect(getComputedStyle(q(el, "[data-draft-sections]")).borderTopWidth).toBe("0px");
     title.focus();
     expect(el.shadowRoot!.activeElement).toBe(title);
@@ -64,16 +71,17 @@ it.each([
   },
 );
 
-it("keeps the New order heading above the empty basket on an empty table", async () => {
+it("keeps a name and a focus target for an empty order without drawing a heading", async () => {
   const { el } = await mount();
   await resized(el);
   const title = q(el, "#draft-title");
   const basket = q(el, "[data-round-controls] till-basket");
-  expect(title.getBoundingClientRect().height).toBeGreaterThan(1);
+  expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+  expect(q(el, "[data-draft-pane]").getAttribute("aria-labelledby")).toBe(title.id);
+  expect(title.textContent?.trim()).toBe("New order");
   expect(basket.shadowRoot!.textContent).toContain("Basket is empty");
-  expect(basket.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    title.getBoundingClientRect().bottom,
-  );
+  title.focus();
+  expect(el.shadowRoot!.activeElement).toBe(title);
 });
 
 it("with nothing sent, the sent-orders holder draws nothing and takes no gap", async () => {

@@ -589,7 +589,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         const total = getComputedStyle(el.shadowRoot!.querySelector("[data-bill-totals] dd")!);
         const amount = getComputedStyle(el.shadowRoot!.querySelector("[data-last] dd")!);
         const term = getComputedStyle(el.shadowRoot!.querySelector("[data-last] dt")!);
-        expect.soft(parseFloat(amount.fontSize)).toBeGreaterThan(parseFloat(total.fontSize));
+        expect.soft(amount.fontSize).toBe(total.fontSize);
         expect.soft(term.color).toBe(amount.color);
         expect(text(pay)).toBe(`${t("action.pay")} ${money(remainder)}`);
         const asked = capture<BillPayDetail>(el, "bill-pay");

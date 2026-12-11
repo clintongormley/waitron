@@ -125,12 +125,17 @@ it.each([
   },
 );
 
-it("keeps the balance due below the full Bill total on a till", async () => {
-  const { el } = await mount({
+it("keeps the bill balance below its total and the table balance above Pay on a till", async () => {
+  await resizeTestWindow(1180, 800);
+  const { el, host } = await mount({
     party: { ...switcherParty, outstanding: "27.00" },
     bills: [partyBill("wo-4", 1, "27.00", { setMenus: bill, total: "47.00", hasPayments: true })],
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
+  host.style.height = "800px";
+  host.style.overflowY = "auto";
+  await resized(el);
+  expect(el.wide).toBe(true);
   await showView(el, "order", { ifShown: true });
   const order = page.elementLocator(el);
   await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
@@ -151,9 +156,17 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   await el.updateComplete;
   const still = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
   expect(still.textContent?.trim()).toBe("€32.00");
-  expect(still.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    itemisation.getBoundingClientRect().bottom,
-  );
+  const pay = el.shadowRoot!.querySelector("[data-order-dock] [data-pay-sheet]")!;
+  const beforeScroll = still.getBoundingClientRect();
+  expect(beforeScroll.top).toBeGreaterThanOrEqual(0);
+  expect(beforeScroll.bottom).toBeLessThanOrEqual(pay.getBoundingClientRect().top);
+
+  const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+  const previousScroll = pane.scrollTop;
+  pane.scrollTop = pane.scrollHeight;
+  await resized(el);
+  expect(pane.scrollTop).toBeGreaterThan(previousScroll);
+  expect(still.getBoundingClientRect().top).toBeCloseTo(beforeScroll.top);
 });
 
 it("disables the Bill view's Send while the New order is sending or holds nothing it can send", async () => {

@@ -201,7 +201,7 @@ const paying = () => ({
   draftStore: draftOf([beer]),
 });
 
-it("aligns the phone bill row and order headings with the warning strip's content", async () => {
+it("aligns the phone bill row and allergy summary with the warning strip's content", async () => {
   await page.viewport(390, 844);
   const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
     ...paying(),
@@ -224,7 +224,8 @@ it("aligns the phone bill row and order headings with the warning strip's conten
   const end = box(strip.querySelector("button")!).right;
   expect(start).toBeGreaterThan(box(strip).left);
   expect(end).toBeLessThan(box(strip).right);
-  expect([bill.left, allergy.left, draft.left]).toEqual([start, start, start]);
+  expect([bill.left, allergy.left]).toEqual([start, start]);
+  expect(draft.height).toBeLessThanOrEqual(1);
   expect(bill.right).toBeCloseTo(end);
   expect(bill.top).toBeGreaterThanOrEqual(box(strip).bottom);
 });

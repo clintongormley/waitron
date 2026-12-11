@@ -2160,9 +2160,11 @@ export class TillTableOrderScreen extends LitElement {
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           ${
-            !this.tablePayFirst && draft.lineCount > 0
-              ? nothing
-              : draftTitle(this.tablePayFirst && draft.lineCount > 0)
+            draft.lineCount === 0
+              ? draftTitle("empty")
+              : this.tablePayFirst
+                ? draftTitle("pay-first")
+                : nothing
           }
           ${this.#roundControl(draft)} ${this.#takeOver.panels(draft)} ${this.#retainedDraftPanel()}
         </div>
