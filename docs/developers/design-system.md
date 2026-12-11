@@ -2392,6 +2392,14 @@ behaviour `multi-root.test.ts` asserts. Check both before committing.
 
 ## Shared screen helpers
 
+### Touch measures
+
+`packages/ui/src/gestures.ts` exports the measures `Gestures` uses: `LONG_PRESS_MS` (a hold),
+`TOUCH_DRAG_MS` (a touch that has not lasted this long is not dragging yet), `SLOP_PX`,
+`DOUBLE_TAP_MS` and `DOUBLE_TAP_PX`. Read them rather than copying the numbers: the till's
+`apps/till/src/cancelled-tap.ts` takes a press the browser cancelled as a tap when it lasted less
+than `TOUCH_DRAG_MS` and moved less than 2 × `SLOP_PX`.
+
 ### Dashboard editor parent link
 
 Include `parentLinkStyles` with your screen styles and call `parentLink` with the parent page's

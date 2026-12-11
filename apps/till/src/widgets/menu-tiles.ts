@@ -3,6 +3,7 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { menuDishFace, menuTileClock, menuTilePaint } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { isRescuedClick } from "../cancelled-tap.js";
 import type { DishMark } from "../state/last-orders.js";
 import { countedName } from "./counted-name.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -15,7 +16,7 @@ export interface DishTileHandlers {
   info: (product: TillProduct) => void;
   /** Every press, before any hold is known. */
   press: (product: TillProduct, event: PointerEvent) => void;
-  /** True while the press that ends in this click was a hold, which already did its work. */
+  /** True when the press that ends in this click was a hold, or its gesture was cancelled. */
   held: () => boolean;
 }
 
@@ -63,7 +64,7 @@ export function dishTile(
     }}
     @pointerdown=${(event: PointerEvent) => handlers.press(product, event)}
     @click=${(event: MouseEvent) => {
-      if (event.detail !== 0 && handlers.held()) event.preventDefault();
+      if (event.detail !== 0 && handlers.held() && !isRescuedClick(event)) event.preventDefault();
       else if (!sellable) handlers.info(product);
       else onTap(event.currentTarget as HTMLElement, event);
     }}

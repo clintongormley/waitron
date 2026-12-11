@@ -472,9 +472,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   screen. Mock-ups to the owner for the refusal's look.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
-- **A1983. No PIN digit or dish tap is lost (owner, 2026-12-09).** PIN digits and dish taps go
-  missing on the owner's phone. Not reproduced in a browser, apart from dishes tapped while the
-  Counter's order is locked; one browser lead and the checks on that phone remain.
+- **A1983. No PIN digit or dish tap is lost (owner, 2026-12-09).** A short press Chrome
+  cancelled as a scroll was lost; it now counts on PIN keys, Log in, Authorize and dishes, pending
+  the owner's phone retest. A dish tapped while the Counter's order is locked still adds nothing, silently.
   [Detail](backlog/till.md#a1983-no-pin-digit-or-dish-tap-is-lost).
 
 - **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** One line on top; Done, to
