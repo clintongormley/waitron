@@ -351,6 +351,7 @@ describe("Pay's Full invoice instead at a table", () => {
     );
 
     await takeBillPaymentFromDialog(el);
+    await press(el, "[data-demo-reader-captured]");
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]).toBeLessThan(
       takeBillPayment.mock.invocationCallOrder[0]!,
@@ -817,6 +818,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     );
     await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
     await userEvent.click(await readyBillCharge(el));
+    await press(el, "[data-demo-reader-captured]");
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBeGreaterThan(quotes);
   });
@@ -852,6 +854,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
     expect(payInvoiceLine(el)!.invoice).toBeNull();
     await userEvent.click(await readyBillCharge(el));
+    await press(el, "[data-demo-reader-captured]");
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(shownIn(vi.mocked(api.takeBillPayment).mock.calls[0]!)).toBeNull();
   });
@@ -883,6 +886,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     await vi.waitFor(() => expect(bills.getPartyBills.mock.calls.length).toBeGreaterThan(reads));
     await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
     await userEvent.click(await readyBillCharge(el));
+    await press(el, "[data-demo-reader-captured]");
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
   });
 
@@ -1181,6 +1185,7 @@ describe("Pay's invoice save across a sign-out", () => {
     expect(dialog(el)!.busy).toBe(false);
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
     await userEvent.click(await readyBillCharge(el));
+    await press(el, "[data-demo-reader-captured]");
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(shownIn(vi.mocked(api.takeBillPayment).mock.calls[0]!)).toBeNull();
   });

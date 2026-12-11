@@ -1050,6 +1050,13 @@ describe("a payment started while a notice pauses payments", () => {
       tender.addEventListener("collect-card", collect);
       tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
       await flushApp(el);
+      expect(collect).not.toHaveBeenCalled();
+      const approve = tender.shadowRoot!.querySelector<HTMLElement>("[data-demo-reader-captured]");
+      expect(approve !== null).toBe(proceed);
+      if (proceed) {
+        approve!.click();
+        await flushApp(el);
+      }
       expect(collect).toHaveBeenCalledTimes(proceed ? 1 : 0);
       expect(pausedDialog(el) !== null).toBe(!proceed);
     },

@@ -14,6 +14,7 @@ import {
   openTable,
   resetBillPayDrafts,
   stubApi,
+  press,
   takeBillPaymentFromDialog,
   tableOrder,
   text,
@@ -155,6 +156,7 @@ it("after Take off its inline card button sends 400.00", async () => {
     expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("400.00")}`),
   );
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-captured]");
   await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
   expect(takeBillPayment.mock.calls[0]?.[1]).toMatchObject({ applied: "400.00" });
 });
