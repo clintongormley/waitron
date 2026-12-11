@@ -222,7 +222,7 @@ a credit for the receipt, then the full invoice in its place, and opens the full
 made afterwards goes on the full invoice.
 
 To change the customer on a full invoice, open it in **Find a bill** and choose **Change
-customer**. The screen opens with the customer's details. Correct them and choose **Issue corrective
+customer**. The screen opens with the customer's details. Correct them and choose **Issue updated
 invoice**: Waitron issues a corrective invoice with these details, and the amounts stay the same.
 With another tax number, document type or issuing country, the button reads **Issue new invoice**: Waitron cancels the invoice with a
 corrective invoice, issues a new invoice with these details and opens it. The line under the details

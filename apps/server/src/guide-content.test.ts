@@ -401,7 +401,7 @@ it("the table service guide offers Change customer on a full invoice", () => {
   const text = guide.html
     .slice(start, guide.html.indexOf("</section>", start))
     .replace(/\s+/g, " ");
-  for (const words of ["Change customer", "Issue corrective invoice", "Issue new invoice"])
+  for (const words of ["Change customer", "Issue updated invoice", "Issue new invoice"])
     expect(text).toContain(`<strong>${words}</strong>`);
   expect(text).toContain("An invoice not paid yet keeps what it owes");
 });
