@@ -4,7 +4,7 @@ Status: approved by the owner, 11 December 2026 (the drawings and the answers qu
 Written for the building lane, its plan reader and the design-review lane.
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-11-kitchen-boards/`.
-`png/k1` to `png/k12` (no k10), each `-light` and `-dark`; `html/build.cjs` writes the pages and retakes
+`png/k1` to `png/k16` (no k10), each `-light` and `-dark`; `html/build.cjs` writes the pages and retakes
 the pictures (`PW=<the workspace's playwright index.js> node build.cjs`); `NOTES.md` lists every frame;
 `today/` holds the screens as they were on 11 Dec; `critique-2026-12-11.md` is the critique behind this
 (28 findings, F1 to F28; also in the main checkout's git-ignored `apps/till/.impeccable/critique/`).
@@ -52,6 +52,27 @@ owner saw it, then the label picked or the words typed.
    profile drawing with a Merged/Stacked choice in it: **"no i meant the merged/stacked should be on
    the device, not in the profile"**.
 
+10. Later the same day: **"how do you close a station when the screen shows multiple stations?"**, then
+    **"show me first, and shoe me the one item at a time flow as well"**, then **"i'm not sure it is just
+    one item at a time, i think you need to be able to mark individual items in a ticket as ready as
+    well"**.
+11. Shown the chip menus, a Stacked board and per-dish buttons, to "Kitchen boards (pictures just above):
+    Merged stations get a ⌄ on each station chip that opens Close for today / Open; Stacked gives each
+    station its own heading with Close for today. Every station card with 2+ dishes gets a Start/Ready
+    button on each dish plus Start all / All ready for the card. Is this right?": **"stacked is a waste
+    of time, it's a bad layout. it should be either merged or tabs, and tabs should show the most
+    important status (eg forgotten). in the first image, hake is crossed out as ready, but there is not
+    undo button"**.
+12. "With a button on every dish and an all button on every card, each prep station's dashboard setting
+    "Done on the screen: One item at a time / Whole ticket at once" no longer changes anything. Remove
+    it?" → **"Remove it (Recommended)"**.
+13. Shown tabs with "⚠ 1 forgotten" and "1 late" labels: **"i don't think we need the full "forgotten"
+    text, it'll make the tabs bounce around a lot. intead we can just reuse the dot colour and have a
+    two level warning, eg red and flashing red, to indicate late and forgotten"**.
+14. "Station tabs (picture just above): no words, the station's dot turns solid red when something is
+    late and flashes red when something is forgotten (a steady ring with reduced motion), each dot in a
+    fixed slot so tabs never move. Right?" → **"Yes, add to the spec"**.
+
 Also decided in the same session but built separately: "Remove all three" messages after Send on the
 till (queued to lane D through the watcher inbox, 11 Dec 14:53). Not part of A2008.
 
@@ -63,13 +84,17 @@ till (queued to lane D through the watcher inbox, 11 Dec 14:53). Not part of A20
 3. No "Diet / Diet not reviewed" line on kitchen boards (F2).
 4. One shared kitchen card for the pass and the station: one head order, one lateness signal, one
    action style (F4, F5, F6, F10, F11, F13, F14, F15).
-5. A visible button per card instead of an invisible tap, and an Undo bar after a move (F3, F16).
+5. A visible button per card, and on a station card with two or more dishes a button per dish, instead
+   of an invisible tap; Undo on a finished dish's row, and an Undo bar after a whole-card move (F3,
+   F16). The prep stations' "Done on the screen" setting goes.
 6. Held cards show the table's allergies and who releases them (F9, open question 3 of the critique).
 7. Overview on by default on station screens, larger, "1 held" instead of "+1" (F12, F27).
-8. Merged stations: a row of station chips, every card tagged with its station's colour (F7, F8, F28).
+8. Several stations: Merged (a row of station chips with menus, every card tagged with its station's
+   colour) or Tabs (one station at a time, each tab's dot warning of late or forgotten work); Stacked
+   goes (F7, F8, F28).
 9. Pass display looks like what it is (F20).
 10. A profile change keeps the old board until the new one draws (F17, F18).
-11. The device chooses its own text size and its Merged/Stacked view in the ⋮ menu.
+11. The device chooses its own text size and its Merged/Tabs view in the ⋮ menu.
 12. The dashboard's Pass switch says what it allows (F9).
 
 ## 3. How it looks
@@ -80,8 +105,9 @@ Sizes are for a 1512 × 900 counter screen at text size Normal; see 3.10 for tex
 
 One 68 px row, 24 px side padding. Left: the Waitron lockup (`wt-waitron-lockup`, 26 px tall; 18 px on a
 phone), then the board's name at 26 px bold: "Pass", the station's name on a one-station screen
-("Kitchen"), or "Stations" when merged. On a station screen, after the name, "n dishes to make" at 18 px
-muted. Right: on a one-station screen a quiet "Close for today" button (secondary, 48 px, transparent);
+("Kitchen"), or "Stations" when it covers several. On a station screen, after the name, "n dishes to make" at 18 px
+muted. Right: on a one-station screen a quiet "Close for today" button (on Tabs, "Close Kitchen for today"
+naming the station on screen, or "Open" when that station is closed) (secondary, 48 px, transparent);
 then "Columns" (columns icon and word, 48 px, secondary) except on a Pass display; then a 48 × 48 ⋮
 button. Nothing else: the "Stations: Deli prep, …" line under the name goes; the separate help, about,
 theme and language buttons go into the ⋮ menu. "Choose another device" keeps today's rule (from reading
@@ -91,7 +117,7 @@ menu as its last row where shown.
 ### 3.2 The ⋮ menu (`k2`, `k12`)
 
 A 300 px menu under the ⋮ button with rows 52 px tall: Language (current value, chevron), Theme (current
-value), Text size (current value), Stations (current value: Merged or Stacked; only on a station screen
+value), Text size (current value), Stations (current value: Merged or Tabs; only on a station screen
 covering more than one station), a divider, Help, About Waitron. Each value row opens its choices the way
 today's language and theme controls do.
 
@@ -143,10 +169,18 @@ Ready); see 3.5 for the caption that made "In progress" read wrong.
 
 - One action area per card, under the dishes, 12 × 16 px padding; its main button 64 px tall, full
   width, 23 px extra bold.
-- **Station, Waiting card:** "Start", outlined (2 px border in text colour, surface fill), with a "Move…"
-  button (arrow icon and word, 64 px tall, secondary) beside it: one per card, replacing the one under
-  every dish. It opens today's move dialog for the card's dishes.
-- **Station, Preparing card:** "Ready", teal (primary).
+- **Station, a card with one dish:** one big button only: "Start" (outlined: 2 px border in text colour,
+  surface fill) while Waiting, "Ready" (teal) while Preparing.
+- **Station, a card with two or more dishes (`k16`):** each dish row has its own step button at the
+  row's right end, 52 px tall, at least 110 px wide, 19 px extra bold: "Start" (outlined) while the dish
+  waits, "Ready" (teal) while it cooks. The card's big button reads "Start all" (outlined) while any dish
+  waits and "All ready" (teal) once every dish is cooking. A dish marked Ready is struck through, muted,
+  with "Ready" under it in the success colour, and its row button becomes a quiet "Undo" (1 px border,
+  semibold) that puts that dish back to Preparing. A dish that is cooking on a Waiting card shows
+  "Preparing" under its name. This holds on every station: there is no per-station mode.
+- **Station, Waiting card:** beside the big button, a "Move…" button (arrow icon and word, 64 px tall,
+  secondary): one per card, replacing the one under every dish. It opens today's move dialog for the
+  card's dishes.
 - **Station, Ready card:** "Back to Preparing", quiet secondary, 52 px.
 - **Pass, In progress card:** "Ready", teal.
 - **Pass, To fire card the pass releases:** "Fire", teal (today's rule for when Fire shows,
@@ -154,22 +188,39 @@ Ready); see 3.5 for the caption that made "In progress" read wrong.
 - **Pass, held card the waiter releases, and Pass, Ready card:** no button. The Ready card leaves when
   served, as today.
 - Tapping a card's head or a dish row moves nothing (today it advances the card or the dish).
-- **Undo (`k4`):** after Start, Ready, Back to Preparing or Fire, a bar centred 26 px above the bottom
+- **Undo bar (`k4`):** after a whole-card move (Start, Start all, Ready, All ready, Back to Preparing or
+  Fire), a bar centred 26 px above the bottom
   edge, 60 px tall, dark ground (light in the dark theme), for about five seconds: "D3 · Sharing plates
   moved to Preparing" and an "Undo" button. Undo puts the card back to the step it came from. The board
   does not scroll or jump when a card moves.
 
-### 3.7 Merged stations (`k5`, `k12`)
+### 3.7 Several stations: Merged or Tabs (`k5`, `k12`, `k13`, `k14`, `k15`)
 
-One board for every station the device covers, as today: a card is one station's share of a table's
-course. Under the header, a row of 48 px chips, one per station: the station's colour dot, its name in
-bold and its count of dishes to make; a closed station shows its dot, its name and "· closed" in muted
-text. Tapping a chip opens that station's menu: Close for today, or Open, with today's confirmation. On
-the board, the second line of every card starts with a station tag: a 30 px pill in the station's pale
-colour with its dot and name (the prep-station palette, `--wt-color-station-<colour>` and `-dot`).
-Overview rows carry the same dot before the dish name. Stacked keeps today's layout of one board per
-station, each under its own 60 px station heading (name, dishes to make, quiet Close for today,
-Columns).
+The device chooses, in its ⋮ menu (3.2). Stacked, today's other layout, is removed.
+
+**Merged (`k5`).** One board for every station the device covers, as today: a card is one station's
+share of a table's course. Under the header, a row of 48 px chips, one per station: the station's colour
+dot, its name in bold, its count of dishes to make, and a ⌄ at the end; a closed station shows its dot,
+its name and "· closed" in muted text, and the ⌄. On the board, the second line of every card starts
+with a station tag: a 30 px pill in the station's pale colour with its dot and name (the prep-station
+palette, `--wt-color-station-<colour>` and `-dot`). Overview rows carry the same dot before the dish
+name.
+
+**A chip's menu (`k13`, `k14`).** Tapping a chip draws it with a 2 px border in text colour and opens a
+300 px menu under it: the station's dot and name (19 px extra bold), then "Open · 4 dishes to make" or
+"Closed for today" (16 px muted), a divider, and one 52 px row: "Close for today" for an open station,
+"Open" for a closed one, each with today's confirmation.
+
+**Tabs (`k15`).** Under the header, a row of tabs, one per station, 60 px tall, divided from the board
+by a hairline. Each tab: a fixed 22 px slot holding the station's dot, then its name at 19 px and its
+count (muted); a closed station reads "Upstairs bar · closed". The selected tab is extra bold in normal
+ink with a 4 px teal underline; the others semibold muted. The board under the tabs is that one
+station's board. The tab's dot carries its station's most urgent state, with no words, so no tab
+changes width: its own colour when all is well; a solid red dot (danger) when any card on it is late;
+a red dot with a pale-red halo ring that flashes when any dish on it is forgotten (the same "forgotten"
+the pass flags today, `expo.item_forgotten`). With reduced motion the halo stays still. Because a
+station's own colour may be red, the warning dot keeps its halo or a slightly larger size so the two
+read differently; the lane checks this against the red station colour.
 
 ### 3.8 Overview (`k3`, `k5`)
 
@@ -204,7 +255,7 @@ a Columns icon button, ⋮); each column a collapsible 52 px bar; cards full wid
 Only the Pass switch changes its words: "Can fire and mark orders ready" becomes **"Marks orders ready,
 and fires courses that wait for the pass"**, in English, Spanish and Catalan
 (`device_profiles.till.pass_actions` in `apps/dashboard/src/i18n/strings.ts` and its twins). The same
-switch appears on a till profile's kitchen choice. Nothing else on the tab changes; Merged/Stacked and
+switch appears on a till profile's kitchen choice. Nothing else on the tab changes; Merged/Tabs and
 text size are the device's own (section 1, answer 9).
 
 ## 4. Behaviour the box and the till need
@@ -217,9 +268,14 @@ text size are the device's own (section 1, answer 9).
    Fire within its own rules). The plan checks which already exist (Back to Preparing does).
 3. **A profile change** reaches the device as soon as the live update arrives, rather than up to 18 s
    later as seen on the demo box (F18); the device keeps the old board until the new one is ready.
-4. **"One item at a time" stations** (`prep.bump_mode` "line") are not drawn. Proposal: each dish row
-   gets its own 48 px step button at the row's end, and the card's big button moves the whole card. The
-   lane draws it and shows the owner before building that part.
+4. **Per-dish and whole-card steps on every station.** Today a prep station's setting "Done on the
+   screen" ("One item at a time" or "Whole ticket at once", `kitchen_stations.bump_mode`, strings
+   `prep.bump_mode*` in `packages/venue-service/src/dashboard/strings.ts`) decides what a tap moves. It
+   is removed from the Prep stations editor, and the boards always offer both (3.6). Whether its column
+   is dropped is the plan's choice (no data carry-over is needed before go-live).
+5. **Undo on a dish:** a finished dish goes back to Preparing from its own row (3.6).
+6. **Tabs:** the device remembers its Merged or Tabs choice and its selected tab, as it remembers its
+   theme. Each tab needs its station's late and forgotten state from the reads the board already makes.
 
 ## 5. Pieces used
 
@@ -233,7 +289,6 @@ to the shared pieces list and design-system.md in the same PR.
 
 - Whether the expediter may fire a course the waiter holds (critique question 2): drawn as today, no.
 - The exact Large and Extra large factors (3.10); the lane measures them at 1024 and 1512.
-- Section 4.4's per-dish buttons on "One item at a time" stations.
 
 ## 7. For the builders
 
@@ -242,7 +297,7 @@ to the shared pieces list and design-system.md in the same PR.
 - Every screen PR shows the built board beside its frame, light and dark, at 1512, 1024 and 390, and
   passes the Impeccable finish reviewer against these frames before landing.
 - The guides (English and Spanish) change where they describe tapping a card or a dish, the device
-  buttons, Merged/Stacked and the Diet line.
-- Suggested order: (1) the shared card with sizes, no Diet line, the header and ⋮ menu; (2) buttons and
-  Undo; (3) merged chips and station tags, Overview defaults; (4) held-card allergies (box side); (5)
+  buttons, Merged/Stacked (now Merged/Tabs) and the Diet line, and the Prep stations guide loses "Done on the screen".
+- Suggested order: (1) the shared card with sizes, no Diet line, the header and ⋮ menu; (2) card and dish buttons, row Undo and the Undo bar, and the "Done on the screen" setting's
+  removal; (3) merged chips and their menus, station tags, Tabs in place of Stacked, Overview defaults; (4) held-card allergies (box side); (5)
   profile-change strip and faster pickup; (6) text size; (7) the dashboard switch's words.
