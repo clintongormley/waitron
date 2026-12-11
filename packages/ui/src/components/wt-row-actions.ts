@@ -4,6 +4,7 @@ import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.j
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
+import { windowToggled } from "../modal-layer.js";
 import { tabbables } from "../tabbable.js";
 import {
   menuSheetHeadingStyles,
@@ -282,6 +283,8 @@ export class WtRowActions extends LitElement {
     });
   });
   override disconnectedCallback(): void {
+    // A popover removed while open closes without a toggle event.
+    if (this.expanded) windowToggled();
     this.#setExpanded(false);
     this.stepSheet?.hideInMenu();
     this.removeAttribute("data-fallback-popover-open");
@@ -300,6 +303,7 @@ export class WtRowActions extends LitElement {
 
   private onToggle(event: Event): void {
     event.stopPropagation();
+    windowToggled();
     this.#setExpanded(this.popup.matches(":popover-open"));
     this.toggleAttribute(
       "data-fallback-popover-open",

@@ -1,0 +1,94 @@
+import { navigationGuardFor, onWindowToggle } from "@waitron/ui";
+import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { openOrderWindows } from "./order-window-back.js";
+
+export interface WindowStepsHost {
+  /** Whether a table's order is the page shown, with no payment step over it. */
+  overOrder(): boolean;
+  /** How many window steps the current entry's address holds. */
+  shown(): number;
+  /** Adds the step of the `count`th open window. */
+  push(count: number): void;
+  /** Rewrites the current entry to `count` window steps, and Back from it skips its copy. */
+  replace(count: number): void;
+  /** Goes `delta` entries back without a leave check. */
+  remove(delta: number): void;
+  /** Whether one of the till's own history moves has not yet arrived. */
+  moving(): boolean;
+}
+
+/** Keeps one history step above a table's order for each window open over it: a window that
+ * opens adds its step, and one that closes, by Back or any other way, removes it. */
+export class OrderWindowSteps implements ReactiveController {
+  #stop?: () => void;
+  #timer?: ReturnType<typeof setTimeout>;
+  #removing = false;
+  readonly #waiting: (() => void)[] = [];
+
+  constructor(
+    host: ReactiveControllerHost,
+    private readonly steps: WindowStepsHost,
+  ) {
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.#stop = onWindowToggle(() => this.schedule());
+  }
+
+  hostDisconnected(): void {
+    this.#stop?.();
+    clearTimeout(this.#timer);
+    this.#removing = false;
+    this.#waiting.length = 0;
+  }
+
+  /** Whether a step removal has not yet arrived: a move made meanwhile would be undone by it. */
+  get removing(): boolean {
+    return this.#removing;
+  }
+
+  /** Makes `move` once the step removal under way has arrived. */
+  afterRemoval(move: () => void): void {
+    this.#waiting.push(move);
+  }
+
+  /** Brings the steps in line with the open windows once the current moves are done. Closing one
+   * window and opening the next happen in one task, so the count is read after it. */
+  schedule(): void {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => this.#sync());
+  }
+
+  #sync(): void {
+    const guard = navigationGuardFor(window);
+    // The end of a pending move or own move schedules this again.
+    if (!guard || guard.hasPendingNavigation || this.#removing || this.steps.moving()) return;
+    if (!this.steps.overOrder()) return;
+    const open = openOrderWindows();
+    const shown = this.steps.shown();
+    for (let count = shown + 1; count <= open; count++) this.steps.push(count);
+    if (open >= shown) return;
+    // Only steps this history holds can be gone back over: a reloaded address has none below it.
+    if (guard.position.index < shown - open) return this.steps.replace(open);
+    this.#removing = true;
+    this.steps.remove(open - shown);
+  }
+
+  /** On each arrival in history: whether it was the step removal, which needs nothing else. */
+  arrived(): boolean {
+    if (!this.#removing) return false;
+    this.#removing = false;
+    for (const move of this.#waiting.splice(0)) move();
+    this.schedule();
+    return true;
+  }
+
+  /** On Back or Forward reaching a table's order: steps whose windows are not open are rewritten,
+   * never reopened. */
+  traversed(): void {
+    if (this.steps.overOrder() && openOrderWindows() < this.steps.shown())
+      this.steps.replace(openOrderWindows());
+    this.schedule();
+  }
+}

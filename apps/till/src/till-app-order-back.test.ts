@@ -1,4 +1,5 @@
 import type { PartyAllergyRead } from "@waitron/module";
+import { navigationGuardFor } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -23,9 +24,13 @@ import {
   menu,
   mountApp,
   openTable,
+  party,
   resetAllergyFixture,
   server,
   shell,
+  signIn,
+  table,
+  tableOrder,
   till,
 } from "../test/allergy-app-fixture.js";
 import { doneness } from "../test/dish-options.js";
@@ -75,10 +80,11 @@ async function tapDish(el: TillApp, name: string): Promise<void> {
  * history step is behind the order's. */
 async function orderOnPhone(
   overrides: Record<string, unknown> = {},
+  sessionActivity?: TillApp["sessionActivity"],
 ): Promise<{ el: TillApp; order: TillTableOrderScreen }> {
   await pageAt(390, 844);
   onTestFinished(resetPage);
-  const { el } = await mountApp(overrides, undefined, "light", true);
+  const { el } = await mountApp(overrides, sessionActivity, "light", true);
   const order = await openTable(el);
   await showView(order, "menu");
   await flush(el);
@@ -88,12 +94,18 @@ async function orderOnPhone(
   return { el, order };
 }
 
-async function optionsOnPhone(): Promise<{ el: TillApp; order: TillTableOrderScreen }> {
+/** `base` is the order's place in history, below the step Options takes. */
+async function optionsOnPhone(): Promise<{
+  el: TillApp;
+  order: TillTableOrderScreen;
+  base: number;
+}> {
   const shown = await orderOnPhone();
+  const base = navigationGuardFor(window)!.position.index;
   await openDraftLine(shown.order, 0);
   await flush(shown.el);
   expect(openDialogs(document)).toHaveLength(1);
-  return shown;
+  return { ...shown, base };
 }
 
 async function pressBack(el: TillApp): Promise<void> {
@@ -140,6 +152,34 @@ async function backReachesTheMenu(el: TillApp, order: TillTableOrderScreen): Pro
   expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak", "Flan"]);
 }
 
+const guard = () => navigationGuardFor(window)!;
+const windowSteps = () => Number(/\/window\/(\d+)$/.exec(location.pathname)?.[1] ?? 0);
+
+/** Waits for the till to settle `count` window steps above the order's entry at `base`. */
+async function expectWindowSteps(count: number, base: number): Promise<void> {
+  await expect
+    .poll(() => [guard().hasPendingNavigation, guard().position.index, windowSteps()])
+    .toEqual([false, base + count, count]);
+}
+
+async function pressEscape(el: TillApp): Promise<void> {
+  await userEvent.keyboard("{Escape}");
+  await flush(el, 6);
+}
+
+/** The order is shown, and the till is on the step of the `count`th window open over it. */
+async function expectOnWindowStep(
+  order: TillTableOrderScreen,
+  count: number,
+  base?: number,
+): Promise<void> {
+  expect(shownView(order)).toBe("order");
+  await expect
+    .poll(() => [guard().hasPendingNavigation, location.pathname])
+    .toEqual([false, expect.stringMatching(new RegExp(`/bill/wo-4/window/${count}$`))]);
+  if (base !== undefined) expect(guard().position.index).toBe(base + count);
+}
+
 const unsavedQuestion = (el: TillApp) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>("wt-unsaved-changes")!;
 
@@ -155,7 +195,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
   });
 
   it("asks before dropping a changed note, keeps it when the person stays, and on Discard drops it with Options and stays on the order", async () => {
-    const { el, order } = await optionsOnPhone();
+    const { el, order, base } = await optionsOnPhone();
     await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
     await flush(el);
 
@@ -163,24 +203,26 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
 
     const warning = unsavedQuestion(el);
     await expect.poll(() => warning.open).toBe(true);
+    await expectWindowSteps(2, base);
     emit(warning, "wt-unsaved-choice", { decision: "keep" });
     await flush(el, 6);
     expect(warning.open).toBe(false);
     expect(lineNoteBox(picker(order)!).value).toBe("No onions");
     expect(openDialogs(document)).toHaveLength(1);
-    await expectOnOrder(order);
+    await expectOnWindowStep(order, 1, base);
 
     await pressBack(el);
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
     await expectOnOrder(order);
+    await expectWindowSteps(0, base);
     expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
     await backReachesTheMenu(el, order);
   });
 
   it("keeps the changed note on a Back pressed at the question, as Keep does", async () => {
-    const { el, order } = await optionsOnPhone();
+    const { el, order, base } = await optionsOnPhone();
     await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
     await flush(el);
     await pressBack(el);
@@ -192,7 +234,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expect.poll(() => warning.open).toBe(false);
     await expect.poll(() => openDialogs(document)).toHaveLength(1);
     expect(lineNoteBox(picker(order)!).value).toBe("No onions");
-    await expectOnOrder(order);
+    await expectOnWindowStep(order, 1, base);
 
     await pressBack(el);
     await expect.poll(() => warning.open).toBe(true);
@@ -352,7 +394,7 @@ describe("till-app: Back on a phone's order while a window the app draws is open
 
     await pressBack(el);
 
-    await expectOnOrder(order);
+    await expectOnWindowStep(order, 1);
     expect(openDialogs(document)).toHaveLength(1);
     saved(allergyView("none"));
     await expect.poll(() => dialog(el)).toBeNull();
@@ -364,6 +406,7 @@ describe("till-app: Back on a phone's order while a window the app draws is open
     const sent = order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
     await openSentDetails(sent, "line-1");
     expect(openPopovers()).toHaveLength(1);
+    await expect.poll(windowSteps).toBe(1);
 
     await pressBack(el);
 
@@ -375,6 +418,7 @@ describe("till-app: Back on a phone's order while a window the app draws is open
     const moving = () => el.shadowRoot!.querySelector("[data-move-station-sheet]");
     await expect.poll(moving).not.toBeNull();
     await expect.poll(openPopovers).toHaveLength(1);
+    await expect.poll(windowSteps).toBe(1);
 
     await pressBack(el);
 
@@ -594,8 +638,26 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await flush(el);
     expect(sheet()).not.toBeNull();
     expect(pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false).toBe(false);
-    await expectOnOrder(order);
+    await expectOnWindowStep(order, 1);
   }
+
+  it("Finish table: the PIN window over the changed sheet takes its own step, and its Cancel asks nothing", async () => {
+    const asked = await finishTheTable();
+    const { el, sheet } = asked;
+    await expect.poll(() => pinWindow(el)).not.toBeNull();
+    await expect.poll(windowSteps).toBe(2);
+    const top = guard().position.index;
+    expect(unsavedQuestion(el).open).toBe(false);
+
+    await userEvent.click(pinButton(el, ".cancel")!);
+
+    await expect
+      .poll(() => pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false)
+      .toBe(false);
+    await expectWindowSteps(1, top - 2);
+    expect(unsavedQuestion(el).open).toBe(false);
+    expect(sheet()).not.toBeNull();
+  });
 
   describe.each([
     ["cancelling a sent dish", cancelASentDish],
@@ -646,7 +708,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await backClosesPinWindow(asked);
 
       await pressBack(el);
-      await expectOnOrder(order);
+      await expectOnWindowStep(order, 1);
       expect(sheet()).not.toBeNull();
 
       answers[0]!.accept();
@@ -678,7 +740,8 @@ describe("till-app: the till's own moves while a window is open over a phone's o
     await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
     await pressBack(el);
     await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
-    await expectOnOrder(order);
+    expect(dialog(el)).not.toBeNull();
+    await expectOnWindowStep(order, 1);
   });
 
   it("signing out shows the sign-in screen", async () => {
@@ -699,7 +762,7 @@ describe("till-app: Back on Find a bill opened over a phone's order", () => {
 
     await pressBack(el);
 
-    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4$/);
+    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/window\/1$/);
   });
 });
 
@@ -751,14 +814,14 @@ describe("till-app: Back on a phone's order while the station note is being save
     await pressBack(el);
     expect(unsavedQuestion(el).open).toBe(false);
     expect(openDialogs(document)).toHaveLength(1);
-    await expectOnOrder(order);
+    await expectOnWindowStep(order, 1);
     refuse({ code: "server.internal" });
     await flush(el, 6);
 
     const [shown] = openDialogs(document);
     expect(openDialogs(document)).toHaveLength(1);
     await expect.poll(() => shown!.checkVisibility({ visibilityProperty: true })).toBe(true);
-    await expectOnOrder(order);
+    await expectOnWindowStep(order, 1);
     expect(editor.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
     setKitchenNote.mockResolvedValue({
       scope: { partyId: "v1" },
@@ -838,4 +901,230 @@ describe("till-app: a phone's menu while a dish's window is open and Finish tabl
     expect(drawn(document, "till-modifier-picker")).toEqual([dish]);
     expect(lineNoteBox(dish!).value).toBe("No onions");
   });
+});
+
+describe("till-app: every window over a phone's order takes one history step", () => {
+  const windows: [
+    string,
+    Record<string, unknown>,
+    (shown: { el: TillApp; order: TillTableOrderScreen }) => Promise<void>,
+    () => boolean,
+  ][] = [
+    [
+      "a dish's Options",
+      {},
+      async ({ order }) => void (await openDraftLine(order, 0)),
+      () => openDialogs(document).length > 0,
+    ],
+    [
+      "the table's sheet",
+      {},
+      async ({ el, order }) => void (await openSheet(el, order)),
+      () => openPopovers().length > 0,
+    ],
+    [
+      "a sent dish's action menu",
+      sentWine,
+      async ({ order }) =>
+        void (await openSentDetails(
+          order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!,
+          "line-1",
+        )),
+      () => openPopovers().length > 0,
+    ],
+    [
+      "Move to station's step sheet",
+      sentWine,
+      async ({ el, order }) => {
+        const sent = order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+        await openSentDetails(sent, "line-1");
+        await userEvent.click(
+          sent.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+        );
+        await expect
+          .poll(() => el.shadowRoot!.querySelector("[data-move-station-sheet]"))
+          .not.toBeNull();
+      },
+      () => openPopovers().length > 0,
+    ],
+  ];
+
+  it.each(windows)(
+    "%s: Back and Escape each close it and remove its step, and the next Back shows the menu",
+    async (_name, overrides, open, isOpen) => {
+      const shown = await orderOnPhone(overrides);
+      const { el, order } = shown;
+      const base = guard().position.index;
+
+      await open(shown);
+      await expectWindowSteps(1, base);
+      await pressBack(el);
+      await expect.poll(isOpen).toBe(false);
+      await expectWindowSteps(0, base);
+      await expectOnOrder(order);
+
+      await open(shown);
+      await expectWindowSteps(1, base);
+      await pressEscape(el);
+      await expect.poll(isOpen).toBe(false);
+      await expectWindowSteps(0, base);
+      await backReachesTheMenu(el, order);
+    },
+  );
+
+  it("Back with a window open over an order that is the tab's first page closes it and stays on the order", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4");
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const { el } = await mountApp({}, undefined, "light", true);
+    await signIn(el);
+    await expect.poll(() => tableOrder(el)).not.toBeNull();
+    const order = tableOrder(el)!;
+    await flush(el, 6);
+    expect(guard().position.index).toBe(0);
+    await openSheet(el, order);
+    await expectWindowSteps(1, 0);
+
+    await pressBack(el);
+
+    await expect.poll(openPopovers).toEqual([]);
+    await expectWindowSteps(0, 0);
+    expect(order.isConnected).toBe(true);
+    await expectOnOrder(order);
+  });
+
+  it("a reload at a window's step shows the order and replaces that entry", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4/window/1");
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const { el } = await mountApp({}, undefined, "light", true);
+    const push = vi.spyOn(history, "pushState");
+    await signIn(el);
+    await expect.poll(() => tableOrder(el)).not.toBeNull();
+
+    await expectWindowSteps(0, 0);
+    await expectOnOrder(tableOrder(el)!);
+    expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
+    expect(
+      push.mock.calls.map(([, , url]) => String(url)).filter((url) => url.includes("/window/")),
+    ).toEqual([]);
+  });
+
+  it("Forward onto a closed window's step shows the order, and Back then shows the menu", async () => {
+    const { el, order } = await orderOnPhone();
+    const base = guard().position.index;
+    await openDraftLine(order, 0);
+    await expectWindowSteps(1, base);
+    await pressBack(el);
+    await expectWindowSteps(0, base);
+
+    history.forward();
+
+    await expectWindowSteps(0, base + 1);
+    expect(openDialogs(document)).toEqual([]);
+    expect(unsavedQuestion(el).open).toBe(false);
+    await expectOnOrder(order);
+    await backReachesTheMenu(el, order);
+  });
+
+  it("Forward onto the question's step while Options is kept open leaves Options open and asks nothing", async () => {
+    const { el, order } = await orderOnPhone();
+    const base = guard().position.index;
+    await openDraftLine(order, 0);
+    await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
+    await flush(el);
+    await pressBack(el);
+    const warning = unsavedQuestion(el);
+    await expect.poll(() => warning.open).toBe(true);
+    await expectWindowSteps(2, base);
+    emit(warning, "wt-unsaved-choice", { decision: "keep" });
+    await expectWindowSteps(1, base);
+
+    history.forward();
+
+    await expectWindowSteps(1, base + 1);
+    expect(warning.open).toBe(false);
+    expect(openDialogs(document)).toHaveLength(1);
+    expect(lineNoteBox(picker(order)!).value).toBe("No onions");
+  });
+
+  it("moving the guests from the move window stays at the new table, and Back lands on no window step", async () => {
+    let moved = false;
+    const shown = await orderOnPhone({
+      getTablesState: vi.fn(async () =>
+        moved
+          ? [table("t4", "4", null), table("t7", "7", party({ tableIds: ["t7"] }))]
+          : [table("t4", "4", party()), table("t7", "7", null)],
+      ),
+      moveGuests: vi.fn(async () => {
+        moved = true;
+        return { partyId: "v1", billIds: ["wo-4"] };
+      }),
+    });
+    const { el } = shown;
+    const shownTable = () => (el as unknown as { activeTableId?: string }).activeTableId;
+    const base = guard().position.index;
+    await openFromSheet(shown, "move");
+    await expectWindowSteps(1, base);
+
+    await userEvent.click(drawn(document, '[data-target="t7"]')[0]!);
+
+    await expect.poll(shownTable).toBe("t7");
+    await expect.poll(() => openDialogs(document)).toEqual([]);
+    await expectWindowSteps(0, base);
+    await flush(el, 6);
+    expect(shownTable()).toBe("t7");
+    expect(tableOrder(el)).not.toBeNull();
+    await pressBack(el);
+    await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+    await flush(el, 6);
+    expect(windowSteps()).toBe(0);
+  });
+});
+
+describe("till-app: the till's own moves with a window open over a phone's order leave no window step", () => {
+  it("Tables from the table's sheet, then Back", async () => {
+    const { el, order } = await orderOnPhone();
+    await openSheet(el, order);
+    await expect.poll(windowSteps).toBe(1);
+
+    emit(order, "back-to-floor");
+    await expect.poll(() => order.isConnected).toBe(false);
+    await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+    await pressBack(el);
+    await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+    await flush(el, 6);
+
+    expect(windowSteps()).toBe(0);
+    expect(openPopovers()).toEqual([]);
+  });
+
+  it.each(["signing out", "the idle sign-out"])(
+    "%s with the table's sheet open, then Back",
+    async (how) => {
+      const activity = {
+        configure: vi.fn(),
+        noteInteraction: vi.fn(),
+        reacquire: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      };
+      const { el, order } = await orderOnPhone(
+        {},
+        activity as unknown as TillApp["sessionActivity"],
+      );
+      await openSheet(el, order);
+      await expect.poll(windowSteps).toBe(1);
+
+      if (how === "signing out") emit(shell(el), "logout");
+      else (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      await expect.poll(() => lock(el)).not.toBeNull();
+      await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+      await pressBack(el);
+      await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+      await flush(el, 6);
+
+      expect(windowSteps()).toBe(0);
+    },
+  );
 });

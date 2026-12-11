@@ -2979,14 +2979,16 @@ describe("A797 the view a handheld opens a table on", () => {
         .shadowRoot!.querySelector("till-last-added")!
         .shadowRoot!.querySelector<HTMLButtonElement>("[data-last-added-detail]")!;
       await userEvent.click(details);
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      await expect
+        .poll(() => location.pathname)
+        .toBe("/pos/tabs/floor/table/t4/bill/wo-4/window/1");
       expect(shownView(order)).toBe("order");
       await expect.poll(() => openModalsInside(order)).toHaveLength(1);
 
       history.back();
       await expect.poll(() => openModalsInside(order)).toEqual([]);
       expect(shownView(order)).toBe("order");
-      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
 
       history.back();
       await expect.poll(() => floor(el)).not.toBeNull();
@@ -3019,9 +3021,9 @@ describe("A797 the view a handheld opens a table on", () => {
         .click();
       await flush(el);
       expect(question.open).toBe(false);
-      expect(location.pathname).toBe(`${billPath}/pane/menu`);
+      expect(location.pathname).toBe(`${billPath}/pane/menu/window/1`);
       await showView(order, "order", { scripted: true });
-      expect(location.pathname).toBe(billPath);
+      expect(location.pathname).toBe(`${billPath}/window/1`);
       expect(order.nameRefusal?.name).toBe("Ana");
       expect(question.open).toBe(false);
 
@@ -3029,7 +3031,7 @@ describe("A797 the view a handheld opens a table on", () => {
       await expect.poll(() => question.open).toBe(true);
       emit(question, "wt-unsaved-choice", { decision: "keep" });
       await expect.poll(() => question.open).toBe(false);
-      expect(location.pathname).toBe(billPath);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/window/1`);
       expect(order.nameRefusal?.name).toBe("Ana");
     } finally {
       await page.viewport(...priorViewport);
@@ -3060,7 +3062,9 @@ describe("A797 the view a handheld opens a table on", () => {
         .shadowRoot!.querySelector("till-last-added")!
         .shadowRoot!.querySelector<HTMLButtonElement>("[data-last-added-detail]")!;
       details.click();
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      await expect
+        .poll(() => location.pathname)
+        .toBe("/pos/tabs/floor/table/t4/bill/wo-4/window/2");
       expect(shownView(order)).toBe("order");
       expect(order.nameRefusal?.name).toBe("Ana");
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);

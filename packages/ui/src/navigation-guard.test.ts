@@ -101,6 +101,33 @@ it("reports a pending navigation only while its decision is outstanding", async 
   expect(location.pathname).toBe("/guarded/b");
 });
 
+it("says whether the entry being decided is later than the accepted one", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  await guard.write("/guarded/c");
+  const seen: boolean[] = [];
+  let ask = false;
+  const dirty = vi.spyOn(coordinator, "isDirty").mockImplementation(() => {
+    if (ask) seen.push(guard.forward);
+    return false;
+  });
+  expect(guard.forward).toBe(false);
+  const moved = () =>
+    new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
+  ask = true;
+  let popped = moved();
+  history.back();
+  await popped;
+  popped = moved();
+  history.forward();
+  await popped;
+  ask = false;
+  expect(seen).toEqual([false, true]);
+  expect(guard.forward).toBe(false);
+  dirty.mockRestore();
+  expect(f.routes.at(-1)).toBe("/guarded/c");
+});
+
 it.each(["back", "forward"] as const)(
   "indexed %s holds the accepted view for Keep and replays only Discard",
   async (direction) => {

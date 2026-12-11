@@ -1,6 +1,8 @@
 import type { LitElement } from "lit";
 
 export const foundDocumentKey = "till-found-document";
+/** How many windows are open over a table's order, each with its own history step. */
+export const windowKey = "till-window";
 export const foundDocumentChanges = { [foundDocumentKey]: "open" };
 export const printAgainKey = "till-print-again";
 export const printAgainSegment = "print-again";

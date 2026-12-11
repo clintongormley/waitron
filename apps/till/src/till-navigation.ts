@@ -1,13 +1,10 @@
-import {
-  UrlStateController,
-  leaveCoordinatorFor,
-  navigationGuardFor,
-  type NavigationLeave,
-} from "@waitron/ui";
+import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@waitron/ui";
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
 import { OrderWindowBack } from "./order-window-back.js";
+import { OrderWindowSteps } from "./order-window-steps.js";
+import { payChildBack, payDialogsLocked, withinPay } from "./till-pay-history.js";
 import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import {
@@ -35,11 +32,13 @@ import {
   type Position,
   type RoutePosition,
   type Step,
+  windowKey,
 } from "./till-history-steps.js";
 import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app-types.js";
 
 const noPayment = { "till-payment": null };
-const noTable = { "till-table": null, "till-bill": null, "till-pane": null };
+const noWindow = { [windowKey]: null };
+const noTable = { "till-table": null, "till-bill": null, "till-pane": null, ...noWindow };
 const noCollect = { "till-collect": null };
 const noView = { "till-view": null, "till-station": null };
 const noOrder = { ...noTable, ...noCollect, ...noPayment, ...noFoundDocument };
@@ -100,12 +99,23 @@ export class TillNavigation {
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
   readonly #window = new OrderWindowBack();
+  readonly #windowSteps: OrderWindowSteps;
 
   constructor(
     private readonly host: LitElement,
     private readonly screen: TillNavigationScreen,
     private readonly leave: NavigationLeave,
   ) {
+    const overOrder = () =>
+      this.screen.inShell() && !this.#currentPay() && !!this.tableAddress() && !!this.tableScreen();
+    this.#windowSteps = new OrderWindowSteps(host, {
+      overOrder,
+      shown: () => Number.parseInt(this.read(windowKey) ?? "", 10) || 0,
+      push: (count) => this.#writeWindowStep(count, false),
+      replace: (count) => this.#writeWindowStep(count, true),
+      remove: (delta) => this.#window.remove(delta),
+      moving: () => this.#window.moving,
+    });
     const foundRefund = () =>
       this.read(foundDocumentKey) === null ? null : foundDocumentRefund(host);
     this.#url = new UrlStateController(host, () => this.onHistory(), {
@@ -130,7 +140,8 @@ export class TillNavigation {
           },
         },
         () => this.#writingUrl,
-        () => !this.#currentPay() && !!this.tableAddress() && !!this.tableScreen(),
+        overOrder,
+        () => this.#windowSteps.schedule(),
       ),
     });
   }
@@ -141,6 +152,8 @@ export class TillNavigation {
 
   // Programmatic writes already apply their destination; only traversal restores it.
   writeUrl(changes: Record<string, string | null>, replace = false): void {
+    if (this.#windowSteps.removing)
+      return this.#windowSteps.afterRemoval(() => this.writeUrl(changes, replace));
     this.#writingUrl = true;
     try {
       void this.#url.write(changes, replace);
@@ -299,6 +312,7 @@ export class TillNavigation {
         "till-table": tableId,
         "till-bill": billId,
         "till-pane": replace && pane === "menu" ? "menu" : null,
+        ...noWindow,
         ...noCollect,
         ...noPayment,
       },
@@ -354,7 +368,7 @@ export class TillNavigation {
   }
 
   #writePay(phase: PayPhase, parent: number, replace = false, counterBill?: string): void {
-    this.#writeStep({ "till-payment": phase }, replace, this.#step()?.opening, true);
+    this.#writeStep({ "till-payment": phase, ...noWindow }, replace, this.#step()?.opening, true);
     const position = this.#position();
     if (position && this.read("till-payment") === phase) {
       this.#livePay = { ...position, route: this.#route(), parent, phase, counterBill };
@@ -509,37 +523,12 @@ export class TillNavigation {
     const pay = this.#currentPay();
     const step = this.#step();
     if (!pay || !isPayChild(pay.phase) || !step) return null;
-    const phase = pay.phase;
-    const refund =
-      phase === "refund" && this.host.renderRoot.querySelector("till-bill-refund-dialog");
     // Saving can remove Refund and its parent after Back has already targeted that parent.
     const parent =
-      phase === "refund" && !refund
+      pay.phase === "refund" && !this.host.renderRoot.querySelector("till-bill-refund-dialog")
         ? this.#steps.get(step.parent)?.payment
         : this.#childParent(pay)?.[1];
-    if (!parent) return null;
-    const from = new URL(navigationGuardFor(window)!.href).pathname;
-    if (new URL(destination).pathname !== from.slice(0, -phase.length) + parent) return null;
-    if (isRefundPhase(phase)) {
-      if (phase === "refund" && parent === "payments") return null;
-      const scope =
-        phase === "refund" ? refund : this.host.renderRoot.querySelector("[data-refund-approval]");
-      const scopes = scope ? [scope] : [];
-      const leave = leaveCoordinatorFor(this.host);
-      if (!leave) return null;
-      return {
-        isDirty: () => leave.isDirty(scopes),
-        request: (proceed, signal) =>
-          leave.request({ scopes, reason: "navigation", proceed, signal }),
-      };
-    }
-    const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
-    return (
-      dialog && {
-        isDirty: () => dialog.payChildNeedsLeave(phase),
-        request: (proceed, signal) => dialog.requestPayChildBack(phase, proceed, signal),
-      }
-    );
+    return parent ? payChildBack(this.host, destination, pay.phase, parent) : null;
   }
 
   #leavePayChild(
@@ -552,53 +541,16 @@ export class TillNavigation {
   }
 
   #withinPay(): boolean {
-    const guard = navigationGuardFor(window);
-    if (!guard || !this.#livePay) return false;
-    const from = new URL(guard.href).pathname;
-    const parent = from.slice(0, from.lastIndexOf("/") + 1);
+    const href = navigationGuardFor(window)?.href;
+    if (href === undefined || !this.#livePay) return false;
     const phase = this.read("till-payment");
-    const pay = this.#currentPay();
-    const step = this.#step();
-    const previous = pay && this.#steps.get(pay.index - 1);
-    const next = pay && this.#steps.get(pay.index + 1);
-    return (
-      (phase === "share" && location.pathname === parent + "split") ||
-      (phase === "split" && location.pathname === parent + "pay") ||
-      (pay !== undefined &&
-        step?.retiredParent !== undefined &&
-        step.retiredParent < pay.index - 1 &&
-        previous?.epoch === pay.epoch &&
-        previous.pathname === location.pathname) ||
-      (opensOverPay(phase) &&
-        step?.retiredParent !== undefined &&
-        (location.pathname === from ||
-          (phase === "items" &&
-            location.pathname.startsWith(parent) &&
-            isPayChild(location.pathname.slice(parent.length))))) ||
-      (pay !== undefined &&
-        pay.phase !== "receipt" &&
-        next?.epoch === pay.epoch &&
-        next.parent === pay.index &&
-        opensOverPay(next.payment) &&
-        location.pathname === parent + next.payment)
-    );
+    return withinPay(this.#steps, href, phase, this.#currentPay(), this.#step());
   }
 
   #payLocked(): boolean {
     if (this.#counterCollect() !== undefined && this.screen.counterBusy()) return true;
-    if (!this.#currentPay()) return false;
-    const bill = this.host.renderRoot.querySelector("till-bill-pay-dialog");
-    const presented = this.host.renderRoot.querySelector("till-presented-pay-dialog");
-    const found = this.host.renderRoot.querySelector("till-find-bill-dialog");
-    return !!(
-      bill?.busy ||
-      ((isRefundPhase(this.read("till-payment")) || bill?.paymentsOnly) &&
-        this.host.renderRoot.querySelector("till-bill-refund-dialog")?.busy) ||
-      (!bill?.paymentsOnly && bill?.confirmationLocked) ||
-      presented?.busy ||
-      presented?.confirmation ||
-      found?.busy ||
-      found?.unconfirmed
+    return (
+      !!this.#currentPay() && payDialogsLocked(this.host.renderRoot, this.read("till-payment"))
     );
   }
 
@@ -713,6 +665,10 @@ export class TillNavigation {
   }
 
   back(toOpening = false, toRoute?: string): boolean {
+    if (this.#windowSteps.removing) {
+      this.#windowSteps.afterRemoval(() => this.back(toOpening, toRoute));
+      return true;
+    }
     const position = this.#position();
     const parent = backTarget(this.#steps, this.#step(), position, toOpening, toRoute);
     if (parent === undefined || !position) return false;
@@ -728,13 +684,31 @@ export class TillNavigation {
 
   #route(pane?: TablePane, phase = this.read("till-payment")): string {
     const table = this.tableAddress();
-    if (table) return JSON.stringify([table.tableId, table.billId, pane ?? table.pane, phase]);
+    const shown = this.read(windowKey);
+    if (table)
+      return JSON.stringify([table.tableId, table.billId, pane ?? table.pane, phase, shown ?? 0]);
     const view = this.read("till-view");
     if (this.read(foundDocumentKey) !== null) return location.pathname;
     const collect = this.read("till-collect");
     return collect === null && phase === null
       ? (view ?? "")
       : JSON.stringify([this.read("till-tab"), this.read("till-zone"), view, collect, phase]);
+  }
+
+  /** A window's step is the order's, so the till's own moves skip it, unless this history did not
+   * record the order's. A rewritten one records that Back skips its copy. */
+  #writeWindowStep(count: number, replace: boolean): void {
+    const order = this.#step();
+    this.#writeStep(
+      { [windowKey]: count === 0 ? null : String(count) },
+      replace,
+      order && (order.opening ?? order.parent),
+      true,
+    );
+    const position = this.#position();
+    const step = this.#step();
+    if (!order && position && !replace) this.#steps.delete(position.index);
+    if (order && step && replace) step.retiredParent = order.parent;
   }
 
   #step(): Step | undefined {
@@ -748,6 +722,10 @@ export class TillNavigation {
     opening?: number,
     withinStep = false,
   ): void {
+    if (this.#windowSteps.removing)
+      return this.#windowSteps.afterRemoval(() =>
+        this.#writeStep(changes, replace, opening, withinStep),
+      );
     const before = this.#position();
     const step = this.#step();
     this.#writingWithinStep = withinStep;
@@ -781,7 +759,7 @@ export class TillNavigation {
     const from = this.#lastPosition;
     const position = this.#position();
     this.#lastPosition = position && { ...position, route: this.#route() };
-    if (this.#writingUrl) return;
+    if (this.#writingUrl || this.#windowSteps.arrived()) return;
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
     if (!this.screen.inShell()) return;
@@ -913,6 +891,7 @@ export class TillNavigation {
       const address = this.tableAddress();
       if (address) this.screen.restoreTable(address);
       else this.screen.replaceInvalidTable();
+      this.#windowSteps.traversed();
       return;
     }
     if (this.read("till-tab") === "counter") {

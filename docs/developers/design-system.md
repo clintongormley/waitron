@@ -792,6 +792,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
   `wt-row-actions-toggle` — `{ open }`, also when it leaves the page while open, so listen on the menu
   itself.
+- `onWindowToggle(listener)` hears every `wt-dialog`, `wt-step-sheet` and `wt-row-actions` that
+  opens or closes, modal or not, also one that leaves the page while open. It does not say which one;
+  the till counts what is open with `openSurfaces`. `NavigationGuard.forward` says whether the entry
+  being decided is later than the accepted one, as on Forward.
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
   in `row-refusal`; the table supplies the offset below its headings. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not

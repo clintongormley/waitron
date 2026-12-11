@@ -5,6 +5,7 @@ import { renderedParent } from "./tabbable.js";
  * inside the latest one can be pressed. */
 const openModals = new Map<Element, number>();
 const listeners = new Set<() => void>();
+const windowListeners = new Set<() => void>();
 /** When each open window and each surface passed to {@link surfaceShown} last went on top. */
 const shownAt = new WeakMap<Element, number>();
 let showings = 0;
@@ -13,11 +14,25 @@ export function modalOpened(modal: Element, order: number): void {
   if (openModals.get(modal) !== order) shownAt.set(modal, ++showings);
   openModals.set(modal, order);
   for (const listener of [...listeners]) listener();
+  windowToggled();
 }
 
 export function modalClosed(modal: Element): void {
   if (!openModals.delete(modal)) return;
   for (const listener of [...listeners]) listener();
+  windowToggled();
+}
+
+/** Reports that a `wt-dialog`, `wt-step-sheet` or `wt-row-actions` opened or closed. */
+export function windowToggled(): void {
+  for (const listener of [...windowListeners]) listener();
+}
+
+/** Calls `listener` whenever a `wt-dialog`, `wt-step-sheet` or `wt-row-actions` opens or closes,
+ * modal or not; returns what stops that. */
+export function onWindowToggle(listener: () => void): () => void {
+  windowListeners.add(listener);
+  return () => windowListeners.delete(listener);
 }
 
 export function modalOpen(): boolean {

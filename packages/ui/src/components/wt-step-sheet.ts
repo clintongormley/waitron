@@ -7,7 +7,7 @@ import "./wt-icon.js";
 import "./wt-icon-button.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
-import { surfaceShown } from "../modal-layer.js";
+import { surfaceShown, windowToggled } from "../modal-layer.js";
 import {
   drawnBox,
   forgetMenuPanel,
@@ -388,6 +388,8 @@ export class WtStepSheet extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    // A popover removed while open closes without a toggle event.
+    if (this.open) windowToggled();
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.#rowsWatch.disconnect();
@@ -906,6 +908,7 @@ export class WtStepSheet extends LitElement {
       : html`<div
           part="layer"
           popover="manual"
+          @toggle=${windowToggled}
           @click=${this.onLayerClick}
           @keydown=${this.onKeydown}
         >

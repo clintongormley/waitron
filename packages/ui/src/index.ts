@@ -183,6 +183,7 @@ export { menuPath, menuPathStyles } from "./menu-path.js";
 export { UndoHistory } from "./history.js";
 export {
   modalOpen,
+  onWindowToggle,
   openModalsInside,
   openSurfaces,
   surfaceOutside,

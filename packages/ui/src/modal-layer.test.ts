@@ -1,9 +1,16 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import type { WtDialog } from "./components/wt-dialog.js";
+import type { WtRowActions } from "./components/wt-row-actions.js";
+import type { WtStepSheet } from "./components/wt-step-sheet.js";
+import "./components/wt-dialog.js";
+import "./components/wt-row-actions.js";
+import "./components/wt-step-sheet.js";
 import {
   modalClosed,
   modalOpen,
   modalOpened,
   onModalChange,
+  onWindowToggle,
   openModalsInside,
   surfaceOutside,
   surfaceShown,
@@ -351,4 +358,73 @@ test("a tracked window told again of the same opening stays behind a step sheet'
   surfaceShown(openPopover());
   open(host, 1);
   expect(surfaceOutside(box(host))).toBe(true);
+});
+
+test("a dialog, a step sheet and an action menu each report opening and closing", async () => {
+  const heard = vi.fn();
+  stops.push(onWindowToggle(heard));
+  const toggles = async (open: () => void, close: () => void) => {
+    heard.mockClear();
+    open();
+    await expect.poll(() => heard.mock.calls.length).toBeGreaterThan(0);
+    heard.mockClear();
+    close();
+    await expect.poll(() => heard.mock.calls.length).toBeGreaterThan(0);
+  };
+
+  const dialog = document.createElement("wt-dialog") as WtDialog;
+  document.body.append(dialog);
+  await toggles(
+    () => (dialog.open = true),
+    () => (dialog.open = false),
+  );
+
+  const sheet = document.createElement("wt-step-sheet") as WtStepSheet;
+  document.body.append(sheet);
+  await toggles(
+    () => (sheet.open = true),
+    () => (sheet.open = false),
+  );
+
+  const menu = document.createElement("wt-row-actions") as WtRowActions;
+  menu.innerHTML = "<button>Edit</button>";
+  document.body.append(menu);
+  await menu.updateComplete;
+  await toggles(
+    () => menu.show(),
+    () => menu.hide(),
+  );
+});
+
+test("a stopped window listener hears nothing", async () => {
+  const heard = vi.fn();
+  onWindowToggle(heard)();
+  const dialog = document.createElement("wt-dialog") as WtDialog;
+  document.body.append(dialog);
+  dialog.open = true;
+  await dialog.updateComplete;
+  expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  dialog.open = false;
+  await dialog.updateComplete;
+  expect(heard).not.toHaveBeenCalled();
+});
+
+test("removing an open step sheet or action menu reports it closed", async () => {
+  const heard = vi.fn();
+  stops.push(onWindowToggle(heard));
+  const sheet = document.createElement("wt-step-sheet") as WtStepSheet;
+  const menu = document.createElement("wt-row-actions") as WtRowActions;
+  menu.innerHTML = "<button>Edit</button>";
+  document.body.append(sheet, menu);
+  sheet.open = true;
+  await sheet.updateComplete;
+  await menu.updateComplete;
+  menu.show();
+  await expect.poll(() => heard.mock.calls.length).toBeGreaterThan(1);
+
+  for (const each of [sheet, menu]) {
+    heard.mockClear();
+    each.remove();
+    expect(heard).toHaveBeenCalled();
+  }
 });
