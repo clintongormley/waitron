@@ -27,7 +27,7 @@ import {
   said,
   sent,
   splitButton,
-  takes,
+  billTwoAmount,
   tickBox,
   timedRead,
   toPanel,
@@ -724,7 +724,7 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
       await vi.advanceTimersByTimeAsync(5 * 60_000);
       await flush(el);
 
-      expect(takes(el)).toContain("30.00");
+      expect(billTwoAmount(el)).toContain("30.00");
       expect(splitButton(el)!.variant).toBe("primary");
       await expectPressCarriesTheRows(el, { "30.00": 7 });
     });
@@ -831,10 +831,10 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
       api.getSplitSources!.mockRejectedValueOnce(lost()).mockResolvedValue(rowsAt(7, "30.00"));
 
       await timedRead(el);
-      expect(takes(el)).toContain("20.00");
+      expect(billTwoAmount(el)).toContain("20.00");
       await timedRead(el);
 
-      expect(takes(el)).toContain("30.00");
+      expect(billTwoAmount(el)).toContain("30.00");
     });
 
     it("only party.out_of_date reaches the sentence behind the failed read's words", async () => {

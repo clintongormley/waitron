@@ -91,7 +91,6 @@ function source(
     groups: pickGroups(DISHES, keyOf, balance),
     held: over.held ?? null,
     ownUnsent: over.ownUnsent ?? false,
-    refundPending: false,
   };
 }
 

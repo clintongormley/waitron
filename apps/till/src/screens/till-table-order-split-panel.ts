@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { conjunctionList, type PlacedDish } from "@waitron/shared";
+import { conjunctionList, MAX_GUEST_COUNT, type PlacedDish } from "@waitron/shared";
 import { focusFirstInvalid, formMessage } from "@waitron/ui";
 import type { SplitSources } from "../api/drafts-api.js";
 import type { PartyBill, TableState } from "../api/floor-api.js";
@@ -25,7 +25,7 @@ import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import { partyHeadingName, tableChoice, tablesLabel } from "../widgets/table-targets.js";
 import { tableActionStep } from "./table-action-panel.js";
 import { fallbackPortionKeys, sameSplitInputs, type SplitInputs } from "./table-order-sources.js";
-import { splitQuestion, splitSummaryLines } from "./table-split-summary.js";
+import { splitQuestion } from "./table-split-summary.js";
 import type {
   ActionStep,
   ActionVerb,
@@ -101,7 +101,6 @@ interface SplitPickStep {
   markOf: (line: TabLine) => string;
   contentsOf: (line: TabLine) => string;
   money: (amount: string) => string;
-  summary: (sources: readonly SplitSource[]) => TemplateResult;
   stayingField: () => TemplateResult;
   leavingField: () => TemplateResult;
   question: (sources: readonly SplitSource[]) => TemplateResult;
@@ -135,7 +134,6 @@ export function splitPickStep({
   markOf,
   contentsOf,
   money,
-  summary,
   stayingField,
   leavingField,
   question,
@@ -159,17 +157,16 @@ export function splitPickStep({
       sources === undefined
         ? nothing
         : html`<till-split-picker
-              .sources=${sources}
-              .split=${picks}
-              .nameOf=${nameOf}
-              .markOf=${markOf}
-              .contentsOf=${contentsOf}
-              .money=${money}
-              @split-picks=${onPicks}
-              @split-bills-gone=${onBillsGone}
-              @split-take-over=${onTakeOver}
-            ></till-split-picker>
-            ${summary(sources)}`
+            .sources=${sources}
+            .split=${picks}
+            .nameOf=${nameOf}
+            .markOf=${markOf}
+            .contentsOf=${contentsOf}
+            .money=${money}
+            @split-picks=${onPicks}
+            @split-bills-gone=${onBillsGone}
+            @split-take-over=${onTakeOver}
+          ></till-split-picker>`
     }
     <div class="split-counts" @keydown=${onCountKey}>${stayingField()} ${leavingField()}</div>
     ${asking && sources !== undefined ? question(sources) : nothing}`;
@@ -278,6 +275,8 @@ export class TableOrderSplitPanel {
   }
 
   #splitPrompt?: object;
+  // Reopening a refused split retains whether the original party had a count.
+  #splitStartedWithCount = new WeakMap<object, boolean>();
   #splitDrawn?: SplitSource[];
   /** The selected bills the app was last told of; null when it must be told whatever they are. */
   #splitObserved: string | null = "";
@@ -320,6 +319,7 @@ export class TableOrderSplitPanel {
     this.reset();
     options.splitStaying = options.savedGuestCount();
     this.#splitPrompt = {};
+    this.#splitStartedWithCount.set(this.#splitPrompt, options.splitStaying !== "");
     options.actionStep = "split-table-pick";
     options.moveActionBaseline();
     options.dispatch("split-table-open", { tableId, prompt: this.#splitPrompt });
@@ -609,8 +609,16 @@ export class TableOrderSplitPanel {
       : "";
   }
 
-  #splitGuestsField(side: SplitSide, table: string, text: string, set: (value: string) => void) {
+  #splitGuestsField(side: SplitSide, table: string) {
     const options = this.options;
+    const text = side === "staying" ? options.splitStaying : options.splitLeaving;
+    const staying = parseGuestCount(options.splitStaying);
+    const leaving = parseGuestCount(options.splitLeaving);
+    const stayingCount = staying?.guestCount ?? 0;
+    const leavingCount = leaving?.guestCount ?? 0;
+    const startedWithCount =
+      this.#splitPrompt && this.#splitStartedWithCount.get(this.#splitPrompt);
+    const transfersGuests = startedWithCount ?? options.savedGuestCount() !== "";
     const refused =
       options.splitCountRefusal?.field === side ? options.splitCountRefusal.message : "";
     return splitGuestsField(
@@ -622,21 +630,22 @@ export class TableOrderSplitPanel {
       (event, value) => {
         event.stopPropagation();
         if (!options.actionControlCurrent(event)) return;
-        set(value);
+        if (side === "staying") options.splitStaying = value;
+        else {
+          const next = parseGuestCount(value);
+          if (transfersGuests && next !== undefined && staying !== undefined) {
+            const remaining = Math.max(0, stayingCount + leavingCount - (next.guestCount ?? 0));
+            if (remaining > MAX_GUEST_COUNT) return;
+            options.splitStaying = remaining === 0 ? "" : String(remaining);
+            if (remaining !== stayingCount && options.splitCountRefusal?.field === "staying") {
+              options.splitCountRefusal = null;
+            }
+          }
+          options.splitLeaving = value;
+        }
         if (refused !== "") options.splitCountRefusal = null;
         options.actionsChanged();
       },
-    );
-  }
-
-  #splitSummaryLines(sources: readonly SplitSource[], leaving: string, kept: string) {
-    return splitSummaryLines(
-      sources,
-      leaving,
-      kept,
-      this.options.splitPicks,
-      () => this.#anyBillPaid(),
-      this.options.money,
     );
   }
 
@@ -699,15 +708,8 @@ export class TableOrderSplitPanel {
       markOf: (line) => options.waitingMark(line),
       contentsOf: (line) => options.pickContents(line, placed, lines),
       money: (amount) => options.money(amount),
-      summary: (sources) => this.#splitSummaryLines(sources, leaving, kept),
-      stayingField: () =>
-        this.#splitGuestsField("staying", kept, options.splitStaying, (value) => {
-          options.splitStaying = value;
-        }),
-      leavingField: () =>
-        this.#splitGuestsField("leaving", leaving, options.splitLeaving, (value) => {
-          options.splitLeaving = value;
-        }),
+      stayingField: () => this.#splitGuestsField("staying", kept),
+      leavingField: () => this.#splitGuestsField("leaving", leaving),
       question: (sources) => this.#splitQuestion(sources, leaving, kept),
       onPicks: (event: CustomEvent<{ split: SplitPicks }>) => {
         event.stopPropagation();

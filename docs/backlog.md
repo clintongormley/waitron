@@ -341,8 +341,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Menus and the menu
 
-- **Split table preview.** Show what the selected dishes will cost on their new bill.
-  [Detail](backlog/menu.md#split-table-preview)
 
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
   and shortcut placement remain open.

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
 import type { PartyAllergyRead } from "@waitron/module";
-import { decimal, formatMoney } from "@waitron/shared";
 import { panelBackButton, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import type { TillSplitPicker } from "../widgets/split-picker.js";
@@ -15,9 +14,8 @@ import type {
 } from "./till-table-order-screen.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { Draft, SplitSources } from "../api/drafts-api.js";
-import type { BillBalance, BillRefundView } from "../api/payments-api.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { billLabel } from "../state/bill-state.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 import {
@@ -25,6 +23,7 @@ import {
   countShown,
   countStepper,
   enterCount,
+  offerCount,
   pressCount,
 } from "../widgets/count-row.test-helpers.js";
 
@@ -254,7 +253,6 @@ describe("Split a table's panel at phone width", () => {
     await page.viewport(390, 844);
     const el = await mountScreen();
     await toPanel(el);
-    // The note is the last of the summary lines, so the panel is at its full height.
     await pickDish(el, "b1", "soup");
     await Promise.all([
       stepper(el, "leaving").updateComplete,
@@ -269,9 +267,6 @@ describe("Split a table's panel at phone width", () => {
     const box = (part: Element) => part.getBoundingClientRect();
     const hint = q(el, "[data-split-hint]")!;
     const picker = splitPicker(el)!;
-    const takes = q(el, "[data-split-takes]")!;
-    const keeps = q(el, "[data-split-keeps]")!;
-    const note = q(el, "[data-split-new-bill-note]")!;
     const guests = q(el, ".split-counts")!;
     const row = q(el, "[data-split-pick] wt-foot-button-bar")!;
     const stepButton = (step: string) => countButton(stepper(el, "leaving"), step === "1" ? 1 : -1);
@@ -279,8 +274,7 @@ describe("Split a table's panel at phone width", () => {
     const between = (above: Element, below: Element) => box(below).top - box(above).bottom;
     const gaps = {
       hintToPicker: between(hint, picker),
-      pickerToSummary: between(picker, takes),
-      noteToGuests: between(note, guests),
+      pickerToGuests: between(picker, guests),
       guestsToActions: between(guests, row),
       plusToActions: between(stepButton("1"), row),
       minusToActions: between(stepButton("-1"), row),
@@ -289,16 +283,12 @@ describe("Split a table's panel at phone width", () => {
     expect(part).toBeGreaterThan(0);
     for (const [name, gap] of Object.entries(gaps))
       expect(gap, `${name} of ${JSON.stringify(gaps)}`).toBeGreaterThanOrEqual(part);
-    // What says what the split will do reads as one part.
-    expect(between(takes, keeps)).toBeLessThan(part);
-    expect(between(keeps, note)).toBeLessThan(part);
-    expect(between(takes, keeps)).toBeGreaterThan(0);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   });
 });
 
 describe("Split a table's panel", () => {
-  it("lines both guest boxes up at the end of the summary's width, with a refusal under one and none", async () => {
+  it("lines both guest boxes up at the width of the dish selection, with a refusal under one and none", async () => {
     await page.viewport(390, 844);
     const el = await mountScreen();
     await toPanel(el);
@@ -313,13 +303,13 @@ describe("Split a table's panel", () => {
     expect(stepper(el, "leaving").error).not.toBe("");
     expect(stepper(el, "staying").error).toBe("");
 
-    const takes = q(el, "[data-split-takes]")!.getBoundingClientRect();
+    const picker = splitPicker(el)!.getBoundingClientRect();
     for (const side of ["staying", "leaving"] as const) {
       const row = stepper(el, side);
       const label = row.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
       expect([label.left, countStepper(row).getBoundingClientRect().right], side).toEqual([
-        takes.left,
-        takes.right,
+        picker.left,
+        picker.right,
       ]);
     }
   });
@@ -348,7 +338,6 @@ describe("Split a table's panel", () => {
       expect(top.subtitle).toBe("T8");
       expect(split(el).getBoundingClientRect().width).toBeGreaterThan(350);
       expect(split(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(844);
-      expect(textOf(el, "[data-split-takes]")).toContain("€2.00");
     } finally {
       await page.viewport(...viewport);
     }
@@ -506,12 +495,6 @@ describe("Split a table's panel", () => {
       );
       expect(stepper(el, "staying").label).toBe("Guests at 5");
       expect(stepper(el, "leaving").label).toBe("Guests at 4");
-      expect(textOf(el, "[data-split-takes]")).toBe("4 takes an empty bill · €0.00");
-      expect(textOf(el, "[data-split-keeps]")).toBe("5 keeps Bill 1, Bill 2 and Bill 3 · €176.00");
-
-      await pickDish(el, "b1", "soup");
-      expect(textOf(el, "[data-split-new-bill-note]")).toBe("Single dishes go on a new bill at 4.");
-      await pickDish(el, "b1", "soup");
 
       for (const bill of el.bills) await tickBill(el, bill.workingOrderId);
       split(el).click();
@@ -664,370 +647,20 @@ describe("Split a table's panel", () => {
     expect(split(el).disabled).toBe(false);
   });
 
-  it("says what each table takes and keeps, board 08's example", async () => {
-    const el = await mountScreen();
-    await toPanel(el);
-
-    await tickBill(el, "b2");
-    await tickBill(el, "b3");
-    await pickDish(el, "b1", "soup");
-    await pickDish(el, "b1", "salad");
-    await pickDish(el, "b1", "bread");
-
-    expect(textOf(el, "[data-split-takes]")).toBe(
-      "T8 takes Bill 2, Bill 3 and 3 dishes from Bill 1 · €109.00",
-    );
-    expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps the rest of Bill 1 · €67.00");
-  });
-
-  it("joins the summary's list the Spanish way, with no comma before the last part", async () => {
-    setLocale("es-ES");
-    const el = await mountScreen();
-    await toPanel(el);
-
-    await tickBill(el, "b2");
-    await tickBill(el, "b3");
-    await pickDish(el, "b1", "soup");
-    await pickDish(el, "b1", "salad");
-    await pickDish(el, "b1", "bread");
-
-    const bill = (n: number) => billLabel(partyBill(`b${n}`, n, "1.00"));
-    expect(textOf(el, "[data-split-takes]")).toBe(
-      fill(t("table.split_takes", "es-ES"), {
-        table: "T8",
-        what: `${bill(2)}, ${bill(3)} y ${fill(t("table.split_dishes_from", "es-ES"), { count: "3", bill: bill(1) })}`,
-        amount: formatMoney(decimal("109.00"), "es-ES"),
-      }).replace(/\s+/g, " "),
-    );
-  });
-
-  it("says one dish in the singular", async () => {
-    const el = await mountScreen();
-    await toPanel(el);
-
-    await pickDish(el, "b1", "soup");
-
-    expect(textOf(el, "[data-split-takes]")).toBe("T8 takes 1 dish from Bill 1 · €10.00");
-    expect(textOf(el, "[data-split-keeps]")).toBe(
-      "T7 keeps Bill 2, Bill 3 and the rest of Bill 1 · €166.00",
-    );
-  });
-
-  it("with nothing ticked the leaving table takes an empty bill", async () => {
-    const el = await mountScreen();
-    await toPanel(el);
-
-    expect(textOf(el, "[data-split-takes]")).toBe("T8 takes an empty bill · €0.00");
-    expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps Bill 1, Bill 2 and Bill 3 · €176.00");
-  });
-
-  it.each([
-    ["en-GB", "T7 is left with nothing to pay"],
-    ["es-ES", fill(t("table.split_nothing_to_pay", "es-ES"), { table: "T7" })],
-  ])(
-    "with only paid bills staying the staying line in %s says nothing to pay, with no amount",
-    async (locale, line) => {
+  it.each(["en-GB", "es-ES"])(
+    "keeps just the picker hint when a dish is ticked in %s",
+    async (locale) => {
       setLocale(locale);
-      const el = await mountScreen({
-        bills: [partyBill("b1", 1, "0.00", { status: "settled" }), partyBill("b2", 2, "40.00")],
-        splitRead: read({ b2: [dish("wine", 5, "40.00")] }, { b2: "40.00" }),
-      });
+      const el = await mountScreen();
       await toPanel(el);
 
-      await tickBill(el, "b2");
+      await pickDish(el, "b1", "soup");
 
-      expect(textOf(el, "[data-split-keeps]")).toBe(line);
+      expect([...el.shadowRoot!.querySelectorAll("[data-split-pick] .split-note")]).toEqual([
+        q(el, "[data-split-hint]"),
+      ]);
     },
   );
-
-  it.each([
-    ["en-GB", "T7 keeps Bill 2 · €40.00"],
-    [
-      "es-ES",
-      fill(t("table.split_keeps", "es-ES"), {
-        table: "T7",
-        what: billNumberInSpanish(2),
-        amount: formatMoney(decimal("40.00"), "es-ES"),
-      }),
-    ],
-  ])(
-    "a paid bill beside one with an amount owing leaves the staying line's amount in %s",
-    async (locale, line) => {
-      setLocale(locale);
-      const el = await mountScreen({
-        bills: [
-          partyBill("b1", 1, "0.00", { status: "settled" }),
-          partyBill("b2", 2, "40.00"),
-          partyBill("b3", 3, "9.00"),
-        ],
-        splitRead: read(
-          { b2: [dish("wine", 5, "40.00")], b3: [dish("beer", 6, "9.00")] },
-          { b2: "40.00", b3: "9.00" },
-        ),
-      });
-      await toPanel(el);
-
-      await tickBill(el, "b3");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe(line.replace(/\s+/g, " "));
-    },
-  );
-
-  it("a pick left on a bill that has since been paid still shows the rest of that bill and its amount", async () => {
-    const el = await mountScreen({
-      bills: [partyBill("b1", 1, "30.00", { status: "settled" }), partyBill("b2", 2, "40.00")],
-      splitRead: read(
-        {
-          b1: [dish("soup", 1, "10.00"), dish("salad", 2, "20.00")],
-          b2: [dish("wine", 5, "40.00")],
-        },
-        { b1: "30.00", b2: "40.00" },
-      ),
-    });
-    await toPanel(el);
-
-    await tickBill(el, "b2");
-    await pickDish(el, "b1", "soup");
-
-    expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps the rest of Bill 1 · €20.00");
-  });
-
-  describe("a bill the split itself leaves fully paid", () => {
-    const soupAndSteak = [dish("steak", 1, "20.00"), dish("soup", 2, "10.00")];
-    const wine = [dish("wine", 5, "40.00")];
-
-    it.each([
-      ["en-GB", "T7 is left with nothing to pay"],
-      ["es-ES", fill(t("table.split_nothing_to_pay", "es-ES"), { table: "T7" })],
-    ])("€20 received on €30, its unpaid €10 dish picked, in %s", async (locale, line) => {
-      setLocale(locale);
-      const el = await mountScreen({
-        bills: [partyBill("b1", 1, "10.00", { total: "30.00" })],
-        splitRead: read({ b1: soupAndSteak }, { b1: "30.00" }, { b1: { received: "20.00" } }),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b1", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe(line);
-    });
-
-    it("the amount stays while what is picked leaves money owing on the bill", async () => {
-      const el = await mountScreen({
-        bills: [partyBill("b1", 1, "20.00", { total: "30.00" })],
-        splitRead: read({ b1: soupAndSteak }, { b1: "30.00" }, { b1: { received: "10.00" } }),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b1", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps the rest of Bill 1 · €20.00");
-    });
-
-    it("one left fully paid beside one still owing keeps the amount", async () => {
-      const el = await mountScreen({
-        bills: [partyBill("b1", 1, "10.00", { total: "30.00" }), partyBill("b2", 2, "40.00")],
-        splitRead: read(
-          { b1: soupAndSteak, b2: wine },
-          { b1: "30.00", b2: "40.00" },
-          { b1: { received: "20.00" } },
-        ),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b1", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe(
-        "T7 keeps Bill 2 and the rest of Bill 1 · €60.00",
-      );
-    });
-
-    it("a bill paid before beside the rest of one still owing keeps the amount", async () => {
-      const el = await mountScreen({
-        bills: [
-          partyBill("b1", 1, "0.00", { status: "settled", total: "9.00" }),
-          partyBill("b2", 2, "30.00", { total: "30.00" }),
-        ],
-        splitRead: read({ b2: soupAndSteak }, { b2: "30.00" }),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b2", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps the rest of Bill 2 · €20.00");
-    });
-
-    it("a bill paid before beside one the split leaves fully paid: nothing to pay", async () => {
-      const el = await mountScreen({
-        bills: [
-          partyBill("b1", 1, "0.00", { status: "settled", total: "9.00" }),
-          partyBill("b2", 2, "10.00", { total: "30.00" }),
-        ],
-        splitRead: read({ b2: soupAndSteak }, { b2: "30.00" }, { b2: { received: "20.00" } }),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b2", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe("T7 is left with nothing to pay");
-    });
-
-    it("two bills both left fully paid: nothing to pay", async () => {
-      const el = await mountScreen({
-        bills: [
-          partyBill("b1", 1, "10.00", { total: "30.00" }),
-          partyBill("b2", 2, "5.00", { total: "45.00" }),
-        ],
-        splitRead: read(
-          { b1: soupAndSteak, b2: [...wine, dish("beer", 6, "5.00")] },
-          { b1: "30.00", b2: "45.00" },
-          { b1: { received: "20.00" }, b2: { received: "40.00" } },
-        ),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b1", "soup");
-      await pickDish(el, "b2", "beer");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe("T7 is left with nothing to pay");
-    });
-
-    it("a €0.00 dish left, with a paid bill beside, keeps its amount as it does with none", async () => {
-      const free = [dish("water", 1, "0.00"), dish("soup", 2, "10.00")];
-      const el = await mountScreen({
-        bills: [
-          partyBill("b1", 1, "0.00", { status: "settled", total: "9.00" }),
-          partyBill("b2", 2, "10.00", { total: "10.00" }),
-        ],
-        splitRead: read({ b2: free }, { b2: "10.00" }),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b2", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps the rest of Bill 2 · €0.00");
-    });
-
-    const refund = (state: BillRefundView["state"]) => ({
-      payments: [{ refunds: [{ state }] }] as unknown as BillBalance["payments"],
-    });
-
-    it.each([
-      ["still going through", "pending", "T7 keeps the rest of Bill 1 · €20.00"],
-      ["that failed", "failed", "T7 is left with nothing to pay"],
-    ] as const)("a card refund %s on the staying bill: %s", async (_name, state, line) => {
-      const el = await mountScreen({
-        bills: [partyBill("b1", 1, "10.00", { total: "30.00" })],
-        splitRead: read(
-          { b1: soupAndSteak },
-          { b1: "30.00" },
-          { b1: { received: "20.00", ...refund(state) } },
-        ),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b1", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe(line);
-    });
-
-    it("one left fully paid beside an empty bill keeps the amount", async () => {
-      const el = await mountScreen({
-        bills: [partyBill("b1", 1, "10.00", { total: "30.00" }), partyBill("b2", 2, "0.00")],
-        splitRead: read(
-          { b1: soupAndSteak, b2: [] },
-          { b1: "30.00", b2: "0.00" },
-          { b1: { received: "20.00" } },
-        ),
-      });
-      await toPanel(el);
-
-      await pickDish(el, "b1", "soup");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe(
-        "T7 keeps Bill 2 and the rest of Bill 1 · €20.00",
-      );
-    });
-
-    it.each([
-      ["all of it in progress", { reserved: "20.00" }],
-      ["part of it in progress", { received: "10.00", reserved: "10.00" }],
-    ])(
-      "a card in progress is not money received, so the amount stays: %s",
-      async (_name, money) => {
-        const el = await mountScreen({
-          bills: [partyBill("b1", 1, "30.00", { total: "30.00" })],
-          splitRead: read({ b1: soupAndSteak }, { b1: "30.00" }, { b1: money }),
-        });
-        await toPanel(el);
-
-        await pickDish(el, "b1", "soup");
-
-        expect(textOf(el, "[data-split-keeps]")).toBe("T7 keeps the rest of Bill 1 · €20.00");
-      },
-    );
-  });
-
-  it.each([
-    ["en-GB", "T7 keeps an empty bill · €0.00"],
-    [
-      "es-ES",
-      fill(t("table.split_keeps", "es-ES"), {
-        table: "T7",
-        what: t("table.split_empty_bill", "es-ES"),
-        amount: formatMoney(decimal("0.00"), "es-ES"),
-      }),
-    ],
-  ])(
-    "with no bill staying and none paid the staying line in %s says an empty bill, with its amount",
-    async (locale, line) => {
-      setLocale(locale);
-      const el = await mountScreen({
-        bills: [partyBill("b2", 2, "40.00")],
-        splitRead: read({ b2: [dish("wine", 5, "40.00")] }, { b2: "40.00" }),
-      });
-      await toPanel(el);
-
-      await tickBill(el, "b2");
-
-      expect(textOf(el, "[data-split-keeps]")).toBe(line.replace(/\s+/g, " "));
-    },
-  );
-
-  it("a party with no bill is told its staying table is left with nothing to pay, since the server makes it no bill", async () => {
-    const el = await mountScreen({ bills: [], splitRead: { partyRevision: 3, bills: [] } });
-    await toPanel(el);
-
-    expect(textOf(el, "[data-split-takes]")).toBe("T8 takes an empty bill · €0.00");
-    expect(textOf(el, "[data-split-keeps]")).toBe("T7 is left with nothing to pay");
-  });
-
-  it("the new-bill note shows only while a loose dish is ticked", async () => {
-    const el = await mountScreen();
-    await toPanel(el);
-    expect(q(el, "[data-split-new-bill-note]")).toBeNull();
-
-    await tickBill(el, "b2");
-    expect(q(el, "[data-split-new-bill-note]")).toBeNull();
-
-    await pickDish(el, "b1", "soup");
-    expect(textOf(el, "[data-split-new-bill-note]")).toBe("Single dishes go on a new bill at T8.");
-
-    await pickDish(el, "b1", "soup");
-    expect(q(el, "[data-split-new-bill-note]")).toBeNull();
-  });
-
-  it("the new-bill note's Spanish words", async () => {
-    setLocale("es-ES");
-    const el = await mountScreen();
-    await toPanel(el);
-
-    await pickDish(el, "b1", "soup");
-
-    const note = fill(t("table.split_new_bill_note", "es-ES"), { table: "T8" });
-    expect(note).not.toBe(fill(t("table.split_new_bill_note", "en-GB"), { table: "T8" }));
-    expect(textOf(el, "[data-split-new-bill-note]")).toBe(note);
-  });
 
   it.each([
     ["Back", (el: TillTableOrderScreen) => click(el, "[data-action-back]")],
@@ -1058,8 +691,8 @@ describe("Split a table's panel", () => {
     await toPanel(el);
     await tickBill(el, "b3");
     await pickDish(el, "b1", "salad");
-    await setCount(el, "staying", "3");
     await setCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
 
     split(el).click();
     await el.updateComplete;
@@ -1235,6 +868,62 @@ describe("Split a table's panel", () => {
   });
 
   describe("the guest counts", () => {
+    it("moves guests to and from the leaving table and lets the staying table change on its own", async () => {
+      const el = await mountScreen();
+      const sent = heard<SplitTableDetail>(el, "split-table");
+      await toPanel(el);
+
+      await pressCount(stepper(el, "leaving"), 1, 2);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([3, 2]);
+      await pressCount(stepper(el, "leaving"), -1);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([4, 1]);
+      await pressCount(stepper(el, "staying"), 1);
+      split(el).click();
+      await el.updateComplete;
+      expect(sent[0]!.guestCounts).toEqual({ staying: 5, leaving: 1 });
+    });
+
+    it.each([
+      [null, null],
+      [3, 2],
+    ])(
+      "adds one guest to the leaving table when the initial count is %s",
+      async (count, staying) => {
+        const el = await mountScreen({ party: { ...garcia, guestCount: count } });
+        await toPanel(el);
+
+        await pressCount(stepper(el, "leaving"), 1);
+        expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([staying, 1]);
+      },
+    );
+
+    it("can add another guest after taking the staying table's last guest", async () => {
+      const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
+      await toPanel(el);
+
+      await pressCount(stepper(el, "leaving"), 1, 2);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([null, 2]);
+    });
+
+    it("subtracts only from the leaving table when the split started without a count", async () => {
+      const el = await mountScreen({ party: { ...garcia, guestCount: null } });
+      await toPanel(el);
+
+      await pressCount(stepper(el, "leaving"), 1);
+      await pressCount(stepper(el, "leaving"), -1);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([null, null]);
+    });
+
+    it("can give the last transferred guest back", async () => {
+      const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
+      await toPanel(el);
+
+      await pressCount(stepper(el, "leaving"), 1);
+      expect(stepper(el, "staying").value).toBeNull();
+      await pressCount(stepper(el, "leaving"), -1);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([1, null]);
+    });
+
     for (const side of ["staying", "leaving"] as const) {
       const other: Side = side === "staying" ? "leaving" : "staying";
       it.each(["0", "1000", "2.5", "abc"])(
@@ -1256,7 +945,8 @@ describe("Split a table's panel", () => {
           expect(split(el).disabled).toBe(true);
           await vi.waitFor(() => expect(focused(el)).toBe(stepper(el, side)));
 
-          await setCount(el, side, "2");
+          await offerCount(stepper(el, side), 2);
+          await el.updateComplete;
 
           expect(stepper(el, side).error).toBe("");
           expect(bottom(el).error).toBe("");
@@ -1265,7 +955,7 @@ describe("Split a table's panel", () => {
           await el.updateComplete;
           expect(sent).toHaveLength(1);
           expect(sent[0]!.guestCounts).toEqual(
-            side === "staying" ? { staying: 2, leaving: null } : { staying: 5, leaving: 2 },
+            side === "staying" ? { staying: 2, leaving: null } : { staying: 3, leaving: 2 },
           );
         },
       );
@@ -1717,8 +1407,8 @@ describe("A803 split: what the app observes", () => {
   it("observe: a count change does not fire", async () => {
     const { el, seen } = await opened();
     await tickBill(el, "b3");
-    await setCount(el, "staying", "3");
     await setCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
     expect(seen).toHaveLength(1);
   });
 
@@ -1740,8 +1430,8 @@ describe("A803 split: reopening with a refusal", () => {
     await toPanel(el);
     await tickBill(el, "b3");
     await pickDish(el, "b1", "salad");
-    await setCount(el, "staying", "3");
     await setCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
     split(el).click();
     await settled(el);
     expect(inPanel(el)).toBe(false);
@@ -1783,6 +1473,17 @@ describe("A803 split: reopening with a refusal", () => {
     expect(stepper(el, "leaving").error).toBe("");
     expect(bottom(el).error).toBe("");
     expect(split(el).disabled).toBe(false);
+  });
+
+  it("reopen: clears the staying count's refusal when the leaving table takes a guest", async () => {
+    const { el, prompt } = await sentOnce();
+    await refuse(el, reopenedAt({ field: "staying", message: "Too many", prompt }));
+    expect(stepper(el, "staying").error).toBe("Too many");
+
+    await pressCount(stepper(el, "leaving"), 1);
+
+    expect(stepper(el, "staying").value).toBe(2);
+    expect(stepper(el, "staying").error).toBe("");
   });
 
   it("reopen: a refused count's message goes when Split is pressed again", async () => {
@@ -2104,8 +1805,8 @@ describe("A803 split: Everything ticked", () => {
 
   it("Everything ticked: Split anyway sends the split with the counts and closes", async () => {
     const { el, sent, prompt } = await everythingTicked();
-    await setCount(el, "staying", "3");
     await setCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
     split(el).click();
     await settled(el);
 
@@ -2736,8 +2437,6 @@ describe("A803 split: a read and a selected bill", () => {
       const { el, sent } = await threePicked();
 
       expect(tick(el, "b1")!.checked).toBe(true);
-      expect(textOf(el, "[data-split-takes]")).toBe("T8 takes Bill 1 · €30.00");
-      expect(q(el, "[data-split-new-bill-note]")).toBeNull();
 
       await press(el);
       expect(sent).toEqual([]);
@@ -3243,6 +2942,11 @@ describe("Split a table's set-menu details", () => {
     expect(picker.shadowRoot!.querySelector('[data-pick-row="d2"] .extra')?.textContent).toBe(
       "With salad",
     );
+    expect(picker.shadowRoot!.querySelector('[data-pick-amount="hake"]')?.textContent?.trim()).toBe(
+      t("set_menu.in_menu"),
+    );
+    await pickDish(el, "b1", "hake");
+    expect(q(el, "[data-split-takes], [data-split-keeps]")).toBeNull();
   });
 });
 
@@ -3334,7 +3038,6 @@ describe("Split a table's hint", () => {
     const el = await mountScreen({ bills: [], splitRead: { partyRevision: 3, bills: [] } });
     await toPanel(el);
     expect(q(el, "[data-split-hint]")).toBeNull();
-    expect(textOf(el, "[data-split-takes]")).toBe("T8 takes an empty bill · €0.00");
   });
 
   it("stays for a bill with no dishes, whose own tick can still be ticked", async () => {

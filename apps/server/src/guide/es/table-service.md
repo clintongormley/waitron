@@ -1283,7 +1283,11 @@ destino y vuelve a elegir **Mover**.
 
 Cuando parte de un grupo pasa a una mesa propia, toca el nombre de la mesa, elige **Separar la
 mesa** y toca la mesa que se separa. Marca lo que se lleva: cuentas enteras o platos sueltos de cualquier cuenta.
-Indica los comensales de cada mesa y confirma con el botón que lleva el nombre de la mesa que se separa.
+Si el grupo tenía un número de comensales al abrir la separación, pulsa **+** en la mesa que se
+separa para pasar un comensal desde la que se queda mientras tenga comensales, y **−** para devolverlo.
+Si el grupo no tenía un número de comensales, la mesa que se separa cuenta los suyos. Puedes cambiar
+por separado los de la mesa que se queda. Confirma con el botón que lleva el nombre de la mesa que
+se separa.
 
 ## Mover una cuenta o separar una mesa con platos en espera {#held-dishes-move}
 

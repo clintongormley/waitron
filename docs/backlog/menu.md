@@ -245,14 +245,11 @@ original checks and their limits. The owner accepted its recommendations at 22:0
 [recorded decisions](../superpowers/specs/2026-11-11-a1517-allergen-proposal.md#owner-decisions-2026-11-11)
 retain the earlier scope and the six follow-ups.
 
-## Split table preview
-
-Price dishes going to a new table as their new bill will group them. The Split summary still adds
-their source-bill prices. The owner said on 5 December, “price the items being moved to a new bill
-as if they were already their own bill.” The [Items change](../superpowers/plans/2026-12-05-e-a1515-4-new-bill-prices.md)
-uses its payment quote. Split needs a price read for the table move itself.
-
 ## Decisions and deliberate limits
+
+- **Split table shows the selected rows and moves guest counts without a price preview.** On 11 December
+  the owner dropped the Split preview and chose to have the leaving table's buttons move guests
+  between the tables. [Split table decision](../superpowers/plans/2026-12-11-i-a1997-split-table-prices.md)
 
 - **The Counter sells set menus for Eat here and Take away** (owner, 2026-12-06).
   [A1515-6 decision](../superpowers/plans/2026-12-06-e-a1515-6-counter-set-menus.md).
