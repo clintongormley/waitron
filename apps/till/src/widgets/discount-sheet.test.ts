@@ -2,7 +2,7 @@
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -599,39 +599,52 @@ it("a typed percentage that fails its check does not confirm the preview of the 
   expect(field.error).toBe(t("adjust.percent_invalid"));
 });
 
-it("keeps Free checked and focused when another press arrives during its preview", async () => {
-  const { el, previews } = await mount();
-  await tap(el, '[data-reason="Complaint"]');
-  const free = kindRadio(el, "free");
-  const percent = kindRadio(el, "percent");
-  free.focus();
-  el.busy = true;
-  await settle(el);
-  expect(sheet(el).shadowRoot!.querySelector(".sheet")!.getAttribute("aria-busy")).toBe("true");
-  const bar = root(el).querySelector("wt-segmented-control")!;
-  const clicks = vi.fn();
-  bar.addEventListener("click", clicks, { capture: true });
-  await userEvent.click(free);
-  await userEvent.keyboard("{Enter}");
-  expect(clicks).not.toHaveBeenCalled();
-  expect(bar.shadowRoot!.activeElement).toBe(free);
+it.each([
+  ["Space", () => userEvent.keyboard("{ >}"), () => userEvent.keyboard("{/ }")],
+  [
+    "pointer",
+    () => commands.mouseDownOn('[data-how-much] button[value="free"]'),
+    () => commands.mouseUp(),
+  ],
+] as const)(
+  "keeps Free checked and focused when a %s press crosses the preview on a reopened bar",
+  async (_, press, release) => {
+    const { el, previews } = await mount();
+    await tap(el, '[data-reason="Regular"]');
+    sheet(el).shadowRoot!.querySelector<HTMLButtonElement>(".back")!.click();
+    await settle(el);
+    await tap(el, '[data-reason="Complaint"]');
+    const free = kindRadio(el, "free");
+    const percent = kindRadio(el, "percent");
+    free.focus();
+    el.busy = true;
+    await settle(el);
+    expect(sheet(el).shadowRoot!.querySelector(".sheet")!.getAttribute("aria-busy")).toBe("true");
+    const bar = root(el).querySelector("wt-segmented-control")!;
+    const clicks = vi.fn();
+    bar.addEventListener("click", clicks, { capture: true });
+    await userEvent.click(free);
+    await userEvent.keyboard("{Enter}");
+    expect(clicks).not.toHaveBeenCalled();
+    expect(bar.shadowRoot!.activeElement).toBe(free);
 
-  bar.value = percent.value;
-  bar.dispatchEvent(new CustomEvent("wt-change", { detail: { value: percent.value } }));
-  await settle(el);
-  expect([free.getAttribute("aria-checked"), percent.getAttribute("aria-checked")]).toEqual([
-    "true",
-    "false",
-  ]);
-  await userEvent.keyboard("{ >}");
-  el.busy = false;
-  el.refusal = "management.request_invalid";
-  await settle(el);
-  await userEvent.keyboard("{/ }");
-  await settle(el);
-  expect(previews).toHaveLength(1);
-  expect(bar.shadowRoot!.activeElement).toBe(free);
-});
+    bar.value = percent.value;
+    bar.dispatchEvent(new CustomEvent("wt-change", { detail: { value: percent.value } }));
+    await settle(el);
+    expect([free.getAttribute("aria-checked"), percent.getAttribute("aria-checked")]).toEqual([
+      "true",
+      "false",
+    ]);
+    await press();
+    el.busy = false;
+    el.refusal = "management.request_invalid";
+    await settle(el);
+    await release();
+    await settle(el);
+    expect(previews).toHaveLength(1);
+    expect(bar.shadowRoot!.activeElement).toBe(free);
+  },
+);
 
 it("Dish and extras swaps the target for the chosen extra", async () => {
   const { el, previews } = await mount({ target: withExtras });
