@@ -1110,8 +1110,7 @@ export const en = {
   "pass.waiting_for_pass": "Waiting for the pass",
   "pass.other_pass": "{station}: waiting for its pass",
   "pass.already_at": "Already at {station}",
-  "pass.station_closed_dish":
-    "{station} is closed: move the dish to another station from the till, or open {station} for today",
+  "pass.station_closed_dish": "{station} is closed for today: this dish can't be sent",
   "pass.station_closed_extra": "{station} is closed: Fire still sends it there",
   "expo.open": "Pass",
   "expo.title": "Pass",
@@ -4145,8 +4144,7 @@ export const es: Record<StringKey, string> = {
   "pass.waiting_for_pass": "Esperando al pase",
   "pass.other_pass": "{station}: esperando a su pase",
   "pass.already_at": "Ya en {station}",
-  "pass.station_closed_dish":
-    "{station} está cerrada: cambia el plato de estación desde la caja o abre {station} por hoy",
+  "pass.station_closed_dish": "{station} está cerrada por hoy: este plato no se puede marchar",
   "pass.station_closed_extra": "{station} está cerrada: Marchar lo envía allí igualmente",
   "expo.open": "Pase",
   "expo.title": "Pase",

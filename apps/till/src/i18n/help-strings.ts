@@ -122,7 +122,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.notices":
       "Llegeix cada canvi, que indica la comanda, i toca «D’acord». Això treu l’avís de totes les pantalles d’aquesta estació sense canviar la targeta.",
     "help.kitchen.merge":
-      "Canvia entre un tauler per estació i un de sol per a totes, on cada plat indica l’estació. El dispositiu recorda la tria.",
+      "Canvia entre una vista per estació i una de sola per a totes, on cada plat indica l’estació. El dispositiu recorda la tria.",
     "help.pass.card":
       "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Una vora discontínua indica que la comanda és en espera: el personal de sala encara no l’ha demanada. La vora esquerra canvia de color i acaba en vermell com més esperen els plats.",
     "help.pass.ready":
