@@ -77,6 +77,11 @@ it.each(cases)("Logo field: $state, $locale / $mode", async ({ mode, state, loca
     mode,
   );
   const messages = errors?.() ?? {};
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-danger)";
+  host.append(probe);
+  const danger = getComputedStyle(probe).color;
+  probe.remove();
   for (const upload of el.shadowRoot!.querySelectorAll("dashboard-image-upload")) {
     const message = upload.getAttribute("name") === "logo.light" ? messages.light : messages.dark;
     await upload.updateComplete;
@@ -91,6 +96,7 @@ it.each(cases)("Logo field: $state, $locale / $mode", async ({ mode, state, loca
       .toHaveAccessibleDescription(message ?? "");
     const errors = upload.shadowRoot!.querySelectorAll('[data-test="image-error"]');
     expect([...errors].map((line) => line.textContent)).toEqual(message ? [message] : []);
+    for (const line of errors) expect(getComputedStyle(line).color).toBe(danger);
   }
   expect(el.shadowRoot!.querySelectorAll("p.error")).toHaveLength(0);
   if (logo !== null) {
