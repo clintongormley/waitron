@@ -931,6 +931,32 @@ describe.each([390, 1024])("at a %i px wide screen", (viewport) => {
   );
 });
 
+it("outlines a name running over its ring in the table's own colour, and no other name", async () => {
+  const ringed = { ...table("C104", 11, 7, 3), fill: "seated", outline: "overdue" } as const;
+  const diamond = table("B10", 17, 7, 3);
+  const map = await smallTables(390, [
+    ringed,
+    { ...diamond, placement: { ...diamond.placement, rotation: 45 } },
+  ]);
+  const part = (id: string) => button(map, id).querySelector<HTMLElement>('[part="name"]')!;
+  expect(["C104", "B10", "A"].map((id) => part(id).hasAttribute("data-spill"))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const stroke = (id: string) => {
+    const style = getComputedStyle(part(id));
+    return { width: parseFloat(style.webkitTextStrokeWidth), colour: style.webkitTextStrokeColor };
+  };
+  const shape = button(map, "C104").querySelector('[part="shape"]')!;
+  const { width, colour } = stroke("C104");
+  expect(colour).toBe(getComputedStyle(shape).backgroundColor);
+  expect(width).toBeGreaterThanOrEqual(1);
+  expect(width).toBeLessThanOrEqual(2);
+  expect(stroke("B10").width).toBe(0);
+  expect(stroke("A").width).toBe(0);
+});
+
 it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
   const map = await tillMap([
     table("C1042", 5, 7, 4.2),

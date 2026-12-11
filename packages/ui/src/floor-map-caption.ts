@@ -52,6 +52,12 @@ export const captionStyles = css`
     max-width: 100%;
   }
 
+  /* Keeps each letter apart from the ring it runs over. */
+  [part="table"]:has(> [part="shape"][data-outline]) > [part="name"][data-spill] {
+    -webkit-text-stroke: calc(var(--wt-space-1) / 2) var(--floor-fill);
+    paint-order: stroke fill;
+  }
+
   [part="table"]:has(> [part="allergy"]) > :is([part="caption"], [part="name"]) {
     margin-block-start: var(--wt-space-3);
     max-block-size: calc(100% - var(--wt-space-3));
