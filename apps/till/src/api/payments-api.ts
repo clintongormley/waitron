@@ -546,7 +546,8 @@ export type PayOutcome = (
   | { outcome: "captured"; ticket: TillSaleResult }
   | { outcome: "partial"; balance: BillBalance; slipPaymentId?: string }
   | { outcome: "declined"; failureReason?: string }
-  | { outcome: "timeout" }
+  /** `pending`: the box said only that the payment is unresolved, not that the reader was silent. */
+  | { outcome: "timeout"; pending?: true }
   | { outcome: "network_unavailable" }
 ) & { captureWarning?: CaptureWarning };
 

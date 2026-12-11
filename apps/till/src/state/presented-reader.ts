@@ -24,16 +24,19 @@ export type ReaderEnd =
   | { end: "reader_lost" }
   | null;
 
-/** What left a card's outcome unknown: the box answered that the reader had not, or the box gave no
- * usable answer itself. */
-type Unanswered = "reader" | "box";
+/** What left a card's outcome unknown: the box answered that the reader had not, the box gave no
+ * usable answer itself, or the box answered only that the payment is still `pending`. */
+type Unanswered = "reader" | "box" | "pending";
+/** The causes a mark keeps; with none, the box gave no usable answer. */
+type Cause = Exclude<Unanswered, "box">;
 
 export interface PresentedReaderHost {
   /** Still on the Pay that sent the card, for its bill. */
   here(): boolean;
   /** Notes how the send ended, answering whether its outcome is unknown. */
   sendEnded(billId: string, error?: unknown): boolean;
-  /** The card sent under `submissionId` got no answer from `unanswered`, or got one (`false`). */
+  /** The outcome of the card sent under `submissionId` is unknown for `unanswered`, or known
+   * (`false`). */
   cardOutcome(
     billId: string,
     submissionId: string | undefined,
@@ -41,24 +44,25 @@ export interface PresentedReaderHost {
   ): void;
   copiedRefused(error: unknown, billId: string): boolean;
   closePay(): void;
-  showRefusal(refusal: PayRefusal): void;
+  showRefusal(refusal: PayRefusal | null): void;
   refuse(error: CounterError): void;
   setCaptureWarning(warning: NonNullable<PayOutcome["captureWarning"]> | null): void;
 }
 
 /** A bill whose card outcome is unknown: Pay's card under `submissionId`, the bill-payment
- * window's card (`fromWindow`), or both; each with whether it was the reader that did not answer. */
+ * window's card (`fromWindow`), or both; each with what the box last said of it. */
 export interface CardOutcomeMark {
   submissionId?: string;
-  readerSilent?: true;
+  cause?: Cause;
   fromWindow?: true;
-  windowReaderSilent?: true;
+  windowCause?: Cause;
 }
 
 /** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */
 export function unansweredCard(mark: CardOutcomeMark): StringKey {
-  const reader = mark.submissionId === undefined ? mark.windowReaderSilent : mark.readerSilent;
-  return reader ? "find_bill.reader_unanswered" : "sale.unconfirmed";
+  const cause = mark.submissionId === undefined ? mark.windowCause : mark.cause;
+  if (cause === "pending") return "deferred_close.payment_unconfirmed";
+  return cause === "reader" ? "find_bill.reader_unanswered" : "sale.unconfirmed";
 }
 
 /** Pay sends a new submission only after the box shows no payment pending on the bill and still
@@ -75,11 +79,11 @@ export function noteCardOutcome(
     marks.set(billId, {
       ...mark,
       submissionId,
-      readerSilent: unanswered === "reader" || undefined,
+      cause: unanswered === "box" ? undefined : unanswered,
     });
   else if (mark?.submissionId === undefined) return;
   else if (mark.fromWindow)
-    marks.set(billId, { ...mark, submissionId: undefined, readerSilent: undefined });
+    marks.set(billId, { ...mark, submissionId: undefined, cause: undefined });
   else marks.delete(billId);
 }
 
@@ -98,7 +102,11 @@ export async function answerReader(
     const out = await send((id) => (submissionId = id)).then(
       (answer) => {
         host.sendEnded(billId);
-        host.cardOutcome(billId, submissionId, answer.outcome === "timeout" && "reader");
+        host.cardOutcome(
+          billId,
+          submissionId,
+          answer.outcome === "timeout" && (answer.pending ? "pending" : "reader"),
+        );
         return answer;
       },
       (error: unknown) => {
@@ -129,7 +137,10 @@ export async function answerReader(
     host.showRefusal(
       out.noPaymentTaken
         ? { code: "payment_failed", text: t("bill_pay.no_payment_taken") }
-        : { code: PRESENTED_CARD_REFUSALS[out.outcome] },
+        : // Pay with no refusal says, of a card still unresolved, only that it could not be confirmed.
+          out.outcome === "timeout" && out.pending
+          ? null
+          : { code: PRESENTED_CARD_REFUSALS[out.outcome] },
     );
     return null;
   } catch (error) {

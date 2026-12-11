@@ -273,7 +273,10 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
      - Reopening a bill with an unanswered reader payment shows the window's "sale.unconfirmed"
        line (`:5458-5475` also reads `#unknownCardOutcome`). (Watcher, 10 Dec 03:57: where the box
        says it was the card reader that did not answer, the line says the reader did not answer
-       instead, "find_bill.reader_unanswered".)
+       instead, "find_bill.reader_unanswered".) (11 Dec, after the Codex review: where the box
+       answers only that the card is still `pending`, Pay shows no timeout words and both Pay and
+       the window say "deferred_close.payment_unconfirmed"; Pay still offers only Charge and
+       resends the same submission.)
      - If this does not fit the 29 lines left, move more of `#onFindBillPay` into the new file;
        do not raise the cap without the watcher.
 

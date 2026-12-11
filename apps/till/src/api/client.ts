@@ -480,8 +480,8 @@ export class TillApi extends FindBillApi {
         };
       if (result.outcome === "received")
         return { ...facts, ...slip, outcome: "partial", balance: result.balance };
-      if (result.outcome === "pending" || result.outcome === "timeout")
-        return { ...facts, outcome: "timeout" };
+      if (result.outcome === "pending") return { ...facts, outcome: "timeout", pending: true };
+      if (result.outcome === "timeout") return { ...facts, outcome: "timeout" };
       if (result.outcome === "network_unavailable")
         return { ...facts, outcome: "network_unavailable" };
       return {
