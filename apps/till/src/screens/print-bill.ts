@@ -325,6 +325,11 @@ export class PrintBill {
     return said !== undefined && "error" in said ? said.error : undefined;
   }
 
+  /** A bill in doubt stays so: its next press repeats the request left unanswered. */
+  closeError(): void {
+    this.#setMealEndAnswer(this.host.activeTabId!, undefined);
+  }
+
   /** The not-served list took the place of any warning, so cancelling it brings the warning back
    * while the bill is uncertain. */
   onDeclined({ workingOrderId: billId, pressNumber }: MealEndDeclinedDetail): void {

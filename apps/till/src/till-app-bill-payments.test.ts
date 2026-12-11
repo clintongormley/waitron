@@ -125,6 +125,7 @@ import type {
 import type { TillProduct } from "./api/menu-api.js";
 import type { ItemPaymentRequest } from "./api/item-payment-types.js";
 import type { PayRequest } from "./widgets/bill-pay-dialog.js";
+import { payUnsent } from "./widgets/refusal-box.test-helpers.js";
 
 // A table's bill paid in parts through the bill payment dialog (service, ordering and billing plan
 // Task 15; bill payments design §12): the dialog asks the server for each allocation, shows it,
@@ -3374,7 +3375,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await flush(el);
     await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10_000 }).toBe(true);
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
-    expect(order.shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
+    expect(await payUnsent(el)).toBeNull();
     expect(takeBillPayment).toHaveBeenCalledTimes(sends);
     expect(api.recordSale).not.toHaveBeenCalled();
   });
@@ -3401,7 +3402,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect((await payButton(order)).hasAttribute("unavailable")).toBe(false);
     await openDialog(el, "items");
     expect(dialog(el)).not.toBeNull();
-    expect(order.shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
+    expect(await payUnsent(el)).toBeNull();
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
   });
 
@@ -3507,7 +3508,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
     await userEvent.click(await payButton(tableOrder(el)));
     await flush(el);
-    expect(tableOrder(el).shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
+    expect(await payUnsent(el)).toBeNull();
   });
 
   /** A 40.00 cash contribution sent with no answer on Bill 1 and its dialog closed, then the table
@@ -3771,7 +3772,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await userEvent.click(shown.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!);
     await flush(el);
     expect(dialog(el)).toBeNull();
-    expect(text(shown.shadowRoot!.querySelector("[data-pay-unsent]"))).toBe(t("bill_pay.unsent"));
+    expect(text(await payUnsent(el))).toBe(t("bill_pay.unsent"));
   });
 
   const banner = (el: TillApp) => el.shadowRoot!.querySelector(".error");
@@ -3803,7 +3804,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
       const saves = vi.mocked(api.saveDraft).mock.calls.length;
       await userEvent.click(await payButton(order));
       await order.updateComplete;
-      expect(text(order.shadowRoot!.querySelector("[data-pay-unsent]"))).toBe(t("bill_pay.unsent"));
+      expect(text(await payUnsent(el))).toBe(t("bill_pay.unsent"));
 
       if (way === "back") orderBackButton(order).click();
       else emit(shell(el), "screen-select", { screen: "floor" });
@@ -4555,9 +4556,9 @@ describe("till-app: a bill that already holds money", () => {
       if (state === "already paid") {
         expect(tableOrder(el).orderId).toBe("wo-4");
         expect(dialog(el)).toBeNull();
-        expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe("");
+        expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe("");
       } else if (state === "unreadable after Next" || state === "missing its balance after Next") {
-        expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe(
+        expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
           t("table.reread_failed"),
         );
         expect(tableOrder(el).orderId).toBe(state === "unreadable after Next" ? "wo-4" : "wo-9");
@@ -4843,8 +4844,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
     outstanding: "12.00",
   });
   const heldMoney = balanceOf({ received: "50.00", outstanding: "70.00", payments: [paymentOf()] });
-  const banner = (el: TillApp) =>
-    el.shadowRoot!.querySelector<HTMLElement>('p.error[role="alert"]');
+  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('.error[role="alert"]');
   /** The bill switcher's rows: each bill, and what it owes. */
   const listed = (order: TillTableOrderScreen) =>
     [
@@ -5304,7 +5304,7 @@ describe("till-app: a single payment refused because money is already on the bil
     await flush(el);
 
     expect(api.recordSale).toHaveBeenCalledOnce();
-    expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toContain(
+    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
       t("bill.pay_with_bill_payments"),
     );
     const rest = tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
@@ -6094,7 +6094,7 @@ describe("till-app: a partly paid order at the counter", () => {
         await flush(el);
 
         expect(dialog(el)).toBeNull();
-        expect(el.shadowRoot!.querySelector('p.error[role="alert"]')).toBeNull();
+        expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
         cleanupWidgets();
       }
     });

@@ -16,6 +16,7 @@ import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
 import { draftNewCourseStyles } from "./draft-lift.js";
 import { priceWasStyles } from "../widgets/price-was.js";
+import { refusalRoomStyles } from "../widgets/refusal-box.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
 import { billControlStyles } from "./table-bill-controls.js";
@@ -219,13 +220,6 @@ export const tableOrderScreenStyles = css`
 
   .line-total {
     font-variant-numeric: tabular-nums;
-  }
-
-  .pay-unsent {
-    margin: var(--wt-space-2) 0 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-danger);
-    border-radius: var(--wt-radius-md);
   }
 
   .total-row {
@@ -515,6 +509,7 @@ export const tableOrderScreenStyles = css`
 
 export const tableOrderStyleSheets = [
   orderLayoutStyles,
+  refusalRoomStyles,
   orderFootStyles,
   priceWasStyles,
   billControlStyles,

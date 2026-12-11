@@ -43,6 +43,7 @@ import {
   currentGroup,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { aboveDock, payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -383,9 +384,8 @@ describe("the order foot's Pay", () => {
     const started = ["bill-pay", "pay-presented", "pay-tab"].map((name) => capture(el, name));
     await userEvent.click(foot(el, "pay")!);
     await el.updateComplete;
-    const alert = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-unsent]")!;
-    expect(alert.closest("[data-order-dock]")).not.toBeNull();
-    expect(alert.nextElementSibling?.matches("[data-order-foot-bar]")).toBe(true);
+    const alert = (await payUnsent())!;
+    expect(aboveDock(alert, el)).toBeCloseTo(8);
     expect(started.flat()).toEqual([]);
   });
 

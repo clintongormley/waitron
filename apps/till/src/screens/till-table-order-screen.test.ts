@@ -77,6 +77,7 @@ import {
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentRow, sentServeButton } from "../../test/open-sent-row.js";
 import { stepCountTo } from "../widgets/count-row.test-helpers.js";
+import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 const coffee: TillProduct = {
   id: "cafe",
@@ -5957,9 +5958,7 @@ describe("closed department ordering", () => {
       payment.click();
       await el.updateComplete;
       expect(paid).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.querySelector("[data-pay-unsent]")!.textContent).toContain(
-        t("bill_pay.unsent"),
-      );
+      expect((await payUnsent())!.textContent).toContain(t("bill_pay.unsent"));
       draft.clear();
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();

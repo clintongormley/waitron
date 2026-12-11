@@ -49,6 +49,7 @@ interface TillTableDraftHost {
   redraw(): void;
   errorKey: CounterError | undefined;
   resetPartylessDraft(): void;
+  endingRefusals(tableOrder: WorkingOrderStore): void;
   clearUnlistedDraftStations(): void;
   draftPlacementContext(lines: readonly OrderLine[]): ReturnType<typeof draftPlacementContext>;
   live(): boolean;
@@ -282,6 +283,7 @@ export class TillTableDraft {
     });
     wireDraftPlacement(sync.store, (lines) => this.host.draftPlacementContext(lines));
     this.#draftSync = sync;
+    this.host.endingRefusals(sync.store);
     this.syncBillStatus();
     // Subscribed before any screen, so a line's mark is set before the draft is drawn.
     sync.store.subscribe(() => {

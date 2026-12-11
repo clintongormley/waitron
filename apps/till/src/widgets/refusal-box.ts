@@ -1,0 +1,328 @@
+import {
+  css,
+  html,
+  nothing,
+  type ReactiveController,
+  type ReactiveElement,
+  type TemplateResult,
+} from "lit";
+import "@waitron/ui/src/components/wt-banner.js";
+import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
+import { modalOpen, onModalChange } from "@waitron/ui/src/modal-layer.js";
+import { t } from "../i18n/t.js";
+import type { PrintBill } from "../screens/print-bill.js";
+import type { CounterError } from "../state/counter-error.js";
+import { billUnsentText } from "../state/bill-unsent.js";
+import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
+import { SHORT_WINDOW } from "./chooser-styles.js";
+import { saysPaymentOutcome } from "./disk-stop-screen.js";
+import { errorNotice } from "./page-notices.js";
+
+/** Asked up the page by a screen that draws a foot; the app's {@link RefusalBox} answers in it. */
+const ASK_EVENT = "refusal-box-ask";
+
+interface Refusal {
+  /** What tells this refusal from another raised in its place. */
+  value: CounterError;
+  said: string | TemplateResult;
+  /** Ends this refusal; without one the box has no ✕. */
+  close?: (() => void) | undefined;
+}
+
+export const refusalBoxStyles = css`
+  [data-refusal-stack] {
+    position: fixed;
+    left: calc(var(--till-foot-left) + var(--wt-space-3));
+    width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+    pointer-events: none;
+    --wt-floating-refusal-position: static;
+    --wt-floating-refusal-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
+
+  [data-refusal-stack] > wt-banner {
+    pointer-events: auto;
+  }
+
+  [data-refusal-stack] .error-part + .error-part {
+    border-top-color: var(--wt-color-danger-pulse-dim);
+  }
+
+  [data-refusal-bands] {
+    position: fixed;
+    inset-inline: var(--wt-space-3);
+    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+    z-index: 10;
+  }
+`;
+
+/** The empty space a reported foot leaves at its top for the box. An element's, not padding: the
+ * order's dock watches its content box. The foot's top line moves above it. */
+export const refusalRoomStyles = css`
+  :is(.order-dock, .menu-sheet-footer)::before {
+    --line: min(var(--wt-field-line-width), var(--till-refusal-room, 0px));
+    content: "";
+    display: block;
+    position: relative;
+    z-index: 1;
+    flex: none;
+    box-sizing: border-box;
+    block-size: var(--till-refusal-room, 0px);
+    margin-block-end: calc(-1 * var(--line));
+    border-block-start: var(--line) solid var(--wt-color-border);
+    background: var(--wt-color-surface);
+  }
+
+  .menu-sheet-footer till-last-added {
+    margin-block-start: min(
+      calc(var(--wt-space-2) + var(--wt-space-1) / 2),
+      var(--till-refusal-room, 0px)
+    );
+  }
+`;
+
+/** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
+ * the page while none is reported. */
+export class RefusalBox implements ReactiveController {
+  readonly #host: ReactiveElement;
+  #from?: RefusalFoot;
+  #foot?: HTMLElement;
+  /** The app's error closed with ✕, which the disk-full stop screen still words the payment from;
+   * the app forgets it when its error is next set. */
+  closed?: CounterError | undefined;
+  /** What each place in the stack shows as a box. */
+  #boxed: (CounterError | undefined)[] = [];
+  #stopWatchingModals?: () => void;
+  /** In the next frame: placing the box resizes both things watched, and the keyboard's event
+   * reaches the app before the screen that moves the foot on it. */
+  readonly #placeNext = () => void requestAnimationFrame(this.place);
+  readonly #resize = new ResizeObserver(this.#placeNext);
+  #stack: HTMLElement | null = null;
+
+  constructor(host: ReactiveElement) {
+    this.#host = host;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.#host.addEventListener(ASK_EVENT, this.#answer);
+    window.addEventListener("resize", this.#placeNext);
+    window.addEventListener(KEYBOARD_EVENT, this.#placeNext);
+    window.visualViewport?.addEventListener("scroll", this.#placeNext);
+    this.#stopWatchingModals = onModalChange(() => {
+      if (this.#host.renderRoot.querySelector("[data-refusal-bands]")) this.#host.requestUpdate();
+    });
+  }
+
+  hostDisconnected(): void {
+    this.#host.removeEventListener(ASK_EVENT, this.#answer);
+    window.removeEventListener("resize", this.#placeNext);
+    window.removeEventListener(KEYBOARD_EVENT, this.#placeNext);
+    window.visualViewport?.removeEventListener("scroll", this.#placeNext);
+    this.#stopWatchingModals?.();
+    this.#resize.disconnect();
+    this.#stack = null;
+  }
+
+  hostUpdated(): void {
+    const stack = this.#host.renderRoot.querySelector<HTMLElement>("[data-refusal-stack]");
+    if (stack !== this.#stack) {
+      if (this.#stack !== null) this.#resize.unobserve(this.#stack);
+      this.#stack = stack;
+      if (stack !== null) this.#resize.observe(stack);
+    }
+    this.place();
+  }
+
+  readonly #answer = (event: Event): void => {
+    event.stopPropagation();
+    (event as CustomEvent<{ box?: RefusalBox }>).detail.box = this;
+  };
+
+  report(from: RefusalFoot, foot: HTMLElement | undefined): void {
+    this.#from = from;
+    if (foot !== this.#foot) {
+      if (this.#foot !== undefined) this.#resize.unobserve(this.#foot);
+      this.#foot = foot;
+      if (foot !== undefined) this.#resize.observe(foot);
+    }
+    this.#host.requestUpdate();
+  }
+
+  leave(from: RefusalFoot): void {
+    if (from !== this.#from) return;
+    this.report(from, undefined);
+    this.#from = undefined;
+  }
+
+  readonly place = (): void => {
+    const stack = this.#stack;
+    const foot = this.#foot;
+    const { style } = this.#host;
+    if (foot === undefined) {
+      style.removeProperty("--till-foot-left");
+      style.removeProperty("--till-foot-width");
+    } else {
+      const left = foot.getBoundingClientRect().left + foot.clientLeft;
+      style.setProperty("--till-foot-left", `${left}px`);
+      style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
+    }
+    if (stack === null || foot === undefined) {
+      foot?.style.removeProperty("--till-refusal-room");
+      style.removeProperty("--till-refusal-top");
+      return;
+    }
+    stack.style.visibility = foot.querySelector("till-drag-bin") === null ? "" : "hidden";
+    const height = stack.offsetHeight;
+    const gap = parseFloat(getComputedStyle(foot).getPropertyValue("--wt-space-2"));
+    const ownRoom = this.#from!.mustStayClear() || matchMedia(SHORT_WINDOW).matches;
+    // What follows in the foot has its own space above it.
+    const room = ownRoom ? height + gap : 0;
+    foot.style.setProperty("--till-refusal-room", `${room}px`);
+    const bottom = innerHeight - foot.getBoundingClientRect().top + (ownRoom ? -room : gap);
+    stack.style.bottom = `${bottom}px`;
+    style.setProperty("--till-refusal-top", `${bottom + height}px`);
+  };
+
+  /** The person changed a dish, their next action: what was refused before it goes, except what
+   * became of a payment, which a dish does nothing about. */
+  dishChanged(
+    printBill: Pick<PrintBill, "errorShown" | "closeError">,
+    error: CounterError | undefined,
+    clear: () => void,
+  ): void {
+    if (printBill.errorShown() !== undefined) printBill.closeError();
+    if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) clear();
+  }
+
+  /** `wordsOf` words an error: Print bill's, and the app's own, which `clear` clears. With a
+   * foot reported, one raised while a window is open is a band over the page's top until the window
+   * closes. */
+  render(
+    wordsOf: (error: CounterError) => string | TemplateResult,
+    printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
+    error: CounterError | undefined,
+    clear: () => void,
+  ) {
+    const unsent = this.#from?.unsent === true ? billUnsentText() : undefined;
+    const endUnsent = () => this.#from?.sayUnsent(false);
+    const said = error && wordsOf(error);
+    const closeError = () => {
+      clear();
+      this.closed = error;
+      if (said === unsent) endUnsent();
+    };
+    const printError = printBill?.errorShown();
+    const shown: (Refusal | undefined)[] = [
+      printError && {
+        value: printError,
+        said: wordsOf(printError),
+        close: () => printBill!.closeError(),
+      },
+      // Retry and the PIN screen also read `boot.error`.
+      error && {
+        value: error,
+        said: said!,
+        close: error === "boot.error" ? undefined : closeError,
+      },
+    ];
+    if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
+      shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });
+    if (this.#foot === undefined)
+      return html`${shown.map((refusal) => (refusal ? errorNotice(refusal.said) : nothing))}`;
+    const covered = modalOpen();
+    const boxes = shown.map((refusal, at) =>
+      covered && refusal?.value !== this.#boxed[at] ? undefined : refusal,
+    );
+    this.#boxed = boxes.map((refusal) => refusal?.value);
+    const bands = shown.filter((refusal, at) => refusal !== boxes[at]);
+    return html`${
+      boxes.every((refusal) => refusal === undefined)
+        ? nothing
+        : html`<div data-refusal-stack>
+            ${boxes.map((refusal) => (refusal ? refusalBox(refusal) : nothing))}
+          </div>`
+    }${
+      bands.length === 0
+        ? nothing
+        : html`<div data-refusal-bands>${bands.map((refusal) => errorNotice(refusal!.said))}</div>`
+    }`;
+  }
+}
+
+/** `errorText` words a refusal shown by its code with nothing more than a link. */
+const holds = ({ value, said }: Refusal): WtBannerHolds =>
+  typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
+
+const refusalBox = (refusal: Refusal) =>
+  html`<wt-banner
+    class="error"
+    variant="floating-dismissible"
+    holds=${holds(refusal)}
+    close-label=${refusal.close ? t("equipment.close") : ""}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      refusal.close?.();
+    }}
+    ><span slot="message">${refusal.said}</span></wt-banner
+  >`;
+
+/** Tells the app which of a screen's elements matching `feet` is the foot now showing, and holds
+ * whether the screen's quiet Pay was tapped, in a place of its own so it replaces no other refusal. */
+export class RefusalFoot implements ReactiveController {
+  readonly #host: ReactiveElement;
+  readonly #feet: string;
+  readonly #clearOf: string;
+  #box?: RefusalBox | undefined;
+  #foot?: HTMLElement | undefined;
+  unsent = false;
+
+  /** `clearOf` matches what the box must never cover. */
+  constructor(host: ReactiveElement, feet: string, clearOf: string) {
+    this.#host = host;
+    this.#feet = feet;
+    this.#clearOf = clearOf;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    const detail: { box?: RefusalBox } = {};
+    this.#host.dispatchEvent(new CustomEvent(ASK_EVENT, { detail, bubbles: true, composed: true }));
+    this.#box = detail.box;
+    this.#host.renderRoot.addEventListener("transitionend", this.#moved);
+  }
+
+  hostDisconnected(): void {
+    this.#host.renderRoot.removeEventListener("transitionend", this.#moved);
+    this.#foot = undefined;
+    this.#box?.leave(this);
+    this.#box = undefined;
+  }
+
+  hostUpdated(): void {
+    const foot = this.#shown(this.#feet);
+    if (foot === this.#foot) this.#box?.place();
+    else this.#box?.report(this, (this.#foot = foot));
+  }
+
+  #shown(selector: string): HTMLElement | undefined {
+    return [...this.#host.renderRoot.querySelectorAll<HTMLElement>(selector)].find(
+      (each) => each.closest("[hidden], [inert]") === null,
+    );
+  }
+
+  mustStayClear(): boolean {
+    return this.#shown(this.#clearOf) !== undefined;
+  }
+
+  readonly #moved = (): void => this.#box?.place();
+
+  sayUnsent(unsent: boolean): void {
+    if (unsent === this.unsent) return;
+    this.unsent = unsent;
+    this.#box?.report(this, this.#foot);
+  }
+}

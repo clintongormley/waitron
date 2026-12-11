@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import type { WtBanner } from "./wt-banner.js";
@@ -221,6 +221,159 @@ test("the floating refusal announces the failure and its Close button emits wt-c
   await userEvent.keyboard("{Enter}");
   expect(closed).toHaveBeenCalledOnce();
   expect(closed.mock.calls[0]![0]).toMatchObject({ composed: true, detail: {} });
+});
+
+const wrappedRefusal = async () => {
+  const el = (await mount(refusalMarkup)) as WtBanner;
+  el.message = "This category and its subcategories cannot be chosen as its parent category.";
+  host.style.cssText += "position: relative; width: 240px";
+  await shown(el);
+  const words = el.shadowRoot!.querySelector<HTMLElement>(".message")!;
+  return { el, words };
+};
+
+test.each([
+  ["light", "rgb(245, 229, 228)"],
+  ["dark", "rgb(89, 34, 34)"],
+])("the floating refusal's fill reads red in %s", async (theme, fill) => {
+  const el = (await mount(refusalMarkup)) as WtBanner;
+  host.setAttribute("data-theme", theme);
+  expect(getComputedStyle(bar(el)).backgroundColor).toBe(fill);
+});
+
+test.each(["light", "dark"])(
+  "a wrapped floating refusal keeps 4 px between its words and its edge in %s",
+  async (theme) => {
+    const { el, words } = await wrappedRefusal();
+    host.setAttribute("data-theme", theme);
+    const panel = bar(el).getBoundingClientRect();
+    const text = words.getBoundingClientRect();
+    expect(text.height).toBeGreaterThan(44);
+    expect(text.top - panel.top - 1).toBeCloseTo(4, 1);
+    expect(panel.bottom - text.bottom - 1).toBeCloseTo(4, 1);
+    expect(getComputedStyle(words).textWrapStyle).toBe("pretty");
+  },
+);
+
+test("a one-line floating refusal is only as tall as its Close button and border", async () => {
+  const el = (await mount(refusalMarkup)) as WtBanner;
+  host.style.cssText += "position: relative; width: 600px";
+  await shown(el);
+  expect(bar(el).getBoundingClientRect().height).toBe(46);
+});
+
+test.each([390, 1440])("the floating refusal's ✕ ends at the box's end (%i px)", async (width) => {
+  const el = (await mount(refusalMarkup)) as WtBanner;
+  host.style.cssText += `position: relative; width: ${width}px`;
+  await shown(el);
+  const close = el.shadowRoot!.querySelector("wt-icon-button")!;
+  await close.updateComplete;
+  const target = close.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  const box = bar(el).getBoundingClientRect();
+  expect([target.width, target.height]).toEqual([44, 44]);
+  expect([box.right - target.right, target.top - box.top, box.bottom - target.bottom]).toEqual([
+    1, 1, 1,
+  ]);
+});
+
+test("a floating refusal without a ✕ keeps its words 14 px from the box's end", async () => {
+  const { el, words } = await wrappedRefusal();
+  el.closeLabel = "";
+  await el.updateComplete;
+  expect(
+    bar(el).getBoundingClientRect().right - words.getBoundingClientRect().right - 1,
+  ).toBeCloseTo(14);
+});
+
+test("a floating refusal's two lines of 16 px words stand 21.6 px apart in a box about 54 px high", async () => {
+  const { el, words } = await wrappedRefusal();
+  host.style.width = "440px";
+  host.style.setProperty("--wt-floating-refusal-font-size", "16px");
+  const range = document.createRange();
+  range.selectNodeContents(words.querySelector("slot")!);
+  const lines = range.getClientRects();
+  expect(lines).toHaveLength(2);
+  expect(lines[1]!.top - lines[0]!.top).toBeCloseTo(21.6, 1);
+  expect(Math.round(bar(el).getBoundingClientRect().height)).toBe(54);
+});
+
+test("the floating refusal's words are 14 px unless the app sets their size", async () => {
+  const { words } = await wrappedRefusal();
+  expect(getComputedStyle(words).fontSize).toBe("14px");
+  host.style.setProperty("--wt-floating-refusal-font-size", "16px");
+  expect(getComputedStyle(words).fontSize).toBe("16px");
+});
+
+const middle = (box: DOMRect) => box.top + box.height / 2;
+
+/** A refusal at `size` px words whose slotted message is `message`, and where its pieces are. */
+async function refusalHolding(size: string, attribute: string, message: string) {
+  const el = (await mount(
+    `<wt-banner variant="floating-dismissible" close-label="Close" ${attribute}><span slot="message">${message}</span></wt-banner>`,
+  )) as WtBanner;
+  host.style.cssText += "position: relative; width: 360px";
+  host.style.setProperty("--wt-floating-refusal-font-size", size);
+  await shown(el);
+  const close = el.shadowRoot!.querySelector("wt-icon-button")!;
+  await close.updateComplete;
+  const slotted = el.querySelector("[slot=message]")!;
+  const range = document.createRange();
+  range.selectNodeContents(
+    slotted.firstElementChild?.localName === "span" ? slotted.firstElementChild : slotted,
+  );
+  return {
+    box: bar(el).getBoundingClientRect(),
+    sign: icon(el)!.getBoundingClientRect(),
+    close: close.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
+    firstLine: range.getClientRects()[0]!,
+    words: el.shadowRoot!.querySelector(".message")!.getBoundingClientRect(),
+    last: (slotted.lastElementChild ?? slotted).getBoundingClientRect(),
+  };
+}
+
+const longSentence = "The order was not sent, and the kitchen has not seen any of its dishes yet.";
+
+describe.each(["14px", "16px"])("what a floating refusal holds, in %s words", (size) => {
+  test("a plain sentence of two lines has its sign and its ✕ at the box's middle", async () => {
+    const { box, sign, close, firstLine } = await refusalHolding(size, "", longSentence);
+    expect(middle(box) - middle(firstLine)).toBeGreaterThan(5);
+    expect(middle(sign)).toBeCloseTo(middle(box), 1);
+    expect(middle(close)).toBeCloseTo(middle(box), 1);
+  });
+
+  test("a sentence with a link has them there too, with 4 px above and below", async () => {
+    const { box, sign, close, firstLine, words } = await refusalHolding(
+      size,
+      "",
+      `${longSentence} <a href="#recovery">Open recovery</a>`,
+    );
+    expect(middle(box) - middle(firstLine)).toBeGreaterThan(5);
+    expect(middle(sign)).toBeCloseTo(middle(box), 1);
+    expect(middle(close)).toBeCloseTo(middle(box), 1);
+    expect(words.top - box.top - 1).toBeCloseTo(4, 1);
+    expect(box.bottom - words.bottom - 1).toBeCloseTo(4, 1);
+  });
+
+  test.each([
+    ["a button", '<wt-button style="display: block">Refund</wt-button>'],
+    ["a second message", '<span style="display: block">The table could not be opened.</span>'],
+  ])(
+    "with %s, 10 px stand above and below, and the sign and the ✕ are level with the first line",
+    async (_, part) => {
+      const { box, sign, close, firstLine, words, last } = await refusalHolding(
+        size,
+        'holds="parts"',
+        `<span style="display: block">${longSentence}</span>${part}`,
+      );
+      expect(Math.abs(middle(sign) - middle(firstLine))).toBeLessThan(1);
+      expect(middle(close)).toBeCloseTo(middle(sign), 1);
+      expect(words.top - box.top - 1).toBeCloseTo(10, 1);
+      expect(box.bottom - words.bottom - 1).toBeCloseTo(10, 1);
+      const under = box.bottom - last.bottom - 1;
+      expect(under).toBeGreaterThanOrEqual(10);
+      expect(under).toBeLessThan(12);
+    },
+  );
 });
 
 test("the panel variant draws a lifted danger-tinted panel with 10 px corners and no strip edges", async () => {

@@ -1760,6 +1760,11 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
   const noGuests = { staying: 2, leaving: null };
   const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
   const refusal = (el: TillApp) => q(el, "[data-split-refusal]");
+  async function expectLinkInWordsColour(el: TillApp): Promise<void> {
+    const link = banner(el)!.querySelector("[data-recovery]")!;
+    await expect.poll(() => link.checkVisibility()).toBe(true);
+    expect(getComputedStyle(link).color).toBe(getComputedStyle(banner(el)!).color);
+  }
   const changedWords = (bill: string) => t("table.split_changed").replace("{bill}", bill);
   const tickBox = (el: TillApp, billId: string) =>
     picker(el)!.shadowRoot!.querySelector<HTMLInputElement>(`[data-split-tick="${billId}"]`)!;
@@ -2946,9 +2951,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         refuse(conflict);
         await flush(el, 6);
 
-        expect(banner(el)!.querySelector("[data-recovery]")!.getAttribute("style")).toContain(
-          "--wt-color-on-danger",
-        );
+        await expectLinkInWordsColour(el);
         expect(panelOpen(el)).toBe(false);
       });
     });
@@ -2968,9 +2971,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       });
       await flush(el, 6);
 
-      expect(banner(el)!.querySelector("[data-recovery]")!.getAttribute("style")).toContain(
-        "--wt-color-on-danger",
-      );
+      await expectLinkInWordsColour(el);
       expect(tableOrder(el)!.splitRefusal).toBeNull();
     });
 
@@ -3462,9 +3463,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         refuse({ code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" });
         await flush(el, 6);
 
-        expect(banner(el)!.querySelector("[data-recovery]")!.getAttribute("style")).toContain(
-          "--wt-color-on-danger",
-        );
+        await expectLinkInWordsColour(el);
       });
 
       it("an untouched open step: the panel reopens, with no banner", async () => {

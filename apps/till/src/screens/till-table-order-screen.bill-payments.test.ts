@@ -17,6 +17,7 @@ import { currentGroup, row } from "./till-table-order-screen.current-orders.test
 import { beer as draftBeer, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { payPortionGroups } from "../state/items-paid.js";
+import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -594,7 +595,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         expect(text(pay)).toBe(`${t("action.pay")} ${money(remainder)}`);
         const asked = capture<BillPayDetail>(el, "bill-pay");
         await press(el, "[data-pay-sheet]");
-        expect(text(el.shadowRoot!.querySelector("[data-pay-unsent]"))).toContain(
+        expect(text(await payUnsent())).toContain(
           "This bill cannot be paid while it has unsent dishes.",
         );
         expect(asked).toEqual([]);

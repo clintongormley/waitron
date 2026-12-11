@@ -271,12 +271,8 @@ import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import "@waitron/ui/src/components/wt-banner.js";
-import {
-  errorNotice,
-  menuChangedNotice,
-  pendingZonesNotice,
-  updateBanner,
-} from "./widgets/page-notices.js";
+import { RefusalBox } from "./widgets/refusal-box.js";
+import { menuChangedNotice, pendingZonesNotice, updateBanner } from "./widgets/page-notices.js";
 import { pageToasts } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
@@ -1694,6 +1690,7 @@ export class TillApp extends LitElement {
         app.errorKey = value;
       },
       resetPartylessDraft: () => app.#resetPartylessDraft(),
+      endingRefusals: (tableOrder) => void app.#endingRefusals(tableOrder),
       clearUnlistedDraftStations: () => app.#clearUnlistedDraftStations(),
       draftPlacementContext: (lines) => app.#draftPlacementContext(lines),
       live: () => app.#live?.up === true,
@@ -1752,7 +1749,7 @@ export class TillApp extends LitElement {
   @state() private attendancePage = false;
   @state() private clockPage: SignInClockAction | false = false;
   /** The draft of an order with no party, which is never saved. */
-  #partylessDraft = new WorkingOrderStore();
+  #partylessDraft = this.#endingRefusals(new WorkingOrderStore());
   #partylessDining: Dining | null = null;
   readonly #partylessOwner = {};
   #partylessScope?: DraftScope<string>;
@@ -1789,13 +1786,21 @@ export class TillApp extends LitElement {
     }
   }
 
+  #endingRefusals(tableOrder: WorkingOrderStore): WorkingOrderStore {
+    const clear = () => (this.errorKey = undefined);
+    tableOrder.on("edited", () => {
+      this.#refusals.dishChanged(this.#printBill, this.errorKey, clear);
+    });
+    return tableOrder;
+  }
+
   #resetPartylessDraft(): void {
     this.#partylessScope?.dispose();
     this.#partylessScope = undefined;
     this.#partylessUnsubscribe?.();
     this.#partylessUnsubscribe = undefined;
     this.#partylessDraft.clear();
-    this.#partylessDraft = new WorkingOrderStore();
+    this.#partylessDraft = this.#endingRefusals(new WorkingOrderStore());
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
@@ -2518,8 +2523,10 @@ export class TillApp extends LitElement {
     if (value !== undefined && this.#lockedForRefusedPerson) return;
     this.#errorKey = value;
     this.#editRefusal.written();
+    this.#refusals.closed = undefined;
   }
   #errorKey?: CounterError;
+  readonly #refusals = new RefusalBox(this);
   /** What a complete submission of a draft did, said once the till is back on the floor. */
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
@@ -12686,7 +12693,7 @@ export class TillApp extends LitElement {
         (onCounter &&
           this.cardOutcome !== undefined &&
           this.cardOutcome !== this.dismissedCardOutcome),
-      this.screen === "lock" ? undefined : this.errorKey,
+      this.screen === "lock" ? undefined : (this.errorKey ?? this.#refusals.closed),
     );
   }
 
@@ -12808,21 +12815,20 @@ export class TillApp extends LitElement {
       this.#ownTime.clockReadUnreachable;
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#tableServiceActions.currentServedCommand();
-    const errorLine = (error: CounterError) => {
-      const said = errorText(
+    const refusal = (error: CounterError) =>
+      errorText(
         error,
         this.#orderScreenShown() ? this.tableMenus : this.menus,
         this.tables,
-        typeof error === "object" && "unsentBill" in error
+        typeof error === "object" &&
+          "unsentBill" in error &&
+          !(this.#orderScreenShown() && error.unsentBill.billId === this.activeTabId)
           ? this.#paymentBillLabel(error.unsentBill.billId)
           : undefined,
         this.checkTimeOffered,
       );
-      return errorNotice(said);
-    };
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];
-    const mealEndError = this.#printBill.errorShown();
     return html`
       ${this.leaveConfirmation()}
       ${
@@ -13120,8 +13126,12 @@ export class TillApp extends LitElement {
               </p>`
             : nothing
         }
-        ${mealEndError === undefined ? nothing : errorLine(mealEndError)}
-        ${this.errorKey && !(this.errorKey === "boot.error" && this.#noBoxSpeaks()) ? errorLine(this.errorKey) : nothing}
+        ${this.#refusals.render(
+          refusal,
+          this.#printBill,
+          this.errorKey === "boot.error" && this.#noBoxSpeaks() ? undefined : this.errorKey,
+          () => (this.errorKey = undefined),
+        )}
         ${
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
             ? zoneReadNotice(

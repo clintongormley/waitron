@@ -1608,6 +1608,32 @@ test("phone summaries retain accessible repeated headings and place a refusal be
   await expect.poll(() => Math.abs(box(panel).top - box(group).bottom)).toBeLessThanOrEqual(1);
 });
 
+test.each([390, 1440])(
+  "a refusal stands 4 px under the headings, and at the top of a list without them (%d px)",
+  async (width) => {
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const panel = await tableWithRefusal(3, width);
+      const table = panel.closest("wt-data-table") as WtDataTable<string>;
+      const root = table.shadowRoot!;
+      const top = () => panel.shadowRoot!.querySelector("[part=bar]")!.getBoundingClientRect().top;
+      await expect
+        .poll(() => top() - root.querySelector("thead")!.getBoundingClientRect().bottom)
+        .toBeCloseTo(4, 1);
+
+      table.rows = [];
+      await table.updateComplete;
+      expect(root.querySelector("thead")).toBeNull();
+      await expect
+        .poll(() => top() - root.querySelector(".table-rows")!.getBoundingClientRect().top)
+        .toBeCloseTo(0, 1);
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
+
 test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
   const panel = await tableWithRefusal(35, 390);
   host.style.height = "340px";

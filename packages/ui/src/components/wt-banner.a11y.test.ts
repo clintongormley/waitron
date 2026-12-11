@@ -90,4 +90,14 @@ describe.each(["light", "dark"] as const)("wt-banner a11y, panel (%s theme)", (t
     el.shadowRoot!.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!.focus();
     await expectNoA11yViolations(host);
   });
+
+  test("floating refusal holding a button", async () => {
+    const el = (await mountThemed(
+      '<wt-banner variant="floating-dismissible" holds="parts" close-label="Close"><span slot="message"><span style="display: block">The bill has received €5.00 too much.</span><wt-button style="display: block" variant="secondary">Refund €5.00</wt-button></span></wt-banner>',
+      theme,
+    )) as WtBanner;
+    host.style.position = "relative";
+    await shown(el);
+    await expectNoA11yViolations(host);
+  });
 });

@@ -675,7 +675,7 @@ it("adopts a moved bill's canonical party scope after a conflict", async () => {
   expect(store.kitchenNote).toBe("At the table");
   expect(store.kitchenNoteOwnerRevision).toBe(8);
   expect(heading(el).shadowRoot!.querySelector("wt-dialog")).toBeNull();
-  expect(el.shadowRoot!.querySelector("p.error[role=alert]")?.textContent?.trim()).toBe(
+  expect(el.shadowRoot!.querySelector(".error[role=alert]")?.textContent?.trim()).toBe(
     t("held.changed_elsewhere"),
   );
 });

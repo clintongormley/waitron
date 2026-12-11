@@ -465,8 +465,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   band. Design first: mock-ups to the owner.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A1976. Refusals the person notices (owner, 2026-12-09).** A noticeable refusal on every till
-  screen. Mock-ups to the owner for the refusal's look.
+- **A1976. Refusals the person notices (owner, 2026-12-09).** The floating red box on the
+  till screens, windows and Dashboard pop-ups that do not have it yet; a table's order has it.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
 - **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** One line on top; Done, to

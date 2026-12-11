@@ -19,6 +19,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { storedServed } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import { DRAFT_PREVIEW_RETRY_MS } from "../state/table-draft-preview.js";
+import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -485,7 +486,7 @@ it("asks the box again when Pay is pressed after it refused to quote a discounte
     root.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     expect(getDraftPreview).toHaveBeenCalledTimes(2);
     await el.updateComplete;
-    expect(root.querySelector("[data-pay-unsent]")).not.toBeNull();
+    expect(await payUnsent()).not.toBeNull();
     expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
   } finally {
     answer();

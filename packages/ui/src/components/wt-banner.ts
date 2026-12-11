@@ -8,6 +8,9 @@ import "./wt-icon-button.js";
 
 export type WtBannerTone = "info" | "error";
 export type WtBannerVariant = "strip" | "panel" | "floating-dismissible";
+/** `sentence`: one message, however many sentences, with or without a link. `parts`: a button, or a
+ *  second, separate message under a dividing line. */
+export type WtBannerHolds = "sentence" | "parts";
 
 /** A strip or danger panel with one message and at most one action. */
 @customElement("wt-banner")
@@ -64,6 +67,8 @@ export class WtBanner extends LitElement {
 
   @property({ reflect: true }) tone: WtBannerTone = "info";
   @property({ reflect: true }) variant: WtBannerVariant = "strip";
+  /** What the floating refusal's message slot holds, which sets its spacing. */
+  @property({ reflect: true }) holds: WtBannerHolds = "sentence";
   /** Drawn only by the panel variant. */
   @property({ attribute: "danger-icon" }) dangerIcon: DangerPanelIcon | "" = "";
   @property() message = "";
@@ -132,7 +137,11 @@ export class WtBanner extends LitElement {
     const floating = this.variant === "floating-dismissible";
     if (floating || this.variant === "panel") {
       const icon = floating ? "warning" : this.dangerIcon;
-      return html`<div class="bar panel" ?data-floating-refusal=${floating} part="bar">
+      return html`<div
+        class="bar panel"
+        data-floating-refusal=${floating ? this.holds : nothing}
+        part="bar"
+      >
         ${icon === "" ? nothing : dangerPanelIcon(icon)}
         <p class="message" data-danger-title>${message}</p>
         ${floating ? this.#close() : this.#action()}

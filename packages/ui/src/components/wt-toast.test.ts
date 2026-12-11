@@ -232,10 +232,27 @@ test("an error toast marks its edge with the danger token", async () => {
   expect(getComputedStyle(part(el, ".toast")!).borderInlineStartColor).toBe("rgb(1, 2, 3)");
 });
 
-test("an info toast marks its edge with the primary token", async () => {
-  const el = await mount('<wt-toast open message="Hi"></wt-toast>');
-  host.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
-  expect(getComputedStyle(part(el, ".toast")!).borderInlineStartColor).toBe("rgb(4, 5, 6)");
+test.each(["light", "dark"])(
+  "an info toast has the same thin border on every side in %s",
+  async (theme) => {
+    const el = await mount('<wt-toast open message="Hi"></wt-toast>');
+    host.setAttribute("data-theme", theme);
+    host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
+    const toast = getComputedStyle(part(el, ".toast")!);
+    expect(toast.borderWidth).toBe("1px");
+    expect(toast.borderStyle).toBe("solid");
+    expect(toast.borderColor).toBe("rgb(1, 2, 3)");
+  },
+);
+
+test.each(["light", "dark"])("an error toast keeps its wide red edge in %s", async (theme) => {
+  const el = await mount('<wt-toast open tone="error" message="Hi"></wt-toast>');
+  host.setAttribute("data-theme", theme);
+  host.style.setProperty("--wt-color-danger", "rgb(1, 2, 3)");
+  const toast = getComputedStyle(part(el, ".toast")!);
+  expect(toast.borderWidth).toBe("1px 1px 1px 4px");
+  expect(toast.borderInlineStartColor).toBe("rgb(1, 2, 3)");
+  expect(toast.borderInlineEndColor).not.toBe("rgb(1, 2, 3)");
 });
 
 test("a toast given nothing but its open state reads as information and carries no words of its own", async () => {

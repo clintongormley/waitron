@@ -52,8 +52,10 @@ export type {
 /** `"product-selected"` is a widget-to-widget broadcast that does NOT mutate the basket.
  * `"refused"` reports an edit the basket refused, carrying {@link BasketRefusal}. `"last-orders"`:
  * {@link WorkingOrderStore.lastOrders} changed or a dish's mark or countdown moved. `"menu-state"`: a zone's poll,
- * carrying a `MenuStatePolled`. */
-export type WorkingOrderEvent = "changed" | "product-selected" | "refused" | LastOrdersEvent;
+ * carrying a `MenuStatePolled`. `"edited"`: the person changed a dish; it comes before that change's
+ * `"changed"`, and never for what the till or the box does to the lines. */
+export type WorkingOrderEvent =
+  "changed" | "edited" | "product-selected" | "refused" | LastOrdersEvent;
 
 export type BasketRefusal =
   | { code: "menu_period.not_running" }
@@ -369,7 +371,7 @@ export class WorkingOrderStore {
     this.#total = null;
   }
 
-  #markDirty(): void {
+  #markDirty(byPerson = true): void {
     this.#dirty = true;
     // A pick naming no list or product cannot be sent again, so the saved edit drops it.
     for (const line of this.#lines) {
@@ -379,6 +381,7 @@ export class WorkingOrderStore {
       if (named?.length) line.notOfferedExtras = named;
       else delete line.notOfferedExtras;
     }
+    if (byPerson) this.emit("edited");
   }
 
   appendLines(lines: readonly OrderLine[], placer?: DraftPlacement): void {
@@ -386,7 +389,7 @@ export class WorkingOrderStore {
     const recheck = this.#placementAfterEdit(placer);
     this.#lines.push(...lines);
     recheck?.();
-    this.#changedLines();
+    this.#changedLines(false);
   }
 
   #placementAfterEdit(placer = this.draftPlacement): (() => void) | undefined {
@@ -475,9 +478,9 @@ export class WorkingOrderStore {
       : this.canAddCustomItem?.() === false;
   }
 
-  #changedLines(): void {
+  #changedLines(byPerson = true): void {
     this.#invalidatePricing();
-    this.#markDirty();
+    this.#markDirty(byPerson);
     this.emit("changed");
   }
 
@@ -717,7 +720,8 @@ export class WorkingOrderStore {
     if (line === undefined) return;
     if (stationId === undefined) delete line.makeAt;
     else line.makeAt = stationId;
-    this.#markDirty();
+    // On a table's order only the till clears a station, once it is no longer listed.
+    this.#markDirty(stationId !== undefined);
     this.emit("changed");
   }
 
@@ -750,9 +754,7 @@ export class WorkingOrderStore {
     const kept = this.#lines.filter((line) => !gone.has(line));
     this.#lines.length = 0;
     this.#lines.push(...kept);
-    this.#invalidatePricing();
-    this.#markDirty();
-    this.emit("changed");
+    this.#changedLines(false);
   }
 
   removeLine(index: number): void {
@@ -788,9 +790,7 @@ export class WorkingOrderStore {
       for (const key of Object.keys(own)) delete own[key as keyof OrderLine];
       Object.assign(own, line);
     }
-    this.#invalidatePricing();
-    this.#markDirty();
-    this.emit("changed");
+    this.#changedLines(false);
   }
 
   /** A set-menu line follows its own menu's copy, found by `setMenuOffer`, and never `products`. */

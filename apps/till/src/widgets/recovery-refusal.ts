@@ -44,7 +44,7 @@ export function recoveryRefusalText(refusal: RecoveryRefusal): string | null {
   return refusal.code === "sale.charged_not_recorded" ? `${t("recovery.charged")} ${next}` : next;
 }
 
-export function recoveryLink(refusal: RecoveryRefusal | null, onDanger = false) {
+export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
   const path = recoveryPath(refusal);
   return path === null
     ? nothing
@@ -54,7 +54,7 @@ export function recoveryLink(refusal: RecoveryRefusal | null, onDanger = false) 
         href=${path}
         target="_blank"
         rel="noopener"
-        style=${onDanger ? "color: var(--wt-color-on-danger)" : "color: var(--wt-color-primary-text)"}
+        style=${inWords ? "color: inherit" : "color: var(--wt-color-primary-text)"}
         >${t(path === "/check-card-payments" ? "bill_pay.card_recovery_open" : "recovery.open")}</a
       >`;
 }

@@ -107,6 +107,10 @@ export const tableRefusalStyles = css`
     --wt-floating-refusal-position: relative;
   }
 
+  .table-rows[data-refusal]:has(> .scroll thead) > slot::slotted(*) {
+    padding-block-start: calc(var(--wt-refusal-heading-size) + var(--wt-space-1));
+  }
+
   /* The panel shares the rows' grid cell without sitting inside their clipping box. */
   .table-rows[data-refusal] > .scroll,
   .table-rows[data-refusal]:has(> .scroll) > slot::slotted(*) {

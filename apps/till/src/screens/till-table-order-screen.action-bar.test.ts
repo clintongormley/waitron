@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -37,6 +37,7 @@ import {
   currentGroup,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { aboveDock, payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -486,15 +487,14 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     expect(Math.abs(selectionFoot.bottom - dock.bottom)).toBeLessThanOrEqual(1);
   });
 
-  it("on a handheld, the quiet sentence shows just above the foot, in the dock", async () => {
+  it("on a handheld, the quiet sentence shows just above the dock", async () => {
     const { el, host } = await longBill({ handheld: true });
     const root = el.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLElement>("[data-pay-sheet]")!);
-    const alert = await vi.waitFor(() => root.querySelector("[data-pay-unsent]")!);
+    const alert = (await payUnsent())!;
     await resized(el);
 
-    expect(root.querySelector("[data-order-dock]")!.contains(alert)).toBe(true);
-    expect(alert.nextElementSibling!.matches("[data-order-foot-bar]")).toBe(true);
+    expect(aboveDock(alert, el)).toBeCloseTo(8);
     expectInside(alert, host);
   });
 
