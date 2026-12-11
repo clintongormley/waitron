@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { readVenueClock, type Transaction } from "@waitron/db";
+import { correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -11,6 +11,7 @@ import type {
   TransactionsQuery,
 } from "./find-bill-types.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { takenOffBy } from "./taken-off-sql.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import "./errors.js";
 
@@ -78,6 +79,15 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
 
 /** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
  * of an advance that ticket took off; otherwise null. */
+/** True when the corrective `s` leaves the sale it corrects owing nothing, as the till's cancel
+ * credits it: that sale's stored total, with the advances it took off added back, plus each
+ * corrective of it written no later than `s`. */
+const leavesNothingOwing = sql`(select t.total + ${takenOffBy(sql`t.id`)} + (
+    select coalesce(sum(k.total + ${takenOffBy(sql`k.id`)}), 0) from sales k
+    where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
+      and k.rowid <= s.rowid)
+  from sales t where t.id = s.corrects_sale_id) = 0`;
+
 function givenThroughTicket(refund: SQL): SQL {
   return sql`(select ic.original_sale_id from invoice_correction_refunds icr
     join invoice_corrections ic on ic.id = icr.invoice_correction_id
@@ -108,8 +118,9 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
           then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'
         when s.corrects_sale_id is not null and s.counterparty_tax_id is not null
-          then 'full-correction'
-        when s.corrects_sale_id is not null then 'correction'
+          then case when ${leavesNothingOwing} then 'full-cancellation' else 'full-correction' end
+        when s.corrects_sale_id is not null
+          then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
       (select latest.counterparty_legal_name from sales latest
         where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id, person.display_name as staff_name,
@@ -142,7 +153,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
   ), refund_rows as (
     select r.*, coalesce(${givenThroughTicket(sql`r`)}, r.sale_id, (
       select i.id from invoices i where i.working_order_id = bp.working_order_id
-        and i.type not in ('correction', 'full-correction')
+        and i.type not in ('correction', 'full-correction', 'cancellation', 'full-cancellation')
         order by i.issued_at desc, i.id desc limit 1
     )) as invoice_id, (select p.card_last4 from payments p
       where p.provider = r.provider and p.payment_ref = r.provider_payment_ref) as last4
@@ -168,7 +179,8 @@ function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
     clauses.push(sql`r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt}`);
   if (query.type === "corrective")
     clauses.push(
-      sql`r.type in ('correction', 'full-correction', 'replacement', 'full-replacement', 'receipt-credit')`,
+      sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
+        'replacement', 'full-replacement', 'receipt-credit')`,
     );
   else if (query.type !== undefined) clauses.push(sql`r.type = ${query.type}`);
   if (query.staffId !== undefined) clauses.push(sql`r.operator_id = ${query.staffId}`);

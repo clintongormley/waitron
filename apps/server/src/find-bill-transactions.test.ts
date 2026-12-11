@@ -11,6 +11,7 @@ import {
   persons,
   readLiveSeriesIdTx,
   sales,
+  saleLines,
   saleSettlements,
   tenders,
   refunds,
@@ -1193,5 +1194,131 @@ describe("Find a bill after a receipt is made a full invoice", () => {
     expect(
       (await listIn(inNone)).rows.filter((r) => r.refundId === swap.beerRefund!.refundId),
     ).toEqual([]);
+  });
+});
+
+describe("Find a bill names a corrective leaving nothing owing a cancellation", () => {
+  const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+  const typeOf = async (saleId: string) =>
+    (await list()).rows.find((r) => r.transactionId === `sale:${saleId}`)?.type;
+  const later = (minute: number) => `2026-10-15T12:${String(minute).padStart(2, "0")}:00.000Z`;
+
+  it("types a whole credit of a receipt `cancellation` and a partial one `correction`", async () => {
+    const cancelled = await invoice();
+    const cancel = await invoice({ correctsSaleId: cancelled, total: -1210 });
+    const corrected = await invoice();
+    const partial = await invoice({ correctsSaleId: corrected, total: -1209 });
+    expect(await typeOf(cancel)).toBe("cancellation");
+    expect(await typeOf(partial)).toBe("correction");
+  });
+
+  it("keeps a partial correction `correction` and types the credit of what it left `cancellation`", async () => {
+    const receipt = await invoice();
+    const partial = await invoice({ correctsSaleId: receipt, total: -210, issuedAt: later(1) });
+    const rest = await invoice({ correctsSaleId: receipt, total: -1000, issuedAt: later(2) });
+    expect(await typeOf(partial)).toBe("correction");
+    expect(await typeOf(rest)).toBe("cancellation");
+  });
+
+  it("types a whole credit of a replacement `cancellation`, reading what the replacement stands at", async () => {
+    const original = await invoice();
+    const replacement = await invoice({
+      correctsSaleId: original,
+      replacesOriginal: true,
+      total: 300,
+    });
+    const cancel = await invoice({ correctsSaleId: replacement, total: -300 });
+    expect(await typeOf(cancel)).toBe("cancellation");
+  });
+
+  it("adds back the advance a receipt took off, so crediting the whole meal is a cancellation", async () => {
+    const advance = await invoice({ total: 210 });
+    const receipt = await invoice({ total: 1000 });
+    await inTx(venue, (tx) =>
+      tx.insert(saleLines).values({
+        saleId: receipt,
+        lineNo: 2,
+        name: "Advance",
+        descriptions: {},
+        quantity: 1000,
+        unitPrice: -174,
+        vatRate: 2100,
+        lineTotal: -174,
+        lineGross: -210,
+        advanceRole: "deduction",
+        deductsSaleId: advance,
+      }),
+    );
+    const cancel = await invoice({ correctsSaleId: receipt, total: -1210 });
+    expect(await typeOf(cancel)).toBe("cancellation");
+  });
+
+  it("types a whole credit of a full invoice `full-cancellation`, named for its customer", async () => {
+    const full = await invoice(customer);
+    const cancel = await invoice({ ...customer, correctsSaleId: full, total: -1210 });
+    const partial = await invoice({
+      ...customer,
+      correctsSaleId: await invoice(customer),
+      total: -1,
+    });
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.transactionId === `sale:${cancel}`)).toMatchObject({
+      type: "full-cancellation",
+      customerName: "Cliente SL",
+    });
+    expect(await typeOf(partial)).toBe("full-correction");
+  });
+
+  it("asks for both cancellations with corrective, and each by its own type", async () => {
+    const cancel = await invoice({ correctsSaleId: await invoice(), total: -1210 });
+    const fullCancel = await invoice({
+      ...customer,
+      correctsSaleId: await invoice(customer),
+      total: -1210,
+    });
+    await invoice();
+    const kinds = async (type: string) => new Set((await list({ type })).rows.map((r) => r.saleId));
+    expect(await kinds("corrective")).toEqual(new Set([cancel, fullCancel]));
+    expect(await kinds("cancellation")).toEqual(new Set([cancel]));
+    expect(await kinds("full-cancellation")).toEqual(new Set([fullCancel]));
+  });
+
+  it("never attaches a bill's refund to a cancellation holding the bill's order", async () => {
+    const order = await parked(venue, "Tarta");
+    const receipt = await invoice();
+    const cancel = await invoice({
+      workingOrderId: order,
+      correctsSaleId: receipt,
+      issuedAt: later(30),
+      total: -1210,
+    });
+    const bp = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(billPayments).values({
+        id: bp,
+        workingOrderId: order,
+        submissionId: randomUUID(),
+        kind: "contribution",
+        method: "card",
+        tendered: null,
+        applied: 400,
+        tip: 0,
+        fingerprint: "cancellation",
+        requestedBy: venue.operatorId,
+        source: "device",
+        deviceId: venue.deviceId,
+        state: "received",
+        createdAt: AT,
+        receivedAt: AT,
+      }),
+    );
+    const refund = await returned(receipt, {
+      saleId: null,
+      tenderId: null,
+      billPaymentId: bp,
+      tipAmount: 0,
+    });
+    expect(await typeOf(cancel)).toBe("cancellation");
+    expect((await list()).rows.filter((r) => r.refundId === refund.id)).toEqual([]);
   });
 });

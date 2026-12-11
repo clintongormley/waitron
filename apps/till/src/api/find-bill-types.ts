@@ -11,6 +11,8 @@ export type TransactionType =
   | "full-invoice"
   | "correction"
   | "full-correction"
+  | "cancellation"
+  | "full-cancellation"
   | "replacement"
   | "full-replacement"
   | "receipt-credit"
@@ -23,8 +25,8 @@ export type BillsQuery = FindBillQuery & {
   counter?: true;
 };
 /**
- * `corrective` asks for every `correction`, `full-correction`, `replacement`, `full-replacement`
- * and `receipt-credit`.
+ * `corrective` asks for every `correction`, `full-correction`, `cancellation`, `full-cancellation`,
+ * `replacement`, `full-replacement` and `receipt-credit`.
  */
 export type TransactionKind = TransactionType | "corrective";
 export type TransactionsQuery = FindBillQuery & {

@@ -42,6 +42,8 @@ function wayIcon(row: TransactionRow): string | null {
 const withoutUnpaid = new Set<TransactionRow["type"]>([
   "correction",
   "full-correction",
+  "cancellation",
+  "full-cancellation",
   "receipt-credit",
   "replacement",
   "full-replacement",
@@ -64,6 +66,7 @@ function detail(row: TransactionRow, shownPlace: string): string {
   const invoice =
     row.type === "full-invoice" ||
     row.type === "full-correction" ||
+    row.type === "full-cancellation" ||
     row.type === "full-replacement";
   return invoice && row.customerName && row.customerName !== shownPlace
     ? row.customerName

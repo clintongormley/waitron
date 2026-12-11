@@ -466,6 +466,30 @@ it("a list of corrections or credits says Issued for its period; every other kin
   await pick(el, "kind", "any");
   await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Paid today"));
 });
+it.each([
+  ["en-GB", "Refunded today", "Refunded 25\u00a0– 26\u00a0Oct\u00a02026"],
+  ["es-ES", "Devueltas hoy", "Devueltas 25\u201326\u00a0oct\u00a02026"],
+] as const)("in %s, a list of refunds says %s for its period", async (language, today, range) => {
+  const { el, fetcher } = await mount();
+  setLocale(language);
+  await ready(el);
+  await pick(el, "kind", "refund");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(topBar(el).subtitle).toBe(today);
+  await choose(el, "custom");
+  await el.updateComplete;
+  for (const [name, value] of [
+    ["from", "2026-10-25"],
+    ["to", "2026-10-26"],
+  ])
+    dateFilter(el)
+      .shadowRoot!.querySelector(`wt-input[name="${name}"]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(range));
+});
 it("a row opens on a click only while the screen is active and not busy", async () => {
   const { el } = await mount();
   await ready(el);
@@ -1093,6 +1117,8 @@ it.each([
         "full-invoice",
         "correction",
         "full-correction",
+        "cancellation",
+        "full-cancellation",
         "replacement",
         "full-replacement",
         "receipt-credit",
@@ -1271,6 +1297,42 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(detail("receipt")).toBe("");
     expect(detail("invoice")).toBe("Acme SL");
     expect(detail("placed")).toBe("");
+  },
+);
+it.each([
+  ["en-GB", "Cancellation receipt", "Cancellation invoice"],
+  ["es-ES", "Ticket de anulación", "Factura de anulación"],
+] as const)(
+  "in %s, labels a whole receipt's cancellation %s with no Unpaid, and a whole invoice's %s with its customer",
+  async (language, receipt, invoice) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "receipt",
+          type: "cancellation",
+          customerName: null,
+          methods: [],
+          staff: null,
+          amount: "-4.00",
+        }),
+        transactionRow({
+          transactionId: "invoice",
+          type: "full-cancellation",
+          customerName: "Acme SL",
+          methods: [],
+          staff: null,
+          amount: "-4.00",
+        }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const tag = (id: string) => words(row(el, id).querySelector("[data-tag]"));
+    const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
+    expect([tag("receipt"), tag("invoice")]).toEqual([receipt, invoice]);
+    expect(detail("receipt")).toBe("");
+    expect(detail("invoice")).toBe("Acme SL");
   },
 );
 it.each([

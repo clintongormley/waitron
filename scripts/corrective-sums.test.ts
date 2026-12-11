@@ -194,6 +194,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "tests whether the sale a replacement replaces is a credit, to type the row; it sums nothing",
   },
   {
+    file: "apps/server/src/find-bill-transactions.ts",
+    fragment: "from sales t where t.id = s.corrects_sale_id",
+    lines: 1,
+    reason:
+      "reads the sale a corrective corrects, to type the row; its correctives are summed through correctivesOf",
+  },
+  {
     file: "packages/fiscal-verifactu/src/receipt-and-invoice-held.ts",
     fragment:
       "where replacement.corrects_sale_id = ${saleId} and replacement.replaces_original = 1",
