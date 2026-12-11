@@ -695,6 +695,37 @@ describe("vf-fiscal-filing-screen", () => {
     expect(location.pathname).toBe("/fiscal-filing");
   });
 
+  it("opens a case from the eye at the row end with one keyboard link", async () => {
+    history.replaceState(null, "", "/fiscal-filing");
+    const { screen } = await mount(vi.fn(async () => overview()));
+    applyTokens(screen);
+    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector('tr[data-row-key="rec-1"]')!;
+    const eye = row.querySelector("td:last-child wt-icon[name=eye-open]");
+    expect(eye).not.toBeNull();
+    const links = Array.from(row.querySelectorAll<HTMLAnchorElement>("a[href]"));
+    expect(links.filter((link) => link.tabIndex >= 0).map((link) => link.ariaLabel)).toEqual([
+      "View case: T1/41",
+    ]);
+
+    eye!.scrollIntoView({ block: "center", inline: "nearest" });
+    const { x, y, width, height } = eye!.getBoundingClientRect();
+    const hit = table.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+    expect(hit?.getAttribute("href")).toBe("/fiscal-filing/case/rec-1");
+    const target = hit!.getBoundingClientRect();
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    await userEvent.click(hit!);
+    expect(location.pathname).toBe("/fiscal-filing/case/rec-1");
+    expect(screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")).toHaveProperty(
+      "open",
+      true,
+    );
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
+  });
+
   it("opens a pasted case on its page and Close replaces the pasted address", async () => {
     history.replaceState(null, "", "/fiscal-filing/case/later%2Fcase");
     const cases = Array.from({ length: 50 }, (_, index) =>

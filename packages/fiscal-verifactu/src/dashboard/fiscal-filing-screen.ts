@@ -64,7 +64,7 @@ import {
   type PutRight,
 } from "../put-right.js";
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
-import { filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
+import { caseView, filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
 import { calendarDay, minute, storedDate } from "./dates.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
@@ -1300,6 +1300,7 @@ export class FiscalFilingScreen extends LitElement {
         numeric: true,
         cell: (row) => count(row.heldBehind),
       },
+      caseView(),
     ];
   }
 
