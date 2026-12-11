@@ -172,6 +172,24 @@ const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
   (key): key is keyof typeof tillHelpEnglish => key.startsWith("help.floor."),
 );
 
+function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^refresh\.held(_after_move)?$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.(choose|hold)|counter\.floor_(new|parked_heading|preparing)|equipment\.none|inherit\.value)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillOrderCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(draft|ticket|product|set_menu|kitchen_note)\.|^(sale\.empty_basket|bill\.unsent_dishes|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^(menu\.version_changed|options\.not_found)$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
+      code,
+    ),
+  ),
+);
+
 const tillRecoveryCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(clock\.|box\.shutdown_in_progress$|handover\.stepping_down$|server\.waiting_sales$|sale\.charged_not_recorded$)/.test(
@@ -179,6 +197,100 @@ const tillRecoveryCodes = Object.fromEntries(
     ),
   ),
 );
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "names the till action in Courses help in %s",
+  (locale) => {
+    const dashboard = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+    expect(dashboard["courses.timing_help"]).toContain(`«${till["table.group_fire"]}»`);
+    expect(tillHelpText("help.order.send", locale)).toContain(`«${till["table.group_fire"]}»`);
+    expect(dashboard["courses.hold_group"]).toContain(till["table.group_held"]);
+  },
+);
+
+it("names the Valencian keep action in the sold-out dish explanation", () => {
+  const catalogue = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
+  expect(catalogue["table.flag_choices"]).toContain(catalogue["table.flag_keep"]!);
+});
+
+it.each([
+  ["ca-ES", "aquest"],
+  ["ca-ES-valencia", "este"],
+] as const)("names immediate sending without a kitchen destination in %s", (locale, group) => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  expect(till).toMatchObject({
+    "floor.fire_named": "Envia ara: {course}",
+    "table.group_fire": "Envia ara",
+    "table.fire_group_title": `Vols enviar ${group} grup ara?`,
+    "table.fire_group_body": "S’envia ara a l’estació: {summary}",
+    "table.reminder_due": `És hora d’enviar ${group} grup`,
+    "table.group_fired": "Enviat",
+    "table.submitted_fired": "Enviats: {n} grups.",
+    "table.submitted_fired_one": "Enviat: 1 grup.",
+  });
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "uses the elided article in off-menu approval refusals in %s",
+  (locale) => {
+    const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+    expect(till["custom_item.approval_off_screen"]).toContain("de l’article fora de carta");
+    expect(till["custom_item.approval_refused"]).toContain("de l’article fora de carta");
+  },
+);
+
+it("uses the established Valencian actions for saving, joining and dividing", () => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
+  expect(till).toMatchObject({
+    "modifier.save": "Guarda",
+    "modifier.save_amount": "Guarda · {amount}",
+    "move_station.save": "Guarda",
+    "table.name_save": "Guarda",
+    "table.bill_name_not_open": expect.stringContaining("el nom no s’ha guardat"),
+    "table.bill_name_taken_over": expect.stringContaining("el nom no s’ha guardat"),
+    "table.bill_name_taken_over_unnamed": expect.stringContaining("el nom no s’ha guardat"),
+    "table.change_not_saved": expect.stringContaining("No s’ha guardat"),
+    "table.change_not_saved_no_table": expect.stringContaining("No s’ha guardat"),
+    "table.change_unconfirmed": expect.stringContaining("Pot ser que s’haja guardat"),
+    "table.change_unconfirmed_no_table": expect.stringContaining("Pot ser que s’haja guardat"),
+    "table.change_unsaved": expect.stringContaining("No s’ha pogut guardar"),
+    "table.draft_save_failed": expect.stringContaining("No s’ha guardat"),
+    "table.draft_taken_over_unsaved": expect.stringContaining("no s’ha guardat"),
+    "table.draft_taken_over_unsaved_unnamed": expect.stringContaining("no s’ha guardat"),
+    "table.saved_dishes": "Plats guardats",
+    "table.action_merge_bills": "Unix comptes",
+    "table.merge_into": "Unix un compte amb {bill}",
+    "table.merge_invoice_action": "Unix i factura a nom de {name}",
+    "table.join_heading": "Unix una taula a {party}:",
+    "table.split_group_line": "Dividix la quantitat",
+  });
+});
+
+it("uses Valencian prepositions for order destinations and purposes", () => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
+  expect(till).toMatchObject({
+    "held.no_tables": expect.stringContaining("per a moure-hi"),
+    "move_station.refused.ticket.made_here": expect.stringContaining("per a moure"),
+    "table.reminder_at": "Avís per a enviar el grup a les {time}",
+    "table.being_paid_on": "S’està pagant en {bill}",
+    "table.bills_on_table": "Comptes en {party}",
+    "table.split_guests_at": "Comensals en {table}",
+    "table.split_keeps": expect.stringMatching(/^En \{table\}/),
+    "table.split_takes": expect.stringMatching(/^En \{table\}/),
+    "table.bill_credited": expect.stringContaining("Els plats estan en {shown}."),
+    "table.bill_credited_full": expect.stringContaining("Els plats estan en {shown}."),
+  });
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry help in %s", (locale) => {
+  for (const key of ["help.counter.park", "help.menu.dishes", "help.order.send"] as const) {
+    expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
+  }
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
   for (const key of floorHelpKeys) {
@@ -301,6 +413,24 @@ const topics: {
     base: localizedCodeText(tillTableCodes, "ca-ES"),
     overrides: localizedCodeText(tillTableCodes, "ca-ES-valencia"),
   },
+  {
+    name: "Catalan and Valencian till order entry",
+    english: tillOrderEntry(tillEnglish),
+    base: tillOrderEntry(tillCatalogues["ca-ES"]),
+    overrides: tillOrderEntry(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till order-entry refusals",
+    english: localizedCodeText(tillOrderCodes, "en"),
+    base: localizedCodeText(tillOrderCodes, "ca-ES"),
+    overrides: localizedCodeText(tillOrderCodes, "ca-ES-valencia"),
+  },
+  ...["DINING_FIXED", "NAMED_STATION_MESSAGES"].map((table) => ({
+    name: `Catalan and Valencian till order-entry refusals (${table})`,
+    english: localizedCodeText(tillCodeTables[table], "en"),
+    base: localizedCodeText(tillCodeTables[table], "ca-ES"),
+    overrides: localizedCodeText(tillCodeTables[table], "ca-ES-valencia"),
+  })),
   {
     name: "Catalan and Valencian till recovery and staff notices",
     english: tillRecovery(tillEnglish),

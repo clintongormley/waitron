@@ -29,10 +29,13 @@ vi.mock(import("./strings.js"), async (importOriginal) => {
         ...strings.catalogues["ca-ES"],
         "menu.switcher": "Catalan menu label",
         "menu.search": "Catalan search label",
+        "order_counts.items_one": undefined,
       },
       "ca-ES-valencia": {
         ...strings.catalogues["ca-ES-valencia"],
         "menu.switcher": "Valencian menu label",
+        "menu.search": undefined,
+        "order_counts.items_one": undefined,
       },
     },
   };

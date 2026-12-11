@@ -4,7 +4,7 @@ export const catalanCataloguePages = {
   "courses.address_unavailable": "Aquest ordre de plat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per editar els ordres de plat.",
   "courses.description":
-    "L’ordre en què se serveixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
+    "L’ordre en què se serveixen els plats i quins esperen a taula fins que el personal de sala els envia a preparar.",
   "courses.fire_any_time": "Prepareu ara, en qualsevol moment",
   "courses.fire_now": "Prepareu ara",
   "courses.hold_group": "En espera fins que s’enviï, amb avís",
@@ -13,7 +13,7 @@ export const catalanCataloguePages = {
   "courses.product_count": "{count} productes",
   "courses.product_count_one": "{count} producte",
   "courses.timing_help":
-    "«Prepareu ara» envia els plats amb la comanda. Els plats «En espera» també s’envien amb la comanda, excepte si queden plats anteriors de tipus «Prepareu ara» o «En espera» per servir, o si ja hi ha plats del mateix ordre en espera. El personal de sala pot enviar a la cuina els plats que estan en espera. «Prepareu ara, en qualsevol moment» envia els plats amb la comanda sense endarrerir els plats en espera ni els seus avisos.",
+    "«Prepareu ara» envia els plats amb la comanda. Els plats «En espera» també s’envien amb la comanda, excepte si queden plats anteriors de tipus «Prepareu ara» o «En espera» per servir, o si ja hi ha plats del mateix ordre de plat en espera. El personal de sala pot tocar «Envia ara» al punt de venda per enviar els plats en espera. «Prepareu ara, en qualsevol moment» envia els plats amb la comanda sense endarrerir els plats en espera ni els seus avisos.",
   "courses.warn_after":
     "En espera · avisa si no s’envia {n} min després de servir els plats anteriors",
   "courses.warn_at_once": "En espera · avisa quan se serveixin els plats anteriors",
@@ -119,8 +119,10 @@ export const valencianCataloguePages = {
   "units.link_unavailable": "Esta unitat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per a editar els ordres de plat.",
   "courses.description":
-    "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
+    "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a preparar.",
   "courses.hold_group": "En espera fins que s’envie, amb avís",
+  "courses.timing_help":
+    "«Prepareu ara» envia els plats amb la comanda. Els plats «En espera» també s’envien amb la comanda, excepte si queden plats anteriors de tipus «Prepareu ara» o «En espera» per servir, o si ja hi ha plats del mateix ordre de plat en espera. El personal de sala pot tocar «Envia ara» en el punt de venda per a enviar els plats en espera. «Prepareu ara, en qualsevol moment» envia els plats amb la comanda sense retardar els plats en espera ni els seus avisos.",
   "courses.warn_at_once": "En espera · avisa quan se servisquen els plats anteriors",
   "extras.add": "Afig una llista d’extres",
   "extras.description":

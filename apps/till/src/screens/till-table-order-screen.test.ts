@@ -54,6 +54,7 @@ import {
 import { TillTableOrderScreen, type TableRelocationOpenDetail } from "./till-table-order-screen.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { OfferedModifier } from "../api/client.js";
 import type { FloorZone, PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -1264,6 +1265,20 @@ describe("till-table-order-screen", () => {
     });
 
     describe("direct actions keep their scope", () => {
+      it.each(["ca-ES", "ca-ES-valencia"])("offers to send three dishes in %s", async (locale) => {
+        const previous = currentLocale();
+        setLocale(locale);
+        try {
+          const { el } = await mount({ courses: serviceCourses, products: menu });
+          await ring(el, [beer, "2"], [steak, "1"]);
+          expect(draftAction(el, "send-all")!.textContent!.trim()).toBe(
+            catalanOrderEntry["table.foot_send"].replace("{n}", "3"),
+          );
+        } finally {
+          setLocale(previous);
+        }
+      });
+
       it("offers Send N and hides Fire until a line is checked", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [steak, "1"]);
