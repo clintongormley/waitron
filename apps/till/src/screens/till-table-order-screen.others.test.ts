@@ -12,6 +12,7 @@ import {
   mount,
   resized,
   shown,
+  shownView,
   showView,
   tap,
 } from "./till-table-order-screen.test-helpers.js";
@@ -202,6 +203,20 @@ describe("till-table-order-screen: other people's drafts", () => {
 });
 
 describe("till-table-order-screen: Take over draft", () => {
+  it("shows Order when a bill refusal reveals another draft during menu browsing", async () => {
+    const { el, host } = await mount({ otherDrafts: [alexs()] });
+    await resizeTestWindow(390);
+    host.style.width = "390px";
+    await resized(el);
+    await showView(el, "menu");
+    expect(shownView(el)).toBe("menu");
+
+    el.revealOtherDrafts++;
+
+    await expect.poll(() => shownView(el)).toBe("order");
+    expect(shown(takeOverButton(panels(el)[0]!))).toBe(true);
+  });
+
   it("asks first, naming whose order and what happens, and Cancel sends nothing", async () => {
     const { el } = await wide({ otherDrafts: [alexs()] });
     const heard = vi.fn();

@@ -27,16 +27,28 @@ export interface ServePending {
 }
 
 interface ServiceDialogsOptions {
-  host: TillTableOrderScreen;
+  host: HTMLElement &
+    Pick<
+      TillTableOrderScreen,
+      | "api"
+      | "busy"
+      | "currentOrders"
+      | "groupCommandBusy"
+      | "groups"
+      | "orderId"
+      | "party"
+      | "renderRoot"
+      | "serviceVisit"
+    >;
   fireGroupPending: OrderGroup | null;
   servePending: ServePending | null;
   serveRefused(): boolean;
   billOpen(row: CurrentOrderRow): boolean;
-  dispatch(type: "unserve-lines" | "fire-group", detail: unknown): void;
+  dispatch(...event: ["unserve-lines", ServeLinesDetail] | ["fire-group", FireGroupDetail]): void;
 }
 
 export class TableOrderServiceDialogs {
-  readonly #host: TillTableOrderScreen;
+  readonly #host: ServiceDialogsOptions["host"];
 
   constructor(private readonly options: ServiceDialogsOptions) {
     this.#host = options.host;
@@ -238,7 +250,7 @@ export class TableOrderServiceDialogs {
         lineId: current!.lineId,
         quantity: trimQuantity(this.#mostToUnserve(current!)),
       }));
-      this.options.dispatch("unserve-lines", { items } satisfies ServeLinesDetail);
+      this.options.dispatch("unserve-lines", { items });
       return;
     }
     const current = find(row);
@@ -251,7 +263,7 @@ export class TableOrderServiceDialogs {
       return;
     this.options.dispatch("unserve-lines", {
       items: [{ lineId: row.lineId, quantity: trimQuantity(quantity) }],
-    } satisfies ServeLinesDetail);
+    });
   }
 
   #stepServe(delta: -1 | 1): void {
@@ -366,7 +378,7 @@ export class TableOrderServiceDialogs {
       return;
     if (!this.#host.groups.some((current) => current.id === group.id && current.state === "held"))
       return;
-    this.options.dispatch("fire-group", { groupId: group.id } satisfies FireGroupDetail);
+    this.options.dispatch("fire-group", { groupId: group.id });
   }
 
   #fireGroupSummary(group: OrderGroup): string {
