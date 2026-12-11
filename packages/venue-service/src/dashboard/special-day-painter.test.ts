@@ -1590,7 +1590,9 @@ describe("the date chips", () => {
 describe("no dates yet", () => {
   it("says to add dates where the grid would be, in the dashboard's language", async () => {
     const { painter } = await mount({ specialDayId: null });
-    expect(part(painter, "no-dates")!.textContent!.trim()).toBe("Add dates to paint them.");
+    expect(
+      part(painter, "no-dates")?.querySelector(".empty-read-message")?.textContent?.trim(),
+    ).toBe("Add dates to paint them.");
     expect(grid(painter)).toBeNull();
     await addDates(painter, ["2026-12-24"]);
     expect(part(painter, "no-dates")).toBeNull();
@@ -1603,7 +1605,7 @@ describe("no dates yet", () => {
     );
   });
 
-  it("says nothing while a stored day is still being read", async () => {
+  it("shows shapes instead of the empty grid while a stored day loads", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     painter = document.createElement("special-day-painter");
@@ -1619,9 +1621,14 @@ describe("no dates yet", () => {
     painter.open = true;
     document.body.append(painter);
     await settle(painter);
-    expect(part(painter, "loading")).not.toBeNull();
-    expect(part(painter, "no-dates")).toBeNull();
-    release();
+    try {
+      await expect
+        .poll(() => part(painter!, "loading")?.querySelector("wt-placeholder"))
+        .toBeTruthy();
+      expect(part(painter, "no-dates")).toBeNull();
+    } finally {
+      release();
+    }
     await loaded(painter);
     expect(part(painter, "no-dates")).toBeNull();
   });

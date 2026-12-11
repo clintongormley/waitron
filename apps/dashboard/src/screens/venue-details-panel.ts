@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import type { VenueConnectionFailure } from "./venue-settings-screen.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
@@ -119,6 +120,7 @@ const SEARCH_FILLS: readonly VenueDetailField[] = [
 @customElement("dashboard-venue-details-panel")
 export class VenueDetailsPanel extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
@@ -529,7 +531,7 @@ export class VenueDetailsPanel extends LitElement {
                 <wt-button data-test="preview-retry" @click=${() => this.#refreshPreview(true)}
                   >${t("venue_details.retry_preview")}</wt-button
                 >`
-            : html`<p role="status">${t("venue_details.preview_loading")}</p>`
+            : this.#previewRead.render("clock-preview-loading")
         }
       </div>`;
     return html`<div data-test="clock-preview">
@@ -854,6 +856,13 @@ export class VenueDetailsPanel extends LitElement {
       ${field("province")} ${field("timeZone")}
     </div>`;
   }
+  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
+    reflectWaiting: true,
+  });
+  readonly #previewRead = new FirstListRead(
+    this,
+    () => !this.clockPreview && !this.clockError && this.#previewKey() !== "",
+  );
   override render(): TemplateResult {
     const model = this.model;
     const expected = this.#expected;
@@ -894,7 +903,7 @@ export class VenueDetailsPanel extends LitElement {
       !model
         ? this.readError
           ? nothing
-          : html`<p role="status">${t("venue_details.loading")}</p>`
+          : this.#firstRead.render()
         : this.section === "business"
           ? html` ${businessCard(
                 model,

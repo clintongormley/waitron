@@ -94,7 +94,6 @@ export const catalanVenueSettings = {
   "venue_details.bank_account_not_saved": "No s’ha pogut confirmar el canvi de compte bancari.",
   "venue_details.bank_account_changed": "El compte bancari ha canviat en una altra sessió.",
   "venue_details.unset": "Sense configurar",
-  "venue_details.loading": "S’estan carregant les dades del local…",
   "venue_details.required": "Aquest camp és obligatori.",
   "venue_details.length": "Aquest camp admet fins a 200 caràcters.",
   "venue_details.cutover": "L’hora ha d’estar entre les 00:00 i les 23:59.",
@@ -120,7 +119,6 @@ export const catalanVenueSettings = {
   "venue_details.archive_deadline": "Còpia d’arxiu programada",
   "venue_details.cloud_deadline": "Còpia programada a Waitron Cloud",
   "venue_details.no_deadline": "Sense programar",
-  "venue_details.preview_loading": "S’està carregant la previsualització del rellotge…",
   "venue_details.retry_preview": "Torna a previsualitzar el rellotge",
   "venue_details.clock_warning":
     "Els horaris d’obertura, les dates especials, les reserves i els horaris excepcionals conserven les seves dates i hores. Els informes anteriors i les hores de treball registrades no canvien. La pròxima còpia de seguretat conserva l’hora. Les còpies posteriors i els correus dels comptes segueixen el nou rellotge.",
@@ -160,7 +158,6 @@ export const catalanVenueSettings = {
   "venue_settings.tips_hint": "El personal pot afegir una propina en cobrar a la caixa.",
   "venue_settings.payments_refreshed": "Els ajustos de pagament han canviat mentre els editaves.",
   "venue_settings.takeaway_vat_note": "Aquest és el tipus inicial de cada producte nou.",
-  "venue_settings.loading": "S’està carregant…",
   "venue_settings.required": "La descripció de l’operació de la factura és obligatòria.",
   "venue_settings.invalid":
     "La descripció no és vàlida. Admet fins a 500 caràcters i no admet caràcters de control.",

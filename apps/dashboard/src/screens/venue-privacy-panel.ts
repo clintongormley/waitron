@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import type { VenueConnectionFailure } from "./venue-settings-screen.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
@@ -74,6 +75,7 @@ function ownErrors(draft: Draft): Errors {
 @customElement("dashboard-venue-privacy-panel")
 export class VenuePrivacyPanel extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
@@ -382,6 +384,9 @@ export class VenuePrivacyPanel extends LitElement {
       )
       .catch(() => {});
   }
+  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
+    reflectWaiting: true,
+  });
   override render() {
     const model = this.model;
     const editing = Boolean(this.draft);
@@ -391,7 +396,7 @@ export class VenuePrivacyPanel extends LitElement {
           ? nothing
           : dashboardReadNotice(this.readError.error, () => this.#load())
         : !model
-          ? html`<p role="status">${t("venue_settings.loading")}</p>`
+          ? this.#firstRead.render()
           : nothing
     }
     ${

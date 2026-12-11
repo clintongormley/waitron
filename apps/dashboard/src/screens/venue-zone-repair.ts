@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -28,6 +29,7 @@ type Draft = { timeZone: string; confirmed: boolean };
 @customElement("dashboard-venue-zone-repair")
 export class VenueZoneRepair extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     baseStyles,
     pageTitleStyles,
     dashboardReadNoticeStyles,
@@ -325,6 +327,8 @@ export class VenueZoneRepair extends LitElement {
       if (this.#active(generation)) this.busy = false;
     }
   }
+  readonly #firstRead = new FirstListRead(this, () => this.loading && !this.view);
+  readonly #previewRead = new FirstListRead(this, () => this.previewLoading);
   override render() {
     const problems = this.#problems();
     const zoneError =
@@ -355,7 +359,7 @@ export class VenueZoneRepair extends LitElement {
       ${this.admission.state === "unchecked" ? html`<p role="status">${t("venue.time_zone_wait")}</p>` : nothing}
       ${this.loadError ? html`<div data-test="load-error">${dashboardReadNotice(this.loadError.error, this.canConfigure ? () => this.#loadStatus() : undefined, t("zone_repair.load_failed"))}</div>` : nothing}
       ${!this.loadError && this.uncertain && this.canConfigure ? html`<wt-button data-test="retry-status" variant="secondary" ?disabled=${this.loading} @click=${() => void this.#loadStatus()}>${t("zone_repair.check_status")}</wt-button>` : nothing}
-      ${this.loading && !this.view ? html`<p role="status">${t("zone_repair.loading")}</p>` : nothing}
+      ${this.loading && !this.view ? this.#firstRead.render("zone-status-loading") : nothing}
       ${
         this.canConfigure && this.view?.eligible && !this.complete
           ? html`<form
@@ -401,7 +405,7 @@ export class VenueZoneRepair extends LitElement {
                     </dl>`
                   : nothing
               }
-              ${this.previewLoading ? html`<p role="status">${t("zone_repair.loading")}</p>` : nothing}
+              ${this.previewLoading ? this.#previewRead.render("zone-preview-loading") : nothing}
               ${
                 this.previewError
                   ? dashboardReadNotice(

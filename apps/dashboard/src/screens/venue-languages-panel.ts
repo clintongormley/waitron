@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -155,6 +156,7 @@ function languageNotice(model: VenueLanguages) {
 @customElement("dashboard-venue-languages-panel")
 export class VenueLanguagesPanel extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     settingsCardStyles,
@@ -843,6 +845,7 @@ export class VenueLanguagesPanel extends LitElement {
     </wt-modal>`;
   }
 
+  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError);
   override render() {
     const { model, draft } = this;
     return html`${settingsCard({
@@ -904,7 +907,7 @@ export class VenueLanguagesPanel extends LitElement {
           `
         : this.readError
           ? dashboardReadNotice(this.readError.error, () => this.#load())
-          : html`<p role="status">${t("content_languages.loading")}</p>`,
+          : this.#firstRead.render(),
     })}
     ${draft && this.#opening ? this.#editor(this.#opening, draft) : nothing}`;
   }

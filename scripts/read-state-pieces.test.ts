@@ -11,12 +11,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/diagnostics-screen.ts": 1,
   "apps/dashboard/src/screens/email-screen.ts": 2,
   "apps/dashboard/src/screens/printers-screen.ts": 1,
-  "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-details-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-languages-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-payments-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-zone-repair.ts": 2,
   "apps/dashboard/src/widgets/course-list.ts": 1,
   "apps/till/src/screens/till-device-chooser.ts": 1,
   "apps/till/src/screens/till-lock-screen.ts": 1,
@@ -32,7 +26,6 @@ const existing: Readonly<Record<string, number>> = {
   "packages/staffing/src/dashboard/staffing-month.ts": 1,
   "packages/staffing/src/dashboard/staffing-season-painter.ts": 1,
   "packages/staffing/src/dashboard/staffing-special-day-painter.ts": 1,
-  "packages/venue-service/src/dashboard/special-day-painter.ts": 2,
 };
 
 it("uses shared pieces for new loading and empty lines", () => {

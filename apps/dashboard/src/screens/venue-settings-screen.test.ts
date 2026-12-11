@@ -1,3 +1,6 @@
+import { DashboardApi } from "../api/client.js";
+import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
+import { CORE_SETTINGS_PANELS } from "./venue-settings-panels.js";
 import { es } from "../i18n/strings.js";
 import { html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -55,6 +58,41 @@ async function select(el: VenueSettingsScreen, key: string): Promise<void> {
   await tabs(el)!.updateComplete;
 }
 
+it("shows one waiting notice as individual Venue panels answer", async () => {
+  navigate("/venue-settings/view/venue");
+  let finishDetails!: (response: Response) => void;
+  const details = new Promise<Response>((resolve) => {
+    finishDetails = resolve;
+  });
+  const pending = new Promise<Response>(() => {});
+  const api = new DashboardApi("", (path) =>
+    path === "/management-api/venue-details" ? details.then((answer) => answer.clone()) : pending,
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const el = await mount(
+      CORE_SETTINGS_PANELS.map((p) => ({
+        ...p,
+        render: () => p.render(api, true, () => () => {}, false),
+      })),
+    );
+    const panels = el.shadowRoot!.querySelector('[slot="venue"]')!.children;
+    const notices = () =>
+      [...panels].filter((panel) =>
+        panel.shadowRoot?.querySelector('[data-stage="waiting"]')?.checkVisibility(),
+      );
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(notices().map((panel) => panel.localName)).toEqual(["dashboard-venue-details-panel"]);
+    finishDetails(Response.json(venueDetailsFixture()));
+    vi.useRealTimers();
+    await expect
+      .poll(() => panels[0]!.shadowRoot?.querySelector("[data-test=saved-name]"))
+      .toBeTruthy();
+    expect(notices().map((panel) => panel.localName)).toEqual(["dashboard-venue-defaults-panel"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("moves an open dialog between its panel parents without closing it or losing modality", async () => {
   const dialog = document.createElement("wt-dialog");
   dialog.innerHTML = '<input aria-label="Kept field" />';

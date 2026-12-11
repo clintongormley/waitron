@@ -123,6 +123,20 @@ it("shows the saved issuer and venue values as text without a second page h1", a
   expect(q(business, "h1")).toBeNull();
   expect(q(el, "[data-test=edit]")).not.toBeNull();
 });
+it("shows loading shapes until the venue details arrive", async () => {
+  const { api, model } = rig();
+  const pending = deferred<VenueDetailsModel>();
+  vi.mocked(api.getVenueDetails).mockReturnValueOnce(pending.promise);
+  const el = await mount(api);
+  try {
+    await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
+    expect(q(el, "[data-test=edit]")).toBeNull();
+  } finally {
+    pending.resolve(model);
+  }
+  await expect.poll(() => q(el, "[data-test=saved-name]")).not.toBeNull();
+  expect(q(el, "wt-placeholder")).toBeNull();
+});
 it("offers no edit or confirmation to a read-only supervisor", async () => {
   const el = await mount(rig().api, true);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Venue");
@@ -1446,7 +1460,7 @@ it("a failed first read offers Retry, and Retry draws the cards and clears the m
   const el = await mount(r.api);
   await expect.poll(() => q(el, "[data-first-read-failed] [role=alert]")).toBeTruthy();
   expect(q(el, "[data-test=saved-name]")).toBeNull();
-  expect(el.shadowRoot!.textContent).not.toContain("Loading venue details");
+  expect(q(el, "[data-test=loading]")).toBeNull();
   const retry = q(el, "[data-first-read-retry]")!;
   expect(text(retry)).toBe("Try again");
   expect(retry.getBoundingClientRect().width).toBeLessThan(el.getBoundingClientRect().width / 2);

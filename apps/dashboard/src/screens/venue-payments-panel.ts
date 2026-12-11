@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { css, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -11,6 +12,7 @@ export class VenuePaymentsPanel extends PaymentSwitchPanel {
     baseStyles,
     settingsCardStyles,
     paymentSwitchStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -28,13 +30,16 @@ export class VenuePaymentsPanel extends PaymentSwitchPanel {
   protected readonly field = "tipsEnabled";
   protected readonly conflictKey = "venue_settings.payments_refreshed";
 
+  readonly #firstRead = new FirstListRead(this, () => this.draft === undefined && !this.readError, {
+    reflectWaiting: true,
+  });
   override render() {
     return html`${this.renderReadError()}
     ${
       this.draft === undefined
         ? this.readError
           ? nothing
-          : html`<p role="status">${t("venue_settings.loading")}</p>`
+          : this.#firstRead.render()
         : settingsCard({
             id: "payments-card",
             heading: t("venue_settings.card.payments"),

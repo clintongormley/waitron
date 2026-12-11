@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -54,6 +55,7 @@ function applied(list: ThemeList, change: ThemesChanged): ThemeList {
 @customElement("dashboard-appearance-screen")
 export class AppearanceScreen extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     baseStyles,
@@ -256,6 +258,7 @@ export class AppearanceScreen extends LitElement {
     this.list = list;
     this.readError = null;
   }
+  readonly #firstRead = new FirstListRead(this, () => !this.list && !this.readError);
   override render() {
     return html`<h1>${t("appearance.title")}</h1>
       ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
@@ -285,7 +288,9 @@ export class AppearanceScreen extends LitElement {
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
               ></dashboard-themes-card>
             </div>`
-          : nothing
+          : this.readError
+            ? nothing
+            : this.#firstRead.render()
       }`;
   }
 }

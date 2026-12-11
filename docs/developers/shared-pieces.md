@@ -189,7 +189,11 @@ see [Primitives](design-system.md#primitives).
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The failure notice uses the same danger panel styles and icons as `wt-banner variant="panel"`. `readStateCopy` supplies the waiting, retry and connection-failure wording in English and Spanish, with Catalan and Valencian wording staged. On a connection failure, `connectionDetail` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
-- `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read. Tables use their own `loading` property. For cells waiting in an otherwise usable table, use `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
+- `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read.
+  Venue settings and Email show one waiting notice at a time across their independently loading panels.
+  `FirstListRead.insideCardStyles` fits the shapes inside a card the screen already draws.
+  Tables use their own `loading` property. For cells waiting in an otherwise usable table, use
+  `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 
 - `dashboardReadNotice` turns a rejected Dashboard read into the shared in-page panel. Pass the original error and the screen’s retry callback. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
 
