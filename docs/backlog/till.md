@@ -701,27 +701,14 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
   shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
   (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
 
-## A1983. No PIN digit or dish tap is lost
+## A dish tapped on a locked Counter order adds nothing, silently (left open by A1983)
 
-The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.
-or I click a menu item to order it and it buzzes, but it hasn't accepted what i've clicked".
-
-- **The lost press is fixed for PIN keys, Log in, Authorize and dishes, pending the owner's retest
-  on the phone.** The owner's phone (Chrome on Android) caught three on 11 December 2026, on Log in
-  and two dishes (logs: `~/waitron-campaign/receipts/a1983/owner-taplog-20261211-*.txt`): Chrome
-  took a press of about 70 ms that slid 9 to 11 px as the start of a scroll, cancelled it and sent
-  no click. `apps/till/src/cancelled-tap.ts` now clicks a button inside `data-buzz-on-click` for
-  such a press when it was short and small (one finger, under `TOUCH_DRAG_MS`, under 2 ×
-  `SLOP_PX`, lifted over the same button).
-- **On a locked Counter order a dish tap adds nothing and nothing says so.** A plain dish is not
-  added, a weighed dish does not ask for its amount, and Add in a dish's options sheet closes the
-  sheet and adds nothing. Measured on the full Counter screen with the order's edits locked;
-  `addMerging` in `apps/till/src/state/working-order.ts` and `selectWeighedDish` in
-  `apps/till/src/widgets/tender-pay-weighed-dish.ts` return without telling their caller. Whether a
-  person meets that lock while ordering is not measured.
-- **Only PIN keys, Log in, Authorize and dishes buzz on the click** (`data-buzz-on-click`); every
-  other button, the amount and guest-count keypads included, still buzzes as the finger lands
-  (watcher, 2026-12-09; Log in and Authorize added by the A1983 fix, 2026-12-11).
+On a locked Counter order a dish tap adds nothing and nothing says so. A plain dish is not added, a
+weighed dish does not ask for its amount, and Add in a dish's options sheet closes the sheet and adds
+nothing. Measured on the full Counter screen with the order's edits locked; `addMerging` in
+`apps/till/src/state/working-order.ts` and `selectWeighedDish` in
+`apps/till/src/widgets/tender-pay-weighed-dish.ts` return without telling their caller. Whether a
+person meets that lock while ordering is not measured.
 
 ## A1984. A quieter order screen on the phone
 
@@ -771,6 +758,10 @@ no step of its own.
 
 ## Decisions and deliberate limits
 
+- **Only PIN keys, Log in, Authorize and dishes buzz on the click (watcher, 2026-12-09; Log in and
+  Authorize added by A1983, #5777).** They carry `data-buzz-on-click`; every other button, the amount
+  and guest-count keypads included, buzzes as the finger lands. On those marked buttons a short press
+  Chrome cancels as the start of a scroll still counts (`apps/till/src/cancelled-tap.ts`).
 - **Pay under the Undo bar (watcher, 2026-12-01 10:21, inside the owner's 09:36 choice).** On a venue
   with set menus or bill discounts, a dish added less than 0.4 seconds before a removal has not been
   saved yet, so Pay shows no amount until that Undo bar closes. The box prices the order before it is
