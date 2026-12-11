@@ -786,7 +786,11 @@ What each element sends, and what its code does not show at a glance:
   supplies its own inset.
 - `wt-relative-time`: put the words in a sentence of the screen's own ("Updated {time}"). With
   `day-only`, check the time with `isDayOnlyTime` first. `now` (`() => Date`) is for a screen whose
-  clock is replaced.
+  clock is replaced. Pass `recent-label` (`recentLabel` from the Dashboard wrapper) for a translated
+  phrase in the first minute of a past time. From one minute, the usual elapsed time takes over.
+- `pairingRequestCard` sits in a `pairing-requests` list under the pairing heading. Add
+  `pairingRequestStyles` to the screen and pass the name, request instant, any request details and
+  the screen’s actions. The card shares the row between **Add a device** and **Add an agent**.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` — `{ value }`.
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
@@ -1014,13 +1018,6 @@ the top instead; guards: the `topAligned` case in `packages/ui/src/components/wt
 and the "at the row's top, on one line" cases in `apps/dashboard/src/screens/menus-screen.test.ts`,
 which measure three rows at 1280 px only. `denseRows` sets no row height: give the row a control with
 a `--wt-tap-min` target where you need a 44 px minimum.
-
-Use `centerAligned` (`center-aligned` in markup) to centre data cells vertically in the standard
-layout, including a group of actions that wraps to two lines. The `phoneRow` summary uses its own
-alignment, and `topAligned` takes precedence when both options are set. The cases in
-`packages/ui/src/components/wt-data-table.test.ts` check how the options interact and that compact-row
-actions stay top-aligned. The waiting-row cases in `apps/dashboard/src/screens/devices-screen.test.ts`
-measure one request at 1440 and 390 px.
 
 A reorderable table (`ReorderController.tableStyles`, `packages/ui/src/reorder-table.ts`) lines its
 body cells up by the baseline. Guards, weaker than their name: the first-line cases in

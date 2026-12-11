@@ -3,6 +3,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath, devicesAddress } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import {
@@ -72,7 +73,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { formatRecentMinute } from "../date-utils.js";
+import { pairingRequestCard, pairingRequestStyles } from "../widgets/pairing-request-card.js";
 import { type ChoicePrinter, pagePrinterChoices, printerChoiceDetail } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
@@ -296,6 +297,7 @@ export class DevicesScreen extends LitElement {
     titleRowStyles,
     holdNoticeStyles,
     devicePairingStyles,
+    pairingRequestStyles,
     tableTextLinkStyles,
     css`
       :host {
@@ -307,33 +309,18 @@ export class DevicesScreen extends LitElement {
         gap: var(--wt-space-2);
         color: var(--wt-color-text-muted);
       }
-      wt-data-table::part(pair-actions) {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
-      }
-      @media (min-width: 640px) {
-        wt-data-table::part(pair-actions) {
-          flex-wrap: nowrap;
-        }
-      }
-      wt-data-table::part(asked-as),
-      wt-data-table::part(asked-at),
-      wt-data-table::part(being-paired),
       wt-data-table::part(battery-stale),
       wt-data-table::part(battery-not-reported),
       wt-data-table::part(battery-updated),
       wt-data-table::part(profile-retired),
-      wt-data-table::part(equipment-muted),
-      wt-data-table::part(returning-hint) {
+      wt-data-table::part(equipment-muted) {
         color: var(--wt-color-text-muted);
       }
-      wt-data-table::part(asked-as),
-      wt-data-table::part(asked-at),
-      wt-data-table::part(battery-updated),
-      wt-data-table::part(returning-hint) {
+      wt-data-table::part(battery-updated) {
         display: block;
+      }
+      .being-paired {
+        color: var(--wt-color-text-muted);
       }
       wt-data-table::part(battery-reading),
       wt-data-table::part(last-seen) {
@@ -353,10 +340,6 @@ export class DevicesScreen extends LitElement {
       }
       wt-data-table[phone-rows]::part(last-seen) {
         color: var(--wt-color-text-muted);
-      }
-      wt-data-table::part(waiting-name) {
-        font-weight: var(--wt-font-weight-bold);
-        overflow-wrap: anywhere;
       }
       wt-data-table::part(visually-hidden) {
         ${visuallyHiddenStyles}
@@ -1872,65 +1855,56 @@ export class DevicesScreen extends LitElement {
             >${t(this.hasJoined ? "devices.waiting_more" : "devices.waiting")}
           </p>`;
     const held = this.#hold.holdId !== null;
-    const columns: DataTableColumn<JoinRequestRow>[] = [
-      {
-        key: "name",
-        label: t("devices.name"),
-        cell: (request) =>
-          html`<span part="waiting-name" data-test=${`waiting-row-${request.id}`}
-              >${waitingName(request)}</span
-            >${
-              request.returning && request.returning.name !== request.label
-                ? html`<span part="asked-as"
-                    >${fill("devices.requested_as", { name: request.label })}</span
-                  >`
-                : nothing
-            }<span part="asked-at" data-test=${`waiting-asked-${request.id}`}
-              >${formatRecentMinute(request.createdAt, this.now())}</span
-            >${
-              request.returning
-                ? html`<span part="returning-hint" data-test=${`returning-hint-${request.id}`}
-                    >${returningHint(request.returning)}</span
-                  >`
-                : nothing
-            }`,
-      },
-      {
-        key: "pair",
-        label: t("devices.actions"),
-        pinned: "end",
-        cell: (request) =>
-          request.pairingBy && !request.pairingBy.mine
-            ? html`<span part="being-paired" data-test=${`being-paired-${request.id}`}
-                >${fill("devices.being_paired_by", { name: request.pairingBy.name })}</span
-              >`
-            : html`<div part="pair-actions">
-                ${this.#renderDeny(request, false)}
-                <wt-button
-                  variant=${
-                    held && this.pendingJoins.length === 1 && !sameAsk(this.denying, request)
-                      ? "primary"
-                      : "secondary"
-                  }
-                  data-test=${`pair-${request.id}`}
-                  aria-label=${fill("devices.pair_title", { name: waitingName(request) })}
-                  ?disabled=${!held || sameAsk(this.denying, request)}
-                  @click=${() => void this.#openPair(request)}
-                  >${t("devices.pair")}</wt-button
-                >
-              </div>`,
-      },
-    ];
-    return html` <h3 class="waiting-title">${t("devices.waiting_title")}</h3>
-      <wt-data-table
-        data-test="waiting-table"
-        center-aligned
-        wrap-to-fit
-        aria-label=${t("devices.waiting_title")}
-        .rows=${this.pendingJoins}
-        .columns=${columns}
-        .rowKey=${(request: JoinRequestRow) => request.id}
-      ></wt-data-table>`;
+    return html`<h3 id="waiting-title" class="waiting-title">${t("devices.waiting_title")}</h3>
+      <ul
+        class="pairing-requests"
+        role="list"
+        aria-labelledby="waiting-title"
+        data-test="waiting-requests"
+      >
+        ${repeat(
+          this.pendingJoins,
+          (request) => request.id,
+          (request) =>
+            pairingRequestCard({
+              name: waitingName(request),
+              nameTestId: `waiting-row-${request.id}`,
+              at: request.createdAt,
+              timeTestId: `waiting-asked-${request.id}`,
+              now: this.now,
+              details: request.returning
+                ? html`
+                    ${
+                      request.returning.name !== request.label
+                        ? html`<div>${fill("devices.requested_as", { name: request.label })}</div>`
+                        : nothing
+                    }
+                    <div data-test=${`returning-hint-${request.id}`}>
+                      ${returningHint(request.returning)}
+                    </div>
+                  `
+                : nothing,
+              actions:
+                request.pairingBy && !request.pairingBy.mine
+                  ? html`<span class="being-paired" data-test=${`being-paired-${request.id}`}
+                      >${fill("devices.being_paired_by", { name: request.pairingBy.name })}</span
+                    >`
+                  : html`${this.#renderDeny(request, false)}
+                      <wt-button
+                        variant=${
+                          held && this.pendingJoins.length === 1 && !sameAsk(this.denying, request)
+                            ? "primary"
+                            : "secondary"
+                        }
+                        data-test=${`pair-${request.id}`}
+                        aria-label=${fill("devices.pair_title", { name: waitingName(request) })}
+                        ?disabled=${!held || sameAsk(this.denying, request)}
+                        @click=${() => void this.#openPair(request)}
+                        >${t("devices.pair")}</wt-button
+                      >`,
+            }),
+        )}
+      </ul>`;
   }
 
   #renderJoinedDialog(): TemplateResult | typeof nothing {

@@ -559,6 +559,18 @@ describe("the exact time", () => {
 });
 
 describe("as the clock moves on", () => {
+  test("replaces a recent age label with minutes at the first minute", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(Date.parse(AT) + 59 * SECOND);
+    const el = (await mount(
+      `<wt-relative-time datetime="${AT}" locale="en-GB" recent-label="a few seconds ago"></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("a few seconds ago");
+    await vi.advanceTimersByTimeAsync(SECOND);
+    await el.updateComplete;
+    expect(words(el)).toBe("1 min ago");
+  });
+
   test("re-reads the phrase the moment it changes, and not before", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(Date.parse(AT) + HOUR - 30 * SECOND);

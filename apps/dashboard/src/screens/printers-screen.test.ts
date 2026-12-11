@@ -2537,7 +2537,9 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=join-label-j1]")).toBe("kitchen-pi");
-    expect(timeWords(q(el, "[data-test=join-asked-j1]"))).toBe("hace 88 días");
+    const asked = q(el, "[data-test=join-asked-j1]");
+    expect(asked?.textContent?.trim()).toBe("Solicitó");
+    expect(timeWords(asked)).toBe("hace 88 días");
     expect(text(el, "[data-test=join-origin]")).toBe(window.location.origin);
   });
 

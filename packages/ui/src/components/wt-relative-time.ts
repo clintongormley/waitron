@@ -173,6 +173,8 @@ export class WtRelativeTime extends LitElement {
   @property() locale = "";
   /** An IANA zone for the exact time; empty is the browser's own. */
   @property({ attribute: "time-zone" }) timeZone = "";
+  /** Localised words for a past instant less than a minute old. */
+  @property({ attribute: "recent-label" }) recentLabel = "";
   /** For a deadline: a moment already gone reads "now" rather than how long ago it was. */
   @property({ type: Boolean }) future = false;
   /** From a day ago, show its date and time in the selected zone. */
@@ -255,7 +257,10 @@ export class WtRelativeTime extends LitElement {
       const elapsed = now - at;
       const interval = elapsed >= DAY ? DAY : 60_000;
       this.#reading = {
-        words: formatElapsedAgo(at, now, locale),
+        words:
+          elapsed < MINUTE && this.recentLabel
+            ? this.recentLabel
+            : formatElapsedAgo(at, now, locale),
         exact,
         changesIn: interval - (elapsed % interval),
       };

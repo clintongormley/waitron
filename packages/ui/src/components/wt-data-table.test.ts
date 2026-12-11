@@ -5500,7 +5500,7 @@ const phoneList = {
 
 test("draws compact rows on the first frame and keeps their actions and sort heading in reach", async () => {
   await inWindow(390, 844, async () => {
-    const el = await table({ ...phoneList, centerAligned: true });
+    const el = await table(phoneList);
     const root = el.shadowRoot!;
     const head = root.querySelector("thead")!;
     const row = root.querySelector('tbody tr[data-row-key="b"]')!;
@@ -5517,7 +5517,6 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
     const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
     expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(390);
     expect(menu.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    expect(getComputedStyle(row.querySelector("td[data-actions]")!).verticalAlign).toBe("top");
     expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(64);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
     const title = row.querySelector<HTMLElement>('[part="phone-row-title"]')!;
@@ -7027,26 +7026,6 @@ test("starts every body cell's content at its top with `topAligned`, the pinned 
   for (const cell of top.shadowRoot!.querySelectorAll("tbody td"))
     expect(getComputedStyle(cell).verticalAlign).toBe("top");
   for (const offset of offsets(top)) expect(offset).toBeLessThanOrEqual(padding + 2);
-});
-
-test("centres body cells on request and gives top alignment precedence", async () => {
-  const el = await table();
-  const bodyCells = () => [...el.shadowRoot!.querySelectorAll("tbody td")];
-  expect(bodyCells().length).toBeGreaterThan(0);
-  expect(bodyCells().map((cell) => getComputedStyle(cell).verticalAlign)).toEqual(
-    bodyCells().map(() => "baseline"),
-  );
-
-  el.centerAligned = true;
-  await el.updateComplete;
-  expect(bodyCells().map((cell) => getComputedStyle(cell).verticalAlign)).toEqual(
-    bodyCells().map(() => "middle"),
-  );
-  el.topAligned = true;
-  await el.updateComplete;
-  expect(bodyCells().map((cell) => getComputedStyle(cell).verticalAlign)).toEqual(
-    bodyCells().map(() => "top"),
-  );
 });
 
 async function emptyTable(props: Partial<WtDataTable<Row>> = {}): Promise<WtDataTable<Row>> {

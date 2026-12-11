@@ -321,7 +321,7 @@ it("submitted pairing remains nondismissible and newer delivered input stays dir
   expect(unload()).toBe(true);
   expect((q(screen, "[data-test=pair-submit]") as HTMLButtonElement).disabled).toBe(true);
   expect(q(screen, "[data-test=waiting-empty]")).toBeNull();
-  expect(q(screen, "[data-test=waiting-table]")).toBeNull();
+  expect(q(screen, "[data-test=waiting-requests]")).toBeNull();
   expect(q(screen, "[data-test=joined-modal]")).toBeNull();
   await userEvent.keyboard("{Escape}");
   await choose(app, "discard");
@@ -388,7 +388,7 @@ it("same-request reads do not overwrite edited settings or their baseline", asyn
   current = { ...request, returning: { ...request.returning!, name: "Refreshed label" } };
   liveData.refresh();
   await expect
-    .poll(() => q(screen, "[data-test=waiting-table]")!.shadowRoot!.textContent)
+    .poll(() => q(screen, "[data-test=waiting-requests]")!.textContent)
     .toContain("Refreshed label");
   expect((q(screen, "[data-test=pair-name]") as HTMLInputElement).value).toBe("Renamed");
   expect(unload()).toBe(true);

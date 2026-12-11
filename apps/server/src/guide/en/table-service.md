@@ -1784,7 +1784,7 @@ A kitchen display offers the same choice at the top of its screen.
 
 Choose different devices in different tabs to sign in and sign out independently. Tabs that
 choose the same device share its sign-in. To add one, choose **Pair another device**. In the
-dashboard, open **Hardware → Devices**, choose **Add a device**, then **Pair** beside the device.
+dashboard, open **Hardware → Devices**, choose **Add a device**, then find the request under **Asking to pair**. Each card shows the name and how long ago it asked. Choose **Pair** on the matching card.
 Tap the number it shows and choose the POS profile staff will use. After pairing, choose
 **Change its printers** to open the settings for a device whose profile prints. On the device,
 choose **Start over** while it waits or after the request ends to edit the name and ask again.
