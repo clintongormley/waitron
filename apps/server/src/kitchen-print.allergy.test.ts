@@ -8,10 +8,11 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setMenuVariants, setProductVariants, updateProduct } from "@waitron/menu";
 import type { DietaryLabel, ProductAllergens } from "@waitron/menu";
-import { createPrinter } from "@waitron/printing";
+import { createPrinter, readPrintArea } from "@waitron/printing";
 import type { KitchenAllergyBlock } from "@waitron/module";
 import { readBillEditState } from "./bill-editing.js";
 import { submitGroups } from "./order-group-submission.js";
+import { renderSavedKitchenPrintDocument } from "./kitchen-ticket-document.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
@@ -23,6 +24,7 @@ import {
   ALLERGEN_NAMES,
   KITCHEN_ALLERGY_WORDS,
 } from "./i18n/kitchen-allergy.js";
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { printedCommands, printedLines } from "./testing/decode-ticket.js";
 import {
   inTx,
@@ -163,6 +165,17 @@ describe("A669 paper stored copies", () => {
     expect(text).not.toContain("New guest");
     expect(text).not.toContain("New note");
     expect(printedCommands(next.payload).filter((c) => c.name === "GS V")).toHaveLength(1);
+
+    const narrow = renderSavedKitchenPrintDocument(next.reprintDocument, {
+      paperWidth: "58mm",
+      resolution: "180dpi",
+    })!;
+    expect(readPrintArea(narrow)?.widthDots).toBe(360);
+    const narrowText = words(narrow);
+    expect(narrowText.match(/Window guest/g)).toHaveLength(2);
+    expect(narrowText).toContain("*** " + kitchenTicketWords("es").hold + " ***");
+    expect(narrowText).not.toContain("New note");
+    expect(printedCommands(narrow).filter((c) => c.name === "GS V")).toHaveLength(1);
   });
 
   it("leaves unticked work without a heading or guest block", async () => {

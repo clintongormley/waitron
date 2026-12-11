@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b64fcff1-e26f-402b-9f5f-45c2dd26feb0",
+  "id": "36a36ad5-cfbf-4081-a26b-1c8827a83e1f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6171,6 +6171,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "reprint_document": {
+          "name": "reprint_document",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -6467,6 +6474,10 @@
         "print_jobs_payload_ck": {
           "name": "print_jobs_payload_ck",
           "value": "(\"print_jobs\".\"kind\" = 'a4') = (\"print_jobs\".\"payload\" is null)"
+        },
+        "print_jobs_reprint_document_ck": {
+          "name": "print_jobs_reprint_document_ck",
+          "value": "\"print_jobs\".\"reprint_document\" is null or (json_valid(\"print_jobs\".\"reprint_document\") and json_type(\"print_jobs\".\"reprint_document\") = 'object')"
         },
         "print_jobs_a4_sale_ck": {
           "name": "print_jobs_a4_sale_ck",

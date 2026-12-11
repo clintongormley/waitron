@@ -203,18 +203,12 @@ bytes (21,708 bytes each on average) and its 29,646 drawer jobs held 148,230 byt
 each). The [A1544 bench](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-16-a1544-memory-measurement.md) built this
 venue at commit `30c1c1c564` with 250 bills a day and seed 1.
 
-## Reprint kitchen tickets and other printouts laid out again for any printer
+## Reprint the remaining printouts laid out again for the chosen printer
 
-- **Reprint kitchen tickets and other printouts laid out again for any printer (left open by A405
-  point 4, #2678).** Receipts and full invoices are laid out again from the sale. For other printouts,
-  Reprint copies the stored bytes while they remain available: kitchen tickets and refund receipts to an
-  active receipt printer at least as wide, centred; everything else to its own printer only.
-  Laying them out again needs each job to keep the printer-independent document it was built from,
-  with a version number, in a new `print_jobs` column, and each builder (`formatKitchenTicket`,
-  `formatCorrectionSlip`, `formatPaymentSlip`, `formatCategorySalesPage`,
-  `formatTenderRefundAcknowledgment`) to draw from it; a job whose version the running code cannot
-  read falls back to today's rule. Also open: whether kitchen tickets, payment slips and reports
-  need an A4 page, or A4 printers stay out for them.
+- **Payment slips.** The till can print a fresh slip. Print queue can resend the saved slip on its original printer.
+- **Category sales pages.** Reports can print a fresh page on another printer. Print queue can resend the saved page on its original printer.
+- **Tender refund acknowledgments.** Print queue can centre the saved printout on a printer at least as wide. Laying it out on narrower paper is open.
+- **A4.** Decide whether kitchen tickets, payment slips and reports need an A4 layout.
 
 - A billed full invoice opened from a refund’s original or an open correction cannot load its delivery status. The till opens it without the bill ID and the transaction route refuses billed sales.
 

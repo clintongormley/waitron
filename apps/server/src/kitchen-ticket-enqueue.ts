@@ -14,7 +14,9 @@ export async function enqueueKitchenJobs(
   reprint: boolean,
 ): Promise<void> {
   for (const job of jobs) {
-    const { jobId } = await enqueuePrintJob(tx, job.printerId, job.bytes, null);
+    const { jobId } = await enqueuePrintJob(tx, job.printerId, job.bytes, null, {
+      reprintDocument: job.document,
+    });
     await linkKitchenJob(tx, jobId, orderId, job.stationIds, reprint ? "reprint" : "ticket");
     await insertInChunks(
       tx,

@@ -3,6 +3,11 @@ import { compareStationNames, stringToThousandths, thousandthsToDecimal } from "
 import { freezeKitchenAllergyItems } from "./kitchen-allergy.js";
 import { readKitchenLanguage } from "./kitchen-language.js";
 import {
+  kitchenTicketDocument,
+  renderKitchenPrintDocument,
+  type KitchenTicketDocument,
+} from "./kitchen-ticket-document.js";
+import {
   readStations,
   type FiredItem,
   buildTicketItems,
@@ -16,7 +21,6 @@ import {
   type KitchenTicketItem,
   type KitchenTicketStation,
   arrangeTicketItems,
-  formatKitchenTicket,
   type OtherStationItem,
 } from "./kitchen-ticket.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -39,6 +43,7 @@ export type KitchenJob = Omit<KitchenRoute, "printers"> & {
   printerId: string;
   lineIds: string[];
   bytes: Uint8Array;
+  document: KitchenTicketDocument;
 };
 /** Each station's printer mappings, in the order of the list they came from. */
 export type MappingsByStation = ReadonlyMap<string, readonly PrinterMapping[]>;
@@ -280,8 +285,8 @@ export async function planKitchenTickets(
           ),
         )
       : head.firedAt;
-    const render = (leavesOut: readonly string[] | null) =>
-      formatKitchenTicket(
+    const documentFor = (leavesOut: readonly string[] | null) =>
+      kitchenTicketDocument(
         {
           ...head,
           firedAt,
@@ -300,24 +305,24 @@ export async function planKitchenTickets(
               }
             : {}),
         },
-        route.printers[0]!,
         timeZone,
       );
-    const bytesByRest = new Map<string, Uint8Array>();
+    const renderedByRest = new Map<string, Pick<KitchenJob, "document" | "bytes">>();
     const lineIds = [...new Set(onRoute.map((fired) => fired.workingOrderLineId))];
     for (const printer of route.printers) {
       const leavesOut = restLeavesOut.get(printer.printerId)!;
       const key = leavesOut === null ? "" : [...leavesOut].sort().join("|");
-      let bytes = bytesByRest.get(key);
-      if (bytes === undefined) {
-        bytes = render(leavesOut);
-        bytesByRest.set(key, bytes);
+      let rendered = renderedByRest.get(key);
+      if (rendered === undefined) {
+        const document = documentFor(leavesOut);
+        rendered = { document, bytes: renderKitchenPrintDocument(document, printer) };
+        renderedByRest.set(key, rendered);
       }
       jobs.push({
         printerId: printer.printerId,
         stationIds: route.stationIds,
         lineIds,
-        bytes,
+        ...rendered,
       });
     }
   }

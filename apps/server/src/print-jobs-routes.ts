@@ -50,6 +50,7 @@ import {
   RECENT_JOBS_LIMIT,
   seenForMove,
 } from "./print-job-move.js";
+import { supportsKitchenPrintDocument } from "./kitchen-ticket-document.js";
 import { RECEIPT_OUT_OF_DATE } from "./receipt-print.js";
 
 export { RECENT_JOBS_LIMIT };
@@ -112,6 +113,8 @@ export function mountPrintJobsRoutes(
               then ${exists(emailBlockingOriginalReceipt(tx, printJobs.saleId))} else 0 end`,
             // `jobWidthDots` reads a printout's width from its first ten bytes alone.
             head: sql<Uint8Array | null>`substr(${printJobs.payload}, 1, 10)`,
+            documentVersion: sql<unknown>`json_extract(${printJobs.reprintDocument}, '$.version')`,
+            documentBuilder: sql<unknown>`json_extract(${printJobs.reprintDocument}, '$.builder')`,
             // Correlated to the outer `print_jobs`; the join below keeps both sides qualified.
             linked: sql<number>`case when ${printJobs.saleId} is null then
               (${printJobs.tenderRefundId} is not null or
@@ -204,12 +207,14 @@ export function mountPrintJobsRoutes(
             saleId: string | null;
             head: Uint8Array | null;
             linked: number;
+            laysOutAgain: boolean;
           },
           move: boolean,
         ): { reprintRule: ReprintRule; reprintPrinterIds: string[] } => {
           const { rule, fits } = reprintRule(
             job.saleId,
             job.linked && job.head !== null ? jobWidthDots(job.head) : null,
+            job.laysOutAgain,
           );
           return {
             reprintRule: rule,
@@ -245,6 +250,8 @@ export function mountPrintJobsRoutes(
             resendOf,
             printoutKind,
             head,
+            documentVersion,
+            documentBuilder,
             linked,
             moveExhausted,
             emailBlocksOriginal,
@@ -295,7 +302,16 @@ export function mountPrintJobsRoutes(
             const stuck = isStuckJob({ ...job, kind }, printer, reachable);
             const connectionFailure = failedConnections.get(job.printerId);
             const move = stuck || (moveExhausted === 1 && connectionFailure !== undefined);
-            const where = reprint({ printerId: job.printerId, saleId, head, linked }, move);
+            const where = reprint(
+              {
+                printerId: job.printerId,
+                saleId,
+                head,
+                linked,
+                laysOutAgain: supportsKitchenPrintDocument(documentVersion, documentBuilder),
+              },
+              move,
+            );
             const reservedOriginal =
               receiptCopy === false &&
               (emailBlocksOriginal === 1 || reservedByAnother({ id: job.id, saleId }));

@@ -16,6 +16,7 @@ import { eq, and, inArray, isNull, or, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { freezeKitchenAllergyItems } from "./kitchen-allergy.js";
 import { readKitchenLanguage } from "./kitchen-language.js";
+import { correctionSlipDocument, renderKitchenPrintDocument } from "./kitchen-ticket-document.js";
 import { markHoldPaper } from "./kitchen-ticket-enqueue.js";
 import {
   readOrderHeaders,
@@ -39,7 +40,6 @@ import {
   formatKitchenNoteChangeSlip,
   arrangeTicketItems,
   mergeKey,
-  formatCorrectionSlip,
 } from "./kitchen-ticket.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { heldPaperStations } from "./order-group-hold-paper.js";
@@ -750,30 +750,31 @@ async function printCorrectionSlips(
         : block === null
           ? { kind: "ALLERGY REMOVED" as const, allergyBlock: null }
           : { kind: "ALLERGY CHANGED" as const, allergyBlock: block };
+    const document = correctionSlipDocument(
+      {
+        ...correction,
+        locale: language,
+        kitchenNote: kitchenNote === null ? undefined : { text: kitchenNote, locale: language },
+        party: partyName === null ? undefined : { name: partyName, locale: language },
+        stationName: stationNames.get(stationId)!.name,
+        tableLabel: header.tableLabel,
+        orderNumber: header.orderNumber,
+        takeAway: header.takeAway,
+        at,
+        item: { ...item, qty: thousandthsToDecimal(thousandths) },
+        ...(stationGrouping ? { grouping: stationNames.get(stationId)!.ticketGrouping } : {}),
+      },
+      timeZone,
+    );
     for (const group of groupByLayout(targets)) {
-      const bytes = formatCorrectionSlip(
-        {
-          ...correction,
-          locale: language,
-          kitchenNote: kitchenNote === null ? undefined : { text: kitchenNote, locale: language },
-          party: partyName === null ? undefined : { name: partyName, locale: language },
-          stationName: stationNames.get(stationId)!.name,
-          tableLabel: header.tableLabel,
-          orderNumber: header.orderNumber,
-          takeAway: header.takeAway,
-          at,
-          item: { ...item, qty: thousandthsToDecimal(thousandths) },
-          ...(stationGrouping ? { grouping: stationNames.get(stationId)!.ticketGrouping } : {}),
-        },
-        group[0]!,
-        timeZone,
-      );
+      const bytes = renderKitchenPrintDocument(document, group[0]!);
       for (const printer of group) {
         const { jobId } = await enqueuePrintJob(
           tx,
           printer.printerId,
           bytes,
           change.kind === "ALLERGY" ? "kitchen_notice" : null,
+          { reprintDocument: document },
         );
         // A Reprint repeats the original allergy instructions. Only resending delivers the change.
         if (change.kind !== "ALLERGY") {

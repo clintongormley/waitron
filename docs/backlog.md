@@ -695,9 +695,8 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 - **The virtual PDF printer.** Print-payload retention is handled by daily housekeeping; virtual PDF output remains.
   [Detail](backlog/printers.md#the-virtual-pdf-printer)
 
-- **Reprint kitchen tickets and other printouts laid out again for any printer (left open by A405
-  point 4, #2678)** — needs a `print_jobs` column. The delivery status on a refund or correction link is open too.
-  [Detail](backlog/printers.md#reprint-kitchen-tickets-and-other-printouts-laid-out-again-for-any-printer)
+- **Reprint payment slips, category sales pages and tender refund acknowledgments for the chosen printer.** The delivery status on a refund or correction link is open too.
+  [Detail](backlog/printers.md#reprint-the-remaining-printouts-laid-out-again-for-the-chosen-printer)
 
 - **A4 receipt copies.** When adding A4 receipt printing, have the copy-audit writer require a
   receipt-page job. Test that it accepts a receipt page and refuses an A4 invoice page.

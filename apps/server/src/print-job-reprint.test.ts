@@ -296,12 +296,15 @@ describe("reprintJobOn", () => {
         tx.select().from(kitchenPrintJobs).where(eq(kitchenPrintJobs.printJobId, id)),
       );
     const before = await links();
+    expect((await jobRow(id)).reprintDocument).toMatchObject({ version: 1 });
     await clearOldPrintPayloads(
       venue.db,
       new Date("2026-11-14T04:00:00.000Z"),
       new AbortController().signal,
     );
-    expect((await jobRow(id)).payload!.byteLength).toBe(0);
+    const expired = await jobRow(id);
+    expect(expired.payload!.byteLength).toBe(0);
+    expect(expired.reprintDocument).toBeNull();
     expect(await links()).toEqual(before);
     expect((await refusal(id, target)).code).toBe("print_job.payload_expired");
   });
@@ -358,6 +361,7 @@ describe("reprintJobOn", () => {
 
   it("centres a kitchen ticket on a wider printer", async () => {
     const ticket = await kitchenTicket(at58);
+    await setJob(ticket, { reprintDocument: null });
     const stored = (await jobRow(ticket)).payload;
     const target = await printerAt(at80);
     const first = await reprint(ticket, target);
@@ -388,8 +392,9 @@ describe("reprintJobOn", () => {
     });
   });
 
-  it("refuses a kitchen ticket on a narrower printer", async () => {
+  it("uses the stored width for a kitchen ticket from an unknown document version", async () => {
     const ticket = await kitchenTicket(at80);
+    await setJob(ticket, { reprintDocument: { version: 2, builder: "kitchen_ticket" } });
     const target = await printerAt(at58);
     expect(await refusal(ticket, target)).toMatchObject({
       code: "print_job.printer_unsuitable",
@@ -399,6 +404,7 @@ describe("reprintJobOn", () => {
 
   it("reads a kitchen ticket's width from the job, not from its printer's setting now", async () => {
     const ticket = await kitchenTicket(at80fine);
+    await setJob(ticket, { reprintDocument: null });
     await inTx(venue, (tx) =>
       tx.update(printers).set(at80).where(eq(printers.id, kitchenPrinterId)),
     );
@@ -476,6 +482,7 @@ describe("reprintJobOn", () => {
 
   it("leaves a stuck kitchen ticket waiting when the printer chosen is narrower", async () => {
     const ticket = await kitchenTicket(at80);
+    await setJob(ticket, { reprintDocument: null });
     await onDisabledPrinter(ticket, at80);
     expect((await refusal(ticket, await printerAt(at58))).code).toBe(
       "print_job.printer_unsuitable",
@@ -534,10 +541,11 @@ describe("the print queue's resend to another printer", () => {
       async (tx) => (await enqueuePrintJob(tx, source, ticketAt(at80), null)).jobId,
     );
     const failureAt = "2026-12-01T10:00:00.000Z";
-    await setJob(waiting, { printerId: source, status: "queued" });
+    await setJob(waiting, { printerId: source, status: "queued", reprintDocument: null });
     await setJob(original.id, { printerId: source });
     await setJob(failed, {
       ...exhausted,
+      reprintDocument: null,
       printerId: source,
       lastError: "print_job.connection_refused",
       lastDeliveryFailure: "print_job.connection_refused",
@@ -608,12 +616,13 @@ describe("the print queue's resend to another printer", () => {
     const claimed = await kitchenTicket(at80);
     const arrival = await kitchenTicket(at80);
     const { original, saleId } = await paidSale(at58);
-    await setJob(waiting, { printerId: source, status: "queued" });
+    await setJob(waiting, { printerId: source, status: "queued", reprintDocument: null });
     await setJob(original.id, { printerId: source });
     await setJob(arrival, { printerId: source, status: "queued" });
     await setJob(claimed, { printerId: source, status: "printing" });
     await setJob(failed, {
       ...exhausted,
+      reprintDocument: null,
       printerId: source,
       lastError: "print_job.could_not_connect",
       lastDeliveryFailure: "print_job.could_not_connect",
@@ -834,6 +843,54 @@ describe("the print queue's resend to another printer", () => {
     expect(await jobRow(old)).toMatchObject({ printerId: source, status: "failed" });
   });
 
+  it("moves a kitchen ticket and a correction slip together to a narrower printer", async () => {
+    const source = await printerAt(at80);
+    const target = await printerAt(at58);
+    const ticket = await kitchenTicket(at80);
+    const slip = await kitchenTicket(at80, "void");
+    for (const id of [ticket, slip]) await setJob(id, { printerId: source, status: "queued" });
+    await inTx(venue, (tx) => updatePrinter(tx, source, { active: false }));
+
+    const app = printApi();
+    const listing = await app.request("/management-api/print-jobs?moveOffers=1", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(listing.status).toBe(200);
+    expect(await listing.json()).toMatchObject({
+      moveOffers: expect.arrayContaining([
+        expect.objectContaining({
+          sourcePrinterId: source,
+          jobIds: expect.arrayContaining([ticket, slip]),
+          targetPrinterIds: expect.arrayContaining([target]),
+          ownOnlyCount: 0,
+        }),
+      ]),
+    });
+    const moved = await app.request("/management-api/print-jobs/move-stuck", {
+      method: "POST",
+      headers: { cookie: venue.adminDashboard, "content-type": "application/json" },
+      body: JSON.stringify({
+        sourcePrinterId: source,
+        targetPrinterId: target,
+        jobIds: [ticket, slip],
+      }),
+    });
+    expect(moved.status).toBe(202);
+    expect(await moved.json()).toEqual({ moved: 2, skipped: 0 });
+
+    const copies = await inTx(venue, (tx) =>
+      tx
+        .select()
+        .from(printJobs)
+        .where(eq(printJobs.printerId, target))
+        .orderBy(sql`rowid`),
+    );
+    expect(copies.map(({ resendOf }) => resendOf)).toEqual([ticket, slip]);
+    expect(copies.map(({ payload }) => readPrintArea(payload!)?.widthDots)).toEqual([360, 360]);
+    for (const id of [ticket, slip])
+      expect(await jobRow(id)).toMatchObject({ status: "failed", lastError: "print_job.moved" });
+  });
+
   it("can move a current job when a large offer has gone stale", async () => {
     const source = await printerAt(at80);
     const target = await printerAt(at80fine);
@@ -907,37 +964,55 @@ describe("the print queue's resend to another printer", () => {
     const ownOnly = await resend(page, await printerAt(at80));
     expect(ownOnly.status).toBe(409);
     expect(await ownOnly.json()).toMatchObject({ error: { code: "print_job.own_printer_only" } });
-    const narrower = await resend(await kitchenTicket(at80), await printerAt(at58));
+    const oldTicket = await kitchenTicket(at80);
+    await setJob(oldTicket, { reprintDocument: null });
+    const narrower = await resend(oldTicket, await printerAt(at58));
     expect(narrower.status).toBe(409);
     expect(await narrower.json()).toMatchObject({
       error: { code: "print_job.printer_unsuitable" },
     });
   });
 
-  it("offers and resends a correction slip only on its own printer", async () => {
-    const slip = await kitchenTicket(at58, "void");
-    await setJob(slip, exhausted);
-    const other = await printerAt(at80);
-    const listing = await printApi().request("/management-api/print-jobs", {
-      headers: { cookie: venue.adminDashboard },
-    });
-    expect(listing.status).toBe(200);
-    const jobs = (await listing.json()) as { id: string }[];
-    expect(jobs.find((job) => job.id === slip)).toMatchObject({
-      canResend: true,
-      reprintRule: "own",
-      reprintPrinterIds: [],
-      printout: { kind: "kitchen_notice" },
-    });
+  it.each([
+    ["ticket", "1 x PULPO", "kitchen_ticket"],
+    ["void", "*** CANCELADO ***", "kitchen_notice"],
+  ] as const)(
+    "offers and lays out a kitchen %s for a narrower printer",
+    async (kind, text, label) => {
+      const source = await kitchenTicket(at80, kind);
+      await setJob(source, exhausted);
+      const target = await printerAt(at58);
+      const listing = await printApi().request("/management-api/print-jobs", {
+        headers: { cookie: venue.adminDashboard },
+      });
+      expect(listing.status).toBe(200);
+      const jobs = (await listing.json()) as { id: string }[];
+      expect(jobs.find((job) => job.id === source)).toMatchObject({
+        canResend: true,
+        reprintRule: "any",
+        reprintPrinterIds: expect.arrayContaining([target]),
+        printout: { kind: label },
+      });
 
-    const refused = await resend(slip, other);
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: { code: "print_job.own_printer_only" } });
-    const accepted = await resend(slip, kitchenPrinterId);
-    expect(accepted.status).toBe(202);
-    const { jobId } = (await accepted.json()) as { jobId: string };
-    expect(await jobRow(jobId)).toMatchObject({ printerId: kitchenPrinterId, resendOf: slip });
-  });
+      const response = await resend(source, target);
+      expect(response.status).toBe(202);
+      const { jobId } = (await response.json()) as { jobId: string };
+      const copy = await jobRow(jobId);
+      expect(copy).toMatchObject({ printerId: target, resendOf: source });
+      expect(readPrintArea(copy.payload!)?.widthDots).toBe(360);
+      expect(decodeTicket(copy.payload!)).toContain(text);
+
+      await setJob(jobId, { status: "done" });
+      await inTx(venue, (tx) => updatePrinter(tx, target, at80fine));
+      const samePrinter = await resend(jobId);
+      expect(samePrinter.status).toBe(202);
+      const again = (await samePrinter.json()) as { jobId: string };
+      const resized = await jobRow(again.jobId);
+      expect(resized).toMatchObject({ printerId: target, resendOf: source });
+      expect(readPrintArea(resized.payload!)?.widthDots).toBe(576);
+      expect(decodeTicket(resized.payload!)).toContain(text);
+    },
+  );
 
   it("names a resent kitchen ticket from a released table's saved label and a linked counter order number", async () => {
     const id = await kitchenTicket(at58);
@@ -1065,6 +1140,7 @@ describe("the print queue's resend to another printer", () => {
   it("lists which printers each printout may go to", async () => {
     const { original: receipt } = await paidSale(at80);
     const ticket = await kitchenTicket(at80);
+    await setJob(ticket, { reprintDocument: null });
     const refund = await refundReceipt(ticketAt(at80fine));
     const page = await inTx(venue, async (tx) => {
       const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at58), null);
