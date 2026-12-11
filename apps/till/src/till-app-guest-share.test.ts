@@ -2168,6 +2168,20 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(guest(el)).toBeNull();
   });
 
+  it("steps Back from the custom amount on Pay the rest to the guest's first view", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    const restPath = location.pathname;
+    await tap(el, "[data-guest-custom]");
+    expect(location.pathname).not.toBe(restPath);
+
+    history.back();
+    await expect.poll(() => location.pathname).toBe(restPath);
+    await expect.poll(() => share(el)?.share).toMatchObject({ items: true, amount: "55.50" });
+  });
 });
 
 /** Presses Continue under the dishes chosen, as `reviewItems` does, but leaves the guest's screen

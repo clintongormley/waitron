@@ -76,7 +76,7 @@ const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   items: ["pay"],
   amount: ["pay"],
   "guest-tip": ["pay"],
-  "guest-custom": ["guest-tip", "share", "items-review"],
+  "guest-custom": ["guest-tip", "share", "items-review", "pay"],
   "items-review": ["items"],
   "amount-review": ["amount"],
 };
