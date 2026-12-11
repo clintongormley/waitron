@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { html, render } from "lit";
 import { applyTokens } from "@waitron/ui";
@@ -791,5 +791,91 @@ describe("a long form's summary", () => {
     await frames(4);
     expect(box.textContent!.trim()).toBe(t("form.fix_fields"));
     expect(seen(box)).toBe(true);
+  });
+});
+
+async function mountForm(before: number, after: number) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  onTestFinished(() => host.remove());
+  render(
+    html`<wt-dialog open heading="Window">
+      <div style="height: ${before}px"></div>
+      <input aria-label="Price" aria-invalid="true" aria-describedby="price-error" />
+      <p id="price-error">Enter a price.</p>
+      <div style="height: ${after}px"></div>
+      <wt-form-actions slot="footer" .error=${t("form.fix_fields")}>
+        <wt-button slot="cancel">Back</wt-button>
+        <wt-button variant="primary">Save</wt-button>
+      </wt-form-actions>
+    </wt-dialog>`,
+    host,
+  );
+  const dialog = host.querySelector<WtDialog>("wt-dialog")!;
+  await dialog.updateComplete;
+  const box = (await shownBox(host)) as HTMLElementTagNameMap["till-foot-refusal"];
+  const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const error = host.querySelector("#price-error")!;
+  /** Scrolls the body so the field's error lies under the box. */
+  const scrollUnder = () => {
+    const banner = box.shadowRoot!.querySelector("wt-banner")!.getBoundingClientRect();
+    body.scrollTop += error.getBoundingClientRect().top - banner.top;
+  };
+  return { box, body, scrollUnder };
+}
+
+describe("a form's summary, once the window moves under it", () => {
+  it("goes when the window's content scrolls a field's error under it", async () => {
+    await viewport(390, 844);
+    const { box, scrollUnder } = await mountForm(2000, 2000);
+    expect(seen(box)).toBe(true);
+    scrollUnder();
+    await frames(4);
+    expect(seen(box)).toBe(false);
+  });
+
+  it("is back when the window's content scrolls the error out from under it", async () => {
+    await viewport(390, 844);
+    const { box, body, scrollUnder } = await mountForm(2000, 2000);
+    scrollUnder();
+    box.requestUpdate();
+    await frames(4);
+    expect(seen(box)).toBe(false);
+    body.scrollTop = 0;
+    await frames(4);
+    expect(seen(box)).toBe(true);
+  });
+
+  it("goes when the screen turns and the window's foot comes up over a field's error", async () => {
+    await viewport(390, 844);
+    const { box } = await mountForm(120, 400);
+    expect(seen(box)).toBe(true);
+    await viewport(844, 390);
+    await frames(4);
+    expect(seen(box)).toBe(false);
+  });
+
+  it("is back when the screen turns and the window's foot drops clear of the error", async () => {
+    await viewport(844, 390);
+    const { box } = await mountForm(120, 400);
+    box.requestUpdate();
+    await frames(4);
+    expect(seen(box)).toBe(false);
+    await viewport(390, 844);
+    await frames(4);
+    expect(seen(box)).toBe(true);
+  });
+
+  it("stops listening once it leaves the window", async () => {
+    await viewport(390, 844);
+    const { box, body, scrollUnder } = await mountForm(2000, 2000);
+    const place = vi.spyOn(box, "place");
+    box.remove();
+    scrollUnder();
+    await viewport(844, 390);
+    await frames(4);
+    expect(place).not.toHaveBeenCalled();
+    expect(body.scrollTop).toBeGreaterThan(0);
   });
 });
