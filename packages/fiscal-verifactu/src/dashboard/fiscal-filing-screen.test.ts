@@ -760,6 +760,7 @@ describe("vf-fiscal-filing-screen", () => {
     );
     const { screen } = await mount(vi.fn(async () => overview({ cases, totalCases: count })));
     await screen.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
+    await screen.updateComplete;
     expect(location.pathname).toBe("/fiscal-filing");
     const refusal = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       '[slot="row-refusal"] wt-banner',
