@@ -5,6 +5,7 @@ import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-ki
 import { saleId as brandSaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
+import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { giveBack } from "./give-back.js";
 import { planGiveBack } from "./give-back-plan.js";
 import { readGiveBackOutcome, type GiveBackWriteDeps } from "./give-back-press.js";
@@ -137,42 +138,50 @@ export function mountGiveBackApi(
         override,
         true,
       );
-      const result = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-        withTransaction(deps.db, async (tx) => {
-          const id = await correctionSaleOf(tx, opened);
-          const device = await checkAccess(tx, session, id);
-          const authority = await readPersonAuthority(tx, session.personId);
-          return giveBack(
-            tx,
-            giveBackDeps,
-            cfg,
-            id,
-            {
-              device,
-              authority,
-              personId: session.personId,
-              sessionId: session.sessionId,
-              override: withCheck(override, checked),
-              attempts,
-            },
-            body,
-          );
-        }),
-      );
-      if ("onReader" in result) return c.json(await result.onReader(filingDeps));
-      const { outcome, fileAfter } = result;
-      if (fileAfter === null) return c.json(outcome);
-      await fileCorrectionAutomatically(filingDeps, fileAfter, true).catch((error: unknown) => {
-        log("error", "invoice_correction.automatic_filing_failed", {
-          correctionId: fileAfter,
-          errorCode: codeOf(error),
+      let releaseFiling: (() => void) | undefined;
+      try {
+        const result = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
+          withTransaction(deps.db, async (tx) => {
+            const id = await correctionSaleOf(tx, opened);
+            const device = await checkAccess(tx, session, id);
+            const authority = await readPersonAuthority(tx, session.personId);
+            const given = await giveBack(
+              tx,
+              giveBackDeps,
+              cfg,
+              id,
+              {
+                device,
+                authority,
+                personId: session.personId,
+                sessionId: session.sessionId,
+                override: withCheck(override, checked),
+                attempts,
+              },
+              body,
+            );
+            if (!("onReader" in given) && given.fileAfter !== null)
+              releaseFiling = holdCorrectionFiling(deps.db, given.fileAfter);
+            return given;
+          }),
+        );
+        if ("onReader" in result) return c.json(await result.onReader(filingDeps));
+        const { outcome, fileAfter } = result;
+        if (fileAfter === null) return c.json(outcome);
+        await fileCorrectionAutomatically(filingDeps, fileAfter, true).catch((error: unknown) => {
+          log("error", "invoice_correction.automatic_filing_failed", {
+            correctionId: fileAfter,
+            errorCode: codeOf(error),
+          });
         });
-      });
-      return c.json(
-        await withTransaction(deps.db, async (tx) =>
-          readGiveBackOutcome(tx, giveBackDeps, cfg, await correctionSaleOf(tx, opened), body),
-        ),
-      );
+        return c.json(
+          await withTransaction(deps.db, async (tx) =>
+            readGiveBackOutcome(tx, giveBackDeps, cfg, await correctionSaleOf(tx, opened), body),
+          ),
+        );
+      } finally {
+        releaseFiling?.();
+      }
     }),
   );
 }

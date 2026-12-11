@@ -22,6 +22,7 @@ import {
   readCorrectionMoney,
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
+import { correctionFilingHeld } from "./correction-filing-hold.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -95,7 +96,8 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
 
 /**
  * Files, when `fileSettled`, every open correction whose money is all back
- * (`fileCorrectionAutomatically`), then raises `invoice_correction.unfinished` for every open
+ * (`fileCorrectionAutomatically`), except one a person's request holds (`holdCorrectionFiling`),
+ * which the request files or a later pass does; then raises `invoice_correction.unfinished` for every open
  * correction whose earliest completed refund is over an hour old and whose ticket's alert is not
  * already open. The first reads run outside the write lock, so a pass with no correction to file
  * or retry and no alert to raise holds up no sale; the write transaction reads again, so a
@@ -110,9 +112,10 @@ export async function sweepInvoiceCorrections(
   const failures: unknown[] = [];
   if (fileSettled)
     for (const correctionId of await settledCorrections(deps.db))
-      await fileCorrectionAutomatically(deps, correctionId, false).catch((error: unknown) => {
-        failures.push(error);
-      });
+      if (!correctionFilingHeld(deps.db, correctionId))
+        await fileCorrectionAutomatically(deps, correctionId, false).catch((error: unknown) => {
+          failures.push(error);
+        });
   await raiseUnfinished(deps, now);
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "Automatic correction filing failed");
