@@ -76,6 +76,11 @@ export class AlertsBell extends LitElement {
         wt-row-actions::part(popup) {
           width: calc(100vw - 2 * var(--wt-space-2));
         }
+        .see-all {
+          position: sticky;
+          inset-block-end: 0;
+          background: var(--wt-color-surface);
+        }
       }
       h2 {
         margin: 0;
@@ -279,7 +284,7 @@ export class AlertsBell extends LitElement {
             ? emptyReadMessage(t("alerts.none"))
             : nothing
       }
-      <wt-button data-test="alerts-see-all" @click=${this.#onSeeAll}
+      <wt-button class="see-all" data-test="alerts-see-all" @click=${this.#onSeeAll}
         >${t("alerts.see_all")}</wt-button
       >
     </wt-row-actions>`;

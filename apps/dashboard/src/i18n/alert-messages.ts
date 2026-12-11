@@ -74,7 +74,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "{station}'s printer {printer} has printed nothing since something sent to it got stuck, so {station}'s tickets may not be reaching it. Fix the printer; while {station} is open, closing it on the Prep stations page sends its new work elsewhere (the page shows where).",
     es: "La impresora {printer} de {station} no ha impreso nada desde que se atascó algo que se le envió, así que puede que las comandas de {station} no le lleguen. Arregla la impresora; mientras {station} esté abierta, cerrarla en la página de Estaciones de preparación envía su trabajo nuevo a otro sitio (la página indica adónde).",
     "ca-ES":
-      "La impressora {printer} de {station} no ha tornat a imprimir des que s’hi va encallar una feina. Pot ser que no li arribin les comandes de {station}. Repara la impressora. Si {station} és oberta, tancar-la a Estacions de preparació envia les comandes noves a la destinació que indica la pàgina.",
+      "La impressora {printer} de {station} no ha tornat a imprimir des que s’hi va encallar una feina. Pot ser que no li arribin les comandes de {station}. Repara la impressora. Si {station} està oberta, tancar-la a Estacions de preparació envia les comandes noves a la destinació que indica la pàgina.",
     "ca-ES-valencia":
       "La impressora {printer} de {station} no ha tornat a imprimir des que s’hi va encallar una faena. Pot ser que no li arriben les comandes de {station}. Repara la impressora. Si {station} està oberta, tancar-la a Estacions de preparació envia les comandes noves a la destinació que indica la pàgina.",
   },
@@ -90,17 +90,17 @@ export const ALERT_MESSAGES: Readonly<
     en: "{station} has dishes waiting, and none of its station screens has checked in for over three minutes. Check the screen; until then, read its tickets on the till's station view. Closing {station} on the Prep stations page sends new work elsewhere, but does not move the dishes already waiting.",
     es: "{station} tiene platos pendientes y ninguna de sus pantallas de estación se ha conectado en más de tres minutos. Revisa la pantalla; mientras tanto, consulta sus comandas en la vista de estación del TPV. Cerrar {station} en la página de Estaciones de preparación envía el trabajo nuevo a otro sitio, pero no mueve los platos que ya esperan.",
     "ca-ES":
-      "{station} té plats pendents i cap de les seves pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
+      "{station} té plats pendents i fa més de tres minuts que no es connecta cap de les seves pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
     "ca-ES-valencia":
-      "{station} té plats pendents i cap de les seues pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
+      "{station} té plats pendents i fa més de tres minuts que no es connecta cap de les seues pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
   },
   "station.default_screens_dark": {
     en: "{station}, the default station, has dishes waiting, and none of its station screens has checked in for over three minutes. Check the screen; until then, read its tickets on the till's station view.",
     es: "{station}, la estación predeterminada, tiene platos pendientes y ninguna de sus pantallas de estación se ha conectado en más de tres minutos. Revisa la pantalla; mientras tanto, consulta sus comandas en la vista de estación del TPV.",
     "ca-ES":
-      "{station}, l’estació predeterminada, té plats pendents i cap de les seves pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
+      "{station}, l’estació predeterminada, té plats pendents i fa més de tres minuts que no es connecta cap de les seves pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
     "ca-ES-valencia":
-      "{station}, l’estació predeterminada, té plats pendents i cap de les seues pantalles d’estació no s’ha connectat en més de tres minuts. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
+      "{station}, l’estació predeterminada, té plats pendents i fa més de tres minuts que no es connecta cap de les seues pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
   },
   "kitchen_screen.pass_dark": {
     en: "Pass {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",

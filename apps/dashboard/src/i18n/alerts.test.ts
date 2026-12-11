@@ -70,6 +70,19 @@ it("explains station output failures in English and Spanish without promising re
   }
 });
 
+it("describes an open station in the Catalan printer alert", () => {
+  expect(
+    alertMessage("station.printer_down", { station: "Grill", printer: "Epson" }, "ca-ES"),
+  ).toContain("Si Grill està oberta");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("words the station screen delay naturally in %s", (locale) => {
+  for (const code of ["station.screens_dark", "station.default_screens_dark"])
+    expect(alertMessage(code, { station: "Grill" }, locale), code).toContain(
+      "fa més de tres minuts que no es connecta cap de les",
+    );
+});
+
 it("names a dark pass screen or monitor and points to the till's Pass view", () => {
   for (const code of ["kitchen_screen.pass_dark", "kitchen_screen.pass_monitor_dark"]) {
     const en = alertMessage(code, { device: "Front pass" }, "en");
