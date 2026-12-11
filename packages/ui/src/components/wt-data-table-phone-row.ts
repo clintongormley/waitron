@@ -20,13 +20,16 @@ export type PhoneRowSummary<Row> = (
 type PhoneRowToggle = { expanded: boolean; toggle: () => void };
 
 const PHONE_WIDTH_REM = 48;
+export const PHONE_ROW_MAX_WIDTH = `${PHONE_WIDTH_REM}rem`;
+
+export function isPhoneRowWidth(width: number): boolean {
+  return width <= PHONE_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+}
 
 export function measurePhoneRows(table: HTMLElement, enabled: boolean): boolean {
   const width = enabled ? table.getBoundingClientRect().width : 0;
   if (enabled && width === 0) return false;
-  const narrow =
-    enabled &&
-    width <= PHONE_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const narrow = enabled && isPhoneRowWidth(width);
   const previous = table.hasAttribute("phone-rows");
   table.toggleAttribute("phone-rows", narrow);
   return narrow !== previous;
@@ -85,6 +88,10 @@ export function renderPhoneRow(
     }
   </span>`;
 }
+
+export const phoneJoinedRowInset = css`
+  padding-inline-start: var(--wt-space-3);
+`;
 
 export const phoneRowStyles = css`
   :host([phone-rows]) table {

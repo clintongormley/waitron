@@ -109,6 +109,10 @@ const allowed = new Map<string, Reason>([
     'packages/venue-service/src/dashboard/departments-list.ts | ${t("nav.departments_zones")}',
     "owner decision",
   ],
+  [
+    "packages/venue-service/src/dashboard/floor-plans-screen.ts | ${department.name}",
+    "nothing to offer",
+  ],
 ]);
 function missingIn(path: string, source: string): string[] {
   return tablesIn(source)

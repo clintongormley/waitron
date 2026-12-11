@@ -1059,6 +1059,10 @@ const en = {
   "floor_plans.title": "Floor plans",
   "floor_plans.add_set": "Add set",
   "floor_plans.zone": "Zone",
+  "floor_plans.set": "Set",
+  "floor_plans.phone_summary": "Periods: {periods} · Zones: {zones}",
+  "floor_plans.one_zone": "1 zone",
+  "floor_plans.zone_count": "{n} zones",
   "floor_plans.lead":
     "A floor plan set is one way of arranging a department's tables, such as a summer layout with the terrace open. Each period uses its department's default set unless you choose another for it on {periods}.",
   "floor_plans.help":
@@ -1078,7 +1082,6 @@ const en = {
   "floor_plans.no_tables": "No tables yet",
   "floor_plans.no_sets": "No sets yet",
   "floor_plans.zone_layout": "{department}, {zone}, {set}: {counts}",
-  "floor_plans.card_layout": "{zone} {counts}. {department}, {set}.",
   "floor_plans.load_error": "Floor plans could not be loaded.",
   "floor_plans.add_heading": "Add a set to {department}",
   "floor_plans.name_placeholder": "For example, Summer terrace",
@@ -2197,6 +2200,10 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.title": "Planos de sala",
   "floor_plans.add_set": "Añadir conjunto",
   "floor_plans.zone": "Zona",
+  "floor_plans.set": "Conjunto",
+  "floor_plans.phone_summary": "Periodos: {periods} · Zonas: {zones}",
+  "floor_plans.one_zone": "1 zona",
+  "floor_plans.zone_count": "{n} zonas",
   "floor_plans.lead":
     "Un conjunto de planos es una forma de colocar las mesas de un departamento, como una distribución de verano con la terraza abierta. Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
   "floor_plans.help":
@@ -2217,7 +2224,6 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.no_tables": "Todavía no hay mesas",
   "floor_plans.no_sets": "Todavía no hay conjuntos",
   "floor_plans.zone_layout": "{department}, {zone}, {set}: {counts}",
-  "floor_plans.card_layout": "{zone} {counts}. {department}, {set}.",
   "floor_plans.load_error": "No se pudieron cargar los planos de sala.",
   "floor_plans.add_heading": "Añadir un conjunto a {department}",
   "floor_plans.name_placeholder": "Por ejemplo, Terraza de verano",
