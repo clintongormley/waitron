@@ -769,7 +769,7 @@ describe("till-table-details-sheet", () => {
       expect(
         bands.map((strip) => [
           strip.firstElementChild?.textContent?.trim(),
-          strip.querySelector("button")?.textContent?.trim() ?? null,
+          strip.querySelector("wt-button")?.textContent?.trim() ?? null,
         ]),
       ).toEqual([
         ["Forgotten", null],

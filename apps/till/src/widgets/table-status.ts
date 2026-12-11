@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { type WtToast, baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
@@ -78,19 +79,14 @@ export const tableWarningBandStyles = css`
   .table-warning-band wt-icon {
     flex: none;
   }
-  .table-warning-band button {
-    margin-inline-start: auto;
-    min-height: var(--wt-tap-min);
-    padding-inline: var(--wt-space-3);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    font: inherit;
-    cursor: pointer;
+  .table-warning-answers {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: var(--wt-space-2);
   }
-  .table-warning-band button:focus-visible {
-    outline: var(--wt-focus-ring);
+  .table-warning-band > span:has(wt-icon) + .table-warning-answers {
+    padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-2));
   }
 `;
 
@@ -134,26 +130,34 @@ function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, snooze?: Warni
     <span
       >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
     >
-    ${
-      snooze === undefined
-        ? nothing
-        : html`<button
-            type="button"
-            data-warning-snooze
-            aria-label=${`${t("floor.snooze_warning")} · ${warningLabel(snooze.warning)}`}
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              event.currentTarget!.dispatchEvent(
-                new CustomEvent("table-warning-snooze", {
-                  detail: snoozeWarningDetail(snooze.table, snooze.warning),
-                  bubbles: true,
-                  composed: true,
-                }),
-              );
-            }}
-          >
-            ${t("floor.snooze_warning")}
-          </button>`
+    ${snooze === undefined ? nothing : warningAnswers(snooze)}
+  </div>`;
+}
+
+function warningAnswers({ table, warning }: WarningTarget) {
+  const answer = (text: string, data: string, answer?: "checked") =>
+    html`<wt-button
+      variant="secondary"
+      ?data-warning-snooze=${data === "snooze"}
+      ?data-warning-checked=${data === "checked"}
+      aria-label=${`${text} · ${warningLabel(warning)}`}
+      @click=${(event: Event) => {
+        event.stopPropagation();
+        event.currentTarget!.dispatchEvent(
+          new CustomEvent("table-warning-snooze", {
+            detail: snoozeWarningDetail(table, warning, answer),
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }}
+      >${text}</wt-button
+    >`;
+  return html`<div class="table-warning-answers">
+    ${answer(t("floor.snooze_warning"), "snooze")}${
+      warning.kind === "quiet_table"
+        ? answer(t("floor.checked_warning"), "checked", "checked")
+        : nothing
     }
   </div>`;
 }

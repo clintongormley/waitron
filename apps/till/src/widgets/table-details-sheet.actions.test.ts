@@ -121,6 +121,33 @@ it.each([
   },
 );
 
+it("offers Checked after Snooze 5 min only for the Check the table warning", async () => {
+  const dueAt = "2026-11-28T20:05:00.000Z";
+  const el = await mount({
+    canSnoozeWarnings: true,
+    now: Date.parse("2026-11-28T20:07:00.000Z"),
+    table: table({ party, signals: [{ kind: "quiet_table", dueAt }] }),
+  });
+  const heard: unknown[] = [];
+  el.addEventListener("table-warning-snooze", (event) => heard.push((event as CustomEvent).detail));
+  const band = el.shadowRoot!.querySelector("[data-table-warning-band]")!;
+  const answers = [...band.querySelectorAll<HTMLElement>("wt-button")];
+  expect(answers.map((each) => each.textContent?.trim())).toEqual(["Snooze 5 min", "Checked"]);
+  const words = band.querySelector(":scope > span")!.getBoundingClientRect();
+  expect(answers[0]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
+  const checked = band.querySelector<HTMLElement>("[data-warning-checked]")!;
+  expect(checked.getAttribute("aria-label")).toBe("Checked · Check the table");
+  await userEvent.click(checked);
+  expect(heard).toEqual([
+    { tableId: "t1", partyId: "p1", kind: "quiet_table", dueAt, answer: "checked" },
+  ]);
+
+  el.table = table({ party, signals: [{ kind: "no_order_yet", dueAt }] });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-warning-snooze]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-warning-checked]")).toBeNull();
+});
+
 describe("till-table-details-sheet's actions for today", () => {
   it("shows no actions unless asked", async () => {
     const el = await mount({ actions: false });

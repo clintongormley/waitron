@@ -107,7 +107,7 @@ it.each([true, false])(
       bands.map((strip) => [
         strip.getAttribute("data-fill"),
         strip.firstElementChild?.textContent?.trim(),
-        strip.querySelector("button")?.textContent?.trim() ?? null,
+        strip.querySelector("wt-button")?.textContent?.trim() ?? null,
       ]),
     ).toEqual([
       ["danger", "Forgotten", null],

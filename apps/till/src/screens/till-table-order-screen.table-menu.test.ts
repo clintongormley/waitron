@@ -11,7 +11,7 @@ import {
   tokenColour,
 } from "../widgets/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import "./till-table-order-screen.js";
 import "../widgets/table-details-sheet.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -392,6 +392,59 @@ describe("Table and bill actions", () => {
           { tableId: "t5", partyId: namedParty.id, kind: "no_order_yet", dueAt: openedAt },
         ]);
         expect(warning.checkVisibility()).toBe(true);
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "puts Snooze 5 min and Checked under a quiet table's words on the screen (wide %s)",
+    async (wide) => {
+      const before = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 844);
+      try {
+        const el = await mountScreen({ party: namedParty, activeTableId: "t5", inShell: wide });
+        el.canSnoozeWarnings = true;
+        el.tables = el.tables.map((row) => ({ ...row, signals: [quietWarning(openedAt)] }));
+        await resized(el);
+        const heard = capture(el, "table-warning-snooze");
+        const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+        await band.updateComplete;
+        const strip = band.shadowRoot!.querySelector("[data-table-warning-band]")!;
+        const words = strip.querySelector(":scope > span")!;
+        const text = document.createRange();
+        text.setStartAfter(words.querySelector("wt-icon")!);
+        text.setEndAfter(words.lastChild!);
+        const answers = [...strip.querySelectorAll<HTMLElement>("wt-button")];
+        expect(answers.map(textOf)).toEqual(["Snooze 5 min", "Checked"]);
+        expect(answers.map((each) => each.getAttribute("variant"))).toEqual([
+          "secondary",
+          "secondary",
+        ]);
+        const [snooze, checked] = answers.map((each) => each.getBoundingClientRect());
+        expect(snooze!.top).toBeGreaterThanOrEqual(words.getBoundingClientRect().bottom);
+        expect(checked!.top).toBeCloseTo(snooze!.top, 0);
+        expect(snooze!.left).toBeCloseTo(text.getBoundingClientRect().left, 0);
+        expect(checked!.left).toBeGreaterThan(snooze!.right);
+        expect(answers[1]!.getAttribute("aria-label")).toBe("Checked · Check the table");
+        await userEvent.click(answers[1]!);
+        expect(heard).toEqual([
+          {
+            tableId: "t4",
+            partyId: namedParty.id,
+            kind: "quiet_table",
+            dueAt: openedAt,
+            answer: "checked",
+          },
+        ]);
+
+        el.tables = el.tables.map((row) => ({ ...row, signals: [noOrderWarning(openedAt)] }));
+        await el.updateComplete;
+        await band.updateComplete;
+        expect(
+          [...band.shadowRoot!.querySelectorAll("[data-table-warning-band] wt-button")].map(textOf),
+        ).toEqual(["Snooze 5 min"]);
       } finally {
         await page.viewport(...before);
       }
