@@ -617,7 +617,7 @@ describe("a guest's share on a phone", () => {
   it.each([
     [360, 760, 130, "whole", typed],
     [360, 640, 115, "whole", largest],
-    [360, 640, 130, "scrolling", largest],
+    [360, 640, 130, "cut to one line over the guest and the bill", largest],
   ] as const)(
     "keeps every tip above the foot at %i×%i with text at %i% and a long table name, its line %s",
     async (width, height, scale, line, share) => {
@@ -631,18 +631,30 @@ describe("a guest's share on a phone", () => {
       expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
       const when = root(el).querySelector<HTMLElement>("[data-guest-when]")!;
       expect(when.textContent).toContain(table);
-      if (line === "whole") {
-        expect(when.scrollHeight).toBe(when.clientHeight);
-        return;
-      }
-      expect(when.scrollHeight).toBeGreaterThan(when.clientHeight);
-      expect(["auto", "scroll"]).toContain(getComputedStyle(when).overflowY);
-      const words = document.createRange();
-      words.selectNodeContents(when);
-      when.scrollTop = when.scrollHeight;
-      expect(words.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        when.getBoundingClientRect().bottom + 0.5,
+      expect(when.scrollHeight).toBe(when.clientHeight);
+      if (line === "whole") return;
+      const parts = [...when.querySelectorAll<HTMLElement>(".dot-part")];
+      const name = parts.find((part) => part.querySelector("[data-guest-table]") !== null)!;
+      const rest = parts.filter((part) => part !== name);
+      const oneLine = rest[0]!.getBoundingClientRect().height;
+      expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(oneLine + 0.5);
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+      expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+      const box = when.getBoundingClientRect();
+      expect(box.height).toBeLessThanOrEqual(2 * oneLine + 0.5);
+      expect(rest.map((part) => part.textContent!.replace(/\s+/g, " ").trim()).join(" ")).toBe(
+        "Comensal 1 de 3 · cuenta 73,30 €",
       );
+      for (const part of rest) {
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        const drawn = words.getBoundingClientRect();
+        expect(drawn.top).toBeGreaterThanOrEqual(box.top - 0.5);
+        expect(drawn.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+        expect(drawn.right).toBeLessThanOrEqual(box.right + 0.5);
+        expect(drawn.bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(part.checkVisibility()).toBe(true);
+      }
     },
   );
 

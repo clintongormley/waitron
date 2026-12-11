@@ -133,12 +133,16 @@ export const guestShareStyles = css`
   }
   /* Upright, the share fills the body. Of any height to spare, a little stays under the last tile and
      the rest is halved above the amount and above the tips. Where the tips still do not fit (tight),
-     the table's line scrolls inside two lines. */
+     the table's name is cut to one line, over the guest and the bill. */
   @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
-    [data-guest-share-step][data-tight] .when {
-      max-block-size: 2lh;
-      overflow-y: auto;
-      overscroll-behavior: contain;
+    [data-guest-share-step][data-tight] .when .dot-part:has([data-guest-table]) {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    [data-guest-share-step][data-tight] .when .dot-part:has([data-guest-table]) .dot {
+      display: none;
     }
     [data-guest-share-step][data-crowded]::part(body) {
       display: grid;
@@ -198,7 +202,15 @@ export function guestShareHeading(
   };
   return html`<p class="venue" data-guest-venue>${view.venueName}</p>
     <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
-    <p class="when" data-guest-when>${dotParts(parts.map((part) => fill(part, words)))}</p>`;
+    <p class="when" data-guest-when>
+      ${dotParts(
+        parts.map((part) =>
+          part.includes("{table}")
+            ? html`<span data-guest-table>${fill(part, words)}</span>`
+            : fill(part, words),
+        ),
+      )}
+    </p>`;
 }
 
 /** The share, large, over its tips. `heading` is drawn above it on a phone held sideways. */
