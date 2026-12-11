@@ -1541,7 +1541,8 @@ The tip is charged with the card payment that follows. A cash payment takes the 
 **An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
-order or the table’s bill. From a guest’s share, Back takes you to **Split equally** first, and from
+order or the table’s bill. From a guest’s share, Back takes you to **Split equally**, or to the
+dishes picked in **Items**, first, and from
 the guest’s **Leave a tip**, back to their bill. If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.

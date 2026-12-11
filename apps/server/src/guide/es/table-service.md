@@ -1638,7 +1638,7 @@ sigue. Un pago en efectivo cobra solo la cuenta, y **Una cantidad** quita la pro
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
-**Dividir a partes iguales**, y desde **Dejar propina**, a la cuenta del cliente.
+**Dividir a partes iguales**, o a los platos elegidos en **Artículos**, y desde **Dejar propina**, a la cuenta del cliente.
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
 En un punto de venta que toma pedidos, elige **Factura completa en su lugar** debajo de las opciones de cobro ([Emitir una factura completa](table-service.md#full-invoice)).
