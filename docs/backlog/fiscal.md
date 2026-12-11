@@ -1105,6 +1105,16 @@ incident that outlives the data it explains and that it can show the tax office.
 what is recorded and by whom, how a person adds an incident the box cannot see (a break-in), what
 the box adds by itself, and how the record reaches the tax office.
 
+## A dish cancelled a day after a bill's payments: its receipt carries only the issue date
+
+Cancelling a dish so that a bill paid into the day before is paid exactly issues its receipt with
+the issue date alone: the cancel's issue (`line-cancel-api.ts`) passes no payment moment, unchanged
+since #5662. Tried on #5763's branch, 11 December: 6.00 paid on 10 December, the Burger cancelled
+on 11 December, an F2 of 6.00 filed 11-12-2026 with no sale date, whether or not the bill was
+opened on the 10th. LATER-SALE-DATE's decision below dates only card recovery and payments
+completed later by their acceptance, so whether this one should carry the payments' day is open
+(lane L's review of #5763).
+
 ## Decisions and deliberate limits
 
 **A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the
