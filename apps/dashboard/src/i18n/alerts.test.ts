@@ -23,6 +23,18 @@ it("registers the dashboard's alert wording on import", () => {
 });
 
 it.each([
+  ["en-GB", "1 fiscal record needs someone to decide", "2 fiscal records need someone to decide"],
+  [
+    "es-ES",
+    "1 registro fiscal necesita que alguien decida",
+    "2 registros fiscales necesitan que alguien decida",
+  ],
+])("agrees with one and several open filing cases in %s", (locale, one, several) => {
+  expect(alertMessage("fiscal.filing_cases_open", { count: 1 }, locale)).toContain(one);
+  expect(alertMessage("fiscal.filing_cases_open", { count: 2 }, locale)).toContain(several);
+});
+
+it.each([
   ["en-GB", "1 print job is stuck at “Epson”.", "2 print jobs are stuck at “Epson”."],
   [
     "es-ES",

@@ -201,7 +201,7 @@ describe("dashboard-alerts-screen", () => {
       count: 2,
       allowed: true,
       href: null,
-      message: "2 fiscal record(s) need someone to decide what to do.",
+      message: "2 fiscal records need someone to decide what to do.",
     },
   ])(
     "renders the filing summary for $count case(s) with Fiscal filing access $allowed",
