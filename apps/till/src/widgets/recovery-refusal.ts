@@ -2,6 +2,8 @@ import { isDashboardPath } from "@waitron/shared";
 import { html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 
+const CARD_CHECKS = "/check-card-payments";
+
 export interface RecoveryRefusal {
   code: string;
   recoveryUrl?: string;
@@ -27,7 +29,7 @@ export function recoveryRefusalOf(value: unknown): RecoveryRefusal | undefined {
 export function recoveryRefusalText(refusal: RecoveryRefusal): string | null {
   const path = recoveryPath(refusal);
   if (path === null) return null;
-  if (path === "/check-card-payments") {
+  if (path === CARD_CHECKS) {
     if (refusal.code !== "sale.charged_not_recorded") return null;
     return t(
       refusal.reason === "disk_full"
@@ -55,6 +57,13 @@ export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
         target="_blank"
         rel="noopener"
         style=${inWords ? "color: inherit" : "color: var(--wt-color-primary-text)"}
-        >${t(path === "/check-card-payments" ? "bill_pay.card_recovery_open" : "recovery.open")}</a
+        >${t(path === CARD_CHECKS ? "bill_pay.card_recovery_open" : "recovery.open")}</a
       >`;
+}
+
+/** The link on a payment window. Beside Check again (`checksAgain`), which asks about the card
+ * payment from this device, the dashboard's Check card payments is not offered (owner, 2026-12-11);
+ * any other recovery page still is. */
+export function payRecoveryLink(refusal: RecoveryRefusal | null, checksAgain: boolean) {
+  return checksAgain && recoveryPath(refusal) === CARD_CHECKS ? nothing : recoveryLink(refusal);
 }

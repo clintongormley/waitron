@@ -1099,9 +1099,9 @@ bill in a different period.
 If a payment is recorded as not taken, you can try it again. If its result is unconfirmed, choose
 **Check again** to continue the same payment before taking another. If it was not recorded, this
 may charge the card or record the cash payment.
-If a payment stays pending, or the card was charged but the payment was not recorded, choose
-**Check card payments / sign in**. Do not charge an already charged card again. Sign in there to check or
-record the provider’s confirmed outcome under **Bill payments**. After recording it, reopen the
+If a payment stays pending, or the card was charged but the payment was not recorded, open
+**Check card payments** under **Sales and tax** in the dashboard. Do not charge an already charged card again.
+Check or record the provider’s confirmed outcome there under **Bill payments**. After recording it, reopen the
 bill and collect only its outstanding balance.
 
 If that check fails, follow [A card-payment check failed](table-service.md#card-check-failed) below.
@@ -1797,7 +1797,8 @@ and reader details while you establish the result.
 
 If the payment is shown as not taken, or the till says the earlier card was not charged,
 you can take that payment again. If it stays pending, or the card was
-charged but the payment was not recorded, choose **Check card payments / sign in** and follow
+charged but the payment was not recorded, open **Check card payments** under **Sales and tax** in
+the dashboard and follow
 [Check a card before cancelling](table-service.md#cancel-pending-card). Do not charge a card you
 know has already been charged. If the check fails, follow
 [A card-payment check failed](table-service.md#card-check-failed).
