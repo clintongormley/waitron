@@ -138,7 +138,8 @@ export async function recordUnpaidDeparture(
   });
 }
 
-/** Issues the invoice `bill` is owed against, dated at `reading`, and places the bill if it was open. */
+/** Issues the invoice `bill` is owed against, dated at `reading`, and places the bill if it was open.
+ * `mealEndedAt` is when the meal ended, for an invoice issued after it. */
 export async function issueOwing(
   tx: Transaction,
   deps: UnpaidDepartureDeps,
@@ -146,6 +147,7 @@ export async function issueOwing(
   bill: Pick<FamilyBill, "workingOrderId" | "status">,
   reading: TrustedReading,
   operatorId: string,
+  mealEndedAt?: string,
 ): Promise<{ saleId: SaleId; amountDue: Decimal }> {
   const invoice = await priceForIssuance(
     tx,
@@ -153,7 +155,7 @@ export async function issueOwing(
     deps.backend,
     cfg,
     bill.workingOrderId,
-    { asked: true },
+    { asked: true, ...(mealEndedAt === undefined ? {} : { mealEndedAt }) },
     deps.log,
   );
   const { saleId } = await issueUnpaidInvoice(

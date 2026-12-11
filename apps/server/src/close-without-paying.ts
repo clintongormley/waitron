@@ -34,6 +34,7 @@ import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { readHeld, stillOwedOf, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { latestHeldAcceptance } from "./bill-payment-settlement.js";
 import {
   filedFamilyOf,
   pairFiling,
@@ -723,7 +724,15 @@ export async function closeWithoutPaying(
       await recordCancellations(tx, billId, dishes, { reason, operatorId, approvedBy });
       const { saleId, amountDue: due } =
         prepared.saleId === null
-          ? await issueOwing(tx, deps, cfg, bill, reading, operatorId)
+          ? await issueOwing(
+              tx,
+              deps,
+              cfg,
+              bill,
+              reading,
+              operatorId,
+              await latestHeldAcceptance(tx, billId),
+            )
           : (await readIssuedSales(tx, [billId])).get(billId)!;
       const edit = await discardBillDraft(tx, billId, operatorId, deps.attendance);
       return leaveUnpaid(tx, deps, cfg, {

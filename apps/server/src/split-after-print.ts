@@ -225,7 +225,10 @@ async function reopenedAnswer(
 ): Promise<SplitAfterPrint> {
   // The money was taken on the printed bill, which gives no way to remove a discount that no longer
   // holds, so such a discount must not refuse the reopening.
-  const invoice = await issueIfFullyPaid(tx, deps, cfg, billId, personId, { moneyMoved: true });
+  const invoice = await issueIfFullyPaid(tx, deps, cfg, billId, personId, {
+    moneyMoved: true,
+    datedByLatestAcceptance: true,
+  });
   return { billId, correctiveNumber, ...(invoice === null ? {} : { invoice }) };
 }
 

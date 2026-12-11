@@ -120,6 +120,17 @@ async function latestAcceptance(
       undefined,
     );
 }
+/** {@link latestAcceptance} of bill `billId`'s received payments still holding money. */
+export async function latestHeldAcceptance(
+  tx: Transaction,
+  billId: string,
+): Promise<string | undefined> {
+  const { held } = await readHeld(tx, [billId]);
+  return latestAcceptance(
+    tx,
+    held.filter(receivedHoldsMoney).map(({ row }) => row),
+  );
+}
 /**
  * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
  * invoice (neither before it nor from it), and the meal less the received money of this payment

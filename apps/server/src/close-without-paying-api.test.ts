@@ -30,11 +30,12 @@ import {
   filedInvoiceOf,
   filedRecipientsOf,
   invoiceRecords,
+  type FiledInvoiceRecord,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { setProductAvailability } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { civilDateOf, currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import {
   AppError,
   centsToDecimal,
@@ -622,6 +623,36 @@ describe("closing it", () => {
         .from(invoiceRecords)
         .orderBy(sql`${invoiceRecords}.rowid`)
     ).map((record) => record.saleId!);
+
+  /** Moves the bill's payments back a day when `earlier`, past the guard that keeps a payment's
+   * time fixed; answers the venue's calendar day they were taken on, as a record writes it. */
+  async function paidOn(bill: CloseBill, earlier: boolean): Promise<string> {
+    const guard = "bill_payments_guard_update";
+    const [{ ddl }] = venue.db.all<{ ddl: string }>(
+      sql`select sql as ddl from sqlite_master where name = ${guard}`,
+    ) as [{ ddl: string }];
+    if (earlier) {
+      venue.db.run(sql.raw(`drop trigger ${guard}`));
+      try {
+        venue.db.run(sql`update bill_payments
+          set created_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '-1 day')
+          where working_order_id = ${bill.tabId}`);
+      } finally {
+        venue.db.run(sql.raw(ddl));
+      }
+    }
+    const [{ createdAt }] = venue.db.all<{ createdAt: string }>(
+      sql`select created_at as createdAt from bill_payments where working_order_id = ${bill.tabId}`,
+    ) as [{ createdAt: string }];
+    const { timeZone } = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
+    return civilDateOf(new Date(createdAt), timeZone).split("-").reverse().join("-");
+  }
+
+  /** The record's sale date and issue date, compared with `paid`, the day of its payments. */
+  const datedAgainst = (paid: string, { operationDate, issuedOn }: FiledInvoiceRecord) => ({
+    operationDate,
+    issuedOnPaymentDay: issuedOn === paid,
+  });
 
   /** Closes the bill, checking that a receipt prints exactly when the window says so; answers what
    * was filed and printed for it. */
@@ -1350,6 +1381,23 @@ describe("closing it", () => {
       ]);
     });
 
+    it.each([
+      ["the day before: files the day it was paid as the sale date", true],
+      ["the same day: files no sale date", false],
+    ])("6.00 paid %s", async (_, earlier) => {
+      const bill = await refusedPartPaid("6.00", false, "bill.served_dishes_paid");
+      const paid = await paidOn(bill, earlier);
+
+      const again = await reopened(bill, true);
+      const receipt = again.credit[1]!;
+      expect(receipt).toMatchObject({ kind: "F2", total: "6.00" });
+      expect(datedAgainst(paid, receipt)).toEqual(
+        earlier
+          ? { operationDate: paid, issuedOnPaymentDay: false }
+          : { operationDate: undefined, issuedOnPaymentDay: true },
+      );
+    });
+
     it("10.00 paid on account, more than the soup: refused, writing nothing", async () => {
       const bill = await refusedPartPaid("10.00", true, "bill.served_dishes_paid");
       const as = await signedInHolding("payment.take");
@@ -1986,6 +2034,23 @@ describe("closing it", () => {
       );
       expect(deductions.map(({ lineGross }) => lineGross)).toEqual(onAccount ? [-500] : []);
       expect(await departureOf(bill)).toMatchObject([{ amount: 1300 }]);
+    });
+
+    it.each([
+      ["the day before: files the day it was paid as the sale date", true],
+      ["the same day: files no sale date", false],
+    ])("5.00 paid %s", async (_, earlier) => {
+      const bill = await soupServed();
+      await payCash(bill, "5.00");
+      const paid = await paidOn(bill, earlier);
+
+      const { filed } = await closed(bill);
+      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
+      expect(datedAgainst(paid, filed[0]!)).toEqual(
+        earlier
+          ? { operationDate: paid, issuedOnPaymentDay: false }
+          : { operationDate: undefined, issuedOnPaymentDay: true },
+      );
     });
 
     it("takes nothing off a bill handed over whole", async () => {
