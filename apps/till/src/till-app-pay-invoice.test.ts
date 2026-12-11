@@ -29,7 +29,7 @@ import {
   text,
   type,
   paymentOf,
-  till,
+  orderTakingTill,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
 import {
@@ -318,10 +318,10 @@ describe("Pay's Full invoice instead at a table", () => {
       ...equipment,
       ...options,
       getTill: vi.fn().mockResolvedValue({
-        ...till,
+        ...orderTakingTill,
         cardProvider: "simulator",
         tipsEnabled: false,
-        capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
+        capabilities: [...orderTakingTill.capabilities, "integrated-card-payment"],
         fullInvoices: true,
       }),
       ...bills,
@@ -381,8 +381,7 @@ describe("Pay's Full invoice instead at a table", () => {
 
   const reissueReceipt = {
     getTill: vi.fn().mockResolvedValue({
-      ...till,
-      capabilities: [...till.capabilities, "take-orders"],
+      ...orderTakingTill,
       fullInvoices: true,
     }),
     previewFullInvoice: vi.fn().mockResolvedValue(undefined),
@@ -482,7 +481,7 @@ describe("Pay's Full invoice instead at a table", () => {
     });
     const getTransactionReceipt = vi.fn(() => new Promise(() => {}));
     const api = stubApi({
-      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+      getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: true }),
       getFindBill: vi.fn().mockResolvedValue(found),
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
       listBills: vi.fn().mockResolvedValue(listPage([found])),
@@ -601,9 +600,11 @@ describe("Pay's Full invoice instead at a table", () => {
   it("hides Receipt instead over the simplified-invoice limit", async () => {
     const { el } = await openTablePay({
       ...options,
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, fullInvoices: true, simplifiedInvoiceLimit: "3000.00" }),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        simplifiedInvoiceLimit: "3000.00",
+      }),
       getPartyBills: vi
         .fn()
         .mockResolvedValue([fullBill({ total: "3000.01", outstanding: "3000.01" })]),
@@ -618,9 +619,11 @@ describe("Pay's Full invoice instead at a table", () => {
   it("hides the invoice screen's Receipt instead when Change opens it from Pay over the limit", async () => {
     const { el } = await openTablePay({
       ...options,
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, fullInvoices: true, simplifiedInvoiceLimit: "3000.00" }),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        simplifiedInvoiceLimit: "3000.00",
+      }),
       getPartyBills: vi
         .fn()
         .mockResolvedValue([fullBill({ total: "3000.01", outstanding: "3000.01" })]),
@@ -710,7 +713,7 @@ describe("Pay's Full invoice instead at a table", () => {
 
   it("draws no choice with full invoices off", async () => {
     const { el } = await openTablePay({
-      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: false }),
+      getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: false }),
     });
     await flush(el);
     expect(dialog(el)).not.toBeNull();
@@ -748,10 +751,10 @@ const lostReply = () => new TypeError("Failed to fetch");
 function cardTill() {
   return {
     getTill: vi.fn().mockResolvedValue({
-      ...till,
+      ...orderTakingTill,
       cardProvider: "simulator",
       tipsEnabled: false,
-      capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
+      capabilities: [...orderTakingTill.capabilities, "integrated-card-payment"],
       fullInvoices: true,
     }),
     previewBillPayment: vi.fn().mockResolvedValue({
@@ -1192,9 +1195,9 @@ describe("Defer payment while Pay is busy with an invoice save", () => {
     const { el, api } = await openTablePay({
       ...options,
       getTill: vi.fn().mockResolvedValue({
-        ...till,
+        ...orderTakingTill,
         fullInvoices: true,
-        capabilities: [...till.capabilities, "close-deferred"],
+        capabilities: [...orderTakingTill.capabilities, "close-deferred"],
       }),
       readCurrentOrders: vi.fn().mockResolvedValue({
         revision: 3,
@@ -1247,7 +1250,7 @@ describe.each(["en", "es"] as const)(
     const words = codeMessage("invoice.choice_changed", locale);
     const tillIn = (over: Record<string, unknown> = {}) => ({
       getTill: vi.fn().mockResolvedValue({
-        ...till,
+        ...orderTakingTill,
         fullInvoices: true,
         locale: locale === "es" ? "es-ES" : "en",
         ...over,
@@ -1355,7 +1358,7 @@ describe.each(["en", "es"] as const)(
       const { el } = await openTablePay({
         ...options,
         ...tillIn({
-          capabilities: ["print-receipt"],
+          capabilities: ["print-receipt", "take-orders"],
           cardProvider: "stripe_terminal",
           activeReaders: [],
         }),

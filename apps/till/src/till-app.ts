@@ -6550,6 +6550,7 @@ export class TillApp extends LitElement {
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
+    const takesOrders = this.capabilities.includes("take-orders");
     const choice = this.#payInvoiceChoice(open);
     const printedTableBill = issuedTableBill(open, this.partyBills);
     const guestFacts = {
@@ -6625,18 +6626,18 @@ export class TillApp extends LitElement {
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredClose.offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
-        .invoiceChoiceOffered=${choice.offered}
+        .invoiceChoiceOffered=${takesOrders && choice.offered}
         .invoice=${choice.invoice}
         .savedInvoice=${choice.saved}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
-        .receiptLanguage=${this.#receiptLanguage.payLanguage(open)}
+        .receiptLanguage=${takesOrders ? this.#receiptLanguage.payLanguage(open) : null}
         @pay-choose-receipt-language=${() => this.#receiptLanguage.chooseFromPay(open)}
         @pay-receipt-instead=${() => void this.#invoiceRecipient.receiptInstead(open)}
-        .itemsInvoice=${this.#payItems.lineFor(open)}
+        .itemsInvoice=${takesOrders ? this.#payItems.lineFor(open) : null}
         .printedCustomer=${this.#payItems.printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
         @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
-        .ownInvoice=${this.capabilities.includes("take-orders") ? this.#payOwn.lineFor(open) : null}
+        .ownInvoice=${takesOrders ? this.#payOwn.lineFor(open) : null}
         .simplifiedLimit=${this.#simplifiedInvoiceLimit}
         @pay-own-choose-invoice=${(event: CustomEvent<{ receiptAllowed: boolean }>) => void this.#payOwn.change(open, event.detail.receiptAllowed)}
         @pay-own-receipt-instead=${() => this.#payOwn.receiptInstead(open)}
@@ -6666,7 +6667,7 @@ export class TillApp extends LitElement {
         .equipmentBusy=${this.equipmentBusy || this.#payPrinter.busy}
         .equipmentSaving=${this.payEquipmentSaving}
         .equipmentErrors=${this.payEquipmentErrors}
-        .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice)}
+        .invoicePrinter=${takesOrders ? this.#payPrinter.sheet(open, choice.invoice) : null}
         @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
           void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
         @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
@@ -6809,7 +6810,7 @@ export class TillApp extends LitElement {
         this.#billPayLocked(current) ||
         this.activeTabId !== current.billId ||
         this.#unknownCardOutcome.has(current.billId) ||
-        !this.capabilities.includes("take-orders") ||
+        !this.#canPayFromFloor() ||
         !issuedTableBill(current, this.partyBills)
       )
         return;

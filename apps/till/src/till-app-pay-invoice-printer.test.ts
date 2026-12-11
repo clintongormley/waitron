@@ -22,6 +22,7 @@ import {
   resetBillPayDrafts,
   stubApi,
   text,
+  orderTakingTill,
   till,
 } from "../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
@@ -89,7 +90,7 @@ function deferred<T>() {
 
 async function openPay(overrides: Record<string, unknown> = {}) {
   const api = stubApi({
-    getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: true }),
     getDeviceEquipment: vi.fn().mockResolvedValue(EQUIPMENT),
     setDeviceEquipment: vi.fn().mockResolvedValue(EQUIPMENT),
     getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(OPTIONS),
@@ -159,6 +160,14 @@ async function tapPortable(el: TillApp): Promise<void> {
 }
 
 describe("till-app: Pay's Invoice printer row", () => {
+  it("keeps the receipt printer but omits the invoice printer on a payments-only till", async () => {
+    const { el } = await openPay({
+      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    });
+    expect(row(el, "invoicePrinterId")).toBeNull();
+    expect(row(el, "receiptPrinterId")).not.toBeNull();
+  });
+
   it("shows the full invoice screen's Printer rows, closed on the printer Pay's line names", async () => {
     const { el, api } = await openPay();
     expect(row(el, "receiptPrinterId")).toBeNull();

@@ -19,6 +19,7 @@ import {
   takenOf,
   tableOrder,
   text,
+  orderTakingTill,
   till,
   type,
 } from "../test/bill-pay-app.js";
@@ -31,6 +32,7 @@ import {
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { fill as fillIn, setLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
 import type { TillApi } from "./api/client.js";
@@ -118,7 +120,7 @@ function readerCard(answer: () => ItemPaymentResult) {
       ...till,
       fullInvoices: true,
       cardProvider: "stripe_terminal",
-      capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
+      capabilities: ["print-receipt", "integrated-card-payment", "take-orders"] as CapabilityFlag[],
       activeReaders: [{ ...reader, provider: "stripe_terminal" }],
       defaultReaderId: reader.id,
     }),
@@ -152,12 +154,12 @@ function heldOptions(options: Record<string, unknown> = { printers: [] }) {
   return { getInvoiceDeliveryOptions: vi.fn(() => read), release: () => release() };
 }
 
-async function payForTarta(
+async function pickTarta(
   bills: PartyBill[] | (() => PartyBill[]) = [printedFullInvoice],
   overrides: Record<string, unknown> = {},
 ) {
   const api: TillApi = stubApi({
-    getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: true }),
     getPartyBills: vi.fn(async () => (typeof bills === "function" ? bills() : bills)),
     getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed" })),
     previewItemPayment: vi
@@ -175,8 +177,13 @@ async function payForTarta(
   await skipGuestBill(el);
   await choosePayWay(el, "items");
   await pressPayDish(el, 4);
-  await reviewItems(el);
   return { el, api };
+}
+
+async function payForTarta(...args: Parameters<typeof pickTarta>) {
+  const opened = await pickTarta(...args);
+  await reviewItems(opened.el);
+  return opened;
 }
 
 const lineText = (el: TillApp) =>
@@ -199,6 +206,48 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await payCash(el);
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).not.toHaveProperty("invoice");
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).not.toHaveProperty("invoice");
+  });
+
+  const paymentsOnlyTill = () =>
+    vi.fn().mockResolvedValue({
+      ...till,
+      fullInvoices: true,
+      receiptLanguages: ["es-ES", "ca-ES"],
+    });
+  const printedForPayment = [{ ...printedFullInvoice, receiptAvailable: true }];
+
+  it("pays chosen dishes on the printed full invoice without offering invoice edits or separately reopening it", async () => {
+    const splitAfterPrint = vi.fn();
+    const { el, api } = await payForTarta(printedForPayment, {
+      getTill: paymentsOnlyTill(),
+      splitAfterPrint,
+    });
+    expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
+      "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
+    );
+    expect(payInvoiceLine(el)).toBeNull();
+    await payCash(el);
+    expect(api.payForItems).toHaveBeenCalledOnce();
+    const [previewBill, preview] = vi.mocked(api.previewItemPayment).mock.calls.at(-1)!;
+    const [paidBill, payment] = vi.mocked(api.payForItems).mock.calls[0]!;
+    expect([previewBill, paidBill]).toEqual(["wo-4", "wo-4"]);
+    expect(preview).not.toHaveProperty("invoice");
+    expect(payment).not.toHaveProperty("invoice");
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+  });
+
+  it("shows the Items quote refusal before a payments-only till can collect money", async () => {
+    const { el, api } = await pickTarta(printedForPayment, {
+      getTill: paymentsOnlyTill(),
+      previewItemPayment: vi
+        .fn()
+        .mockRejectedValue({ code: "bill.unserved_dishes", status: 409, dishes: [] }),
+    });
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe(codeMessage("bill.unserved_dishes"));
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+    expect(api.payForItems).not.toHaveBeenCalled();
   });
 
   it("Change opens the full invoice for this payment only: saving sends nothing to the bill, and the payment carries it", async () => {

@@ -1306,7 +1306,6 @@ export class TillBillPayDialog extends LitElement {
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
-    const wholeAsPrinted = this.printedTableBill && !this.capabilities.includes("take-orders");
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
       (!partItems || quote?.refusal == null) &&
@@ -1441,7 +1440,7 @@ export class TillBillPayDialog extends LitElement {
       }
       ${reading}
       ${
-        sharePay || reviewItems || reviewingAmount || wholeAsPrinted
+        sharePay || reviewItems || reviewingAmount
           ? nothing
           : quietWays(
               this.chosenWay,
@@ -1465,7 +1464,7 @@ export class TillBillPayDialog extends LitElement {
             )
       }
       ${reviewItems ? this.#wayFields(errors, reviewUnpriced, true, reviewQuote) : nothing}
-      ${sharePay || wholeAsPrinted || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+      ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
       ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
       ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
       ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}

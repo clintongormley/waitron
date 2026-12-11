@@ -1125,6 +1125,7 @@ describe("A768 the till follows the venue's setup revision", () => {
   it("a new fallback receipt language reaches an open table's bill without a reload", async () => {
     const before = {
       ...till(drillFormFactor),
+      capabilities: [...till(drillFormFactor).capabilities, "take-orders"],
       invoiceLocale: "es-ES",
       receiptLanguages: ["es-ES", "en-GB"],
     };

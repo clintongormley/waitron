@@ -324,6 +324,11 @@ export const till = {
   servers: [],
 };
 
+export const orderTakingTill = {
+  ...till,
+  capabilities: [...till.capabilities, "take-orders" as const],
+};
+
 export const offers: ZoneOffers = {
   service: {
     open: true,
