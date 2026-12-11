@@ -9520,10 +9520,12 @@ export class TillApp extends LitElement {
   }
 
   async #onTableWarningSnooze(event: Event): Promise<void> {
-    const { tableId, partyId, dueAt, kind } = (event as CustomEvent<TableWarningSnooze>).detail;
+    const { tableId, partyId, dueAt, kind, answer } = (event as CustomEvent<TableWarningSnooze>)
+      .detail;
     this.errorKey = undefined;
     try {
-      await this.api.snoozeTableWarning(tableId, kind, partyId, dueAt);
+      if (answer === "checked") await this.api.checkTableWarning(tableId, partyId, dueAt);
+      else await this.api.snoozeTableWarning(tableId, kind, partyId, dueAt);
     } catch (error) {
       this.errorKey = tableWarningError(error);
     }

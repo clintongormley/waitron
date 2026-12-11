@@ -9,6 +9,8 @@ export interface TableWarningSnooze {
   partyId: string;
   kind: TableWarning["kind"];
   dueAt: string;
+  /** Absent means Snooze. */
+  answer?: "snooze" | "checked";
 }
 
 export function snoozeWarningDetail(table: TableState, warning: TableWarning): TableWarningSnooze {

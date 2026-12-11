@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { noOrderWarning } from "../test/table-warning.js";
@@ -76,12 +76,12 @@ function seated(signals: TableState["signals"]): TableState {
 }
 
 function floorUntilSnoozed(
-  snoozeTableWarning: ReturnType<typeof vi.fn>,
+  answers: ReturnType<typeof vi.fn>[],
   readFailsAfterSnooze: boolean,
   kind: "no_order_yet" | "quiet_table",
 ) {
   return vi.fn(async () => {
-    if (snoozeTableWarning.mock.calls.length === 0)
+    if (answers.every((answer) => answer.mock.calls.length === 0))
       return [seated([{ ...noOrderWarning(), kind }])];
     if (readFailsAfterSnooze) throw { code: "server.internal" };
     return [seated([])];
@@ -94,8 +94,10 @@ async function mount(
     capabilities?: string[];
     readFailsAfterSnooze?: boolean;
     kind?: "no_order_yet" | "quiet_table";
+    checkTableWarning?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
+  const checkTableWarning = options.checkTableWarning ?? vi.fn();
   setLocale("en-GB");
   await pageAt(390, 844);
   const api = {
@@ -138,11 +140,12 @@ async function mount(
     listSentDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
     listZones: vi.fn().mockResolvedValue([room]),
     getTablesState: floorUntilSnoozed(
-      snoozeTableWarning,
+      [snoozeTableWarning, checkTableWarning],
       options.readFailsAfterSnooze ?? false,
       options.kind ?? "no_order_yet",
     ),
     snoozeTableWarning,
+    checkTableWarning,
     logout: vi.fn().mockResolvedValue(undefined),
     putLocale: vi.fn().mockResolvedValue(undefined),
   };
@@ -169,6 +172,24 @@ const warningRow = (floor: TillFloorScreen | null) =>
 const snoozeButton = (floor: TillFloorScreen | null) =>
   warningRow(floor)?.querySelector("wt-button") ?? null;
 
+/** No button draws Checked yet, so Checked is the row's own warning event carrying that answer. */
+async function press(floor: TillFloorScreen, answer: "snooze" | "checked"): Promise<void> {
+  if (answer === "snooze") return userEvent.click(snoozeButton(floor)!);
+  snoozeButton(floor)!.dispatchEvent(
+    new CustomEvent("table-warning-snooze", {
+      detail: {
+        tableId: "t9",
+        partyId: "p9",
+        kind: "quiet_table",
+        dueAt: "2000-01-01T00:00:00.000Z",
+        answer,
+      },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
 it.each(["no_order_yet", "quiet_table"] as const)(
   "sends Snooze on %s to the server, then reads the floor without it",
   async (kind) => {
@@ -190,33 +211,56 @@ it.each(["no_order_yet", "quiet_table"] as const)(
   },
 );
 
-it.each([
-  [
-    "a zone the device does not serve",
-    { code: "service_zone.not_allowed" },
-    () => codeMessage("service_zone.not_allowed"),
-  ],
-  [
-    "a device whose profile does not allow it",
-    { code: "device.forbidden_action" },
-    () => codeMessage("device.forbidden_action"),
-  ],
-  ["a failure with no code", new Error("offline"), () => t("table.error")],
-])(
-  "says why Snooze was refused for %s, and still reads the floor",
-  async (_name, refusal, said) => {
-    const snoozeTableWarning = vi.fn().mockRejectedValue(refusal);
-    const { el, floor, api } = await mount(snoozeTableWarning);
-    const reads = api.getTablesState.mock.calls.length;
+it("sends Checked on a quiet table to the server, then reads the floor without it", async () => {
+  const snoozeTableWarning = vi.fn();
+  const checkTableWarning = vi.fn().mockResolvedValue(undefined);
+  const { floor, api } = await mount(snoozeTableWarning, {
+    kind: "quiet_table",
+    checkTableWarning,
+  });
+  const reads = api.getTablesState.mock.calls.length;
 
-    await userEvent.click(snoozeButton(floor)!);
+  await press(floor, "checked");
 
-    await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
-    );
-  },
-);
+  expect(checkTableWarning).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
+  expect(snoozeTableWarning).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+  await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
+});
+
+describe.each(["snooze", "checked"] as const)("%s", (answer) => {
+  it.each([
+    [
+      "a zone the device does not serve",
+      { code: "service_zone.not_allowed" },
+      () => codeMessage("service_zone.not_allowed"),
+    ],
+    [
+      "a device whose profile does not allow it",
+      { code: "device.forbidden_action" },
+      () => codeMessage("device.forbidden_action"),
+    ],
+    ["a failure with no code", new Error("offline"), () => t("table.error")],
+  ])(
+    "says why the answer was refused for %s, and still reads the floor",
+    async (_name, refusal, said) => {
+      const refused = vi.fn().mockRejectedValue(refusal);
+      const { el, floor, api } =
+        answer === "snooze"
+          ? await mount(refused)
+          : await mount(vi.fn(), { kind: "quiet_table", checkTableWarning: refused });
+      const reads = api.getTablesState.mock.calls.length;
+
+      await press(floor, answer);
+
+      expect(refused).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
+      );
+    },
+  );
+});
 
 it("shows no error when Snooze succeeds and the floor read after it fails", async () => {
   const snoozeTableWarning = vi.fn().mockResolvedValue(undefined);

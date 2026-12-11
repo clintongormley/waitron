@@ -3879,6 +3879,26 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("sends a quiet table's Checked to its route with the party and the shown deadline", async () => {
+    const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse(null));
+
+    await new TillApi("", fetchStub).checkTableWarning("t 4", "p1", "2026-12-08T20:00:00.000Z");
+
+    expect(
+      fetchStub.mock.calls.map(([path, init]) => [
+        path,
+        init?.method,
+        JSON.parse(String(init?.body)),
+      ]),
+    ).toEqual([
+      [
+        "/api/tables/t%204/warnings/quiet_table/checked",
+        "POST",
+        { partyId: "p1", dueAt: "2026-12-08T20:00:00.000Z" },
+      ],
+    ]);
+  });
+
   it("reads a booking's move with or without a target, reads due booking warnings and sends a move with its override", async () => {
     const fetchStub = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
       jsonResponse(init?.method === "GET" ? [] : null),

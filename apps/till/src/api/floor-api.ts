@@ -573,6 +573,13 @@ export class FloorApi extends InvoiceDeliveryApi {
       { partyId, dueAt },
     );
   }
+  checkTableWarning(tableId: string, partyId: string, dueAt: string): Promise<void> {
+    return this.#request<void>(
+      `/api/tables/${encodeURIComponent(tableId)}/warnings/quiet_table/checked`,
+      "POST",
+      { partyId, dueAt },
+    );
+  }
 
   /** Every bill of a party, merged parties' included → `GET /api/parties/:partyId/bills`. */
   getPartyBills(partyId: string, options: ReadOptions = {}): Promise<PartyBill[]> {
