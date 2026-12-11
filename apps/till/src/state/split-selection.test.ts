@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { Draft, DraftLine } from "../api/drafts-api.js";
-import type { BillBalance, BillRefundView } from "../api/payments-api.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { billGross } from "./adjust-target.js";
 import { tabLinePortionKey } from "./portion-groups.js";
@@ -18,12 +17,10 @@ import {
   anywayNote,
   billTick,
   heldSelected,
-  leftWithNothingToPay,
   nothingStays,
   pickOnBill,
   rowsOf,
   splitSourcesFrom,
-  splitSummary,
   tidySplit,
   toSelection,
   toggleBill,
@@ -123,7 +120,6 @@ interface SourceOptions {
   status?: PartyBill["status"];
   held?: SplitSource["held"];
   ownUnsent?: boolean;
-  refundPending?: boolean;
 }
 
 function source(
@@ -141,7 +137,6 @@ function source(
     groups: pickGroups(lines, keyFor(lines), balance),
     held: options.held ?? null,
     ownUnsent: options.ownUnsent ?? false,
-    refundPending: options.refundPending ?? false,
   };
 }
 
@@ -652,113 +647,6 @@ describe("A803 selection:", () => {
     });
   });
 
-  describe("leftWithNothingToPay", () => {
-    const steakAndSoup = [dish("steak", 1, "20.00"), dish("soup", 2, "10.00")];
-    const partPaid = (options: SourceOptions = {}) =>
-      source("b1", 1, steakAndSoup, { received: "20.00", ...options });
-    const soupPicked = looseOf({ b1: ["soup"] });
-    const wine = source("b2", 2, [dish("wine", 5, "40.00")]);
-
-    it("true when the picks leave a bill holding what it has received", () => {
-      expect(leftWithNothingToPay([partPaid()], soupPicked, false)).toBe(true);
-    });
-
-    it("false when the picks leave money owing on it", () => {
-      const owes = source("b1", 1, steakAndSoup, { received: "19.99" });
-      expect(leftWithNothingToPay([owes], soupPicked, false)).toBe(false);
-    });
-
-    it("false for the same bill with nothing picked", () => {
-      expect(leftWithNothingToPay([partPaid()], NOTHING, false)).toBe(false);
-    });
-
-    it("false with a card in progress in place of money received", () => {
-      const reserved = source("b1", 1, steakAndSoup, { reserved: "20.00" });
-      expect(leftWithNothingToPay([reserved], soupPicked, false)).toBe(false);
-    });
-
-    it("false with an untouched bill owing beside it, and true once that bill is ticked", () => {
-      expect(leftWithNothingToPay([partPaid(), wine], soupPicked, false)).toBe(false);
-      expect(
-        leftWithNothingToPay(
-          [partPaid(), wine],
-          { whole: new Set(["b2"]), picks: soupPicked.picks },
-          false,
-        ),
-      ).toBe(true);
-    });
-
-    it("false with an empty bill beside it, even with a paid bill too", () => {
-      expect(leftWithNothingToPay([partPaid(), source("b2", 2, [])], soupPicked, true)).toBe(false);
-    });
-
-    it("false with this person's unsent dishes on it, since the server then leaves it open", () => {
-      expect(leftWithNothingToPay([partPaid({ ownUnsent: true })], soupPicked, false)).toBe(false);
-    });
-
-    it("false while someone else's unsent dishes hold it", () => {
-      expect(leftWithNothingToPay([partPaid({ held: luis })], soupPicked, false)).toBe(false);
-    });
-
-    it("false while a card refund on it is going through, picked from or untouched", () => {
-      const covered = source("b1", 1, steakAndSoup, { received: "30.00", refundPending: true });
-      expect(leftWithNothingToPay([partPaid({ refundPending: true })], soupPicked, false)).toBe(
-        false,
-      );
-      expect(leftWithNothingToPay([covered], NOTHING, false)).toBe(false);
-    });
-
-    it("false with no balance read, whatever the listed total", () => {
-      const unread: SplitSource = {
-        bill: bill("b1", 1, { total: "0.00" }),
-        groups: pickGroups([], () => null, null),
-        held: null,
-        ownUnsent: false,
-        refundPending: false,
-      };
-      expect(leftWithNothingToPay([unread], NOTHING, true)).toBe(false);
-    });
-
-    it("false for a pick left on a bill since paid, whose money covers it", () => {
-      const sincePaid = partPaid({ received: "30.00", status: "settled" });
-      expect(leftWithNothingToPay([sincePaid], soupPicked, true)).toBe(false);
-    });
-
-    it("an untouched bill its money already covers counts, and one with no money does not", () => {
-      const covered = source("b1", 1, steakAndSoup, { received: "30.00" });
-      const free = source("b1", 1, [dish("water", 1, "0.00")]);
-      expect(leftWithNothingToPay([covered], NOTHING, false)).toBe(true);
-      expect(leftWithNothingToPay([free], NOTHING, true)).toBe(false);
-    });
-
-    it("the rest of a bill that owes nothing and holds no money stays open, paid bill or not", () => {
-      const rest = source("b1", 1, [dish("water", 1, "0.00"), dish("soup", 2, "10.00")]);
-      expect(leftWithNothingToPay([rest], soupPicked, false)).toBe(false);
-      expect(leftWithNothingToPay([rest], soupPicked, true)).toBe(false);
-    });
-
-    it("with no bill staying, answers whether a paid bill does", () => {
-      const going = source("b1", 1, steakAndSoup);
-      expect(leftWithNothingToPay([going], wholeOf("b1"), true)).toBe(true);
-      expect(leftWithNothingToPay([going], wholeOf("b1"), false)).toBe(false);
-    });
-
-    it("agrees with Everything ticked's note, which does not show for a bill left fully paid", () => {
-      const going = source("b2", 2, [dish("wine", 5, "40.00")]);
-      const split = { whole: new Set(["b2"]), picks: soupPicked.picks };
-      expect(leftWithNothingToPay([going, partPaid()], split, false)).toBe(true);
-      expect(nothingStays([going, partPaid()], split)).toBe(false);
-
-      expect(anywayNote([going], wholeOf("b2"), true)).toBe("paid");
-      expect(leftWithNothingToPay([going], wholeOf("b2"), true)).toBe(true);
-
-      const empty = source("b3", 3, []);
-      expect(nothingStays([going, empty], wholeOf("b2"))).toBe(true);
-      expect(anywayNote([going, empty], wholeOf("b2"), true)).toBe("empty");
-      expect(leftWithNothingToPay([going, empty], wholeOf("b2"), true)).toBe(false);
-    });
-  });
-
   describe("splitSourcesFrom", () => {
     const a = dish("a", 1, "5.00");
     const b = dish("b", 2, "6.00");
@@ -775,35 +663,6 @@ describe("A803 selection:", () => {
       );
 
       expect(named(rowsOf(one!, NOTHING))).toEqual([["a"], ["b"]]);
-    });
-
-    it("a bill waits on a refund only while one of its refunds is pending", () => {
-      const refunds = (...states: BillRefundView["state"][]) =>
-        [
-          { refunds: [] },
-          { refunds: states.map((state) => ({ state })) },
-        ] as unknown as BillBalance["payments"];
-      const reading = readOf(
-        { id: "pending", lines: [a] },
-        { id: "finished", lines: [b] },
-        { id: "none", lines: [c] },
-      );
-      reading.bills[0]!.balance.payments = refunds("completed", "pending");
-      reading.bills[1]!.balance.payments = refunds("completed", "failed");
-
-      const sources = splitSourcesFrom(
-        reading,
-        [bill("pending", 1), bill("finished", 2), bill("none", 3)],
-        [],
-        "me",
-        keyFor,
-      );
-
-      expect(sources.map((row) => [row.bill.workingOrderId, row.refundPending])).toEqual([
-        ["pending", true],
-        ["finished", false],
-        ["none", false],
-      ]);
     });
 
     it("someone else's draft sets held with its name and revision and leaves the bill's ownUnsent false", () => {
@@ -1037,77 +896,6 @@ describe("A803 selection:", () => {
       );
 
       expect(sends(one, ticked)).toEqual(picked("B", "h2", "s2"));
-    });
-  });
-
-  describe("splitSummary", () => {
-    const one = source("b1", 1, [
-      dish("a", 1, "11.00"),
-      dish("b", 2, "11.00"),
-      dish("c", 3, "11.00"),
-      dish("d", 4, "67.00"),
-    ]);
-    const two = source("b2", 2, [dish("e", 5, "46.00")]);
-    const three = source("b3", 3, [dish("f", 6, "30.00")]);
-    const split = {
-      whole: new Set(["b3", "b2"]),
-      picks: new Map([["b1", new Set(["a", "b", "c"])]]),
-    };
-
-    it("board 08: T8 takes Bill 2, Bill 3 and 3 dishes from Bill 1, €109.00; T7 keeps the rest of Bill 1, €67.00", () => {
-      const summary = splitSummary([three, one, two], split);
-
-      expect(summary.takes.whole.map((s) => s.bill.workingOrderId)).toEqual(["b2", "b3"]);
-      expect(summary.takes.loose.map((p) => [p.source.bill.workingOrderId, p.count])).toEqual([
-        ["b1", 3],
-      ]);
-      expect(summary.takes.amount).toBe(decimal("109.00"));
-      expect(summary.keeps.whole).toEqual([]);
-      expect(summary.keeps.rest.map((s) => s.bill.workingOrderId)).toEqual(["b1"]);
-      expect(summary.keeps.amount).toBe(decimal("67.00"));
-    });
-
-    it("nothing ticked keeps every bill whole", () => {
-      const summary = splitSummary([two, three], NOTHING);
-
-      expect(summary.takes).toEqual({ whole: [], loose: [], amount: decimal("0.00") });
-      expect(summary.keeps.whole.map((s) => s.bill.workingOrderId)).toEqual(["b2", "b3"]);
-      expect(summary.keeps.rest).toEqual([]);
-      expect(summary.keeps.amount).toBe(decimal("76.00"));
-    });
-
-    it("leaves a paid bill out of what stays", () => {
-      const paid = source("b4", 4, [dish("p", 7, "9.00")], { status: "settled" });
-
-      const summary = splitSummary([two, paid], wholeOf("b2"));
-      expect(summary.keeps).toEqual({ whole: [], rest: [], amount: decimal("0.00") });
-    });
-
-    it("takes the bill's listed total while no balance has been read", () => {
-      const lines = [dish("a", 1, "8.00")];
-      const unread: SplitSource = {
-        bill: bill("b1", 1, { total: "8.00" }),
-        groups: pickGroups(lines, () => null, null),
-        held: null,
-        ownUnsent: false,
-        refundPending: false,
-      };
-
-      expect(splitSummary([unread], wholeOf("b1")).takes.amount).toBe(decimal("8.00"));
-    });
-
-    it("counts a held selected bill as going", () => {
-      const heldWhole = source("b2", 2, [dish("e", 5, "46.00")], { held: luis });
-      const heldLoose = source("b1", 1, [dish("a", 1, "11.00"), dish("d", 4, "67.00")], {
-        held: luis,
-      });
-
-      const summary = splitSummary([heldWhole, heldLoose], {
-        whole: new Set(["b2"]),
-        picks: new Map([["b1", new Set(["a"])]]),
-      });
-      expect(summary.takes.amount).toBe(decimal("57.00"));
-      expect(summary.keeps.amount).toBe(decimal("67.00"));
     });
   });
 

@@ -29,7 +29,7 @@ import {
   said,
   sent,
   splitButton,
-  takes,
+  billTwoAmount,
   tick,
   tickBox,
   timedRead,
@@ -143,7 +143,7 @@ describe("a refusal's own reads have a time limit", () => {
     const el = await billTwoTicked(refusedWith({ code: "tab.not_open", tabId: "b2" }));
     api.getSplitSources!.mockReset().mockImplementation(never);
     await saysOnlyAtTheLimit(el, LIMIT, fill(t("table.split_changed"), { bill: "Bill 2" }));
-    expect(takes(el)).toContain("20.00");
+    expect(billTwoAmount(el)).toContain("20.00");
     await expectPressCarriesTheRows(el, { "20.00": 3 });
   });
 
@@ -218,20 +218,20 @@ describe("a refusal's own reads have a time limit", () => {
 
       rows.calls[0]!.answer(rowsAt(8, "25.00"));
       await flush(el);
-      expect(takes(el)).toContain("20.00");
-      expect(takes(el)).not.toContain("25.00");
+      expect(billTwoAmount(el)).toContain("20.00");
+      expect(billTwoAmount(el)).not.toContain("25.00");
 
       expect(rows.calls).toHaveLength(2);
       rows.calls[1]!.answer(rowsAt(9, "30.00"));
       await flush(el);
-      expect(takes(el)).toContain("30.00");
+      expect(billTwoAmount(el)).toContain("30.00");
 
       api.getPartyBills!.mockResolvedValue(listAt("40.00", 2));
       await timedRead(el);
       expect(rows.calls).toHaveLength(3);
       rows.calls[2]!.answer(rowsAt(10, "40.00"));
       await flush(el);
-      expect(takes(el)).toContain("40.00");
+      expect(billTwoAmount(el)).toContain("40.00");
 
       api.splitTable!.mockReset().mockResolvedValue({ partyId: "v-split", billIds: ["b2"] });
       await expectPressCarriesTheRows(el, { "40.00": 10 });
@@ -245,7 +245,7 @@ describe("a refusal's own reads have a time limit", () => {
       await vi.advanceTimersByTimeAsync(1);
       await flush(el);
       expect(said(el)).toBe(t("table.split_updated_elsewhere"));
-      expect(takes(el)).toContain("20.00");
+      expect(billTwoAmount(el)).toContain("20.00");
       expect(splitButton(el)!.disabled).toBe(false);
     });
 
@@ -269,7 +269,7 @@ describe("a refusal's own reads have a time limit", () => {
       await flush(el);
       rows.calls[0]!.answer(rowsAt(9, "30.00"));
       await flush(el);
-      expect(takes(el)).toContain("20.00");
+      expect(billTwoAmount(el)).toContain("20.00");
       expect(said(el)).toBe(t("table.split_updated_elsewhere"));
       api.splitTable!.mockReset().mockResolvedValue({ partyId: "v-split", billIds: ["b2"] });
       await expectPressCarriesTheRows(el, { "20.00": 3 });
@@ -282,7 +282,7 @@ describe("a refusal's own reads have a time limit", () => {
       await flush(el);
       await vi.advanceTimersByTimeAsync(LIMIT);
       await flush(el);
-      expect(takes(el)).toContain("30.00");
+      expect(billTwoAmount(el)).toContain("30.00");
       expect(said(el)).toBe(before);
     });
   });
@@ -485,7 +485,7 @@ describe("a refusal's own reads have a time limit", () => {
     rowsRead.calls[0]!.answer(rowsAt(9, "30.00"));
     await flush(el);
 
-    expect(takes(el)).toContain("20.00");
+    expect(billTwoAmount(el)).toContain("20.00");
     await expectPressCarriesTheRows(el, { "20.00": 3 });
   });
 

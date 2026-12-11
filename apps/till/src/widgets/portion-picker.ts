@@ -187,6 +187,7 @@ export class TillPortionPicker extends LitElement {
   /** A row its own discounts make free, which a quantity row names in its detail line. */
   @property({ attribute: false }) freeOf: (row: PickRow) => boolean = () => false;
   @property({ attribute: false }) money: (amount: string) => string = (amount) => amount;
+  @property({ attribute: false }) dishPrice?: (line: TabLine, amount: string) => string;
 
   /** The other stepper button, once this press has moved the picks: the pressed one is disabled at
    * its limit, which would drop focus to the page. The row's tick, when that press made the bill
@@ -273,7 +274,9 @@ export class TillPortionPicker extends LitElement {
             ? html`<span class="qty" data-pick-qty=${id}>${row.members.length}</span>`
             : nothing
         }
-        <span class="amount" data-pick-amount=${id}>${this.money(amount)}</span>
+        <span class="amount" data-pick-amount=${id}
+          >${this.dishPrice?.(line, amount) ?? this.money(amount)}</span
+        >
       </label>
       ${reason === "" ? nothing : html`<p class="reason" id=${reasonId}>${reason}</p>`}
       ${stepped ? this.#stepper(row, count, name, reason) : nothing}

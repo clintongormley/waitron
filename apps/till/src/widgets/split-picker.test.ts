@@ -113,7 +113,6 @@ function source(
     groups: pickGroups(lines, keyFor(lines), balance),
     held: options.held ?? null,
     ownUnsent: options.ownUnsent ?? false,
-    refundPending: false,
   };
 }
 

@@ -19,6 +19,7 @@ import {
 } from "../state/split-selection.js";
 import { draftHolderRow, draftHolderStyles } from "./draft-holder-row.js";
 import { tickStyles } from "./portion-picker.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 
 /** `split-take-over`: a bill's holder as the panel's read showed them. */
 export interface SplitTakeOverDetail {
@@ -251,6 +252,10 @@ export class TillSplitPicker extends LitElement {
       .markOf=${this.markOf}
       .contentsOf=${this.contentsOf}
       .money=${this.money}
+      .dishPrice=${(dish: TabLine, amount: string) =>
+        source.bill.setMenus?.dishes.some(({ lineId }) => lineId === dish.id)
+          ? coursePriceText({ amount: decimal(amount), covered: true })
+          : this.money(amount)}
       @portion-picks=${(event: CustomEvent<{ picks: string[] }>) => {
         event.stopPropagation();
         this.#emit(pickOnBill(source, this.split, new Set(event.detail.picks)));

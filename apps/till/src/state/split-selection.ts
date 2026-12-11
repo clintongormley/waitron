@@ -1,12 +1,4 @@
-import {
-  type Decimal,
-  MONEY_SCALE,
-  compareDecimal,
-  decimal,
-  subtractDecimal,
-  sumDecimals,
-  toScale,
-} from "@waitron/shared";
+import { decimal } from "@waitron/shared";
 import type { PartyBill, SplitSelection } from "../api/floor-api.js";
 import type { Draft } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -20,7 +12,6 @@ import {
   pickGroups,
   pickRows,
   pickedLineIds,
-  pickedTotal,
   tidyPicks,
 } from "./portion-selection.js";
 
@@ -40,8 +31,6 @@ export interface SplitSource {
   } | null;
   /** This person's saved unsent draft on this bill. */
   ownUnsent: boolean;
-  /** A card refund on it has not finished, so the money it holds is not known yet. */
-  refundPending: boolean;
 }
 
 export interface SplitPicks {
@@ -49,24 +38,7 @@ export interface SplitPicks {
   picks: ReadonlyMap<string, Picks>;
 }
 
-/** What the leaving table takes and the staying table keeps, each in number order. */
-export interface SplitSummary {
-  takes: {
-    whole: SplitSource[];
-    loose: { source: SplitSource; count: number }[];
-    amount: Decimal;
-  };
-  keeps: {
-    whole: SplitSource[];
-    /** Bills that keep what was not picked from them. */
-    rest: SplitSource[];
-    amount: Decimal;
-  };
-}
-
 const NO_PICKS: Picks = new Set();
-
-const ZERO = decimal("0");
 
 const idOf = (source: SplitSource) => source.bill.workingOrderId;
 
@@ -216,72 +188,6 @@ export function heldSelected(sources: readonly SplitSource[], split: SplitPicks)
 export const billTotal = (source: SplitSource) =>
   source.groups.floor?.total ?? decimal(source.bill.total);
 
-const pickedFrom = (source: SplitSource, split: SplitPicks) =>
-  pickedTotal(source.groups, picksOn(source, split));
-
-const money = (values: readonly Decimal[]) => toScale(sumDecimals(values), MONEY_SCALE);
-
-export function splitSummary(sources: readonly SplitSource[], split: SplitPicks): SplitSummary {
-  const ordered = inNumberOrder(sources);
-  const whole = ordered.filter((source) => split.whole.has(idOf(source)));
-  const loose = ordered.flatMap((source) => {
-    if (split.whole.has(idOf(source))) return [];
-    const count = pickedLineIds(rowsOf(source, split), picksOn(source, split)).length;
-    return count === 0 ? [] : [{ source, count }];
-  });
-  const rest = loose.map(({ source }) => source);
-  const staying = ordered.filter((source) => stays(source, split) && !rest.includes(source));
-  const pickedOf = (source: SplitSource) => pickedFrom(source, split);
-  return {
-    takes: {
-      whole,
-      loose,
-      amount: money([...whole.map(billTotal), ...rest.map(pickedOf)]),
-    },
-    keeps: {
-      whole: staying,
-      rest,
-      amount: money([
-        ...staying.map(billTotal),
-        ...rest.map((source) => subtractDecimal(billTotal(source), pickedOf(source))),
-      ]),
-    },
-  };
-}
-
-/**
- * Whether the staying table owes nothing once the split is pressed: every bill staying owes nothing
- * and holds money of its own, and with no bill staying, a bill is paid (`anyPaid`). Money received
- * is `floor.received`, so a card in progress does not count. A bill holding none stays open, as the
- * server issues nothing for it. A bill with unsent dishes or a card refund not finished counts as
- * owing, as the server leaves it open (`issueWhenFullyPaid`), and so does a pick left on a bill paid
- * since, which the split does not finish.
- */
-export function leftWithNothingToPay(
-  sources: readonly SplitSource[],
-  split: SplitPicks,
-  anyPaid: boolean,
-): boolean {
-  const { whole, rest } = splitSummary(sources, split).keeps;
-  const received = (source: SplitSource) => source.groups.floor?.received ?? ZERO;
-  const holdsMoney = (source: SplitSource) => compareDecimal(received(source), ZERO) > 0;
-  const covers = (source: SplitSource, left: Decimal) =>
-    !source.ownUnsent &&
-    !source.refundPending &&
-    source.held === null &&
-    compareDecimal(left, received(source)) <= 0;
-  return (
-    (anyPaid || [...whole, ...rest].some(holdsMoney)) &&
-    whole.every((source) => holdsMoney(source) && covers(source, billTotal(source))) &&
-    rest.every(
-      (source) =>
-        owing(source.bill) &&
-        holdsMoney(source) &&
-        covers(source, subtractDecimal(billTotal(source), pickedFrom(source, split))),
-    )
-  );
-}
-
 /** Which note Everything ticked shows; `anyPaid`: a paid bill stays in the party or its family. */
 export function anywayNote(
   sources: readonly SplitSource[],
@@ -328,9 +234,6 @@ export function splitSourcesFrom(
                 takenFromYou: holder.takenOverFrom?.personId === personId,
               },
         ownUnsent: withOwnDraft.has(billId),
-        refundPending: balance.payments.some((payment) =>
-          payment.refunds.some((refund) => refund.state === "pending"),
-        ),
       },
     ];
   });

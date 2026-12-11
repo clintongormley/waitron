@@ -564,17 +564,13 @@ describe("till-app: the read behind Split a table's panel", () => {
       getPartyBills: vi.fn().mockResolvedValue([]),
       getSplitSources: vi.fn().mockResolvedValue({ partyRevision: 3, bills: [] }),
     };
-    const text = (el: TillApp, selector: string) =>
-      q(el, selector)!.textContent!.replace(/\s+/g, " ").trim();
-
     function expectEmptyPanel(el: TillApp): void {
       expect(picker(el)).not.toBeNull();
       expect(picker(el)!.sources).toEqual([]);
       expect(splitButton(el).variant).toBe("primary");
       expect(splitButton(el).disabled).toBe(false);
       expect(bottom(el).error).toBe("");
-      expect(text(el, "[data-split-takes]")).toBe("5 takes an empty bill · €0.00");
-      expect(text(el, "[data-split-keeps]")).toBe("4 is left with nothing to pay");
+      expect(q(el, "[data-split-takes], [data-split-keeps]")).toBeNull();
     }
 
     it.each<Binding>(["desktop", "handheld"])(
@@ -1040,7 +1036,10 @@ describe("till-app: the read behind Split a table's panel", () => {
 
         expectHeldByLuis(el);
         expect(picker(el)!.sources.map((each) => each.bill.workingOrderId)).toEqual(["b9"]);
-        expect(text(el, "[data-split-keeps]")).toBe("4 keeps Bill 1 · €20.00");
+        expect(
+          picker(el)!.shadowRoot!.querySelector('[data-split-bill="b9"] [data-split-total]')!
+            .textContent,
+        ).toContain("€20.00");
       });
 
       it("a bill nobody is working on is ticked as any other", async () => {
@@ -2764,8 +2763,8 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         async (field, side, stepper, staying, leaving) => {
           const el = await panelWith(refused({ code: "management.request_invalid", field }));
           await tick(el, "b2");
-          await typeCount(el, "stayingGuests", staying);
           await typeCount(el, "leavingGuests", leaving);
+          await typeCount(el, "stayingGuests", staying);
           const before = reads();
           await pressSplit(el);
 
@@ -4087,7 +4086,12 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
         expect(said(el)).toBe(t("table.error"));
         expect(heading(el)).toContain("5");
-        expect(q(el, "[data-split-takes]")!.textContent!.trim()).toMatch(/^5 takes /);
+        expect(q<HTMLElementTagNameMap["wt-count-row"]>(el, '[name="leavingGuests"]')!.label).toBe(
+          "Guests at 5",
+        );
+        expect(q<HTMLElementTagNameMap["wt-count-row"]>(el, '[name="stayingGuests"]')!.label).toBe(
+          "Guests at 4",
+        );
       });
 
       it("party.out_of_date with the floor read failing does not say the party has gone from a table it still holds", async () => {
@@ -4263,7 +4267,9 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
     describe("what the rows were read against, across the closed panel", () => {
       const lost = () => new TypeError("Failed to fetch");
-      const takes = (el: TillApp) => q(el, "[data-split-takes]")?.textContent ?? "";
+      const billTwoAmount = (el: TillApp) =>
+        picker(el)?.shadowRoot?.querySelector('[data-split-bill="b2"] [data-split-total]')
+          ?.textContent ?? "";
       const movedSources = (): SplitSources => ({
         partyRevision: 7,
         bills: [
@@ -4304,14 +4310,14 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         async (_name, error) => {
           const el = await panelWith(firstRefused(error));
           await tick(el, "b2");
-          expect(takes(el)).toContain("20.00");
+          expect(billTwoAmount(el)).toContain("20.00");
           anotherTillMovesTheSoup();
 
           await pressSplit(el);
           await flush(el, 6);
 
           expect(tickBox(el, "b2").checked).toBe(true);
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
           expect(api.splitTable).toHaveBeenCalledOnce();
           expect(api.splitTable!.mock.calls[0]![3]).toBe(3);
 
@@ -4413,7 +4419,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         await flush(el, 6);
 
         expect(reads().sources).toBe(sources + 1);
-        expect(takes(el)).toContain("30.00");
+        expect(billTwoAmount(el)).toContain("30.00");
       });
 
       it("a press while that read is out carries the old revision, so the server decides", async () => {
@@ -4426,7 +4432,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         await pressSplit(el);
         await flush(el, 6);
         expect(held.calls).toHaveLength(1);
-        expect(takes(el)).toContain("20.00");
+        expect(billTwoAmount(el)).toContain("20.00");
 
         await pressSplit(el);
 
@@ -4445,7 +4451,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
         held.calls[0]!.answer(movedSources());
         await flush(el, 6);
-        expect(takes(el)).toContain("30.00");
+        expect(billTwoAmount(el)).toContain("30.00");
         await pressSplit(el);
 
         expect(api.splitTable!.mock.calls[1]![3]).toBe(7);
@@ -4460,12 +4466,12 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
         await pressSplit(el);
         await flush(el, 6);
-        expect(takes(el)).toContain("20.00");
+        expect(billTwoAmount(el)).toContain("20.00");
         expect(splitButton(el).disabled).toBe(false);
 
         await rereadBills(el, movedList());
 
-        expect(takes(el)).toContain("30.00");
+        expect(billTwoAmount(el)).toContain("30.00");
       });
 
       describe("the bills read failing while the floor read answers", () => {
@@ -4479,7 +4485,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           async (_name, error) => {
             const el = await panelWith(firstRefused(error));
             await tick(el, "b2");
-            expect(takes(el)).toContain("20.00");
+            expect(billTwoAmount(el)).toContain("20.00");
             anotherTillMovesTheSoup();
             api.getPartyBills!.mockRejectedValueOnce(lost());
             const sources = reads().sources;
@@ -4489,7 +4495,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
             expect(reads().sources).toBe(sources + 1);
             expect(tickBox(el, "b2").checked).toBe(true);
-            expect(takes(el)).toContain("30.00");
+            expect(billTwoAmount(el)).toContain("30.00");
             expect(api.splitTable!.mock.calls[0]![3]).toBe(3);
 
             await pressSplit(el);
@@ -4519,7 +4525,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
             await flush(el, 6);
 
             expect(tickBox(el, "b2").checked).toBe(true);
-            expect(takes(el)).toContain("20.00");
+            expect(billTwoAmount(el)).toContain("20.00");
             expect(said(el)).toBe(t(words));
             expect(splitButton(el).disabled).toBe(false);
 
@@ -4528,7 +4534,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
             expect(api.splitTable).toHaveBeenCalledTimes(2);
             expect(api.splitTable!.mock.calls[1]![3]).toBe(3);
-            expect(takes(el)).toContain("30.00");
+            expect(billTwoAmount(el)).toContain("30.00");
 
             await pressSplit(el);
 
@@ -4548,7 +4554,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await flush(el, 6);
 
           await rereadBills(el, movedList());
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
           await pressSplit(el);
 
           expect(api.splitTable!.mock.calls[1]![3]).toBe(7);
@@ -4563,7 +4569,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await pressSplit(el);
           await flush(el, 6);
 
-          expect(takes(el)).toContain("20.00");
+          expect(billTwoAmount(el)).toContain("20.00");
           expect(said(el)).toBe(t("table.split_updated_elsewhere"));
           expect(said(el)).not.toContain("reloaded");
         });
@@ -4581,7 +4587,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
           await rereadBills(el, movedList());
 
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
           expect(said(el)).toContain(t("party.changed").replace("{table}", "4 and 5"));
         });
 
@@ -4593,7 +4599,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await pressSplit(el);
           await flush(el, 6);
 
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
           expect(said(el)).toContain(t("party.changed").replace("{table}", "4 and 5"));
         });
 
@@ -4665,7 +4671,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await flush(el, 6);
           expect(api.getPartyBills!.mock.calls.length).toBe(timed + 2);
           expect(tableOrder(el)!.party?.revision).toBe(7);
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
 
           await pressSplit(el);
 
@@ -4718,7 +4724,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           const el = await panelWith({});
           await tick(el, "b2");
           await reloadOverRowsBehind(el, () => Promise.reject(lost()));
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
 
           await pressSplit(el);
 
@@ -4734,12 +4740,12 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await reloadOverRowsBehind(el, held.read);
           expect(held.calls).toHaveLength(2);
           expect(held.calls[0]!.signal?.aborted).toBe(true);
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
           expect(splitButton(el).disabled).toBe(false);
 
           held.calls[1]!.answer(newestRows());
           await flush(el, 6);
-          expect(takes(el)).toContain("40.00");
+          expect(billTwoAmount(el)).toContain("40.00");
 
           await pressSplit(el);
 
@@ -4756,7 +4762,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
           held.calls[1]!.fail();
           await flush(el, 6);
-          expect(takes(el)).toContain("30.00");
+          expect(billTwoAmount(el)).toContain("30.00");
           expect(splitButton(el).disabled).toBe(false);
 
           await pressSplit(el);
@@ -4804,10 +4810,10 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(held.calls).toHaveLength(2);
         held.calls[0]!.answer(movedSources());
         await flush(el, 6);
-        expect(takes(el)).toContain("20.00");
+        expect(billTwoAmount(el)).toContain("20.00");
         held.calls[1]!.answer({ ...movedSources(), partyRevision: 9 });
         await flush(el, 6);
-        expect(takes(el)).toContain("30.00");
+        expect(billTwoAmount(el)).toContain("30.00");
 
         await pressSplit(el);
 
@@ -4830,7 +4836,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(held.calls).toHaveLength(2);
         held.calls[1]!.answer(movedSources());
         await flush(el, 6);
-        expect(takes(el)).toContain("30.00");
+        expect(billTwoAmount(el)).toContain("30.00");
       });
     });
   });

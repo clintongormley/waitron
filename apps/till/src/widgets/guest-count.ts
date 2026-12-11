@@ -34,6 +34,7 @@ export function guestsStepper(field: {
   text: string;
   disabled: boolean;
   error: string;
+  max?: number;
   /** `text` is the count as the field's text: blank for none. */
   onChange: (event: Event, text: string) => void;
   name?: string;
@@ -43,7 +44,7 @@ export function guestsStepper(field: {
     name=${field.name ?? "guests"}
     clearable
     .min=${1}
-    .max=${MAX_GUEST_COUNT}
+    .max=${field.max ?? MAX_GUEST_COUNT}
     .label=${field.label ?? t("seat.guest_count")}
     .decreaseLabel=${decreaseLabel}
     .increaseLabel=${increaseLabel}
