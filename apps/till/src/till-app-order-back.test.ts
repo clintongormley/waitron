@@ -703,7 +703,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await backClosesPinWindow(asked);
 
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expect.element(page.getByText("Wrong PIN, try again")).toBeVisible();
+      await expect.element(page.getByText("Wrong PIN.", { exact: true })).toBeVisible();
       expect(pinWindow(el)).toBeNull();
 
       await askAgain();
@@ -719,7 +719,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await typePin(asked, "11");
       await backClosesPinWindow(asked);
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expect.element(page.getByText("Wrong PIN, try again")).toBeVisible();
+      await expect.element(page.getByText("Wrong PIN.", { exact: true })).toBeVisible();
 
       await askAgain();
       await expect.poll(() => pinWindow(el)).not.toBeNull();
@@ -790,7 +790,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
 
       answers[0]!.refuse({ code: "pin.invalid" });
       await expect
-        .element(page.getByText(t("override.step_pin_invalid"), { exact: true }))
+        .element(page.getByText(t("override.pin_invalid"), { exact: true }))
         .toBeVisible();
       expect(page.getByText(t("pin.invalid")).elements()).toEqual([]);
       await expectStillAsked(asked);
@@ -807,7 +807,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await typeStepPin(asked, "11");
       answers[0]!.refuse({ code: "pin.invalid" });
       await expect
-        .element(page.getByText(t("override.step_pin_invalid"), { exact: true }))
+        .element(page.getByText(t("override.pin_invalid"), { exact: true }))
         .toBeVisible();
       await typeApproverPin(approvalIn(el)!, "4");
       const dots = () =>

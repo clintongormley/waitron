@@ -150,3 +150,38 @@ export async function expectApprovalStepFollowsTheScreen(host: Element): Promise
   await expect.poll(() => sheet.hasAttribute("data-sheet-panel")).toBe(true);
   expect(kept()).toEqual(before);
 }
+
+/** Where `element`'s text starts: its box's left edge plus its own left padding. */
+function textLeft(element: Element): number {
+  return element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft);
+}
+
+/** Checks that everything the step drawn in `host`'s sheet shows starts at the heading's left edge:
+ * what is approved, why, Who approves, the pad, the refusal line and the buttons, or the sentence
+ * saying nobody can approve. Sends a wrong PIN first, where there is an approver. */
+export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
+  const shadow = host.shadowRoot!;
+  const step = shadow.querySelector<TillSupervisorOverrideDialog>(ELEMENT)!;
+  const own = step.shadowRoot!;
+  const lefts: Record<string, number> = {
+    heading: textLeft(shadow.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("h2")!),
+    what: textLeft(shadow.querySelector("[data-approval-what]")!),
+  };
+  const why = own.querySelector("[data-override-reason]");
+  if (why !== null) lefts.why = textLeft(why);
+  if (step.authorizers.length === 0)
+    lefts.nobody = textLeft(own.querySelector(".prompt:not([data-override-reason])")!);
+  else {
+    await chooseApprover(step, step.authorizers[0]!.personId);
+    step.error = { code: "pin.invalid", personId: step.authorizers[0]!.personId };
+    await step.updateComplete;
+    const combobox = own.querySelector("wt-combobox")!;
+    lefts.field = combobox.shadowRoot!.querySelector(".trigger")!.getBoundingClientRect().left;
+    const keys = own.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]");
+    lefts.pad = keys[0]!.getBoundingClientRect().left;
+    lefts.refusal = textLeft(own.querySelector('[role="alert"]')!);
+  }
+  lefts.cancel = own.querySelector(".cancel")!.getBoundingClientRect().left;
+  for (const [what, left] of Object.entries(lefts))
+    expect(left, `${what}: ${JSON.stringify(lefts)}`).toBeCloseTo(lefts.heading!, 0);
+}

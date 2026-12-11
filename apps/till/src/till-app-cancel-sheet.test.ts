@@ -1665,6 +1665,51 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
   });
 
+  it("on a sideways phone scrolls the emptied dots to the top of the rows after a wrong PIN, the last key row wholly behind the buttons", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el, step } = await tappedRefusal({ code: "pin.invalid" });
+      await frames();
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      const view = rows.getBoundingClientRect();
+      const dots = step.shadowRoot!.querySelector(".pin-dots")!.getBoundingClientRect();
+      const { actions, keys } = stepBoxes(el);
+      const at = JSON.stringify({ view, dots, actions, keys, scrollTop: rows.scrollTop });
+      expect(step.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(0);
+      expect(rows.scrollTop, at).toBeGreaterThan(0);
+      expect(Math.abs(dots.top - view.top), at).toBeLessThanOrEqual(1);
+      for (const key of keys.slice(-3)) expect(key.top, at).toBeGreaterThanOrEqual(actions.top);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("on a 390 × 844 phone leaves room under what is approved, the dish row whole above the step", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+      });
+      await askedForPin(el);
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+      await frames(4);
+      const dish = panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect();
+      const sheet = panel.getBoundingClientRect();
+      const what = cancelSheet(el)!
+        .shadowRoot!.querySelector("[data-approval-what]")!
+        .getBoundingClientRect();
+      const who = approval(el)!.shadowRoot!.querySelector("wt-combobox")!.getBoundingClientRect();
+      const at = JSON.stringify({ dish, sheet, what, who });
+      expect(dish.top, at).toBeGreaterThanOrEqual(0);
+      expect(dish.bottom, at).toBeLessThanOrEqual(sheet.top);
+      expect(who.top - what.bottom, at).toBeGreaterThanOrEqual(8);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   /** The step's parts, where they are drawn now. */
   function stepBoxes(el: TillApp) {
     const sheetRoot = stepSheet(el).shadowRoot!;

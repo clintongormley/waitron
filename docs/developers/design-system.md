@@ -2736,13 +2736,15 @@ both bubble and compose, so the host stops `override-confirm` where it handles i
 app's own `override-confirm` listener, the cash drawer's approval, hears it too.
 `requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
 digits before calling `proceed`; with none typed it does not ask.
+After a wrong PIN, where the rows around the step scroll, it scrolls them so the emptied dots
+start them.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 
 - `approvalStep({ approval, what, busy })` draws `what` as a muted line (none when it is empty),
   then the step, from the `ApprovalAsked` the host passes in.
-- `approvalStepStyles` goes in the sheet's styles. Without it the rows keep their end padding and
-  the pad's keys show below the stuck buttons.
+- `approvalStepStyles` goes in the sheet's styles. Without it the rows keep their end padding, so
+  the pad's keys show below the stuck buttons, and what is approved sits against **Who approves**.
 - `leaveApproval(root, reason, proceed)` takes the sheet's `wt-step-sheet-dismiss` reason and calls
   the step's `requestLeave` with it: a swipe down as a tap outside; an Escape, a tap outside or the
   browser's Back (`"navigation"`) as itself, each asking first when digits are typed; and `"close"`

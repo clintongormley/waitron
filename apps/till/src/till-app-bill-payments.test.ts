@@ -9283,7 +9283,7 @@ describe("till-app: giving back a bill payment", () => {
     expect(
       (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
         .textContent,
-    ).toBe(t("pin.invalid"));
+    ).toBe(t("override.pin_invalid"));
     expect(refundDialog(el)).not.toBeNull();
     expect(getBillBalance.mock.calls.length).toBeGreaterThan(readsBefore);
   });

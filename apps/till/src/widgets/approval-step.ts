@@ -5,6 +5,7 @@ import {
   type ReactiveController,
   type ReactiveControllerHost,
   type TemplateResult,
+  unsafeCSS,
 } from "lit";
 import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -13,6 +14,7 @@ import type {
   TillSupervisorOverrideDialog,
 } from "./supervisor-override-dialog.js";
 import "./supervisor-override-dialog.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
 /** Someone else's approval a sheet asks for as one of its steps. */
 export interface ApprovalAsked {
@@ -53,6 +55,17 @@ export function approvalStep({ approval, what, busy }: ApprovalStepView): Templa
 export const approvalStepStyles = css`
   wt-step-sheet:has(> till-supervisor-override-dialog[step])::part(rows) {
     padding-block-end: 0;
+  }
+
+  /* Not on a sideways phone, where it would push Who approves under the stuck buttons. */
+  [data-approval-what] {
+    margin-block-end: var(--wt-space-2);
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    [data-approval-what] {
+      margin-block-end: 0;
+    }
   }
 `;
 

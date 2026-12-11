@@ -145,9 +145,9 @@ see [Primitives](design-system.md#primitives).
   a window over the page, as the discounts check and a late send use. With `sheet` (a heading and a
   prompt) it is a full-screen sheet of its own, as a Counter custom item and a give-back use. With
   `step` it draws no window: it is one step of a sheet the host owns, with **Who approves**, the PIN
-  pad, and **Cancel** and **Authorise** at the bottom, and a refused PIN says **Wrong PIN.** or
-  **Too many wrong PINs.**, the latter followed by the seconds left while the box makes that
-  approver wait. Use `step` when a sheet needs an approval to finish what it is doing;
+  pad, and **Cancel** and **Authorise** at the bottom. In every form a refused PIN says **Wrong
+  PIN.** or **Too many wrong PINs.**, the latter followed by the seconds left while the box makes
+  that approver wait. Use `step` when a sheet needs an approval to finish what it is doing;
   [`approvalStep`](../../apps/till/src/widgets/approval-step.ts) draws it inside the dish Cancel,
   Discount and extra's Cancel sheets. [Source](../../apps/till/src/widgets/supervisor-override-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)

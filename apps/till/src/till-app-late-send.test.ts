@@ -1148,7 +1148,7 @@ describe("a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
@@ -1269,7 +1269,7 @@ describe("a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe(t("pin.throttled"));
+    ).toBe(t("override.pin_throttled"));
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     expect(submissions()).toHaveLength(2);
   });
@@ -1373,7 +1373,7 @@ describe("an allergy party's send that needs a manager's PIN", () => {
         (
           await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
         )?.textContent?.trim(),
-      ).toBe("Wrong PIN, try again"),
+      ).toBe("Wrong PIN."),
     );
     expect(allergyDialog(el)).toBeNull();
     expect(submitDraft.mock.calls[2]![2].lateSend).toEqual({
@@ -1441,7 +1441,7 @@ describe("an allergy party's PIN rerun", () => {
         (
           await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
         )?.textContent?.trim(),
-      ).toBe("Wrong PIN, try again"),
+      ).toBe("Wrong PIN."),
     );
     expect(allergyDialog(el)).toBeNull();
     expect(submitDraft).toHaveBeenCalledTimes(4);
@@ -2371,7 +2371,7 @@ describe("counter pay of a partly paid order", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(billPayDialog(el)).toBeNull();
     await authorize(el, "4567");
 
@@ -2433,7 +2433,7 @@ describe("counter pay with a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
@@ -2546,7 +2546,7 @@ describe("counter pay with a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     await authorize(el, "4567");
 
     expect(pay.mock.calls.map(([request]) => request.lateSend)).toEqual([
@@ -2934,7 +2934,7 @@ describe("counter place and park", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(parkOrder).toHaveBeenCalledTimes(2);
   });
 });

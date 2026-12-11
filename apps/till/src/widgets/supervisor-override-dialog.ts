@@ -10,6 +10,7 @@ import type { StringKey } from "../i18n/strings.js";
 import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { CountdownController } from "../state/countdown-controller.js";
+import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -67,7 +68,8 @@ export function afterApproverRefused<
 
 /** It NEVER surfaces the raw code — a domain code is an internal contract, not UI copy. */
 export function overrideErrorText(code: string): string {
-  if (code === "pin.invalid" || code === "pin.throttled") return t(code);
+  if (code === "pin.invalid") return t("override.pin_invalid");
+  if (code === "pin.throttled") return t("override.pin_throttled");
   return code === "authorization.not_permitted" ? codeMessage(code) : t("override.error");
 }
 
@@ -182,20 +184,19 @@ export class TillSupervisorOverrideDialog extends LitElement {
         inline-size: min(100%, var(--wt-till-form-column-width));
         max-inline-size: none;
         margin-inline: auto;
-        --wt-till-keypad-row-height: var(--wt-dropdown-row-height);
-        --wt-till-keypad-gap: calc(var(--wt-space-3) / 2);
-        --wt-till-keypad-font-size: var(--wt-font-size-lg);
         --wt-action-weight: var(--wt-font-weight-normal);
+      }
+
+      :is(.sheet-content, .step-content) .pad-wrap {
+        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+        --wt-till-keypad-gap: var(--wt-space-2);
+        --wt-till-keypad-font-size: var(--wt-font-size-lg);
       }
 
       .sheet-header,
       .sheet-actions {
         inline-size: min(100%, calc(var(--wt-till-form-column-width) + 2 * var(--wt-space-4)));
         margin-inline: auto;
-      }
-
-      .sheet-actions .form-message {
-        padding-inline: var(--wt-space-4);
       }
 
       .sheet-actions wt-foot-button-bar {
@@ -213,7 +214,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       }
 
       .step-content {
-        padding-inline: var(--wt-space-5);
+        padding-inline: var(--wt-menu-row-padding-start);
         padding-block-end: var(--wt-space-4);
       }
 
@@ -226,9 +227,6 @@ export class TillSupervisorOverrideDialog extends LitElement {
         inline-size: 100%;
         max-inline-size: none;
         margin-inline: 0;
-        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        --wt-till-keypad-gap: var(--wt-space-2);
-        --wt-till-keypad-font-size: var(--wt-font-size-lg);
       }
 
       .step-actions {
@@ -237,12 +235,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
         background: var(--wt-color-surface);
       }
 
-      .step-actions .form-message {
-        padding-inline: var(--wt-space-5);
-      }
-
       .step-actions wt-foot-button-bar {
-        --wt-foot-padding-inline: var(--wt-space-5);
+        --wt-foot-padding-inline: var(--wt-menu-row-padding-start);
         --wt-foot-padding-bottom: max(
           calc(var(--wt-space-5) - var(--wt-space-1) / 4),
           env(safe-area-inset-bottom)
@@ -299,7 +293,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     this.coverUnderlay?.(this.active);
     if (!this.step) return;
     this.#watchListClosing();
-    if (changed.has("error") && this.error !== null) void this.#refocusAfterRefusal();
+    if (changed.has("error") && this.error !== null) void this.#afterRefusal();
   }
 
   #watchedList?: ShadowRoot;
@@ -327,7 +321,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   /** A refusal disables Authorise or locks the pad, which drops the focus they held to the page,
    * where the sheet around the step no longer hears Escape. The browser drops it only when it next
    * draws, so focus still on either of them now is about to be lost. */
-  async #refocusAfterRefusal(): Promise<void> {
+  async #afterRefusal(): Promise<void> {
     const controls = [
       ...this.renderRoot.querySelectorAll<LitElement>("wt-button, till-numeric-pad"),
     ];
@@ -335,11 +329,20 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (!this.isConnected) return;
     const unusable = this.renderRoot.querySelectorAll(".authorize[disabled], .pad-wrap[inert]");
     if (
-      this.matches(":focus-within") &&
-      ![...unusable].some((control) => control.matches(":focus-within"))
+      !this.matches(":focus-within") ||
+      [...unusable].some((control) => control.matches(":focus-within"))
     )
-      return;
-    this.#focusEntry();
+      this.#focusEntry();
+    if (this.#refusalFor(this.selected) !== null && this.#wait.remaining === 0) this.#showDots();
+  }
+
+  /** Scrolls the rows around a short step so the emptied dots start them: Who approves just above,
+   * and no key row cut by the buttons. */
+  #showDots(): void {
+    const dots = this.renderRoot.querySelector(".pin-dots");
+    const rows = dots === null ? null : scrollersOf(dots).at(-1);
+    if (dots === null || rows === null || rows === undefined) return;
+    rows.scrollTop += dots.getBoundingClientRect().top - rows.getBoundingClientRect().top;
   }
 
   #focusEntry(): void {
@@ -519,14 +522,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
       return t("override.throttled").replace("{n}", String(this.#wait.remaining));
     const refusal = this.#refusalFor(this.selected);
     return refusal !== null && (refusal.retryAfterSeconds ?? 0) === 0 && !this.dismissed
-      ? (refusal.message ?? this.#refusalText(refusal.code))
+      ? (refusal.message ?? overrideErrorText(refusal.code))
       : "";
-  }
-
-  #refusalText(code: string): string {
-    if (this.step && code === "pin.invalid") return t("override.step_pin_invalid");
-    if (this.step && code === "pin.throttled") return t("override.step_pin_throttled");
-    return overrideErrorText(code);
   }
 
   #renderPad(locked: boolean) {
@@ -547,12 +544,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
     return html`<wt-button
       class="authorize"
       data-buzz-on-click
-      variant=${this.sheet && !this.step && disabled ? "secondary" : "primary"}
+      variant="primary"
       ?disabled=${disabled}
       ?loading=${this.busy}
       @click=${() => this.#confirm()}
     >
-      ${t(this.sheet || this.step ? "override.sheet_authorise" : "action.authorize")}
+      ${t("override.sheet_authorise")}
     </wt-button>`;
   }
 
@@ -614,8 +611,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
         ${this.#renderEntry(locked)}
       </div>
       <div class="step-actions">
-        ${formMessage(this.#errorText())}
         <wt-foot-button-bar layout="row">
+          ${formMessage(this.#errorText(), "message")}
           <wt-button class="cancel" variant="secondary" @click=${() => this.#stepCancel()}>
             ${t("action.cancel")}
           </wt-button>
@@ -650,8 +647,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
         </div>
         <div class="sheet-content">${this.#renderEntry(locked)}</div>
         <div slot="footer" class="sheet-actions">
-          ${formMessage(this.#errorText())}
           <wt-foot-button-bar layout="row">
+            ${formMessage(this.#errorText(), "message")}
             <wt-button class="cancel" variant="secondary" @click=${() => this.#cancel()}>
               ${t("action.cancel")}
             </wt-button>

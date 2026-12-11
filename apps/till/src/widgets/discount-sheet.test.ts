@@ -22,6 +22,7 @@ import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import {
   expectApprovalStepFits,
   expectApprovalStepFollowsTheScreen,
+  expectApprovalStepLinesUp,
   standInForFootBar,
 } from "./approval-step.test-helpers.js";
 
@@ -1196,6 +1197,33 @@ describe("the approval step", () => {
       await answer(el, preview());
       await askApproval(el);
       await expectApprovalStepFits(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("starts every line of the step at the heading's left edge on a 390 px phone", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      await askApproval(el);
+      await expectApprovalStepLinesUp(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("starts the sentence saying nobody can approve at the heading's left edge", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      el.approval = { authorizers: [], error: null, reason: "Over the bill's limit" };
+      await settle(el);
+      await expectApprovalStepLinesUp(el);
     } finally {
       await page.viewport(1280, 900);
     }
