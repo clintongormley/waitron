@@ -111,10 +111,16 @@ const picker = (order: TillTableOrderScreen) =>
     .shadowRoot!.querySelector("till-basket")
     ?.shadowRoot?.querySelector<HTMLElement>("till-modifier-picker") ?? null;
 
-/** The table's own sheet, opened from its name in the top bar. */
+async function openBillSheet(el: TillApp, order: TillTableOrderScreen): Promise<void> {
+  const bill = order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
+  await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+  await flush(el);
+}
+
 async function openSheet(el: TillApp, order: TillTableOrderScreen): Promise<HTMLElement> {
   const sheet = order.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
-  await userEvent.click(sheet.querySelector<HTMLElement>('[slot="trigger"]')!);
+  await openBillSheet(el, order);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-open-table-menu]")!);
   await flush(el);
   return sheet;
 }
@@ -238,10 +244,20 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
 });
 
 describe("till-app: Back on a phone's order while the table's sheet is open", () => {
-  it("closes the sheet and stays on the order; the next Back shows the menu", async () => {
+  it("returns from table actions to bill actions, then to the order and Menu", async () => {
     const { el, order } = await orderOnPhone();
-    await openSheet(el, order);
+    const base = guard().position.index;
+    const table = await openSheet(el, order);
+    expect(openPopovers()).toHaveLength(2);
+    await expectWindowSteps(2, base);
+
+    await pressBack(el);
+
+    await expect
+      .poll(() => table.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+      .toBe(false);
     expect(openPopovers()).toHaveLength(1);
+    await expectWindowSteps(1, base);
 
     await pressBack(el);
 
@@ -741,7 +757,7 @@ describe("till-app: the till's own moves while a window is open over a phone's o
     const { el } = await allergiesOnPhone();
     emit(shell(el), "logout");
     await expect.poll(() => lock(el)).not.toBeNull();
-    expect(location.pathname).not.toContain("/table/");
+    await expect.poll(() => location.pathname).not.toContain("/table/");
   });
 });
 
@@ -910,9 +926,9 @@ describe("till-app: every window over a phone's order takes one history step", (
       () => openDialogs(document).length > 0,
     ],
     [
-      "the table's sheet",
+      "the bill's sheet",
       {},
-      async ({ el, order }) => void (await openSheet(el, order)),
+      async ({ el, order }) => openBillSheet(el, order),
       () => openPopovers().length > 0,
     ],
     [
@@ -975,7 +991,7 @@ describe("till-app: every window over a phone's order takes one history step", (
     const order = tableOrder(el)!;
     await flush(el, 6);
     expect(guard().position.index).toBe(0);
-    await openSheet(el, order);
+    await openBillSheet(el, order);
     await expectWindowSteps(1, 0);
 
     await pressBack(el);
@@ -1134,7 +1150,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   it("Pay opened while a closed window's step is still being removed takes its own step, and Split equally the next", async () => {
     const { el, order } = await orderOnPhone();
     const base = guard().position.index;
-    await openSheet(el, order);
+    await openBillSheet(el, order);
     await expectWindowSteps(1, base);
 
     await whileStepRemoval(
@@ -1159,7 +1175,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   it("Split equally tapped while a closed window's step is still being removed opens once the removal arrives, on its own step", async () => {
     const { el, order } = await orderOnPhone();
     const base = guard().position.index;
-    await openSheet(el, order);
+    await openBillSheet(el, order);
     await expectWindowSteps(1, base);
     const split = () =>
       payDialog(el)?.shadowRoot!.querySelector<HTMLElement>('[data-quiet-pay-way="share"]');
@@ -1210,7 +1226,7 @@ describe("till-app: every window over a phone's order takes one history step", (
       location.pathname.replace("/table/", "/view/expo/table/"),
     );
     const base = guard().position.index;
-    await openSheet(el, order);
+    await openBillSheet(el, order);
     await expectWindowSteps(1, base);
     const app = el as unknown as { drill?: { kind: string }; historicalReceipt: unknown };
 
@@ -1243,7 +1259,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   it("Pay opened while a closed window's step is still being removed returns to the order's address when it closes", async () => {
     const { el, order } = await orderOnPhone();
     const base = guard().position.index;
-    await openSheet(el, order);
+    await openBillSheet(el, order);
     await expectWindowSteps(1, base);
 
     await whileStepRemoval(
@@ -1273,7 +1289,7 @@ describe("till-app: every window over a phone's order takes one history step", (
     const order = tableOrder(el)!;
     await flush(el, 6);
     expect(guard().position.index).toBe(0);
-    await openSheet(el, order);
+    await openBillSheet(el, order);
     await expectWindowSteps(1, 0);
 
     await whileStepRemoval(
@@ -1296,7 +1312,7 @@ describe("till-app: the till's own moves with a window open over a phone's order
   it("Tables from the table's sheet, then Back", async () => {
     const { el, order } = await orderOnPhone();
     await openSheet(el, order);
-    await expect.poll(windowSteps).toBe(1);
+    await expect.poll(windowSteps).toBe(2);
 
     emit(order, "back-to-floor");
     await expect.poll(() => order.isConnected).toBe(false);
@@ -1324,7 +1340,7 @@ describe("till-app: the till's own moves with a window open over a phone's order
         activity as unknown as TillApp["sessionActivity"],
       );
       await openSheet(el, order);
-      await expect.poll(windowSteps).toBe(1);
+      await expect.poll(windowSteps).toBe(2);
 
       if (how === "signing out") emit(shell(el), "logout");
       else (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();

@@ -1,3 +1,4 @@
+import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1009,7 +1010,7 @@ async function openTableNote(el: TillApp) {
   await leaveMenuSheet(screen);
   const h = tableHeading(el);
   const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
-  await userEvent.click(menu as HTMLElement);
+  await openPartyMenu(screen);
   await userEvent.click(menu.querySelector<HTMLElement>('[data-action="kitchen-note"]')!);
   await flush(el);
   return h;

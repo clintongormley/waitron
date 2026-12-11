@@ -246,16 +246,17 @@ async function screenWithNewBeer(
 }
 
 const switcherAmount = (el: HTMLElement) =>
-  el.shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-amount")!.textContent!.trim();
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+    '[data-bill-switcher] [aria-checked="true"] wt-menu-row',
+  )?.value ?? "";
 const billActionsHeading = (el: HTMLElement) =>
   el.shadowRoot!.querySelector("[data-table-menu]")!.getAttribute("sheet-heading");
 
-it("counts a whole-bill 10% on a dish not sent yet, as the box will once it is sent, in Pay, the switcher and the ⋮ heading", async () => {
+it("counts a whole-bill 10% on a dish not sent yet, as the box will once it is sent, in Pay and the bill menu heading", async () => {
   const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20");
 
   await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
   expect(getDraftPreview).toHaveBeenCalledWith("v1", "wo-4", expect.anything());
-  expect(switcherAmount(el)).toBe("€43.20");
   expect(billActionsHeading(el)).toBe("Bill 1 · €43.20");
   await showView(el, "menu", { scripted: true });
   expect(
@@ -296,7 +297,7 @@ it("shows no figure in Pay, the switcher, the ⋮ heading or Still to pay while 
       pay.querySelector(".foot-amount-held")!.checkVisibility({ visibilityProperty: true }),
     ).toBe(false);
     expect(pay.disabled).toBe(false);
-    expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
+    expect(switcherAmount(el)).toBe("");
     expect(billActionsHeading(el)).toBe("Bill 1");
     expect(root.querySelector("[data-party-outstanding-row]")).not.toBeNull();
     expect(stillToPay()).toBe("");
@@ -342,6 +343,7 @@ it("keeps the switcher, its chevron and ⋮ where they are while the box's quote
   });
   const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "143.20", {
     answered,
+    others: [partyBillOf("v1", "wo-5", 2, { total: "10.00", outstanding: "10.00" })],
   });
   const root = el.shadowRoot!;
   const switcher = root.querySelector<HTMLElement>("[data-bill-switcher]")!;
@@ -358,9 +360,12 @@ it("keeps the switcher, its chevron and ⋮ where they are while the box's quote
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
     await el.updateComplete;
 
-    expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
-    expect(switcher.querySelector('[slot="trigger"]')!.textContent!.trim()).toBe("Bill 1");
-    expect(switcher.getAttribute("label")).toBe("Bill 1");
+    expect(switcherAmount(el)).toBe("");
+    const title = switcher.getAttribute("label");
+    expect(title).toMatch(/ · Bill 1$/);
+    expect(
+      switcher.querySelector('[slot="trigger"]')!.textContent!.replace(/\s+/g, " ").trim(),
+    ).toBe(title);
     pending = places();
   } finally {
     answer();
@@ -374,12 +379,12 @@ it("shows a bill with no discounts or set menus at its amount as soon as a dish 
   const { el, getDraftPreview } = await screenWithNewBeer([], "45.00", "48.00");
 
   expect(payAmount(el)).toBe("€48.00");
-  expect(switcherAmount(el)).toBe("€48.00");
+  expect(el.shadowRoot!.querySelector("[data-bill-switcher]")).toBeNull();
   expect(billActionsHeading(el)).toBe("Bill 1 · €48.00");
   expect(getDraftPreview).not.toHaveBeenCalled();
 });
 
-it("shows no figure on Pay or the switcher when the box refuses to quote a discounted bill's new dish, as the menu's Order button shows no rise", async () => {
+it("shows no figure on Pay or the bill menu heading when the box refuses to quote a discounted bill's new dish, as the menu's Order button shows no rise", async () => {
   const answered = Promise.reject(new Error("refused"));
   answered.catch(() => {});
   const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
@@ -391,7 +396,7 @@ it("shows no figure on Pay or the switcher when the box refuses to quote a disco
   await el.updateComplete;
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
-  expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
+  expect(billActionsHeading(el)).toBe("Bill 1");
   await showView(el, "menu", { scripted: true });
   expect(root.querySelector("[data-menu-foot]")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
     "Order 1 new",
@@ -425,7 +430,7 @@ const refused = () => {
   return answer;
 };
 
-it("asks the box again a few seconds after it refuses to quote a discounted bill's new dish, then shows its figure on Pay and the switcher", async () => {
+it("asks the box again a few seconds after it refuses to quote a discounted bill's new dish, then shows its figure on Pay and the bill menu heading", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
@@ -436,18 +441,18 @@ it("asks the box again a few seconds after it refuses to quote a discounted bill
     await el.updateComplete;
     const root = el.shadowRoot!;
     expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
-    expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
+    expect(billActionsHeading(el)).toBe("Bill 1");
 
     await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS);
     await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
-    expect(switcherAmount(el)).toBe("€43.20");
+    expect(billActionsHeading(el)).toBe("Bill 1 · €43.20");
     expect(getDraftPreview).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();
   }
 });
 
-it("asks the box only once more on its own when it refuses to quote a discounted bill's new dish twice, leaving Pay and the switcher without a figure", async () => {
+it("asks the box only once more on its own when it refuses to quote a discounted bill's new dish twice, leaving Pay and the bill menu heading without a figure", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
@@ -463,7 +468,7 @@ it("asks the box only once more on its own when it refuses to quote a discounted
     expect(getDraftPreview).toHaveBeenCalledTimes(2);
     const root = el.shadowRoot!;
     expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
-    expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
+    expect(billActionsHeading(el)).toBe("Bill 1");
   } finally {
     vi.useRealTimers();
   }
@@ -493,7 +498,7 @@ it("asks the box again when Pay is pressed after it refused to quote a discounte
   }
 
   await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
-  expect(switcherAmount(el)).toBe("€43.20");
+  expect(billActionsHeading(el)).toBe("Bill 1 · €43.20");
 });
 
 it("asks the box nothing for a discounted bill's new dish once the screen is removed with an update queued, and asks again when it is put back", async () => {

@@ -17,7 +17,12 @@ import "../widgets/table-details-sheet.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import {
+  closePartyMenu,
+  openPartyMenu,
+  partyBill,
+  switcherParty,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import {
   beer,
   inWideShell,
@@ -127,6 +132,11 @@ const menu = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
 const partyMenu = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
+async function openTableActions(el: TillTableOrderScreen) {
+  await openPartyMenu(el);
+  return partyMenu(el);
+}
+
 async function clickEditorBack(editor: Element): Promise<void> {
   const bar = editor.shadowRoot!.querySelector("wt-top-bar")!;
   await bar.updateComplete;
@@ -156,6 +166,9 @@ function capture(el: TillTableOrderScreen, type: string): unknown[] {
 
 /** Focus is on the menu’s own trigger button. */
 function focusOnMenu(el: TillTableOrderScreen, host = menu(el)): boolean {
+  const opener = host.querySelector(":scope > [data-open-table-menu]");
+  if (opener?.checkVisibility()) return el.shadowRoot!.activeElement === opener;
+  if (opener !== null) return focusOnMenu(el);
   return (
     el.shadowRoot!.activeElement === host &&
     host.shadowRoot!.activeElement === host.shadowRoot!.querySelector("button")
@@ -168,84 +181,149 @@ afterEach(() => {
   setLocale("en");
 });
 
+it.each([false, true])("opens the table menu from the bill menu (wide: %s)", async (wide) => {
+  const el = await mountScreen({
+    party: { ...switcherParty, tableIds: ["t4"], billCount: 1 },
+    bills: [bills[0]!],
+    orderId: "wo-1",
+    inShell: wide,
+  });
+  await leaveMenuSheet(el);
+
+  const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
+  expect(bar.querySelector("[data-bill-switcher]")).toBeNull();
+  expect(textOf(bar.querySelector('[slot="title"]')!)).toBe("4");
+  expect(
+    bar.shadowRoot!.querySelector('wt-button[aria-label="Tables"] wt-icon')?.getAttribute("name"),
+  ).toBe("home");
+  const bill = bar.querySelector<HTMLElement>("[data-table-menu]")!;
+  await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+  await userEvent.click(bill.querySelector<HTMLElement>("[data-open-table-menu]")!);
+
+  const table = partyMenu(el);
+  expect(table.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+  expect(getComputedStyle(actionSheetPart(bill.shadowRoot!)).opacity).toBe("0");
+  expect(table.querySelector('[data-action="guests"]')?.checkVisibility()).toBe(true);
+  expect(table.querySelector("[data-table-summary]")?.textContent?.trim() ?? "").toBe("");
+  const rows = [...table.querySelectorAll("[data-table-menu-table] wt-menu-row")];
+  expect(rows.length).toBeGreaterThan(5);
+  expect(
+    rows.map((row) => row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name")),
+  ).toEqual([
+    "info",
+    "pencil",
+    "menu-account",
+    "menu-rename",
+    "floor-bill",
+    "menu-move",
+    "menu-merge",
+  ]);
+  expect(
+    table.querySelector('[data-action="kitchen-note"] wt-menu-row')?.getAttribute("label"),
+  ).toBe("Kitchen note");
+
+  await userEvent.click(table.querySelector<HTMLElement>("[data-back-to-bill-menu]")!);
+  expect(table.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(bill.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+});
+
+it("keeps the bill picker on the title and switches to the chosen order", async () => {
+  const el = await mountScreen({
+    party: { ...switcherParty, tableIds: ["t4"], billCount: 2 },
+  });
+  await leaveMenuSheet(el);
+  const picked = capture(el, "switch-bill");
+  const picker = el.shadowRoot!.querySelector<HTMLElement>(
+    "[data-order-top-bar] [data-bill-switcher]",
+  )!;
+  const trigger = picker.shadowRoot!.querySelector("button")!;
+  expect(trigger.getAttribute("aria-label")).toBe("t4 · Clint");
+  await userEvent.click(trigger);
+  await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-1"]')!);
+
+  expect(picked).toEqual([{ workingOrderId: "wo-1" }]);
+  expect(menu(el).shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+});
+
+it("offers a new bill from the first bill's menu", async () => {
+  const el = await mountScreen({ bills: [bills[0]!], orderId: "wo-1" });
+  await leaveMenuSheet(el);
+  const created = capture(el, "new-bill");
+  const bill = menu(el);
+  await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+  const add = bill.querySelector<HTMLElement>('[data-action="new-bill"]');
+  expect(add?.checkVisibility()).toBe(true);
+  await userEvent.click(add!);
+
+  expect(created).toEqual([{}]);
+});
+
 describe("Table and bill actions", () => {
   it.each([false, true])(
-    "shows the warning and opens the table menu from the name (wide %s)",
+    "keeps the order warning and its Snooze out of the table sheet (wide %s)",
     async (wide) => {
       const before = [innerWidth, innerHeight] as const;
       await page.viewport(390, 844);
       try {
         const el = await mountScreen({ party: namedParty, activeTableId: "t5", inShell: wide });
-        el.tables = el.tables.map((row) => ({ ...row, signals: [noOrderWarning(openedAt)] }));
+        el.tables = el.tables.map((row) =>
+          row.id === "t5" ? { ...row, signals: [noOrderWarning(openedAt)] } : row,
+        );
         await resized(el);
         expect(el.wide).toBe(wide);
-
-        const sheet = partyMenu(el);
-        const name = sheet.shadowRoot!.querySelector("button")!;
-        const band = el.shadowRoot!.querySelector("till-table-warning-band");
-        await band?.updateComplete;
-        expect(
-          band?.shadowRoot?.querySelector("[data-table-warning-band]")?.checkVisibility(),
-        ).toBe(true);
+        const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+        await band.updateComplete;
+        const warning = band.shadowRoot!.querySelector("[data-table-warning-band]")!;
+        expect(warning.checkVisibility()).toBe(true);
+        expect(warning.textContent).toContain("Take the order");
+        expect(warning.querySelector("[data-warning-snooze]")).toBeNull();
+        const sheet = await openTableActions(el);
         const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-        const summary = `3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
-
-        await userEvent.click(name);
-        expect(popup.matches(":popover-open")).toBe(true);
-        expect(sheet.querySelector("h2")?.textContent).toBe("5 · Ana");
-        expect(sheet.querySelector("[data-table-summary]")?.textContent).toBe(summary);
-        expect(sheet.querySelector("[data-table-warning-band]")?.textContent ?? "").toContain(
-          "Take the order",
+        expect(sheet.querySelector("h2")?.textContent).toBe("5");
+        expect(sheet.querySelector("[data-table-summary]")?.textContent).toBe(
+          `seated ${clockTime(new Date(openedAt))}`,
         );
-        expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
-        const warning = sheet.querySelector("[data-table-warning-band]")!.getBoundingClientRect();
+        expect(sheet.querySelector("[data-table-warning-band], [data-warning-snooze]")).toBeNull();
+        expect(getComputedStyle(actionSheetPart(popup, "sheet")).backgroundColor).toBe(
+          tokenColour(el.shadowRoot!, "--wt-color-surface"),
+        );
         const card = sheet.querySelector("[data-table-menu-table]")!;
-        const actions = card.getBoundingClientRect();
-        expect(actions.left).toBeCloseTo(warning.left);
-        expect(actions.right).toBeCloseTo(warning.right);
-        expect
-          .soft(getComputedStyle(actionSheetPart(popup, "sheet")).backgroundColor)
-          .toBe(tokenColour(el.shadowRoot!, "--wt-color-surface"));
         expect(getComputedStyle(card).backgroundColor).toBe("rgba(0, 0, 0, 0)");
         expect(
           page.getByRole("button", { name: "Open the order", exact: true }).query(),
         ).toBeNull();
         expect(sheet.querySelector('[data-action="allergy"]')?.checkVisibility()).toBe(true);
         await userEvent.keyboard("{Escape}");
-        await expect.poll(() => name.matches(":focus")).toBe(true);
-        el.canSnoozeWarnings = true;
-        await el.updateComplete;
-        await userEvent.click(name);
-        expect(actionSheetPart(popup).matches(":focus")).toBe(true);
+        await expect.poll(() => focusOnMenu(el, sheet)).toBe(true);
+        await openTableActions(el);
         await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
         await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
         expect(focusOnMenu(el, sheet)).toBe(true);
+        await userEvent.keyboard("{Escape}");
 
-        el.bills = [];
+        el.canSnoozeWarnings = true;
         await el.updateComplete;
-        await userEvent.click(name);
-        expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
+        await band.updateComplete;
         const snoozes = capture(el, "table-warning-snooze");
-        await userEvent.click(sheet.querySelector("[data-warning-snooze]")!);
+        await userEvent.click(band.shadowRoot!.querySelector("[data-warning-snooze]")!);
         expect(snoozes).toEqual([
           { tableId: "t5", partyId: namedParty.id, kind: "no_order_yet", dueAt: openedAt },
         ]);
-        expect(popup.matches(":popover-open")).toBe(true);
+        expect(warning.checkVisibility()).toBe(true);
       } finally {
         await page.viewport(...before);
       }
     },
   );
 
-  it("opens table choices from the table name in a sheet at the bottom of a phone", async () => {
+  it("opens table choices from the table row in a sheet at the bottom of a phone", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mountScreen();
-      const sheet = el.shadowRoot!.querySelector("[data-party-menu]");
-      expect(sheet).not.toBeNull();
-      const trigger = sheet!.shadowRoot!.querySelector("button")!;
-      expect(trigger.getAttribute("aria-label")).toBe("4");
-      await userEvent.click(trigger);
+      const sheet = await openTableActions(el);
+      expect(sheet.querySelector("[data-open-table-menu] wt-menu-row")!.getAttribute("label")).toBe(
+        "4",
+      );
 
       const popup = sheet!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       expect(popup.matches(":popover-open")).toBe(true);
@@ -262,7 +340,9 @@ describe("Table and bill actions", () => {
         parseFloat(handle.height);
       expect(header.top).toBeGreaterThanOrEqual(handleBottom);
       expect(firstRow.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.bottom);
-      expect(el.shadowRoot!.activeElement).toBe(sheet!.querySelector('[data-action="allergy"]'));
+      expect(el.shadowRoot!.activeElement).toBe(sheet.querySelector("[data-back-to-bill-menu]"));
+      await userEvent.keyboard("{Tab}");
+      expect(el.shadowRoot!.activeElement).toBe(firstRow);
       const finish = sheet!.querySelector<HTMLElement>("[data-finish-table]")!;
       expect(sheet!.lastElementChild).toBe(finish);
       expect(finish.previousElementSibling?.tagName).not.toBe("HR");
@@ -274,28 +354,28 @@ describe("Table and bill actions", () => {
     }
   });
 
-  it("keeps the chevron within the trigger when a joined table's name is too long", async () => {
+  it("keeps the short table name and chevron when the bill name is too long", async () => {
     const before = [innerWidth, innerHeight] as const;
     await page.viewport(390, 844);
     try {
       setLocale("es");
-      const el = await mountScreen();
-      const longName = "Long table name ".repeat(8).trim();
-      el.tables = [{ ...table("t4", twoTables), today: { name: longName } as TableState["today"] }];
-      await el.updateComplete;
-      const menu = partyMenu(el);
-      const trigger = menu.shadowRoot!.querySelector("button")!;
-      const icon = menu.querySelector('[slot="trigger"] wt-icon')!.getBoundingClientRect();
-      const bar = el.shadowRoot!.querySelector("wt-top-bar");
-      const bounds = bar?.shadowRoot?.querySelector(".title")?.getBoundingClientRect();
-      expect(trigger.getAttribute("aria-label")).toBe(longName);
+      const longName = "Long bill name ".repeat(8).trim();
+      const el = await mountScreen({ bills: [bills[0]!, { ...bills[1]!, billName: longName }] });
+      const picker = el.shadowRoot!.querySelector("[data-bill-switcher]")!;
+      const trigger = picker.shadowRoot!.querySelector("button")!;
+      const icon = picker.querySelector('[slot="trigger"] wt-icon')!.getBoundingClientRect();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+      const bounds = bar.shadowRoot!.querySelector(".title")!.getBoundingClientRect();
+      const table = picker.querySelector(".bill-switcher-table")!;
+      const name = picker.querySelector<HTMLElement>(".bill-switcher-name")!;
+      expect(trigger.getAttribute("aria-label")).toBe(`t4 · ${longName}`);
       expect(trigger.getBoundingClientRect().height).toBeLessThan(56);
-      expect(bounds).toBeDefined();
-      expect(icon.right).toBeLessThanOrEqual(bounds!.right);
+      expect(icon.right).toBeLessThanOrEqual(bounds.right);
+      expect(table.textContent).toBe("t4 ·");
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+      expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
       const middle = (box: DOMRect) => box.left + box.width / 2;
-      const subtitle = bar!.shadowRoot!.querySelector("[part=subtitle]")!.getBoundingClientRect();
-      expect(middle(bounds!)).toBeCloseTo(middle(bar!.getBoundingClientRect()), 0);
-      expect(middle(subtitle)).toBeCloseTo(middle(bounds!), 0);
+      expect(middle(bounds)).toBeCloseTo(middle(bar.getBoundingClientRect()), 0);
     } finally {
       await page.viewport(...before);
     }
@@ -362,29 +442,21 @@ describe("Table and bill actions", () => {
           ],
         };
         const el = await mountScreen({ party });
-        const sheet = partyMenu(el);
-        const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
-        const subtitle = bar.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
-        expect(subtitle.textContent).toContain(long);
-        expect(subtitle.getBoundingClientRect().height).toBeLessThan(
-          parseFloat(getComputedStyle(subtitle).fontSize) * 1.6,
-        );
-        expect(subtitle.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
-        expect(subtitle.scrollWidth).toBeGreaterThan(subtitle.clientWidth);
-        expect(getComputedStyle(subtitle).textOverflow).toBe("ellipsis");
-        await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+        const sheet = await openTableActions(el);
         const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-        expect(popup.matches(":popover-open")).toBe(true);
-        const unsent = sheet.querySelector<HTMLElement>("[data-unsent]")!;
-        expect(unsent.textContent).toContain("Maximiliana");
-        expect(sheet.querySelector("h2")!.textContent).toContain(long);
-
-        expectFits(sheet, popup);
-        expect(unsent.getBoundingClientRect().height).toBeGreaterThan(
-          parseFloat(getComputedStyle(unsent).fontSize) * 1.8,
+        const name = sheet.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+          '[data-action="name"] wt-menu-row',
+        )!;
+        expect(name.value).toBe(long);
+        const value = name.shadowRoot!.querySelector(".value")!;
+        expect(value.getBoundingClientRect().height).toBeGreaterThan(
+          parseFloat(getComputedStyle(value).fontSize) * 1.8,
         );
+        expect(sheet.querySelector("[data-unsent]")).toBeNull();
+        expectFits(sheet, popup);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
         expectOneLineLabels(sheet);
+        await closePartyMenu(el);
 
         const { el: floorSheet } = await mountWidget<
           HTMLElementTagNameMap["till-table-details-sheet"]
@@ -399,6 +471,11 @@ describe("Table and bill actions", () => {
             floorSheet.shadowRoot!.querySelector('[data-action="name"]')?.checkVisibility(),
           )
           .toBe(true);
+        const unsent = floorSheet.shadowRoot!.querySelector<HTMLElement>("[data-unsent]")!;
+        expect(unsent.textContent).toContain("Maximiliana");
+        expect(unsent.getBoundingClientRect().height).toBeGreaterThan(
+          parseFloat(getComputedStyle(unsent).fontSize) * 1.8,
+        );
         expectOneLineLabels(floorSheet.shadowRoot!);
         const floorPopup = floorSheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!;
         expectFits(floorSheet.shadowRoot!, floorPopup.querySelector("[popover]")!);
@@ -425,7 +502,9 @@ describe("Table and bill actions", () => {
       try {
         const party: TableParty = { ...switcherParty, name: "M".repeat(PARTY_NAME_MAX) };
         const expectRoom = (root: ParentNode) => {
-          const row = root.querySelector('[data-action="name"] wt-menu-row')!;
+          const row = root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+            '[data-action="name"] wt-menu-row',
+          )!;
           expect(row.getAttribute("label")).toBe("Poner nombre a los clientes");
           const drawn = row.shadowRoot!.querySelector<HTMLElement>(".row")!;
           const style = getComputedStyle(drawn);
@@ -439,8 +518,7 @@ describe("Table and bill actions", () => {
           expect(trailing.right).toBeLessThanOrEqual(innerWidth);
         };
 
-        const sheet = partyMenu(await mountScreen({ party }));
-        await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+        const sheet = await openTableActions(await mountScreen({ party }));
         await expect
           .poll(() => sheet.querySelector('[data-action="name"]')?.checkVisibility())
           .toBe(true);
@@ -477,7 +555,7 @@ describe("Table and bill actions", () => {
       await el.updateComplete;
       expect(measure).not.toHaveBeenCalled();
 
-      await userEvent.click(partyMenu(el).shadowRoot!.querySelector("button")!);
+      await openTableActions(el);
       expect(measure).toHaveBeenCalled();
     } finally {
       measure.mockRestore();
@@ -493,8 +571,7 @@ describe("Table and bill actions", () => {
       await page.viewport(390, 844);
       try {
         const el = await mountScreen({ activeTableId: "t5" });
-        const sheet = partyMenu(el);
-        await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+        const sheet = await openTableActions(el);
         await userEvent.click(item(el, `[data-action="${action}"]`)!);
         await expect.element(page.getByRole("dialog", { name: new RegExp(title) })).toBeVisible();
         const panel = el.shadowRoot!.querySelector(editor)!.shadowRoot!.querySelector("wt-dialog")!;
@@ -527,48 +604,51 @@ describe("Table and bill actions", () => {
     },
   );
 
-  it("keeps the table name above the guest count and party name", async () => {
+  it("keeps the table in the title and puts the guest count and party name on their rows", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mountScreen({
         party: { ...twoTables, displayName: "Garcia", name: "Garcia" },
         activeTableId: "t5",
       });
-      const sheet = partyMenu(el);
-      const trigger = sheet.shadowRoot!.querySelector("button")!;
-      expect(trigger.getAttribute("aria-label")).toBe("5");
-      expect(textOf(sheet.querySelector('[slot="trigger"]')!)).toBe("5");
-      expect(
-        textOf(
-          el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
-        ),
-      ).toBe("3 guests · Garcia");
+      const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
+      const picker = bar.querySelector("[data-bill-switcher]")!;
+      const trigger = picker.shadowRoot!.querySelector("button")!;
+      expect(trigger.getAttribute("aria-label")).toBe("t5 · Clint");
+      expect(bar.shadowRoot!.querySelector("[part=subtitle]")).toBeNull();
       expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      expect(getComputedStyle(trigger).fontSize).toBe("17px");
+      expect(getComputedStyle(trigger).fontSize).toBe("18px");
 
+      const sheet = await openTableActions(el);
+      await expect.element(page.getByRole("dialog", { name: "5", exact: true })).toBeVisible();
+      expect(
+        sheet.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+          '[data-action="guests"] wt-menu-row',
+        )!.value,
+      ).toBe(3);
+      expect(
+        sheet.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+          '[data-action="name"] wt-menu-row',
+        )!.value,
+      ).toBe("Garcia");
+      await closePartyMenu(el);
       await userEvent.click(trigger);
       await commands.parkPointer();
-      await expect.element(page.getByRole("dialog", { name: "5" })).toBeVisible();
-      const title = sheet.querySelector('[slot="trigger"]')!;
-      expect(getComputedStyle(title).backgroundColor).toBe("rgb(210, 239, 251)");
+      const title = picker.querySelector('[slot="trigger"]')!;
       const icon = title.querySelector("wt-icon")!;
       expect(getComputedStyle(icon).color).toBe(getComputedStyle(title).color);
-      expect(icon.getBoundingClientRect()).toMatchObject({ width: 16, height: 12 });
+      expect(icon.getBoundingClientRect()).toMatchObject({ width: 14, height: 14 });
       expect(title.getBoundingClientRect().left).toBeGreaterThan(0);
       await userEvent.keyboard("{Escape}");
-      expect(focusOnMenu(el, sheet)).toBe(true);
+      expect(focusOnMenu(el, picker as HTMLElement)).toBe(true);
       expect(trigger.matches(":focus-visible")).toBe(true);
-      const clip = el
-        .shadowRoot!.querySelector("wt-top-bar")!
-        .shadowRoot!.querySelector(".title")!
-        .getBoundingClientRect();
+      const clip = bar.shadowRoot!.querySelector(".title")!.getBoundingClientRect();
       const button = trigger.getBoundingClientRect();
       const { outlineWidth, outlineOffset } = getComputedStyle(trigger);
       expect(parseFloat(outlineWidth)).toBeGreaterThan(0);
       const extension = parseFloat(outlineWidth) + parseFloat(outlineOffset);
       expect(button.top - extension).toBeGreaterThanOrEqual(clip.top);
       expect(button.bottom + extension).toBeLessThanOrEqual(clip.bottom);
-      await expect.poll(() => getComputedStyle(title).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       await page.viewport(1280, 900);
     }
@@ -578,8 +658,7 @@ describe("Table and bill actions", () => {
     await pageAt(390, 844);
     try {
       const el = await mountScreen();
-      const sheet = partyMenu(el);
-      await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+      const sheet = await openTableActions(el);
       const backdrop = sheet.shadowRoot!.querySelector("[popover]")!;
       const popup = actionSheetPart(backdrop);
       const order = () => el.shadowRoot!.querySelector("[data-draft-pane]")!;
@@ -624,17 +703,17 @@ describe("Table and bill actions", () => {
       },
     }));
     await el.updateComplete;
-    const sheet = partyMenu(el);
-    const trigger = sheet.shadowRoot!.querySelector("button")!;
-    expect(trigger.getAttribute("aria-label")).toBe("Terrace long");
-    expect(
-      textOf(
-        el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
-      ),
-    ).toBe("3 guests");
-    await page.getByRole("button", { name: "Terrace long", exact: true }).click();
+    const sheet = await openTableActions(el);
+    expect(sheet.querySelector("[data-open-table-menu] wt-menu-row")!.getAttribute("label")).toBe(
+      "Terrace long",
+    );
     await expect.element(page.getByRole("dialog", { name: "Terrace long" })).toBeVisible();
-    expect(sheet.querySelector("[data-saved-name]")?.textContent?.trim()).toBe("Saved as 4");
+    expect(sheet.querySelector("[data-saved-name]")).toBeNull();
+    expect(
+      sheet.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+        '[data-action="guests"] wt-menu-row',
+      )!.value,
+    ).toBe(3);
   });
 
   it.each([
@@ -643,8 +722,7 @@ describe("Table and bill actions", () => {
   ] as const)("shows the joined-table action labels in %s", async (locale, join, split) => {
     setLocale(locale);
     const el = await mountScreen();
-    const sheet = partyMenu(el);
-    await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+    const sheet = await openTableActions(el);
     const joinButton = sheet.querySelector('[data-action="join"]')!;
     const splitButton = sheet.querySelector('[data-action="split-table"]')!;
     expect(joinButton.querySelector("wt-menu-row")!.getAttribute("label")).toBe(join);
@@ -657,13 +735,11 @@ describe("Table and bill actions", () => {
     // its header; mounted bare and side by side, nothing else would be there but the table's name.
     const el = await mountScreen({ requested: true, inShell: true });
     const events = capture(el, "request-bill");
-    const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
-    expect(sheet).not.toBeNull();
-    const trigger = sheet.shadowRoot!.querySelector("button")!;
+    const sheet = await openTableActions(el);
+    const trigger = sheet.querySelector<HTMLElement>("[data-open-table-menu]")!;
     const popup = sheet.shadowRoot!.querySelector("[popover]")!;
     const control = sheet.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!;
 
-    await userEvent.click(trigger);
     expect(control.checked).toBe(true);
     await userEvent.click(control);
     expect(focusOnMenu(el, sheet)).toBe(true);
@@ -693,12 +769,11 @@ describe("Table and bill actions", () => {
       };
       await resized(el);
       expect(el.wide).toBe(false);
-      const actions = el.shadowRoot!.querySelector(".head-actions")!;
       const status = el.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
       const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
       await notice.updateComplete;
       expect(notice.open).toBe(true);
-      const controls = actions.querySelector(".head-bill-controls")!;
+      const controls = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
       const allergy = el.shadowRoot!.querySelector("[data-allergy-heading]")!;
       const change = allergy.querySelector("[data-allergy-change]")!;
       expect(change.checkVisibility()).toBe(true);
@@ -726,8 +801,7 @@ describe("Table and bill actions", () => {
     async (requested) => {
       const el = await mountScreen({ requested, inShell: true });
       const events = capture(el, "request-bill");
-      const sheet = partyMenu(el);
-      await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+      const sheet = await openTableActions(el);
       const label = sheet
         .querySelector("wt-menu-row:has(wt-switch)")!
         .shadowRoot!.querySelector(".label")!;
@@ -777,13 +851,14 @@ describe("Table and bill actions", () => {
     expect(el.shadowRoot!.querySelector("[data-pay-sheet], till-tender-pay")).not.toBeNull();
   });
 
-  it("names the bill ellipsis and keeps table actions off it", async () => {
+  it("names the bill ellipsis and keeps table actions one row inside it", async () => {
     const el = await mountScreen();
 
     expect(el.shadowRoot!.querySelectorAll("[data-table-menu]")).toHaveLength(1);
     expect(menu(el).tagName).toBe("WT-ROW-ACTIONS");
     expect(menu(el).getAttribute("label")).toBe("Bill actions");
-    expect(menu(el).querySelector("[data-table-menu-table]")).toBeNull();
+    expect(menu(el).querySelector("[data-table-menu-bill] [data-table-menu-table]")).toBeNull();
+    expect(menu(el).querySelectorAll("[data-open-table-menu]")).toHaveLength(1);
     const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")];
     expect(buttons.filter((button) => textOf(button) === "Table actions")).toEqual([]);
   });
@@ -807,9 +882,10 @@ describe("Table and bill actions", () => {
         return [left, right, bottom].map(Math.round);
       };
       const insideOrder = () => {
-        const [left, right] = bounds();
+        const [left, right, bottom] = bounds();
         expect(left).toBeGreaterThanOrEqual(orderLeft());
         expect(right).toBeLessThanOrEqual(1920);
+        expect(bottom).toBe(innerHeight);
       };
       await vi.waitFor(insideOrder);
       await expect
@@ -825,6 +901,7 @@ describe("Table and bill actions", () => {
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
       await page.viewport(390, 844);
+      await resized(el);
       await expect.poll(() => el.orderPaneInset).toBe(0);
       await leaveMenuSheet(el);
       await userEvent.click(trigger);
@@ -937,6 +1014,7 @@ describe("Table and bill actions", () => {
       items: [
         "Print the bill",
         "Full invoice",
+        "New bill",
         "Move dishes",
         "Merge bills",
         "Move this bill",
@@ -1402,7 +1480,7 @@ describe("Table and bill actions", () => {
     it("a paid bill keeps Name this bill and Receipt copy", async () => {
       const el = await mountScreen({ bills: [paid] });
 
-      expect(billActionsOf(el).items).toEqual(["Receipt copy", "Name this bill"]);
+      expect(billActionsOf(el).items).toEqual(["Receipt copy", "New bill", "Name this bill"]);
     });
 
     it("a presented bill keeps Name this bill, Move this bill, Record unpaid departure, Receipt copy, Nothing was served and Reopen bill", async () => {
@@ -1410,6 +1488,7 @@ describe("Table and bill actions", () => {
 
       expect(billActionsOf(el).items).toEqual([
         "Receipt copy",
+        "New bill",
         "Move this bill",
         "Name this bill",
         "Record unpaid departure",
@@ -1429,6 +1508,7 @@ describe("Table and bill actions", () => {
         "Print the bill",
         "Full invoice",
         "Receipt copy",
+        "New bill",
         "Move this bill",
         "Name this bill",
         "Record unpaid departure",
@@ -1523,7 +1603,7 @@ describe("Table and bill actions", () => {
       const el = await mountScreen({ busy: true });
       await userEvent.click(menu(el));
       await userEvent.click(item(el, '[data-action="merge"]')!);
-      await userEvent.click(partyMenu(el));
+      await openTableActions(el);
       await userEvent.click(item(el, '[data-action="name"]')!);
       await el.updateComplete;
 
@@ -1594,7 +1674,7 @@ describe("Table and bill actions", () => {
       const el = await mountScreen({ bills: three });
       el.personId = "me";
       el.splitRead = { partyRevision: 3, bills: [] };
-      await userEvent.click(partyMenu(el));
+      await openTableActions(el);
       await userEvent.click(item(el, '[data-action="split-table"]')!);
       await el.updateComplete;
       expect(focusOnStep(el)).toBe(true);
@@ -1647,7 +1727,7 @@ describe("Table and bill actions", () => {
       expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).not.toBeNull();
 
       el.orderId = undefined;
-      el.bills = [];
+      el.bills = [partyBill("wo-1", 1, "10.00"), partyBill("wo-3", 3, "0.00")];
       await el.updateComplete;
 
       expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).toBeNull();
@@ -1659,7 +1739,9 @@ describe("Table and bill actions", () => {
       const el = await mountScreen();
       const dialog = () => el.shadowRoot!.querySelector("till-party-name-dialog")!;
 
-      item(el, '[data-action="name"]')!.click();
+      await userEvent.click(
+        (await openTableActions(el)).querySelector<HTMLElement>('[data-action="name"]')!,
+      );
       await el.updateComplete;
       await dialog().updateComplete;
       const closed = new Promise<void>((resolve) =>
@@ -1671,7 +1753,9 @@ describe("Table and bill actions", () => {
       expect(el.shadowRoot!.querySelector("till-party-name-dialog")).toBeNull();
       expect(focusOnMenu(el, partyMenu(el))).toBe(true);
 
-      item(el, '[data-action="name"]')!.click();
+      await userEvent.click(
+        (await openTableActions(el)).querySelector<HTMLElement>('[data-action="name"]')!,
+      );
       await el.updateComplete;
       await dialog().updateComplete;
       await userEvent.keyboard("{Escape}");
@@ -1679,7 +1763,9 @@ describe("Table and bill actions", () => {
       await el.updateComplete;
       expect(focusOnMenu(el, partyMenu(el))).toBe(true);
 
-      item(el, '[data-action="name"]')!.click();
+      await userEvent.click(
+        (await openTableActions(el)).querySelector<HTMLElement>('[data-action="name"]')!,
+      );
       await el.updateComplete;
       await dialog().updateComplete;
       dialog().dispatchEvent(
@@ -1710,7 +1796,8 @@ describe("Table and bill actions", () => {
       expect(focusOnMenu(el)).toBe(true);
 
       (document.activeElement as HTMLElement | null)?.blur();
-      item(el, '[data-action="guests"]')!.click();
+      const table = await openTableActions(el);
+      await userEvent.click(table.querySelector<HTMLElement>('[data-action="guests"]')!);
       await el.updateComplete;
       const counting = el.shadowRoot!.querySelector("till-party-guests-dialog")!;
       await counting.updateComplete;

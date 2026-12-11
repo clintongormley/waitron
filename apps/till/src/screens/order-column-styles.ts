@@ -43,8 +43,8 @@ export function orderColumnShared(column: string, foot: string, grid: string) {
 }
 
 /** The wide order: the menu in one column and the order in another at `--order-column-width`, each
- * scrolling on its own, with the bar above the order, the bill controls at the top (inside the scroll area under
- * 500 px tall or while the keyboard leaves the rows too little room) and the dock
+ * scrolling on its own, with the bar above the order, the warnings and allergy details at the top
+ * (inside the scroll area under 500 px tall or when the keyboard leaves too little room), and the dock
  * under it. The grid fills the
  * box the shell holds the screen in, a till's drill box or a handheld's body, which reach the
  * window's sides and bottom (`shell-edge.ts`), so the order column meets them. `.layout` and

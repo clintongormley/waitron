@@ -1,3 +1,7 @@
+import {
+  openPartyMenu,
+  openTableMenu,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -133,10 +137,8 @@ async function mount(verb: "split-table" | "merge" | "move-dishes" = "move-dishe
   const { el: app } = await mountWidget<ActionsLeaveApp>("actions-leave-test-app", {});
   const screen = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
   await screen.updateComplete;
-  screen
-    .shadowRoot!.querySelector(verb === "split-table" ? "[data-party-menu]" : "[data-table-menu]")!
-    .shadowRoot!.querySelector<HTMLElement>("button")!
-    .click();
+  if (verb === "split-table") await openPartyMenu(screen);
+  else await openTableMenu(screen);
   await click(screen, `[data-action="${verb}"]`);
   return { app, screen };
 }

@@ -37,16 +37,23 @@ import {
   tablePartyActionStyles,
 } from "./table-party-actions.js";
 
-export function unsentText({ billNumber, ownerName, lineCount }: UnsentDraft): string {
+export function unsentText(
+  { billNumber, ownerId, ownerName, lineCount }: UnsentDraft,
+  personId = "",
+): string {
   const bill =
     billNumber === null
       ? t("floor.unsent_bill_unnumbered")
       : t("floor.unsent_bill").replace("{n}", String(billNumber));
-  return `${bill} · ${named(
-    ownerName,
-    countText(lineCount, "floor.unsent_owner", "floor.unsent_owner_one"),
-    countText(lineCount, "floor.unsent", "floor.unsent_one"),
-  )}`;
+  const description =
+    personId !== "" && ownerId === personId
+      ? countText(lineCount, "floor.unsent_yours", "floor.unsent_yours_one")
+      : named(
+          ownerName,
+          countText(lineCount, "floor.unsent_owner", "floor.unsent_owner_one"),
+          countText(lineCount, "floor.unsent", "floor.unsent_one"),
+        );
+  return `${bill} · ${description}`;
 }
 
 /** Nothing of the party is left to pay, and no tab is open that could still take a round. */
@@ -126,11 +133,12 @@ interface TableMenuDetailsOptions {
   now: number;
   savedName: string | null;
   showBillRequestChip: boolean;
+  personId: string;
 }
 
 export function tableMenuDetails(
   table: TableState,
-  { now, savedName, showBillRequestChip }: TableMenuDetailsOptions,
+  { now, savedName, showBillRequestChip, personId }: TableMenuDetailsOptions,
 ): TemplateResult | typeof nothing {
   const party = table.party;
   const look = party === null ? undefined : mapLook([table], now);
@@ -148,7 +156,7 @@ export function tableMenuDetails(
   const kitchen = kitchenProgress(table);
   if (kitchen !== "") lines.push(html`<li data-kitchen>${kitchen}</li>`);
   for (const draft of party?.unsentDrafts ?? [])
-    lines.push(html`<li data-unsent>${unsentText(draft)}</li>`);
+    lines.push(html`<li data-unsent>${unsentText(draft, personId)}</li>`);
   if (reminderDueAt(party?.reminder) <= now)
     lines.push(html`<li class="fire-due" data-fire-due>${fireWarningWords(party?.reminder)}</li>`);
   if (table.nextReservation !== null)
@@ -204,6 +212,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
 
   @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false }) personId = "";
   @property({ attribute: false }) pendingDraftSave?: PendingFloorDraftSave;
   @property({ attribute: false }) billBusy = false;
   @property({ attribute: false }) choosePartyAction?: (
@@ -391,6 +400,7 @@ export class TillTableDetailsSheet extends LitElement {
       now,
       savedName: this.savedName,
       showBillRequestChip: party === null,
+      personId: this.personId,
     });
     const choose = (action: FloorPartyAction) => {
       if (party === null) return;

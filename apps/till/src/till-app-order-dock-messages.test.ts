@@ -1,3 +1,4 @@
+import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -271,8 +272,9 @@ describe("the table order top bar", () => {
         expect(header.right).toBeCloseTo(width, 0);
 
         const back = bar.shadowRoot!.querySelector("wt-button")!;
-        expect(back.textContent?.trim()).toBe(destination);
-        expect(getComputedStyle(back.querySelector('[part="back-label"]')!).fontSize).toBe("15px");
+        await expect.element(page.elementLocator(back)).toHaveAccessibleName(destination);
+        expect(back.querySelector('wt-icon[name="home"]')).not.toBeNull();
+        expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         await userEvent.click(back);
         await expect.poll(() => tableOrder(el)).toBeNull();
         expect(
@@ -470,9 +472,10 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     expect(dock.querySelector("[data-selection-foot]")).not.toBeNull();
     await clearOfTheDock();
     await cancelSelecting(order);
-    const bill = root.querySelector(".head-bill-controls")!.textContent!;
-    expect(bill).toContain("1 of 2");
-    expect(bill).toContain("€19.00");
+    expect(root.querySelector("[data-bill-switcher]")!.getAttribute("label")).toContain("Bill 1");
+    expect(root.querySelector("[data-table-menu]")!.getAttribute("sheet-heading")).toContain(
+      "€19.00",
+    );
     await clearOfTheDock();
     await userEvent.click(change);
     await expect
@@ -490,17 +493,17 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await scrollSettled(scroller);
     expect(root.querySelector("[data-allergy-heading]")).toBeNull();
     const menu = root.querySelector("[data-party-menu]")!;
-    const trigger = menu.shadowRoot!.querySelector("button")!;
-    const bill = root.querySelector(".head-bill-controls")!;
-    expect(bill.textContent).toContain("1 of 2");
-    expect(bill.textContent).toContain("€14.00");
-    for (const control of bill.children) {
+    const title = root.querySelector("[data-bill-switcher]")!;
+    const bill = root.querySelector("[data-table-menu]")!;
+    expect(title.getAttribute("label")).toContain("Bill 1");
+    expect(bill.getAttribute("sheet-heading")).toContain("€14.00");
+    for (const control of [title, bill]) {
       const box = control.getBoundingClientRect();
       expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control)).toBe(
         true,
       );
     }
-    await userEvent.click(trigger);
+    await openPartyMenu(order);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
     await expect
       .poll(() => el.shadowRoot!.querySelector("till-party-allergy-dialog")?.mode)

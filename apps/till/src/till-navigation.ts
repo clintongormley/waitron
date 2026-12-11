@@ -775,7 +775,11 @@ export class TillNavigation {
     if (this.#writingUrl || this.#windowSteps.arrived()) return;
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
-    if (!this.screen.inShell()) return;
+    if (!this.screen.inShell()) {
+      // History can return to an order's window after sign-out resets the guard's position.
+      if (from && this.read(windowKey) !== null) this.#write(noWindow, true);
+      return;
+    }
     if (
       printAgainHistory(this.host, from, (key) => this.read(key)) ||
       this.#skipRetiredStep(from, position) ||

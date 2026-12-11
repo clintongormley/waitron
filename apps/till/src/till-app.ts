@@ -12150,6 +12150,7 @@ export class TillApp extends LitElement {
         .carriedRevisions=${this.floorCarried}
         .api=${this.api}
         .operatorSession=${this.#operatorSession}
+        .personId=${signingIn ? "" : this.operatorPersonId}
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}

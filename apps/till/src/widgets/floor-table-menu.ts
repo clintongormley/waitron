@@ -32,6 +32,7 @@ export interface FloorDetailsOptions {
   tables: readonly TableState[];
   offersJoinWith: boolean;
   api: TillApi | undefined;
+  personId: string;
   pendingDraftSave: PendingFloorDraftSave | undefined;
   billBusy: boolean;
   choose: (action: FloorPartyAction, partyId: string) => void;
@@ -54,6 +55,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .tables=${options.tables}
     .offersJoinWith=${options.offersJoinWith}
     .api=${options.api}
+    .personId=${options.personId}
     .pendingDraftSave=${options.pendingDraftSave}
     .billBusy=${options.billBusy}
     .choosePartyAction=${options.choose}

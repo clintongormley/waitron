@@ -7,7 +7,13 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import {
+  closePartyMenu,
+  openPartyMenu,
+  openTableMenu,
+  partyBill,
+  switcherParty,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { mountFooter } from "./till-table-order-screen.panel-footer.test-helpers.js";
 import { beer, leaveMenuSheet, resized } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -65,16 +71,23 @@ describe.each(["light", "dark"] as const)("the bill switcher in the %s theme", (
         { products: [], lines: [], orderId, party, bills, newBillBusy, personId },
         theme,
       );
-      const switcher = el.shadowRoot!.querySelector<WtRowActions>("[data-bill-switcher]")!;
-      expect(switcher.querySelector("[data-unsent-mark]") !== null).toBe(personId !== "");
+      await leaveMenuSheet(el);
+      const switcher = el.shadowRoot!.querySelector<WtRowActions>("[data-bill-switcher]");
+      const action =
+        switcher ??
+        el.shadowRoot!.querySelector<WtRowActions>("[data-table-menu], [data-party-menu]")!;
+      expect(switcher !== null).toBe(bills.length >= 2);
+      expect(action.querySelector("[data-bill-row-unsent-mark]") !== null).toBe(personId !== "");
       if (state === "open") {
-        switcher.show();
-        await switcher.updateComplete;
+        if (switcher) switcher.show();
+        else if (action.hasAttribute("data-table-menu")) await openTableMenu(el);
+        else await openPartyMenu(el);
+        await action.updateComplete;
         expect(
-          switcher.shadowRoot!.querySelector<HTMLElement>("[popover]")!.matches(":popover-open"),
+          action.shadowRoot!.querySelector<HTMLElement>("[popover]")!.matches(":popover-open"),
         ).toBe(true);
       }
-      await expectNoA11yViolations(switcher);
+      await expectNoA11yViolations(action);
     });
   });
 });
@@ -130,22 +143,27 @@ describe.each(["light", "dark"] as const)("Table and bill actions in the %s them
       const billMenu = el.shadowRoot!.querySelector<WtRowActions>("[data-table-menu]");
       expect(billMenu !== null).toBe(party !== null && orderId !== undefined);
       for (const menu of [
-        el.shadowRoot!.querySelector<WtRowActions>("[data-party-menu]")!,
         billMenu,
+        el.shadowRoot!.querySelector<WtRowActions>("[data-party-menu]")!,
       ]) {
         if (menu === null) continue;
         if (state === "open") {
-          menu.show();
-          await menu.updateComplete;
+          if (menu === billMenu) await openTableMenu(el);
+          else await openPartyMenu(el);
           expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
           const dialog = actionSheetPart(menu.shadowRoot!);
           expect(dialog.getAttribute("role")).toBe("dialog");
-          const heading = dialog.querySelector("h2")!;
-          expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
-          expect(heading.textContent?.trim()).toBe(menu.sheetHeading);
+          if (menu.hasAttribute("data-party-menu") && billMenu) {
+            expect(dialog.getAttribute("aria-label")).toBe(menu.querySelector("h2")!.textContent);
+          } else {
+            const heading = dialog.querySelector("h2")!;
+            expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
+            expect(heading.textContent?.trim()).toBe(menu.sheetHeading);
+          }
         }
         await expectNoA11yViolations(menu);
-        menu.hide();
+        if (state === "open" && menu.hasAttribute("data-party-menu")) await closePartyMenu(el);
+        else menu.hide();
       }
     });
   });

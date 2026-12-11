@@ -163,7 +163,9 @@ export function menuSheetFoot(
   items: number,
   amount: string | null,
   open: () => void,
+  bill?: string,
 ): TemplateResult {
+  const title = bill === undefined ? t("table.view_order") : `${t("table.view_order")} · ${bill}`;
   const fresh =
     items === 0
       ? nothing
@@ -179,7 +181,7 @@ export function menuSheetFoot(
         >`;
   return html`<wt-foot-button-bar>
     <wt-button class="menu-foot" data-menu-foot icon="chevron-down" align="start" @click=${open}
-      >${t("table.view_order")} ${fresh}</wt-button
+      >${title} ${fresh}</wt-button
     >
   </wt-foot-button-bar>`;
 }

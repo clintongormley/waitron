@@ -47,21 +47,20 @@ export function placeOrderPanels(
   root: HTMLElement | DocumentFragment,
   readInsets: () => OrderSheetInsets,
 ): void {
-  const sheet =
-    root.querySelector<HTMLElement>(".table-action-sheet[data-open]") ??
-    root
-      .querySelector("till-sent-orders")
-      ?.shadowRoot?.querySelector<HTMLElement>("[data-sent-more][data-open]") ??
-    null;
+  const sheets = [...root.querySelectorAll<HTMLElement>(".table-action-sheet[data-open]")];
+  const sent = root
+    .querySelector("till-sent-orders")
+    ?.shadowRoot?.querySelector<HTMLElement>("[data-sent-more][data-open]");
+  if (sent) sheets.push(sent);
   const panels = root.querySelectorAll<HTMLElement & { panelInset: number }>("[data-order-panel]");
   const actions = root.querySelectorAll<WtDialog>(
     "[data-table-action-dialog], [data-bill-print-panel]",
   );
-  if (sheet === null && panels.length === 0 && actions.length === 0) return;
+  if (sheets.length === 0 && panels.length === 0 && actions.length === 0) return;
   const insets = readInsets();
   for (const action of actions)
     action.style.setProperty("--wt-dialog-inset-inline-start", `${insets.start}px`);
-  placeOrderSheet(sheet, insets);
+  for (const sheet of sheets) placeOrderSheet(sheet, insets);
   for (const panel of panels) panel.panelInset = insets.start;
 }
 

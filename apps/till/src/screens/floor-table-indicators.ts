@@ -102,7 +102,7 @@ export function floorTableToken(
       tabTotal,
       status,
       reservedTime: table.nextReservation?.time ?? null,
-      unsentDrafts: table.party?.unsentDrafts.map(unsentText),
+      unsentDrafts: table.party?.unsentDrafts.map((draft) => unsentText(draft)),
       partyName: shownPartyName(table, tables),
       fireDue,
       chips: tableChips(table, now),

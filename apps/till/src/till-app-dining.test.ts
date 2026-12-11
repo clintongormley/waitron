@@ -313,6 +313,7 @@ describe("a table bill's way of selling (A1522)", () => {
   it("Take away on a saved bill switches it on the server with the bill's revision and edit", async () => {
     const { el, api } = await tableApp();
     expect(tableOrder(el).diningChoice).toBe("open");
+    expect(segmented(tableOrder(el))?.closest("[data-draft-pane] .order-lead")).not.toBeNull();
 
     await chooseWay(el, tableOrder(el), "Take away");
     await flush(el);

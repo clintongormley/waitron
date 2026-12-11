@@ -80,6 +80,40 @@ const lines = (el: TillTableDetailsSheet) =>
   );
 
 describe("till-table-details-sheet", () => {
+  it("calls the signed-in person's unsent order yours while still naming another person's", async () => {
+    const savedAt = "2026-10-26T12:00:00.000Z";
+    const el = await mount({
+      personId: "clerk",
+      table: table({
+        ...seated,
+        party: party({
+          unsentDrafts: [
+            {
+              billId: "b1",
+              billNumber: 1,
+              ownerId: "clerk",
+              ownerName: "Ana",
+              lineCount: 2,
+              savedAt,
+            },
+            {
+              billId: "b2",
+              billNumber: 2,
+              ownerId: "peer",
+              ownerName: "Ana",
+              lineCount: 1,
+              savedAt,
+            },
+          ],
+        }),
+      }),
+    });
+    expect(lines(el)).toEqual([
+      "Bill 1 · Your unsent order: 2 items",
+      "Bill 2 · Ana has an unsent order: 1 item",
+    ]);
+  });
+
   it("uses the bill amount without a draft preview when Floor shows no draft", async () => {
     const bill = { ...tabBill, total: "38.50", outstanding: "38.50" };
     const getDraftPreview = vi.fn(async () => ({

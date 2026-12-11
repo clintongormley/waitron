@@ -140,6 +140,7 @@ export const catalanOrderEntry = {
   "kitchen_note.table_hint":
     "S’imprimeix a sobre dels plats de la taula en cada tiquet d’estació i es mostra a les pantalles de cuina.",
   "kitchen_note.table_scope": "{table} · tots els comptes",
+  "kitchen_note.menu_title": "Nota de cuina",
   "kitchen_note.table_title": "Nota per a la cuina",
   "kitchen_note.title": "Nota per a l’estació",
   "kitchen_note.too_long": "La nota per a l’estació supera els 2.000 caràcters.",
@@ -308,11 +309,8 @@ export const catalanOrderEntry = {
     "{gone} es va pagar al servidor anterior i és tancat. Ara es mostra {shown}.",
   "table.bill_paid_on_old_box_unnumbered":
     "El compte es va pagar al servidor anterior i és tancat. Ara es mostra {shown}.",
-  "table.bill_position": "{position} de {count}",
   "table.bill_receipt": "Còpia del tiquet",
   "table.bill_to_pay": "{amount} per pagar",
-  "table.bills_for_party": "Comptes de {party}",
-  "table.bills_on_table": "Comptes a {party}",
   "table.bills_served_differently":
     "Aquests comptes tenen modalitats de servei diferents i no s’hi poden traspassar plats",
   "table.bills_title": "Comptes",
@@ -581,8 +579,6 @@ export const catalanOrderEntry = {
   "table.taking_over": "T’estàs fent càrrec de la comanda…",
   "table.title": "Comanda de taula",
   "table.try_action_again": "No s’ha pogut fer el canvi.",
-  "table.unsent_bill": "{bill} sense enviar",
-  "table.unsent_bills": "{n} comptes sense enviar",
   "table.unserve": "Desfés el marcatge",
   "table.unserve_n": "Desfés-ne {n}",
   "table.view_menu": "Carta",
@@ -690,7 +686,6 @@ export const valencianOrderEntry = {
     "Una altra persona té plats sense enviar en este compte i el nom no s’ha guardat.",
   "table.bills_served_differently":
     "Estos comptes tenen modalitats de servici diferents i no s’hi poden traspassar plats",
-  "table.bills_on_table": "Comptes en {party}",
   "table.cancel_extra_told": "Es trau del compte i s’avisa l’estació.",
   "table.cancel_sent": "Es trau del compte.",
   "table.cancel_started": "L’estació ja l’ha començat a preparar. Vols cancel·lar-lo i tirar-lo?",

@@ -134,8 +134,11 @@ it.each([
     await userEvent.click(panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!));
     await vi.waitFor(() => {
       expect(root.querySelector(panel)).toBeNull();
-      const menu = root.querySelector("[data-party-menu]");
+      const menu = root.querySelector("[data-table-menu]")!;
       expect(root.activeElement).toBe(menu);
+      expect(menu.shadowRoot!.activeElement).toBe(
+        menu.shadowRoot!.querySelector("button[part=trigger]"),
+      );
     });
   }
 });

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
@@ -80,13 +80,20 @@ export async function closeTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(false);
 }
 
-const partyMenu = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-party-menu]")!;
+const partyMenu = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]")!;
 
 export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
   await leaveMenuSheet(el);
   const menu = partyMenu(el);
-  await userEvent.click(page.elementLocator(menu).getByRole("button"));
-  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+  const opener = menu.querySelector<HTMLElement>("[data-open-table-menu]");
+  if (opener !== null && !tableMenuIsOpen(el)) await openTableMenu(el);
+  await menu.updateComplete;
+  await menu.shadowRoot!.querySelector("wt-step-sheet")?.updateComplete;
+  await userEvent.click(opener ?? menu.shadowRoot!.querySelector("button")!);
+  await expect
+    .poll(() => menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+    .toBe(true);
 }
 
 export async function closePartyMenu(el: TillTableOrderScreen): Promise<void> {
@@ -94,6 +101,8 @@ export async function closePartyMenu(el: TillTableOrderScreen): Promise<void> {
   expect(popup.matches(":popover-open")).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect(popup.matches(":popover-open")).toBe(false);
+  if (el.shadowRoot!.querySelector("[data-table-menu]") && tableMenuIsOpen(el))
+    await closeTableMenu(el);
 }
 
 export function billChoiceText(row: Element, part: "label" | "value"): string {

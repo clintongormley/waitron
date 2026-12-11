@@ -1,24 +1,27 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import type { WtRowActions } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { partyTitle } from "../widgets/table-targets.js";
-import { countText, t } from "../i18n/t.js";
+import { clockTime, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { tableWarning } from "../state/table-signals.js";
-import { detailsHeading, groupName, mergeMembersOf, savedNameUnder } from "../state/floor-today.js";
 import {
-  floorMenuHeading,
-  floorTableHeader,
-  floorTableMenuStyles,
-} from "../widgets/floor-table-menu.js";
-import { tableMenuDetails, tableMenuDetailsStyles } from "../widgets/table-details-sheet.js";
+  detailsHeading,
+  groupName,
+  joinMembersById,
+  mergeMembersOf,
+  tightName,
+} from "../state/floor-today.js";
+import { floorTableMenuStyles } from "../widgets/floor-table-menu.js";
 
 import {
   allergySummary,
   billRequestRow,
   finishTableButton,
   partyActionRow,
+  tableActionIcon,
   tablePartyActionStyles,
 } from "../widgets/table-party-actions.js";
 
@@ -50,20 +53,27 @@ export function orderTableHeading(
       : partyTitle(party, tables);
 }
 
+export function orderShortTableHeading(
+  tables: readonly TableState[],
+  activeTableId: string | undefined,
+  party: TableParty | null,
+  fallback: string,
+): string {
+  const table = orderMenuTable(tables, activeTableId, party);
+  return table === undefined ? fallback : tightName(table, joinMembersById(tables));
+}
+
 interface TablePartyMenuOptions {
   heading: string;
-  inert: boolean;
-  status: TemplateResult | typeof nothing;
-  backLabel: string;
-  back(): void;
+  nested: boolean;
   party: TableParty | null;
   table?: TableState | undefined;
-  outstanding?: string | null | undefined;
   allergy: PartyAllergyRead | null;
   kitchenNote: string | null | undefined;
   kitchenNoteBusy: boolean;
   requested: boolean;
   commandBusy: boolean;
+  newBill: TemplateResult | typeof nothing;
   choose(event: Event, action: TablePartyAction): void;
   place(): void;
   canSnoozeWarnings: boolean;
@@ -73,31 +83,10 @@ interface TablePartyMenuOptions {
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
   const { heading, table, party, allergy, requested, commandBusy } = options;
-  const menuHeading = table === undefined ? heading : floorMenuHeading(table, heading);
-  const now = Date.now();
-  const header =
-    table === undefined
-      ? nothing
-      : floorTableHeader(
-          table,
-          menuHeading,
-          now,
-          tableMenuDetails(table, {
-            now,
-            savedName: savedNameUnder(table, heading),
-            showBillRequestChip: false,
-          }),
-          options.outstanding,
-          options.canSnoozeWarnings,
-        );
-  const subtitle = [
-    party?.guestCount == null
-      ? null
-      : countText(party.guestCount, "table.menu_guests", "table.menu_guest"),
-    party?.name === heading ? null : party?.name,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const seated =
+    party?.openedAt === undefined
+      ? undefined
+      : fill(t("floor.menu_seated_at"), { time: clockTime(Date.parse(party.openedAt)) });
   const hasSplit = party !== null && party.tableIds.length > 1;
   const requestBill = (element: HTMLElement, checked: boolean) => {
     if (commandBusy) return;
@@ -116,107 +105,108 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
           ?disabled=${options.kitchenNoteBusy}
           @click=${(event: Event) => options.choose(event, "kitchen-note")}
         >
-          <wt-menu-row label=${t("kitchen_note.table_title")}>
+          <wt-menu-row label=${t("kitchen_note.menu_title")}>
+            ${tableActionIcon("kitchen_note.menu_title")}
             <span class="kitchen-note-value">
               <span>${options.kitchenNote}</span>
               <wt-icon name="chevron-right" size="lg"></wt-icon>
             </span>
           </wt-menu-row>
         </button>`;
-  return html`<wt-top-bar
-    data-order-top-bar
-    ?inert=${options.inert}
-    .backLabel=${options.backLabel}
-    .subtitle=${subtitle}
-    @wt-back=${options.back}
+  return html`<wt-row-actions
+    slot=${options.nested ? nothing : "action"}
+    class="party-menu table-action-sheet"
+    data-party-menu
+    data-move-split
+    ?data-keep-open=${options.nested}
+    bottom-sheet
+    ?focus-sheet=${options.canSnoozeWarnings && table !== undefined && tableWarning(table.signals) !== undefined}
+    panel
+    label=${options.nested ? heading : t("table.actions_title")}
+    sheet-heading=${options.nested ? nothing : heading}
+    sheet-label=${heading}
+    @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+      const menu = event.currentTarget as HTMLElement;
+      menu.toggleAttribute("data-open", event.detail.open);
+      if (!event.detail.open) return;
+      options.place();
+      const control = menu.querySelector("wt-switch");
+      if (control !== null) control.checked = requested;
+    }}
   >
-    <wt-row-actions
-      slot="title"
-      class="party-menu table-action-sheet"
-      data-party-menu
-      data-move-split
-      bottom-sheet
-      ?focus-sheet=${options.canSnoozeWarnings && table !== undefined && tableWarning(table.signals) !== undefined}
-      panel
-      label=${heading}
-      sheet-heading=${header === nothing ? heading : nothing}
-      sheet-label=${menuHeading}
-      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-        const menu = event.currentTarget as HTMLElement;
-        menu.toggleAttribute("data-open", event.detail.open);
-        if (!event.detail.open) return;
-        options.place();
-        const control = menu.querySelector("wt-switch");
-        if (control !== null) control.checked = requested;
-      }}
-    >
-      <span slot="trigger">
-        <span class="party-menu-name">${heading}</span>
-        <wt-icon name="chevron-down"></wt-icon>
-      </span>
-      ${header}
-      <div data-table-menu-table>
-        ${
-          party === null
-            ? note
-            : html` ${row("allergy", "allergy.title", allergySummary(allergy))} ${note}
-              ${row("guests", "table.action_guests", party.guestCount)}
-              ${row("name", "table.action_name", party.name)}
-              ${billRequestRow(requested, commandBusy, requestBill)}`
-        }
-        ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
-        ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
-      </div>
-      ${party === null ? nothing : finishTableButton(options.finish)}
-    </wt-row-actions>
-    ${options.status}
-  </wt-top-bar>`;
+    ${
+      options.nested
+        ? html`<button slot="opener" type="button" data-row-choice data-open-table-menu>
+              <wt-menu-row label=${heading} .value=${seated ?? ""} chevron>
+                <wt-icon slot="leading" name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+              </wt-menu-row>
+            </button>
+            <header class="table-order-menu-heading">
+              <button
+                type="button"
+                data-row-choice
+                data-back-to-bill-menu
+                data-keep-open
+                aria-label=${t("action.back")}
+                @click=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true })}
+              >
+                <wt-icon name="chevron-left" size="lg"></wt-icon>
+              </button>
+              <div>
+                <h2>${heading}</h2>
+                ${seated ? html`<p data-table-summary>${seated}</p>` : nothing}
+              </div>
+            </header>`
+        : nothing
+    }
+    <div data-table-menu-table>
+      ${options.newBill}
+      ${
+        party === null
+          ? note
+          : html` ${row("allergy", "allergy.title", allergySummary(allergy))} ${note}
+            ${row("guests", "table.action_guests", party.guestCount)}
+            ${row("name", "table.action_name", party.name)}
+            ${billRequestRow(requested, commandBusy, requestBill)}`
+      }
+      ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
+      ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
+    </div>
+    ${party === null ? nothing : finishTableButton(options.finish)}
+  </wt-row-actions> `;
 }
 
 const partyMenuStyles = css`
-  .party-menu {
-    --wt-menu-sheet-heading-padding-top: calc(var(--wt-space-1) - var(--wt-field-line-width));
+  .order-table-title {
     display: block;
-    max-inline-size: 100%;
-  }
-  .party-menu::part(trigger) {
-    display: flex;
-    align-items: center;
-    max-inline-size: 100%;
-    min-inline-size: 0;
-    min-block-size: var(--wt-tap-min);
-    font-size: calc((var(--wt-menu-row-label-size) + var(--wt-font-size-lg)) / 2);
-    font-weight: var(--wt-font-weight-bold);
-    padding: 0;
-  }
-  /* The top bar's title does not wrap; its sheet's lines must. */
-  .party-menu::part(popup) {
-    text-wrap: wrap;
-  }
-  .party-menu::part(trigger):focus-visible {
-    outline-offset: calc(-1 * var(--wt-focus-offset));
-  }
-  .party-menu [slot="trigger"] {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-1);
-    min-inline-size: 0;
-    padding: var(--wt-space-1);
-    border-radius: var(--wt-radius-md);
-  }
-  .party-menu-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .party-menu:is([data-open], :hover) [slot="trigger"] {
-    background: var(--wt-color-surface-lifted);
+  .party-menu {
+    --wt-menu-sheet-heading-padding-top: calc(var(--wt-space-1) - var(--wt-field-line-width));
   }
-  .party-menu [slot="trigger"] wt-icon {
-    flex: none;
-    width: var(--wt-space-4);
-    height: var(--wt-space-4);
-    transform: scaleY(0.75);
+  .party-menu::part(popup) {
+    text-wrap: wrap;
+  }
+  .table-order-menu-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+  .table-order-menu-heading :is(h2, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .table-order-menu-heading p {
+    color: var(--wt-color-text-muted);
+  }
+  [data-back-to-bill-menu] {
+    inline-size: var(--wt-tap-min);
+    border-block-end-width: 0;
+  }
+  [data-table-menu-table] > [data-row-choice]:last-child {
+    border-block-end-color: transparent;
   }
   .kitchen-note-value {
     display: flex;
@@ -238,8 +228,4 @@ const partyMenuStyles = css`
   ${tablePartyActionStyles}
 `;
 
-export const tablePartyMenuStyles = [
-  floorTableMenuStyles,
-  ...tableMenuDetailsStyles,
-  partyMenuStyles,
-];
+export const tablePartyMenuStyles = [floorTableMenuStyles, partyMenuStyles];

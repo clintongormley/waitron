@@ -16,7 +16,11 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import type { Draft, SplitSources } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import {
+  openPartyMenu,
+  partyBill,
+  switcherParty,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 import {
   countButton,
@@ -172,7 +176,7 @@ async function click(el: TillTableOrderScreen, selector: string): Promise<void> 
 }
 
 async function toPanel(el: TillTableOrderScreen, tableId = "t8"): Promise<void> {
-  await click(el, "[data-move-split]");
+  await openPartyMenu(el);
   await click(el, '[data-action="split-table"]');
   await click(el, `[data-target="${tableId}"]`);
   await settled(el);
@@ -365,7 +369,7 @@ describe("Split a table's panel", () => {
     async (locale, heading, action) => {
       setLocale(locale);
       const el = await mountScreen();
-      await userEvent.click(q(el, '[data-move-split] [slot="trigger"]')!);
+      await openPartyMenu(el);
       await userEvent.click(q(el, '[data-action="split-table"]')!);
       await el.updateComplete;
       await userEvent.click(q(el, '[data-target="t8"]')!);
@@ -419,7 +423,7 @@ describe("Split a table's panel", () => {
         table("t8", { today: { ...today, seats: 1 } }),
       ],
     });
-    await click(el, "[data-move-split]");
+    await openPartyMenu(el);
     await click(el, '[data-action="split-table"]');
 
     expect(
@@ -455,7 +459,7 @@ describe("Split a table's panel", () => {
           table("t8", { label: "5", shortName: "5", party }),
         ],
       });
-      await click(el, "[data-move-split]");
+      await openPartyMenu(el);
       await click(el, '[data-action="split-table"]');
 
       await expect
@@ -512,7 +516,7 @@ describe("Split a table's panel", () => {
     const el = await mountScreen({
       tables: [table("t7"), table("t8", { today: { name: "Window" } as TableState["today"] })],
     });
-    await click(el, "[data-move-split]");
+    await openPartyMenu(el);
     await click(el, '[data-action="split-table"]');
 
     await expect
@@ -1158,7 +1162,7 @@ describe("A803 split: the steps before the panel follow the party", () => {
   async function toList(over: Partial<TillTableOrderScreen>) {
     const el = await mountScreen({ tables: threeTables, ...over });
     const opened = heard(el, "split-table-open");
-    await click(el, "[data-move-split]");
+    await openPartyMenu(el);
     await click(el, '[data-action="split-table"]');
     expect(listOpen(el)).toBe(true);
     return { el, opened };
@@ -1173,7 +1177,11 @@ describe("A803 split: the steps before the panel follow the party", () => {
 
     expect(listOpen(el)).toBe(false);
     expect(opened).toEqual([]);
-    expect(focused(el)?.matches("[data-party-menu]")).toBe(true);
+    const menu = q(el, "[data-table-menu]")!;
+    expect(focused(el)).toBe(menu);
+    expect(menu.shadowRoot!.activeElement).toBe(
+      menu.shadowRoot!.querySelector("button[part=trigger]"),
+    );
   });
 
   it("another party taking over this bill closes the list", async () => {
@@ -1282,7 +1290,7 @@ describe("A803 split: a re-read", () => {
 
   it("a re-read: the party going closes the list of tables, which names the party", async () => {
     const el = await mountScreen();
-    await click(el, "[data-move-split]");
+    await openPartyMenu(el);
     await click(el, '[data-action="split-table"]');
     expect(q(el, "[data-split-table]")).not.toBeNull();
 
@@ -1295,7 +1303,7 @@ describe("A803 split: a re-read", () => {
 
   it("a re-read: a party with a new count keeps the list of tables", async () => {
     const el = await mountScreen();
-    await click(el, "[data-move-split]");
+    await openPartyMenu(el);
     await click(el, '[data-action="split-table"]');
 
     el.party = { ...garcia, guestCount: 9 };
@@ -1614,7 +1622,7 @@ describe("A803 split: reopening with a refusal", () => {
       ready = (event as CustomEvent<{ ready: () => void }>).detail.ready;
     });
     const moved = heard(el, "move-guests");
-    await click(el, "[data-move-split]");
+    await openPartyMenu(el);
     await click(el, '[data-action="move"]');
     await click(el, '[data-target="t8"]');
     expect(ready).toBeDefined();
@@ -1634,7 +1642,7 @@ describe("A803 split: reopening with a refusal", () => {
     expect(focused(el)?.matches("[data-split-pick] [data-action-heading]")).toBe(true);
   });
 
-  it("reopen: focus goes to the table name after Split", async () => {
+  it("reopen: focus goes to the bill menu button after Split", async () => {
     const { el, prompt } = await sentOnce();
     await refuse(el, reopenedAt({ prompt }));
 
@@ -1642,10 +1650,14 @@ describe("A803 split: reopening with a refusal", () => {
     await settled(el);
 
     expect(inPanel(el)).toBe(false);
-    expect(focused(el)?.matches("[data-party-menu]")).toBe(true);
+    const menu = q(el, "[data-table-menu]")!;
+    expect(focused(el)).toBe(menu);
+    expect(menu.shadowRoot!.activeElement).toBe(
+      menu.shadowRoot!.querySelector("button[part=trigger]"),
+    );
   });
 
-  it("reopen: focus goes to the table name after Back, which comes by way of the tables", async () => {
+  it("reopen: focus goes to the bill menu button after Back, which comes by way of the tables", async () => {
     const { el, prompt } = await sentOnce();
     await refuse(el, reopenedAt({ prompt }));
 
@@ -1658,7 +1670,11 @@ describe("A803 split: reopening with a refusal", () => {
     await settled(el);
 
     expect(inPanel(el)).toBe(false);
-    expect(focused(el)?.matches("[data-party-menu]")).toBe(true);
+    const menu = q(el, "[data-table-menu]")!;
+    expect(focused(el)).toBe(menu);
+    expect(menu.shadowRoot!.activeElement).toBe(
+      menu.shadowRoot!.querySelector("button[part=trigger]"),
+    );
   });
 });
 

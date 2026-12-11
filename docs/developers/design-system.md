@@ -591,7 +591,7 @@ handle is `part="handle"`, so a sheet can take its touch gestures.
 
 `wt-top-bar`: set `back-label` to the previous screen's name and handle `wt-back` to navigate. Set
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
-`wt-back`. Set `back-disabled` while the editor is saving. The `action` slot holds a named icon
+`wt-back`. Set `back-icon="home"` for the order’s Tables action and use `back-label` to name it. Set `back-disabled` while the editor is saving. The `action` slot holds a named icon
 button. `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 
@@ -935,7 +935,7 @@ sheet goes inside an element marked `data-keep-open`, and so does a `wt-dialog` 
 the mark, a tap on the dropdown's trigger closes the sheet, as any action does.
 
 When you supply a native button with its own role or checked state, include `actionChoiceStyles`
-and give the button `data-row-choice`, with a labelled `wt-menu-row` inside it. The outer button
+and give the button `data-row-choice`, with a labelled `wt-menu-row` inside it. For a leading icon, put a decorative `wt-icon` in the row’s `leading` slot. The outer button
 keeps the action, its checked state and focus. A busy choice is `aria-disabled="true"` and
 `aria-busy="true"`, with `busy` on its `wt-menu-row`; its page ignores presses on it.
 

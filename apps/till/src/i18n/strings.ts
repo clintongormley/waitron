@@ -437,6 +437,7 @@ export const en = {
   "kitchen_note.add": "+ Note for the station",
   "kitchen_note.heading": "For the station",
   "kitchen_note.title": "Note for the station",
+  "kitchen_note.menu_title": "Kitchen note",
   "kitchen_note.table_title": "Note for the kitchen",
   "kitchen_note.table_scope": "{table} · all bills",
   "kitchen_note.table_hint":
@@ -1533,6 +1534,8 @@ export const en = {
   "floor.unsent_one": "An unsent order: 1 item",
   "floor.unsent_owner": "{name} has an unsent order: {n} items",
   "floor.unsent_owner_one": "{name} has an unsent order: 1 item",
+  "floor.unsent_yours": "Your unsent order: {n} items",
+  "floor.unsent_yours_one": "Your unsent order: 1 item",
   "floor.unsent_mark": "Unsent",
   // Spatial floor plan. The view toggles name the view they switch TO.
   "floor.view_map": "Map",
@@ -2155,9 +2158,6 @@ export const en = {
   "table.bill_credited": "Receipt cancelled and the bill reopened. The dishes are on {shown}.",
   "table.bill_credited_full":
     "The invoice to {customer} is cancelled and the bill reopened. The dishes are on {shown}.",
-  "table.bill_position": "{position} of {count}",
-  "table.unsent_bill": "{bill} unsent",
-  "table.unsent_bills": "{n} bills unsent",
   "table.new_bill_menu": "New bill",
   "table.pick_count": "{count} of {total}",
   "table.move_dishes_floor": "Payments keep {amount} on this bill: move fewer dishes",
@@ -2383,8 +2383,6 @@ export const en = {
   "locale.save_failed": "Could not save your language.",
   "table.error": "Request unsuccessful, please try again.",
   "table.bills_title": "Bills",
-  "table.bills_on_table": "Bills on {party}",
-  "table.bills_for_party": "Bills for {party}",
   // `{party}` is the party's display name; `{n}` the number the bill holds at its table; `{name}`
   // the name staff gave the bill.
   "table.bill_of": "{party} · Bill {n}",
@@ -3529,6 +3527,7 @@ export const es: Record<StringKey, string> = {
   "kitchen_note.add": "+ Nota para la estación",
   "kitchen_note.heading": "Para la estación",
   "kitchen_note.title": "Nota para la estación",
+  "kitchen_note.menu_title": "Nota de cocina",
   "kitchen_note.table_title": "Nota para la cocina",
   "kitchen_note.table_scope": "{table} · todas las cuentas",
   "kitchen_note.table_hint":
@@ -4612,6 +4611,8 @@ export const es: Record<StringKey, string> = {
   "floor.unsent_one": "Un pedido sin enviar: 1 artículo",
   "floor.unsent_owner": "{name} tiene un pedido sin enviar: {n} artículos",
   "floor.unsent_owner_one": "{name} tiene un pedido sin enviar: 1 artículo",
+  "floor.unsent_yours": "Tu pedido sin enviar: {n} artículos",
+  "floor.unsent_yours_one": "Tu pedido sin enviar: 1 artículo",
   "floor.unsent_mark": "Sin enviar",
   "floor.view_map": "Mapa",
   "floor.view_list": "Lista",
@@ -5236,9 +5237,6 @@ export const es: Record<StringKey, string> = {
   "table.bill_credited": "Ticket anulado y cuenta reabierta. Los platos están en {shown}.",
   "table.bill_credited_full":
     "Se ha anulado la factura a {customer} y se ha reabierto la cuenta. Los platos están en {shown}.",
-  "table.bill_position": "{position} de {count}",
-  "table.unsent_bill": "{bill} sin enviar",
-  "table.unsent_bills": "{n} cuentas sin enviar",
   "table.new_bill_menu": "Cuenta nueva",
   "table.pick_count": "{count} de {total}",
   "table.move_dishes_floor": "Los pagos retienen {amount} en esta cuenta: mueve menos platos",
@@ -5464,8 +5462,6 @@ export const es: Record<StringKey, string> = {
   "locale.save_failed": "No se pudo guardar tu idioma.",
   "table.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "table.bills_title": "Cuentas",
-  "table.bills_on_table": "Cuentas de {party}",
-  "table.bills_for_party": "Cuentas de {party}",
   "table.bill_of": "{party} · Cuenta {n}",
   "table.bill_of_named": "{party} · Cuenta {n} · {name}",
   "table.bill_of_unnumbered": "{party} · Cuenta",

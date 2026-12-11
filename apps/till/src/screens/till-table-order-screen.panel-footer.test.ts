@@ -374,7 +374,7 @@ describe("A803 no tab panel", () => {
     await resized(el);
     const head = [
       ...el.shadowRoot!.querySelectorAll<HTMLElement>(
-        ".head-actions > :not(.head-bill-controls), .head-bill-controls > *, .order-lead > *",
+        "[data-order-top-bar] > [data-bill-switcher], [data-order-top-bar] > [data-table-menu], .head-actions > *, .order-lead > *",
       ),
     ];
     const bar = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
@@ -391,7 +391,7 @@ describe("A803 no tab panel", () => {
             ? "menu"
             : node.localName,
       ),
-    ).toEqual(el.wide ? ["switcher", "menu"] : ["till-table-status", "switcher", "menu"]);
+    ).toEqual(el.wide ? ["switcher", "menu"] : ["switcher", "menu", "till-table-status"]);
     expect(head.map((node) => node.textContent!.replace(/\s+/g, " ").trim())).not.toContain("Tab");
     expect(q(el, ".drawer-handle, .badge, [data-drawer]")).toBeNull();
   });

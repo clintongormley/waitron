@@ -721,6 +721,8 @@ think: less is more". Approved drawings and every decision are in the spec
   Options without a course field. Nothing opens inside the list.
 - **One check at Send** in place of two dialogs.
 - **Tips default to on, and Pay shows the guest's bill whether or not tips are on.**
+- **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
+  the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
 
 ## A1988. The Counter on the new order column

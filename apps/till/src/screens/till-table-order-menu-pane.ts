@@ -3,6 +3,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { compareDecimal, decimal, type BillSetMenuState } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
+import { billNumberLabel, shownBills } from "../state/bill-state.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { newOrderItems } from "../state/new-order-count.js";
@@ -116,7 +117,12 @@ export class TableOrderMenuPane {
     const setMenu = this.options.setMenu();
     const rise = setMenu.risePriced ? newOrderRise(store.lines, setMenu.quotedBill) : decimal("0");
     const amount = compareDecimal(rise, decimal("0")) > 0 ? this.options.money(rise) : null;
-    return menuSheetFoot(newOrderItems(store.lines), amount, this.options.requestOrder);
+    const bill = this.options.shownBill();
+    const name =
+      shownBills(this.screen.bills).length < 2 || bill === undefined
+        ? undefined
+        : (bill.billName ?? billNumberLabel(bill));
+    return menuSheetFoot(newOrderItems(store.lines), amount, this.options.requestOrder, name);
   }
 
   #servicePeriod() {

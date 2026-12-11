@@ -13,6 +13,7 @@ import {
 import {
   billChoiceText,
   openPartyMenu,
+  openTableMenu,
   switchToBill,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { withCurrentKitchenStamps } from "../test/kitchen-stamps.js";
@@ -2347,8 +2348,8 @@ describe("till-app: table actions on the party", () => {
       });
       await flush(el);
       const order = tableOrder(el)!;
-      const menu = order.shadowRoot!.querySelector("[data-party-menu]")!;
-      const opener = menu.shadowRoot!.querySelector("button")!;
+      const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
+      const opener = menu.shadowRoot!.querySelector("button[part=trigger]")!;
       const editor = () => order.shadowRoot!.querySelector("till-party-name-dialog");
       await expect.poll(editor).not.toBeNull();
       await page.viewport(390, 844);
@@ -12200,10 +12201,11 @@ describe("till-app: Split a table's list of tables", () => {
     const order = await openPartyTable(el);
     emit(order, "merge-bills", { fromBillId: "wo-check" });
     await flush(el);
-    for (const selector of ["[data-move-split]", '[data-action="split-table"]']) {
-      await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>(selector)!);
-      await flush(el);
-    }
+    await openPartyMenu(order);
+    await userEvent.click(
+      order.shadowRoot!.querySelector<HTMLElement>('[data-action="split-table"]')!,
+    );
+    await flush(el);
     expect(order.shadowRoot!.querySelector("[data-split-table]")).not.toBeNull();
 
     floor.left = true;
@@ -12231,10 +12233,11 @@ describe("till-app: Split a table's list of tables", () => {
     const order = await openPartyTable(el);
     emit(order, "merge-bills", { fromBillId: "wo-check" });
     await flush(el);
-    for (const selector of ["[data-move-split]", '[data-action="split-table"]']) {
-      await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>(selector)!);
-      await flush(el);
-    }
+    await openPartyMenu(order);
+    await userEvent.click(
+      order.shadowRoot!.querySelector<HTMLElement>('[data-action="split-table"]')!,
+    );
+    await flush(el);
     expect(order.shadowRoot!.querySelector("[data-split-table]")).not.toBeNull();
 
     floor.left = true;
@@ -12563,8 +12566,9 @@ describe("till-app: table relocation editing observations", () => {
   /** Picks Table 7 for `verb` through the screen, which asks no bill question. */
   async function relocationPrompt(el: TillApp, verb: string): Promise<void> {
     const order = tableOrder(el)!;
-    const trigger = verb === "move-bill" ? "[data-table-menu]" : "[data-party-menu]";
-    for (const selector of [trigger, `[data-action="${verb}"]`, '[data-target="t7"]']) {
+    if (verb === "move-bill") await openTableMenu(order);
+    else await openPartyMenu(order);
+    for (const selector of [`[data-action="${verb}"]`, '[data-target="t7"]']) {
       await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>(selector)!);
       await flush(el);
     }

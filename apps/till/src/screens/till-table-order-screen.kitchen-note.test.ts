@@ -1,3 +1,4 @@
+import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -47,7 +48,7 @@ const menuNote = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-party-menu] [data-action="kitchen-note"]');
 
 async function openMenu(el: TillTableOrderScreen) {
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!);
+  await openPartyMenu(el);
 }
 
 it("opens the table-wide note from its menu under Allergies", async () => {
@@ -73,7 +74,9 @@ it("opens the table-wide note from its menu under Allergies", async () => {
   await userEvent.click(top.shadowRoot!.querySelector("wt-button")!);
   await vi.waitFor(() => expect(widget(el).shadowRoot!.querySelector("wt-dialog")).toBeNull());
   const menu = el.shadowRoot!.querySelector("[data-party-menu]")!;
-  expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+  expect(menu.shadowRoot!.activeElement).toBe(
+    menu.shadowRoot!.querySelector("button[part=trigger]"),
+  );
 });
 
 it("keeps the editor visible and preserves its draft when the till narrows", async () => {

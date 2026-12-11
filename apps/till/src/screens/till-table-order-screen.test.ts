@@ -3777,9 +3777,7 @@ describe("till-table-order-screen", () => {
       >("till-table-status");
       expect(status!.party).toBe(p1);
       expect(status!.tables).toBe(tables);
-      expect(
-        status!.nextElementSibling!.firstElementChild!.hasAttribute("data-bill-switcher"),
-      ).toBe(true);
+      expect(el.shadowRoot!.querySelector("[data-order-top-bar] [slot=title]")).not.toBeNull();
     });
 
     it("on a phone in Spanish, a warning band leaves the head buttons on one line", async () => {
@@ -3798,7 +3796,6 @@ describe("till-table-order-screen", () => {
         ];
         await page.viewport(390, 844);
         const { el } = await mount({ tables, party: p1, lines: [pendingLine, servedLine] });
-        const actions = el.shadowRoot!.querySelector(".head-actions")!;
         const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
         await band.updateComplete;
         const bandBox = band
@@ -3817,12 +3814,14 @@ describe("till-table-order-screen", () => {
           }
           return most;
         };
-        const tab = actions.querySelector<HTMLElement>("[data-bill-switcher]")!;
-        const backLabel = el
-          .shadowRoot!.querySelector("wt-top-bar")!
-          .shadowRoot!.querySelector('[part="back-label"]')!;
-        expect([tab, backLabel].map(linesOf)).toEqual([1, 1]);
-        expect(tab.getBoundingClientRect().top).toBeGreaterThanOrEqual(bandBox.bottom);
+        const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
+        const title = bar.querySelector('[slot="title"]')!;
+        const back = bar.shadowRoot!.querySelector('[part="back"] wt-button')!;
+        const menu = bar.querySelector('[slot="action"]')!;
+        expect(linesOf(title)).toBe(1);
+        expect(back.querySelector('wt-icon[name="home"]')).not.toBeNull();
+        expect(back.getBoundingClientRect().top).toBeCloseTo(menu.getBoundingClientRect().top, 0);
+        expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(bandBox.top);
       } finally {
         setLocale(locale);
         await page.viewport(414, 896);
@@ -3830,10 +3829,7 @@ describe("till-table-order-screen", () => {
     });
 
     async function toMenu(el: TillTableOrderScreen): Promise<void> {
-      el.shadowRoot!.querySelector("[data-move-split]")!
-        .shadowRoot!.querySelector<HTMLElement>("button")!
-        .click();
-      await el.updateComplete;
+      await openPartyMenu(el);
     }
     const targetHeading = (el: TillTableOrderScreen) =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-full-screen-panel"]>(
@@ -4171,6 +4167,7 @@ describe("till-table-order-screen", () => {
       expect(alone.el.shadowRoot!.querySelector('[data-action="split-table"]')).toBeNull();
       expect(alone.el.shadowRoot!.querySelector('[data-action="name"]')).not.toBeNull();
 
+      alone.host.remove();
       const atTwo = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables(true) });
       await toMenu(atTwo.el);
       expect(
@@ -4285,6 +4282,7 @@ describe("till-table-order-screen", () => {
         "9",
       );
 
+      one.host.remove();
       const two = await mount({ lines: [pendingLine], orderId: "wo-4", ...numbered(true) });
       await toMenu(two.el);
       click(two.el, '[data-action="join"]');
@@ -4297,18 +4295,21 @@ describe("till-table-order-screen", () => {
       const tables = floor.tables.map((table) =>
         table.party?.id === party.id ? { ...table, party } : table,
       );
+      two.host.remove();
       const words = await mount({ lines: [pendingLine], orderId: "wo-4", party, tables });
       await toMenu(words.el);
       click(words.el, '[data-action="move"]');
       await words.el.updateComplete;
       expect(subtitle(words.el)).toBe("from Table 4 and Table 5");
 
+      words.host.remove();
       const named = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
       await toMenu(named.el);
       click(named.el, '[data-action="move"]');
       await named.el.updateComplete;
       expect(subtitle(named.el)).toBe("from Ana (Table 4)");
 
+      named.host.remove();
       const namedNumbered = numbered(true);
       const ana = { ...namedNumbered.party, name: "Ana", displayName: "Ana" };
       const anaTables = namedNumbered.tables.map((table) =>
