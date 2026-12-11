@@ -282,8 +282,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   /** A tap on greyed-out Cash or Other card machine starts nothing and says that the payment could
-   * not be confirmed: in place of a refusal saying only that the card or the box did not answer,
-   * after any other. */
+   * not be confirmed: in place of `card_timeout` or `sale.unconfirmed`, after any other refusal. */
   #unlessBarred(open: () => void): void {
     if (!this.readerOnly) open();
     else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;

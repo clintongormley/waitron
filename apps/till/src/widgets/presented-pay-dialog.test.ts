@@ -1189,6 +1189,23 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(actions(el).error).toBe(refusalText({ code: "bill.allocation_changed" }));
   });
 
+  it("the same refusal object returning after Check again is said alone", async () => {
+    const refusal = { code: "clock.unconfirmed" };
+    const el = await mount({ readerOnly: true, refusal });
+    await pick(el, "cash");
+    expect(actions(el).error).toBe(`${refusalText(refusal)} ${said()}`);
+
+    await take(el);
+    el.busy = true;
+    el.refusal = null;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = refusal;
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(refusalText(refusal));
+  });
+
   it("says only what failed once more when Check again gets no answer again after a tap", async () => {
     const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
     await pick(el, "cash");
