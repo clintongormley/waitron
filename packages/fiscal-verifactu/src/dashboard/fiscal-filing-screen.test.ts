@@ -766,6 +766,11 @@ describe("vf-fiscal-filing-screen", () => {
     const table = root.querySelector("wt-data-table")!;
     await table.updateComplete;
     expect(table.shadowRoot!.querySelector('tr[data-row-key="later/case"]')).toBeNull();
+    // Let the dialog open before the address handler finishes waiting for the table redraw.
+    let finishRedraw!: (updated: boolean) => void;
+    const redraw = new Promise<boolean>((resolve) => (finishRedraw = resolve));
+    const delayedRedraw = vi.spyOn(table, "updateComplete", "get").mockReturnValue(redraw);
+    onTestFinished(() => finishRedraw(true));
 
     const details = root.querySelector<HTMLElementTagNameMap["wt-modal"]>(
       "wt-modal[data-test=case-details]",
@@ -774,8 +779,13 @@ describe("vf-fiscal-filing-screen", () => {
     await vi.waitFor(() => expect(details.open).toBe(true));
     expect(location.pathname).toBe(address);
     expect(pushed).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(details.opener).toBe(link));
+    delayedRedraw.mockRestore();
     await table.updateComplete;
     expect(table.shadowRoot!.querySelector('tr[data-row-key="later/case"]')).not.toBeNull();
+    finishRedraw(true);
+    await redraw;
+    await screen.updateComplete;
     const closed = new Promise((resolve) =>
       details.addEventListener("wt-close", resolve, { once: true }),
     );
