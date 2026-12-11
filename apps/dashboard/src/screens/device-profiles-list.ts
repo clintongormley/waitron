@@ -1,6 +1,6 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
-import { encodePathSegment, rowActionTail, type DataTableColumn } from "@waitron/ui";
+import { rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
@@ -13,7 +13,8 @@ import type { Station } from "../api/kitchen-api.js";
 import { CAPABILITY_FLAGS, isSharedDisplay, type CapabilityFlag } from "../device-profile-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { devicesAddress } from "../navigation.js";
+import { deviceProfileAddress, devicesAddress } from "../navigation.js";
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import {
   KITCHEN_ACTIONS,
   KITCHEN_NAVIGATION,
@@ -23,6 +24,8 @@ import {
 } from "../widgets/device-profile-kitchen.js";
 
 export const deviceProfilesListStyles = css`
+  ${tableTextLinkStyles}
+
   wt-data-table::part(profile-line) {
     display: block;
     overflow-wrap: anywhere;
@@ -42,7 +45,6 @@ export const deviceProfilesListStyles = css`
     align-items: center;
     min-block-size: var(--wt-tap-min);
     min-inline-size: var(--wt-tap-min);
-    color: var(--wt-color-primary-text);
   }
 
   wt-data-table[phone-rows]::part(profile-device-link) {
@@ -51,11 +53,6 @@ export const deviceProfilesListStyles = css`
     align-items: flex-start;
     padding-block-start: var(--wt-space-1);
     margin-block: calc(-1 * var(--wt-space-1)) calc(1lh + var(--wt-space-1) - var(--wt-tap-min));
-  }
-
-  wt-data-table::part(profile-device-link):focus-visible {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
   }
 
   wt-data-table::part(profile-device-status) {
@@ -276,7 +273,7 @@ function actionsColumn(context: DeviceProfilesList): DataTableColumn<DeviceProfi
 function usedBy(id: string, usage: NonNullable<DeviceProfilesList["usage"]>): TemplateResult {
   const count = typeof usage === "string" ? 0 : (usage.get(id)?.length ?? 0);
   if (count > 0)
-    return html`<a part="profile-device-link" href=${devicesAddress(id)}>
+    return html`<a part="profile-device-link table-text-link" href=${devicesAddress(id)}>
       ${count === 1 ? t("device_profiles.one_device") : fill("device_profiles.device_count", { count: String(count) })}
     </a>`;
   const label =
@@ -407,7 +404,7 @@ export function renderDeviceProfilesTable(context: DeviceProfilesList): Template
     .phoneRow=${phoneRow}
     wrap-to-fit
     .rowKey=${(profile: DeviceProfile) => profile.id}
-    .rowHref=${(profile: DeviceProfile) => `/device-profiles/profile/${encodePathSegment(profile.id)}`}
+    .rowHref=${(profile: DeviceProfile) => deviceProfileAddress(profile.id)}
     .rowClick=${(profile: DeviceProfile) => context.onEdit(profile.id)}
     .rowClickLabel=${(profile: DeviceProfile) => `${t("action.edit")}: ${profile.name}`}
     .loading=${context.loading}

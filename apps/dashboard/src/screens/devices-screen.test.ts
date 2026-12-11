@@ -1315,7 +1315,7 @@ describe("the device table", () => {
     }
   });
 
-  it("shows each device's resolved receipt, slip, drawer and reader names", async () => {
+  it("shows inherited names, explicit names and supported roles with no assignment", async () => {
     await wideDeviceTable();
     const equipped: DeviceRow = {
       ...devices[0]!,
@@ -1347,25 +1347,107 @@ describe("the device table", () => {
         },
       ],
     };
-    const api = stubApi({ listDevices: vi.fn().mockResolvedValue([equipped]) });
+    const api = stubApi({
+      listDevices: vi
+        .fn()
+        .mockResolvedValue([
+          equipped,
+          { ...devices[1]!, deviceProfileId: "dp3" },
+          { ...equipped, id: "d3", deviceProfileId: "dp2", equipment: [] },
+        ]),
+      listDeviceProfiles: vi.fn().mockResolvedValue([
+        {
+          ...deviceProfiles[0],
+          capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
+        },
+        ...deviceProfiles.slice(1),
+      ]),
+    });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
     await flush(el);
-    expect(deepText(el, "[data-test=device-receipt-d1]")).toBe("");
+    expect(deepText(el, "[data-test=device-receipt-d1]")).toBe("Kitchen");
     expect(deepText(el, "[data-test=device-slip-d1]")).toBe("Terrace");
-    expect(deepText(el, "[data-test=device-drawer-d1]")).toBe("");
-    expect(deepText(el, "[data-test=device-reader-d1]")).toBe("");
+    expect(deepText(el, "[data-test=device-drawer-d1]")).toBe(t("equipment.none"));
+    expect(deepText(el, "[data-test=device-invoice-d1]")).toBe(t("equipment.none_printer"));
+    expect(deepText(el, "[data-test=device-reader-d1]")).toBe("Front counter");
+    expect(deepText(el, "[data-test=device-receipt-d2]")).toBe("—");
+    expect(deepText(el, "[data-test=device-receipt-d3]")).toBe("—");
+    expect(
+      dq(devicesTable(el).shadowRoot!, "[data-test=device-drawer-d1]")?.getAttribute("part"),
+    ).toBe("equipment-muted");
+    expect(q(el, "[data-test=inherited-note]")).not.toBeNull();
   });
 
   it("draws no card reader column for a session that cannot manage readers", async () => {
     await wideDeviceTable();
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
-      api: stubApi(),
+      api: stubApi({
+        listDevices: vi.fn().mockResolvedValue([
+          {
+            ...devices[0],
+            equipment: [
+              {
+                role: "card_terminal",
+                selection: "default",
+                chosenId: null,
+                resolved: { id: "r1", name: "Front counter", available: true },
+              },
+            ],
+          },
+        ]),
+        listDeviceProfiles: vi
+          .fn()
+          .mockResolvedValue([{ ...deviceProfiles[0], capabilities: ["integrated-card-payment"] }]),
+      }),
       canManageReaders: false,
     });
     await flush(el);
     expect(devicesTable(el).columns.map((c) => c.key)).not.toContain("reader");
     expect(dq(el.shadowRoot!, "[data-test=device-receipt-d1]")).not.toBeNull();
     expect(dq(el.shadowRoot!, "[data-test=device-reader-d1]")).toBeNull();
+    expect(q(el, "[data-test=inherited-note]")).toBeNull();
+    el.canManageReaders = true;
+    await flush(el);
+    expect(q(el, "[data-test=inherited-note]")).not.toBeNull();
+  });
+
+  it("keeps resolved names and leaves unknown assignments blank when profiles cannot be read", async () => {
+    await wideDeviceTable();
+    let refuseProfiles!: (error: Error) => void;
+    const profiles = new Promise<DeviceProfile[]>((_resolve, reject) => {
+      refuseProfiles = reject;
+    });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+      canChangeProfiles: false,
+      api: stubApi({
+        listDevices: vi.fn().mockResolvedValue([
+          {
+            ...devices[0],
+            equipment: [
+              {
+                role: "receipt",
+                selection: "default",
+                chosenId: null,
+                resolved: { id: "pr1", name: "Kitchen", available: false },
+              },
+            ],
+          },
+        ]),
+        listDeviceProfiles: vi.fn(() => profiles),
+      }),
+    });
+    const expectEquipment = () => {
+      expect(deepText(el, "[data-test=device-receipt-d1]")).toBe("Kitchen");
+      expect(deepText(el, "[data-test=device-slip-d1]")).toBe("");
+      expect(
+        devicesTable(el).columns.find(({ key }) => key === "slip")!.sortValue!(devices[0]!),
+      ).toBe("");
+    };
+    await flush(el);
+    expectEquipment();
+    refuseProfiles(new Error("Profile read refused"));
+    await flush(el);
+    expectEquipment();
   });
 
   it("shows the equipment columns to someone whose remembered columns predate them, after Shows", async () => {
@@ -1525,13 +1607,13 @@ describe("the Edit dialog", () => {
       expect(payload).not.toHaveProperty(key);
   });
 
-  it("kitchen rows leave every printer and drawer cell empty", async () => {
+  it("kitchen rows show a dash for unsupported printers and drawers", async () => {
     await wideDeviceTable();
     const el = await openEdit(editApi(), "k1");
     for (const key of ["receipt", "slip", "drawer", "invoice"]) {
       const cell = dq(el.shadowRoot!, `[data-test=device-${key}-k1]`)!;
-      expect(cell.textContent!.trim()).toBe("");
-      expect(cell.closest("td")!.textContent!.trim()).toBe("");
+      expect(cell.textContent!.trim()).toBe("—");
+      expect(cell.closest("td")!.textContent!.trim()).toBe("—");
     }
   });
 
@@ -1874,6 +1956,12 @@ describe("the Edit dialog", () => {
     const el = await openEdit(
       editApi({
         listDevices: vi.fn().mockResolvedValue([bare]),
+        listDeviceProfiles: vi.fn().mockResolvedValue([
+          {
+            ...editProfiles[0],
+            capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
+          },
+        ]),
         getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
       }),
     );
@@ -3381,6 +3469,7 @@ describe("the Edit dialog", () => {
       ...editProfiles[0]!,
       receiptPrinterDefaultId: "pr1",
       paymentSlipPrinterDefaultId: "pr2",
+      capabilities: ["print-receipt", "open-cash-drawer"],
       cashDrawerPrinterIds: ["pr1"],
     };
     const onDefault: DeviceRow = { ...till, receiptPrinterId: null, paymentSlipPrinterId: null };
@@ -3396,7 +3485,8 @@ describe("the Edit dialog", () => {
       });
     }
 
-    it("leaves inherited equipment blank while the same explicit printer is shown", async () => {
+    it("marks an inherited printer while showing the same explicit printer without a mark", async () => {
+      await wideDeviceTable();
       const inherited: RoleEquipment = {
         role: "receipt",
         selection: "default",
@@ -3414,19 +3504,18 @@ describe("the Edit dialog", () => {
         equipmentApi({ listDevices: vi.fn().mockResolvedValue([device, explicit, kitchen]) }),
       );
       const cell = dq(el.shadowRoot!, "[data-test=device-receipt-t1]")!;
-      const cue = cell.nextElementSibling!;
-      expect(cell.textContent!.trim()).toBe("");
-      expect(cue.textContent!.trim()).toBe(`Kitchen ${t("devices.from_profile")}`);
-      expect(getComputedStyle(cue).clip).toBe("rect(0px, 0px, 0px, 0px)");
-      expect(deepText(el, "[data-test=device-receipt-t2]")).toBe("Kitchen");
-      expect(
-        dq(el.shadowRoot!, `[data-test=device-receipt-${kitchen.id}]`)!
-          .closest("td")!
-          .textContent!.trim(),
-      ).toBe("");
+      expect(cell.textContent!.trim()).toBe("Kitchen");
+      expect(cell.querySelector("dashboard-inherited-mark")?.spoken).toBe(
+        t("devices.from_profile"),
+      );
+      const explicitCell = dq(el.shadowRoot!, "[data-test=device-receipt-t2]")!;
+      expect(explicitCell.textContent!.trim()).toBe("Kitchen");
+      expect(explicitCell.querySelector("dashboard-inherited-mark")).toBeNull();
+      expect(deepText(el, `[data-test=device-receipt-${kitchen.id}]`)).toBe("—");
       const receipt = devicesTable(el).columns.find((column) => column.key === "receipt")!;
       expect(receipt.sortValue!(device)).toBe("Kitchen");
       expect(receipt.sortValue!(explicit)).toBe("Kitchen");
+      expect(receipt.sortValue!(kitchen)).toBe("");
     });
 
     it("groups the existing device fields under headings without tabs", async () => {
@@ -3528,6 +3617,7 @@ describe("the Edit dialog", () => {
         { chosenId: "pr2", name: "Terrace", a4: false, defaulted: false },
         { chosenId: null, name: null, a4: false, defaulted: true },
       ])("marks the resolved invoice printer: $name, default=$defaulted", async (test) => {
+        await wideDeviceTable();
         const equipment = invoiceOn(test.chosenId);
         equipment.resolved =
           test.name === null
@@ -3540,7 +3630,7 @@ describe("the Edit dialog", () => {
         const device = { ...onDefault, equipment: [equipment] };
         const el = await openEdit(invoiceApi(device));
         const name = `${test.name ?? t("equipment.none_printer")}${test.a4 ? " · A4" : ""}`;
-        expect(deepText(el, "[data-test=device-invoice-t1]")).toBe(test.defaulted ? "" : name);
+        expect(deepText(el, "[data-test=device-invoice-t1]")).toBe(name);
         const invoice = devicesTable(el).columns.find((column) => column.key === "invoice")!;
         expect(invoice.sortValue!(device)).toBe(name);
       });

@@ -86,6 +86,7 @@ export const catalanDevices = {
   "devices.delete_join_request": "La sol·licitud per tornar-hi",
   "devices.delete_unknown": "{names} ({count})",
   "devices.from_profile": "del perfil",
+  "devices.equipment_from_profile_note": "ve del perfil del dispositiu.",
   "devices.section.identity": "Nom i perfil",
   "devices.section.station": "Es prepara aquí",
   "devices.cash_drawer_now": "Calaix de caixa",

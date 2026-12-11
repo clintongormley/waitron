@@ -1,11 +1,6 @@
-import {
-  DialogEntryHistory,
-  encodePathSegment,
-  navigationGuardFor,
-  UrlStateController,
-} from "@waitron/ui";
+import { DialogEntryHistory, navigationGuardFor, UrlStateController } from "@waitron/ui";
 import type { LitElement } from "lit";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, deviceProfileAddress } from "../navigation.js";
 
 interface ProfileAddressEditor {
   editedId(): string | null;
@@ -96,7 +91,7 @@ export class DeviceProfilesAddress {
       return;
     }
     const url = new URL(guard.href);
-    url.pathname = `${dashboardPath.basePath}/device-profiles/profile/${encodePathSegment(id)}/view/${tab}`;
+    url.pathname = `${dashboardPath.basePath}${deviceProfileAddress(id)}/view/${tab}`;
     // The editor already selected this section before changing its address.
     this.#writingView = true;
     try {
@@ -116,7 +111,7 @@ export class DeviceProfilesAddress {
       return;
     }
     const url = new URL(guard.href);
-    url.pathname = `${dashboardPath.basePath}/device-profiles/profile/${encodePathSegment(id)}`;
+    url.pathname = `${dashboardPath.basePath}${deviceProfileAddress(id)}`;
     guard.rewrite(url);
   }
 
