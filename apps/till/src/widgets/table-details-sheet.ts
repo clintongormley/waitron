@@ -200,7 +200,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) tables: readonly TableState[] = [];
   /** False leaves Join with… out. */
   @property({ attribute: false }) offersJoinWith = true;
-  /** The device's profile allows `take-orders`, so a warning offers Snooze 5 min and, on Check the table, Checked. */
+  /** The device's profile allows `take-orders`, so a warning can be answered. */
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) primary?: FloorMenuPrimary;
   @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
