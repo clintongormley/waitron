@@ -233,8 +233,12 @@ test("shared controls reserve focus rings for visible keyboard focus", () => {
           const outline = /(?:^|;)\s*outline\s*:\s*(?!(?:none|0)(?:\s|;|$))[^;\s]/.test(
             declarations!,
           );
+          const spreadShadow =
+            /(?:^|;)\s*box-shadow\s*:\s*0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+(?!(?:0(?:px|rem|em)?)(?:[\s,;]|$))(?:[\d.]+(?:px|rem|em)|(?:var|calc)\()/.test(
+              declarations!,
+            );
           if (
-            (/:focus(?![\w-])/.test(selector!) && (ringToken || outline)) ||
+            (/:focus(?![\w-])/.test(selector!) && (ringToken || outline || spreadShadow)) ||
             (/:focus-within(?![\w-])/.test(selector!) && ringToken)
           ) {
             offenders.push(`${file}:${block.line} ${selector!.trim()}`);
