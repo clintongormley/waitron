@@ -300,6 +300,27 @@ describe("till-floor-screen: the map's Key", () => {
       await expect.poll(() => dialogOpenUnder(el)).toBe(true);
     });
 
+    it("keeps tables clear of the booking move button's panel and restores the map on dismissal", async () => {
+      const el = await mountFull();
+      const before = places(el);
+      await change(el, {
+        refusal: {
+          booking: "The table beside the winter garden has a booking at 14:30.",
+          move: () => undefined,
+        },
+      });
+      const banner = el.shadowRoot!.querySelector(".map-card > [data-floor-refusal]")!;
+      const panel = banner.getBoundingClientRect();
+      const action = banner.shadowRoot!.querySelector('[part="action"]')!;
+      expect(pressedAt(action)).toContain(action);
+      const covered = drawnTables(el).filter((table) =>
+        overlaps(table.getBoundingClientRect(), panel),
+      );
+      expect(covered.map((table) => table.getAttribute("data-table-id"))).toEqual([]);
+      await change(el, { refusal: null });
+      expect(places(el)).toEqual(before);
+    });
+
     it.each(["en", "es-ES"] as const)("leaves Try again pressable (%s)", async (lang) => {
       setLocale(lang);
       const el = await mountFull({ offlineAt: Date.now() });

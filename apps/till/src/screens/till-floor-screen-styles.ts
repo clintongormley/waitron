@@ -113,10 +113,6 @@ export const tillFloorScreenStyles = css`
     inset-inline-end: 50%;
   }
 
-  [data-floor-map]::part(job) {
-    padding-inline: var(--wt-space-1);
-  }
-
   :is([data-delivery-move], [data-booking-move]) > wt-choice-tile + wt-choice-tile {
     margin-block-start: var(--wt-space-2);
   }

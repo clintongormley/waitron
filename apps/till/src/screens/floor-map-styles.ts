@@ -35,6 +35,18 @@ export const floorMapStyles = css`
     border-start-end-radius: calc(var(--floor-map-radius) - 1px);
   }
 
+  .map-card:has(> wt-banner[data-floor-refusal][action-label]:not([action-label=""])) {
+    flex-direction: column;
+    gap: var(--wt-space-1);
+  }
+
+  .map-card > wt-banner[data-floor-refusal][action-label]:not([action-label=""]) {
+    position: relative;
+    inset: auto;
+    order: -1;
+    flex: none;
+  }
+
   :host([data-wide-floor]) .map-card + .tray {
     flex: 0 0 min(28%, calc(3 * var(--wt-tap-min)));
     align-content: start;
