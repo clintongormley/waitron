@@ -22,10 +22,11 @@ const ZERO = decimal("0.00");
 /** The tip a guest's share opens with already chosen. */
 export type GuestTipPart = { percent: GuestTipPercent } | { tip: string };
 
+const live = ({ state }: BillPaymentView) => state === "received" || state === "pending";
+
 /** The tips of `payments`: received or being taken, less what has been given back. */
 function tipsOn(payments: readonly BillPaymentView[]): Decimal {
-  const live = payments.filter(({ state }) => state === "received" || state === "pending");
-  return sumDecimals(live.map((payment) => decimal(refundableOf(payment).tip)));
+  return sumDecimals(payments.filter(live).map((payment) => decimal(refundableOf(payment).tip)));
 }
 
 /** An agreed percentage, unless it comes to no tip on `amount`; kept while `amount` is unknown. */
@@ -87,4 +88,65 @@ export function agreedItemsTip(
   const rest = subtractDecimal(decimal(on.outstanding), dishes);
   const [tip] = shareByWeight(unpaid, [dishes, compareDecimal(rest, ZERO) < 0 ? ZERO : rest]);
   return compareDecimal(tip!, ZERO) === 0 ? null : { tip: tip! };
+}
+
+/** The tip the table agreed on the bill Pay last showed, which outlasts Pay closing, and the
+ * payments for dishes taken from that bill since: they leave on bills of their own, so their tips
+ * never show on its payments. */
+export class TableTip {
+  #billId: string | null = null;
+  #agreed: AgreedTip | null = null;
+  #items = new Map<string, BillPaymentView>();
+
+  /** What was agreed on bill `billId`, null on any other. */
+  on(billId: string | undefined): AgreedTip | null {
+    return billId === this.#billId ? this.#agreed : null;
+  }
+
+  /** Pay shows bill `billId`: nothing agreed on another is kept for it. */
+  showing(billId: string): void {
+    if (billId !== this.#billId) this.#start(billId, null);
+  }
+
+  /** The guest agreed `agreed`, or nothing, on the bill Pay shows. */
+  agree(agreed: AgreedTip | null): void {
+    this.#start(this.#billId, agreed);
+  }
+
+  /** A printed bill was reopened as `billId` to be paid in parts under `agreed`; only the
+   * agreement this holds keeps the dishes paid for under it. */
+  reopened(billId: string, agreed: AgreedTip | null): void {
+    if (agreed === this.#agreed) this.#billId = billId;
+    else this.#start(billId, agreed);
+  }
+
+  /** Dishes of bill `from` were paid for by `payment`, and the box left the rest of the bill on
+   * `rest`, which is another where it reopened a printed one. */
+  itemsPaid(from: string, payment: BillPaymentView, rest: string): void {
+    if (from !== this.#billId || this.#agreed === null) return;
+    this.#items.set(payment.id, payment);
+    this.#billId = rest;
+  }
+
+  /** The box shows `payments` so, on whichever bill it read them. */
+  seen(payments: readonly BillPaymentView[]): void {
+    for (const payment of payments)
+      if (this.#items.has(payment.id)) this.#items.set(payment.id, payment);
+  }
+
+  /** Whether the rest of bill `billId` is asked about: dishes were paid for since its agreement. */
+  restAsked(billId: string | undefined): boolean {
+    return this.on(billId) !== null && [...this.#items.values()].some(live);
+  }
+
+  /** The tips of those dishes' payments. */
+  get itemsTips(): Decimal {
+    return tipsOn([...this.#items.values()]);
+  }
+
+  #start(billId: string | null, agreed: AgreedTip | null): void {
+    this.#billId = billId;
+    this.#agreed = agreed;
+    this.#items.clear();
+  }
 }

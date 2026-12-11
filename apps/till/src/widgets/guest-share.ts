@@ -12,7 +12,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 
 /** One guest's share of a bill: their place where it is split equally, or `items` where it is the
- * dishes they pay for. */
+ * dishes they pay for or the rest of the bill once others paid for theirs. */
 export type GuestShare = {
   /** Null while the share is not known. */
   amount: string | null;

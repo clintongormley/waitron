@@ -117,7 +117,12 @@ describe("a typed total's tip", () => {
 describe("an agreed percentage", () => {
   const agreed: AgreedTip = { kind: "percent", percent: 10 };
   const on = (share: string | null) =>
-    agreedShareTip(agreed, { share, payments: [received("50.00")], guestsLeft: 2, itemsTips: "0.00" });
+    agreedShareTip(agreed, {
+      share,
+      payments: [received("50.00")],
+      guestsLeft: 2,
+      itemsTips: "0.00",
+    });
 
   it("is the same percentage of each share, whatever tips are already paid", () => {
     expect(on("24.44")).toEqual({ percent: 10 });

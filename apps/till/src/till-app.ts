@@ -291,7 +291,7 @@ import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js"
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
 import "./widgets/bill-pay-dialog.js";
-import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
+import { TableTip } from "./state/agreed-tip.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
@@ -2680,7 +2680,7 @@ export class TillApp extends LitElement {
     live: () => this.#live,
     handOver: (id) => this.#handOver.order(id, true),
   });
-  readonly #shareGuests = new ShareGuests();
+  readonly #tableTip = new TableTip();
   readonly #settlement = settlementFlow(this, {
     shown: () => this.settlementDocument,
     ticketId: () => this.ticketWorkingOrderId,
@@ -6593,7 +6593,7 @@ export class TillApp extends LitElement {
         .taken=${open.taken}
         .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, guestFacts)}
         .guestFacts=${guestFacts}
-        .shareGuests=${this.#shareGuests}
+        .tableTip=${this.#tableTip}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };
@@ -6827,6 +6827,7 @@ export class TillApp extends LitElement {
 
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
     if (this.activeTabId !== billId) return;
+    this.#tableTip.reopened(billId, way.agreed);
     const pay = await this.#openBillPaying("whole", this.#payLinesOnScreen());
     if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
     await this.updateComplete;
@@ -10541,6 +10542,7 @@ export class TillApp extends LitElement {
       sentAt <= (this.#sendEndedAt.get(billId) ?? 0)
     )
       return;
+    this.#tableTip.seen(balance.payments);
     reread.retry = false;
     if (reread.billId === undefined)
       await this.#showBillPayingBalance(reread.dialogId, billId, balance, sentAt);
@@ -11075,7 +11077,12 @@ export class TillApp extends LitElement {
             result.outcome === "declined" &&
             result.failureReason === undefined);
         settle(undefined, result.payment.state === "pending");
-        this.#shareGuests.paid(asked, result.payment.state);
+        if (asked.choice.kind === "items")
+          this.#tableTip.itemsPaid(
+            open.billId,
+            result.payment,
+            result.sourceBalance?.workingOrderId ?? open.billId,
+          );
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);
