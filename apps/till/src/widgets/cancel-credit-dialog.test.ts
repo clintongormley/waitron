@@ -188,7 +188,7 @@ describe("till-cancel-credit-dialog: refusals", () => {
       "Esta cuenta tiene un pago, así que no se puede anular su ticket.",
     );
     expect(actions(shared).error).toBe(
-      "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
+      "Este servidor no tiene una serie para corregir facturas simplificadas. No se ha registrado la corrección. Es un fallo de Waitron.",
     );
   });
 
@@ -258,7 +258,7 @@ describe("till-cancel-credit-dialog: done", () => {
     const closed = capture(el, "cancel-credit-close");
 
     expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-      "Corrective receipt R/3 issued. The bill is cancelled.",
+      "The bill is cancelled. Cancellation receipt R/3 issued.",
     );
     expect(reason(el)).toBeNull();
     expect(root(el).querySelector("[data-cancel-credit-confirm]")).toBeNull();
@@ -276,7 +276,7 @@ describe("till-cancel-credit-dialog: done", () => {
     const el = await mount({ done: { filed: "corrective", corrective: null } });
 
     expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-      "A corrective receipt was issued and the bill is cancelled.",
+      "The bill is cancelled. A cancellation receipt was issued.",
     );
   });
 
@@ -304,12 +304,12 @@ describe("till-cancel-credit-dialog: done", () => {
     const el = await mount({ done: { filed: "corrective", corrective: "R/3" } });
 
     expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-      "Ticket rectificativo R/3 emitido. La cuenta queda cancelada.",
+      "La cuenta está anulada. Se ha emitido el ticket de anulación R/3.",
     );
     el.done = { filed: "corrective", corrective: null };
     await el.updateComplete;
     expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-      "Se emitió el ticket rectificativo y la cuenta queda cancelada.",
+      "La cuenta está anulada. Se ha emitido un ticket de anulación.",
     );
   });
 

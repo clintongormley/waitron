@@ -40,11 +40,11 @@ The codes and fingerprints your tax adviser may ask for are under **Technical de
 When AEAT refused a record for its operation description, the case shows AEAT's message beside the
 description: correct it there and choose **Send the correction**. When AEAT refused a simplified
 or full invoice because its date was in the future, give the day the sale really happened and
-choose **Send the replacement**: Waitron issues a replacement corrective receipt, or for a full
-invoice a replacement corrective invoice naming the same customer, dated today. Only an administrator can send either; anyone else can sign in as one from the
+choose **Send the replacement**: Waitron issues a replacement receipt correction, or for a full
+invoice a replacement invoice correction naming the same customer, dated today. Only an administrator can send either; anyone else can sign in as one from the
 case. The replacement does not print by itself: on a till, open it in **Find a bill** to print
 it. A full invoice's replacement is emailed by itself when the box can send email and the refused
-invoice went by email — or, if a corrective invoice was filed against it, the newest one did: it
+invoice went by email — or, if an invoice correction was filed against it, the newest one did: it
 goes to that same address. Otherwise print it on the office printer or email it from there. When
 the refused simplified invoice
 is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement

@@ -19,6 +19,7 @@ export function refundPanel(
   heading: string,
   subtitle: string,
   backLabel: string,
+  backName: string | null,
   body: TemplateResult,
   footer: TemplateResult | undefined,
   busy: boolean,
@@ -34,6 +35,7 @@ export function refundPanel(
       wrap-heading
       ?data-wrap-back=${wrapBack}
       .backLabel=${backLabel}
+      .backAccessibleLabel=${backName}
       .backDisabled=${busy}
       @wt-back=${(event: Event) => {
         event.stopPropagation();
@@ -171,6 +173,12 @@ export function refundMethodActions(
     >`;
 }
 
+/** Lets the number wrap after its series' "/" (U+200B), where Chromium offers no break. */
+function breakAfterSeries(number: string): string {
+  const series = number.lastIndexOf("/") + 1;
+  return series === 0 ? number : `${number.slice(0, series)}\u200b${number.slice(series)}`;
+}
+
 export function refundPanelHeadings(
   purpose: GiveBackPurpose | null,
   choosingWay: boolean,
@@ -185,16 +193,26 @@ export function refundPanelHeadings(
   if (purpose === null)
     return {
       heading: result ? t(result) : underWay ? t("give_back.under_way") : refund,
-      backLabel: receipt || t("action.back"),
+      backLabel: receipt ? breakAfterSeries(receipt) : t("action.back"),
+      backName: receipt || null,
       subtitle: withContext(receipt, place),
+      wrapBack: true,
     };
   const details = t(`give_back.${purpose}`);
   if (!choosingWay)
-    return { heading: details, backLabel: refund, subtitle: withContext(refund, receipt) };
+    return {
+      heading: details,
+      backLabel: refund,
+      backName: null,
+      subtitle: withContext(refund, receipt),
+      wrapBack: false,
+    };
   const amount = typedMoney(ticket.amount);
   return {
     heading: t("give_back.how"),
     backLabel: details,
+    backName: null,
+    wrapBack: true,
     subtitle: withContext(
       refund,
       amount === null ? "" : formatMoney(moneyPlus(amount, ticket.extra), currentLocale()),

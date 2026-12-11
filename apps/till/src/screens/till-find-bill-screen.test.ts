@@ -440,6 +440,32 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
+it("a list of corrections or credits says Issued for its period; every other kind says Paid", async () => {
+  const { el, fetcher } = await mount();
+  await ready(el);
+  await pick(el, "kind", "corrective");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(topBar(el).subtitle).toBe("Issued today");
+  await choose(el, "custom");
+  await el.updateComplete;
+  for (const [name, value] of [
+    ["from", "2026-10-25"],
+    ["to", "2026-10-26"],
+  ])
+    dateFilter(el)
+      .shadowRoot!.querySelector(`wt-input[name="${name}"]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  await vi.waitFor(() =>
+    expect(topBar(el).subtitle).toBe("Issued 25\u00a0– 26\u00a0Oct\u00a02026"),
+  );
+  await choose(el, "today");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Issued today"));
+  await pick(el, "kind", "any");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Paid today"));
+});
 it("a row opens on a click only while the screen is active and not busy", async () => {
   const { el } = await mount();
   await ready(el);
@@ -1009,11 +1035,11 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "Corrective receipt", "Replacement corrective receipt", "Invoice correction"],
+  ["en-GB", "Receipt correction", "Replacement receipt correction", "Invoice correction"],
   [
     "es-ES",
-    t("find_page.correction", "es-ES"),
-    t("find_page.replacement", "es-ES"),
+    "Corrección de ticket",
+    "Corrección de ticket por sustitución",
     "Corrección de factura",
   ],
 ] as const)(
@@ -1034,8 +1060,8 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "Replacement invoice correction", "Replacement corrective receipt"],
-  ["es-ES", "Corrección de factura por sustitución", "Ticket rectificativo por sustitución"],
+  ["en-GB", "Replacement invoice correction", "Replacement receipt correction"],
+  ["es-ES", "Corrección de factura por sustitución", "Corrección de ticket por sustitución"],
 ] as const)(
   "in %s, labels a full invoice's replacement %s and a receipt's replacement %s",
   async (language, invoice, receipt) => {
@@ -1183,12 +1209,14 @@ it.each(["en-GB", "es-ES"] as const)(
           orderNumber: null,
           customerName: "Acme SL",
           methods: [],
+          staff: null,
         }),
         transactionRow({
           transactionId: "receipt",
           type: "replacement",
           customerName: null,
           methods: [],
+          staff: null,
         }),
       ]),
     );
@@ -1199,13 +1227,55 @@ it.each(["en-GB", "es-ES"] as const)(
     for (const id of ["full", "receipt"])
       expect(words(row(el, id).querySelector("[data-way] .detail"))).not.toContain(unpaid);
     expect(words(row(el, "full").querySelector("[data-place]"))).toBe("Acme SL");
-    expect(words(row(el, "full").querySelector("[data-way] .detail"))).toBe("Alex");
-    expect(words(row(el, "receipt").querySelector("[data-way] .detail"))).toBe("Alex");
+    expect(words(row(el, "full").querySelector("[data-way] .detail"))).toBe("");
+    expect(words(row(el, "receipt").querySelector("[data-way] .detail"))).toBe("");
+  },
+);
+it.each(["en-GB", "es-ES"] as const)(
+  "in %s, shows no Unpaid on a correction, whose money back is on its own refund row",
+  async (language) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "receipt",
+          type: "correction",
+          customerName: null,
+          methods: [],
+          staff: null,
+          amount: "-4.00",
+        }),
+        transactionRow({
+          transactionId: "invoice",
+          type: "full-correction",
+          customerName: "Acme SL",
+          methods: [],
+          staff: null,
+          amount: "-4.00",
+        }),
+        transactionRow({
+          transactionId: "placed",
+          type: "full-correction",
+          tableName: null,
+          orderNumber: null,
+          customerName: "Acme SL",
+          methods: [],
+          staff: null,
+          amount: "-4.00",
+        }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
+    expect(detail("receipt")).toBe("");
+    expect(detail("invoice")).toBe("Acme SL");
+    expect(detail("placed")).toBe("");
   },
 );
 it.each([
   ["en-GB", "Credit of a receipt"],
-  ["es-ES", t("find_page.receipt-credit", "es-ES")],
+  ["es-ES", "Abono de un ticket"],
 ] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {
   const { el } = await mount(
     answering([transactionRow({ transactionId: "k", type: "receipt-credit", amount: "-9.00" })]),
@@ -1751,8 +1821,8 @@ it.each([
     "kind",
     "type",
     "corrective",
-    ["Any kind", "Sale", "Full invoice", "Corrective or credit", "Refund"],
-    "Corrective or credit",
+    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund"],
+    "Correction or credit",
   ],
 ])(
   "the %s chip's choice reads the list again once with it",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fill, t } from "./t.js";
 import { CODE_TABLES, codeMessage } from "./codes.js";
-import { helpEs } from "./help-strings.js";
+import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
@@ -785,12 +785,46 @@ describe("Give money back's words", () => {
 });
 
 describe("invoice and receipt corrections", () => {
+  const correctionJargon = /(?<!\p{L})(?:corrective|rectific\p{L}*)(?!\p{L})/iu;
+  const prose = (text: string) => text.replace(/\{[^}]*\}/g, "");
+
+  it.each([
+    ["Ticket rectificativo", false],
+    ["No s'ha registrat la rectificació", false],
+    ["Se rectificó", false],
+    ["Corrective receipt", false],
+    ["Corrección de ticket", true],
+    ["Receipt correction", true],
+  ])("judges %j as allowed: %s", (text, allowed) => {
+    expect(correctionJargon.test(prose(text))).toBe(!allowed);
+  });
+
   it.each(Object.keys(catalogues))("%s uses plain words for invoice changes", (locale) => {
     const jargon = Object.entries(catalogues[locale]!).filter(([, label]) =>
-      /\b(?:corrective invoices?|facturas? rectificativas?|factures rectificatives)\b/i.test(label),
+      correctionJargon.test(prose(label)),
     );
     expect(jargon.map(([key]) => key)).toEqual([]);
   });
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
+    "%s refusals use plain words for invoice changes",
+    (language) => {
+      const jargon = codeMessages(CODE_TABLES, "codes", language).filter(([, text]) =>
+        correctionJargon.test(prose(text)),
+      );
+      expect(jargon.map(([key]) => key)).toEqual([]);
+    },
+  );
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
+    "%s help uses plain words for invoice changes",
+    (locale) => {
+      const jargon = (Object.keys(helpEn) as HelpKey[]).filter((key) =>
+        correctionJargon.test(prose(helpText(key, locale))),
+      );
+      expect(jargon).toEqual([]);
+    },
+  );
 
   it.each([
     [
@@ -825,8 +859,8 @@ describe("invoice and receipt corrections", () => {
   it.each<[StringKey, string, string]>([
     [
       "find_page.replacement",
-      "Replacement corrective receipt",
-      "Ticket rectificativo por sustitución",
+      "Replacement receipt correction",
+      "Corrección de ticket por sustitución",
     ],
     [
       "find_page.full-replacement",
@@ -846,12 +880,15 @@ describe("invoice and receipt corrections", () => {
   });
 });
 
-function spanishCodeMessages(value: unknown, at: string): [string, string][] {
+function codeMessages(value: unknown, at: string, language = "es"): [string, string][] {
   if (typeof value !== "object" || value === null) return [];
   const entry = value as Record<string, unknown>;
-  if (typeof entry.es === "string") return [[at, entry.es]];
+  if (typeof entry.es === "string") {
+    const text = entry[language];
+    return typeof text === "string" ? [[at, text]] : [];
+  }
   return Object.entries(entry).flatMap(([key, inner]) =>
-    spanishCodeMessages(inner, `${at}.${key}`),
+    codeMessages(inner, `${at}.${key}`, language),
   );
 }
 
@@ -862,7 +899,7 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
   const texts: [string, string][] = [
     ...Object.entries(es),
     ...Object.entries(helpEs).map(([key, text]): [string, string] => [`help:${key}`, text]),
-    ...spanishCodeMessages(CODE_TABLES, "codes"),
+    ...codeMessages(CODE_TABLES, "codes"),
   ];
   // The dashboard's own tab name, quoted as the dashboard shows it.
   const prose = (text: string) => text.replace(/\{[^}]*\}/g, "").replace(/pestaña Recibos/g, "");

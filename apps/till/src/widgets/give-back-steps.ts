@@ -251,7 +251,7 @@ function onReceiptNotA4(corrective: SentCorrective | undefined): StringKey | nul
   return goingOut(delivery) ? "give_back.printing_on_receipt_not_a4" : null;
 }
 
-/** What filed correctives' lines say on an end screen: where to print them when none is going out
+/** What filed correctives' lines say on an end screen: that they are in Find a bill when none is going out
  * (`printLater`, or no such line when null), where each went, and that one went on the receipt
  * printer instead of A4. */
 function correctiveLines(
@@ -291,7 +291,7 @@ export function resultHeading(outcome: GiveBackOutcome): StringKey {
 
 /** What went back, what waits, and why anything did not, from the write's answer. A receipt's own
  * cash correction (an R5) prints its own receipt. Any other, including a receipt's correction filed
- * against the full invoice it was made into, says where to print it (D14), unless the box is
+ * against the full invoice it was made into, says it is in Find a bill (D14), unless the box is
  * sending or has sent its corrective invoice. */
 function outcomeLines(
   { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,

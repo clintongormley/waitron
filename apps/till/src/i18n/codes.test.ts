@@ -637,7 +637,7 @@ it("explains that a correction with no invoice series was not recorded, in both 
     "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
   );
   expect(codeMessage("series.no_corrective_for_node", "es")).toBe(
-    "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
+    "Este servidor no tiene una serie para corregir facturas simplificadas. No se ha registrado la corrección. Es un fallo de Waitron.",
   );
 });
 
@@ -1071,7 +1071,7 @@ const deferredTaken = [
 ] as const;
 const deferredCorrected = [
   "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
-  "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado.",
+  "La factura de esta cuenta se ha corregido, así que no se puede cerrar como pago aplazado.",
 ] as const;
 
 it.each([
@@ -1174,7 +1174,7 @@ it("words a not_simplified refusal in both places", () => {
       "codeMessage",
       notSimplified,
       "This invoice cannot be corrected here.",
-      "Aquí no se puede rectificar esta factura.",
+      "Aquí no se puede corregir esta factura.",
     ],
     [
       "giveBackFilingMessage",
@@ -1335,7 +1335,7 @@ it("words each reason a correction is not admitted, and any other reason as the 
     "This invoice was cancelled, so there is nothing left to correct.",
   );
   expect(codeMessage("sale.correction_not_admitted", "es", { reason: "voided" })).toBe(
-    "Esta factura se anuló, así que no queda nada por rectificar.",
+    "Esta factura se anuló, así que no queda nada por corregir.",
   );
 });
 
@@ -1679,7 +1679,7 @@ it("words the table refusals Print the bill shows in their own words, in both la
     [
       "fiscal.taxpayer_domicile_missing",
       "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
-      "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
+      "Falta el domicilio fiscal del negocio, así que no se puede emitir ni corregir una factura completa.",
     ],
     ["session.required", "Your shift session has ended.", "Tu sesión ha terminado."],
     [
@@ -1946,13 +1946,13 @@ it("words the whole-invoice correction refusals for cancelling and reopening too
     "This invoice was corrected while you were working.",
   );
   expect(codeMessage("sale.correction_not_whole", "es")).toBe(
-    "Esta factura se ha rectificado mientras trabajabas.",
+    "Esta factura se ha corregido mientras trabajabas.",
   );
   expect(codeMessage("sale.correction_history_unusable", "en")).toBe(
     "The earlier corrections to this receipt or invoice cannot be read, so what you asked for cannot be done.",
   );
   expect(codeMessage("sale.correction_history_unusable", "es")).toBe(
-    "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
+    "No se pueden leer las correcciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
   );
 });
 

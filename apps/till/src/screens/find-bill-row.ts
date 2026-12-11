@@ -40,6 +40,8 @@ function wayIcon(row: TransactionRow): string | null {
 }
 
 const withoutUnpaid = new Set<TransactionRow["type"]>([
+  "correction",
+  "full-correction",
   "receipt-credit",
   "replacement",
   "full-replacement",

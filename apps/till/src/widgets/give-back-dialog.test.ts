@@ -2051,6 +2051,71 @@ describe("sending", () => {
       expect(text(root(el).querySelector("wt-amount-block"))).toBe("€5.00 refunded on card ··4242");
   });
 
+  /** The visible text of `label`, one string per line it is drawn on. */
+  function drawnLines(label: HTMLElement): string[] {
+    const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    const lines = new Map<number, string>();
+    const range = document.createRange();
+    for (let node = texts.nextNode() as Text | null; node; node = texts.nextNode() as Text | null)
+      for (let index = 0; index < node.length; index++) {
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const box = range.getBoundingClientRect();
+        if (box.width === 0) continue;
+        const top = Math.round(box.top);
+        lines.set(top, (lines.get(top) ?? "") + node.data[index]);
+      }
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, line]) => line);
+  }
+  it.each([
+    ["en", "opening"],
+    ["es", "opening"],
+    ["en", "finished"],
+    ["es", "finished"],
+  ] as const)(
+    "in %s, breaks the receipt number only after its hyphen or series in the %s window's back link at phone width in the largest text",
+    async (language, step) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      onTestFinished(() => page.viewport(viewport.width, viewport.height));
+      await page.viewport(390, 844);
+      setLocale(language);
+      const el = step === "finished" ? await ready(fakeGiveBackApi()) : (await mount()).el;
+      el.parentElement!.style.setProperty("--wt-font-size-md", "1.125rem");
+      el.invoiceNumber = "A-0F4P1/417";
+      if (step === "finished") {
+        submit(el).click();
+        await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+      }
+      await el.updateComplete;
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      await document.fonts.ready;
+      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      const lines = drawnLines(back);
+      expect(lines.join("")).toBe("A-0F4P1/417");
+      expect(lines.at(-1)).toBe("417");
+      for (const line of lines.slice(0, -1)) expect(line).toMatch(/[-/]$/);
+      expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+    },
+  );
+
+  it.each(["opening", "finished"] as const)(
+    "names the %s window's back link by the receipt number as written",
+    async (step) => {
+      const el = step === "finished" ? await ready(fakeGiveBackApi()) : (await mount()).el;
+      el.invoiceNumber = "A-0F4P1/417";
+      if (step === "finished") {
+        submit(el).click();
+        await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+      }
+      await el.updateComplete;
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      const back = bar.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+      expect(back.getAttribute("aria-label")).toBe("A-0F4P1/417");
+    },
+  );
+
   it("gives cash back with no PIN, under saved ids, and says it is back", async () => {
     const api = fakeGiveBackApi();
     const el = await press(api);
@@ -2083,7 +2148,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
-  it("says a card correction's receipt prints from Find a bill, and a cash one's prints itself", async () => {
+  it("says a card correction's receipt correction is in Find a bill, unprinted, and a cash one's says nothing", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2092,6 +2157,9 @@ describe("sending", () => {
     const onCard = await press(card, "card-1");
     await vi.waitFor(() => expect(outcomeText(onCard)).toContain("€5.00 refunded on card ··4242"));
     expect(outcomeText(onCard)).toContain(t("give_back.print_later"));
+    expect(outcomeText(onCard)).toContain(
+      "Receipt correction: available in Find a bill. It was not printed.",
+    );
     cleanupWidgets();
     localStorage.clear();
     const cash = fakeGiveBackApi();
@@ -2103,14 +2171,14 @@ describe("sending", () => {
     expect(outcomeText(inCash)).not.toContain(t("give_back.print_later"));
   });
 
-  it("says a full invoice's card correction prints from Find a bill as its corrective invoice", async () => {
+  it("says a full invoice's card correction is in Find a bill as its invoice correction", async () => {
     const api = fakeGiveBackApi();
     answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
     const el = await press(api, "card-1");
     await vi.waitFor(() => expect(outcomeText(el)).toContain(t("give_back.print_later")));
     el.fullInvoice = true;
     await el.updateComplete;
-    expect(outcomeText(el)).toContain("You can print the refund invoice from Find a bill.");
+    expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
   });
 
@@ -2118,7 +2186,7 @@ describe("sending", () => {
     ["card", "card-1", "€5.00 refunded on card ··4242"],
     ["cash", "cash", "€5.00 refunded in cash. Give it to the customer."],
   ])(
-    "on a receipt made a full invoice, says its %s correction prints from Find a bill as the corrective invoice the box filed",
+    "on a receipt made a full invoice, says its %s correction is in Find a bill as the invoice correction the box filed",
     async (_case, wayId, done) => {
       const api = fakeGiveBackApi();
       answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
@@ -2145,7 +2213,7 @@ describe("sending", () => {
     ["its send ended unknown", sentCorrective({ medium: "email", status: "unknown" }), true],
     ["the answer names none", undefined, true],
   ])(
-    "says a full invoice's corrective invoice can be printed from Find a bill unless the box sent it (%s)",
+    "says a full invoice's invoice correction is in Find a bill unless the box sent it (%s)",
     async (_case, corrective, said) => {
       const api = fakeGiveBackApi();
       answering(api, {
