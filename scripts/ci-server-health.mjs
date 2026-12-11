@@ -966,8 +966,12 @@ export function githubRequest(
       result = execute("gh", args, options);
       break;
     } catch (error) {
-      const status = /\bHTTP 5\d\d\b/.exec(String(error.stderr ?? error.message))?.[0];
-      if (method !== "GET" || !status) throw error;
+      const text = `${error.stderr ?? ""}\n${error.message}`;
+      const status =
+        error.code === "ETIMEDOUT"
+          ? "timed out"
+          : (/\bHTTP 5\d\d\b/.exec(text)?.[0] ?? /unexpected end of JSON input/.exec(text)?.[0]);
+      if (method !== "GET" || !status || /\bHTTP 4\d\d\b/.test(text)) throw error;
       if (attempt === retries) {
         if (healthInventory) throw new GitHubUnreadable(`GitHub unreadable: ${path} (${status})`);
         throw error;
