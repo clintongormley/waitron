@@ -298,20 +298,23 @@ export class TillFindBillScreen extends LitElement {
     }
     const answered = read.at(-1);
     if (answered === undefined) return;
-    const pageRowFocused =
-      more && this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
+    const pageRowFocused = this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
     const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
     const added: BillRow[] = [];
-    for (const row of read.flatMap((result) => result.rows)) {
-      if (shown.has(row.workingOrderId)) continue;
-      shown.add(row.workingOrderId);
-      added.push(row);
-    }
+    /** Bills on pages past those shown before, which the focus moves to. */
+    const further = new Set<string>();
+    for (const [index, result] of read.entries())
+      for (const row of result.rows) {
+        if (shown.has(row.workingOrderId)) continue;
+        shown.add(row.workingOrderId);
+        added.push(row);
+        if (first + index > this.#owedPage) further.add(row.workingOrderId);
+      }
     this.owed = [...(more ? this.owed : []), ...added];
     this.#owedPage = first + read.length - 1;
     this.owedTotal = answered.total;
     this.owedMore = (this.#owedPage + 1) * answered.pageSize < answered.total;
-    if (pageRowFocused) void this.#focusAfterPage(new Set(added.map((row) => row.workingOrderId)));
+    if (pageRowFocused) void this.#focusAfterPage(further);
   }
   /** Show more pressed while the bills shown are read again adds its page to that read. */
   #owedShowMore(): void {
