@@ -167,13 +167,13 @@ In **Printers**, open **Print agents** to see where each agent runs and which pr
 
 To rename an agent, select its row or choose **Edit** from its menu. To open the editor in another tab, Ctrl-click the row or **Edit** (Cmd-click on a Mac).
 
-The main and spare boxes each have a built-in agent. If you connect a USB or Bluetooth printer to a different device, choose **Add an agent** to pair that device's agent with Waitron. Follow the setup steps and match its number. If you closed the dialog before approving the agent, open it again and wait for a new number. After pairing, find and add its A4 printers again.
+The main and spare boxes each have a built-in agent. If you connect a USB or Bluetooth printer to a different device, choose **Add an agent** and follow the setup steps. In the dashboard, choose **Pair** beside the agent and tap the number shown on its setup page. If you closed the dialog before pairing, open it again and wait for a new number. After pairing, find and add its A4 printers again.
 
 To remove an agent, choose **Delete** in its menu. Printers reached only through that agent stay listed and cannot print until you add the agent again.
 
 To use a saved agent you still trust, choose **Add an agent** and **Add** beside its name. Jobs still queued for it may print when it returns.
 
-If you deny a request, the agent can appear again under the other requests as **Previously denied**. Choose **Let in** and match its current number if you want to approve it.
+If you deny a request, the agent can appear again under the other requests as **Previously denied**. To pair it, choose **Pair** and tap the number it is showing.
 
 ## Card readers {#card-readers}
 
