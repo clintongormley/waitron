@@ -527,6 +527,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "sale.full_invoice_unavailable": {
     en: "This payment cannot issue a full invoice.",
     es: "Este cobro no puede emitir una factura completa.",
+    "ca-ES": "No es pot emetre una factura completa per aquest pagament.",
+    "ca-ES-valencia": "No es pot emetre una factura completa per a este pagament.",
   },
   "receipt.not_printed": {
     en: "The original has not finished printing.",
@@ -591,6 +593,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "invoice.choice_locked": {
     en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
     es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago.",
+    "ca-ES":
+      "Ja no es pot canviar el tipus de factura del compte: el tiquet ja s’ha emès o el compte amb factura completa ja té un pagament.",
+    "ca-ES-valencia":
+      "Ja no es pot canviar el tipus de factura del compte: el tiquet ja s’ha emés o el compte amb factura completa ja té un pagament.",
   },
   "invoice.choice_changed": {
     en: "This bill's invoice has changed, so nothing was taken or printed.",
@@ -721,6 +727,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.presented": {
     en: "This bill is ready for payment, so it cannot be changed.",
     es: "Esta cuenta ya está lista para cobrar, así que no se puede cambiar.",
+    "ca-ES": "El compte està a punt per cobrar i ja no es pot canviar.",
+    "ca-ES-valencia": "El compte està a punt per a cobrar i ja no es pot canviar.",
   },
   "working_order.not_open": {
     en: "This bill is no longer open: it has been presented, paid or discarded",
@@ -769,30 +777,39 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.not_overpaid": {
     en: "This bill has nothing paid over what it comes to.",
     es: "Esta cuenta no tiene nada pagado de más.",
+    "ca-ES": "Al compte no hi ha cap import pagat de més.",
   },
   "bill.overpaid_changed": {
     en: "What this bill was paid over its total has changed.",
     es: "Lo pagado de más en esta cuenta ha cambiado.",
+    "ca-ES": "L’import pagat de més ha canviat.",
   },
   "bill.tip_changed": {
     en: "What this bill's card payments can keep as a tip has changed.",
     es: "Lo que los pagos con tarjeta de esta cuenta pueden dejar de propina ha cambiado.",
+    "ca-ES":
+      "Ha canviat l’import que els pagaments amb targeta del compte poden deixar de propina.",
   },
   "bill.overpaid": {
     en: "This bill has been paid more than it comes to.",
     es: "Esta cuenta se ha pagado de más.",
+    "ca-ES": "S’ha pagat més que el total del compte.",
   },
   "bill.tip_needs_a_sale": {
     en: "This bill comes to nothing, so there is no sale to tip on.",
     es: "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
+    "ca-ES": "El compte suma zero i no hi ha cap venda a la qual afegir una propina.",
   },
   "bill.tip_needs_card": {
     en: "This bill has no card payment that can take a tip.",
     es: "Esta cuenta no tiene ningún pago con tarjeta que pueda llevar propina.",
+    "ca-ES": "El compte no té cap pagament amb targeta que admeti una propina.",
+    "ca-ES-valencia": "El compte no té cap pagament amb targeta que admeta una propina.",
   },
   "bill.tip_not_allowed_on_excess": {
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",
+    "ca-ES": "L’establiment no accepta propines.",
   },
   "bill.left_unpaid": {
     en: "This bill was recorded as left unpaid: its guests have gone",
@@ -909,18 +926,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "advance.not_waiting": {
     en: "This booking's payment is no longer waiting.",
     es: "El pago de esta reserva ya no está pendiente.",
+    "ca-ES": "El pagament de la reserva ja no està pendent.",
   },
   "advance.exceeds_bill": {
     en: "The booking's payment ({advances}) is more than this bill ({mealTotal}).",
     es: "El pago de la reserva ({advances}) es mayor que esta cuenta ({mealTotal}).",
+    "ca-ES": "El pagament de la reserva ({advances}) supera l’import del compte ({mealTotal}).",
   },
   "advance.keep_changed": {
     en: "What stays on the booking's payment has changed.",
     es: "Lo que queda en el pago de la reserva ha cambiado.",
+    "ca-ES": "L’import que queda al pagament de la reserva ha canviat.",
   },
   "advance.party_bill_open": {
     en: "Another bill of this table is still open.",
     es: "Otra cuenta de esta mesa sigue abierta.",
+    "ca-ES": "Encara hi ha un altre compte obert a la taula.",
   },
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
@@ -1261,7 +1282,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Another device has that hardware now.",
     es: "Otro dispositivo tiene ahora ese hardware.",
     "ca-ES": "Un altre dispositiu té ara aquest equipament.",
-    "ca-ES-valencia": "Un altre dispositiu té ara este equipament.",
+    "ca-ES-valencia": "Un altre dispositiu té ara eixe equipament.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",
@@ -1273,7 +1294,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Another device is taking a card payment on that reader.",
     es: "Otro dispositivo está cobrando con tarjeta en ese lector.",
     "ca-ES": "Un altre dispositiu està cobrant amb aquest lector.",
-    "ca-ES-valencia": "Un altre dispositiu està cobrant amb este lector.",
+    "ca-ES-valencia": "Un altre dispositiu està cobrant amb eixe lector.",
   },
   "device_profile.not_approved": {
     en: "This device can no longer switch to that profile.",

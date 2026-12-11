@@ -35,8 +35,8 @@ export const catalanPay = {
     "El lector no s’ha pogut connectar a la xarxa de targetes. No s’ha fet cap cobrament.",
   "bill_pay.cash_bill_changed": "El compte ha canviat.",
   "bill_pay.cash_exact": "Import exacte",
-  "bill_pay.cash_took": "Rebut: {tendered} · Canvi: {change}",
-  "bill_pay.cash_took_exact": "Rebut: {tendered} · Sense canvi",
+  "bill_pay.cash_took": "Efectiu rebut: {tendered} · Canvi: {change}",
+  "bill_pay.cash_took_exact": "Efectiu rebut: {tendered} · Sense canvi",
   "bill_pay.change": "Canvi per tornar",
   "bill_pay.charge_on_reader": "Cobra {amount}",
   "bill_pay.chargeable":
@@ -160,7 +160,7 @@ export const catalanPay = {
   "bill_pay.state_declined": "Rebutjat",
   "bill_pay.state_failed": "Ha fallat",
   "bill_pay.state_pending": "En curs",
-  "bill_pay.state_received": "Rebut",
+  "bill_pay.state_received": "Cobrat",
   "bill_pay.stop_refused": "No s’ha pogut aturar el lector.",
   "bill_pay.stop_requested": "S’ha demanat aturar el cobrament. S’està comprovant el pagament…",
   "bill_pay.stop_unavailable": "El lector no està preparat per cancel·lar el pagament.",
@@ -254,16 +254,32 @@ export const catalanPay = {
   "card.wrong_pin": "Targeta rebutjada: PIN incorrecte",
   "card_reader.not_set_up": "El dispositiu no està configurat per fer servir el lector de targetes",
   "comp.free": "De franc",
+  "deferred_close.title": "Ajorna el pagament",
   "equipment.card_terminal": "Lector de targetes",
   "equipment.nfc_allow": "Permet l’NFC",
   "equipment.receipt": "Impressora de tiquets",
   "equipment.scan_qr": "Escaneja el codi QR",
   "equipment.show_list": "Mostra la llista",
+  "equipment.switched_off": "{item} està fora de servei",
   "equipment.take": "Agafa’l",
   "equipment.take_question": "Vols agafar {item} de {device}?",
   "equipment.take_question_person": "Vols agafar {item} de {device} ({person})?",
   "equipment.take_title": "Vols agafar-lo d’un altre dispositiu?",
+  "equipment.taken": "{device} ha agafat {item}",
+  "equipment.taken_person": "{device} ({person}) ha agafat {item}",
+  "give_back.portion_count": "{count} de {total}",
   "guest_bill.skip": "Omet ›",
+  "invoice.choose_receipt": "Fes un tiquet",
+  "invoice.full": "Factura completa",
+  "invoice.full_instead": "Fes una factura completa",
+  "invoice.pay_change": "Canvia",
+  "invoice.pay_emailed_to": "S’envia a {address}",
+  "invoice.pay_invoice_language": "Factura en {language}",
+  "invoice.pay_printed_a4": "S’imprimeix en A4",
+  "invoice.pay_printed_on": "S’imprimeix a {printer}",
+  "invoice.pay_receipt_language": "Tiquet en {language}",
+  "label.change": "Canvi",
+  "label.tendered": "Efectiu rebut",
   "label.total": "Total",
   "other_card.amount": "Cobra a l’altre datàfon",
   "other_card.bank": "banc",
@@ -279,7 +295,7 @@ export const catalanPay = {
   "paid.back_to": "Torna a {place}",
   "paid.bills_read_failed": "No s’ha pogut comprovar l’import pendent a {table}.",
   "paid.by_card": "{amount} amb targeta",
-  "paid.cash_took": "Rebut: {amount}",
+  "paid.cash_took": "Efectiu rebut: {amount}",
   "paid.change": "Torna {amount} de canvi",
   "paid.checking_bills": "S’està comprovant l’import pendent…",
   "paid.counter_all_paid": "{order} · tot pagat",
@@ -361,6 +377,12 @@ export const catalanPay = {
   "presented_pay.balance": "Compte presentat",
   "presented_pay.parts": "Cobra per parts",
   "presented_pay.whole_only": "El compte ja s’ha presentat i no es pot cobrar per parts.",
+  "reader_picker.empty": "No hi ha cap lector actiu configurat",
+  "reader_picker.heading": "Tria un lector de targetes",
+  "receipt_language.button": "Tiquet: {language}",
+  "receipt_language.held_unsaved": "Aparcat sense l’idioma del tiquet",
+  "receipt_language.save_error": "No s’ha pogut desar l’idioma del tiquet.",
+  "receipt_language.title": "Idioma del tiquet",
   "sale.chain_handed_over_manual_card":
     "El servidor ja no és el principal i no pot registrar el pagament. Qualsevol cobrament fet al datàfon continua vigent.",
   "sale.charged_clock_unconfirmed":
@@ -385,7 +407,7 @@ export const catalanPay = {
     "La factura del compte ha canviat i no s’ha registrat el pagament. Qualsevol cobrament fet al datàfon continua vigent.",
   "sale.payment_in_flight": "Hi ha un pagament amb targeta en curs per a la comanda.",
   "sale.refused":
-    "No s’ha pogut desar el registre de la factura per a l’agència tributària. La venda no s’ha registrat. Qualsevol cobrament fet al datàfon continua vigent.",
+    "No s’ha pogut desar el registre de la factura per a l’agència tributària. La venda no s’ha registrat. El servidor tornaria a refusar la mateixa sol·licitud. Qualsevol cobrament fet al datàfon continua vigent.",
   "split_equally.card": "pagament amb targeta en curs",
   "split_equally.change_count": "Canvia el nombre de comensals",
   "split_equally.due": "per pagar",
@@ -413,7 +435,8 @@ export const catalanPay = {
   "tender.card_ref": "Número d’operació (opcional)",
   "tender.cash": "Efectiu",
   "tender.cash_at_till": "El dispositiu no cobra en efectiu.",
-  "tender.nothing_owed": "No hi ha cap import pendent en aquesta comanda. No s’ha cobrat res.",
+  "tender.nothing_owed":
+    "La comanda no es pot cobrar aquí. Pot ser que s’hagi cobrat o modificat en un altre dispositiu. No s’ha cobrat res.",
   "tender.operation_number": "Número d’operació",
   "tender.outside_machine": "Datàfon (opcional)",
   "tender.outside_other": "Cobrat fora de Waitron",
@@ -431,6 +454,7 @@ export const catalanPay = {
 export const valencianPay = {
   "action.use_different_reader": "Usa un altre lector",
   "bill_pay.amount_add_tip": "Afig una propina",
+  "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50",
   "bill_pay.amount_question": "Quant paga este client?",
   "bill_pay.amount_remainder": "Pendent després d’este pagament",
   "bill_pay.balance": "Este compte",
@@ -438,14 +462,15 @@ export const valencianPay = {
     "El pagament amb targeta continua en curs. Es reserven {amount} en el compte fins que acabe.",
   "bill_pay.card_pending_items":
     "El pagament amb targeta continua en curs. Es reserven {amount} i els plats que cobrix en un compte separat fins que acabe.",
+  "bill_pay.change": "Canvi per a tornar",
   "bill_pay.chargeable":
     "L’import màxim per a esta targeta és {amount} perquè l’establiment no accepta propines.",
-  "bill_pay.choose_refund_payment":
-    "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calga retornar continua al compte.",
   "bill_pay.charged_clock_unconfirmed":
     "S’ha cobrat la targeta, però el servidor espera que se’n confirme l’hora. El pagament es registrarà automàticament quan es confirme.",
   "bill_pay.charged_clock_unusable":
     "S’ha cobrat la targeta, però l’hora del servidor és incorrecta. El pagament es registrarà automàticament quan es corregisca.",
+  "bill_pay.choose_refund_payment":
+    "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calga retornar continua al compte.",
   "bill_pay.items_barred_counter_receipt":
     "No es pot cobrar per plats una comanda del taulell amb el tiquet emés.",
   "bill_pay.items_barred_found":
@@ -463,23 +488,34 @@ export const valencianPay = {
     "Sí, un tiquet o una factura separats. El tiquet final descomptarà este pagament.",
   "bill_pay.own_receipt": "El client vol un tiquet separat per a este import?",
   "bill_pay.own_receipt_yes": "Sí, un tiquet separat. El tiquet final descomptarà este pagament.",
+  "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1",
   "bill_pay.reader_not_held":
     "El dispositiu ja no té eixe lector. No s’ha fet cap cobrament amb targeta.",
   "bill_pay.reader_not_held_unknown":
     "El dispositiu ja no té eixe lector. És possible que s’haja fet el primer cobrament.",
   "bill_pay.reader_not_shown_unknown":
     "El dispositiu no mostra cap lector disponible. És possible que s’haja fet el primer cobrament.",
-  "bill_pay.remove_tip": "Lleva la propina",
+  "bill_pay.remove_tip": "Trau la propina",
+  "bill_pay.share_back": "Dividix a parts iguals",
+  "bill_pay.stop_unavailable": "El lector no està preparat per a cancel·lar el pagament.",
+  "bill_pay.stop_unavailable_at_reader":
+    "El lector de targetes no està preparat per a cancel·lar el pagament.",
   "bill_pay.stop_unknown": "És possible que el lector encara estiga esperant.",
   "bill_pay.take_off_bill": "Este compte",
+  "bill_pay.tendered_invalid": "Introduïx l’efectiu rebut, com ara 50 o 50,00",
+  "bill_pay.tip_invalid": "Introduïx una propina, com ara 2 o 2,50, o deixa el camp buit",
   "bill_pay.unsent": "No es pot cobrar el compte mentre tinga plats sense enviar.",
   "bill_pay.waiting_prompt": "Acosta o inserix la targeta",
+  "bill_pay.way_contribution_hint": "introduïx-lo",
+  "bill_pay.way_share": "Dividix a parts iguals",
   "card.collecting": "Acosta o inserix la targeta…",
   "card.invalid_amount": "Targeta rebutjada: import no admés",
   "card.not_permitted": "Targeta rebutjada: pagament no permés",
   "card.test_card": "Targeta rebutjada: s’ha usat una targeta de prova",
   "card_reader.not_set_up": "El dispositiu no està configurat per a usar el lector de targetes",
   "comp.free": "Debades",
+  "invoice.pay_printed_a4": "S’imprimix en A4",
+  "invoice.pay_printed_on": "S’imprimix en {printer}",
   "other_card.amount": "Cobra en l’altre datàfon",
   "other_card.tap": "Després prem el botó de baix.",
   "other_card.type_amount": "Introduïx {amount} en el datàfon.",
@@ -495,15 +531,17 @@ export const valencianPay = {
   "pay_equipment.saving": "S’està guardant…",
   "payment_slip.reader_prints": "El lector de targetes imprimix el comprovant",
   "payment_slip.request": "Imprimix el comprovant de pagament",
+  "receipt_language.save_error": "No s’ha pogut guardar l’idioma del tiquet.",
   "sale.charged_clock_unconfirmed":
     "S’ha cobrat la targeta, però el pagament no s’ha registrat perquè el servidor espera que se’n confirme l’hora. Registrar-lo no tornarà a cobrar la targeta.",
   "sale.clock_unconfirmed":
     "El pagament no s’ha registrat perquè el servidor espera que se’n confirme l’hora. La comanda continua oberta.",
   "sale.refused":
-    "No s’ha pogut guardar el registre de la factura per a l’agència tributària. La venda no s’ha registrat. Qualsevol cobrament fet al datàfon continua vigent.",
+    "No s’ha pogut guardar el registre de la factura per a l’agència tributària. La venda no s’ha registrat. El servidor tornaria a refusar la mateixa sol·licitud. Qualsevol cobrament fet al datàfon continua vigent.",
   "split_equally.note":
     "Les parts diferixen en un cèntim si l’import no es pot dividir exactament.",
   "take_payment.not_permitted": "No tens permís per a cobrar",
-  "tender.nothing_owed": "No hi ha cap import pendent en esta comanda. No s’ha cobrat res.",
+  "tender.nothing_owed":
+    "La comanda no es pot cobrar ací. Pot ser que s’haja cobrat o modificat en un altre dispositiu. No s’ha cobrat res.",
   "tender.outside_sumup": "Este compte de SumUp",
 } satisfies Partial<Record<keyof typeof catalanPay, string>>;

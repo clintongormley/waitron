@@ -190,21 +190,33 @@ const tillOrderCodes = Object.fromEntries(
   ),
 );
 
+const tillPayKeys = [
+  /^(bill_pay|card|card_reader|other_card|paid|payment_slip|pay_equipment|presented_pay|receipt_language|split_equally|tender)\./,
+  /^invoice\.(choose_receipt|full(?:_instead)?|pay_[a-z0-9_]+)$/,
+  /^equipment\.(card_terminal|receipt|scan_qr|nfc_allow|show_list|switched_off|take(?:_title|_question(?:_person)?)?|taken(?:_person)?)$/,
+  /^sale\.(?!refund$|over_simplified_limit$|order_over_simplified_limit$)[a-z_]+$/,
+  /^action\.(confirm_payment|pay_and_send|place|use_different_reader)$/,
+  /^(bill\.pay_with_bill_payments|comp\.free|deferred_close\.title|give_back\.portion_count|guest_bill\.skip|take_payment\.not_permitted)$/,
+  /^(label\.(change|tendered|total)|reader_picker\.(empty|heading))$/,
+];
+
 function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(bill_pay|card|card_reader|other_card|paid|payment_slip|pay_equipment|presented_pay|split_equally|tender)\.|^(action\.(confirm_payment|pay_and_send|place|use_different_reader)|bill\.pay_with_bill_payments|comp\.free|equipment\.(card_terminal|receipt|scan_qr|nfc_allow|show_list|take(?:_title|_question(?:_person)?)?)|guest_bill\.skip|label\.total|take_payment\.not_permitted|sale\.(?!refund$|over_simplified_limit$|order_over_simplified_limit$)[a-z_]+)$/.test(
-        key,
-      ),
-    ),
+    Object.entries(strings).filter(([key]) => tillPayKeys.some((rule) => rule.test(key))),
   );
 }
 
+const tillPayCodeKeys = [
+  /^reader\./,
+  /^advance\.(correction_open|exceeds_bill|keep_changed|not_waiting|party_bill_open)$/,
+  /^bill\.(allocation_changed|nothing_outstanding|not_overpaid|overpaid(?:_changed)?|presented|refund_in_progress|tip_changed|tip_needs_a_sale|tip_needs_card|tip_not_allowed(?:_on_excess)?)$/,
+  /^device\.(cash_not_allowed|equipment_held|payment_in_progress|profile_changed)$/,
+  /^(invoice\.choice_(changed|locked)|sale\.full_invoice_unavailable)$/,
+];
+
 const tillPayCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^reader\.|^(advance\.correction_open|bill\.(allocation_changed|nothing_outstanding|tip_not_allowed|refund_in_progress)|device\.(cash_not_allowed|equipment_held|payment_in_progress|profile_changed)|invoice\.choice_changed|take_payment\.not_permitted)$/.test(
-      code,
-    ),
+    tillPayCodeKeys.some((rule) => rule.test(code)),
   ),
 );
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { decimal } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
+import { t } from "../i18n/t.js";
 import { balanceOf, paymentOf } from "../../test/bill-pay-app.js";
 import { owedChangedRefusal, owedFrom, owedOf, owedReader } from "./counter-owed.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
@@ -21,6 +22,16 @@ describe("owedOf", () => {
   ])("a %s bill has nothing to collect", (_name, balance) => {
     expect(owedOf(balance)).toEqual({ refusal: "tender.nothing_owed" });
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "names why an open bill cannot be collected in %s",
+    (locale) => {
+      const result = owedOf(placed({ status: "open" }));
+      const message = "refusal" in result ? t(result.refusal, locale) : "";
+      expect(message).toContain("La comanda no es pot cobrar");
+      expect(message).toContain("modificat en un altre dispositiu");
+    },
+  );
 
   it("a bill with a card payment holding part of it says a payment is in progress", () => {
     expect(owedOf(placed({ reserved: "10.00", outstanding: "50.52" }))).toEqual({

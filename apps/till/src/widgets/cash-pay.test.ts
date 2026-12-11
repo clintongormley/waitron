@@ -75,7 +75,10 @@ describe("CashPayHost's check of the cash chosen", () => {
     expect(cash.toSend(due)).toBe(sent);
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"])("shows the amount and cash labels in %s", async (locale) => {
+  it.each([
+    ["ca-ES", "Canvi per tornar"],
+    ["ca-ES-valencia", "Canvi per a tornar"],
+  ])("shows the amount and cash labels in %s", async (locale, changeLabel) => {
     const previous = currentLocale();
     setLocale(locale);
     try {
@@ -89,6 +92,9 @@ describe("CashPayHost's check of the cash chosen", () => {
       expect(amount?.textContent?.replace(/\s/g, " ")).toBe("80,52 €");
       expect(el.shadowRoot!.querySelector(".cash-tiles")?.getAttribute("aria-label")).toBe(
         "Efectiu rebut",
+      );
+      expect(el.shadowRoot!.querySelector("[data-cash-change] span")?.textContent?.trim()).toBe(
+        changeLabel,
       );
       await typeCash(el, "50");
       expect(el.cash.check("80.52").error).toBe("L’import no arriba al total del pagament.");
