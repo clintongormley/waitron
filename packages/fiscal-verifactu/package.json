@@ -32,7 +32,7 @@
     "@waitron/store": "workspace:*",
     "@waitron/sync-enrolment": "workspace:*",
     "@waitron/ui": "workspace:*",
-    "@waitron/verifactu": "^0.2.1",
+    "@waitron/verifactu": "^0.3.0",
     "drizzle-orm": "^0.45.4",
     "fontkit": "2.0.4",
     "hono": "^4.13.23",

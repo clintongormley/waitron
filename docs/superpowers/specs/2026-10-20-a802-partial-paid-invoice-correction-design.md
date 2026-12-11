@@ -184,6 +184,9 @@ filed rate total authoritative. Validate remaining gross, base and VAT budgets t
 an inconsistent history instead of changing a rate or inventing a balancing taxable line.
 These arithmetic examples are design calculations, not a probe of the current writer.
 
+_2026-12-11 (A1970): each correction's own base and VAT are also kept between zero and its gross
+(`correctionBaseAtRate`), since an advance's deduction the invoice re-split need not follow the rate._
+
 **A concrete build decision remains:** today's partial writer multiplies the rounded base by the
 rate. That is not equivalent for every gross amount. By arithmetic, €0.03 at 21% is €0.02 base
 and €0.01 VAT when gross is preserved; rounding 21% of €0.02 instead gives €0.00. Changing

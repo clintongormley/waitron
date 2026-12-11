@@ -1021,3 +1021,72 @@ describe("a tip on the deposit's payment", () => {
     expect([await tips(saleId), await tips(depositId)]).toEqual([[{ tipAmount: 100 }], []]);
   });
 });
+
+describe("a small first give-back on a ticket whose deposit the invoice re-split", () => {
+  // Twelve €5.00 plates at 10% (54.60 and 5.40) less a €59.50 deposit (54.09 and 5.41)
+  // would leave 0.51 and −0.01, so the ticket files the €0.50 left as 0.45 and 0.05, and its
+  // deduction takes 54.15 and 5.35 off the meal.
+  async function smallRest() {
+    const billId = await seated(...Array.from({ length: 12 }, () => "Small plate"));
+    await advance(billId, "59.50");
+    await payRest(billId, "0.50");
+    return restId(billId);
+  }
+
+  it.each([
+    ["0.01", "0.04"],
+    ["0.02", "0.03"],
+    ["0.03", "0.02"],
+    ["0.04", "0.01"],
+  ])("gives back €%s as VAT alone, restating the ticket at 0.45 and %s", async (back, leftTax) => {
+    const saleId = await smallRest();
+    expect(filedInvoiceOf(venue().db, saleId)).toMatchObject({
+      kind: "F2",
+      total: "0.50",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.45", vat: "0.05" })],
+    });
+    expect(
+      await inTx(venue(), (tx) =>
+        tx
+          .select({ lineTotal: saleLines.lineTotal, lineGross: saleLines.lineGross })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, saleId))
+          .orderBy(asc(saleLines.lineNo)),
+      ),
+    ).toEqual([
+      ...Array.from({ length: 12 }, () => ({ lineTotal: 455, lineGross: 500 })),
+      { lineTotal: -5415, lineGross: -5950 },
+    ]);
+
+    await giveBack(saleId, back);
+
+    const [corrective] = await correctivesAgainst(saleId);
+    const [stored] = await inTx(venue(), (tx) =>
+      tx
+        .select({
+          total: sales.total,
+          vatBreakdown: sales.vatBreakdown,
+          restatesSaleId: sales.restatesSaleId,
+          restatedTotal: sales.restatedTotal,
+          restatedVatBreakdown: sales.restatedVatBreakdown,
+        })
+        .from(sales)
+        .where(eq(sales.id, corrective!.id)),
+    );
+    const cents = Math.round(Number(back) * 100);
+    expect(stored).toEqual({
+      total: -cents,
+      vatBreakdown: [{ rate: "10.00", base: "0.00", tax: `-${back}` }],
+      restatesSaleId: saleId,
+      restatedTotal: 50 - cents,
+      restatedVatBreakdown: [{ rate: "10.00", base: "0.45", tax: leftTax }],
+    });
+    expect(filedInvoiceOf(venue().db, corrective!.id)).toMatchObject({
+      kind: "R5",
+      correctionKind: "S",
+      total: (0.5 - Number(back)).toFixed(2),
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.45", vat: leftTax })],
+      rectifiedAmount: { base: "0.45", vat: "0.05" },
+    });
+  });
+});

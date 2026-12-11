@@ -426,8 +426,8 @@ importers:
         specifier: workspace:*
         version: link:../setup
       '@waitron/verifactu':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.3.0
+        version: 0.3.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1231,8 +1231,8 @@ importers:
         specifier: workspace:*
         version: link:../ui
       '@waitron/verifactu':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.3.0
+        version: 0.3.0
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.11)(@types/pg@8.23.1)(pg@8.23.1)
@@ -2033,8 +2033,8 @@ importers:
         specifier: workspace:*
         version: link:../venue-service
       '@waitron/verifactu':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.3.0
+        version: 0.3.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -4465,8 +4465,8 @@ packages:
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
 
-  '@waitron/verifactu@0.2.1':
-    resolution: {integrity: sha512-xR/CSRdEFDMhVua/3viiJI28F48nVbl6HfvIfOdLQKt0hXPVOHIijBOmArl0UQxiKdgPLyxyPp+gZ4Q+z96viw==}
+  '@waitron/verifactu@0.3.0':
+    resolution: {integrity: sha512-WFBWjGNSoc8NArd0ig3k+NCyWFCsN6xaCHri2EIS9EtOhCks9wQ3M9TIH8P1di9HOIBBMHhT5yebDjxaGCXQkQ==}
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -8135,7 +8135,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.1
 
-  '@waitron/verifactu@0.2.1':
+  '@waitron/verifactu@0.3.0':
     dependencies:
       fast-xml-parser: 5.12.1
 

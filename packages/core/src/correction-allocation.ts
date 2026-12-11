@@ -175,7 +175,9 @@ export function shareByMenuPrice(
 
 /**
  * The base, at one rate, of a correction taking `gross` after earlier corrections took `prior`:
- * all amounts positive. Shared by the calculator and the correction writer's check.
+ * all amounts positive. Shared by the calculator and the correction writer's check. Refused with
+ * `sale.correction_history_unusable` when `prior` already holds more base, or more VAT, than
+ * `original`.
  */
 export function correctionBaseAtRate(
   rate: Decimal,
@@ -189,11 +191,27 @@ export function correctionBaseAtRate(
     addDecimal(decimal("1"), divideDecimal(rate, decimal("100"), 4)),
     2,
   );
-  // Stored line rounding sets the rate's total budgets, including before its final return.
-  const minimumBase = subtractDecimal(cumulativeGross, original.tax);
-  if (compareDecimal(cumulativeBase, original.base) > 0) cumulativeBase = original.base;
-  if (compareDecimal(cumulativeBase, minimumBase) < 0) cumulativeBase = minimumBase;
+  // Stored line rounding sets the rate's total budgets, including before its final return. Earlier
+  // takings need not follow the rate (an advance's deduction the invoice re-split), so this
+  // correction's own base and VAT are also each kept at or above zero.
+  const highest = lesser(original.base, addDecimal(prior.base, gross));
+  const lowest = greater(subtractDecimal(cumulativeGross, original.tax), prior.base);
+  if (
+    compareDecimal(prior.base, original.base) > 0 ||
+    compareDecimal(subtractDecimal(prior.gross, prior.base), original.tax) > 0
+  )
+    unusable();
+  if (compareDecimal(cumulativeBase, highest) > 0) cumulativeBase = highest;
+  if (compareDecimal(cumulativeBase, lowest) < 0) cumulativeBase = lowest;
   return subtractDecimal(cumulativeBase, prior.base);
+}
+
+function lesser(left: Decimal, right: Decimal): Decimal {
+  return compareDecimal(left, right) <= 0 ? left : right;
+}
+
+function greater(left: Decimal, right: Decimal): Decimal {
+  return compareDecimal(left, right) >= 0 ? left : right;
 }
 
 function unusable(): never {

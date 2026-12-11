@@ -332,6 +332,22 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(filedInvoiceOf(venue.db, invoiceSaleId).total).toBe("32.00");
   });
 
+  it("moves an invoice given back to 0.05, the new F1 filing 0.05 and no VAT at 10%", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await goodwillBack(saleId, "36.95", sold.app);
+
+    const answer = await change(saleId, toLighthouse());
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ kind: "reissued" });
+    const { invoiceSaleId } = await linkOf(saleId);
+    expect(filedInvoiceOf(venue.db, invoiceSaleId)).toMatchObject({
+      kind: "F1",
+      total: "0.05",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.05", vat: "0.00" })],
+    });
+  });
+
   it("keeps the VAT in the old quarter once, nets the new quarter to zero and counts each dish once", async () => {
     const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const figures = () =>

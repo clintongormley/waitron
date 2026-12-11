@@ -23,7 +23,11 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
-import { filedInvoicesOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedInvoicesOf,
+  filedRecordsOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
@@ -207,17 +211,18 @@ const receiptPrinterId = () =>
     sql`select receipt_printer_id as id from devices where id = ${venue.deviceId}`,
   )[0]!.id;
 
-/** A receipt sold through core on a fresh bill with these lines and settlement, carrying the
- * receipt facts a till sale stores. */
+/** A receipt sold through core on a fresh bill with these lines, settlement and total, carrying
+ * the receipt facts of a till sale made first. */
 async function soldThroughCore(
   lines: Parameters<typeof recordSale>[2]["lines"],
   settlement: Parameters<typeof recordSale>[2]["settlement"],
+  total = "3.00",
 ): Promise<SaleId> {
+  const tillSale = await receipt();
   const billId = await tabWith(venue, "Small beer");
   const facts = venue.db.all<{ departmentId: string; tradingName: string; prints: number }>(
     sql`select receipt_department_id as departmentId, receipt_trading_name as tradingName,
-        receipt_prints_trading_name as prints from sales
-        where receipt_trading_name is not null limit 1`,
+        receipt_prints_trading_name as prints from sales where id = ${tillSale.saleId}`,
   )[0]!;
   return inTx(venue, async (tx) => {
     const { saleId } = await recordSale(tx, venue.backend, {
@@ -234,7 +239,7 @@ async function soldThroughCore(
       workingOrderId: brandWorkingOrderId(billId),
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      total: "3.00",
+      total,
       lines,
       clock: venue.clock,
       settlement,
@@ -255,9 +260,9 @@ const BEER = {
   lineGross: "3.00",
 };
 const beer = () => ({ ...BEER, descriptions: { [venue.cfg.locale]: "Beer" } });
-const paidInCash = () => ({
+const paidInCash = (amount = "3.00") => ({
   kind: "immediate" as const,
-  tenders: [{ method: "cash" as const, amount: "3.00", tipAmount: "0.00", settledAt: new Date() }],
+  tenders: [{ method: "cash" as const, amount, tipAmount: "0.00", settledAt: new Date() }],
 });
 
 /** Gives `gross` of the receipt back through core, as Give back files it. */
@@ -431,6 +436,22 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       expect(written()).toEqual(before);
     },
   );
+
+  it("makes a full invoice of a receipt given back to 0.05, filing 0.05 and no VAT at 10%", async () => {
+    const steak = { ...beer(), unitPrice: "33.64", lineTotal: "33.64", lineGross: "37.00" };
+    const saleId = await soldThroughCore([steak], paidInCash("37.00"), "37.00");
+    await givenBack(saleId, "36.95");
+
+    const made = await write(saleId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId } = made.json as Record<string, string>;
+    expect(filedInvoiceOf(venue.db, invoiceSaleId!)).toMatchObject({
+      kind: "F1",
+      total: "0.05",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.05", vat: "0.00" })],
+    });
+  });
 
   it("refuses a second press on a receipt it made a full invoice, naming that invoice and writing nothing", async () => {
     const { saleId } = await receipt();

@@ -1171,10 +1171,9 @@ it("repeats each deduction line of a receipt that took two advances off, each na
   });
 });
 
-it("repeats a deduction line whose base the sign rule adjusted, its bases summing to the filed 0.04", async () => {
+it("repeats a deduction line whose base differs from the advance's own, its bases summing to the filed 0.04", async () => {
   const advance = await sellAdvance();
-  // deductAdvances' example 6: 30.05 less a 30.00 advance files 0.04 and 0.01, the deduction
-  // line taking -27.28 rather than the advance's own -27.27.
+  // The deduction line takes -27.28 rather than the advance's own -27.27.
   const receipt = await sell({
     total: "0.05",
     vatBreakdown: [{ rate: decimal("10.00"), base: decimal("0.04"), tax: decimal("0.01") }],

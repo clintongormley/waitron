@@ -1903,7 +1903,7 @@ describe("a free item holding its share of the price paid", () => {
     ]);
   });
 
-  // Filed at 0.01 with a base of 0.00, the pizza's 21% still charges a cent.
+  // Filed at 0.01, the pizza's 21% still charges a cent.
   it("a pizza charged one cent beside its free olives prints no 100%", async () => {
     await pricesAt(2);
     expect(
@@ -1924,7 +1924,7 @@ describe("a free item holding its share of the price paid", () => {
       `${DISCOUNT} 50\u00a0% | −0,01 | 21\u00a0%`,
       "Margherita pizza | 0,02 | 21\u00a0%",
       "Marinated olives | 0,02 | 10\u00a0%",
-      `${DISCOUNT} | −0,02 | 21\u00a0%`,
+      `${DISCOUNT} | −0,01 | 21\u00a0%`,
       `${DISCOUNT} | −0,01 | 10\u00a0%`,
     ]);
   });

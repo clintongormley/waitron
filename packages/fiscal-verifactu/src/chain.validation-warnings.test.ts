@@ -8,7 +8,8 @@ import { appendToChain } from "./chain.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { altaFor, seedSale, seedNode, type SeededNode } from "./testing/seed.js";
 
-// What `appendToChain` does with each warning `@waitron/verifactu` 0.2.1's `validate` can emit.
+// What `appendToChain` does with the warnings `@waitron/verifactu`'s `validate` can emit, except
+// `HUELLA_MISMATCH` (`fingerprint-refusal.test.ts`).
 // Most of them cannot arise from a record Waitron builds, so the real `validate` runs and one
 // extra warning is appended to its answer.
 const injected = vi.hoisted(() => ({ issues: [] as ValidationIssue[] }));

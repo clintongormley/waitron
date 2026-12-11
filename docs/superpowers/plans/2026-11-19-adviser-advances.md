@@ -200,6 +200,11 @@ What each answer means for the build:
   invoices included: AEAT's check behind it treats tickets and full invoices alike, exempting only
   correctives by differences and R2/R3 correctives (`dist/validate.js:950-960`, READ). So it
   applies to every invoice, not only tickets.
+  _Removed 2026-12-09 (A1970): AEAT's test service accepted base 0.05 with VAT 0.00 at 10%. Owner:
+  "that sounds like a bad rule - remove that constraint"; the watcher cleared removing D11 under that
+  answer (9 December 14:35).
+  No cent moves, so example 6 files 0.05 + 0.00 with its deduction line at −27.27; only a base and
+  VAT of opposite signs are still worked out from the gross (`deductAdvances`)._
 
 ### What the till does today when a bill is split (RUN)
 
@@ -309,6 +314,8 @@ Records that are new or change, against `main` today:
      passed `validate` in all three. It is how example 6 is filed (the subtraction gives 0.05 and
      0.00, refused; filed 0.04 and 0.01), and how a bill whose advances equal its meal files 0.00
      when the subtraction would leave a base and VAT of opposite signs.
+     _2026-12-09 (A1970): 0.3.0's rule refuses only a base and VAT of opposite nonzero signs, so
+     example 6 now files 0.05 + 0.00 by subtraction (see D11)._
    - **Under piece 4's agreed price**, the advance is taken off only up to the meal (example 3).
      The part taken off has no filed base of its own, so the capped rate is worked out from its
      gross alone, as in the bullet above.
@@ -318,6 +325,7 @@ Records that are new or change, against `main` today:
    from −€200 to €200), the amounts it changes are the four AEAT's checks refused, which the chain
    turns into `fiscal.record_invalid` today; the plan therefore expects no record that can be filed
    today to change, and Task 1.2's "every other amount rates as before" is the check.
+   _Removed 2026-12-09 (A1970): see D11._
 4. **A corrective of the rest's invoice (piece 1, Task 1.6a).** R5 by differences, as today, but
    its amounts come only from the dishes, never from the line that takes the advance off, and at
    each rate never more than the rest's record carries at that rate.
@@ -457,7 +465,7 @@ bill is set, like any bill).
   read found that a base and VAT printed there would differ from A/12's own by a few cents in most
   bills. On a ticket the line carries its VAT-rate letter, like every line; on a full invoice its
   base column shows the line's stored base, which is A/12's own base (−27.27), except at a rate
-  worked out from its gross (example 6: −27.28). The adviser's answer 1.8 as recorded has the
+  worked out from its gross (example 6: −27.28; −27.27 since D11's 2026-12-09 note). The adviser's answer 1.8 as recorded has the
   final ticket show "the deposit's amount before VAT and its VAT"; Q4 asks whether the number,
   date and amount are enough. Under the agreed price (piece 4) the line names the advance's full
   amount and takes off only the meal's part: «Pago a cuenta n.º F/3, 05/12/2026 (1000,00 €)»
@@ -760,6 +768,8 @@ prints it (21:00).
    carries 10% base 0.04, VAT 0.01, total 0.05, and the deduction line's stored base is −27.28
    (0.04 − 27.32), a cent off A/12's own. Printed: the dishes (30.05), the advance −30.00, TOTAL
    0.05, VAT table 0.04 / 0.01 / 0.05.
+   _2026-12-09 (A1970): now filed 0.05 + 0.00 by subtraction, the deduction line at −27.27 (see
+   D11)._
 7. **A full-invoice advance (piece 1b).** Table 9, set for a ticket; Luis pays €300 and asks for a
    full invoice to Acme SL: F1 to Acme, 272.73 + 27.27. The rest's invoice is a ticket for what is
    left.
@@ -1083,6 +1093,9 @@ today are refused: STOP for the owner at once.
     r` and `left_base, left_tax = splitGross(left_gross[r], r)` instead; the last deduction line
     at `r` takes the difference, so its `lineTotal = left_base[r] − Σ meal line bases at r − Σ the
     other deduction lines' bases at r`.
+    _2026-12-09 (A1970): under 0.3.0 only a base and VAT of opposite nonzero signs fall back
+    (`vatSignRefused`, `packages/menu/src/pricing.ts:103-106`); the first two shapes above file as
+    they work out._
   - Either way each rate's line bases equal its breakdown base and its line grosses equal base
     plus VAT, which a whole credit checks (`record-correction.ts:412-465`); the total is the meal
     less the credit.

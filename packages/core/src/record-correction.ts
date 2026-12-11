@@ -167,8 +167,8 @@ export interface RecordCorrectionInput {
  * correction is a restatement correcting the target itself, the invoice stays above zero after it
  * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
  * invoice line between nothing and its price, and each deduction line nothing or all of it
- * (`restatesWithinLines`), which is all the restated bill can print, and the record check would not refuse the restated figures it would accept
- * filed by differences (`restatementFigures`); otherwise it files by differences.
+ * (`restatesWithinLines`), which is all the restated bill can print, and `restatementFigures` returns figures
+ * rather than null; otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -552,8 +552,8 @@ export async function recordCorrection(
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
- * plain `Error` when the restated total is not above zero. Null when the record check would refuse
- * the restatement where it would pass the change filed by differences.
+ * plain `Error` when the restated total is not above zero. Null, so the change files by
+ * differences, in the cases the comment above its `return null` lists.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -581,11 +581,11 @@ async function restatementFigures(
     rate: decimalToBasisPoints(group.rate),
   }));
   // The rest mirrors record checks a change filed by differences escapes: `MACRODATO_REQUIRED` (a
-  // total of 100,000,000.00 or more, without the flag no record of ours carries),
-  // `S1_CUOTA_REPERCUTIDA_SIGN` (VAT on no base, base and VAT of opposite signs, or no VAT on a
-  // base whose VAT rounds to a cent or more) and `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT
-  // more than 10.00 from base times rate, compared there in floating-point euros, so exactly 10.00
-  // counts as refused here). A base or VAT below zero at a rate files by differences too.
+  // total of 100,000,000.00 or more, without the flag no record of ours carries) and
+  // `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT more than 10.00 from base times rate, compared there in
+  // floating-point euros, so exactly 10.00 counts as refused here). A base or VAT below zero at a
+  // rate files by differences too, as do VAT on no base and no VAT on a base whose VAT rounds to a
+  // cent or more, which the record check accepts (owner, 2026-12-11: "land without substitution").
   if (
     restatedCents >= 10_000_000_000 ||
     cents.some(

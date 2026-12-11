@@ -140,7 +140,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
     expectBalanced(invoice, recordBreakdown(rest));
   });
 
-  it("example 6: what is left rounds to nothing, and the ticket prints TOTAL 0.05 and VAT 0.04 / 0.01", async () => {
+  it("example 6: what is left has no VAT, and the ticket prints TOTAL 0.05 and VAT 0.05 / 0.00", async () => {
     const billId = await seated("Seafood platter");
     const advanceId = await advance(billId, "30.00");
 
@@ -149,15 +149,16 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const rest = await restId(billId);
     const lines = printed(invoice);
     expect(lines).toContain(`1 ${await caption(advanceId)} -30,00`);
-    expect(lines).toContain("10 % 0,04 0,01 0,05");
+    expect(lines).toContain("10 % 0,05 0,00 0,05");
     expectBalanced(invoice, recordBreakdown(rest));
   });
 
-  it("example 6: the line under the advance shows its own 27.27 / 2.73, though the deduction line stores base −27.28", async () => {
-    const billId = await seated("Seafood platter");
-    const advanceId = await advance(billId, "30.00");
+  it("the line under the advance shows its own 6.67 / 0.67, though the deduction line stores base −6.64", async () => {
+    // Seven dishes of 0.95 and 0.10: less the advance's own figures, base −0.02 and VAT 0.03.
+    const billId = await seated(...Array<string>(7).fill("Bread roll"));
+    const advanceId = await advance(billId, "7.34");
 
-    const invoice = await payRest(billId, "0.05");
+    const invoice = await payRest(billId, "0.01");
 
     const rest = await restId(billId);
     const [deduction] = await inTx(advanceVenue.venue, (tx) =>
@@ -166,11 +167,11 @@ describe("the rest's ticket prints each advance it takes off", () => {
         .from(saleLines)
         .where(and(eq(saleLines.saleId, rest), eq(saleLines.advanceRole, "deduction"))),
     );
-    expect(deduction).toEqual({ base: -2728, gross: -3000 });
-    expect(invoice.lines.at(-1)!.advance).toMatchObject({ base: "27.27", tax: "2.73" });
+    expect(deduction).toEqual({ base: -664, gross: -734 });
+    expect(invoice.lines.at(-1)!.advance).toMatchObject({ base: "6.67", tax: "0.67" });
     const lines = printed(invoice);
-    const at = lines.indexOf(`1 ${await caption(advanceId)} -30,00`);
-    expect(lines[at + 1]).toBe(ownFigures("27,27", "10 %", "2,73"));
+    const at = lines.indexOf(`1 ${await caption(advanceId)} -7,34`);
+    expect(lines[at + 1]).toBe(ownFigures("6,67", "10 %", "0,67"));
   });
 
   it("a line taking the advance off at a rate the advance never had prints with nothing beneath it, and the receipt still reads", async () => {

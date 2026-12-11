@@ -272,7 +272,6 @@ describe("transactional active series qualification", () => {
         const offline = await drain(drainDeps, new Date());
         expect(offline.recordsAccepted).toBe(0);
         connected = true;
-        // The fake compares invoice dates at UTC midnight, so reconnect after that boundary too.
         const reconnectedAt = new Date("2026-10-15T12:00:00.000Z");
         aeat.setServerNow(reconnectedAt);
         const online = await drain(drainDeps, reconnectedAt);

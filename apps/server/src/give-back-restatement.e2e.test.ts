@@ -225,7 +225,8 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
   });
 
   // The 9.00 receipt's 10% is 8.19 and 0.81. Left at 0.04, the restated 0.04 carries VAT that
-  // rounds to nothing; left at 0.05, it would carry a cent the record check wants stated.
+  // rounds to nothing; left at 0.05 with no VAT, though 10% of 0.05 rounds to a cent, it would file
+  // by differences.
   it("restates the receipt left at 0.04, its VAT rounding to nothing", async () => {
     const saleId = await nineEuroReceipt();
 

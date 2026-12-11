@@ -6,11 +6,13 @@ import {
   multiplyDecimal,
   compareDecimal,
   sumDecimals,
+  centsToDecimal,
 } from "@waitron/shared";
 import {
   allocateCorrectionAmounts,
   type CorrectionAmountHistory,
 } from "./correction-allocation.js";
+import { deductionsTaken } from "./deductions-taken.js";
 
 const d = decimal;
 const line = (
@@ -252,19 +254,65 @@ describe("correction amount allocation", () => {
   });
 
   it.each([
-    ["0.11", "0.00"],
-    ["0.00", "0.11"],
-  ])("refuses historical base/VAT %s/%s that would need a negative new delta", (base, tax) => {
-    const history: CorrectionAmountHistory = {
-      lines: [line("dish", 1, "21", "1.21", "1.00")],
-      vatBreakdown: [{ rate: d("21"), base: d("1.00"), tax: d("0.21") }],
-      consumed: [
-        { saleLineId: "dish", rate: d("21"), gross: d("0.11"), base: d(base), tax: d(tax) },
-      ],
-    };
-    expect(() => allocateCorrectionAmounts(history, { gross: d("0.01") })).toThrowError(
-      expect.objectContaining({ code: "sale.correction_history_unusable" }),
-    );
+    ["0.11", "0.00", "0.00", "0.01"],
+    ["0.00", "0.11", "0.01", "0.00"],
+  ])(
+    "takes no negative base or VAT after an earlier base/VAT of %s/%s off the rate",
+    (base, tax, newBase, newTax) => {
+      const history: CorrectionAmountHistory = {
+        lines: [line("dish", 1, "21", "1.21", "1.00")],
+        vatBreakdown: [{ rate: d("21"), base: d("1.00"), tax: d("0.21") }],
+        consumed: [
+          { saleLineId: "dish", rate: d("21"), gross: d("0.11"), base: d(base), tax: d(tax) },
+        ],
+      };
+      expect(allocateCorrectionAmounts(history, { gross: d("0.01") }).vatBreakdown).toEqual([
+        { rate: "21.00", base: newBase, tax: newTax },
+      ]);
+    },
+  );
+
+  it.each([
+    ["0.01", "0.04"],
+    ["0.02", "0.03"],
+    ["0.03", "0.02"],
+    ["0.04", "0.01"],
+  ])(
+    "gives back a first %s as VAT alone after a payment on account the invoice re-split, leaving 0.45/%s",
+    (back, leftTax) => {
+      const history = resplitPlates();
+      const { vatBreakdown } = allocateCorrectionAmounts(history, { gross: d(back) });
+      expect(vatBreakdown).toEqual([{ rate: "10.00", base: "0.00", tax: back }]);
+      expect(subtractDecimal(d("0.05"), d(vatBreakdown[0]!.tax))).toEqual(d(leftTax));
+    },
+  );
+
+  it("gives back cent by cent to nothing after a payment on account the invoice re-split", () => {
+    const history = resplitPlates();
+    const failures: string[] = [];
+    for (let back = 50; back > 0; back--) {
+      try {
+        const { allocations, vatBreakdown } = allocateCorrectionAmounts(history, {
+          gross: d("0.01"),
+        });
+        history.consumed = foldByLine([...history.consumed, ...allocations]);
+        const takenBase = sumDecimals(history.consumed.map((entry) => entry.base));
+        const takenTax = sumDecimals(history.consumed.map((entry) => entry.tax));
+        if (
+          [vatBreakdown[0]!.base, vatBreakdown[0]!.tax].some(
+            (amount) => compareDecimal(amount, d("0")) < 0,
+          ) ||
+          compareDecimal(takenBase, d("54.60")) > 0 ||
+          compareDecimal(takenTax, d("5.40")) > 0
+        )
+          failures.push(`${back} ${vatBreakdown[0]!.base}/${vatBreakdown[0]!.tax}`);
+      } catch (error) {
+        failures.push(`${back} threw ${(error as { code?: string }).code}`);
+        break;
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(sumDecimals(history.consumed.map((entry) => entry.gross))).toEqual(d("60.00"));
   });
 
   it("starts the amount scope automatically once only one rate has remaining value", () => {
@@ -644,6 +692,24 @@ function correctedSalad(): CorrectionAmountHistory {
     ],
     consumed: [part("salad", "4", "8.00", "7.69", "0.31")],
   };
+}
+
+/** Twelve €5.00 plates at 10% (54.60/5.40) less a €59.50 payment on account (54.09/5.41): the
+ * €0.50 left would be 0.51/−0.01, so the invoice files 0.45/0.05 and its deduction takes
+ * 54.15/5.35 off the meal. */
+function resplitPlates(): CorrectionAmountHistory {
+  const history = smallBill("10", "5.00", "4.55", 12);
+  history.consumed = deductionsTaken(
+    history.lines.map((plate) => ({ id: plate.id, rate: 1000, base: 455, gross: 500 })),
+    [{ rate: 1000, base: -5415, gross: -5950 }],
+  ).map((piece) => ({
+    saleLineId: piece.saleLineId,
+    rate: d("10.00"),
+    gross: centsToDecimal(piece.gross),
+    base: centsToDecimal(piece.base),
+    tax: centsToDecimal(piece.gross - piece.base),
+  }));
+  return history;
 }
 
 function foldByLine(

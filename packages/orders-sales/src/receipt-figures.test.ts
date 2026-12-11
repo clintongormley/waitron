@@ -361,7 +361,7 @@ describe("invoiceDiscounts", () => {
     });
   });
 
-  // A445: the pizza's cent files a base of 0.00, but its gross is still charged.
+  // The base is 0.00, but the gross is still charged.
   it.each([
     ["nothing off the bill", []],
     ["a cent off the bill too", [own("0.01")]],
