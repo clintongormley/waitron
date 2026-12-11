@@ -204,8 +204,11 @@ it("offers every active printer, and keeps a chosen disabled one", async () => {
   );
 });
 
-it("words the station editor in Catalan", async () => {
-  const el = await mount(GRILL, { locale: "ca-ES" });
+it.each([
+  ["ca-ES", "Desa", "Afegeix una estació"],
+  ["ca-ES-valencia", "Guarda", "Afig una estació"],
+] as const)("words the station editor in %s", async (locale, save, addHeading) => {
+  const el = await mount(GRILL, { locale });
   const words = () => ({
     heading: $<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.heading,
     name: nameField(el).label,
@@ -223,12 +226,11 @@ it("words the station editor in Catalan", async () => {
     printers: ca["prep.printers"],
     search: ca["prep.printers"],
     cancel: ca["prep.cancel"],
-    save: ca["prep.save"],
+    save,
   });
   el.adding = true;
   await el.updateComplete;
-  expect(words().heading).toBe(ca["prep.new_station"]);
-  expect(ca["prep.new_station"]).toBeTypeOf("string");
+  expect(words().heading).toBe(addHeading);
 });
 
 it("leaves out a switched-off printer the station does not print on", async () => {

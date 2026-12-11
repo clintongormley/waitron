@@ -57,6 +57,37 @@ it.each([
 );
 
 it.each([
+  ["en", "Kitchen and Terrace"],
+  ["es", "Kitchen y Terrace"],
+  ["ca-ES", "Kitchen i Terrace"],
+  ["ca-ES-valencia", "Kitchen i Terrace"],
+  ["gl-ES", "Kitchen e Terrace"],
+])("joins the linked screen names in the delete refusal in %s", (locale, names) => {
+  setLocale(locale);
+  const refusal = {
+    code: "station.screen_in_use",
+    params: { count: 2 },
+    targets: [
+      { id: "kitchen", name: "Kitchen", profileId: "profile-kitchen" },
+      { id: "terrace", name: "Terrace", profileId: "profile-terrace" },
+    ],
+  };
+  const impact: StationDeleteImpact = {
+    target: { id: "bar", name: "Bar" },
+    refusals: [refusal],
+    ends: [],
+    removes: [],
+  };
+  const host = document.createElement("div");
+  render(stationDeleteCopy("Bar", impact, () => {}).refusal(refusal), host);
+  expect(host.textContent).toContain(names);
+  expect(Array.from(host.querySelectorAll("a"), (link) => link.textContent)).toEqual([
+    "Kitchen",
+    "Terrace",
+  ]);
+});
+
+it.each([
   [
     "en",
     "Choose another default station on Routes first.",

@@ -5437,11 +5437,13 @@ it("shows an open station without a scheduled closing time", async () => {
 });
 
 it.each([
-  ["en", "Closed for today → Bar", "Switched off", "Today"],
-  ["es", "Cerrada por hoy → Bar", "Desactivada", "Hoy"],
+  ["en", "Closed for today → Bar", "Switched off", "Today", "Routes"],
+  ["es", "Cerrada por hoy → Bar", "Desactivada", "Hoy", "Rutas"],
+  ["ca-ES", "Tancada per avui → Bar", "Desactivada", "Avui", "Rutes"],
+  ["ca-ES-valencia", "Tancada per hui → Bar", "Desactivada", "Hui", "Rutes"],
 ] as const)(
   "keeps station closure notes beside their names without a Today column in %s",
-  async (locale, closedNote, offNote, todayHeading) => {
+  async (locale, closedNote, offNote, todayHeading, routesTab) => {
     setLocale(locale);
     const next = withUpstairs(
       { open: false, why: "closed_by_hand" },
@@ -5497,6 +5499,7 @@ it.each([
     const noteBounds = closedCell.querySelector('[part="station-status"]')!.getBoundingClientRect();
     expect(noteBounds.left).toBeGreaterThanOrEqual(nameLeft);
     expect(noteBounds.right).toBeLessThanOrEqual(closedCell.getBoundingClientRect().right);
+    await expect.element(page.getByRole("tab", { name: routesTab, exact: true })).toBeVisible();
   },
 );
 
@@ -6154,6 +6157,17 @@ describe("A773 station policy: the pass coverage warning", () => {
     await settle(el);
     expect(a.readPassCoverage).toHaveBeenCalled();
     expect(warning(el)).toBeNull();
+  });
+
+  it.each([
+    ["ca-ES", "Grill i Cold"],
+    ["ca-ES-valencia", "Grill i Cold"],
+    ["gl-ES", "Grill e Cold"],
+  ])("joins station names in the coverage warning in %s", async (locale, names) => {
+    setLocale(locale);
+    const el = await mount(api({ readPassCoverage: vi.fn().mockResolvedValue(gaps) }));
+    await settle(el);
+    expect(lines(el)[0]).toContain(names);
   });
 
   it("A773 station policy: draws the warning in Spanish", async () => {

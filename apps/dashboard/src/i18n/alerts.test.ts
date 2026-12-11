@@ -180,35 +180,31 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it("explains a release into a closed station in English and Spanish", () => {
-  const params = {
-    station: "Upstairs bar",
-    dishes: "Mojito, Chips",
-    workingOrderId: "w1",
-    orderNumber: 42,
-    orderLabel: "Table 3",
-  };
-  expect(alertMessage("route.released_at_closed_station", params, "en")).toBe(
-    "Order 42: Mojito, Chips went to Upstairs bar, which is closed or disabled, and the prep station rules sent them nowhere else. If nobody is making them there, move them to another station from the till (Move to station…), or open Upstairs bar for today on the Prep stations page. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",
-  );
-  expect(alertMessage("route.released_at_closed_station", params, "es")).toBe(
-    "Pedido 42: Mojito, Chips se enviaron a Upstairs bar, que está cerrada o deshabilitada, y las reglas de las estaciones de preparación no los enviaron a ningún otro sitio. Si nadie los está preparando allí, pásalos a otra estación desde el TPV (Cambiar de estación…) o abre Upstairs bar por hoy en la página de Estaciones de preparación. Los platos que queden más tarde en una estación cerrada no se añaden a esta alerta mientras esté abierta, así que puede haber más.",
-  );
-});
-
-it("explains dishes waiting for the pass at a closed station in English and Spanish", () => {
-  const params = {
-    station: "Fryer",
-    dishes: "Chips, Onion rings",
-    workingOrderId: "w1",
-    orderNumber: 42,
-  };
-  expect(alertMessage("route.waiting_at_closed_station", params, "en")).toBe(
-    "Order 42: Chips, Onion rings are waiting for the pass at Fryer, which is closed or disabled, and the prep station rules sent them nowhere else. Before the pass fires them, move the dishes to another station from the till (Move to station…), or open Fryer for today on the Prep stations page. Sides that go with a dish cannot be moved: the pass's Fire sends them to Fryer. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",
-  );
-  expect(alertMessage("route.waiting_at_closed_station", params, "es")).toBe(
-    "Pedido 42: Chips, Onion rings están esperando al pase en Fryer, que está cerrada o deshabilitada, y las reglas de las estaciones de preparación no los enviaron a ningún otro sitio. Antes de que el pase los marche, pasa los platos a otra estación desde el TPV (Cambiar de estación…) o abre Fryer por hoy en la página de Estaciones de preparación. Las guarniciones que acompañan a un plato no se pueden mover: al marcharlas, el pase las envía a Fryer. Los platos que queden más tarde en una estación cerrada no se añaden a esta alerta mientras esté abierta, así que puede haber más.",
-  );
+it.each([
+  [
+    "en",
+    "Order 42: Chips, Onion rings were sent to Fryer, which is closed or disabled. No route sent them elsewhere.",
+    "Order 42: Chips, Onion rings are waiting for the pass at Fryer, which is closed or disabled. No route sent them elsewhere. The pass’s Fire sends side dishes to Fryer.",
+  ],
+  [
+    "es",
+    "Pedido 42: Chips, Onion rings se enviaron a Fryer, que está cerrada o desactivada. Ninguna ruta los envió a otra estación.",
+    "Pedido 42: Chips, Onion rings están esperando al pase en Fryer, que está cerrada o desactivada. Ninguna ruta los envió a otra estación. La acción «Marchar» del pase envía las guarniciones a Fryer.",
+  ],
+  [
+    "ca-ES",
+    "Comanda 42: s’han enviat Chips, Onion rings a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació.",
+    "Comanda 42: Chips, Onion rings esperen que el passe els enviï a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a Fryer.",
+  ],
+  [
+    "ca-ES-valencia",
+    "Comanda 42: s’han enviat Chips, Onion rings a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació.",
+    "Comanda 42: Chips, Onion rings esperen que el passe els envie a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a Fryer.",
+  ],
+])("describes dishes at a closed station in %s", (locale, released, waiting) => {
+  const params = { station: "Fryer", dishes: "Chips, Onion rings", orderNumber: 42 };
+  expect.soft(alertMessage("route.released_at_closed_station", params, locale)).toBe(released);
+  expect(alertMessage("route.waiting_at_closed_station", params, locale)).toBe(waiting);
 });
 
 // Slots shown as the param is. Never money: an amount is written `{name:money}`.

@@ -704,20 +704,18 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "route.released_at_closed_station": {
-    en: "Order {orderNumber}: {dishes} went to {station}, which is closed or disabled, and the prep station rules sent them nowhere else. If nobody is making them there, move them to another station from the till (Move to station…), or open {station} for today on the Prep stations page. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",
-    es: "Pedido {orderNumber}: {dishes} se enviaron a {station}, que está cerrada o deshabilitada, y las reglas de las estaciones de preparación no los enviaron a ningún otro sitio. Si nadie los está preparando allí, pásalos a otra estación desde el TPV (Cambiar de estación…) o abre {station} por hoy en la página de Estaciones de preparación. Los platos que queden más tarde en una estación cerrada no se añaden a esta alerta mientras esté abierta, así que puede haber más.",
+    en: "Order {orderNumber}: {dishes} were sent to {station}, which is closed or disabled. No route sent them elsewhere.",
+    es: "Pedido {orderNumber}: {dishes} se enviaron a {station}, que está cerrada o desactivada. Ninguna ruta los envió a otra estación.",
     "ca-ES":
-      "Comanda {orderNumber}: s’han enviat {dishes} a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Si ningú no els prepara allà, mou-los des de la caixa amb «Mou a una altra estació…» o obre {station} per avui a Estacions de preparació. Els plats que més tard quedin en una estació tancada no s’afegiran a aquest avís mentre sigui obert. Pot haver-n’hi més.",
-    "ca-ES-valencia":
-      "Comanda {orderNumber}: s’han enviat {dishes} a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Si ningú no els prepara allà, mou-los des de la caixa amb «Mou a una altra estació…» o obri {station} per a hui a Estacions de preparació. Els plats que més tard queden en una estació tancada no s’afegiran a este avís mentre estiga obert. Pot haver-n’hi més.",
+      "Comanda {orderNumber}: s’han enviat {dishes} a {station}, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació.",
   },
   "route.waiting_at_closed_station": {
-    en: "Order {orderNumber}: {dishes} are waiting for the pass at {station}, which is closed or disabled, and the prep station rules sent them nowhere else. Before the pass fires them, move the dishes to another station from the till (Move to station…), or open {station} for today on the Prep stations page. Sides that go with a dish cannot be moved: the pass's Fire sends them to {station}. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",
-    es: "Pedido {orderNumber}: {dishes} están esperando al pase en {station}, que está cerrada o deshabilitada, y las reglas de las estaciones de preparación no los enviaron a ningún otro sitio. Antes de que el pase los marche, pasa los platos a otra estación desde el TPV (Cambiar de estación…) o abre {station} por hoy en la página de Estaciones de preparación. Las guarniciones que acompañan a un plato no se pueden mover: al marcharlas, el pase las envía a {station}. Los platos que queden más tarde en una estación cerrada no se añaden a esta alerta mientras esté abierta, así que puede haber más.",
+    en: "Order {orderNumber}: {dishes} are waiting for the pass at {station}, which is closed or disabled. No route sent them elsewhere. The pass’s Fire sends side dishes to {station}.",
+    es: "Pedido {orderNumber}: {dishes} están esperando al pase en {station}, que está cerrada o desactivada. Ninguna ruta los envió a otra estación. La acción «Marchar» del pase envía las guarniciones a {station}.",
     "ca-ES":
-      "Comanda {orderNumber}: {dishes} esperen que el passe els enviï a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Abans que el passe els enviï, mou-los des de la caixa amb «Mou a una altra estació…» o obre {station} per avui a Estacions de preparació. Les guarnicions que acompanyen un plat no es poden moure. Al passe, «Envia ara» les envia a {station}. Els plats que més tard quedin en una estació tancada no s’afegiran a aquest avís mentre sigui obert. Pot haver-n’hi més.",
+      "Comanda {orderNumber}: {dishes} esperen que el passe els enviï a {station}, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a {station}.",
     "ca-ES-valencia":
-      "Comanda {orderNumber}: {dishes} esperen que el passe els envie a {station}, que està tancada o desactivada. Les regles de les estacions de preparació no els han enviat enlloc més. Abans que el passe els envie, mou-los des de la caixa amb «Mou a una altra estació…» o obri {station} per a hui a Estacions de preparació. Les guarnicions que acompanyen un plat no es poden moure. Al passe, «Envia ara» les envia a {station}. Els plats que més tard queden en una estació tancada no s’afegiran a este avís mentre estiga obert. Pot haver-n’hi més.",
+      "Comanda {orderNumber}: {dishes} esperen que el passe els envie a {station}, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a {station}.",
   },
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",
