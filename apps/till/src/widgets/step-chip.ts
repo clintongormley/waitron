@@ -53,32 +53,55 @@ export function warningChip(
   onAnswer: (reply: WarningReply) => void,
   disabled = false,
 ): TemplateResult {
+  const replies = warningReplies(warning);
   const label = warningLabel(warning);
-  return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
-    <span class="step-name"
-      ><span class="step-title"><wt-icon name="floor-timer" size="sm"></wt-icon>${label}</span
-      ><span class="step-time"
-        ><span class="step-separator" aria-hidden="true"> · </span
-        >${warningElapsed(Date.parse(warning.dueAt), now)}</span
-      ></span
-    >
-    ${warningReplies(warning).map(
-      (reply) =>
-        html`<button
-          type="button"
-          class="step-done"
-          ?data-warning-snooze=${reply.answer === "snooze"}
-          ?data-warning-checked=${reply.answer === "checked"}
-          ?disabled=${disabled}
-          aria-label=${`${warningReplyText(reply)} · ${name}`}
-          @click=${(event: Event) => {
-            event.stopPropagation();
-            onAnswer(reply);
-          }}
-        >
-          ${warningReplyText(reply)}
-        </button>`,
-    )}
+  const words = html`<span class="step-name"
+    ><span class="step-title"><wt-icon name="floor-timer" size="sm"></wt-icon>${label}</span
+    ><span class="step-time"
+      ><span class="step-separator" aria-hidden="true"> · </span
+      >${warningElapsed(Date.parse(warning.dueAt), now)}</span
+    ></span
+  >`;
+  const click = (reply: WarningReply) => (event: Event) => {
+    event.stopPropagation();
+    if (!disabled) onAnswer(reply);
+  };
+  if (replies.length === 1) {
+    const [reply] = replies as [WarningReply];
+    return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
+      ${words}
+      <button
+        type="button"
+        class="step-done"
+        data-warning-snooze
+        ?disabled=${disabled}
+        aria-label=${`${warningReplyText(reply)} · ${name}`}
+        @click=${click(reply)}
+      >
+        ${warningReplyText(reply)}
+      </button>
+    </span>`;
+  }
+  return html`<span
+    class="step-warning"
+    data-chip="table-warning"
+    data-warning-kind=${warning.kind}
+  >
+    <span class="step-chip">${words}</span>
+    <span class="step-answers">
+      ${replies.map(
+        (reply) =>
+          html`<wt-button
+            variant="secondary"
+            ?data-warning-snooze=${reply.answer === "snooze"}
+            ?data-warning-checked=${reply.answer === "checked"}
+            .disabled=${disabled}
+            aria-label=${`${warningReplyText(reply)} · ${name}`}
+            @click=${click(reply)}
+            >${warningReplyText(reply)}</wt-button
+          >`,
+      )}
+    </span>
   </span>`;
 }
 
@@ -142,8 +165,23 @@ export const stepChipStyles = css`
     cursor: pointer;
   }
 
-  .step-chip .step-done:has(+ .step-done) {
-    border-radius: 0;
+  .step-chip > .step-name:only-child {
+    border-radius: inherit;
+  }
+
+  .step-warning {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex-basis: 100%;
+    gap: var(--wt-space-2);
+  }
+
+  .step-answers {
+    display: flex;
+    flex-wrap: wrap;
+    align-self: stretch;
+    gap: var(--wt-space-2);
   }
 
   .step-done:focus-visible {
@@ -170,7 +208,7 @@ export const warningCardStyles = css`
   }
 
   /* Above the cover, so Snooze and Checked take their own clicks. */
-  .step-card .step-done {
+  .step-card :is(.step-done, .step-answers) {
     position: relative;
     z-index: 1;
   }
@@ -179,32 +217,8 @@ export const warningCardStyles = css`
     container: step-card / inline-size;
   }
 
-  /* A chip with two answers stacks on every card: on one line it outgrows cards up to about 290 px. */
-  .step-card .badges:has([data-warning-checked]) {
+  .step-card .badges:has(.step-answers) {
     align-self: stretch;
-  }
-
-  .step-card .step-chip:has([data-warning-checked]) {
-    flex-direction: column;
-    width: 100%;
-  }
-
-  .step-card .step-chip:has([data-warning-checked]) .step-name {
-    border-radius: inherit;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  .step-card .step-chip:has([data-warning-checked]) .step-done {
-    border-left: none;
-    border-top: 1px solid var(--wt-color-warning);
-    border-radius: inherit;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-  }
-
-  .step-card .step-chip .step-done:has(+ .step-done) {
-    border-radius: 0;
   }
 
   /* Narrow cards stack the warning and its action. */

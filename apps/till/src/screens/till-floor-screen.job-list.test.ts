@@ -975,4 +975,24 @@ describe.each([
       await resetPage();
     }
   });
+
+  it.each(["en-GB", "es-ES"])(
+    "draws Snooze 5 min at one width on Take the order's row and Check the table's (%s)",
+    async (locale) => {
+      const priorLocale = currentLocale();
+      try {
+        setLocale(locale);
+        const el = await mountWarnings();
+        const snooze = (id: string) => rowOf(el, id).querySelector("wt-button")!;
+        await expect.element(page.getByRole("button", { name: /· 5$/ })).toBeVisible();
+        const alone = snooze("t5").getBoundingClientRect().width;
+        expect(alone).toBeGreaterThan(44);
+        expect(snooze("t4").getBoundingClientRect().width).toBeCloseTo(alone, 1);
+      } finally {
+        cleanupWidgets();
+        setLocale(priorLocale);
+        await resetPage();
+      }
+    },
+  );
 });

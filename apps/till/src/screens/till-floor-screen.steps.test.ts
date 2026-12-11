@@ -375,7 +375,13 @@ describe("till-floor-screen: a table's order warning", () => {
         const card = cardOf(el, "t1").getBoundingClientRect();
         expect(card.width).toBeGreaterThan(180);
         const name = stepChipOf(el, "t1")!.querySelector(".step-name")!.getBoundingClientRect();
-        for (const button of stepChipOf(el, "t1")!.querySelectorAll("button")) {
+        const answers = [
+          ...cardOf(el, "t1").querySelectorAll<HTMLElement>(
+            "[data-warning-snooze], [data-warning-checked]",
+          ),
+        ];
+        expect(answers).toHaveLength(2);
+        for (const button of answers) {
           const bounds = button.getBoundingClientRect();
           expect.soft(bounds.left).toBeGreaterThanOrEqual(card.left);
           expect.soft(bounds.right).toBeLessThanOrEqual(card.right);
@@ -383,6 +389,50 @@ describe("till-floor-screen: a table's order warning", () => {
           expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
         }
         expect(stepChipOf(el, "t2")!.querySelectorAll("button")).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      ["en", 300, "beside"],
+      ["en", 150, "below"],
+      ["es", 150, "below"],
+    ] as const)(
+      "draws a quiet card's answers as shared secondary buttons under its warning (%s, %i px wide)",
+      async (locale, width, checkedSits) => {
+        setLocale(locale);
+        const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
+        el.style.display = "block";
+        el.style.width = `${width}px`;
+        await el.updateComplete;
+        const card = cardOf(el);
+        const style = getComputedStyle(card);
+        const contentLeft = card.getBoundingClientRect().left + card.clientLeft;
+        const contentRight = contentLeft + card.clientWidth - parseFloat(style.paddingRight) + 0.5;
+        const chip = card.querySelector<HTMLElement>(".step-chip")!;
+        expect(chip.querySelector("button, wt-button")).toBeNull();
+        expect(card.querySelector("button.step-done")).toBeNull();
+        const snooze = doneOf(el)!;
+        const checked = card.querySelector<HTMLElement>("[data-warning-checked]")!;
+        for (const button of [snooze, checked]) {
+          expect(button.localName).toBe("wt-button");
+          expect(button.getAttribute("variant")).toBe("secondary");
+          const bounds = button.getBoundingClientRect();
+          expect.soft(bounds.top).toBeGreaterThanOrEqual(chip.getBoundingClientRect().bottom);
+          expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
+          expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
+          const inner = button.shadowRoot!.querySelector("button")!;
+          expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
+        }
+        const first = snooze.getBoundingClientRect();
+        const second = checked.getBoundingClientRect();
+        expect(first.left).toBeCloseTo(contentLeft + parseFloat(style.paddingLeft), 0);
+        if (checkedSits === "beside") {
+          expect(second.top).toBeCloseTo(first.top, 0);
+          expect(second.left).toBeGreaterThan(first.right);
+        } else {
+          expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+          expect(second.left).toBeCloseTo(first.left, 0);
+        }
       },
     );
 

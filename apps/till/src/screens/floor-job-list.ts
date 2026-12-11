@@ -601,7 +601,7 @@ export const floorJobListStyles = css`
   .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }
-  .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
+  .floor-job[data-job="reserved"] > wt-button {
     --wt-button-padding-inline: var(--wt-space-2);
   }
   .floor-job:has(> .floor-job-answers) {
