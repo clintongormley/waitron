@@ -199,9 +199,11 @@ export class TillPresentedPayDialog extends LitElement {
   @state() private manualOpen = false;
   @state() private externalRef = "";
   @state() private otherCardMachineId?: string;
-  /** The refusal still shown: it goes at the next request, or when the cash handed over or the
-   * card machine it names changes. */
+  /** The refusal still shown. */
   @state() private shownRefusal: PayRefusal | null = null;
+  /** The refusal shown when greyed Cash or Other card machine was last tapped: while it is still
+   * shown, the red line adds that the payment could not be confirmed. */
+  @state() private tappedOver: PayRefusal | null = null;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #demoReader = new DemoReaderStep(this);
@@ -279,12 +281,13 @@ export class TillPresentedPayDialog extends LitElement {
     this.#cash.open(this.#leave, "[data-quiet-pay-cash]");
   }
 
-  /** A tap on greyed-out Cash or Other card machine starts nothing. A refusal saying only that the
-   * card or the box did not answer gives way to the sentence that the payment could not be
-   * confirmed; any other refusal stays. */
+  /** A tap on greyed-out Cash or Other card machine starts nothing and says that the payment could
+   * not be confirmed: in place of a refusal saying only that the card or the box did not answer,
+   * after any other. */
   #unlessBarred(open: () => void): void {
     if (!this.readerOnly) open();
     else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
+    else this.tappedOver = this.shownRefusal;
   }
 
   #backFromCash(): void {
@@ -408,7 +411,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #saysUnconfirmed(): boolean {
-    return this.readerOnly && this.shownRefusal === null;
+    return this.readerOnly && (this.shownRefusal === null || this.shownRefusal === this.tappedOver);
   }
 
   #changed(field: Field): void {
@@ -432,7 +435,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   #resend(): void {
     if (this.busy) return;
-    this.shownRefusal = null;
+    this.shownRefusal = this.tappedOver = null;
     this.#emit("presented-pay-resend");
   }
 
@@ -442,7 +445,7 @@ export class TillPresentedPayDialog extends LitElement {
     const manual = method === "manual" ? this.#manualCard() : undefined;
     if (method === "manual" && (!this.takesManualCard || manual === undefined)) return;
     if (method === "cash" && !this.#cashCheck().ready) return;
-    this.shownRefusal = null;
+    this.shownRefusal = this.tappedOver = null;
     const reader = method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
     const demoOutcome = simulationOutcome ?? this.pendingSimulationOutcome;
     if (method === "card" && this.fixedReader !== null && demoOutcome === undefined) {

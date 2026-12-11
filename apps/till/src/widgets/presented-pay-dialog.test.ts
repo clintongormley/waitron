@@ -1151,17 +1151,42 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
   it.each([
     { code: "sale.charged_not_recorded", reason: "disk_full", recoveryUrl: "/box-status" },
     { code: "clock.unconfirmed" },
-  ])("a tap over the refusal $code keeps it, and its link, as it is", async (refusal) => {
-    const el = await mount({ readerOnly: true, refusal });
-    const before = actions(el).error;
-    const link = recovery(el)?.getAttribute("href");
-    expect(before).toBe(refusalText(refusal));
+    { code: "card_reader.not_set_up", text: t("card_reader.not_set_up") },
+  ])(
+    "a tap over the refusal $code keeps it and its link, and adds that the payment could not be confirmed",
+    async (refusal) => {
+      const el = await mount({
+        readerOnly: true,
+        refusal,
+        deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
+      });
+      const sent = capture<unknown>(el, "presented-pay");
+      const link = recovery(el)?.getAttribute("href");
+      expect(actions(el).error).toBe(refusalText(refusal));
 
-    for (const method of ["cash", "manual"]) await pick(el, method);
+      for (const method of ["cash", "manual"]) await pick(el, method);
 
-    expect(actions(el).error).toBe(before);
-    expect(recovery(el)?.getAttribute("href")).toBe(link);
-    expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(actions(el).error).toBe(`${refusalText(refusal)} ${said()}`);
+      expect(recovery(el)?.getAttribute("href")).toBe(link);
+      expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it("after a tap over another refusal, Check again refused another way says only that", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "clock.unconfirmed" } });
+    await pick(el, "cash");
+
+    await take(el);
+    expect(actions(el).error).toBe(said());
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = { code: "bill.allocation_changed" };
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(refusalText({ code: "bill.allocation_changed" }));
   });
 
   it("says only what failed once more when Check again gets no answer again after a tap", async () => {
