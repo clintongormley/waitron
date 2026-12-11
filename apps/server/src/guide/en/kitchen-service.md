@@ -22,9 +22,9 @@ prep station or choose **Nowhere** to send its work to the kitchen as usual. Ite
 device to its chosen station are made here, without a ticket or kitchen-screen entry. Set each
 device separately, even when they share a profile.
 
-In **Make now**, read a counted extra per portion. If **2 × Lime** appears under
-**2 × Croquette**, you need four limes in all. A measured extra shows the total recorded for that
-dish on the order.
+Read the extras listed under a dish per portion, including on **Make now** and the Counter preview.
+If **2 × Lime** and **0.25 kg × Cheese** appear under **2 × Croquette**, you need four limes and
+half a kilogram of cheese in all.
 
 ## Retry a counter send after a lost reply {#counter-send-retry}
 

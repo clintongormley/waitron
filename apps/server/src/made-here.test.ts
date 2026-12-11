@@ -234,13 +234,17 @@ describe("device made-here stations", () => {
     expect(items.map(({ lineId }) => lineId)).toEqual([current]);
   });
   // The till writes these in its own screen language, as it writes the dish above them.
-  it("answers each extra as data: its saved amount and unit names, and its count per dish", async () => {
+  it("answers extras per dish when only part of the order line is made here", async () => {
     const venue = await setupVenue(suite.db);
     const drinkId = await withTransaction(suite.db, async (tx) => {
       const deviceId = await deviceAt(tx, venue.defaultStationId);
       const orderId = randomUUID();
       await createOpenOrder(tx, venue.cfg, orderId, [], null);
       const drink = await rawLine(tx, orderId, venue.coffeeId, 1);
+      await tx
+        .update(workingOrderLines)
+        .set({ quantity: 2000 })
+        .where(eq(workingOrderLines.id, drink.id));
       const extra = {
         workingOrderId: orderId,
         parentLineId: drink.id,
@@ -255,15 +259,15 @@ describe("device made-here stations", () => {
           lineNo: 2,
           name: "Jamón",
           descriptions: { "es-ES": "Jamón" },
-          quantity: 150,
-          unitName: { en: "srv", es: "rac" },
+          quantity: 500,
+          unitName: { en: "kg", es: "kg" },
         },
         {
           ...extra,
           lineNo: 3,
           name: "Lima",
           descriptions: { "es-ES": "Lima" },
-          quantity: 2000,
+          quantity: 4000,
         },
       ]);
       await fireLines(tx, { ...venue.cfg, sendingDeviceId: deviceId }, orderId, [drink]);
@@ -271,15 +275,17 @@ describe("device made-here stations", () => {
     });
     const items = await readMadeHereItems(suite.db, new Set([drinkId]));
     expect(items).toHaveLength(1);
+    expect(items[0]!.quantity).toBe("1.000");
     expect(items[0]!.extras).toEqual([
       {
         name: "Jamón",
-        quantity: "0.150",
-        unitName: { en: "srv", es: "rac" },
+        quantity: "0.500",
+        amountPerDish: "0.250",
+        unitName: { en: "kg", es: "kg" },
         soldInEach: false,
         perDish: 1,
       },
-      { name: "Lima", quantity: "2.000", unitName: null, soldInEach: false, perDish: 2 },
+      { name: "Lima", quantity: "4.000", unitName: null, soldInEach: false, perDish: 2 },
     ]);
   });
   it("makes Bar work here and prints Grill work in the same send", async () => {

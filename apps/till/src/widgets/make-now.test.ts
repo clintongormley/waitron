@@ -87,6 +87,34 @@ describe("till-make-now", () => {
       }
     });
 
+  it("shows measured and counted extras for each dish in a group", async () => {
+    const { el } = await mountWidget<TillMakeNow>("till-make-now", {
+      items: [
+        {
+          ...item,
+          name: "Croquette",
+          optionSnapshots: [],
+          note: null,
+          extras: [
+            {
+              name: "Cheese",
+              quantity: "0.500",
+              amountPerDish: "0.250",
+              unitName: { en: "kg" },
+              soldInEach: false,
+              perDish: 1,
+            },
+            { name: "Lime", quantity: "4.000", unitName: null, soldInEach: true, perDish: 2 },
+          ],
+        },
+      ],
+    });
+    expect(el.shadowRoot!.querySelector("strong")!.textContent).toBe("2 × Croquette");
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".detail")].map((span) => span.textContent?.trim()),
+    ).toEqual(["+ 0.25 kg × Cheese", "+ 2 × Lime"]);
+  });
+
   it("renders nothing for an empty list", async () => {
     const { el } = await mountWidget<TillMakeNow>("till-make-now", { items: [] });
     expect(el.shadowRoot!.textContent?.trim()).toBe("");

@@ -15,3 +15,10 @@ Staff see `2 × Croqueta` on the station queue, pass, late-send dialog and Make 
 4. Add `scripts/shared-quantity-names.test.ts` for direct template joins using `×` or `x` over product source under `apps/` and `packages/`, following `sourceFilesIn`. Keep an explicit baseline of remaining joins, including `countedExtraText`, and distinguish dimension strings and standalone counts. It checks literal joins. Prove it in a disposable checkout by restoring an old join and adding a duplicate in a different product file. Document the formatter in `shared-pieces.md` and `design-system.md`, the Make now wording in `products.md`, and the label on a grouped row in the EN/ES `kitchen-service.md` guides. Keep screenshots outside Git for Lane P.
 
 Estimate 25–40 product lines added and 12–25 removed, and 115–160 test lines added and 90–125 removed. Budget three hours to open the PR. Other screens, standalone counts, receipts, printed bills and kitchen tickets stay in A1913. Check `×` on the receipt printer in the paper cut and document the `x` fallback if needed. The backlog has no entry to close for this cut.
+
+**11 December, owner decision.** Extras listed under a dish quantity show the amount for each dish,
+including in Make now and the Counter preview. The owner chose “1” in the answered desk note
+`20261211-0012-e-a1913-extra-amounts.md`, relayed in Lane E’s questions at 11:07.
+The Make now response adds the measured amount per dish using the saved order line’s quantity.
+The Counter preview divides the saved extra quantity by the dish quantity and displays the saved
+unit for a measured extra. The updated pictures compare both with the Station.

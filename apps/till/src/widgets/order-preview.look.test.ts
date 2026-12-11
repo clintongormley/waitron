@@ -11,9 +11,16 @@ const items = [
   {
     lineId: "dish",
     name: "Roasted pumpkin soup (Large portion)",
-    quantity: "0.375",
+    quantity: "2.000",
     note: "No salt. Serve the cheese separately on a small plate, please.",
-    extras: [{ lineId: "extra", name: "Mature farmhouse sheep cheese", quantity: "0.750" }],
+    extras: [
+      {
+        lineId: "extra",
+        name: "Mature farmhouse sheep cheese",
+        quantity: "0.750",
+        unitName: { en: "kg", es: "kg" },
+      },
+    ],
   },
   { lineId: "plain", name: "Mineral water", quantity: "2.000", note: null, extras: [] },
   { lineId: "blank", name: "Pan", quantity: "1.000", note: "", extras: [] },
@@ -79,8 +86,8 @@ describe.each(["en-GB", "es-ES"])("A738 native previews %s", (locale) => {
           ),
         ).toEqual(
           locale === "es-ES"
-            ? ["0,375 ×", "0,75 ×", "2 ×", "1 ×"]
-            : ["0.375 ×", "0.75 ×", "2 ×", "1 ×"],
+            ? ["2 ×", "0,375 kg × Mature farmhouse sheep cheese", "2 ×", "1 ×"]
+            : ["2 ×", "0.375 kg × Mature farmhouse sheep cheese", "2 ×", "1 ×"],
         );
         expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(
           parseFloat(getComputedStyle(row).getPropertyValue("--wt-tap-min")),

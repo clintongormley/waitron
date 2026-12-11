@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { decimal, divideDecimal, formatQuantityName, QUANTITY_SCALE } from "@waitron/shared";
 import { quantityText } from "./dish-format.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 
@@ -53,7 +54,20 @@ export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult
             item.extras.length === 0
               ? nothing
               : html`<ul>
-                  ${item.extras.map((extra) => html`<li data-preview-extra><span class="preview-quantity">${quantityText(extra.quantity)} × </span>${extra.name}</li>`)}
+                  ${item.extras.map((extra) => {
+                    const amount = divideDecimal(
+                      decimal(extra.quantity),
+                      decimal(item.quantity),
+                      QUANTITY_SCALE,
+                    );
+                    const label = formatQuantityName(
+                      quantityText(amount, extra.unitName),
+                      extra.name,
+                    );
+                    return html`<li data-preview-extra>
+                      <span class="preview-quantity">${label}</span>
+                    </li>`;
+                  })}
                 </ul>`
           }
           ${item.note === null || item.note === "" ? nothing : html`<div class="preview-note">${item.note}</div>`}

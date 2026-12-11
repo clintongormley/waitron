@@ -80,6 +80,7 @@ describe("A738 order previews", () => {
             descriptions: { "es-ES": "Customer cheese" },
             kitchenName: "KITCHEN CHEESE",
             quantity: 750,
+            unitName: { en: "kg", es: "kg" },
             unitPriceGross: 100,
             lineTotal: 75,
           },
@@ -130,7 +131,14 @@ describe("A738 order previews", () => {
           name: "Staff soup (Large)",
           quantity: "0.375",
           note: "No salt <please>",
-          extras: [{ lineId: ids[i]![1], name: "Staff cheese", quantity: "0.750" }],
+          extras: [
+            {
+              lineId: ids[i]![1],
+              name: "Staff cheese",
+              quantity: "0.750",
+              unitName: { en: "kg", es: "kg" },
+            },
+          ],
         },
         { lineId: ids[i]![2], name: "Staff water", quantity: "2.000", note: null, extras: [] },
       ]);

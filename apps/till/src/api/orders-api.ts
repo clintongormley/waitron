@@ -53,7 +53,7 @@ export interface OrderPreviewItem {
   name: string;
   quantity: string;
   note: string | null;
-  extras: { lineId: string; name: string; quantity: string }[];
+  extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
 }
 /** `GET /api/orders/counter-waiting`: a counter order the counter is still waiting on. A `placed`
  * order was sent and still needs paying. A `settled` order was paid or closed as a deferred payment

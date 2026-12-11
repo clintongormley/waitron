@@ -108,12 +108,16 @@ export function dishLine(
 export function extraLine(extra: {
   name: string;
   quantity: string;
+  amountPerDish?: string;
   unitName: Record<string, string> | null;
   soldInEach: boolean;
   perDish: number;
 }): string {
   if (extra.unitName !== null && !extra.soldInEach)
-    return formatQuantityName(quantityText(extra.quantity, extra.unitName), extra.name);
+    return formatQuantityName(
+      quantityText(extra.amountPerDish ?? extra.quantity, extra.unitName),
+      extra.name,
+    );
   return extra.perDish > 1 ? formatQuantityName(String(extra.perDish), extra.name) : extra.name;
 }
 
