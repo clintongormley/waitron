@@ -1182,14 +1182,31 @@ describe("dashboard Orders", () => {
     ["a full invoice", "F1", ["View details", "Print…"]],
   ] as const)("offers the row menu's own print action for %s", async (_name, type, labels) => {
     const row = { ...ROW, invoiceType: type };
-    const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) });
-    const { el } = await loaded(api);
+    const viewOnly = {
+      ...row,
+      id: "11111111-1111-4111-8111-111111111111",
+      invoiceNumber: null,
+      invoiceType: null,
+    };
+    const api = stubApi({
+      listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row, viewOnly] }),
+    });
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(table.rows).toHaveLength(2));
     await table.updateComplete;
     const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
     expect(
       [...actions.querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
     ).toEqual(labels);
+    await actions.updateComplete;
+    const trigger = actions
+      .shadowRoot!.querySelector('button[part="trigger"]')!
+      .getBoundingClientRect();
+    const marker = table
+      .shadowRoot!.querySelector('[part="row-link-chevron"]')!
+      .getBoundingClientRect();
+    expect(marker.x + marker.width / 2).toBeCloseTo(trigger.x + trigger.width / 2, 0);
   });
 
   it("opens a full invoice's printer list from its detail, in invoice mode, with no Reprint receipt", async () => {

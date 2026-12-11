@@ -52,6 +52,10 @@ export const rowActivateButtonStyles = css`
     vertical-align: middle;
   }
 
+  td[data-actions]:has(> [part~="row-link-chevron"]) {
+    text-align: center;
+  }
+
   .row-activate:is(:disabled, [aria-disabled="true"]) {
     cursor: default;
   }

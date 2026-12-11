@@ -109,7 +109,6 @@ export const phoneRowStyles = css`
 
   :host([phone-rows]) td[data-actions]:has(> [part~="row-link-chevron"]) {
     min-inline-size: var(--wt-tap-min);
-    text-align: center;
     vertical-align: middle;
   }
 
