@@ -34,7 +34,6 @@ import "@waitron/ui/src/components/wt-textarea.js";
 import type { WtModal } from "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   codeMessage,
   codeOf,
@@ -771,9 +770,7 @@ export class FiscalFilingScreen extends LitElement {
     super.disconnectedCallback();
   }
 
-  blocksNavigation(): boolean {
-    return this.sending;
-  }
+  readonly blocksNavigation = (): boolean => this.sending;
 
   async #openSaved(row: FilingCaseView, opener: HTMLElement): Promise<void> {
     this.caseUnavailable = false;
@@ -1303,22 +1300,6 @@ export class FiscalFilingScreen extends LitElement {
         label: t("fiscal_filing.column.held"),
         numeric: true,
         cell: (row) => count(row.heldBehind),
-      },
-      {
-        key: "actions",
-        label: t("fiscal_filing.column.actions"),
-        pinned: "end",
-        cell: (row) =>
-          html`<wt-row-actions
-            align="end"
-            label=${`${t("fiscal_filing.column.actions")}: ${row.record.numSerieFactura}`}
-            ><wt-button
-              icon="menu-open"
-              data-test=${`view-${row.registroId}`}
-              @click=${() => this.#open(row)}
-              >${t("fiscal_filing.view")}</wt-button
-            ></wt-row-actions
-          >`,
       },
     ];
   }

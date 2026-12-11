@@ -754,8 +754,7 @@ async function mountFilingCase(found = refusedCase(1100, NAMES_DESCRIPTION)) {
   const view = () => {
     const table = inScreen("wt-data-table[data-test=case-table]");
     return (
-      table?.shadowRoot?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
-      table?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
+      table?.shadowRoot?.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate') ??
       null
     );
   };

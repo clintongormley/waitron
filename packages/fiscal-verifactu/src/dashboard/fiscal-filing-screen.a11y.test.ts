@@ -141,9 +141,7 @@ async function show(
 
 async function openDetails(screen: FiscalFilingScreen): Promise<HTMLElement> {
   const table = screen.shadowRoot!.querySelector("wt-data-table")!;
-  const view = (table.shadowRoot!.querySelector("[data-test=view-rec-1]") ??
-    table.querySelector("[data-test=view-rec-1]")) as HTMLElement;
-  view.click();
+  table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate')!.click();
   const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
   await vi.waitFor(() => expect(details).toHaveProperty("open", true));
   return details as HTMLElement;

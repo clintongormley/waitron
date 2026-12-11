@@ -102,8 +102,7 @@ function unfolded(el: Element): string {
 async function openDetails(screen: FiscalFilingScreen): Promise<HTMLElement> {
   const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
   await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
-  const view = table.shadowRoot!.querySelector("[data-test=view-rec-1]") as HTMLElement | null;
-  (view ?? (table.querySelector("[data-test=view-rec-1]") as HTMLElement)).click();
+  table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate')!.click();
   const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
   await vi.waitFor(() => expect(details).toHaveProperty("open", true));
   return details as HTMLElement;
@@ -652,7 +651,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(text(screen, "[data-test=read-at]")).toContain("Last read");
   });
 
-  it("lists each case, and View on a conflict case shows both fingerprints", async () => {
+  it("lists each case, and opening a conflict case shows both fingerprints", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
     await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
@@ -664,8 +663,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(row).toContain("AEAT holds a different record");
     expect(row).toContain("3000");
     expect(screen.shadowRoot!.querySelector("[data-test=bounded]")).toBeNull();
-    const view = table.shadowRoot!.querySelector("[data-test=view-rec-1]") as HTMLElement | null;
-    (view ?? (table.querySelector("[data-test=view-rec-1]") as HTMLElement)).click();
+    table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate')!.click();
     await vi.waitFor(() =>
       expect(screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")).toHaveProperty(
         "open",
@@ -2135,6 +2133,7 @@ it("offers localized remembered column choices for waitron.fiscal-filing.cases.t
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     const root = table.shadowRoot!;
+    expect(root.querySelector('th[part="column-actions"]')).toBeNull();
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
     expect(chooser?.getAttribute("aria-label")).toBe(
       TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],
