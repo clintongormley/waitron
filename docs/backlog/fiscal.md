@@ -1333,7 +1333,7 @@ what is left would otherwise give back money for dishes served (lane L's review,
 After any Reopen, stop or not, when the payments come to exactly the reopened bill's total, its
 receipt is issued and it is settled at once: the watcher ruled for a Reopen that stops dishes (05:54);
 lane C extended it to every Reopen on 11 December, after task C's review found reopened bills a cent
-lower by rounding left open and unclosable.)
+lower by rounding left open and unclosable, and the watcher ruled to keep it (11 December, 16:44).)
 A dish held in an unsent group is stopped without being fired; D4 still applies to **Mark served**._
 
 _2026-11-26: **Reopen bill**, **Pay for items** on a printed bill and a cancel that files a corrective
