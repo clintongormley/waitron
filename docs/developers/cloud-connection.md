@@ -119,6 +119,10 @@ tracks that round trip. For setup-time sign-in the package provides
 `pairingV5Payload` and `verifyPairingV5Proof`, which use the same claim fields
 with a separate signed version marker.
 
+For demo setup, the shared package provides `pairingDemoPayload`, `verifyPairingDemoProof`
+and `PairingDemoClaims`. The signed demo marker is `waitron-cloud-pair-demo-v1`.
+See the [action tuples](../../packages/contract/README.md) for what each message signs.
+
 ## Run the integration proof
 
 The Cloud repository owns the local runner. Build this checkout's dashboard with

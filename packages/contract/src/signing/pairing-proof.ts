@@ -166,14 +166,30 @@ export type PairingV4Action = keyof PairingV4Arguments;
 export type PairingV4Operation = {
   [Action in PairingV4Action]: { action: Action; args: PairingV4Arguments[Action] };
 }[PairingV4Action];
-export type PairingV4Claims = {
+type PairingProofClaims = {
   origin: string;
   requestId: string;
   publicKey: string;
   issuedAt: number;
-} & PairingV4Operation;
+};
+export type PairingV4Claims = PairingProofClaims & PairingV4Operation;
 
-type PairingProofVersion = "waitron-cloud-pair-v4" | "waitron-cloud-pair-v5";
+type PairingDemoOperation =
+  | Exclude<PairingV4Operation, { action: "complete" }>
+  | {
+      action: "complete";
+      args: readonly [
+        countryCode: string,
+        venueName: string,
+        address: PairingV4Arguments["complete"][2],
+        legalName: string,
+      ];
+    };
+export type PairingDemoClaims = PairingProofClaims & PairingDemoOperation;
+
+const DEMO_PAIRING_VERSION = "waitron-cloud-pair-demo-v1";
+type PairingProofVersion =
+  "waitron-cloud-pair-v4" | "waitron-cloud-pair-v5" | typeof DEMO_PAIRING_VERSION;
 
 export function pairingV4Payload(c: PairingV4Claims): Buffer {
   return pairingVersionPayload(c, "waitron-cloud-pair-v4");
@@ -183,7 +199,14 @@ export function pairingV5Payload(c: PairingV4Claims): Buffer {
   return pairingVersionPayload(c, "waitron-cloud-pair-v5");
 }
 
-function pairingVersionPayload(c: PairingV4Claims, version: PairingProofVersion): Buffer {
+export function pairingDemoPayload(c: PairingDemoClaims): Buffer {
+  return pairingVersionPayload(c, DEMO_PAIRING_VERSION);
+}
+
+function pairingVersionPayload(
+  c: PairingV4Claims | PairingDemoClaims,
+  version: PairingProofVersion,
+): Buffer {
   return Buffer.from(
     JSON.stringify([
       version,
@@ -214,10 +237,12 @@ function isPairingToken(value: unknown): boolean {
   return typeof value === "string" && decode(value, 43).length === 32;
 }
 
-function validV4Operation(request: {
+type PairingRequest = {
   action: string;
   args: unknown;
-}): request is PairingV4Operation {
+};
+
+function validV4Operation(request: PairingRequest): request is PairingV4Operation {
   const { action, args } = request;
   if (!Array.isArray(args)) return false;
   switch (action) {
@@ -235,26 +260,45 @@ function validV4Operation(request: {
       return args.length === 0;
     case "complete": {
       const [countryCode, venueName, address, taxNumber, legalName] = args;
-      const addressLimits = [200, 200, 20, 200, 100];
       return (
         args.length === 5 &&
-        typeof countryCode === "string" &&
-        /^[A-Z]{2}$/.test(countryCode) &&
-        venueName !== "" &&
-        codePointsWithin(venueName, PAIRING_VENUE_NAME_MAX) &&
-        Array.isArray(address) &&
-        address.length === addressLimits.length &&
-        addressLimits.every((limit, index) => codePointsWithin(address[index], limit)) &&
+        validPairingProfileFields(countryCode, venueName, address, legalName) &&
         singleLine(taxNumber) &&
-        taxNumber.length <= 32 &&
-        singleLine(legalName) &&
-        legalName.length > 0 &&
-        legalName.length <= 200
+        taxNumber.length <= 32
       );
     }
     default:
       return false;
   }
+}
+
+function validPairingProfileFields(
+  countryCode: unknown,
+  venueName: unknown,
+  address: unknown,
+  legalName: unknown,
+): boolean {
+  const addressLimits = [200, 200, 20, 200, 100];
+  return (
+    typeof countryCode === "string" &&
+    /^[A-Z]{2}$/.test(countryCode) &&
+    venueName !== "" &&
+    codePointsWithin(venueName, PAIRING_VENUE_NAME_MAX) &&
+    Array.isArray(address) &&
+    address.length === addressLimits.length &&
+    addressLimits.every((limit, index) => codePointsWithin(address[index], limit)) &&
+    singleLine(legalName) &&
+    legalName.length > 0 &&
+    legalName.length <= 200
+  );
+}
+
+function validDemoOperation(request: PairingRequest): request is PairingDemoOperation {
+  const { action, args } = request;
+  if (action !== "complete") return validV4Operation(request);
+  if (!Array.isArray(args) || args.length !== 4) return false;
+  const [countryCode, venueName, address, legalName] = args;
+  return validPairingProfileFields(countryCode, venueName, address, legalName);
 }
 
 export function isPairingV4Profile(args: unknown): args is PairingV4Arguments["complete"] {
@@ -275,6 +319,7 @@ export function verifyPairingV4Proof(
     action,
     now,
     "waitron-cloud-pair-v4",
+    validV4Operation,
   );
 }
 
@@ -292,17 +337,37 @@ export function verifyPairingV5Proof(
     action,
     now,
     "waitron-cloud-pair-v5",
+    validV4Operation,
   );
 }
 
-function verifyPairingVersionProof(
+export function verifyPairingDemoProof(
+  payload: string,
+  signature: string,
+  origin: string,
+  action: string,
+  now = Date.now(),
+): PairingDemoClaims {
+  return verifyPairingVersionProof(
+    payload,
+    signature,
+    origin,
+    action,
+    now,
+    DEMO_PAIRING_VERSION,
+    validDemoOperation,
+  );
+}
+
+function verifyPairingVersionProof<Operation extends PairingV4Operation | PairingDemoOperation>(
   payload: string,
   signature: string,
   origin: string,
   action: string,
   now: number,
   expectedVersion: PairingProofVersion,
-): PairingV4Claims {
+  validOperation: (request: PairingRequest) => request is Operation,
+): PairingProofClaims & Operation {
   try {
     const bytes = decode(payload, 8192);
     const values: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -319,7 +384,7 @@ function verifyPairingVersionProof(
       environment !== "test" ||
       !Number.isSafeInteger(issuedAt) ||
       Math.abs(now - issuedAt) > 60000 ||
-      !validV4Operation(request)
+      !validOperation(request)
     )
       throw new Error();
     const claims = { origin, requestId, publicKey, issuedAt, ...request };
