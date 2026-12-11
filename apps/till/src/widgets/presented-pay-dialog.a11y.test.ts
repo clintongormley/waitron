@@ -116,7 +116,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     const { el, host } = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
     const shown = el.shadowRoot!;
     expect(shown.querySelector("[data-quiet-pay-card]")!.textContent!.trim()).toBe(
-      t("bill_pay.check_again"),
+      t("bill_pay.recheck"),
     );
     for (const way of ["cash", "manual"])
       expect(

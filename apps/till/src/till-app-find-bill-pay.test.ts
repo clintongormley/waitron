@@ -1051,7 +1051,7 @@ it("after a reader timeout, Pay over the window takes only Charge, labelled Chec
 
   expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
-  expect(cardButton(shown).textContent!.trim()).toBe(t("bill_pay.check_again"));
+  expect(cardButton(shown).textContent!.trim()).toBe(t("bill_pay.recheck"));
   cardButton(shown).click();
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(pay(el)).toBeNull();
