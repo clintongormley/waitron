@@ -89,6 +89,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -269,6 +270,15 @@ function billsOf(partyId: string) {
 /** Served dishes, printed: the bill holds its ticket and nothing is left to serve. */
 const printed = async (...lines: (string | Line)[]): Promise<Party> =>
   fixture.printed(venue, await seat(...lines));
+
+/** The print jobs of `saleId`: kind, printer and whether a copy. */
+function jobsOf(saleId: string) {
+  return venue.db.all(
+    sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${saleId}`,
+  );
+}
+
+const drawerJobs = () => venue.db.all(sql`select id from print_jobs where kind = 'drawer'`).length;
 
 describe("POST /api/working-orders/:id/split-after-print", () => {
   it("prints, splits, and each guest gets a ticket", async () => {
@@ -736,6 +746,36 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await creditsOf(replacementId)).toHaveLength(1);
+  });
+
+  it("prints the credit once on the till's receipt printer, as an original, opening no drawer", async () => {
+    const party = await printed("Tarta");
+    const saleId = (await invoiceOf(party.tabId)).id;
+    const printer = await letTheTillPrintReceipts(venue);
+    const drawersBefore = drawerJobs();
+
+    expect((await split(party.tabId)).status).toBe(200);
+
+    const [credit] = await creditsOf(saleId);
+    expect(jobsOf(credit!.id)).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(drawerJobs()).toBe(drawersBefore);
+  });
+
+  it("files the credit but prints nothing on a till that may not print receipts", async () => {
+    const party = await printed("Tarta");
+    const saleId = (await invoiceOf(party.tabId)).id;
+    await letTheTillPrintReceipts(venue);
+    venue.db.run(sql`update device_profiles
+      set capabilities = (select json_group_array(value) from json_each(capabilities) where value != 'print-receipt')
+      where id = (select device_profile_id from devices where id = ${venue.deviceId})`);
+    const drawersBefore = drawerJobs();
+
+    expect((await split(party.tabId)).status).toBe(200);
+
+    const credits = await creditsOf(saleId);
+    expect(credits.map((credit) => credit.total)).toEqual([-1800]);
+    expect(jobsOf(credits[0]!.id)).toEqual([]);
+    expect(drawerJobs()).toBe(drawersBefore);
   });
 
   it("refuses a second request, filing one corrective", async () => {
@@ -1880,7 +1920,8 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   function kitchenSent() {
     return venue.db.all<{ printJobs: number; notices: number; ticketItems: number }>(sql`
       select
-        (select count(*) from print_jobs) as printJobs,
+        (select count(*) from print_jobs
+          where sale_id is null or sale_id not in (select id from sales where corrects_sale_id is not null)) as printJobs,
         (select count(*) from kitchen_notices) as notices,
         (select count(*) from ticket_items) as ticketItems
     `)[0];

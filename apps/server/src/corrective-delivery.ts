@@ -47,6 +47,9 @@ export const correctiveRequestKey = (correctionId: string) => `corrective:${corr
 
 export const reissueRequestKey = (invoiceSaleId: string) => `reissue:${invoiceSaleId}`;
 
+/** The request key under which Make a full invoice emails the credit it filed beside `invoiceSaleId`. */
+export const reissueCreditRequestKey = (invoiceSaleId: string) => `reissue-credit:${invoiceSaleId}`;
+
 /**
  * The way the newest corrective full invoice of the correction target `targetId` that has a way
  * went, or was meant to go. Walking them newest first, a corrective's way is how it went under a
