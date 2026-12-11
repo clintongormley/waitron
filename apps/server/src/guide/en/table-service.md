@@ -582,9 +582,10 @@ hand over** when it is ready. Choose **Handed over** when the guests collect it.
 till you can still find its receipt in **Find a bill**. If the department has no active counter, use
 **Collect** on the order in **Stations**.
 
-If you move a presented bill to the counter by hand, take payment in the table's zone. After
-payment, check the first active counter in zone order, even if you used a
-till at a different counter.
+When you move a printed table bill to a counter, open that counter to take payment and hand over
+the order. Tap **Pay** under **Ready to hand over** to do both in one step. If the guest pays from
+**Preparing** at a pay-first counter that uses collection numbers, the till prints a number slip
+for them. Paying from **Ready to hand over** leaves them with the invoice they already have.
 
 ## Refund from a receipt {#give-money-back}
 

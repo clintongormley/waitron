@@ -278,9 +278,9 @@ async function moveBillOnce(
         ...(open ? { label: await counterLabel(tx, source) } : {}),
       })
       .where(eq(workingOrders.id, billId));
-    if (open && destination.zoneId !== null)
+    if (destination.zoneId !== null)
       await adoptZone(tx, cfg, billId, destination.zoneId, {
-        takesOrders: true,
+        takesOrders: open,
         zoneConfirmation: options.zoneConfirmation,
       });
     await relocateBillEditor(tx, billId, expectedEdit);
