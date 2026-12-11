@@ -1651,8 +1651,8 @@ For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a m
 `0.5 kg Pulpo`, with the unit in the screen language.
 
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
-Pass `amount` and `unitName` for an extra measured per dish, or `perDish` for a counted extra.
-The label leaves the count off when there is one. Pass it to
+Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Cheese`, or
+`perDish` for a counted extra, as in `2 × Lime`. The label leaves the count off when there is one. Pass it to
 `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` with `class="dish-extras"`
 on the lines below the dish name.
 

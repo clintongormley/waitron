@@ -94,7 +94,7 @@ describe.each(["en-GB", "es-ES"])("A738 native previews %s", (locale) => {
           ),
         ).toEqual(["2 × Roasted pumpkin soup (Large portion)", "2 × Mineral water", "1 × Pan"]);
         expect(extra.textContent?.trim()).toBe(
-          `+ ${locale === "es-ES" ? "0,375" : "0.375"} kg × Mature farmhouse sheep cheese`,
+          `+ ${locale === "es-ES" ? "0,375" : "0.375"} kg Mature farmhouse sheep cheese`,
         );
         expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(
           parseFloat(getComputedStyle(row).getPropertyValue("--wt-tap-min")),

@@ -59,8 +59,8 @@ describe("till-make-now", () => {
   });
 
   for (const [locale, dish, ham] of [
-    ["es-ES", "0,375 kg Pulpo", "+ 0,125 rac × Ham"],
-    ["en-GB", "0.375 kg Pulpo", "+ 0.125 srv × Ham"],
+    ["es-ES", "0,375 kg Pulpo", "+ 0,125 rac Ham"],
+    ["en-GB", "0.375 kg Pulpo", "+ 0.125 srv Ham"],
   ] as const)
     it(`writes a dish and its extras with the ${locale} screen's decimal mark`, async () => {
       const prior = currentLocale();

@@ -110,7 +110,7 @@ export function kitchenExtraLabel(extra: {
   unitName?: Record<string, string>;
 }): string {
   if (extra.amount !== undefined && extra.unitName !== undefined)
-    return formatQuantityName(quantityText(extra.amount, extra.unitName), extra.name);
+    return dishLine({ quantity: extra.amount, unitName: extra.unitName }, extra.name);
   return extra.perDish !== undefined && extra.perDish > 1
     ? formatQuantityName(String(extra.perDish), extra.name)
     : extra.name;

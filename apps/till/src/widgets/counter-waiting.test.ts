@@ -269,7 +269,7 @@ describe("A738 order item previews", () => {
       ),
     ).toEqual(["1 × Staff soup (Large)", "2 × Staff water"]);
     expect(row.querySelector("[data-preview-extra]")?.textContent?.trim()).toBe(
-      `+ ${fraction} kg × Staff cheese`,
+      `+ ${fraction} kg Staff cheese`,
     );
   });
 
@@ -354,7 +354,7 @@ describe("A738 order item previews", () => {
       [...preview.querySelectorAll("[data-preview-extra]")].map((extra) =>
         extra.textContent?.trim(),
       ),
-    ).toEqual(["+ 0.25 kg × Staff cheese", "+ 2 × Lime", "+ Sauce"]);
+    ).toEqual(["+ 0.25 kg Staff cheese", "+ 2 × Lime", "+ Sauce"]);
     expect(preview.textContent).toContain("No salt <please>");
     expect(preview.querySelector("please")).toBeNull();
     expect(preview.id).toBe(summary().getAttribute("aria-controls"));

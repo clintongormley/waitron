@@ -121,7 +121,7 @@ describe("A773 pass board widget: dishes", () => {
       [...itemOf(el, "toast").querySelectorAll(".modifier")].map((modifier) =>
         modifier.textContent!.trim(),
       ),
-    ).toEqual(["+ 150 gr × Jamón", "+ 0.25 kg × Queso"]);
+    ).toEqual(["+ 150 gr Jamón", "+ 0.25 kg Queso"]);
   });
 
   it("names a measured extra made at another station with its amount and unit", async () => {
@@ -140,7 +140,7 @@ describe("A773 pass board widget: dishes", () => {
       }),
     ]);
     expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-      "with 0.25 kg × JAMÓN from Fryer",
+      "with 0.25 kg JAMÓN from Fryer",
     );
   });
 
@@ -278,7 +278,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "toast").querySelector(".modifier")!.textContent!.trim()).toBe(
-        "+ 150 g × Jamón",
+        "+ 150 g Jamón",
       );
     });
 
@@ -290,7 +290,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "toast").querySelector(".modifier")!.textContent!.trim()).toBe(
-        "+ 0,25 kg × Queso",
+        "+ 0,25 kg Queso",
       );
     });
 
@@ -310,7 +310,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-        fill(t("station.crossref_with"), { name: "0,25 kg × QUESO", station: "Fryer" }),
+        fill(t("station.crossref_with"), { name: "0,25 kg QUESO", station: "Fryer" }),
       );
     });
 

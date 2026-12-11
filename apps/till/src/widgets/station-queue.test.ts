@@ -556,7 +556,7 @@ describe("till-station-queue", () => {
         [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-item] .modifier")].map((modifier) =>
           modifier.textContent!.trim(),
         ),
-      ).toEqual(["+ 150 g × Jamón", "+ 0.25 kg × Queso"]);
+      ).toEqual(["+ 150 g Jamón", "+ 0.25 kg Queso"]);
     });
   });
 
@@ -2126,7 +2126,7 @@ describe("cross-station extra references", () => {
       stationId: "st-1",
     });
     expect(el.shadowRoot!.querySelector("[data-crossref]")!.textContent).toContain(
-      "with 150 g × JAMÓN from Fryer",
+      "with 150 g JAMÓN from Fryer",
     );
   });
   it("renders the dish station and no-preparation parent in both locales", async () => {

@@ -1776,7 +1776,7 @@ describe("till-app session activity", () => {
     expect(card).not.toContain("Cider");
     expect(card).toContain("2 × Lager");
     expect(card).toContain("+ 2 × Lime");
-    expect(card).toMatch(/\+ 0[.,]25 kg × Cheese/);
+    expect(card).toMatch(/\+ 0[.,]25 kg Cheese/);
     expect(card).toContain("+ Ham");
     expect(card).not.toMatch(/0[.,]5 kg/);
   });
