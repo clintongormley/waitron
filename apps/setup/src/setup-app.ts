@@ -71,6 +71,7 @@ import type {
 } from "./api/client.js";
 import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client.js";
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
+import { readSetupCloudReturn } from "./setup-cloud-return.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
 import { fileRefusal } from "./api/client.js";
@@ -961,26 +962,13 @@ export class SetupApp extends LitElement {
 
   #resumeCloudSignIn(): boolean {
     if (!this.#cloudSignInAvailable) return false;
-    const outcome = sessionStorage.getItem("waitron-setup-cloud-result");
-    if (!outcome) return false;
-    sessionStorage.removeItem("waitron-setup-cloud-result");
-    const saved = sessionStorage.getItem("waitron-setup-cloud-return");
-    sessionStorage.removeItem("waitron-setup-cloud-return");
+    const saved = readSetupCloudReturn(
+      sessionStorage,
+      this.installationOrigin !== "usb",
+      this.developmentMode,
+    );
     if (!saved) return false;
-    let data: { mode?: unknown; locale?: unknown; admin?: Record<string, unknown> };
-    try {
-      data = JSON.parse(saved);
-    } catch {
-      return false;
-    }
-    if (!data) return false;
-    const { mode, locale, admin } = data;
-    if (
-      mode !== "prepare" &&
-      !(mode === "demo" && this.installationOrigin !== "usb") &&
-      !(mode === "live" && this.developmentMode)
-    )
-      return false;
+    const { outcome, mode, locale, admin } = saved;
     if (typeof locale === "string") {
       this.#localeChosen = true;
       setLocale(locale);
