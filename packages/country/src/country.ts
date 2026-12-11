@@ -180,7 +180,8 @@ export type ReceiptLabels = Readonly<Record<(typeof RECEIPT_LABEL_KEYS)[number],
  * language. `table` holds `{table}`, the table's label; `tipOnBill`, `customOnBill` and `customBill`
  * hold `{amount}`, the bill's total; `customTip` holds `{amount}`, the tip above it. `shareLine` holds
  * `{table}`, `{guest}` of `{guests}` and `{amount}`, the bill's total, in parts set apart by " · ", the
- * bill's a part of its own; `customOnShare` and `customShareBill` hold `{amount}`, the guest's share. */
+ * bill's a part of its own; `itemsLine`, a guest paying for dishes, is `shareLine` without the guest's
+ * part; `customOnShare` and `customShareBill` hold `{amount}`, the guest's share. */
 export const GUEST_BILL_LABEL_KEYS = [
   "heading",
   "table",
@@ -204,6 +205,7 @@ export const GUEST_BILL_LABEL_KEYS = [
   "customShort",
   "shareHeading",
   "shareLine",
+  "itemsLine",
   "customOnShare",
   "customShareBill",
   "customShareShort",

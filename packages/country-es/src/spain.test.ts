@@ -533,10 +533,20 @@ describe("receipt labels", () => {
     },
   );
 
+  it.each([...SPAIN.invoiceLocales, "en-GB"])(
+    "gives %s the line of a guest paying for dishes as the share's, without the guest",
+    (locale) => {
+      const labels = SPAIN.guestBillLabels?.[locale];
+      const [table, , bill] = labels?.shareLine.split(" · ") ?? [];
+      expect(labels?.itemsLine).toBe(`${table} · ${bill}`);
+    },
+  );
+
   it("words a guest's share in English as drawn", () => {
     expect(SPAIN.guestBillLabels?.["en-GB"]).toMatchObject({
       shareHeading: "Your share",
       shareLine: "Table {table} · Guest {guest} of {guests} · bill {amount}",
+      itemsLine: "Table {table} · bill {amount}",
       customOnShare: "Your share is {amount}. Anything above it is a tip.",
       customShareBill: "Share {amount}",
       customShareShort: "That is less than your share.",
