@@ -1078,7 +1078,7 @@ it.each(["cash", "manual"])(
     expect(posts).toHaveLength(1);
     expect(shown.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
     expect(shown.shadowRoot!.querySelector('[name="externalRef"]')).toBeNull();
-    expect(redLine(shown)).toContain(t("deferred_close.payment_unconfirmed"));
+    expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
   },
 );
 

@@ -2985,7 +2985,7 @@ describe("a presented bill on a handheld", () => {
       expect(pay).toHaveBeenCalledTimes(1);
       expect(inPresented(el, "[data-cash-pay]")).toBeNull();
       expect(inPresented(el, '[name="externalRef"]')).toBeNull();
-      expect(await sheetMessage(el)).toContain(t("deferred_close.payment_unconfirmed"));
+      expect(await sheetMessage(el)).toBe(t("deferred_close.payment_unconfirmed"));
     },
   );
 
