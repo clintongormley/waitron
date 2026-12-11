@@ -103,7 +103,7 @@ export const floorCounterCardStyles = css`
   }
   :host(:not([data-wide-floor])) .floor-counter-card button {
     gap: 0;
-    padding-inline-end: var(--wt-space-2);
+    padding-inline-end: var(--wt-space-1);
   }
   :host([data-wide-floor]) .floor-counter-card button {
     align-items: start;
