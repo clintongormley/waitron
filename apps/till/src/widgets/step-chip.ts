@@ -143,9 +143,9 @@ export const stepChipStyles = css`
     gap: var(--wt-space-2);
   }
 
-  /* Narrow padding keeps "Snooze 5 min" on one line on the narrowest card the grid draws. */
+  /* Narrow padding keeps "Posponer 5 min" on one line on the narrowest card the grid draws. */
   .step-answers > wt-button {
-    --wt-button-padding-inline: var(--wt-space-2);
+    --wt-button-padding-inline: var(--wt-space-1);
     white-space: nowrap;
   }
 `;

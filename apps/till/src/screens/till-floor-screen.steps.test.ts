@@ -404,6 +404,7 @@ describe("till-floor-screen: a table's order warning", () => {
       "draws a quiet card's answers as shared secondary buttons under its warning (%s, %i px wide)",
       async (locale, width, checkedSits) => {
         setLocale(locale);
+        await page.viewport(1280, 720);
         const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
         el.style.display = "block";
         el.style.width = `${width}px`;
@@ -411,7 +412,8 @@ describe("till-floor-screen: a table's order warning", () => {
         const card = cardOf(el);
         const style = getComputedStyle(card);
         const contentLeft = card.getBoundingClientRect().left + card.clientLeft;
-        const contentRight = contentLeft + card.clientWidth - parseFloat(style.paddingRight) + 0.5;
+        // 1 px allows for sub-pixel differences between fonts.
+        const contentRight = contentLeft + card.clientWidth - parseFloat(style.paddingRight) + 1;
         const chip = card.querySelector<HTMLElement>(".step-chip")!;
         expect(chip.querySelector("button, wt-button")).toBeNull();
         expect(card.querySelector("button.step-done")).toBeNull();
@@ -424,6 +426,7 @@ describe("till-floor-screen: a table's order warning", () => {
           expect.soft(bounds.top).toBeGreaterThanOrEqual(chip.getBoundingClientRect().bottom);
           expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
           expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
+          expect.soft(bounds.height).toBeCloseTo(checked.getBoundingClientRect().height, 1);
           const inner = button.shadowRoot!.querySelector("button")!;
           expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
         }
@@ -502,7 +505,7 @@ describe("till-floor-screen: a table's order warning", () => {
             card.clientLeft +
             card.clientWidth -
             parseFloat(style.paddingRight) +
-            0.5;
+            1;
           const checked = cardOf(el, "t1").querySelector<HTMLElement>("[data-warning-checked]")!;
           for (const button of [doneOf(el, id)!, checked]) {
             const bounds = button.getBoundingClientRect();
