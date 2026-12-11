@@ -279,6 +279,16 @@ describe("a minute placeholder", () => {
     }
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("keeps English minute labels for %s", (locale) => {
+    vi.setSystemTime(new Date(2025, 2, 14, 12));
+    try {
+      const when = new Date(2025, 2, 14, 9, 12, 40).toISOString();
+      expect(alertMessage("test.minute", { when }, locale)).toBe("At Today\u00a009:12.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows a dash for a value that is not an instant, never the value", () => {
     for (const when of [
       null,

@@ -672,19 +672,11 @@ const topics: {
   },
   {
     name: "Catalan and Valencian Dashboard payment alerts",
-    ...dashboardAlertTopic(/^payment\./, ["card_provider"]),
+    ...dashboardAlertTopic(/^payment\./),
   },
   {
     name: "Catalan and Valencian Dashboard backup and box alerts",
-    ...dashboardAlertTopic(/^(backup|start|storage|restore)\./, [
-      "backup_stop",
-      "bucket_copy_refusal",
-      "standby_copy_refusal",
-      "bucket_copy_settings",
-      "bucket_copy_stop",
-      "spare_copy_phase",
-      "sealed_state",
-    ]),
+    ...dashboardAlertTopic(/^(backup|start|storage|restore)\./),
   },
   {
     name: "Catalan and Valencian Dashboard Card reader refusals",
@@ -1115,7 +1107,8 @@ function dashboardDiagnostics(strings: Strings): Strings {
   );
 }
 
-function dashboardAlertTopic(codes: RegExp, lists: readonly string[]) {
+function dashboardAlertTopic(codes: RegExp) {
+  const slots = /\{\w+(?::(\w+))?\}/g;
   const entries = Object.entries(ALERT_MESSAGES).flatMap(([code, entry]) => {
     if (!codes.test(code)) return [];
     return [
@@ -1127,6 +1120,12 @@ function dashboardAlertTopic(codes: RegExp, lists: readonly string[]) {
       ),
     ] as const;
   });
+  const lists = new Set<string>();
+  for (const [, words] of entries) {
+    for (const [, kind] of words?.en.matchAll(slots) ?? []) {
+      if (kind && Object.hasOwn(ALERT_WORDS, kind)) lists.add(kind);
+    }
+  }
   for (const list of lists) {
     const { words, otherwise } = ALERT_WORDS[list]!;
     if (list !== "card_provider") {
@@ -1147,7 +1146,7 @@ function dashboardAlertTopic(codes: RegExp, lists: readonly string[]) {
     english: localized("en"),
     base: localized("ca-ES"),
     overrides: localized("ca-ES-valencia"),
-    slots: /\{\w+(?::\w+)?\}/g,
+    slots,
   };
 }
 
