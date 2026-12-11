@@ -197,8 +197,9 @@ export const cashPayStyles = css`
     padding-block-end: 0;
   }
 
-  /* A message above the foot takes part of its room from the foot's bottom margin. */
-  .cash-pay-footer:has(> wt-form-actions:not([data-actions-empty])) wt-foot-button-bar {
+  /* The recovery link above the foot takes part of its room from the foot's bottom margin; the
+     refusal itself floats and takes none. */
+  .cash-pay-footer:has(> wt-form-actions > [data-recovery]) wt-foot-button-bar {
     --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 
