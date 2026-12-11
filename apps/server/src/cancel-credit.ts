@@ -25,8 +25,9 @@ import {
 } from "@waitron/shared";
 import { AppError, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
-import { readShownCorrectiveDelivery, sendFiledCorrective } from "./corrective-delivery.js";
+import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
+import { deliverPartialCorrective } from "./partial-corrective.js";
 import { servedOrCharged } from "./served-dishes.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
@@ -76,7 +77,8 @@ export async function refuseServedDishes(tx: Transaction, workingOrderId: string
 }
 
 /**
- * {@link creditToZero}, then settle the invoice owing nothing. Answers the corrective's id.
+ * {@link creditToZero}, which sends or prints the credit, then settle the invoice owing nothing.
+ * Answers the corrective's id.
  */
 export async function creditWholeInvoice(
   tx: Transaction,
@@ -101,10 +103,11 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * Credit the invoice a correction of `invoice` is filed against (`correctionTargetFor`): what is
  * left of it (`standingCredit`), or each of its own lines reversed whole while no correction
  * changes what it owes (`earlierCorrectionsOf`), a line taking an advance off included. Filed
- * under the request's device; settles nothing. A
+ * under the request's device; settles nothing. Delivered by `deliverPartialCorrective`: a
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
- * and to `sendFiledCorrective`, under `credit.personId`, the way the give-back form would default
- * to (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none.
+ * and is sent under `credit.personId` the way the give-back form would default to
+ * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
+ * prints its original on the request device's receipt printer when that device may print receipts.
  * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
  * been checked under a wrong-PIN limit, and the caller checks the economic write
  * (`requireEconomicWrite`). Answers the corrective's id.
@@ -163,15 +166,13 @@ export async function creditToZero(
     clock,
     ...(fullInvoice && { fullInvoice: true as const, reason: credit.reason }),
   });
-  if (fullInvoice)
-    await sendFiledCorrective(
-      tx,
-      deps,
-      cfg,
-      { id: corrective.saleId, requestedBy: credit.personId },
-      corrective.saleId,
-      way ?? undefined,
-    );
+  await deliverPartialCorrective(
+    tx,
+    deps,
+    cfg,
+    { saleId: corrective.saleId, fullInvoice },
+    { id: corrective.saleId, requestedBy: credit.personId, delivery: way },
+  );
   return corrective.saleId;
 }
 

@@ -16,7 +16,7 @@ import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
-import { reissueRequestKey } from "./corrective-delivery.js";
+import { reissueCreditRequestKey, reissueRequestKey } from "./corrective-delivery.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
@@ -166,7 +166,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
  * Sends the full invoice the way chosen, under its `reissueRequestKey`: on receipt
  * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
  * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
- * only. Receipt paper prints only where the device's profile may print receipts.
+ * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper prints only
+ * where the device's profile may print receipts. Answers the full invoice's attempt.
  */
 async function deliver(
   tx: Transaction,
@@ -193,7 +194,13 @@ async function deliver(
     } else {
       await reserveInvoiceDelivery(tx, invoiceSaleId, { ...delivery, personId, requestKey });
     }
-    if (delivery.medium !== "email" && mayPrint) await printOriginal(creditSaleId);
+    if (delivery.medium === "email")
+      await reserveInvoiceDelivery(tx, creditSaleId, {
+        ...delivery,
+        personId,
+        requestKey: reissueCreditRequestKey(invoiceSaleId),
+      });
+    else if (mayPrint) await printOriginal(creditSaleId);
     const [row] = await tx
       .select(invoiceDeliveryAttemptColumns)
       .from(invoiceDeliveries)

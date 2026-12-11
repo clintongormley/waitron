@@ -11,6 +11,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Hono } from "hono";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import {
   adminTillCookie,
   CUSTOMER_TAX_ID,
@@ -69,6 +70,9 @@ const {
 /** The rate lines of `saleId`'s one filed record, as rate, base and VAT. */
 const breakdownOf = (saleId: string) =>
   filedInvoiceOf(venue().db, saleId).breakdown.map(({ rate, base, vat }) => [rate, base, vat]);
+
+const drawerJobs = () =>
+  venue().db.all(sql`select id from print_jobs where kind = 'drawer'`).length;
 
 const fullCorrectiveSeries = () =>
   inTx(venue(), (tx) => readLiveSeriesIdTx(tx, venue().cfg.nodeId, "full_corrective"));
@@ -216,6 +220,26 @@ describe("the deposit's card refund failing, then File now", () => {
       advances: [[{ kind: "R5 I", total: "-22.00", names: [await numberOf(advanceId)] }]],
     });
     expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("then €5.50 more on the deposit's card prints the deposit's credit once on the till's receipt printer, as an original, opening no drawer, and a resend prints nothing more", async () => {
+    const { saleId, advanceId, card } = await filedForOwnMoney();
+    const printer = await letTheTillPrintReceipts(venue());
+    const drawersBefore = drawerJobs();
+    const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+
+    const given = await press(saleId, body);
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+
+    const [credit] = await correctivesAgainst(advanceId);
+    const creditJobs = () =>
+      venue().db.all(
+        sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${credit!.id}`,
+      );
+    expect(creditJobs()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(await press(saleId, body)).toEqual(given);
+    expect(creditJobs()).toHaveLength(1);
+    expect(drawerJobs()).toBe(drawersBefore);
   });
 
   it("then all €22.00 of the deposit's card credits the deposit to zero and files the ticket's change of 0.00 (DA5)", async () => {

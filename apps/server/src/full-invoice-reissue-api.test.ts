@@ -750,7 +750,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     ]);
   });
 
-  it("emails the full invoice alone, printing neither document", async () => {
+  it("emails the full invoice and its credit to the same address, printing neither document, and a second press adds nothing", async () => {
     const saved = venue.db.all<{ id: string; receiptText: string | null }>(
       sql`select id, receipt_text as receiptText from departments`,
     );
@@ -772,12 +772,26 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
     expect(answer.json).toMatchObject({ delivery: { medium: "email", designation: "original" } });
-    expect(
+    const deliveries = () =>
       venue.db.all(
-        sql`select sale_id as saleId, medium, recipient from invoice_deliveries
-            where sale_id in (${invoiceSaleId}, ${creditSaleId})`,
-      ),
-    ).toEqual([{ saleId: invoiceSaleId, medium: "email", recipient: "ana@example.com" }]);
+        sql`select sale_id as saleId, medium, designation, recipient from invoice_deliveries
+            where sale_id in (${invoiceSaleId}, ${creditSaleId}) order by rowid`,
+      );
+    const sent = { medium: "email", designation: "original", recipient: "ana@example.com" };
+    expect(deliveries()).toEqual([
+      { saleId: invoiceSaleId, ...sent },
+      { saleId: creditSaleId, ...sent },
+    ]);
+    expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([]);
+
+    const again = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailing,
+    );
+    expect(again.json).toMatchObject({ code: "sale.reissue_not_admitted" });
+    expect(deliveries()).toHaveLength(2);
     expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([]);
   });
 
