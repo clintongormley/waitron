@@ -21,6 +21,7 @@ import {
   type CancelCreditContinue,
   type CancelCreditDone,
   type CancelCreditMode,
+  type CancelCreditRefusal,
   type TillCancelCreditDialog,
 } from "../widgets/cancel-credit-dialog.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
@@ -158,6 +159,7 @@ export class CancelCredit {
         override === undefined,
         sent,
         override?.personId,
+        stopUnserved ? open.refusal : null,
       );
       return;
     } finally {
@@ -304,6 +306,7 @@ export class CancelCredit {
     unapproved: boolean,
     sent: Sent,
     approverId?: string,
+    listed: CancelCreditRefusal | null = null,
   ): Promise<void> {
     if (this.#cancelCreditingNow(open.id) === null) return;
     const refusal = refusalOf(error);
@@ -327,7 +330,7 @@ export class CancelCredit {
     this.#closeCancelCreditApprovers();
     this.host.cancelCrediting = {
       ...open,
-      refusal: cancelCreditRefusalOf(error, refusal),
+      refusal: cancelCreditRefusalOf(error, refusal, listed),
       busy: false,
     };
     const shown = this.host.cancelCrediting;

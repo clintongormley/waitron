@@ -1204,6 +1204,34 @@ describe("till-app: reopening a printed bill", () => {
     await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
   });
 
+  it("Stop these dishes and reopen refused below a payment with its own receipt keeps the dishes and their buttons, saying why", async () => {
+    const server = unservedServer(true, async () => {
+      throw {
+        code: "bill.below_advances",
+        status: 409,
+        workingOrderId: "wo-check",
+        advances: "10.00",
+        excess: "4.00",
+      };
+    });
+    const { el } = await openSplit(server);
+    await confirmSplit(el);
+    stopButton(el)!.click();
+    await flush(el, 8);
+
+    expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
+    const box = dialog(el)!.shadowRoot!.querySelector("[data-split-unserved]");
+    expect(box).not.toBeNull();
+    expect([...box!.querySelectorAll("[data-unserved-dish]")]).toHaveLength(unserved.length);
+    const markServed = box!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-split-mark-served]",
+    );
+    expect(markServed!.disabled).toBe(false);
+    expect((stopButton(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
+    expect(bottom(el)).toBe(codeMessage("bill.below_advances"));
+    expect(bottom(el)).not.toBe(codeMessage("some.unmapped_code"));
+  });
+
   it("when Stop these dishes and reopen got no answer and a smaller new bill appeared, says it reopened", async () => {
     const server = unservedServer(true, async () => {
       server.stoppedBehindTheScenes();

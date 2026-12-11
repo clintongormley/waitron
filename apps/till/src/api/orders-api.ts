@@ -546,10 +546,11 @@ export class OrdersApi extends FloorApi {
    * `cancelOrder` does, and `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued`
    * and `bill.unserved_dishes` (`dishes`, as `meal_end.unserved_dishes` lists them,
    * and `canStop`: whether `stopUnserved` may be sent to stop them and leave them off the new bill,
-   * except a dish the kitchen started or finished, which stays on it, charged). A new bill whose
-   * payments cover it exactly once dishes are stopped is already paid, its receipt issued. `to`
-   * takes the new bill to a table or the counter, which a bill left unpaid needs once its party has
-   * closed; it is refused as Move bill refuses its place.
+   * except a dish the kitchen started or finished, which stays on it, charged), and
+   * `bill.below_advances` (`advances`, `excess`) when a payment with its own receipt is more than
+   * what is left. A new bill whose payments cover it exactly is already paid, its receipt issued.
+   * `to` takes the new bill to a table or the counter, which a bill left unpaid needs once its party
+   * has closed; it is refused as Move bill refuses its place.
    */
   splitAfterPrint(
     id: string,
