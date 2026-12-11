@@ -159,20 +159,24 @@ el resultado, comprueba si el cajón se abrió antes de volver a abrirlo.
 
 Si moviste efectivo a mano, [regístralo en la caja](table-service.md#drawer-cash-entry).
 
-Si ya se imprimió un ticket, **Reimprimir** envía un duplicado. Para imprimir en A4 una copia de una
-factura enviada a una impresora de tickets, usa **Pedidos**.
+Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. Si ya se imprimió
+el original, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una
+impresora de tickets, usa **Pedidos**.
 
-Pulsa **Reimprimir** para ajustar una comanda o un aviso de corrección de cocina al ancho de otra
-impresora de tickets, incluso si su papel es más estrecho. Para un justificante de devolución,
-elige una impresora con papel al menos tan ancho como el de la impresión original. Cuando trasladas
-un trabajo en espera a otra impresora, la cola lo cancela en la primera. Puedes reimprimir un
-justificante de pago en su impresora original mientras sus datos sigan disponibles. Puedes
-reimprimir un justificante de devolución durante siete días. Elige **Trabajos de impresión
-anteriores** para encontrar un trabajo anterior a los últimos 100.
+Al elegir impresora para una comanda o un aviso de corrección de cocina, puedes encontrar
+opciones con papel más estrecho. Para un justificante de devolución, elige una impresora con
+papel al menos tan ancho como el de la impresión original. Puedes reimprimir un justificante de
+devolución durante siete días. Las demás impresiones solo se reimprimen en su impresora original.
+
+Puedes trasladar una impresión en espera en una impresora deshabilitada o que ningún agente ve.
+Al trasladarla, la cola cancela la impresión en la primera impresora. Puedes reimprimir un
+justificante de pago desde aquí mientras sus datos sigan disponibles. Elige **Trabajos de
+impresión anteriores** para encontrar un trabajo anterior a los últimos 100.
 
 Si la cola indica que los datos guardados de una impresión han caducado, abre **Pedidos**
-para imprimir el ticket o la factura desde la venta. La cola conserva el historial del trabajo
-cuando caduca la impresión.
+para imprimir el ticket o la factura desde la venta. Solo puedes reimprimir comandas, avisos
+de corrección, justificantes de devolución o de pago e informes mientras el trabajo conserve
+sus datos.
 
 ## Agentes de impresión {#print-agents}
 
