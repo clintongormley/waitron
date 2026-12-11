@@ -14,6 +14,7 @@ import {
   painterModel,
   part,
   pick,
+  recurrenceSwitch,
   settle,
   specialDayApi,
   storedDay,
@@ -283,16 +284,9 @@ describe("the season under the paint", () => {
       },
       season: (date) => ({ dayCutover: date === DEC_14 ? "05:00" : "06:10" }),
     });
-    for (const [value, rulers] of [
-      ["yes", 1],
-      ["no", 3],
-      ["yes", 1],
-    ] as const) {
-      painter
-        .shadowRoot!.querySelector<HTMLInputElement>(
-          `input[name="repeatsYearly"][value="${value}"]`,
-        )!
-        .click();
+    const { input } = recurrenceSwitch(painter);
+    for (const rulers of [1, 3, 1]) {
+      input.click();
       await settle(painter);
       expect(grid(painter).shadowRoot!.querySelectorAll(".times")).toHaveLength(rulers);
       expect(grid(painter).days.get(DEC_15)).toEqual([lunch("12:00", "14:00")]);
@@ -320,10 +314,7 @@ describe("the season under the paint", () => {
         },
         season: (date) => ({ dayCutover: date === DEC_14 ? "05:00" : "06:10" }),
       });
-      const year = (value: string) =>
-        painter.shadowRoot!.querySelector<HTMLInputElement>(
-          `input[name="repeatsYearly"][value="${value}"]`,
-        )!;
+      const { control, input } = recurrenceSwitch(painter);
       const tick = painter.shadowRoot!.querySelector<HTMLInputElement>(
         `input[name="closed.${date}"]`,
       )!;
@@ -331,12 +322,20 @@ describe("the season under the paint", () => {
       const block = () =>
         day().querySelector(".block:not(.underlay), .all-closed")!.getBoundingClientRect();
       const before = block();
-      year(repeatsYearly ? "no" : "yes").click();
+      input.click();
       await settle(painter);
+      await control.updateComplete;
       expect(tick.checked).toBe(shut);
       expect(block().height).toBe(before.height);
-      expect(year(repeatsYearly ? "yes" : "no").checked).toBe(true);
-      expect(part(painter, "repeat-refusal")?.textContent).toContain(label);
+      expect(input.checked).toBe(repeatsYearly);
+      const refusal = part(painter, "repeat-refusal")!;
+      expect(refusal.checkVisibility()).toBe(true);
+      expect(refusal.getAttribute("role")).toBe("alert");
+      expect(refusal.textContent).toContain(label);
+      const description = control.shadowRoot!.getElementById(
+        input.getAttribute("aria-describedby")!,
+      );
+      expect(description?.textContent?.trim()).toBe(refusal.textContent?.trim());
       expect(grid(painter).days.get(date)).toEqual([range]);
       expect(saveButton(painter).disabled).toBe(true);
     },
@@ -357,9 +356,7 @@ describe("the season under the paint", () => {
       },
       season: (date) => ({ dayCutover: date === DEC_14 ? "05:00" : "06:10" }),
     });
-    painter
-      .shadowRoot!.querySelector<HTMLInputElement>('input[name="repeatsYearly"][value="yes"]')!
-      .click();
+    recurrenceSwitch(painter).input.click();
     await settle(painter);
     expect(part(painter, "repeat-refusal")?.textContent).toMatch(/Terrace.*14 Dec/);
     expect(frame(painter).refusal).toBe("");

@@ -64,7 +64,7 @@ Elige **Crear un día especial** para abrir un solo editor con la selección. **
 
 En Año y Mes puedes seguir usando Mayús+clic para marcar un tramo o Cmd+clic (Ctrl+clic en Windows) para marcar fechas sueltas con el modo desactivado.
 
-Cuando las fechas empiezan su jornada a horas distintas, guíate por la escala horaria de cada fecha al pintar. Con **Cada año**, usa la escala común. Si al cambiar **Cada año** se indica un departamento o una zona y una fecha, borra o vuelve a pintar su horario en esa fecha antes de intentarlo otra vez. Si **Copiar a…** rechaza una fecha, píntala por separado.
+Cuando las fechas empiezan su jornada a horas distintas, guíate por la escala horaria de cada fecha al pintar. Con el interruptor **Cada año** activado, usa la escala común. Si al cambiar **Cada año** se indica un departamento o una zona y una fecha, borra o vuelve a pintar su horario en esa fecha antes de intentarlo otra vez. Si **Copiar a…** rechaza una fecha, píntala por separado.
 
 ## Nombres de los festivos {#holiday-names}
 

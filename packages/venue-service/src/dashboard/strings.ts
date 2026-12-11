@@ -114,10 +114,9 @@ const en = {
   "special.no_dates": "Add dates to paint them.",
   "special.every_year": "Every year",
   "special.repeats_summary": "every year",
-  "special.repeat_crosses_start":
-    "The hours for {date} do not fit that business-day start. Clear or repaint that date before changing Every year.",
+  "special.repeat_crosses_start": "The hours for {date} do not fit the new business-day start.",
   "special.holiday_note":
-    "With Yes, a date on a holiday repeats on that holiday, whatever its date that year.",
+    "With Every year on, a date on a holiday repeats on that holiday, whatever its date that year.",
   "special.leap": "Repeats only in leap years",
   "special.dates_required": "Add at least one date.",
   "special.range_long": "Choose at most 366 dates.",
@@ -133,8 +132,6 @@ const en = {
   "special.delete_repeat": "This removes it every year.",
   "special.load_error": "This special day could not be loaded.",
   "special.replacement_pending": "The replacement hours are not loaded yet. Save will try again.",
-  "special.no": "No",
-  "special.yes": "Yes",
   "special.open": "Open",
   "special.zone_gone": "This zone no longer exists.",
   "special.season_error": "The season's hours could not be loaded.",
@@ -1226,9 +1223,9 @@ const es: Record<keyof typeof en, string> = {
   "special.every_year": "Cada año",
   "special.repeats_summary": "cada año",
   "special.repeat_crosses_start":
-    "El horario del {date} no encaja con esa hora de inicio de la jornada. Borra o vuelve a pintar esa fecha antes de cambiar Cada año.",
+    "El horario del {date} no encaja con la nueva hora de inicio de la jornada.",
   "special.holiday_note":
-    "Con Sí, una fecha en un festivo se repite en ese festivo, caiga en la fecha que caiga ese año.",
+    "Con Cada año activado, una fecha en un festivo se repite en ese festivo, caiga en la fecha que caiga ese año.",
   "special.leap": "Se repite solo en años bisiestos",
   "special.dates_required": "Añade al menos una fecha.",
   "special.range_long": "Elige como máximo 366 fechas.",
@@ -1246,8 +1243,6 @@ const es: Record<keyof typeof en, string> = {
   "special.load_error": "No se ha podido cargar este día especial.",
   "special.replacement_pending":
     "Aún no se han cargado los horarios de sustitución. Guardar lo intentará de nuevo.",
-  "special.no": "No",
-  "special.yes": "Sí",
   "special.open": "Abierto",
   "special.zone_gone": "Esta zona ya no existe.",
   "special.season_error": "No se ha podido cargar el horario de la temporada.",
