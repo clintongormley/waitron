@@ -13,7 +13,7 @@ Lane F · SPLIT-TILL-APP-REST · PR 46. Till maintainers can find the table menu
 
 ## Move the refusal sentences
 
-- [ ] Move `#refusalText` and `#namedRefusal` into `till-floor-refusal-text.ts`. Job actions and layout edits pass the current tables to the same function. The `.needs-moving`, `.sheet` and `.today` files check the named table, booking time and fallback sentences. In the disposable checkout, return only the generic words and confirm the named-table assertion fails, then restore it. Lower the screen cap by this move’s net reduction as well.
+- [ ] Move `#refusalText` and `#namedRefusal` into `till-floor-refusal-text.ts`. Job actions and layout edits pass the current tables to the same function. The `.needs-moving` and `.sheet` files check the named table, booking time and fallback sentences. In the disposable checkout, return only the generic words and confirm the named-table assertion fails, then restore it. Lower the screen cap by this move’s net reduction as well.
 
 ## Prove the move and finish
 
