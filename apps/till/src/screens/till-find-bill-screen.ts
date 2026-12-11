@@ -10,6 +10,7 @@ import type {
   BillRow,
   FindBillDates,
   FindBillOptions,
+  FindBillPage,
   TransactionRow,
   TransactionsPage,
 } from "../api/find-bill-types.js";
@@ -176,6 +177,8 @@ export class TillFindBillScreen extends LitElement {
   @state() private listLoading: "list" | "more" | null = null;
   @state() private listError: { page: "list" | "more"; view: FailedReadView } | null = null;
   #page = 0;
+  /** The last page a refresh under way reads; Show more pressed meanwhile adds one. */
+  #refresh: { through: number } | null = null;
   #opened?: string;
   @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
   @state() private correctionsError?: FailedReadView;
@@ -186,6 +189,8 @@ export class TillFindBillScreen extends LitElement {
   @state() private owedLoading = false;
   @state() private owedError: { page: "list" | "more"; view: FailedReadView } | null = null;
   #owedPage = 0;
+  /** The last page of bills the read under way shows. */
+  #owedAsking: number | null = null;
   #owedController?: AbortController;
   #controller?: AbortController;
   #optionsController?: AbortController;
@@ -222,6 +227,7 @@ export class TillFindBillScreen extends LitElement {
     this.#correctionsController?.abort();
     this.#owedController?.abort();
     this.#owedController = undefined;
+    this.#owedAsking = null;
     this.owedLoading = false;
     this.#cancel();
     this.#optionsController?.abort();
@@ -240,52 +246,71 @@ export class TillFindBillScreen extends LitElement {
   /** After a payment changed the lists. */
   readAgain(): void {
     void this.#reread(true);
-    void this.#loadOwed();
+    void this.#loadOwed(false, this.#owedAsking ?? this.#owedPage);
   }
-  async #loadOwed(more = false): Promise<void> {
+  /** Reads the next page of bills with `more`; otherwise every page to `through`, shown together
+   * once the last answers. */
+  async #loadOwed(more = false, through = 0): Promise<void> {
     this.#owedController?.abort();
     this.#owedController = undefined;
+    this.#owedAsking = null;
     this.owedError = null;
     this.owedLoading = false;
     if (!this.active || !this.api) return;
-    const page = more ? this.#owedPage + 1 : 0;
+    const first = more ? this.#owedPage + 1 : 0;
     const controller = (this.#owedController = new AbortController());
+    const last = (this.#owedAsking = more ? first : through);
     this.owedLoading = true;
+    const read: FindBillPage<BillRow>[] = [];
     try {
-      const result = await this.api.listBills(
-        {
-          q: "",
-          page,
-          sort: { key: "openedAt", direction: "descending" },
-          owed: true,
-          counter: true,
-        },
-        { signal: controller.signal },
-      );
-      if (controller !== this.#owedController) return;
-      const pageRowFocused =
-        more && this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
-      const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
-      const added = result.rows.filter((row) => !shown.has(row.workingOrderId));
-      this.owed = [...(more ? this.owed : []), ...added];
-      this.#owedPage = page;
-      this.owedTotal = result.total;
-      this.owedMore = (page + 1) * result.pageSize < result.total;
-      if (pageRowFocused)
-        void this.#focusAfterPage(new Set(added.map((row) => row.workingOrderId)));
+      for (let page = first; page <= last; page++) {
+        const result = await this.api.listBills(
+          {
+            q: "",
+            page,
+            sort: { key: "openedAt", direction: "descending" },
+            owed: true,
+            counter: true,
+          },
+          { signal: controller.signal },
+        );
+        if (controller !== this.#owedController) return;
+        read.push(result);
+        if ((page + 1) * result.pageSize >= result.total) break;
+      }
     } catch (error) {
       if (controller !== this.#owedController) return;
+      const nothingShown = !more && read.length === 0;
       this.owedError = {
-        page: more ? "more" : "list",
+        page: nothingShown ? "list" : "more",
         view: failedTillRead(error, "find_page.load_failed"),
       };
-      if (!more) {
+      if (nothingShown) {
         this.owed = [];
         this.owedMore = false;
       }
     } finally {
-      if (controller === this.#owedController) this.owedLoading = false;
+      if (controller === this.#owedController) {
+        this.owedLoading = false;
+        this.#owedAsking = null;
+      }
     }
+    const answered = read.at(-1);
+    if (answered === undefined) return;
+    const pageRowFocused =
+      more && this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
+    const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
+    const added: BillRow[] = [];
+    for (const row of read.flatMap((result) => result.rows)) {
+      if (shown.has(row.workingOrderId)) continue;
+      shown.add(row.workingOrderId);
+      added.push(row);
+    }
+    this.owed = [...(more ? this.owed : []), ...added];
+    this.#owedPage = first + read.length - 1;
+    this.owedTotal = answered.total;
+    this.owedMore = (this.#owedPage + 1) * answered.pageSize < answered.total;
+    if (pageRowFocused) void this.#focusAfterPage(new Set(added.map((row) => row.workingOrderId)));
   }
   async #focusAfterPage(added: Set<string>): Promise<void> {
     await this.updateComplete;
@@ -425,6 +450,7 @@ export class TillFindBillScreen extends LitElement {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     this.listLoading = null;
+    this.#refresh = null;
   }
   async #loadOptions(): Promise<void> {
     const generation = ++this.#optionsGeneration;
@@ -490,20 +516,22 @@ export class TillFindBillScreen extends LitElement {
    * With `keepRows`, any rows shown stay until the last page answers or a page fails. */
   async #reread(keepRows = false): Promise<void> {
     if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
+    const through =
+      this.#refresh?.through ?? (this.listLoading === "more" ? this.#page + 1 : this.#page);
     this.#cancel();
     const generation = this.#generation;
     const controller = (this.#controller = new AbortController());
-    const through = this.#page;
+    const refresh = (this.#refresh = { through });
     const kept = keepRows && this.rows.length > 0;
     this.listError = null;
     if (!kept) {
       this.listLoading = "list";
       this.rows = [];
       this.found = null;
-    }
+    } else if (through > this.#page) this.listLoading = "more";
     const read: { result: TransactionsPage; page: number }[] = [];
     try {
-      for (let page = 0; page <= through; page++) {
+      for (let page = 0; page <= refresh.through; page++) {
         const result = await this.#readPage(page, controller.signal);
         if (generation !== this.#generation || !this.active || !this.isConnected) return;
         read.push({ result, page });
@@ -516,7 +544,10 @@ export class TillFindBillScreen extends LitElement {
         view: failedTillRead(error, "find_page.load_failed"),
       };
     } finally {
-      if (generation === this.#generation) this.listLoading = null;
+      if (generation === this.#generation) {
+        this.listLoading = null;
+        this.#refresh = null;
+      }
     }
     this.rows = [];
     this.found = null;
@@ -556,6 +587,15 @@ export class TillFindBillScreen extends LitElement {
     this.found = result.total;
     this.#page = page;
     this.more = (page + 1) * result.pageSize < result.total;
+  }
+  #showMore(): void {
+    if (this.listLoading !== null) return;
+    if (this.#refresh === null) {
+      void this.#read(true);
+      return;
+    }
+    this.#refresh.through++;
+    this.listLoading = "more";
   }
   #onSearch(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
@@ -746,9 +786,7 @@ export class TillFindBillScreen extends LitElement {
                 variant="secondary"
                 data-list-more
                 ?loading=${this.listLoading === "more"}
-                @click=${() => {
-                  if (this.listLoading === null) void this.#read(true);
-                }}
+                @click=${() => this.#showMore()}
                 >${label("show_more")}</wt-button
               >
             </div>`
