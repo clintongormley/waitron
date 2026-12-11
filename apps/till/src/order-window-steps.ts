@@ -17,12 +17,18 @@ export interface WindowStepsHost {
   moving(): boolean;
 }
 
+const removals = new Set<OrderWindowSteps>();
+
+/** Whether a step removal made by any till has not yet arrived in history. */
+export function windowStepRemovalUnderWay(): boolean {
+  return removals.size > 0;
+}
+
 /** Keeps one history step above a table's order for each window open over it: a window that
  * opens adds its step, and one that closes, by Back or any other way, removes it. */
 export class OrderWindowSteps implements ReactiveController {
   #stop?: () => void;
   #timer?: ReturnType<typeof setTimeout>;
-  #removing = false;
   readonly #waiting: (() => void)[] = [];
 
   constructor(
@@ -39,13 +45,13 @@ export class OrderWindowSteps implements ReactiveController {
   hostDisconnected(): void {
     this.#stop?.();
     clearTimeout(this.#timer);
-    this.#removing = false;
+    removals.delete(this);
     this.#waiting.length = 0;
   }
 
   /** Whether a step removal has not yet arrived: a move made meanwhile would be undone by it. */
   get removing(): boolean {
-    return this.#removing;
+    return removals.has(this);
   }
 
   /** Makes `move` once the step removal under way has arrived. */
@@ -63,7 +69,7 @@ export class OrderWindowSteps implements ReactiveController {
   #sync(): void {
     const guard = navigationGuardFor(window);
     // The end of a pending move or own move schedules this again.
-    if (!guard || guard.hasPendingNavigation || this.#removing || this.steps.moving()) return;
+    if (!guard || guard.hasPendingNavigation || this.removing || this.steps.moving()) return;
     if (!this.steps.overOrder()) return;
     const open = openOrderWindows();
     const shown = this.steps.shown();
@@ -71,14 +77,13 @@ export class OrderWindowSteps implements ReactiveController {
     if (open >= shown) return;
     // Only steps this history holds can be gone back over: a reloaded address has none below it.
     if (guard.position.index < shown - open) return this.steps.replace(open);
-    this.#removing = true;
+    removals.add(this);
     this.steps.remove(open - shown);
   }
 
   /** On each arrival in history: whether it was the step removal, which needs nothing else. */
   arrived(): boolean {
-    if (!this.#removing) return false;
-    this.#removing = false;
+    if (!removals.delete(this)) return false;
     for (const move of this.#waiting.splice(0)) move();
     this.schedule();
     return true;
