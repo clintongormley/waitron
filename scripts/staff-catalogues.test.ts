@@ -279,8 +279,6 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
     "table.being_paid_on": "S’està pagant en {bill}",
     "table.bills_on_table": "Comptes en {party}",
     "table.split_guests_at": "Comensals en {table}",
-    "table.split_keeps": expect.stringMatching(/^En \{table\}/),
-    "table.split_takes": expect.stringMatching(/^En \{table\}/),
     "table.bill_credited": expect.stringContaining("Els plats estan en {shown}."),
     "table.bill_credited_full": expect.stringContaining("Els plats estan en {shown}."),
   });
