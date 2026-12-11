@@ -676,7 +676,7 @@ it("says it is loading, then why the season could not be read", async () => {
     read: () => new Promise((_, reject) => (fail = reject)),
   });
   expect(frame(painter).heading).toBe("Staffing");
-  expect(byTest(painter, "loading")).not.toBeNull();
+  await expect.poll(() => byTest(painter, "loading")?.querySelector("wt-placeholder")).toBeTruthy();
   expect(grid(painter)).toBeNull();
   fail({ code: "season.not_found" });
   await settle(painter);

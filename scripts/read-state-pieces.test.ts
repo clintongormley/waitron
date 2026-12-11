@@ -22,10 +22,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/till/src/widgets/department-transfers.ts": 1,
   "apps/till/src/widgets/device-zones-dialog.ts": 1,
   "apps/till/src/widgets/give-back-dialog.ts": 1,
-  "packages/staffing/src/dashboard/rota-view.ts": 1,
-  "packages/staffing/src/dashboard/staffing-month.ts": 1,
-  "packages/staffing/src/dashboard/staffing-season-painter.ts": 1,
-  "packages/staffing/src/dashboard/staffing-special-day-painter.ts": 1,
 };
 
 it("uses shared pieces for new loading and empty lines", () => {

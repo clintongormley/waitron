@@ -411,9 +411,12 @@ it("an administrator may approve their own request but has no button to decline 
 it("does not show or count a correction that waits for the worker", async () => {
   const waiting = attendanceItem({ status: "waiting-worker" });
   const queue = { items: [waiting], finishedDays: [] };
-  const { root } = await mount(queue);
+  const { root } = await mount(queue, { dashboard: true });
   expect(root.querySelector("article")).toBeNull();
-  expect(root.textContent).toContain("No hours are waiting for your approval.");
+  expect(root.querySelector(".list wt-card .empty-read-message")?.textContent).toBe(
+    "No hours are waiting for your approval.",
+  );
+  expect(root.querySelector("ul.finished")).toBeNull();
   expect(approvalCount("p1", lookups(), queue)).toBe(0);
   expect(
     approvalCount("p1", lookups(), {
@@ -484,8 +487,9 @@ it("holds Approve all disabled while the queue's read has failed, leaving the pe
 });
 
 it("shows reading, refusal and retry lines and asks the app to read or send again", async () => {
-  const { el, root } = await mount(null, { reading: true });
-  expect(root.querySelector("[role=status]")?.textContent).toBe("Reading the hours to approve…");
+  const { el, root } = await mount(null, { reading: true, dashboard: true });
+  await expect.poll(() => root.querySelector(".list .read-list-shapes")).not.toBeNull();
+  expect(root.querySelector(".list > p[role=status]")).toBeNull();
   expect(root.querySelector(".list")?.getAttribute("aria-busy")).toBe("true");
   expect(root.querySelector("[data-finished-days]")).toBeNull();
   const refresh = vi.fn();
@@ -494,7 +498,7 @@ it("shows reading, refusal and retry lines and asks the app to read or send agai
   el.addEventListener("retry-attendance-command", retry);
   Object.assign(el, { reading: false, readError: "Could not read the hours to approve." });
   await el.updateComplete;
-  expect(root.textContent).not.toContain("Reading the hours to approve…");
+  expect(root.querySelector(".read-list-shapes")).toBeNull();
   expect(root.querySelector("[role=alert]")?.textContent?.trim()).toBe(
     "Could not read the hours to approve.",
   );

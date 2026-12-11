@@ -207,7 +207,9 @@ const states: Record<string, () => Promise<void>> = {
   },
   loading: async () => {
     const el = await painter({ read: () => new Promise(() => undefined) });
-    expect(shadow(el).querySelector("[data-test=loading]")).not.toBeNull();
+    await expect
+      .poll(() => shadow(el).querySelector("[data-test=loading] wt-placeholder"))
+      .not.toBeNull();
   },
   "a read failure": async () => {
     const el = await painter({ read: () => Promise.reject({ code: "connection.failed" }) });

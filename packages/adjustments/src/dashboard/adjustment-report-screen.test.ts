@@ -397,6 +397,18 @@ describe("the adjustment report", () => {
     expect(breakdown(el, "by-action")[1]).toEqual(["Discounts", "2", "€15.00", "€0.00"]);
   });
 
+  it("keeps the dates available while loading the report", async () => {
+    let answer!: (report: ReturnType<typeof fixtureReport>) => void;
+    const el = await mount(
+      fakeApi({ getReport: vi.fn(() => new Promise((resolve) => (answer = resolve))) }),
+    );
+    await expect.poll(() => el.shadowRoot!.querySelector(".read-list-shapes")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-date-range-filter")).not.toBeNull();
+    answer(fixtureReport("2026-09-29"));
+    await expect.poll(() => part(el, "summary")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".read-list-shapes")).toBeNull();
+  });
+
   it("breaks down nothing for an open person the range holds no row for", async () => {
     const getReport = vi
       .fn()

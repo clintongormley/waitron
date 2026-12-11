@@ -1,3 +1,10 @@
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -11,7 +18,6 @@ import {
   addDecimal,
   decimal,
   formatAbsoluteDate,
-  formatMoney,
   formatPercent,
   formatRecentMinute,
   subscribeLocalDay,
@@ -34,7 +40,6 @@ import {
   type ReportRange,
 } from "./adjustment-report-address.js";
 import { MAX_ENTRY_PAGE_SIZE } from "../entry-pages.js";
-import { isFullComp } from "../full-comp.js";
 import type {
   AdjustmentAction,
   AdjustmentEntry,
@@ -48,11 +53,14 @@ import type {
 } from "./client.js";
 import {
   count,
+  entryWords,
   focusEntryOpener,
+  money,
   NONE,
   peopleCell,
   personName,
   personRows,
+  reasonLabel,
   type PersonRow,
 } from "./adjustment-report-presentation.js";
 import { firstReadThenPassive } from "./first-read.js";
@@ -99,8 +107,6 @@ const quantityFormat = perLocale(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
 );
 
-const money = (value: string): string => formatMoney(value, currentLocale());
-
 /** The route writes a rate as a one-place decimal string; it is only ever displayed. */
 function rate(value: string | null): string {
   return value === null ? NONE : formatPercent(Number(value), currentLocale(), 1, 1);
@@ -120,29 +126,6 @@ function sumTallies(tallies: AdjustmentTally[]): AdjustmentTally {
 /** How many, and what they took off; just the count when there were none. */
 function tallyCell(tally: AdjustmentTally): string {
   return tally.count === 0 ? count(0) : `${count(tally.count)} · ${money(tally.reduction)}`;
-}
-
-/**
- * What was done, as staff name it: "Void", "Void, charged" for a cancel that kept its charge, or
- * "Comp" and how much.
- */
-function entryWords(entry: AdjustmentEntry, locale: string): string {
-  if (entry.action === "cancel")
-    return t(
-      entry.chargeKept
-        ? "adjustment_report.entries.void_charged"
-        : "adjustment_report.entries.void",
-    );
-  const amount = isFullComp(entry)
-    ? formatPercent(100, locale)
-    : entry.percentBp !== null
-      ? formatPercent(entry.percentBp / 100, locale)
-      : money(entry.reduction);
-  return tf("adjustment_report.entries.comp", { amount });
-}
-
-function reasonLabel(name: string | null): string {
-  return name ?? t("adjustment_report.no_reason");
 }
 
 /** The rows a read of the list brought, from the top; `met` when they reached a row shown. */
@@ -166,6 +149,7 @@ export class AdjustmentReportScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    firstReadNoticeBaseStyles,
     css`
       :host {
         display: block;
@@ -300,6 +284,8 @@ export class AdjustmentReportScreen extends LitElement {
   /** Empty until the first answer names the venue's current business day. */
   @state() private from?: string;
   @state() private to?: string;
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   @state() private report?: AdjustmentReport;
   @state() private loadError?: string;
   @state() private entriesOf?: EntriesOf;
@@ -356,6 +342,7 @@ export class AdjustmentReportScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#connected = false;
+    this.#stopFirstRead?.();
     super.disconnectedCallback();
   }
 
@@ -423,6 +410,8 @@ export class AdjustmentReportScreen extends LitElement {
 
   /** Cleared before the request, so a refusal never sits beside an older report. */
   #load(): void {
+    this.#stopFirstRead?.();
+    this.firstRead = "quiet";
     this.report = undefined;
     this.loadError = undefined;
     const { from, to } = this;
@@ -435,6 +424,7 @@ export class AdjustmentReportScreen extends LitElement {
       }
       range = { from, to };
     }
+    const stop = (this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage)));
     void this.#reports
       .watch(
         "report",
@@ -451,6 +441,10 @@ export class AdjustmentReportScreen extends LitElement {
       )
       .catch(() => {
         // The query's error callback has already said why.
+      })
+      .finally(() => {
+        stop();
+        if (this.#stopFirstRead === stop) this.firstRead = "quiet";
       });
     if (range !== undefined && this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
   }
@@ -1232,7 +1226,12 @@ export class AdjustmentReportScreen extends LitElement {
       ${
         report
           ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report)}${this.#breakdowns(report)}`
-          : nothing
+          : this.firstRead === "quiet" || this.loadError
+            ? nothing
+            : html`<div class="first-content-read" data-test="loading">
+                ${listReadShapes()}
+                ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+              </div>`
       }`;
   }
 }

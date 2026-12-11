@@ -65,6 +65,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
 > {
   static override styles = [
     baseStyles,
+    StaffingPainterBase.loadingStyles,
     seasonTintStyles,
     periodColourStyles,
     paintRowStyles,
@@ -246,7 +247,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     if (!read)
       return this.loadError
         ? html`<p class="message" role="alert" data-test="load-error">${this.loadError}</p>`
-        : html`<p class="message" data-test="loading">${t("staffing.painter.loading")}</p>`;
+        : this.loadingFeedback();
     if (!read.areas.length)
       return html`<p class="message" data-test="no-areas">${t("staffing.painter.no_areas")}</p>`;
     const columns = this.columns();

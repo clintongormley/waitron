@@ -1447,18 +1447,25 @@ describe("the Rota's empty weeks", () => {
     await el.updateComplete;
     expect(q(el, "[data-test=no-shifts-hint]")).toBeNull();
   });
-  it("Everyone with no active area keeps No active areas in place of the hint", async () => {
+  it("shows shared loading shapes before a confirmed empty area list", async () => {
+    let answer!: (read: RotaWeek) => void;
     const el = await mount(
-      rotaApi(async (w) => {
-        const r = noShifts(w);
-        r.areas = [];
-        return r;
-      }).api,
+      rotaApi(() => new Promise<RotaWeek>((resolve) => (answer = resolve))).api,
       "1280px",
       {},
-      "rota-by-person",
+      "[data-test=bar]",
     );
-    expect(el.shadowRoot!.textContent).toContain("No active areas.");
+    expect(q(el, "[data-step=next]")).not.toBeNull();
+    await expect.poll(() => q(el, "[aria-hidden=true] > wt-placeholder")).not.toBeNull();
+    expect(q(el, ".empty-read-message")).toBeNull();
+    const read = noShifts();
+    read.areas = [];
+    answer(read);
+    await expect
+      .poll(() => q(el, "wt-card .empty-read-message")?.textContent)
+      .toBe("No active areas.");
+    expect(q(el, "wt-placeholder")).toBeNull();
+    expect(q(el, "rota-by-person")).not.toBeNull();
     expect(q(el, "[data-test=no-shifts-hint]")).toBeNull();
     expect(q(el, "[data-test=unpainted]")).toBeNull();
   });

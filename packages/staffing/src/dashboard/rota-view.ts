@@ -14,6 +14,14 @@ import {
   periodStepperStyles,
   visuallyHiddenStyles,
 } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
@@ -37,6 +45,7 @@ import "./rota-popup.js";
 import { openHeading } from "./open-slots-menu.js";
 import { slotHeading } from "./slot-picker.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 
@@ -70,6 +79,8 @@ function businessDayNow(read: RotaWeek): string {
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
+    firstReadNoticeBaseStyles,
     periodStepperStyles,
     rotaSetupStyles,
     css`
@@ -254,6 +265,8 @@ export class RotaView extends LitElement {
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
   @state() private read?: RotaWeek;
   @state() private loadError = "";
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   @state() private actionError = "";
   @state() private picked?: Slot;
   /** A person's day whose open slots are shown; `offered` is whether it had any when opened. */
@@ -327,6 +340,7 @@ export class RotaView extends LitElement {
     this.requestUpdate();
   }
   override disconnectedCallback() {
+    this.#stopFirstRead?.();
     super.disconnectedCallback();
     this.#generation++;
     this.#resizes.disconnect();
@@ -366,6 +380,10 @@ export class RotaView extends LitElement {
   }
   #watch() {
     const week = this.week;
+    this.#stopFirstRead?.();
+    this.firstRead = "quiet";
+    const stop = (this.#stopFirstRead =
+      this.read?.week === week ? undefined : watchFirstRead((stage) => (this.firstRead = stage)));
     void this.api
       .watchRota(this.#queries, week, (read) => {
         this.read = read;
@@ -421,7 +439,11 @@ export class RotaView extends LitElement {
             this.openDay = undefined;
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        stop?.();
+        if (this.#stopFirstRead === stop) this.firstRead = "quiet";
+      });
   }
   /** What the popup is open for, as a key, and where its anchor is drawn: `selector`, else
    *  `fallback`. */
@@ -908,7 +930,7 @@ export class RotaView extends LitElement {
       }
       ${
         read && !setup
-          ? html`${read.areas.length === 0 ? html`<p>${t("staffing.rota.empty")}</p>` : nothing}
+          ? html`${read.areas.length === 0 ? html`<wt-card>${emptyReadMessage(t("staffing.rota.empty"))}</wt-card>` : nothing}
               ${
                 show!.kind === "everyone" &&
                 read.areas.length > 0 &&
@@ -965,7 +987,10 @@ export class RotaView extends LitElement {
               </rota-popup>`
           : read || this.loadError
             ? nothing
-            : html`<p role="status">${t("staffing.rota.loading")}</p>`
+            : html`<div class="first-content-read">
+                ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+                ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+              </div>`
       }
       ${
         read

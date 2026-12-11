@@ -297,7 +297,10 @@ describe("the Staffing view's month", () => {
     );
     expect(root(el).querySelector("[data-test=month]")!.textContent!.trim()).toBe("January 2027");
     expect(root(el).querySelector("table")).toBeNull();
-    expect(root(el).querySelector("[data-test=loading]")).not.toBeNull();
+    expect(root(el).querySelector("[data-test=loading] wt-placeholder")).toBeNull();
+    await expect
+      .poll(() => root(el).querySelector("[data-test=loading] wt-placeholder"))
+      .not.toBeNull();
     answer(staffingMonth("2027-01"));
     await settled(el);
     expect(cell(el, "2027-01-05")).not.toBeNull();

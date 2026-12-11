@@ -190,11 +190,6 @@ export const imageLibraryStyles = css`
     max-width: none;
     --wt-field-max-width: none;
   }
-  .empty-results {
-    text-align: center;
-    padding: var(--wt-space-6) var(--wt-space-3);
-    color: var(--wt-color-text-muted);
-  }
   label {
     display: grid;
     gap: var(--wt-space-2);

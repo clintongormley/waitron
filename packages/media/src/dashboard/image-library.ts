@@ -1,4 +1,10 @@
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  imageReadFeedback,
+  imageReadFeedbackStyles,
+  type ImageShow,
+} from "./image-read-feedback.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
@@ -130,7 +136,6 @@ interface ImageDraft {
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 const PAGE_SIZE = 24;
 const SHOW_OPTIONS = ["all", "unused", "low_resolution"] as const;
-type ImageShow = (typeof SHOW_OPTIONS)[number];
 
 export const IMAGE_VIEW_QUERY = {
   search: "image-search",
@@ -151,7 +156,13 @@ type ImageSort = keyof typeof SORT_OPTIONS;
 
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
-  static override styles = [baseStyles, pageTitleStyles, imageLibraryStyles, firstReadNoticeStyles];
+  static override styles = [
+    baseStyles,
+    pageTitleStyles,
+    imageLibraryStyles,
+    firstReadNoticeStyles,
+    imageReadFeedbackStyles,
+  ];
   @property({ attribute: false }) api!: ImageApi;
   @property({ type: Boolean, reflect: true }) picker = false;
   @property({ attribute: false }) draftParent?: object;
@@ -339,6 +350,8 @@ export class ImageLibrary extends LitElement {
     this.#edit(image);
     if (this.editor?.image.id === image.id) this.framingOpen = true;
   }
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   @state() private images: LibraryImage[] = [];
   @state() private total = 0;
   @state() private unusedTotal = 0;
@@ -456,6 +469,7 @@ export class ImageLibrary extends LitElement {
     this.#deleteGeneration++;
     this.#viewGeneration++;
     this.viewing = null;
+    this.#stopFirstRead?.();
     clearTimeout(this.#searchTimer);
     this.#searchTimer = undefined;
     this.#unsubscribeLocale?.();
@@ -549,6 +563,10 @@ export class ImageLibrary extends LitElement {
       offset: this.offset,
       limit: PAGE_SIZE,
     };
+    this.#stopFirstRead?.();
+    this.firstRead = "quiet";
+    const stop = (this.#stopFirstRead =
+      this.images.length === 0 ? watchFirstRead((stage) => (this.firstRead = stage)) : undefined);
     let initial = !passive;
     try {
       await this.#queries.watch(
@@ -579,6 +597,9 @@ export class ImageLibrary extends LitElement {
       );
     } catch (error) {
       this.loadError = { error };
+    } finally {
+      stop?.();
+      if (this.#stopFirstRead === stop) this.firstRead = "quiet";
     }
   }
   #loadNotice(error: unknown) {
@@ -1262,37 +1283,6 @@ export class ImageLibrary extends LitElement {
       ></wt-button>
     </nav>`;
   }
-  #withoutMatches() {
-    if (this.loadError || this.answeredSearch !== this.search || this.total !== 0) return nothing;
-    if (this.picker) return html`<p>${t("image.empty")}</p>`;
-    const searching = Boolean(this.search.trim());
-    const filtered = this.show !== "all";
-    if (!searching && !filtered) return nothing;
-    const message: Parameters<typeof t>[0] = searching
-      ? `image.no_match_${this.show}`
-      : this.show === "unused"
-        ? "image.no_unused"
-        : "image.no_low_resolution";
-    const label =
-      searching && filtered
-        ? "image.clear_search_filter"
-        : searching
-          ? "image.clear_search"
-          : "image.clear_filter";
-    return html`<div class="empty-results">
-      <p>${t(message).replace("{search}", () => this.search)}</p>
-      <wt-button
-        variant="secondary"
-        data-test="clear-image-filters"
-        @click=${() => {
-          this.search = "";
-          this.show = "all";
-          this.#filter();
-        }}
-        >${t(label)}</wt-button
-      >
-    </div>`;
-  }
   override render() {
     const images = this.#batchImages();
     const empty =
@@ -1479,8 +1469,23 @@ export class ImageLibrary extends LitElement {
           </article>`;
         })}
       </div>
-      ${!empty && images.length === 0 ? this.#withoutMatches() : nothing} ${this.#pager()}
-      ${this.#renderEditor()} ${this.#renderViewer()} ${this.#renderDelete()}`;
+      ${
+        !empty && images.length === 0 && !this.loadError
+          ? imageReadFeedback(
+              this.firstRead,
+              this.answeredSearch === this.search && this.total === 0,
+              this.picker,
+              this.search,
+              this.show,
+              () => {
+                this.search = "";
+                this.show = "all";
+                this.#filter();
+              },
+            )
+          : nothing
+      }
+      ${this.#pager()} ${this.#renderEditor()} ${this.#renderViewer()} ${this.#renderDelete()}`;
   }
 }
 

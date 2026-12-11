@@ -4,6 +4,13 @@ import {
   formatMonthTitle,
   formatWeekday,
 } from "@waitron/shared";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formatDayHeading } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -47,6 +54,7 @@ export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
     seasonTintStyles,
+    firstReadNoticeBaseStyles,
     periodStepperStyles,
     css`
       :host {
@@ -74,10 +82,6 @@ export class StaffingMonthView extends LitElement {
       .alert {
         margin: 0 0 var(--wt-space-2);
         color: var(--wt-color-danger);
-      }
-      .loading {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
       table {
         width: 100%;
@@ -272,6 +276,8 @@ export class StaffingMonthView extends LitElement {
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
   @property({ attribute: false }) pickDate?: (day: string) => void;
 
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   @state() private read?: StaffingMonth;
   @state() private loadError?: string;
   /** The date that holds the month's one Tab stop. */
@@ -311,9 +317,17 @@ export class StaffingMonthView extends LitElement {
     this.requestUpdate();
   }
 
+  override disconnectedCallback(): void {
+    this.#stopFirstRead?.();
+    super.disconnectedCallback();
+  }
+
   #watch(): void {
     const month = this.month;
     this.#watching = month;
+    this.#stopFirstRead?.();
+    this.firstRead = "quiet";
+    const stop = (this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage)));
     this.loadError = undefined;
     this.api
       .watchMonth(this.#queries, month, (read) => {
@@ -322,6 +336,10 @@ export class StaffingMonthView extends LitElement {
       })
       .catch(() => {
         // The controller's error callback has already said why.
+      })
+      .finally(() => {
+        stop();
+        if (this.#stopFirstRead === stop) this.firstRead = "quiet";
       });
   }
 
@@ -417,7 +435,12 @@ export class StaffingMonthView extends LitElement {
           ? this.#grid(read)
           : this.loadError
             ? nothing
-            : html`<p class="loading" data-test="loading">${t("staffing.month.loading")}</p>`
+            : this.firstRead === "quiet"
+              ? html`<div data-test="loading"></div>`
+              : html`<div class="first-content-read" data-test="loading">
+                  ${listReadShapes()}
+                  ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+                </div>`
       }`;
   }
 

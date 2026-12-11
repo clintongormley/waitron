@@ -1,9 +1,17 @@
 import { html, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
-import type { AdjustmentReport, AdjustmentTotals, EntriesOf, PersonRef } from "./client.js";
+import { formatMoney, formatPercent } from "@waitron/shared";
+import { isFullComp } from "../full-comp.js";
+import type {
+  AdjustmentEntry,
+  AdjustmentReport,
+  AdjustmentTotals,
+  EntriesOf,
+  PersonRef,
+} from "./client.js";
 import { entryKey } from "./adjustment-report-address.js";
 import { perLocale } from "./per-locale.js";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
 
 /** Shown where a value does not apply: a guest's sales, a rate without sales, a missing note. */
 export const NONE = "—";
@@ -22,6 +30,26 @@ export interface PersonRow {
 
 const countFormat = perLocale((locale) => new Intl.NumberFormat(locale));
 export const count = (value: number): string => countFormat(currentLocale()).format(value);
+export const money = (value: string): string => formatMoney(value, currentLocale());
+
+export function entryWords(entry: AdjustmentEntry, locale: string): string {
+  if (entry.action === "cancel")
+    return t(
+      entry.chargeKept
+        ? "adjustment_report.entries.void_charged"
+        : "adjustment_report.entries.void",
+    );
+  const amount = isFullComp(entry)
+    ? formatPercent(100, locale)
+    : entry.percentBp !== null
+      ? formatPercent(entry.percentBp / 100, locale)
+      : money(entry.reduction);
+  return tf("adjustment_report.entries.comp", { amount });
+}
+
+export function reasonLabel(name: string | null): string {
+  return name ?? t("adjustment_report.no_reason");
+}
 
 export function personName(ref: PersonRef): string {
   return ref.name ?? t("adjustment_report.unknown_person");

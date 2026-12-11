@@ -449,6 +449,24 @@ it("asks the server nothing when the sort already shown is chosen again", async 
   expect(sort.value).toBe("date-asc");
 });
 
+it("shows loading shapes before an empty image picker has an answer", async () => {
+  const client = api();
+  const answer = deferred<{ images: LibraryImage[]; total: number }>();
+  client.listImages.mockReturnValue(answer.promise);
+  el = document.createElement("dashboard-image-library");
+  el.api = client as unknown as ImageApi;
+  el.picker = true;
+  document.body.append(el);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector(".read-list-shapes")).not.toBeNull();
+  expect(root.textContent).not.toContain("No images found.");
+  answer.resolve({ images: [], total: 0 });
+  await expect
+    .poll(() => root.querySelector("wt-card .empty-read-message")?.textContent)
+    .toBe("No images found.");
+  expect(root.querySelector(".read-list-shapes")).toBeNull();
+});
+
 it.each([
   ["search", 'No photos match "octopus $&".', "Clear search"],
   ["unused", "No photos are unused.", "Clear filter"],
@@ -461,7 +479,9 @@ it.each([
     const root = el.shadowRoot!;
     if (filter === "search") field("image-search", "octopus $&");
     else await chooseOption(root.querySelector("wt-combobox[name=image-show]")!, filter);
-    await expect.poll(() => root.querySelector(".empty-results p")?.textContent).toBe(message);
+    await expect
+      .poll(() => root.querySelector(".empty-results .empty-read-message")?.textContent)
+      .toBe(message);
     const clear = root.querySelector<HTMLElement>("[data-test=clear-image-filters]")!;
     expect(clear.textContent?.trim()).toBe(action);
     clear.click();

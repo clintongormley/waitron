@@ -1,10 +1,18 @@
 import { compareNamedLabels } from "@waitron/shared";
-import { LitElement, nothing } from "lit";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import {
   QueryController,
   codeMessage,
   codeOf,
+  currentLocale,
   type CalendarViewHost,
 } from "@waitron/dashboard-kit";
 import {
@@ -32,6 +40,10 @@ export abstract class StaffingPainterBase<
   D extends Map<string, unknown>,
   E,
 > extends LitElement {
+  static readonly loadingStyles = firstReadNoticeBaseStyles;
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
+
   @property({ attribute: false }) api!: StaffingApi;
   /** The address's area key; the picker starts there and never writes it back. */
   @property() area = "";
@@ -106,6 +118,7 @@ export abstract class StaffingPainterBase<
   }
 
   override disconnectedCallback(): void {
+    this.#stopFirstRead?.();
     this.scope?.dispose();
     this.scope = undefined;
     this.coordinator = undefined;
@@ -152,7 +165,10 @@ export abstract class StaffingPainterBase<
   protected load(afterSave = false): void {
     const id = this.identity;
     const token = (this.latestRead = {});
+    this.#stopFirstRead?.();
+    this.firstRead = "quiet";
     if (!afterSave) {
+      this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage));
       this.generation = {};
       this.readFor = id;
       this.read = undefined;
@@ -167,6 +183,7 @@ export abstract class StaffingPainterBase<
     this.readData(id).then(
       (read) => {
         if (token !== this.latestRead) return;
+        this.#stopFirstRead?.();
         const previous = this.read;
         this.read = read;
         this.refreshError = "";
@@ -174,11 +191,20 @@ export abstract class StaffingPainterBase<
       },
       (error: unknown) => {
         if (token !== this.latestRead) return;
+        this.#stopFirstRead?.();
         const reason = codeMessage(codeOf(error));
         if (afterSave) this.refreshError = tf("staffing.painter.refresh_error", { reason });
         else this.loadError = tf("staffing.painter.load_error", { reason });
       },
     );
+  }
+
+  protected loadingFeedback() {
+    return this.firstRead === "quiet"
+      ? nothing
+      : html`<div class="first-content-read" data-test="loading">
+          ${listReadShapes()} ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+        </div>`;
   }
 
   protected commitBaseline(baseline: D): void {

@@ -1,3 +1,11 @@
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeBaseStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -14,6 +22,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -384,7 +393,7 @@ function historyList<T>(
     <h3>${heading}</h3>
     ${
       rows.length === 0
-        ? html`<p class="muted" data-test="empty">${none}</p>`
+        ? html`<wt-card data-test="empty">${emptyReadMessage(none)}</wt-card>`
         : html`<ul>
             ${rows.map(line)}
           </ul>`
@@ -549,6 +558,8 @@ export class FiscalFilingScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    firstReadNoticeBaseStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -694,6 +705,8 @@ export class FiscalFilingScreen extends LitElement {
   fullInvoiceReplacement = FULL_INVOICE_REPLACEMENT_ON;
 
   @state() private overview: FilingOverviewAnswer | null = null;
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopFirstRead?: () => void;
   @state() private loading = true;
   @state() private readError = "";
   @state() private exportError = "";
@@ -738,6 +751,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#stopFirstRead?.();
     this.#generation += 1;
     this.#unsubscribeLocale?.();
     this.#unsubscribeAccount?.();
@@ -1133,6 +1147,10 @@ export class FiscalFilingScreen extends LitElement {
   async #read(): Promise<void> {
     const generation = ++this.#generation;
     this.loading = true;
+    this.#stopFirstRead?.();
+    this.firstRead = "quiet";
+    const stop = (this.#stopFirstRead =
+      this.overview === null ? watchFirstRead((stage) => (this.firstRead = stage)) : undefined);
     try {
       const overview = await this.client.read({ all: false });
       if (generation !== this.#generation) return;
@@ -1145,7 +1163,11 @@ export class FiscalFilingScreen extends LitElement {
     } catch (error) {
       if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
     } finally {
-      if (generation === this.#generation) this.loading = false;
+      stop?.();
+      if (generation === this.#generation) {
+        this.loading = false;
+        this.firstRead = "quiet";
+      }
     }
   }
 
@@ -1393,7 +1415,17 @@ export class FiscalFilingScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${overview === null ? nothing : this.#parts(overview)} ${this.#details()}`;
+      ${
+        overview !== null
+          ? this.#parts(overview)
+          : this.firstRead === "quiet" || this.readError
+            ? nothing
+            : html`<div class="first-content-read" data-test="loading">
+                ${listReadShapes()}
+                ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+              </div>`
+      }
+      ${this.#details()}`;
   }
 
   #parts(overview: FilingOverviewAnswer): TemplateResult {
