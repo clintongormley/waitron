@@ -1035,6 +1035,10 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
   build plan's size, not the drawing). Approved 30 Nov, C1–C6 by picker.
+- **You, Someone else…, PIN codes and Set someone's PIN (till, handheld, kitchen):**
+  `mockups/2026-12-11-a2010-account-section/png/` `t1`–`t5`, `s1`–`s5`, `m1`, `m2`, `k1`, `k2a`,
+  `k2`, `k3`. Spec: `2026-12-11-a2010-account-section-design.md` §1–4, §6–7. Approved 11 Dec. Later
+  words win over the Floor ☰ menu entry for its Your time row and This device's Language row.
 - **Station (kitchen) screens and the pass:** reached through `till/aj` (approved 26
   Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12` (one header row
   with the Waitron logo and a ⋮ menu, the shared kitchen card, Overview, merged stations, Pass
@@ -1050,6 +1054,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `2026-11-26-dashboard-sidebar-and-account-menu-design.md`. Approved 26 Nov.
 - **My hours:** `mockups/2026-12-02-built-twice/hX-dash-my-hours-1440.png`. Spec: one-of-each
   round 13. Approved 2 Dec.
+- **Account menu, Account settings, password codes:** `mockups/2026-12-11-a2010-account-section/png/`
+  `d1`, `d2`, `d2b`, `d3`, `d4`. Spec: `2026-12-11-a2010-account-section-design.md` §5–6. Approved
+  11 Dec. Later words win over `shots/nav-a1606-…` for the account menu's rows.
 - **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
   `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec.
 - **Dashboard lists on a phone:** `mockups/2026-12-07-phone-rows/` right halves of
