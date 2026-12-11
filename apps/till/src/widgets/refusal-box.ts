@@ -14,7 +14,6 @@ import type { PrintBill } from "../screens/print-bill.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
-import { SHORT_WINDOW } from "./chooser-styles.js";
 import { saysPaymentOutcome } from "./disk-stop-screen.js";
 import { errorNotice } from "./page-notices.js";
 
@@ -56,31 +55,6 @@ export const refusalBoxStyles = css`
     inset-inline: var(--wt-space-3);
     top: calc(var(--wt-space-3) + env(safe-area-inset-top));
     z-index: 10;
-  }
-`;
-
-/** The empty space a reported foot leaves at its top for the box. An element's, not padding: the
- * order's dock watches its content box. The foot's top line moves above it. */
-export const refusalRoomStyles = css`
-  :is(.order-dock, .menu-sheet-footer)::before {
-    --line: min(var(--wt-field-line-width), var(--till-refusal-room, 0px));
-    content: "";
-    display: block;
-    position: relative;
-    z-index: 1;
-    flex: none;
-    box-sizing: border-box;
-    block-size: var(--till-refusal-room, 0px);
-    margin-block-end: calc(-1 * var(--line));
-    border-block-start: var(--line) solid var(--wt-color-border);
-    background: var(--wt-color-surface);
-  }
-
-  .menu-sheet-footer till-last-added {
-    margin-block-start: min(
-      calc(var(--wt-space-2) + var(--wt-space-1) / 2),
-      var(--till-refusal-room, 0px)
-    );
   }
 `;
 
@@ -171,18 +145,13 @@ export class RefusalBox implements ReactiveController {
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
     if (stack === null || foot === undefined) {
-      foot?.style.removeProperty("--till-refusal-room");
       style.removeProperty("--till-refusal-top");
       return;
     }
     stack.style.visibility = foot.querySelector("till-drag-bin") === null ? "" : "hidden";
     const height = stack.offsetHeight;
     const gap = parseFloat(getComputedStyle(foot).getPropertyValue("--wt-space-2"));
-    const ownRoom = this.#from!.mustStayClear() || matchMedia(SHORT_WINDOW).matches;
-    // What follows in the foot has its own space above it.
-    const room = ownRoom ? height + gap : 0;
-    foot.style.setProperty("--till-refusal-room", `${room}px`);
-    const bottom = innerHeight - foot.getBoundingClientRect().top + (ownRoom ? -room : gap);
+    const bottom = innerHeight - foot.getBoundingClientRect().top + gap;
     stack.style.bottom = `${bottom}px`;
     style.setProperty("--till-refusal-top", `${bottom + height}px`);
   };
@@ -275,16 +244,13 @@ const refusalBox = (refusal: Refusal) =>
 export class RefusalFoot implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #feet: string;
-  readonly #clearOf: string;
   #box?: RefusalBox | undefined;
   #foot?: HTMLElement | undefined;
   unsent = false;
 
-  /** `clearOf` matches what the box must never cover. */
-  constructor(host: ReactiveElement, feet: string, clearOf: string) {
+  constructor(host: ReactiveElement, feet: string) {
     this.#host = host;
     this.#feet = feet;
-    this.#clearOf = clearOf;
     host.addController(this);
   }
 
@@ -312,10 +278,6 @@ export class RefusalFoot implements ReactiveController {
     return [...this.#host.renderRoot.querySelectorAll<HTMLElement>(selector)].find(
       (each) => each.closest("[hidden], [inert]") === null,
     );
-  }
-
-  mustStayClear(): boolean {
-    return this.#shown(this.#clearOf) !== undefined;
   }
 
   readonly #moved = (): void => this.#box?.place();

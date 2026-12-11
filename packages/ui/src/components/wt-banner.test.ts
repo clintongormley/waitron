@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import type { WtBanner } from "./wt-banner.js";
@@ -331,6 +331,33 @@ async function refusalHolding(size: string, attribute: string, message: string) 
   };
 }
 
+/** Takes the banner's `@supports (anchor-scope)` rules away until the test ends, as in a browser
+ * without anchor-scope. */
+function withoutAnchorScope(): void {
+  const sheets = (customElements.get("wt-banner") as unknown as typeof WtBanner).elementStyles.map(
+    (style) => (style instanceof CSSStyleSheet ? style : style.styleSheet!),
+  );
+  const named = () =>
+    sheets.some((sheet) =>
+      [...sheet.cssRules].some((rule) => rule.cssText.includes("anchor-scope")),
+    );
+  expect(named()).toBe(true);
+  for (const sheet of sheets) {
+    const taken: [number, string][] = [];
+    for (let at = sheet.cssRules.length - 1; at >= 0; at--) {
+      const rule = sheet.cssRules[at]!;
+      if (rule instanceof CSSSupportsRule && rule.conditionText.includes("anchor-scope")) {
+        taken.push([at, rule.cssText]);
+        sheet.deleteRule(at);
+      }
+    }
+    onTestFinished(() => {
+      for (const [at, text] of taken.reverse()) sheet.insertRule(text, at);
+    });
+  }
+  expect(named()).toBe(false);
+}
+
 const longSentence = "The order was not sent, and the kitchen has not seen any of its dishes yet.";
 
 describe.each(["14px", "16px"])("what a floating refusal holds, in %s words", (size) => {
@@ -372,6 +399,25 @@ describe.each(["14px", "16px"])("what a floating refusal holds, in %s words", (s
       const under = box.bottom - last.bottom - 1;
       expect(under).toBeGreaterThanOrEqual(10);
       expect(under).toBeLessThan(12);
+    },
+  );
+
+  test.each([
+    ["a button", '<wt-button style="display: block">Refund</wt-button>'],
+    ["a second message", '<span style="display: block">The table could not be opened.</span>'],
+  ])(
+    "with %s and no anchor-scope, the sign and the ✕ stay level with each other, 10 px clear",
+    async (_, part) => {
+      withoutAnchorScope();
+      const { box, sign, close, words } = await refusalHolding(
+        size,
+        'holds="parts"',
+        `<span style="display: block">${longSentence}</span>${part}`,
+      );
+      expect(middle(close)).toBeCloseTo(middle(sign), 1);
+      expect(middle(sign)).toBeCloseTo(middle(box), 1);
+      expect(words.top - box.top - 1).toBeCloseTo(10, 1);
+      expect(box.bottom - words.bottom - 1).toBeCloseTo(10, 1);
     },
   );
 });

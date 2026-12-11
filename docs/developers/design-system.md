@@ -711,7 +711,7 @@ What each element sends, and what its code does not show at a glance:
   16 px mark and a 44 px target.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many
   sentences, with or without a link: the warning sign and Close are centred on the box, and the words
-  keep 4 px clear above and below. `parts` is for a button, or a second, separate message under a
+  keep at least 4 px clear above and below. `parts` is for a button, or a second, separate message under a
   dividing line: the sign and Close are at the top, level with the first line, with 10 px clear above
   and below. In a browser without `anchor-scope`, `parts` centres both.
   `--wt-floating-refusal-font-size` sets the words' size, by default `--wt-font-size-md`.

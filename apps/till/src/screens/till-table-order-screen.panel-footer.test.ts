@@ -690,12 +690,11 @@ describe("A803 pay scope", () => {
 
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
-    /** `above` is 0 where the box ends the room the dock leaves for it. */
+    /** Each control stays where it was while the box shows over it and after ✕ closes the box. */
     async function expectQuiet(
       el: TillTableOrderScreen,
       controls: () => HTMLElement[],
       text = sentence,
-      above = 8,
     ): Promise<void> {
       const started = ["pay-tab", "bill-pay", "pay-presented", "confirm-payment"].map((name) =>
         capture(el, name),
@@ -710,6 +709,8 @@ describe("A803 pay scope", () => {
         // Tapped at the window's bottom edge, as after scrolling down a long bill.
         controls()[index]!.scrollIntoView({ block: "end" });
         await frame();
+        const at = () => JSON.stringify(controls()[index]!.getBoundingClientRect());
+        const before = at();
         await userEvent.click(controls()[index]!);
         await el.updateComplete;
         await frame();
@@ -720,7 +721,11 @@ describe("A803 pay scope", () => {
         expect(box.top).toBeGreaterThanOrEqual(0);
         expect(Math.floor(box.bottom)).toBeLessThanOrEqual(innerHeight);
         expect(alert.textContent!.trim()).toBe(text);
-        expect(aboveDock(alert, el)).toBeCloseTo(above);
+        expect(aboveDock(alert, el)).toBeCloseTo(8);
+        expect(at()).toBe(before);
+        await userEvent.click(alert.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+        await expect.poll(() => payUnsent()).toBeNull();
+        expect(at()).toBe(before);
         const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
         await tender?.updateComplete;
         if (tender) expect(tender.shadowRoot!.querySelector(".pay-card")).not.toBeNull();
@@ -761,14 +766,10 @@ describe("A803 pay scope", () => {
       const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
       await tender.updateComplete;
       expect(tender.store.lineCount).toBe(0);
-      await expectQuiet(
-        el,
-        () =>
-          [".pay", ".pay-card"].map((selector) =>
-            tender.shadowRoot!.querySelector<HTMLElement>(selector)!,
-          ),
-        sentence,
-        0,
+      await expectQuiet(el, () =>
+        [".pay", ".pay-card"].map((selector) =>
+          tender.shadowRoot!.querySelector<HTMLElement>(selector)!,
+        ),
       );
     });
 
@@ -791,10 +792,10 @@ describe("A803 pay scope", () => {
       await resized(el);
       const rest = () => q(el, "[data-pay-rest]");
       expect(rest()).not.toBeNull();
-      await expectQuiet(el, () => [rest()!], sentence, 0);
+      await expectQuiet(el, () => [rest()!]);
     });
 
-    it("A1976 gives the refusal its own room in the dock, clear of Pay the rest", async () => {
+    it("A1976 floats the refusal above the dock and leaves Pay the rest where it was", async () => {
       const { el } = await mountFooter({
         ...partPaid,
         lines: [],
@@ -805,16 +806,27 @@ describe("A803 pay scope", () => {
         draftStore: withUnsent(),
       });
       await resized(el);
+      const kept = () =>
+        JSON.stringify(
+          [q(el, "[data-pay-rest]")!, q(el, "[data-order-dock]")!].map((node) =>
+            node.getBoundingClientRect(),
+          ),
+        );
+      const before = kept();
       await userEvent.click(q(el, "[data-pay-rest]")!);
       const alert = (await payUnsent())!;
       await expect
         .poll(() =>
           Math.round(
-            alert.getBoundingClientRect().top -
-              q(el, "[data-order-dock]")!.getBoundingClientRect().top,
+            q(el, "[data-order-dock]")!.getBoundingClientRect().top -
+              alert.getBoundingClientRect().bottom,
           ),
         )
         .toBe(8);
+      expect(kept()).toBe(before);
+      await userEvent.click(alert.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+      await expect.poll(() => payUnsent()).toBeNull();
+      expect(kept()).toBe(before);
     });
 
     it("keeps a handheld's Pay quiet", async () => {

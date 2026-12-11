@@ -23,7 +23,6 @@ import { watchKeyboardInsets, type VisibleArea } from "./state/keyboard-inset.js
 import { current } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { point, pointer } from "./screens/till-table-order-screen.drag.test-helpers.js";
 import {
-  draftRow,
   lastAddedStep,
   openDraftLine,
   openRowControls,
@@ -35,7 +34,6 @@ import {
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { CounterError } from "./state/counter-error.js";
 import type { TillApp } from "./till-app.js";
-import { scrollAreaOf } from "./widgets/row-text.js";
 import { lineNoteBox, rgb, type Theme } from "./widgets/test-helpers.js";
 
 const dish: TillProduct = {
@@ -854,7 +852,7 @@ describe("A1976 what else is above the buttons", () => {
     [...PHONE, "order", 8],
     [...PHONE, "menu", 8],
     [...WIDE, "order", 8],
-    [844, 390, "order", 16],
+    [844, 390, "order", 8],
   ] as const)(
     "an ordinary notice sits above the box (%i×%i, %s, by %i)",
     async (width, height, view, by) => {
@@ -908,7 +906,7 @@ describe("A1976 what else is above the buttons", () => {
 
   it.each([
     [...WIDE, 8],
-    [844, 390, 16],
+    [844, 390, 8],
   ] as const)(
     "the table's status notice sits above the box (%i×%i, by %i)",
     async (width, height, by) => {
@@ -943,81 +941,85 @@ describe("A1976 what else is above the buttons", () => {
   });
 });
 
-describe("A1976 the box takes its own room where the order cannot scroll clear of it", () => {
-  /** The box is inside the foot, 8 under its top and 8 to 10 above `next`. */
-  async function expectOwnRoom(el: TillApp, foot: HTMLElement, next: HTMLElement) {
-    await expect
-      .poll(() =>
-        Math.round(
-          bar(boxes(el)[0]!).getBoundingClientRect().top - foot.getBoundingClientRect().top,
-        ),
-      )
-      .toBe(8);
-    const under =
-      next.getBoundingClientRect().top - bar(boxes(el).at(-1)!).getBoundingClientRect().bottom;
-    expect(under).toBeGreaterThanOrEqual(8);
-    expect(under).toBeLessThanOrEqual(10.5);
+describe("A1976 the box floats above the foot in every case, and moves no button", () => {
+  const where = (nodes: HTMLElement[]) =>
+    JSON.stringify(nodes.map((node) => node.getBoundingClientRect()));
+
+  /** Where `nodes` sit once they have not moved for ten frames. */
+  async function settled(nodes: HTMLElement[]): Promise<string> {
+    let last = where(nodes);
+    for (let frames = 0; frames < 10;) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const next = where(nodes);
+      frames = next === last ? frames + 1 : 0;
+      last = next;
+    }
+    return last;
   }
 
-  it("sideways, one whole row of the list stays in view, and the room goes with the box", async () => {
+  /** The box floats 8 above `foot`, and `kept` sits where it sat before the box came, and after ✕. */
+  async function expectFloats(
+    el: TillApp,
+    foot: HTMLElement,
+    kept: HTMLElement[],
+    before: string,
+  ): Promise<void> {
+    await still(el, foot);
+    await expectAbove(el, foot);
+    expect(where(kept)).toBe(before);
+    for (const box of boxes(el).reverse()) await userEvent.click(close(box)!);
+    await expect.poll(() => boxes(el)).toEqual([]);
+    expect(where(kept)).toBe(before);
+  }
+
+  it("sideways, a tap on greyed Pay floats the box and moves neither Pay nor the foot", async () => {
     const { el, order } = await atOrder([844, 390], undefined, sentDishes);
     await addDish(el, order);
     const foot = inOrder(order, ".order-dock");
-    const height = foot.getBoundingClientRect().height;
+    const kept = [foot, inOrder(order, "[data-pay-sheet]")];
+    const before = await settled(kept);
     await userEvent.click(inOrder(order, "[data-pay-sheet]"));
     await flush(el);
-    await expectOwnRoom(el, foot, inOrder(order, "[data-pay-sheet]"));
+    await expectFloats(el, foot, kept, before);
     expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
-
-    const pane = inOrder(order, "[data-draft-pane]");
-    const row = draftRow(order, 0)!.closest<HTMLElement>(".entry")!;
-    row.scrollIntoView({ block: "nearest" });
-    const seen = pane.getBoundingClientRect();
-    const at = row.getBoundingClientRect();
-    expect(at.height).toBeGreaterThan(40);
-    expect(at.top).toBeGreaterThanOrEqual(seen.top - 0.5);
-    expect(at.bottom).toBeLessThanOrEqual(foot.getBoundingClientRect().top + 0.5);
-
-    await userEvent.click(close(boxes(el)[0]!)!);
-    await expect.poll(() => foot.getBoundingClientRect().height).toBe(height);
   });
 
   it.each<[string, CounterError]>([
     ["Refund", { excess: "5.00" }],
     ["a second message", twoMessages],
-  ])("sideways, has room for a box with %s", async (_, error) => {
+  ])("sideways, a box with %s floats and moves nothing", async (_, error) => {
     const { el, order } = await atOrder([844, 390]);
     await addDish(el, order);
-    await refuse(el, error);
     const foot = inOrder(order, ".order-dock");
-    await still(el, foot);
-    await expectOwnRoom(el, foot, inOrder(order, "[data-pay-sheet]"));
-    expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    const kept = [foot, inOrder(order, "[data-pay-sheet]")];
+    const before = await settled(kept);
+    await refuse(el, error);
+    await expectFloats(el, foot, kept, before);
   });
 
-  it("sideways, stays as far above an Undo bar", async () => {
+  it("sideways, floats above the foot and its Undo bar, which stay where they were", async () => {
     const { el, order } = await atOrder([844, 390]);
     await addDish(el, order);
     await addDish(el, order);
     await tickToSelect(order);
     await userEvent.click(inOrder(order, "[data-draft-remove]"));
     await flush(el);
+    const foot = inOrder(order, ".order-dock");
+    const kept = [foot, inOrder(order, ".order-dock [data-undo-bar]")];
+    const before = await settled(kept);
     await refuse(el, "held.stale");
-    await expectOwnRoom(
-      el,
-      inOrder(order, ".order-dock"),
-      inOrder(order, ".order-dock [data-undo-bar]"),
-    );
+    await expectFloats(el, foot, kept, before);
   });
 
-  it("sideways, stays as far above the phone menu's Last added strip", async () => {
+  it("sideways, floats above the phone menu's foot, its Last added strip where it was", async () => {
     const { el, order } = await atOrder([740, 360]);
     await showView(order, "menu", { ifShown: true });
     await addDish(el, order);
-    await refuse(el, "held.stale");
     const foot = inOrder(order, ".menu-sheet-footer");
-    const strip = inOrder(order, ".menu-sheet-footer till-last-added");
-    await expectOwnRoom(el, foot, strip);
+    const kept = [foot, inOrder(order, ".menu-sheet-footer till-last-added")];
+    const before = await settled(kept);
+    await refuse(el, "held.stale");
+    await expectFloats(el, foot, kept, before);
   });
 
   async function unansweredPayment() {
@@ -1045,19 +1047,21 @@ describe("A1976 the box takes its own room where the order cannot scroll clear o
   it.each<[string, CounterError | undefined]>([
     ["the box", undefined],
     ["a box with Refund", { excess: "5.00" }],
-  ])("Confirm payment scrolls wholly clear of %s on a phone", async (_, error) => {
-    const { el, order } = await unansweredPayment();
-    const foot = inOrder(order, ".order-dock");
-    if (error !== undefined) await refuse(el, error);
-    await still(el, foot);
-    await expectOwnRoom(el, foot, inOrder(order, ".order-dock wt-button"));
-    const confirm = inOrder(order, "till-tender-pay").shadowRoot!.querySelector(".confirm")!;
-    const scroller = scrollAreaOf(order);
-    scroller.scrollTop = scroller.scrollHeight;
-    expect(confirm.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      foot.getBoundingClientRect().top,
-    );
-  });
+  ])(
+    "on a phone, %s floats above Confirm payment, and ✕ leaves it where it was",
+    async (_, error) => {
+      const { el, order } = await unansweredPayment();
+      const foot = inOrder(order, ".order-dock");
+      const confirm = inOrder(order, "till-tender-pay").shadowRoot!.querySelector<HTMLElement>(
+        ".confirm",
+      )!;
+      const kept = [foot, confirm];
+      await still(el, foot);
+      const before = await settled(kept);
+      if (error !== undefined) await refuse(el, error);
+      await expectFloats(el, foot, kept, before);
+    },
+  );
 });
 
 describe("A1976 what a refusal holds sets its spacing and where its sign and ✕ sit", () => {

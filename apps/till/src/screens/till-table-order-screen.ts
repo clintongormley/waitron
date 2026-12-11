@@ -908,11 +908,7 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
   @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
-  readonly #refusals = new RefusalFoot(
-    this,
-    ".order-dock, .menu-sheet-footer",
-    "till-tender-pay, [data-pay-rest]",
-  );
+  readonly #refusals = new RefusalFoot(this, ".order-dock, .menu-sheet-footer");
 
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = [];
   @property({ attribute: false }) nextRoundMenu?: TillMenuOffers["nextRoundMenu"];

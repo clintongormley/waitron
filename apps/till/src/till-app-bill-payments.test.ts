@@ -2683,6 +2683,10 @@ describe("till-app: a bill payment's refusals and retries", () => {
       const confirm = recovery.shadowRoot!.querySelector(".confirm");
       expect(confirm).not.toBeNull();
       expect(text(recovery.shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
+      const box = el.shadowRoot!.querySelector("[data-refusal-stack] > wt-banner")!;
+      await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("[data-refusal-stack]")).toBeNull();
       await userEvent.click(confirm!);
       await flush(el);
       expect(send.mock.calls).toEqual([

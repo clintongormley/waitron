@@ -16,7 +16,6 @@ import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
 import { draftNewCourseStyles } from "./draft-lift.js";
 import { priceWasStyles } from "../widgets/price-was.js";
-import { refusalRoomStyles } from "../widgets/refusal-box.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
 import { billControlStyles } from "./table-bill-controls.js";
@@ -509,7 +508,6 @@ export const tableOrderScreenStyles = css`
 
 export const tableOrderStyleSheets = [
   orderLayoutStyles,
-  refusalRoomStyles,
   orderFootStyles,
   priceWasStyles,
   billControlStyles,

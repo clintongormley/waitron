@@ -39,9 +39,7 @@ export async function payUnsent(app?: LitElement): Promise<HTMLElement | null> {
   );
 }
 
-/** How far `box` sits above what the screen's dock holds, under any room the dock leaves for it. */
-export const aboveDock = (box: HTMLElement, screen: HTMLElement): number => {
-  const dock = screen.shadowRoot!.querySelector("[data-order-dock]")!;
-  const room = parseFloat(getComputedStyle(dock, "::before").height);
-  return dock.getBoundingClientRect().top + room - box.getBoundingClientRect().bottom;
-};
+/** How far `box` sits above the screen's dock. */
+export const aboveDock = (box: HTMLElement, screen: HTMLElement): number =>
+  screen.shadowRoot!.querySelector("[data-order-dock]")!.getBoundingClientRect().top -
+  box.getBoundingClientRect().bottom;
