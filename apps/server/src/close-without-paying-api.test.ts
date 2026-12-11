@@ -1363,6 +1363,37 @@ describe("closing it", () => {
         },
       });
     });
+
+    it("10.00 off the bill and 6.00 paid: refused, naming the discount, writing nothing and giving nothing back", async () => {
+      const bill = await soupServed();
+      await hold({ workingOrderId: bill.tabId, ...amountOff(1000) });
+      await payCash(bill, "6.00");
+      expect(filedInvoiceOf(venue.db, await print(bill))).toMatchObject({ total: "8.00" });
+      const as = await signedInHolding("payment.take");
+      const before = bookRows();
+
+      const answer = await reopen(bill, as, { stopUnserved: true });
+
+      expect(bookRows()).toEqual(before);
+      expect(answer).toMatchObject({
+        status: 409,
+        body: {
+          error: {
+            code: "adjustment.no_longer_applies",
+            params: {
+              discounts: [{ why: "cut_down", on: { kind: "bill" }, amount: "10.00" }],
+            },
+          },
+        },
+      });
+      const filed = await filedSaleIds();
+      expect(await giveBack(bill, "6.00")).toMatchObject({
+        status: 409,
+        body: { error: { code: "working_order.not_open" } },
+      });
+      expect(await balanceOf(bill)).toMatchObject({ received: "6.00", overpaid: "0.00" });
+      expect(await filedSaleIds()).toEqual(filed);
+    });
   });
 
   describe("Reopen bill on a bill its payments cover exactly", () => {

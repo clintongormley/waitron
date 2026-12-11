@@ -13,7 +13,9 @@ import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@
 import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
+import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
+import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
@@ -145,6 +147,10 @@ export async function reopenToSplitIn(
   await abandonPlacedOrder(tx, cfg, id);
   await carryReceivedPayments(tx, id, opened.billId);
   await takeOffCopies(tx, cfg, opened, unserved, started, closedOff, operator.personId);
+  // As Close without paying refuses it: otherwise what an amount off the bill could no longer take
+  // would be given back from the payments.
+  if (unserved.length > 0 && (await readBillExcess(tx, opened.billId)).excess !== undefined)
+    await refuseDiscountsNotHolding(tx, opened.billId);
   const revision = (await bumpPartyRevision(tx, partyId))!;
   await recordPlacedOrderCancelled(
     tx,
