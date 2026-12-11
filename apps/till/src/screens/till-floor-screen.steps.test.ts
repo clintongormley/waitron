@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtFloorMap } from "@waitron/ui";
-import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+  usePhoneFont,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { mapLook } from "../state/floor-look.js";
@@ -116,6 +123,39 @@ function textRects(element: HTMLElement, words: string): DOMRect[] {
     return [...range.getClientRects()];
   }
   return [];
+}
+
+/** Places the answer buttons' letters as a phone does; call after the cards are drawn. */
+function placeAnswerGlyphs(el: TillFloorScreen): void {
+  for (const button of el.shadowRoot!.querySelectorAll(".step-answers > wt-button")) {
+    placeGlyphsFractionally(button.shadowRoot!);
+  }
+}
+
+/** The right edge of the card's content box, plus 1 px for sub-pixel differences between fonts. */
+function contentRightOf(card: HTMLElement): number {
+  return (
+    card.getBoundingClientRect().left +
+    card.clientLeft +
+    card.clientWidth -
+    parseFloat(getComputedStyle(card).paddingRight) +
+    1
+  );
+}
+
+/** Sizes the screen so its grid is as wide as the narrowest card it draws; returns that width. */
+async function narrowToOneCard(el: TillFloorScreen): Promise<number> {
+  el.style.display = "block";
+  el.style.width = "600px";
+  await el.updateComplete;
+  const grid = el.shadowRoot!.querySelector<HTMLElement>(".grid")!;
+  const probe = grid.appendChild(document.createElement("div"));
+  probe.style.width = "var(--wt-till-table-card-min-width)";
+  const narrowest = probe.getBoundingClientRect().width;
+  probe.remove();
+  el.style.width = `${600 - grid.getBoundingClientRect().width + narrowest}px`;
+  await el.updateComplete;
+  return narrowest;
 }
 
 function record(el: TillFloorScreen, type: string): unknown[] {
@@ -343,7 +383,9 @@ describe("till-floor-screen: a table's order warning", () => {
       async (locale, words) => {
         setLocale(locale);
         await page.viewport(1280, 720);
+        await usePhoneFont();
         const el = await mount([seated({ signals: [noOrderWarning(inMinutes(-4))] })]);
+        placeAnswerGlyphs(el);
         const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
         const icon = label.querySelector("wt-icon")!.getBoundingClientRect();
         const title = textRects(label, words["floor.take_order"]);
@@ -370,11 +412,13 @@ describe("till-floor-screen: a table's order warning", () => {
       async (locale, width) => {
         setLocale(locale);
         await page.viewport(width, 720);
+        await usePhoneFont();
         const el = await mount([
           seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
           seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
           seated({ id: "t3", label: "T3" }),
         ]);
+        placeAnswerGlyphs(el);
         const card = cardOf(el, "t1").getBoundingClientRect();
         expect(card.width).toBeGreaterThan(180);
         const name = stepChipOf(el, "t1")!.querySelector(".step-name")!.getBoundingClientRect();
@@ -401,19 +445,20 @@ describe("till-floor-screen: a table's order warning", () => {
       ["en", 150, "below"],
       ["es", 150, "below"],
     ] as const)(
-      "draws a quiet card's answers as shared secondary buttons under its warning (%s, %i px wide)",
+      "draws a quiet card's answers as shared secondary buttons under its warning (%s, %i px wide screen)",
       async (locale, width, checkedSits) => {
         setLocale(locale);
         await page.viewport(1280, 720);
+        await usePhoneFont();
         const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
+        placeAnswerGlyphs(el);
         el.style.display = "block";
         el.style.width = `${width}px`;
         await el.updateComplete;
         const card = cardOf(el);
         const style = getComputedStyle(card);
         const contentLeft = card.getBoundingClientRect().left + card.clientLeft;
-        // 1 px allows for sub-pixel differences between fonts.
-        const contentRight = contentLeft + card.clientWidth - parseFloat(style.paddingRight) + 1;
+        const contentRight = contentRightOf(card);
         const chip = card.querySelector<HTMLElement>(".step-chip")!;
         expect(chip.querySelector("button, wt-button")).toBeNull();
         expect(card.querySelector("button.step-done")).toBeNull();
@@ -426,7 +471,10 @@ describe("till-floor-screen: a table's order warning", () => {
           expect.soft(bounds.top).toBeGreaterThanOrEqual(chip.getBoundingClientRect().bottom);
           expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
           expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
-          expect.soft(bounds.height).toBeCloseTo(checked.getBoundingClientRect().height, 1);
+          // Spanish Snooze may take two lines on the narrowest card, which a 150 px screen draws.
+          if (locale === "en" || button === checked) {
+            expect.soft(bounds.height).toBeCloseTo(44, 1);
+          }
           const inner = button.shadowRoot!.querySelector("button")!;
           expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
         }
@@ -456,10 +504,12 @@ describe("till-floor-screen: a table's order warning", () => {
 
     it("draws Take the order's Snooze as Check the table's: a shared button under the words", async () => {
       await page.viewport(800, 1280);
+      await usePhoneFont();
       const el = await mount([
         seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
         seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
       ]);
+      placeAnswerGlyphs(el);
       const [quiet, take] = ["t1", "t2"].map((id) => {
         const snooze = doneOf(el, id)!;
         expect(snooze.localName).toBe("wt-button");
@@ -478,38 +528,32 @@ describe("till-floor-screen: a table's order warning", () => {
       );
     });
 
-    it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
-      "keeps Snooze 5 min on one line on the narrowest card the grid draws (%s)",
-      async (locale) => {
+    it.each([
+      ["en", "on one line"],
+      ["ca-ES", "on one line"],
+      ["ca-ES-valencia", "on one line"],
+      ["es", "inside the card"],
+    ] as const)(
+      "keeps the %s Snooze 5 min %s on the narrowest card the grid draws",
+      async (locale, fit) => {
         setLocale(locale);
+        await usePhoneFont();
         const el = await mount([
           seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
           seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
         ]);
-        el.style.display = "block";
-        el.style.width = "600px";
-        await el.updateComplete;
-        const grid = el.shadowRoot!.querySelector<HTMLElement>(".grid")!;
-        const probe = grid.appendChild(document.createElement("div"));
-        probe.style.width = "var(--wt-till-table-card-min-width)";
-        const narrowest = probe.getBoundingClientRect().width;
-        probe.remove();
-        el.style.width = `${600 - grid.getBoundingClientRect().width + narrowest}px`;
-        await el.updateComplete;
+        placeAnswerGlyphs(el);
+        const narrowest = await narrowToOneCard(el);
         for (const id of ["t1", "t2"]) {
           const card = cardOf(el, id);
           expect(card.getBoundingClientRect().width).toBeCloseTo(narrowest, 0);
-          const style = getComputedStyle(card);
-          const contentRight =
-            card.getBoundingClientRect().left +
-            card.clientLeft +
-            card.clientWidth -
-            parseFloat(style.paddingRight) +
-            1;
+          const contentRight = contentRightOf(card);
           const checked = cardOf(el, "t1").querySelector<HTMLElement>("[data-warning-checked]")!;
           for (const button of [doneOf(el, id)!, checked]) {
             const bounds = button.getBoundingClientRect();
-            expect.soft(bounds.height).toBeCloseTo(checked.getBoundingClientRect().height, 1);
+            if (fit === "on one line" || button === checked) {
+              expect.soft(bounds.height).toBeCloseTo(44, 1);
+            }
             expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
             const inner = button.shadowRoot!.querySelector("button")!;
             expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
@@ -517,6 +561,36 @@ describe("till-floor-screen: a table's order warning", () => {
         }
       },
     );
+
+    it("keeps the Spanish Snooze on one line on a 150 px card", async () => {
+      setLocale("es");
+      await usePhoneFont();
+      const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
+      placeAnswerGlyphs(el);
+      const narrowest = await narrowToOneCard(el);
+      el.style.width = `${parseFloat(el.style.width) + 150 - narrowest}px`;
+      await el.updateComplete;
+      const card = cardOf(el);
+      expect(card.getBoundingClientRect().width).toBeCloseTo(150, 0);
+      const snooze = doneOf(el)!.getBoundingClientRect();
+      expect.soft(snooze.height).toBeCloseTo(44, 1);
+      expect.soft(snooze.right).toBeLessThanOrEqual(contentRightOf(card));
+    });
+
+    it("wraps Snooze inside the narrowest card in a font too wide for one line", async () => {
+      setLocale("es");
+      await usePhoneFont();
+      const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
+      const card = cardOf(el);
+      // Stands in for a wider font, such as DejaVu Sans, the `system-ui` of CI's Linux.
+      const snooze = doneOf(el)!;
+      snooze.style.fontSize = "16.5px";
+      await narrowToOneCard(el);
+      expect.soft(textRects(snooze, es["floor.snooze_warning"])).toHaveLength(2);
+      expect.soft(snooze.getBoundingClientRect().right).toBeLessThanOrEqual(contentRightOf(card));
+      const inner = snooze.shadowRoot!.querySelector("button")!;
+      expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
+    });
 
     it.each([
       ["en", en],
