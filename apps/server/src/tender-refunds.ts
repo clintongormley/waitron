@@ -184,7 +184,7 @@ export async function refundSettledTender(
   const refund = await settleTenderRefund(deps, cfg, saleId, request, operator);
   const correctionId = request.invoiceCorrection?.id;
   if (refund.state === "completed" && correctionId !== undefined)
-    await fileCorrectionAutomatically(deps, correctionId).catch((error: unknown) => {
+    await fileCorrectionAutomatically(deps, correctionId, true).catch((error: unknown) => {
       deps.log?.("error", "invoice_correction.automatic_filing_failed", {
         correctionId,
         refundId: refund.id,

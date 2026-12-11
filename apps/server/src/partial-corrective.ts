@@ -3,7 +3,14 @@ import {
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import { readLiveSeriesIdTx, type InvoiceCorrectionDelivery, type Transaction } from "@waitron/db";
+import { and, eq, sql } from "drizzle-orm";
+import {
+  invoiceDeliveries,
+  readLiveSeriesIdTx,
+  sales,
+  type InvoiceCorrectionDelivery,
+  type Transaction,
+} from "@waitron/db";
 import { prepareIssueClock, type TrustedClock } from "@waitron/fiscal";
 import {
   centsToDecimal,
@@ -14,7 +21,8 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import { sendFiledCorrective } from "./corrective-delivery.js";
+import { correctiveRequestKey, readEmailNow, sendFiledCorrective } from "./corrective-delivery.js";
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
 import {
@@ -77,9 +85,11 @@ export async function correctiveReceiptPrints(
 }
 
 /**
- * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective});
- * for a receipt's, when `cfg`'s device may print receipts, queues its original on that device's
- * receipt printer when one resolves.
+ * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
+ * A receipt's corrective filed with no person asking (`personAsked` false) is emailed to the
+ * address the sale it corrects was last emailed to, preferring one sent, when this box can email
+ * it now ({@link emailCorrectiveReceipt}); otherwise, when `cfg`'s device may print receipts, its
+ * original is queued on that device's receipt printer when one resolves. Never both.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -90,12 +100,21 @@ export async function deliverPartialCorrective(
     id: string;
     requestedBy: string;
     delivery: InvoiceCorrectionDelivery | null;
+    /** A person at a till is waiting on this filing, rather than a background pass. */
+    personAsked: boolean;
   },
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
   if (fullInvoice)
     await sendFiledCorrective(tx, deps, cfg, request, saleId, request.delivery ?? undefined);
-  else
+  else {
+    if (
+      !request.personAsked &&
+      (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
+        emailCorrectiveReceipt(tx, deps, saleId, request),
+      )) === true
+    )
+      return;
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
       if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
       await enqueueOriginalReceipt(
@@ -105,6 +124,42 @@ export async function deliverPartialCorrective(
         saleId,
       );
     });
+  }
+}
+
+/**
+ * Emails the receipt corrective `saleId` under `request`'s key to the address the sale it corrects
+ * was emailed to, the newest sent attempt's, else the newest attempt's. False, sending nothing, when
+ * that sale was never emailed or this box cannot email `saleId` now.
+ */
+async function emailCorrectiveReceipt(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  saleId: SaleId,
+  request: { id: string; requestedBy: string },
+): Promise<boolean> {
+  const [emailed] = await tx
+    .select({ recipient: invoiceDeliveries.recipient })
+    .from(sales)
+    .innerJoin(
+      invoiceDeliveries,
+      and(
+        eq(invoiceDeliveries.saleId, sales.correctsSaleId),
+        eq(invoiceDeliveries.medium, "email"),
+      ),
+    )
+    .where(eq(sales.id, saleId))
+    .orderBy(sql`${invoiceDeliveries.status} = 'sent' desc`, sql`${invoiceDeliveries}.rowid desc`)
+    .limit(1);
+  if (emailed?.recipient == null || !(await readEmailNow(tx, deps, saleId)).emailAvailable)
+    return false;
+  await reserveInvoiceDelivery(tx, saleId, {
+    requestKey: correctiveRequestKey(request.id),
+    personId: request.requestedBy,
+    medium: "email",
+    recipient: emailed.recipient,
+  });
+  return true;
 }
 
 /**

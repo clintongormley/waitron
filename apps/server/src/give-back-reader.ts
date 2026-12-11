@@ -121,13 +121,15 @@ async function runReaderParts(
     if (settled === null) break;
     refusalReason = settled.refusalReason;
     if (settled.correctionId !== undefined && settled.state === "completed")
-      await fileCorrectionAutomatically(deps, settled.correctionId).catch((error: unknown) => {
-        deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-          correctionId: settled.correctionId,
-          refundId: settled.id,
-          errorCode: codeOf(error),
-        });
-      });
+      await fileCorrectionAutomatically(deps, settled.correctionId, true).catch(
+        (error: unknown) => {
+          deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+            correctionId: settled.correctionId,
+            refundId: settled.id,
+            errorCode: codeOf(error),
+          });
+        },
+      );
     if (settled.correctionId !== undefined && settled.state === "failed") {
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
