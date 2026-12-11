@@ -70,6 +70,11 @@ export class AlertsScreen extends LitElement {
         display: flex;
         gap: var(--wt-space-2);
       }
+      @container (width < 48rem) {
+        wt-data-table::part(alert-message) {
+          hyphens: auto;
+        }
+      }
       @container (min-width: 48rem) {
         wt-data-table::part(alert-message) {
           max-inline-size: min(

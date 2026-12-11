@@ -78,10 +78,10 @@ const q = (el: AlertsBell, sel: string) => el.shadowRoot!.querySelector<HTMLElem
 const qa = (el: AlertsBell, sel: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>(sel)];
 
 describe("dashboard-alerts-bell", () => {
-  it("shows the See all action in a phone panel full of alerts", async () => {
+  it.each([390, 1280])("shows the See all action in a full panel at %d px", async (width) => {
     const before = { width: window.innerWidth, height: window.innerHeight };
     onTestFinished(() => page.viewport(before.width, before.height));
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     setLocale("ca-ES");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
       alerts: Array.from({ length: 5 }, (_, i) => event(String(i))),

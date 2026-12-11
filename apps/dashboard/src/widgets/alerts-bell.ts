@@ -70,17 +70,17 @@ export class AlertsBell extends LitElement {
         max-width: calc(100vw - 2 * var(--wt-space-2));
         max-height: 70vh;
         overflow-y: auto;
+        scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .see-all {
+        position: sticky;
+        inset-block-end: 0;
+        background: var(--wt-color-surface);
       }
       /* The shell's drawer breakpoint (DRAWER_BREAKPOINT in sidebar-fold.ts): a media query cannot read a token. */
       @media (max-width: 48rem) {
         wt-row-actions::part(popup) {
           width: calc(100vw - 2 * var(--wt-space-2));
-          scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
-        }
-        .see-all {
-          position: sticky;
-          inset-block-end: 0;
-          background: var(--wt-color-surface);
         }
       }
       h2 {

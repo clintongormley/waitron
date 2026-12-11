@@ -97,6 +97,7 @@ describe("dashboard-alerts-screen", () => {
 
     const message = rows(el, "open-alerts-table")[0]!.querySelector('[part="alert-message"]')!;
     expect(message.textContent).toContain("desactivada.");
+    expect(getComputedStyle(message).hyphens).toBe("auto");
     const text = document.createRange();
     text.selectNodeContents(message);
     expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
