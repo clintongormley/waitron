@@ -48,6 +48,9 @@ see [Primitives](design-system.md#primitives).
 - `wt-switch` changes a setting between on and off. See **Training mode** and **Enabled** in **Ticket**.
 - `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader and **Offer tips at the till** in Venue settings. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)
 - `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.
+- `dashboard-image-upload` opens the image library. Use its venue-logo variant for Appearance
+  and Customer menu. Give a refusal to the picker so it shows under the right logo.
+  [Source](../../apps/dashboard/src/widgets/image-upload.ts)
 - `wt-file-input` picks one or more files. See **Photo** and **Photos** above the **Team** tab.
 - `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.
 - `wt-colour-chooser` picks a named colour and shows what already uses it. See **Colour** in **Ticket**.

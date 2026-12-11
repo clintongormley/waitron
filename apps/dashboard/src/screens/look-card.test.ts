@@ -835,7 +835,9 @@ describe("the logo in the editor", () => {
       `dashboard-image-upload[name="logo.${which}"]`,
     )!;
   const errorTexts = (el: Card) =>
-    [...field(el).shadowRoot!.querySelectorAll("p.error")].map((p) => text(p));
+    (["light", "dark"] as const).flatMap((which) =>
+      [...upload(el, which).shadowRoot!.querySelectorAll('[data-test="image-error"]')].map(text),
+    );
   async function pick(el: Card, which: "light" | "dark", image: string | null) {
     upload(el, which).dispatchEvent(
       new CustomEvent("image-changed", { detail: { image }, bubbles: true, composed: true }),

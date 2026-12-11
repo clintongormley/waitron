@@ -1,6 +1,7 @@
 import { mediaTestReference, mediaTestRendition } from "@waitron/ui/src/test-helpers.js";
 import type { ThemeLogo } from "@waitron/ui-core/theme";
 import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeLogoPrint } from "../api/email-theme-api.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -75,9 +76,23 @@ it.each(cases)("Logo field: $state, $locale / $mode", async ({ mode, state, loca
     },
     mode,
   );
-  expect(el.shadowRoot!.querySelectorAll("p.error")).toHaveLength(
-    Object.keys(errors?.() ?? {}).length,
-  );
+  const messages = errors?.() ?? {};
+  for (const upload of el.shadowRoot!.querySelectorAll("dashboard-image-upload")) {
+    const message = upload.getAttribute("name") === "logo.light" ? messages.light : messages.dark;
+    await upload.updateComplete;
+    const choose = upload.shadowRoot!.querySelector('[data-test="choose-image"]');
+    const button =
+      choose ??
+      upload
+        .shadowRoot!.querySelector('[data-test="replace-image"]')!
+        .shadowRoot!.querySelector("button")!;
+    await expect
+      .element(page.elementLocator(button), { timeout: 1000 })
+      .toHaveAccessibleDescription(message ?? "");
+    const errors = upload.shadowRoot!.querySelectorAll('[data-test="image-error"]');
+    expect([...errors].map((line) => line.textContent)).toEqual(message ? [message] : []);
+  }
+  expect(el.shadowRoot!.querySelectorAll("p.error")).toHaveLength(0);
   if (logo !== null) {
     const print = el.shadowRoot!.querySelector("dashboard-theme-logo-print")!;
     await vi.waitFor(() =>

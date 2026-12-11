@@ -798,8 +798,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
-- **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard, Till, Setup
-  and other staff surfaces onto the shared form message. Failed reads use the A1915 pattern.
+- **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard forms
+  (start with Extras, Options and Purchases), Till, Setup and other staff surfaces onto the shared
+  form feedback. Till waits for the shared floating refusal in #5709. Failed reads use A1915.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 

@@ -1,3 +1,4 @@
+import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -49,6 +50,7 @@ export interface ImageUploader {
 export class ImageUpload extends LitElement {
   static override styles = [
     baseStyles,
+    fieldStyles,
     css`
       :host {
         display: block;
@@ -63,11 +65,6 @@ export class ImageUpload extends LitElement {
       }
       wt-button[aria-invalid="true"]::part(button):hover:not(:disabled) {
         box-shadow: inset 0 0 0 1px var(--wt-color-danger);
-      }
-      .error {
-        margin: var(--wt-space-1) 0 0;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
 
       .preview {
@@ -163,7 +160,10 @@ export class ImageUpload extends LitElement {
         inline-size: 100%;
         block-size: calc(var(--wt-space-6) * 3);
       }
-      .row {
+      .field-feedback {
+        flex-basis: 100%;
+      }
+      .logo-row {
         display: flex;
         align-items: center;
         gap: var(--wt-space-3);
@@ -206,7 +206,7 @@ export class ImageUpload extends LitElement {
   @property() inheritedImage: string | null = null;
   /** Marks the control's button invalid, so `focusFirstInvalid` lands on it. */
   @property({ type: Boolean }) invalid = false;
-  /** The full control's sentence under it, also read as its Choose button's description. */
+  /** The full or venue-logo control's field error, also read when its picker button is focused. */
   @property() error = "";
   @property({ type: Boolean, reflect: true }) thumbnail = false;
   @property({ type: Boolean, reflect: true }) logo = false;
@@ -357,6 +357,7 @@ export class ImageUpload extends LitElement {
         class="logo empty"
         data-test="choose-image"
         aria-invalid=${invalid}
+        aria-description=${this.error || nothing}
         ?disabled=${this.disabled}
         @click=${() => this.#setOpen(true)}
       >
@@ -366,7 +367,7 @@ export class ImageUpload extends LitElement {
           ></span
         >
       </button>`;
-    return html`<div class="row">
+    return html`<div class="logo-row">
       <div class="plate" ?data-invalid=${this.invalid}>
         <img src=${liveMediaImage(this.image, "display")} alt="" />
       </div>
@@ -376,6 +377,7 @@ export class ImageUpload extends LitElement {
           variant="secondary"
           aria-label=${this.replaceName || nothing}
           aria-invalid=${invalid}
+          aria-description=${this.error || nothing}
           ?disabled=${this.disabled}
           @click=${() => this.#setOpen(true)}
           >${t("image.replace_logo")}</wt-button
@@ -397,6 +399,7 @@ export class ImageUpload extends LitElement {
 
   override render() {
     return html`${this.venueLogo ? this.#renderVenueLogo() : this.logo ? this.#renderLogo() : this.thumbnail ? this.#renderThumbnail() : this.#renderFull()}
+    ${this.error && (this.venueLogo || (!this.logo && !this.thumbnail)) ? html`<p class="error field-feedback" data-test="image-error">${this.error}</p>` : nothing}
     ${this.pickerOpen ? this.#renderPicker() : nothing}`;
   }
 
@@ -446,8 +449,7 @@ export class ImageUpload extends LitElement {
               alt=${t("editor.inherited_image_alt")}
             />`
           : nothing
-      }
-      ${this.error ? html`<p class="error" data-test="image-error">${this.error}</p>` : nothing}`;
+      }`;
   }
 
   #renderPicker() {

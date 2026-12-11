@@ -1651,6 +1651,11 @@ pass `invalidFieldsMessage` as the third argument and use the same set of contro
 inline errors. The formatter uses the Dashboard language and counts each marked control once.
 `bottomMessage` joins message strings and `formMessage` renders them.
 
+Dashboard’s `dashboard-image-upload` accepts `error` and `invalid` on the full and venue-logo
+variants. The error appears below the picker with the shared field styles and is read as the
+accessible description of its Choose, Add or Replace button. Set `invalid` so the form can focus the affected
+picker.
+
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
 number stepper may widen to fit its error; a stepper given an explicit width keeps that width.
 

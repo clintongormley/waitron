@@ -184,7 +184,12 @@ describe("dashboard-theme-logo-field", () => {
 
   it("errors show under their picker and mark it invalid", async () => {
     const el = await field({ logo: { light: LIGHT } });
-    expect(el.shadowRoot!.querySelectorAll("p.error")).toHaveLength(0);
+    const lineOf = (upload: ImageUpload) =>
+      upload.shadowRoot!.querySelector('[data-test="image-error"]');
+    const light = main(el)!;
+    const alternate = dark(el)!;
+    expect(lineOf(light)).toBeNull();
+    expect(lineOf(alternate)).toBeNull();
     expect(main(el)!.invalid).toBe(false);
     expect(dark(el)!.invalid).toBe(false);
     el.errors = {
@@ -192,11 +197,10 @@ describe("dashboard-theme-logo-field", () => {
       dark: t("appearance.logo_dark_without_light"),
     };
     await el.updateComplete;
-    const lightError = main(el)!.nextElementSibling!;
-    expect(lightError.matches("p.error")).toBe(true);
+    await Promise.all([light.updateComplete, alternate.updateComplete]);
+    const lightError = lineOf(light);
     expect(text(lightError)).toBe(t("appearance.logo_not_found"));
-    const darkError = dark(el)!.nextElementSibling!;
-    expect(darkError.matches("p.error")).toBe(true);
+    const darkError = lineOf(alternate);
     expect(text(darkError)).toBe(t("appearance.logo_dark_without_light"));
     expect(main(el)!.invalid).toBe(true);
     expect(dark(el)!.invalid).toBe(true);
@@ -204,7 +208,9 @@ describe("dashboard-theme-logo-field", () => {
     await el.updateComplete;
     expect(main(el)!.invalid).toBe(false);
     expect(dark(el)!.invalid).toBe(true);
-    expect(el.shadowRoot!.querySelectorAll("p.error")).toHaveLength(1);
+    await Promise.all([light.updateComplete, alternate.updateComplete]);
+    expect(lineOf(light)).toBeNull();
+    expect(text(lineOf(alternate))).toBe(t("appearance.logo_dark_without_light"));
   });
 
   it("busy disables both", async () => {
