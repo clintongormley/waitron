@@ -2133,9 +2133,6 @@ describe("sending", () => {
     expect(Object.values(sent(api).submissionIds)).toHaveLength(4);
     expect(sent(api).override).toBeUndefined();
     expect(api.listApprovers).not.toHaveBeenCalled();
-    expect(outcomeText(el)).not.toContain(
-      "Its corrective receipt can be printed from Find a bill.",
-    );
   });
 
   it("draws the done tick as the shared success mark, at the refund's own size", async () => {
@@ -2180,9 +2177,6 @@ describe("sending", () => {
     el.fullInvoice = true;
     await el.updateComplete;
     expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
-    expect(outcomeText(el)).not.toContain(
-      "Receipt correction: available in Find a bill. It was not printed.",
-    );
   });
 
   /** A card correction of €5.00 whose answer marks it a cancellation, with `corrective` filed. */
@@ -2299,9 +2293,6 @@ describe("sending", () => {
 
       expect(el.fullInvoice).toBe(false);
       expect(outcomeText(el)).toContain(t("give_back.print_later_invoice"));
-      expect(outcomeText(el)).not.toContain(
-        "Its corrective receipt can be printed from Find a bill.",
-      );
     },
   );
 

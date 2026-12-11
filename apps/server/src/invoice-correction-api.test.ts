@@ -1436,6 +1436,55 @@ describe("the corrective invoice's paper", () => {
     expect(papers((filed.json as { correctiveSaleId: string }).correctiveSaleId)).toEqual([]);
   });
 
+  /** Gives the €5.00 of the correction `id` on `saleId` back on its hand-keyed card through
+   * Refund a payment; the answer and the corrective sale the leg filed. */
+  async function lastCardLeg(saleId: SaleId, id: string) {
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/transactions/${saleId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: await tenderOf(saleId),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Goodwill",
+        manualConfirmed: true,
+        invoiceCorrectionId: id,
+        override: supervisor(),
+      },
+    );
+    const correction = (await read(id)).json as { state: string; correctiveSaleId: string };
+    return { answer, correction };
+  }
+
+  it("prints the corrective once when Refund a payment's card leg files it", () =>
+    printingReceipts(async () => {
+      const saleId = await sold([{ card: "10.00" }]);
+      const { answer, correction } = await lastCardLeg(saleId, await opened(saleId));
+      expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
+      expect(correction.state).toBe("filed");
+      expect(papers(correction.correctiveSaleId)).toMatchObject([
+        { kind: "document", copy: false },
+      ]);
+    }));
+
+  it("files the corrective when Refund a payment's card leg gives the last money back but prints nothing on a till that cannot print receipts", async () => {
+    const saleId = await sold([{ card: "10.00" }]);
+    const id = await opened(saleId);
+    const before = counts();
+    const { answer, correction } = await lastCardLeg(saleId, id);
+    expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
+    expect(correction.state).toBe("filed");
+    expect(counts()).toEqual({
+      ...before,
+      invoices: before.invoices + 1,
+      refunds: before.refunds + 1,
+    });
+    expect(papers(correction.correctiveSaleId)).toEqual([]);
+  });
+
   it("reprints the corrective as a copy that opens no drawer", () =>
     printingReceipts(async () => {
       const id = await opened(await sold(["10.00"]));
