@@ -107,6 +107,7 @@ export class TillClockInScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .first-read-notice {
+        margin-block-start: var(--wt-space-1);
         text-align: start;
       }
       .details {

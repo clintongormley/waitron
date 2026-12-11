@@ -130,6 +130,17 @@ describe("first-sign-in clock page", () => {
     expect(seen).toEqual(["retry", "cancel"]);
   });
 
+  it("leaves space between the greeting and a failed clock read", async () => {
+    const { el } = await mount({
+      displayName: "Ana",
+      error: "Cannot read clock",
+      readFailure: true,
+    });
+    const greeting = el.shadowRoot!.querySelector("h1")!.getBoundingClientRect();
+    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(panel.top - greeting.bottom).toBeGreaterThanOrEqual(12);
+  });
+
   it("only a submitted write disables Cancel; a write refusal permits another action", async () => {
     const { el } = await mountWidget<TillClockInScreen>("till-clock-in-screen", { reading: true });
     expect(el.shadowRoot!.querySelector("[data-cancel]")!.hasAttribute("disabled")).toBe(false);
