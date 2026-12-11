@@ -81,6 +81,7 @@ describe("Find a bill's Reopen bill", () => {
         const refusal = el.shadowRoot!.querySelector("wt-form-actions")?.error;
         expect(action).toBe(t("split.action", locale));
         expect(action).not.toBe(t("split.action", "en-GB"));
+        if (locale === "ca-ES-valencia") expect(action).not.toBe(t("split.action", "ca-ES"));
         expect(refusal).toBe(codeMessage("bill.paid", locale));
         expect(refusal).not.toBe(codeMessage("bill.paid", "en-GB"));
       } finally {

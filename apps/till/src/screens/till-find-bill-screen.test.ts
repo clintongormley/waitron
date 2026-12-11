@@ -140,20 +140,22 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   async (language) => {
     const { el } = await mount(answering([transactionRow()]), language);
     await ready(el);
+    const today = formatRelativeDay(0, language);
+    const todayInSentence = today.toLocaleLowerCase(language);
     expect(topBar(el).heading).toBe(t("find_bill.title", language));
     expect(topBar(el).heading).not.toBe(t("find_bill.title", "en-GB"));
     if (language === "ca-ES-valencia") {
       expect(topBar(el).heading).not.toBe(t("find_bill.title", "ca-ES"));
     }
     expect(topBar(el).subtitle).toBe(t("find_page.paid_today", language));
-    expect(topBar(el).subtitle).not.toBe(t("find_page.paid_today", "en-GB"));
+    expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
     const dates = await openSheet(el, "days");
     const todayRow = dates.querySelector('[data-choice="today"]')!;
-    expect(rowLabel(todayRow)).toBe(formatRelativeDay(0, language));
+    expect(rowLabel(todayRow)).toBe(today);
     await userEvent.click(todayRow);
     await pick(el, "kind", "corrective");
     expect(topBar(el).subtitle).toBe(t("find_page.issued_today", language));
-    expect(topBar(el).subtitle).not.toBe(t("find_page.issued_today", "en-GB"));
+    expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
   },
 );
 
@@ -522,13 +524,14 @@ it("custom dates mark each field and never query until a valid range is chosen",
   await (from as unknown as { updateComplete: Promise<unknown> }).updateComplete;
   expect(from.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   expect(to.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+  expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe("The date range is invalid.");
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("From / To");
   change("from", "2026-10-25");
   change("to", "2026-10-01");
   await el.updateComplete;
   expect(requests(fetcher)).toHaveLength(1);
   expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-    "Choose valid dates, with From on or before To.",
+    "The date range is invalid.",
   );
   change("to", "2026-10-26");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));

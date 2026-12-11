@@ -150,6 +150,7 @@ it.each([
     const status = el.shadowRoot!.querySelector('[role="status"]')!.textContent!.trim();
     expect(status).toContain(expected);
     if (language !== "en-GB") expect(status).not.toBe(t(`tender_refund.${state}`, "en-GB"));
+    if (language === "ca-ES-valencia") expect(status).not.toBe(t("tender_refund.failed", "ca-ES"));
   },
 );
 it("shows the full UTC date even when the venue has reached the next day", async () => {
