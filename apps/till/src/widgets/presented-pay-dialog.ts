@@ -66,6 +66,8 @@ type Method = "card" | "cash" | "manual";
 type Field = "tendered";
 
 const UNCONFIRMED = "deferred_close.payment_unconfirmed";
+/** Where a card payment with an unknown outcome is looked into, under the dashboard's own sign-in. */
+const CHECK_CARD_PAYMENTS = { code: UNCONFIRMED, recoveryUrl: "/check-card-payments" };
 
 export type PresentedPayDetail =
   | { method: "card"; readerId?: string; simulationOutcome?: SimulationOutcome }
@@ -158,7 +160,8 @@ export class TillPresentedPayDialog extends LitElement {
   @property() tableName = "";
   @property() billName = "";
   @property({ type: Boolean }) takesCash = false;
-  /** Pay offers only the reader, Pay's own card on this bill having an unknown outcome. */
+  /** Pay's own card on this bill has an unknown outcome: only the reader takes a payment, and Cash
+   * and Other card machine are greyed out. */
   @property({ type: Boolean }) readerOnly = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
@@ -198,6 +201,8 @@ export class TillPresentedPayDialog extends LitElement {
   /** The refusal still shown: it goes at the next request, or when the cash handed over or the
    * card machine it names changes. */
   @state() private shownRefusal: PayRefusal | null = null;
+  /** A greyed-out Cash or Other card machine was tapped: the red line says why. */
+  @state() private barredTapped = false;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #demoReader = new DemoReaderStep(this);
@@ -270,9 +275,15 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #openCash(): void {
-    if (!this.open || this.busy || !this.takesCash) return;
+    if (!this.open || this.busy || !this.takesCash || this.readerOnly) return;
     this.#leave ??= leaveCoordinatorFor(this);
     this.#cash.open(this.#leave, "[data-quiet-pay-cash]");
+  }
+
+  /** A tap on greyed-out Cash or Other card machine starts nothing and says why. */
+  #unlessBarred(open: () => void): void {
+    if (this.readerOnly) this.barredTapped = true;
+    else open();
   }
 
   #backFromCash(): void {
@@ -296,7 +307,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #openManual(): void {
-    if (!this.open || this.busy || !this.takesManualCard) return;
+    if (!this.open || this.busy || !this.takesManualCard || this.readerOnly) return;
     this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     this.#entry?.commit({ externalRef: "", otherCardMachineId: this.otherCardMachineId });
     this.manualOpen = true;
@@ -316,6 +327,7 @@ export class TillPresentedPayDialog extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (!this.open || this.busy || changed.has("amount") || this.fixedReader === null)
       this.#demoReader.clear();
+    if ((changed.has("open") && this.open) || !this.readerOnly) this.barredTapped = false;
     if (changed.has("open") && this.open) {
       this.#dropDraft();
       this.#cash.close();
@@ -391,7 +403,7 @@ export class TillPresentedPayDialog extends LitElement {
     if (fieldErrors.size > 0) parts.push(t("form.fix_fields"));
     if (this.shownRefusal !== null && this.#refusalField() === null)
       parts.push(refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }));
-    if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
+    if (this.#saysUnconfirmed() || this.barredTapped) parts.push(t(UNCONFIRMED));
     return parts.join(" ");
   }
 
@@ -426,7 +438,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   #take(method: Method, simulationOutcome?: SimulationOutcome): void {
     if (!this.open || this.busy || this.confirmation !== undefined || this.#held(method)) return;
-    if (method === "card" && !this.takesReaderCard) return;
+    if (method === "card" ? !this.takesReaderCard : this.readerOnly) return;
     const manual = method === "manual" ? this.#manualCard() : undefined;
     if (method === "manual" && (!this.takesManualCard || manual === undefined)) return;
     if (method === "cash" && !this.#cashCheck().ready) return;
@@ -572,7 +584,9 @@ export class TillPresentedPayDialog extends LitElement {
   #pay(): TemplateResult {
     const errors = this.#fieldErrors(new Map());
     const amount = this.#money(this.amount);
-    const offered = this.takesReaderCard || this.takesCash || this.takesManualCard;
+    const offered =
+      this.takesReaderCard || (!this.readerOnly && (this.takesCash || this.takesManualCard));
+    const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
     const noMethod = offered
       ? null
       : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
@@ -603,7 +617,11 @@ export class TillPresentedPayDialog extends LitElement {
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
-          >${recoveryLink(this.shownRefusal)}</wt-form-actions
+          >${recoveryLink(
+            this.readerOnly && this.shownRefusal?.recoveryUrl === undefined
+              ? CHECK_CARD_PAYMENTS
+              : this.shownRefusal,
+          )}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard
@@ -618,11 +636,16 @@ export class TillPresentedPayDialog extends LitElement {
           cash: this.takesCash
             ? {
                 primary: !this.takesReaderCard && !this.takesManualCard,
-                run: () => this.#openCash(),
+                run: () => this.#unlessBarred(() => this.#openCash()),
+                ...barred,
               }
             : undefined,
           manual: this.takesManualCard
-            ? { primary: !this.takesReaderCard, run: () => this.#openManual() }
+            ? {
+                primary: !this.takesReaderCard,
+                run: () => this.#unlessBarred(() => this.#openManual()),
+                ...barred,
+              }
             : undefined,
         })}`,
     });

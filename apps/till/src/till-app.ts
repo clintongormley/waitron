@@ -6902,9 +6902,6 @@ export class TillApp extends LitElement {
     const reason = this.#equipmentFlow.payReaderReason();
     const canPayInParts = view.canPayInParts;
     const readerOnly = this.#readerOnly(open.billId);
-    const capabilities = readerOnly
-      ? this.capabilities.filter((flag) => flag !== "hand-keyed-card-payment")
-      : this.capabilities;
     return html`<till-presented-pay-dialog
       .panelInset=${this.#payOrderPanePlacement(open.found ? "find-bill" : open).start}
       .sumUpConnected=${this.sumUpConnected}
@@ -6915,9 +6912,9 @@ export class TillApp extends LitElement {
       .amount=${view.amount}
       .tableName=${view.tableName}
       .billName=${view.billName}
-      .takesCash=${!readerOnly && this.#takesCash()}
+      .takesCash=${this.#takesCash()}
       .readerOnly=${readerOnly}
-      .capabilities=${capabilities}
+      .capabilities=${this.capabilities}
       .equipment=${this.deviceEquipment}
       .notice=${this.nfcNotice}
       .nfcPermission=${this.nfcPermission}

@@ -1105,6 +1105,78 @@ describe("till-presented-pay-dialog: Defer payment", () => {
   });
 });
 
+describe("till-presented-pay-dialog: while a card payment is unconfirmed", () => {
+  const said = () => t("deferred_close.payment_unconfirmed");
+  const recovery = (el: TillPresentedPayDialog) =>
+    root(el).querySelector<HTMLAnchorElement>("[data-recovery]");
+
+  it("shows Cash and Other card machine greyed, saying why, and Charge as before", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+
+    expect(methods(el)).toEqual(["card", "cash", "manual"]);
+    for (const method of ["cash", "manual"]) {
+      expect(tender(el, method)!.unavailable).toBe(true);
+      expect(tender(el, method)!.getAttribute("aria-description")).toBe(said());
+    }
+    expect(tender(el, "card")!.unavailable).toBe(false);
+    expect(charge(el).disabled).toBe(false);
+  });
+
+  it.each(["cash", "manual"])(
+    "a tap on greyed %s opens nothing, sends nothing and says what failed",
+    async (method) => {
+      const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+      const sent = capture<unknown>(el, "presented-pay");
+      expect(actions(el).error).not.toContain(said());
+
+      await pick(el, method);
+
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(field(el, "externalRef")).toBeNull();
+      expect(sent).toEqual([]);
+      expect(actions(el).error).toContain(refusalText({ code: "card_timeout" }));
+      expect(actions(el).error).toContain(said());
+    },
+  );
+
+  it("says why only once when the red line already says it", async () => {
+    const el = await mount({ readerOnly: true });
+
+    await pick(el, "cash");
+
+    expect(actions(el).error).toBe(said());
+  });
+
+  it("shows Check card payments / sign in at once, beside Charge", async () => {
+    for (const refusal of [{ code: "card_timeout" }, null]) {
+      const el = await mount({ readerOnly: true, refusal });
+      const link = recovery(el);
+      expect(link?.getAttribute("href")).toBe("/check-card-payments");
+      expect(text(link)).toBe(t("bill_pay.card_recovery_open"));
+      expect(charge(el).disabled).toBe(false);
+    }
+  });
+
+  it("keeps every way to pay and no link once the card is answered", async () => {
+    const el = await mount({ readerOnly: true });
+    el.readerOnly = false;
+    await el.updateComplete;
+
+    expect(tender(el, "cash")!.unavailable).toBe(false);
+    expect(tender(el, "manual")!.unavailable).toBe(false);
+    expect(recovery(el)).toBeNull();
+    await pick(el, "cash");
+    expect(root(el).querySelector("[data-cash-pay]")).not.toBeNull();
+  });
+
+  it("still says the reader is not set up when the till has no reader", async () => {
+    const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
+
+    expect(text(root(el).querySelector("[data-pay-no-method]"))).toBe(t("card_reader.not_set_up"));
+    expect(tender(el, "cash")!.unavailable).toBe(true);
+  });
+});
+
 describe("till-presented-pay-dialog: the Cash screen", () => {
   async function openCash(el: TillPresentedPayDialog): Promise<void> {
     await pick(el, "cash");

@@ -2840,8 +2840,13 @@ describe("a presented bill on a handheld", () => {
   });
 
   /** Whether the presented Pay offers Charge, Cash and Other card machine. */
+  /** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */
   const tenders = (el: TillApp) =>
-    ["card", "cash", "manual"].map((way) => inPresented(el, `[data-quiet-pay-${way}]`) !== null);
+    ["card", "cash", "manual"].map((way) => {
+      const button = inPresented(el, `[data-quiet-pay-${way}]`) as
+        HTMLElementTagNameMap["wt-button"] | null;
+      return button === null ? "none" : button.unavailable ? "greyed" : "on";
+    });
   /** A reader send under submission `sub-1` that the box answers with `outcome`. */
   const readerSend = (outcome: "timeout" | "declined") =>
     vi.fn(async (_req: unknown, options?: { onSubmission?: (id: string) => void }) => {
@@ -2868,20 +2873,47 @@ describe("a presented bill on a handheld", () => {
     await expect.poll(() => getPartyBills.mock.calls.length).toBe(reads + 1);
   });
 
-  it("after a reader timeout the presented Pay offers only Charge, until a resend of that submission is declined", async () => {
+  it("after a reader timeout the presented Pay takes only Charge, Cash and Other card machine greyed, until a resend of that submission is declined", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
 
     await takeOnReader(el);
 
     expect(presented(el)!.refusal).toEqual({ code: "card_timeout" });
-    expect(tenders(el)).toEqual([true, false, false]);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
     pay.mockImplementation(readerSend("declined"));
     await takeOnReader(el);
     expect(presented(el)!.refusal).toEqual({ code: "declined" });
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
   });
+
+  it.each(["cash", "manual"])(
+    "after a reader timeout the presented Pay shows Check card payments / sign in at once, and greyed %s sends nothing and says why",
+    async (way) => {
+      const pay = readerSend("timeout");
+      const { el, stubs } = await openPresented({ pay });
+      await takeOnReader(el);
+      const link = inPresented(el, "[data-recovery]");
+      expect(link?.getAttribute("href")).toBe("/check-card-payments");
+      expect(link?.textContent?.trim()).toBe(t("bill_pay.card_recovery_open"));
+      /** Calls to every box request other than a read, by name. */
+      const sends = () =>
+        Object.entries(stubs)
+          .filter(([name, stub]) => !/^(get|read|list)/.test(name) && vi.isMockFunction(stub))
+          .map(([name, stub]) => [name, (stub as ReturnType<typeof vi.fn>).mock.calls.length]);
+      const before = sends();
+
+      inPresented(el, `[data-quiet-pay-${way}]`)!.click();
+      await flush(el);
+
+      expect(sends()).toEqual(before);
+      expect(pay).toHaveBeenCalledTimes(1);
+      expect(inPresented(el, "[data-cash-pay]")).toBeNull();
+      expect(inPresented(el, '[name="externalRef"]')).toBeNull();
+      expect(await sheetMessage(el)).toContain(t("deferred_close.payment_unconfirmed"));
+    },
+  );
 
   it("the presented Pay closed after a reader timeout and opened again says a payment could not be confirmed, until the reader answers", async () => {
     const pay = readerSend("timeout");
@@ -2897,13 +2929,13 @@ describe("a presented bill on a handheld", () => {
 
     await closeAndOpen();
 
-    expect(tenders(el)).toEqual([true, false, false]);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
     expect(await sheetMessage(el)).toBe(t("deferred_close.payment_unconfirmed"));
     pay.mockImplementation(readerSend("declined"));
     await takeOnReader(el);
     expect(await sheetMessage(el)).toBe(t("bill_pay.card_declined"));
     await closeAndOpen();
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
     expect(await sheetMessage(el)).toBe("");
   });
 
@@ -2919,7 +2951,7 @@ describe("a presented bill on a handheld", () => {
     await takeOnReader(el);
 
     expect(presented(el)!.refusal).toEqual({ code: "declined" });
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
   });
 
   it("after a reader timeout, a resend the box refuses as already in progress, then a declined new Charge, gives Pay back every way to pay", async () => {
@@ -2928,7 +2960,7 @@ describe("a presented bill on a handheld", () => {
     await takeOnReader(el);
     pay.mockRejectedValueOnce({ code: "reader.payment_in_progress", status: 409 });
     await takeOnReader(el);
-    expect(tenders(el)).toEqual([true, false, false]);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
     pay.mockImplementation(async (_req, options) => {
       options?.onSubmission?.("sub-2");
       return { outcome: "declined" } as never;
@@ -2937,7 +2969,7 @@ describe("a presented bill on a handheld", () => {
     await takeOnReader(el);
 
     expect(presented(el)!.refusal).toEqual({ code: "declined" });
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
   });
 
   it("a Charge that failed to reach the box before any payment was sent leaves Pay offering every way to pay", async () => {
@@ -2947,13 +2979,13 @@ describe("a presented bill on a handheld", () => {
     await takeOnReader(el);
 
     expect(await sheetMessage(el)).toBe(t("sale.unconfirmed"));
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
     pay.mockImplementation(async (_req, options) => {
       options?.onSubmission?.("sub-2");
       return { outcome: "declined" } as never;
     });
     await takeOnReader(el);
-    expect(tenders(el)).toEqual([true, true, true]);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
   });
 
   it("after a reader timeout, a device that can no longer use the reader says so on Pay, not that it takes no payments", async () => {
@@ -2964,7 +2996,7 @@ describe("a presented bill on a handheld", () => {
     app.capabilities = app.capabilities.filter((flag) => flag !== "integrated-card-payment");
     await flush(el);
 
-    expect(tenders(el)).toEqual([false, false, false]);
+    expect(tenders(el)).toEqual(["none", "greyed", "greyed"]);
     const text = presented(el)!.shadowRoot!.textContent!;
     expect(text).toContain(t("card_reader.not_set_up"));
     expect(text).not.toContain(t("bill_pay.no_method"));
