@@ -57,7 +57,7 @@ import {
   deviceBattery,
   deviceListName,
   deviceEquipmentList,
-  deviceProfileCell,
+  deviceListProfile,
   deviceLastSeen,
   devicePhoneRow,
   noneFor,
@@ -322,6 +322,7 @@ export class DevicesScreen extends LitElement {
       wt-data-table::part(asked-at),
       wt-data-table::part(being-paired),
       wt-data-table::part(battery-stale),
+      wt-data-table::part(battery-not-reported),
       wt-data-table::part(battery-updated),
       wt-data-table::part(profile-retired),
       wt-data-table::part(equipment-muted),
@@ -1756,7 +1757,7 @@ export class DevicesScreen extends LitElement {
         label: t("devices.device_profile"),
         sortValue: (d) =>
           d.profileRetired ? t("devices.profile_deleted") : (profileFor(d)?.name ?? ""),
-        cell: (d) => deviceProfileCell(d, profileFor(d), this.canChangeProfiles),
+        cell: (d) => deviceListProfile(d, profileFor(d)?.name ?? "", this.canChangeProfiles),
       },
       ...equipment.columns,
       {

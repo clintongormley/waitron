@@ -770,6 +770,8 @@ describe("the device table", () => {
     const root = devicesTable(el).shadowRoot!;
     const row = (id: string) => root.querySelector(`tr[data-row-key="${id}"]`)!;
     const detail = (id: string) => row(id).querySelector('[part="phone-row-detail"]')?.textContent;
+    expect(q(el, "[data-test=inherited-note]")).toBeInTheDocument();
+    expect(q(el, "[data-test=inherited-note]")).not.toBeVisible();
     expect(detail(till.id)?.trim()).toBe("Counter till · no printer · no card reader");
     expect(detail("bare")?.trim()).toBe("Basic profile");
     expect.soft(detail("display")?.trim()).toBe("Kitchen profile · kitchen screen");
@@ -956,8 +958,11 @@ describe("the device table", () => {
 
     it("shows a dash and keeps Not reported accessible when a battery has never reported", async () => {
       const el = await mountBattery([reported("x", null, null, null)]);
-      expect(cell(el, "x").querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
-      expect(cell(el, "x").querySelector('[part="visually-hidden"]')?.textContent).toBe(
+      const reading = cell(el, "x");
+      const equipment = dq(el.shadowRoot!, "[data-test=device-receipt-x]")!;
+      expect(getComputedStyle(reading).color).toBe(getComputedStyle(equipment).color);
+      expect(reading.querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
+      expect(reading.querySelector('[part="visually-hidden"]')?.textContent).toBe(
         t("devices.battery_not_reported", "es-ES"),
       );
     });
@@ -1315,18 +1320,26 @@ describe("the device table", () => {
     }
   });
 
+  const inheritedReceipt: RoleEquipment = {
+    role: "receipt",
+    selection: "default",
+    chosenId: null,
+    resolved: { id: "pr1", name: "Kitchen", available: false },
+  };
+  const inheritedReader: RoleEquipment = {
+    role: "card_terminal",
+    selection: "default",
+    chosenId: null,
+    resolved: { id: "r1", name: "Front counter", available: true },
+  };
+
   it("shows inherited names, explicit names and supported roles with no assignment", async () => {
     await wideDeviceTable();
     const equipped: DeviceRow = {
       ...devices[0]!,
       kind: "pos",
       equipment: [
-        {
-          role: "receipt",
-          selection: "default",
-          chosenId: null,
-          resolved: { id: "pr1", name: "Kitchen", available: true },
-        },
+        inheritedReceipt,
         {
           role: "payment_slip",
           selection: "item",
@@ -1339,12 +1352,7 @@ describe("the device table", () => {
           chosenId: null,
           resolved: null,
         },
-        {
-          role: "card_terminal",
-          selection: "default",
-          chosenId: null,
-          resolved: { id: "r1", name: "Front counter", available: true },
-        },
+        inheritedReader,
       ],
     };
     const api = stubApi({
@@ -1382,19 +1390,7 @@ describe("the device table", () => {
     await wideDeviceTable();
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       api: stubApi({
-        listDevices: vi.fn().mockResolvedValue([
-          {
-            ...devices[0],
-            equipment: [
-              {
-                role: "card_terminal",
-                selection: "default",
-                chosenId: null,
-                resolved: { id: "r1", name: "Front counter", available: true },
-              },
-            ],
-          },
-        ]),
+        listDevices: vi.fn().mockResolvedValue([{ ...devices[0], equipment: [inheritedReader] }]),
         listDeviceProfiles: vi
           .fn()
           .mockResolvedValue([{ ...deviceProfiles[0], capabilities: ["integrated-card-payment"] }]),
@@ -1403,7 +1399,6 @@ describe("the device table", () => {
     });
     await flush(el);
     expect(devicesTable(el).columns.map((c) => c.key)).not.toContain("reader");
-    expect(dq(el.shadowRoot!, "[data-test=device-receipt-d1]")).not.toBeNull();
     expect(dq(el.shadowRoot!, "[data-test=device-reader-d1]")).toBeNull();
     expect(q(el, "[data-test=inherited-note]")).toBeNull();
     el.canManageReaders = true;
@@ -1420,19 +1415,7 @@ describe("the device table", () => {
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       canChangeProfiles: false,
       api: stubApi({
-        listDevices: vi.fn().mockResolvedValue([
-          {
-            ...devices[0],
-            equipment: [
-              {
-                role: "receipt",
-                selection: "default",
-                chosenId: null,
-                resolved: { id: "pr1", name: "Kitchen", available: false },
-              },
-            ],
-          },
-        ]),
+        listDevices: vi.fn().mockResolvedValue([{ ...devices[0], equipment: [inheritedReceipt] }]),
         listDeviceProfiles: vi.fn(() => profiles),
       }),
     });

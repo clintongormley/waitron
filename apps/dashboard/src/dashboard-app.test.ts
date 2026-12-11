@@ -3307,7 +3307,7 @@ describe("dashboard-app", () => {
     [["hardware.manage", "venue.view"], false],
     [["hardware.manage", "venue.view", "venue.configure"], true],
   ])(
-    "tells the printers screen whether %j may change device profiles: %s",
+    "tells the hardware screens whether %j may change device profiles: %s",
     async (permissions, may) => {
       const api = stubApi({
         listStaff: vi.fn().mockResolvedValue([]),
@@ -3315,12 +3315,12 @@ describe("dashboard-app", () => {
       });
       const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
       await flush(el);
-      navItem(el, "printers")!.click();
-      await flush(el);
-      const printers = el.shadowRoot!.querySelector("dashboard-printers-screen") as HTMLElement & {
-        canChangeProfiles: boolean;
-      };
-      expect(printers.canChangeProfiles).toBe(may);
+      for (const screen of ["printers", "devices"] as const) {
+        navItem(el, screen)!.click();
+        await flush(el);
+        const hardware = el.shadowRoot!.querySelector(`dashboard-${screen}-screen`)!;
+        expect(hardware.canChangeProfiles).toBe(may);
+      }
     },
   );
 

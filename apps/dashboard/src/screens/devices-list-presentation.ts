@@ -27,24 +27,15 @@ export function deviceListName(device: DeviceRow): TemplateResult {
   >`;
 }
 
-export function deviceListProfile(device: DeviceRow, name: string): TemplateResult {
-  return html`<span data-test=${`device-profile-${device.id}`}
-    >${device.profileRetired ? html`<span part="profile-retired">${t("devices.profile_deleted")}</span>` : name}</span
-  >`;
-}
-
-export function deviceProfileCell(
-  device: DeviceRow,
-  profile: DeviceProfile | undefined,
-  canChangeProfiles: boolean,
-): TemplateResult {
-  return canChangeProfiles && !device.profileRetired && profile?.name
-    ? html`<span data-test=${`device-profile-${device.id}`}
-        ><a part="table-text-link" href=${deviceProfileAddress(profile.id)}
-          >${profile.name}</a
-        ></span
-      >`
-    : deviceListProfile(device, profile?.name ?? "");
+export function deviceListProfile(device: DeviceRow, name: string, linked = false): TemplateResult {
+  const label = device.profileRetired
+    ? html`<span part="profile-retired">${t("devices.profile_deleted")}</span>`
+    : linked && name && device.deviceProfileId !== null
+      ? html`<a part="table-text-link" href=${deviceProfileAddress(device.deviceProfileId)}
+          >${name}</a
+        >`
+      : name;
+  return html`<span data-test=${`device-profile-${device.id}`}>${label}</span>`;
 }
 
 const EQUIPMENT_COLUMNS = [
@@ -145,7 +136,7 @@ export function deviceBattery(
     return {
       reading: phone
         ? nothing
-        : html`<span part="battery-reading" data-test=${`device-battery-${id}`}
+        : html`<span part="battery-reading battery-not-reported" data-test=${`device-battery-${id}`}
             ><span aria-hidden="true">—</span
             ><span part="visually-hidden">${t("devices.battery_not_reported")}</span></span
           >`,
@@ -200,7 +191,7 @@ export function devicePhoneRow(
         : label.replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale())),
     );
   }
-  if (profile?.capabilities.includes("print-receipt")) {
+  if (profile?.capabilities.includes(EQUIPMENT_CAPABILITIES.receipt)) {
     const { names } = devicePrinters(device.equipment);
     details.push(
       names.length === 0
@@ -208,7 +199,7 @@ export function devicePhoneRow(
         : fill("devices.row_prints_to", { printers: conjunctionList(names, currentLocale()) }),
     );
   }
-  if (canManageReaders && profile?.capabilities.includes("integrated-card-payment")) {
+  if (canManageReaders && profile?.capabilities.includes(EQUIPMENT_CAPABILITIES.card_terminal)) {
     const reader = device.equipment.find(({ role }) => role === "card_terminal")?.resolved;
     details.push(reader?.name ?? t("devices.row_no_reader"));
   }
