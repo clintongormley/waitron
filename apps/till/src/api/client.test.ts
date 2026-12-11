@@ -1966,7 +1966,7 @@ describe("TillApi", () => {
   });
 
   it.each([
-    [{ outcome: "pending" }, { outcome: "timeout" }],
+    [{ outcome: "pending" }, { outcome: "timeout", pending: true }],
     [{ outcome: "timeout" }, { outcome: "timeout" }],
     [{ outcome: "failed" }, { outcome: "declined" }],
     [{ outcome: "network_unavailable" }, { outcome: "network_unavailable" }],

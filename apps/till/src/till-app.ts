@@ -9605,7 +9605,7 @@ export class TillApp extends LitElement {
     this.payEquipmentErrors = {};
   }
 
-  #showPresentedRefusal(id: number, refusal: PayRefusal): void {
+  #showPresentedRefusal(id: number, refusal: PayRefusal | null): void {
     const now = this.#presentedNow(id);
     if (now !== null) this.presentedPaying = { ...now, refusal };
   }
@@ -10812,11 +10812,11 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
-    const markUnknown = (windowReaderSilent?: true) => {
+    const markUnknown = (windowCause?: "reader" | "pending") => {
       this.#unknownCardOutcome.set(key, {
         ...this.#unknownCardOutcome.get(key),
         fromWindow: true,
-        windowReaderSilent,
+        windowCause,
       });
       this.requestUpdate();
     };
@@ -10841,7 +10841,8 @@ export class TillApp extends LitElement {
             },
           ),
         );
-        if (card && result.outcome === "timeout") markUnknown(true);
+        if (card && result.outcome === "timeout") markUnknown("reader");
+        if (card && result.outcome === "pending") markUnknown("pending");
         const stopOutcome =
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
