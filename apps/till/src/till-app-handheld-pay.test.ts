@@ -2892,14 +2892,13 @@ describe("a presented bill on a handheld", () => {
   });
 
   it.each(["cash", "manual"])(
-    "after a reader timeout the presented Pay shows Check card payments / sign in at once, and greyed %s sends nothing and says why",
+    "after a reader timeout the presented Pay shows Check again and no Check card payments / sign in link, and greyed %s sends nothing and says why",
     async (way) => {
       const pay = readerSend("timeout");
       const { el, stubs } = await openPresented({ pay });
       await takeOnReader(el);
-      const link = inPresented(el, "[data-recovery]");
-      expect(link?.getAttribute("href")).toBe("/check-card-payments");
-      expect(link?.textContent?.trim()).toBe(t("bill_pay.card_recovery_open"));
+      expect(inPresented(el, "[data-recovery]")).toBeNull();
+      expect(cardLabel(el)).toBe(t("bill_pay.recheck"));
       /** Calls to every box request other than a read, by name. */
       const sends = () =>
         Object.entries(stubs)

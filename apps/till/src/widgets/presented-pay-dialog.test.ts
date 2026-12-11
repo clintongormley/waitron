@@ -1135,7 +1135,8 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       expect(field(el, "externalRef")).toBeNull();
       expect(sent).toEqual([]);
       expect(actions(el).error).toBe(said());
-      expect(recovery(el)?.getAttribute("href")).toBe("/check-card-payments");
+      expect(recovery(el)).toBeNull();
+      expect(text(charge(el))).toBe(t("bill_pay.recheck"));
     },
   );
 
@@ -1269,14 +1270,30 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(text(charge(el))).toBe(`Charge ${money("62.40")}`);
   });
 
-  it("shows Check card payments / sign in at once, beside Charge", async () => {
-    for (const refusal of [{ code: "card_timeout" }, null]) {
+  it.each([
+    { over: "card_timeout", refusal: { code: "card_timeout" } },
+    { over: "no refusal", refusal: null },
+    {
+      over: "sale.charged_not_recorded",
+      refusal: { code: "sale.charged_not_recorded", recoveryUrl: "/check-card-payments" },
+    },
+  ])(
+    "shows Check again and no Check card payments / sign in link over $over",
+    async ({ refusal }) => {
       const el = await mount({ readerOnly: true, refusal });
-      const link = recovery(el);
-      expect(link?.getAttribute("href")).toBe("/check-card-payments");
-      expect(text(link)).toBe(t("bill_pay.card_recovery_open"));
+      expect(recovery(el)).toBeNull();
+      expect(text(charge(el))).toBe(t("bill_pay.recheck"));
       expect(charge(el).disabled).toBe(false);
-    }
+    },
+  );
+
+  it("keeps Check card payments / sign in where the till has no reader to Check again on", async () => {
+    const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
+
+    expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();
+    const link = recovery(el);
+    expect(link?.getAttribute("href")).toBe("/check-card-payments");
+    expect(text(link)).toBe(t("bill_pay.card_recovery_open"));
   });
 
   it("keeps every way to pay and no link once the card is answered", async () => {

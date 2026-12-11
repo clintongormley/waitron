@@ -592,6 +592,15 @@ export class TillPresentedPayDialog extends LitElement {
     const noMethod = offered
       ? null
       : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
+    const retry =
+      this.shownRefusal?.code === "declined" ||
+      (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
+    const recovery =
+      this.readerOnly && this.shownRefusal?.recoveryUrl === undefined
+        ? CHECK_CARD_PAYMENTS
+        : this.shownRefusal;
+    /** Check again is this device's own look at the card payment, so the dashboard's is not offered beside it (owner, 2026-12-11). */
+    const checksHere = this.takesReaderCard && this.readerOnly && !retry;
     return quietPay({
       title: t("action.pay"),
       subtitle: this.billName,
@@ -620,17 +629,15 @@ export class TillPresentedPayDialog extends LitElement {
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
           >${recoveryLink(
-            this.readerOnly && this.shownRefusal?.recoveryUrl === undefined
-              ? CHECK_CARD_PAYMENTS
-              : this.shownRefusal,
+            checksHere && recovery?.recoveryUrl === CHECK_CARD_PAYMENTS.recoveryUrl
+              ? null
+              : recovery,
           )}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard
             ? {
-                retry:
-                  this.shownRefusal?.code === "declined" ||
-                  (this.pendingSimulationOutcome !== undefined && !this.readerOnly),
+                retry,
                 checkAgain: this.readerOnly,
                 disabled: this.#held("card"),
                 run: () => this.#take("card"),

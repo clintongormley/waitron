@@ -123,9 +123,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         shown.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-quiet-pay-${way}]`)!
           .unavailable,
       ).toBe(true);
-    expect(shown.querySelector("[data-recovery]")?.getAttribute("href")).toBe(
-      "/check-card-payments",
-    );
+    expect(shown.querySelector("[data-recovery]")).toBeNull();
     await expectNoA11yViolations(host);
     await pressed(el, "[data-quiet-pay-cash]");
     expect(shown.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(

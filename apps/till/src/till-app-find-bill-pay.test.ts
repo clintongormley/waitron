@@ -1060,16 +1060,17 @@ it("after a reader timeout, Pay over the window takes only the reader's button, 
 });
 
 it.each(["cash", "manual"])(
-  "after a reader timeout, Pay over the window shows Check card payments / sign in at once, and greyed %s sends the box nothing and says why",
+  "after a reader timeout, Pay over the window shows Check again and no Check card payments / sign in link, and greyed %s sends the box nothing and says why",
   async (way) => {
     const { el, posts } = await findBill([() => readerAnswer("timeout")]);
     const shown = await openPay(el);
     emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
     await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
     await flush(el);
-    const link = shown.shadowRoot!.querySelector("[data-recovery]");
-    expect(link?.getAttribute("href")).toBe("/check-card-payments");
-    expect(link?.textContent?.trim()).toBe(t("bill_pay.card_recovery_open"));
+    expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
+    expect(shown.shadowRoot!.querySelector("[data-quiet-pay-card]")!.textContent!.trim()).toBe(
+      t("bill_pay.recheck"),
+    );
 
     shown.shadowRoot!.querySelector<HTMLElement>(`[data-quiet-pay-${way}]`)!.click();
     await flush(el);

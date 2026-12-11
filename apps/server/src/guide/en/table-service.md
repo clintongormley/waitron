@@ -1700,7 +1700,7 @@ tip. If the venue does not take tips, use the amount the refusal says can be cha
 
 After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
 insert their card on that reader. If the reader declines the card, choose **Try again**.
-If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill. To check whether the card was charged, choose **Check card payments / sign in**.
+If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
