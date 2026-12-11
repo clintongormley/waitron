@@ -1218,6 +1218,7 @@ export const en = {
   "card.capture_warning": "The reader was asked for {requested} and took {actual}.",
   "card.declined": "Card declined",
   "card.no_answer": "The card reader did not answer",
+  "card.payment_unconfirmed": "This payment could not be confirmed and may have gone through.",
   "card.pending_check":
     "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed.",
   "card.insufficient_funds": "Card declined: not enough funds",
@@ -4300,6 +4301,7 @@ export const es: Record<StringKey, string> = {
   "card.capture_warning": "Se solicitaron {requested} al lector y cobró {actual}.",
   "card.declined": "Tarjeta rechazada",
   "card.no_answer": "El lector de tarjetas no ha respondido",
+  "card.payment_unconfirmed": "Este pago no se ha podido confirmar y puede que se haya cobrado.",
   "card.pending_check":
     "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido.",
   "card.insufficient_funds": "Tarjeta rechazada: fondos insuficientes",
