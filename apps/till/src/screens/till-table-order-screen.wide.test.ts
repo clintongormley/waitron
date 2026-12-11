@@ -209,7 +209,7 @@ it("aligns the phone allergy summary with the warning strip below the title", as
     lines: [],
     orderId: footerBill.workingOrderId,
     tables: [{ ...seated, readyToServe: 0, signals: [noOrderWarning()] }],
-    canSnoozeWarnings: true,
+    canAnswerWarnings: true,
     allergyView: allergic,
   });
   await showView(el, "order");

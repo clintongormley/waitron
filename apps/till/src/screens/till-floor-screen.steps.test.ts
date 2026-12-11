@@ -84,12 +84,12 @@ function seated(over: Partial<TableState> = {}): TableState {
 
 async function mount(
   tables: TableState[],
-  options: { canSnoozeWarnings?: boolean; clock?: number | "real"; map?: boolean } = {},
+  options: { canAnswerWarnings?: boolean; clock?: number | "real"; map?: boolean } = {},
 ) {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone(options.map ?? false)],
     tables,
-    canSnoozeWarnings: options.canSnoozeWarnings ?? true,
+    canAnswerWarnings: options.canAnswerWarnings ?? true,
     now: options.clock === "real" ? undefined : (options.clock ?? now),
     reducedMotion: true,
   });
@@ -424,7 +424,7 @@ describe("till-floor-screen: a table's order warning", () => {
 
   it("keeps the plain chip on a button card when the device cannot take orders", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })], {
-      canSnoozeWarnings: false,
+      canAnswerWarnings: false,
     });
     expect(cardOf(el).tagName).toBe("BUTTON");
     expect(cardOf(el).classList.contains("card")).toBe(true);
@@ -456,12 +456,12 @@ describe("till-floor-screen: a table's order warning", () => {
   });
 
   it.each([true, false])(
-    "hands the table's details canSnoozeWarnings %s, as the cards have it",
-    async (canSnoozeWarnings) => {
+    "hands the table's details canAnswerWarnings %s, as the cards have it",
+    async (canAnswerWarnings) => {
       const el = await mount(
         [seated({ today: today(), signals: [noOrderWarning(inMinutes(0))] })],
         {
-          canSnoozeWarnings,
+          canAnswerWarnings,
           map: true,
         },
       );
@@ -474,7 +474,7 @@ describe("till-floor-screen: a table's order warning", () => {
       );
       await el.updateComplete;
       const sheet = el.shadowRoot!.querySelector("till-table-details-sheet")!;
-      expect(sheet.canSnoozeWarnings).toBe(canSnoozeWarnings);
+      expect(sheet.canAnswerWarnings).toBe(canAnswerWarnings);
     },
   );
 

@@ -434,7 +434,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) backLabelKey: "tab.floor" | "tab.counter" = "tab.floor";
   /** The move and join target lists read this. Merge and Move dishes offer {@link bills}. */
   @property({ attribute: false }) tables: TableState[] = [];
-  @property({ attribute: false }) canSnoozeWarnings = false;
+  @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) activeTableId?: string;
   /** The floor's zones, whose service mode decides whether a free table there may take guests. */
   @property({ attribute: false }) zones: FloorZone[] = [];
@@ -1770,7 +1770,7 @@ export class TillTableOrderScreen extends LitElement {
           : html`<till-table-warning-band
                 .tables=${this.tables}
                 .party=${this.party}
-                .canSnoozeWarnings=${this.canSnoozeWarnings}
+                .canAnswerWarnings=${this.canAnswerWarnings}
               ></till-table-warning-band>
               <div class="head-actions">
                 ${columns ? nothing : tableStatusNotice(this.tables, this.party)}

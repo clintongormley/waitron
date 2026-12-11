@@ -184,7 +184,7 @@ it.each([
       wideFloor: width === 1024,
       useFloorFooter: true,
       canChangeToday: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     host.id = "app";
@@ -711,7 +711,7 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
       tables: [seated({ signals: [noOrderWarning()] }, { guestCount: 2, outstanding: "32.00" })],
       zones: [zone],
       useFloorFooter: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     host.id = "app";
@@ -747,7 +747,7 @@ it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async
       zones: [zone],
       handheld: true,
       useFloorFooter: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     host.id = "app";
@@ -881,7 +881,7 @@ describe.each([
       allZones: true,
       wideFloor: width === 1024,
       useFloorFooter: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     return el;

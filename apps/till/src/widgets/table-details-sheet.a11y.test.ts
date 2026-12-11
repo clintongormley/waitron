@@ -116,7 +116,7 @@ describe.each(["light", "dark"] as const)("till-table-details-sheet a11y (%s the
         table: everything,
         heading: "Terraza 4",
         now: Date.parse("2026-10-10T12:00:00Z"),
-        canSnoozeWarnings: true,
+        canAnswerWarnings: true,
       },
       theme,
     );
@@ -132,7 +132,7 @@ describe.each(["light", "dark"] as const)("till-table-details-sheet a11y (%s the
         table: { ...everything, signals: [quietWarning()] },
         heading: "Terraza 4",
         now: Date.parse("2026-10-10T12:00:00Z"),
-        canSnoozeWarnings: true,
+        canAnswerWarnings: true,
       },
       theme,
     );

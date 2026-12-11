@@ -104,7 +104,7 @@ it.each([
   async ({ kind, title }) => {
     const dueAt = "2026-11-28T20:05:00.000Z";
     const el = await mount({
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now: Date.parse("2026-11-28T20:07:00.000Z"),
       table: table({ party, signals: [{ kind, dueAt }] }),
     });
@@ -124,7 +124,7 @@ it.each([
 it("offers Checked after Snooze 5 min only for the Check the table warning", async () => {
   const dueAt = "2026-11-28T20:05:00.000Z";
   const el = await mount({
-    canSnoozeWarnings: true,
+    canAnswerWarnings: true,
     now: Date.parse("2026-11-28T20:07:00.000Z"),
     table: table({ party, signals: [{ kind: "quiet_table", dueAt }] }),
   });

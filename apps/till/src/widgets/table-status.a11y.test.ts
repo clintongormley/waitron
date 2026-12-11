@@ -86,7 +86,7 @@ describe.each(["light", "dark"] as const)("till-table-status a11y (%s theme)", (
       {
         party,
         tables: [table({ ...seated, signals: [noOrderWarning()] })],
-        canSnoozeWarnings: true,
+        canAnswerWarnings: true,
       },
       theme,
     );

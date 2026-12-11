@@ -12154,7 +12154,7 @@ export class TillApp extends LitElement {
         .personId=${signingIn ? "" : this.operatorPersonId}
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
-        .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
+        .canAnswerWarnings=${!signingIn && this.capabilities.includes("take-orders")}
         .pendingDraftSave=${this.#tableDraftFlow.pendingFloorDraft}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
@@ -12178,7 +12178,7 @@ export class TillApp extends LitElement {
       .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
       .sendPending=${this.#tableAllergy.sendPending(draft)}
       .allergyAsking=${this.#tableAllergy.open}
-      .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
+      .canAnswerWarnings=${this.capabilities.includes("take-orders")}
       .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#menuOffers.tableProductSelectable}
@@ -12420,7 +12420,7 @@ export class TillApp extends LitElement {
           .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
           .sendPending=${this.#tableAllergy.sendPending(draft)}
           .allergyAsking=${this.#tableAllergy.open}
-          .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
+          .canAnswerWarnings=${this.capabilities.includes("take-orders")}
           .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#menuOffers.tableProductSelectable}

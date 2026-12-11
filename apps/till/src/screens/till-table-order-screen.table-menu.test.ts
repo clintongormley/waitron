@@ -378,7 +378,7 @@ describe("Table and bill actions", () => {
         expect(focusOnMenu(el, sheet)).toBe(true);
         await userEvent.keyboard("{Escape}");
 
-        el.canSnoozeWarnings = true;
+        el.canAnswerWarnings = true;
         await el.updateComplete;
         await band.updateComplete;
         const withSnoozeRights = await openTableActions(el);
@@ -411,7 +411,7 @@ describe("Table and bill actions", () => {
       await page.viewport(390, 844);
       try {
         const el = await mountScreen({ party: namedParty, activeTableId: "t5", inShell: wide });
-        el.canSnoozeWarnings = true;
+        el.canAnswerWarnings = true;
         el.tables = el.tables.map((row) => ({ ...row, signals: [quietWarning(openedAt)] }));
         await resized(el);
         const heard = capture(el, "table-warning-answer");

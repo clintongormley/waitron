@@ -88,7 +88,7 @@ async function settled(el: TillTableStatus): Promise<void> {
 
 it.each([true, false])(
   "puts the quiet-table warning below Forgotten with Snooze permission %s",
-  async (canSnoozeWarnings) => {
+  async (canAnswerWarnings) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
     const p = party();
@@ -100,7 +100,7 @@ it.each([true, false])(
           signals: [{ kind: "quiet_table", dueAt: "2026-10-10T11:00:00Z" }],
         }),
       ],
-      canSnoozeWarnings,
+      canAnswerWarnings,
     });
     const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
     expect(
@@ -111,7 +111,7 @@ it.each([true, false])(
       ]),
     ).toEqual([
       ["danger", "Forgotten", null],
-      ["warning", "Check the table · 10 min ago", canSnoozeWarnings ? "Snooze 5 min" : null],
+      ["warning", "Check the table · 10 min ago", canAnswerWarnings ? "Snooze 5 min" : null],
     ]);
   },
 );
@@ -123,7 +123,7 @@ it("keeps the answers on their own line under the words in a wide band", async (
   const { el, host } = await mountBand({
     party: p,
     tables: [row(p, { signals: [{ kind: "quiet_table", dueAt: "2026-10-10T11:00:00Z" }] })],
-    canSnoozeWarnings: true,
+    canAnswerWarnings: true,
   });
   host.style.width = "900px";
   await el.updateComplete;

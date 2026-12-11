@@ -148,7 +148,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) operatorSession = 0;
   @property({ attribute: false }) personId = "";
   @property({ attribute: false }) canChangeToday = false;
-  @property({ attribute: false }) canSnoozeWarnings = false;
+  @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) pendingDraftSave?: FloorDetailsOptions["pendingDraftSave"];
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
@@ -666,7 +666,7 @@ export class TillFloorScreen extends LitElement {
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
-            answer: this.canSnoozeWarnings
+            answer: this.canAnswerWarnings
               ? (table, reply) => this.#onWarningAnswer(table, reply)
               : undefined,
           });
@@ -892,7 +892,7 @@ export class TillFloorScreen extends LitElement {
       drawnAt: this.#drawnAt,
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),
-      canSnoozeWarnings: this.canSnoozeWarnings,
+      canAnswerWarnings: this.canAnswerWarnings,
       prefersReducedMotion: () => this.#prefersReducedMotion(),
       fireDue: (shown) => this.#fireDue(shown),
       actsOn: (kind) => this.#tableDialogs.actsOn(kind),

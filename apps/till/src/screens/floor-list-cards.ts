@@ -41,7 +41,7 @@ interface CardOptions {
   drawnAt: number;
   offline: boolean;
   pendingAction: TodayAction | undefined;
-  canSnoozeWarnings: boolean;
+  canAnswerWarnings: boolean;
   prefersReducedMotion(): boolean;
   fireDue(table: TableState): boolean;
   actsOn(kind: Waiting): boolean;
@@ -203,7 +203,7 @@ export function floorListCard(table: TableState, options: CardOptions): Template
   const moving = !options.prefersReducedMotion();
   const edge = top === "forgotten" && !moving ? " edge-forgotten" : "";
   const calm = top === "held" || top === "nothing-needed" ? " calm" : "";
-  if (snoozeOffered(table, options.canSnoozeWarnings)) {
+  if (answerOffered(table, options.canAnswerWarnings)) {
     return html`<div
       class="card state-${table.state}${edge}${calm} step-card"
       data-table=${table.id}
@@ -248,8 +248,8 @@ function cardBody(
     >`;
 }
 
-function snoozeOffered(table: TableState, canSnoozeWarnings: boolean): TableWarning | undefined {
-  return canSnoozeWarnings && table.party !== null ? tableWarning(table.signals) : undefined;
+function answerOffered(table: TableState, canAnswerWarnings: boolean): TableWarning | undefined {
+  return canAnswerWarnings && table.party !== null ? tableWarning(table.signals) : undefined;
 }
 
 function marks(
@@ -301,7 +301,7 @@ function marks(
       >`,
     });
   }
-  const warning = snoozeOffered(table, options.canSnoozeWarnings);
+  const warning = answerOffered(table, options.canAnswerWarnings);
   for (const chip of tableChips(table, options.drawnAt)) {
     const kind = chipState(chip, table.signals);
     if (warning !== undefined && chip.key === "table-warning") {
