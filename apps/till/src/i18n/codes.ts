@@ -15,6 +15,7 @@ const JOIN_RETRY = {
   es: "El servidor no puede aceptar esta solicitud ahora mismo.",
   "ca-ES": "El servidor no pot acceptar aquesta sol·licitud ara mateix.",
   "ca-ES-valencia": "El servidor no pot acceptar esta sol·licitud ara mateix.",
+  "gl-ES": "O servidor non pode aceptar esta solicitude agora mesmo.",
 };
 
 // An operator must never see a raw wire code: a code missing from this table degrades to the GENERIC
@@ -980,6 +981,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La persona que lo ha aprobado no tiene permiso para hacerlo.",
     "ca-ES": "La persona que ho ha aprovat no té permís per fer-ho.",
     "ca-ES-valencia": "La persona que ho ha aprovat no té permís per a fer-ho.",
+    "gl-ES": "A persoa que o aprobou non ten permiso para facelo.",
   },
   "bill.refund_in_progress": {
     en: "A card refund on this bill is still waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed",
@@ -1250,6 +1252,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "New devices aren't being accepted right now.",
     es: "Ahora mismo no se aceptan dispositivos nuevos.",
     "ca-ES": "Ara mateix no s’accepten dispositius nous.",
+    "gl-ES": "Agora mesmo non se aceptan dispositivos novos.",
   },
   "device.join_rate_limited": JOIN_RETRY,
   "device.join_full": JOIN_RETRY,
@@ -1259,12 +1262,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta página no puede hacer cambios en la caja.",
     "ca-ES": "Aquesta pàgina no pot fer canvis al punt de venda.",
     "ca-ES-valencia": "Esta pàgina no pot fer canvis en el punt de venda.",
+    "gl-ES": "Esta páxina non pode facer cambios no punto de venda.",
   },
   "device.unauthorized": {
     en: "This device could not be verified for this action.",
     es: "No se ha podido verificar este dispositivo para esta acción.",
     "ca-ES": "No s’ha pogut verificar aquest dispositiu per a aquesta acció.",
     "ca-ES-valencia": "No s’ha pogut verificar este dispositiu per a esta acció.",
+    "gl-ES": "Non se puido verificar este dispositivo para esta acción.",
   },
   "device.binding_invalid": {
     en: "That printer or card reader is not available to this device.",
@@ -1301,12 +1306,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este dispositivo ya no puede cambiar a ese perfil.",
     "ca-ES": "Aquest dispositiu ja no pot canviar a aquest perfil.",
     "ca-ES-valencia": "Este dispositiu ja no pot canviar a eixe perfil.",
+    "gl-ES": "Este dispositivo xa non pode cambiar a ese perfil.",
   },
   "device_profile.not_admitted": {
     en: "You can't sign in on that profile.",
     es: "No puedes iniciar sesión con ese perfil.",
     "ca-ES": "No pots iniciar la sessió amb aquest perfil.",
     "ca-ES-valencia": "No pots iniciar la sessió amb eixe perfil.",
+    "gl-ES": "Non podes iniciar sesión con ese perfil.",
   },
   "device.payment_in_progress": {
     en: "A card payment on this device is still in progress.",
@@ -1340,12 +1347,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Ya hay un dispositivo activo con ese nombre aquí.",
     "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom.",
     "ca-ES-valencia": "Ja hi ha un dispositiu actiu amb eixe nom.",
+    "gl-ES": "Xa hai un dispositivo activo con ese nome.",
   },
   "session.required": {
     en: "Your shift session has ended.",
     es: "Tu sesión ha terminado.",
     "ca-ES": "La teva sessió s’ha tancat.",
     "ca-ES-valencia": "La teua sessió s’ha tancat.",
+    "gl-ES": "A túa sesión rematou.",
   },
   "management.request_invalid": {
     en: "The form could not be accepted.",
@@ -1364,6 +1373,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "No s’ha desat perquè el servidor no té espai al disc. Avisa un responsable.",
     "ca-ES-valencia":
       "No s’ha guardat perquè el servidor no té espai en el disc. Avisa un responsable.",
+    "gl-ES":
+      "Non se gardou porque o servidor non ten espazo no disco. Avisa unha persoa responsable.",
   },
   "sale.charged_not_recorded": {
     en: "Card charged, but the sale is not recorded.",
@@ -1419,6 +1430,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+    "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
   },
 };
 

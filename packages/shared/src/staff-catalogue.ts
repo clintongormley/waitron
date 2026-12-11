@@ -1,4 +1,4 @@
-export type RegionalStaffText = Partial<Record<"ca-ES" | "ca-ES-valencia", string>>;
+export type RegionalStaffText = Partial<Record<"ca-ES" | "ca-ES-valencia" | "gl-ES", string>>;
 
 export function staffCatalogueText(
   locale: string,

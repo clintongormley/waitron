@@ -68,6 +68,18 @@ it.each([
   expect(helpBadgeLabel("Perfil")).toBe("Ajuda: Perfil");
 });
 
+it("reads the staged Galician pairing and shell wording", () => {
+  const locale = "gl-ES";
+  const action = t("device.join_submit", locale);
+  expect(action).toBe("Solicita o emparellamento");
+  expect(t("device.join_name_hint", locale)).toContain(`«${action}»`);
+  expect(fill(t("device.paired_title", locale), { name: "Bar 1" })).toBe("Emparellouse Bar 1");
+  expect(t("shell.logout", locale)).toBe("Pecha a sesión");
+  expect(codeMessage("device.unauthorized", locale)).toContain("este dispositivo");
+  setLocale(locale);
+  expect(helpBadgeLabel("Perfil")).toBe("Axuda: Perfil");
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the pairing action in the instructions in %s",
   (locale) => {

@@ -93,10 +93,13 @@ const tillSignInCodes = Object.entries(
   ),
 );
 
-function tillSignInAndShell(strings: Partial<Record<string, string>> = {}): Strings {
+function tillSignInAndShell(
+  strings: Partial<Record<string, string>> = {},
+  extra?: RegExp,
+): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      tillSignInAndShellKeys.some((rule) => rule.test(key)),
+    Object.entries(strings).filter(
+      ([key]) => tillSignInAndShellKeys.some((rule) => rule.test(key)) || extra?.test(key),
     ),
   );
 }
@@ -579,6 +582,16 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till sign-in, pairing and shell",
+    english: tillSignInAndShell(tillEnglish, /^device\.paired_/),
+    base: tillSignInAndShell(tillCatalogues["gl-ES"], /^device\.paired_/),
+  },
+  {
+    name: "Galician till sign-in and pairing refusals",
+    english: localizedCodeText(Object.fromEntries(tillSignInCodes), "en"),
+    base: localizedCodeText(Object.fromEntries(tillSignInCodes), "gl-ES"),
   },
   {
     name: "Catalan and Valencian dashboard sign-in and navigation",
@@ -1390,8 +1403,8 @@ function dashboardProducts(strings: Strings): Strings {
 }
 
 function localizedCodeText(
-  messages: Record<string, Partial<Record<"en" | "ca-ES" | "ca-ES-valencia", string>>>,
-  locale: "en" | "ca-ES" | "ca-ES-valencia",
+  messages: Record<string, Partial<Record<"en" | "ca-ES" | "ca-ES-valencia" | "gl-ES", string>>>,
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
 ): Strings {
   return Object.fromEntries(
     Object.entries(messages).flatMap(([code, words]) =>

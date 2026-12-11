@@ -7,7 +7,11 @@ import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
 import { catalanRecovery, valencianRecovery } from "./strings/recovery.js";
 import { catalanTableAllergies, valencianTableAllergies } from "./strings/table-allergies.js";
-import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in.js";
+import {
+  catalanSignInAndShell,
+  galicianSignInAndShell,
+  valencianSignInAndShell,
+} from "./strings/sign-in.js";
 
 // The till's string catalogue. English is the source of truth: `StringKey` is derived from `en`'s
 // keys, and `es` is typed `Record<StringKey, string>`, so a key added without its Spanish sibling
@@ -6119,4 +6123,5 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...valencianPay,
     ...valencianTableAllergies,
   },
+  "gl-ES": galicianSignInAndShell,
 };
