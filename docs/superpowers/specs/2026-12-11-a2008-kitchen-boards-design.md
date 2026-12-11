@@ -4,7 +4,7 @@ Status: approved by the owner, 11 December 2026 (the drawings and the answers qu
 Written for the building lane, its plan reader and the design-review lane.
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-11-kitchen-boards/`.
-`png/k1` to `png/k16` (no k10), each `-light` and `-dark`; `html/build.cjs` writes the pages and retakes
+`png/k1` to `png/k18` (no k10), each `-light` and `-dark`; `html/build.cjs` writes the pages and retakes
 the pictures (`PW=<the workspace's playwright index.js> node build.cjs`); `NOTES.md` lists every frame;
 `today/` holds the screens as they were on 11 Dec; `critique-2026-12-11.md` is the critique behind this
 (28 findings, F1 to F28; also in the main checkout's git-ignored `apps/till/.impeccable/critique/`).
@@ -73,6 +73,26 @@ owner saw it, then the label picked or the words typed.
     late and flashes red when something is forgotten (a steady ring with reduced motion), each dot in a
     fixed slot so tabs never move. Right?" → **"Yes, add to the spec"**.
 
+15. **"what about the screen that shows the whole order?"** Offered three readings (the "Also on this
+    order" list on station cards, missing from the drawings; the pass; the old Tickets view), and asked
+    "Is it the first one you mean, or something else?": **"yes"**.
+16. Shown "Also on this order" drawn on station cards, asked to add it to the spec: **"Yes, add to the
+    spec"**, followed by **"i wonder if it is more specific than that, eg not the whole order but i'm
+    interested in this station (which i run) and this other station (read only view)"**.
+17. "A station screen that runs Kitchen and watches Deli prep read-only: in the device profile each
+    station would be Runs / Watches / not shown. How should the watched station appear on the screen?"
+    → **"on my cards. but i don't think we should define this in the profile. each station can configure
+    their own setup. but there is overlap with the tabbed version. which tabs do we show? read-write or
+    also read-only? (for a pass display they'd all be read only) with tabs, if i have x and y as
+    read-write and z as read only, what do i show as "also on this order" when i'm on tab x? y and
+    z?"**
+18. "When a screen watches nothing, what does it show?" → **"Nothing (Recommended)"**.
+19. Shown a "Watch stations" menu: **"we need a way to choose which stations we control too. so the
+    device profile would say show stations X, Y, Z. the device would choose that it wants to control X
+    and Y, and watch Z. Similarly the station could just choose to control X and to watch nothing"**.
+20. Shown the Stations panel (Control / Watch / Off per station, Merged or Tabs): **"Yes, add to the
+    spec"**.
+
 Also decided in the same session but built separately: "Remove all three" messages after Send on the
 till (queued to lane D through the watcher inbox, 11 Dec 14:53). Not part of A2008.
 
@@ -94,8 +114,11 @@ till (queued to lane D through the watcher inbox, 11 Dec 14:53). Not part of A20
    goes (F7, F8, F28).
 9. Pass display looks like what it is (F20).
 10. A profile change keeps the old board until the new one draws (F17, F18).
-11. The device chooses its own text size and its Merged/Tabs view in the ⋮ menu.
+11. The device chooses its own text size, and in a Stations panel which of its profile's stations it
+    controls, watches or leaves off, and Merged or Tabs (3.13).
 12. The dashboard's Pass switch says what it allows (F9).
+13. Station cards list the order's dishes at the screen's other controlled or watched stations
+    ("Also on this order", 3.6).
 
 ## 3. How it looks
 
@@ -117,8 +140,8 @@ menu as its last row where shown.
 ### 3.2 The ⋮ menu (`k2`, `k12`)
 
 A 300 px menu under the ⋮ button with rows 52 px tall: Language (current value, chevron), Theme (current
-value), Text size (current value), Stations (current value: Merged or Tabs; only on a station screen
-covering more than one station), a divider, Help, About Waitron. Each value row opens its choices the way
+value), Text size (current value), Stations (a short summary: "2 controlled · 1 watched", "Kitchen · 1 watched"; opens the
+Stations panel, 3.13; only on a station screen whose profile allows more than one station), a divider, Help, About Waitron. Each value row opens its choices the way
 today's language and theme controls do.
 
 ### 3.3 Column headings
@@ -182,6 +205,16 @@ Ready); see 3.5 for the caption that made "In progress" read wrong.
   secondary): one per card, replacing the one under every dish. It opens today's move dialog for the
   card's dishes.
 - **Station, Ready card:** "Back to Preparing", quiet secondary, 52 px.
+- **"Also on this order" (station cards; `k3`, `k15`):** between the dishes and the action area, a
+  section on the page's grey (`--wt-color-bg`), 10 × 16 px padding: the heading "Also on this order"
+  (15 px bold muted), then one 30 px row per dish: the station's colour dot, the quantity and kitchen
+  name (17 px semibold), "· station name" (muted), and at the right its state (17 px semibold muted:
+  "Waiting", "Preparing", "On hold"; "Ready" in the success colour). Dishes of the same course first.
+  It lists that order's dishes from the stations this screen controls or watches (3.13) whose cards are
+  not on screen now: on Tabs, the other controlled stations and the watched ones; on Merged or a
+  one-station screen, the watched ones. View only. With nothing to list, the section is not drawn (so
+  a screen that controls one station and watches none shows none). Today's separate "Goes with …" line
+  (`station.goes_with`) is dropped: the list names the stations.
 - **Pass, In progress card:** "Ready", teal.
 - **Pass, To fire card the pass releases:** "Fire", teal (today's rule for when Fire shows,
   `apps/till/src/state/pass-view.ts` around 116, is unchanged).
@@ -211,7 +244,8 @@ name.
 "Closed for today" (16 px muted), a divider, and one 52 px row: "Close for today" for an open station,
 "Open" for a closed one, each with today's confirmation.
 
-**Tabs (`k15`).** Under the header, a row of tabs, one per station, 60 px tall, divided from the board
+**Tabs (`k15`).** Under the header, a row of tabs, one per station the screen controls (watched
+stations are never tabs), 60 px tall, divided from the board
 by a hairline. Each tab: a fixed 22 px slot holding the station's dot, then its name at 19 px and its
 count (muted); a closed station reads "Upstairs bar · closed". The selected tab is extra bold in normal
 ink with a 4 px teal underline; the others semibold muted. The board under the tabs is that one
@@ -250,12 +284,25 @@ When the device's profile changes, the old board stays, dimmed to about 45 %, un
 1024 × 768: the same board, Overview hidden by default. 390 × 844: a 60 px header (18 px logo, the name,
 a Columns icon button, ⋮); each column a collapsible 52 px bar; cards full width.
 
-### 3.13 Dashboard: device profile, Kitchen screen tab (`k11`)
+### 3.13 The Stations panel (`k17`, `k18`)
+
+The ⋮ menu's Stations row opens a 470 px panel beside the menu: the heading "Stations" (17 px extra
+bold) and "Watched stations show on cards, view only" (15 px muted), then one 60 px row per station the
+device's profile allows: its colour dot and name, and at the right a three-way choice, **Control |
+Watch | Off** (the selected one filled in text colour, as the till's other pick-one choices). At least
+one station stays on Control: the last Control cannot be changed. When two or more are on Control, a
+last row "Stations I control" offers **Merged | Tabs**. The choices are kept on the device, as its
+theme is. Controlled stations are the screen's board (one board, Merged, or one tab each); watched
+stations appear only in "Also on this order"; Off stations do not appear. A Pass display has no
+Stations panel: it is view only.
+
+### 3.14 Dashboard: device profile, Kitchen screen tab (`k11`)
 
 Only the Pass switch changes its words: "Can fire and mark orders ready" becomes **"Marks orders ready,
 and fires courses that wait for the pass"**, in English, Spanish and Catalan
 (`device_profiles.till.pass_actions` in `apps/dashboard/src/i18n/strings.ts` and its twins). The same
-switch appears on a till profile's kitchen choice. Nothing else on the tab changes; Merged/Tabs and
+switch appears on a till profile's kitchen choice. The profile's Stations list now means the stations a device may show; the device chooses among them
+(3.13). Nothing else on the tab changes; Merged/Tabs, watching and
 text size are the device's own (section 1, answer 9).
 
 ## 4. Behaviour the box and the till need
@@ -274,8 +321,16 @@ text size are the device's own (section 1, answer 9).
    is removed from the Prep stations editor, and the boards always offer both (3.6). Whether its column
    is dropped is the plan's choice (no data carry-over is needed before go-live).
 5. **Undo on a dish:** a finished dish goes back to Preparing from its own row (3.6).
-6. **Tabs:** the device remembers its Merged or Tabs choice and its selected tab, as it remembers its
-   theme. Each tab needs its station's late and forgotten state from the reads the board already makes.
+6. **Tabs and the Stations panel:** the device remembers, for each station its profile allows, Control,
+   Watch or Off, its Merged or Tabs choice and its selected tab, as it remembers its theme. When the
+   profile's list changes, a station new to it starts on Control and one removed is forgotten. Each
+   tab needs its station's late and forgotten state from the reads the board already makes.
+7. **"Also on this order"** needs, for each card, the order's dishes at the watched and other
+   controlled stations with their state. Today's reads carry the whole order's other dishes
+   (`group.elsewhere`, drawn at `apps/till/src/widgets/station-queue.ts:532-549`); the board filters
+   them to the stations 3.6 names. A watched station's dishes are read only.
+8. A profile without "Marks dishes ready" keeps today's meaning: its controlled stations show no step
+   buttons. The plan checks how that sits with "at least one on Control".
 
 ## 5. Pieces used
 
@@ -299,5 +354,6 @@ to the shared pieces list and design-system.md in the same PR.
 - The guides (English and Spanish) change where they describe tapping a card or a dish, the device
   buttons, Merged/Stacked (now Merged/Tabs) and the Diet line, and the Prep stations guide loses "Done on the screen".
 - Suggested order: (1) the shared card with sizes, no Diet line, the header and ⋮ menu; (2) card and dish buttons, row Undo and the Undo bar, and the "Done on the screen" setting's
-  removal; (3) merged chips and their menus, station tags, Tabs in place of Stacked, Overview defaults; (4) held-card allergies (box side); (5)
+  removal; (3) merged chips and their menus, station tags, Tabs in place of Stacked, the Stations panel and
+  "Also on this order", Overview defaults; (4) held-card allergies (box side); (5)
   profile-change strip and faster pickup; (6) text size; (7) the dashboard switch's words.
