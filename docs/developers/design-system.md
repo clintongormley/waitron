@@ -1014,7 +1014,7 @@ does in every variant, except that a `loading` button keeps its loading look, an
 out of the tab order and swallows the click. `unavailable` applies to action buttons, not `href`
 links. `wt-spinner` on its own is
 a `role="progressbar"`, not a live region, so give `label` the localized text; beside a status text
-that announces itself, use `wt-spinner decorative`.
+that announces itself, use `wt-spinner decorative`. Set `--wt-spinner-play-state: paused` on a decorative ring that marks a reader waiting for a choice.
 
 Define a `wt-data-table`'s columns and cell content in the consuming screen so domain actions stay
 outside the primitive. Always supply `aria-label`; use its loading, empty and error properties

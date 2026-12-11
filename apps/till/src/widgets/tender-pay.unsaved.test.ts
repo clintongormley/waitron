@@ -414,19 +414,16 @@ it("reverted extras are exempt, and page Discard restores extras without chargin
   expect(unload()).toBe(false);
 });
 
-it("protects a changed simulator result until it is set back to Approve", async () => {
-  const { form } = await mount();
+it("leaves no simulator result in the draft when the demo reader is cancelled", async () => {
+  const { app, form } = await mount();
   form.cardProvider = "simulator";
   await form.updateComplete;
-  const choices = page
+  await click(form, ".pay-card");
+  const cancel = page
     .elementLocator(form)
-    .getByRole("radiogroup", { name: t("card.simulation_result") });
-  const decline = choices.getByRole("radio", { name: t("card.simulation_declined") });
-  const approve = choices.getByRole("radio", { name: t("card.simulation_captured") });
-  expect(unload()).toBe(false);
-  await decline.click();
-  expect(unload()).toBe(true);
-  await approve.click();
+    .getByRole("button", { name: t("bill_pay.cancel_reader") });
+  await cancel.click();
+  expect(app.collects).toEqual([]);
   expect(unload()).toBe(false);
 });
 

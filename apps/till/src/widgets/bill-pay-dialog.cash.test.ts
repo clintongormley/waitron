@@ -302,7 +302,10 @@ it("keeps the card from charging a Table amount until the added tip is checked",
   expect(text(charge)).toContain(money("25.00"));
   charge.click();
   await el.updateComplete;
-  expect(taken).toEqual([{ quote: el.checkedQuote }]);
+  expect(taken).toEqual([]);
+  find(el, "[data-demo-reader-captured]")!.click();
+  await el.updateComplete;
+  expect(taken).toEqual([{ quote: el.checkedQuote, simulationOutcome: "captured" }]);
 });
 
 it("keeps the Table amount fixed on Other card machine until staff go back", async () => {

@@ -704,6 +704,10 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
+- **Practice with card readers (A2002).** Verify NFC, QR and list pairing on Demo and Prepare
+  boxes. Prepare also needs a separate reader check that takes and immediately refunds a small
+  charge. [Plan](superpowers/plans/2026-12-11-a2002-demo-card-reader.md#after-the-first-pr)
+
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
   the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left
   open by A1806 and by A1854, #5407; [A1854 spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md)).

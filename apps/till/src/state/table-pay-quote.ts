@@ -116,6 +116,10 @@ export interface TablePayQuoteRequest {
   cash: boolean;
 }
 
+export function quoteKeyOf(request: TablePayQuoteRequest | null): string {
+  return request === null ? "" : JSON.stringify(request);
+}
+
 export interface TablePayQuote {
   request: TablePayQuoteRequest;
   preview: AllocationPreview | null;

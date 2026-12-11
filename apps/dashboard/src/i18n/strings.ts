@@ -3783,11 +3783,6 @@ export const en = {
   "payments.abandoned.confirmed": "Refund confirmed",
   "payments.abandoned.unconfirmed": "Unconfirmed. Check SumUp before refunding.",
   "payments.checks_title": "Check card payments",
-  "payments.settings_heading": "Settings",
-  "payments.settings_refreshed": "Payment settings changed while you were editing.",
-  "payments.test_providers_label": "Use card providers' test accounts",
-  "payments.test_providers_hint":
-    "On this Prepare box, take card payments through your provider's test account instead of the card simulator.",
   "payments.refunds.title": "Refund comparison",
   "payments.refunds.matches": "Confirmed refund matches",
   "payments.refunds.agreements": "Unverified agreements",
@@ -9226,11 +9221,6 @@ export const es: Record<StringKey, string> = {
   "payments.abandoned.confirmed": "Devolución confirmada",
   "payments.abandoned.unconfirmed": "Sin confirmar. Comprueba SumUp antes de devolver.",
   "payments.checks_title": "Comprobar pagos con tarjeta",
-  "payments.settings_heading": "Ajustes",
-  "payments.settings_refreshed": "Los ajustes de pago cambiaron mientras los editabas.",
-  "payments.test_providers_label": "Usar las cuentas de prueba de los proveedores de tarjetas",
-  "payments.test_providers_hint":
-    "En este servidor configurado para Preparar, cobra con la cuenta de prueba de tu proveedor en lugar del simulador de tarjetas.",
   "payments.refunds.title": "Comparación de devoluciones",
   "payments.refunds.matches": "Devoluciones con coincidencia confirmada",
   "payments.refunds.agreements": "Coincidencias sin verificar",

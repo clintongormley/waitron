@@ -737,6 +737,7 @@ it("switches the button off while a card payment's outcome is unknown, saying wh
   await openDialog(el, "rest");
   expect(deferredReason(el)).toBe("");
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-captured]");
   await press(el, "[data-pay-confirm]");
   expect(api.takeBillPayment).toHaveBeenCalledTimes(2);
   const button = payDialog(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(

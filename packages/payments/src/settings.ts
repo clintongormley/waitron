@@ -15,7 +15,6 @@ export interface OtherCardMachine {
 interface PaymentsDocument {
   providers: Record<string, boolean>;
   tipsEnabled: boolean;
-  testProviders: boolean;
   otherCardMachines: OtherCardMachine[];
 }
 
@@ -60,7 +59,6 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
   defaults: () => ({
     providers: {},
     tipsEnabled: false,
-    testProviders: false,
     otherCardMachines: [],
   }),
   parse(doc) {
@@ -68,12 +66,11 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       return { ok: false, field: "doc" };
     const value = doc as Record<string, unknown>;
     const extra = Object.keys(value).find(
-      (key) => !["providers", "tipsEnabled", "testProviders", "otherCardMachines"].includes(key),
+      (key) => !["providers", "tipsEnabled", "otherCardMachines"].includes(key),
     );
     if (extra !== undefined) return { ok: false, field: extra };
-    const { tipsEnabled = false, testProviders = false } = value;
+    const { tipsEnabled = false } = value;
     if (typeof tipsEnabled !== "boolean") return { ok: false, field: "tipsEnabled" };
-    if (typeof testProviders !== "boolean") return { ok: false, field: "testProviders" };
     if (
       typeof value.providers !== "object" ||
       value.providers === null ||
@@ -91,7 +88,6 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       doc: {
         providers: { ...value.providers } as Record<string, boolean>,
         tipsEnabled,
-        testProviders,
         otherCardMachines,
       },
     };

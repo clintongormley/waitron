@@ -11,15 +11,12 @@ import "./venue-payments-panel.js";
 
 const initial: PaymentSettingsView = {
   tipsEnabled: false,
-  testProviders: true,
-  testProvidersAvailable: false,
   revision: 3,
 };
 
 async function mount(
-  testProvidersAvailable = false,
-  savePaymentSettings = vi.fn(async (draft) => ({ ...draft, testProvidersAvailable, revision: 4 })),
-  getPaymentSettings = async () => ({ ...initial, testProvidersAvailable }),
+  savePaymentSettings = vi.fn(async (draft) => ({ ...draft, revision: 4 })),
+  getPaymentSettings = async () => initial,
 ) {
   setLocale("en");
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
@@ -51,10 +48,8 @@ it("draws the Payments box with the tips switch alone and keeps Save quiet until
   await expect.element(save).toBeDisabled();
   await tips.click();
   await save.click();
-  // Test accounts were read on, but a box that is not a Prepare box never sends them on.
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
     tipsEnabled: true,
-    testProviders: false,
     revision: 3,
   });
   await expect.element(save).toBeDisabled();
@@ -65,32 +60,19 @@ it("draws the tips hint under the switch's label, smaller and muted", async () =
   expectHintUnderLabel(el.shadowRoot!, "Staff can add a tip when taking a payment at the till.");
 });
 
-it("sends test accounts exactly as read on a Prepare box", async () => {
-  const { savePaymentSettings } = await mount(true);
-  await page.getByText("Offer tips at the till", { exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
-    tipsEnabled: true,
-    testProviders: true,
-    revision: 3,
-  });
-});
-
-it("keeps the person's tips change and refreshes test accounts after a newer save", async () => {
-  const prepare = { ...initial, testProvidersAvailable: true };
+it("keeps the person's tips change after a newer save", async () => {
   const getPaymentSettings = vi
     .fn()
-    .mockResolvedValueOnce(prepare)
-    .mockResolvedValue({ ...prepare, tipsEnabled: false, testProviders: false, revision: 4 });
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValue({ ...initial, revision: 4 });
   const savePaymentSettings = vi
     .fn()
     .mockRejectedValueOnce({ code: "settings.out_of_date", params: { revision: 4 } })
     .mockImplementation(async (draft) => ({
       ...draft,
-      testProvidersAvailable: true,
       revision: 5,
     }));
-  await mount(true, savePaymentSettings, getPaymentSettings);
+  await mount(savePaymentSettings, getPaymentSettings);
   const tips = page.getByRole("switch", { name: "Offer tips at the till" });
   await page.getByText("Offer tips at the till", { exact: true }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
@@ -104,27 +86,21 @@ it("keeps the person's tips change and refreshes test accounts after a newer sav
   expect(savePaymentSettings).toHaveBeenCalledTimes(1);
   await save.click();
   expect(savePaymentSettings.mock.calls).toEqual([
-    [{ tipsEnabled: true, testProviders: true, revision: 3 }],
-    [{ tipsEnabled: true, testProviders: false, revision: 4 }],
+    [{ tipsEnabled: true, revision: 3 }],
+    [{ tipsEnabled: true, revision: 4 }],
   ]);
   await expect.element(save).toBeDisabled();
 });
 
 it("says what failed beside Save and keeps the draft", async () => {
-  const savePaymentSettings = vi
-    .fn()
-    .mockRejectedValue({ code: "payment.test_providers_prepare_only" });
-  await mount(true, savePaymentSettings);
+  const savePaymentSettings = vi.fn().mockRejectedValue({ code: "server.unavailable" });
+  await mount(savePaymentSettings);
   const tips = page.getByRole("switch", { name: "Offer tips at the till" });
   await tips.click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect
-    .element(
-      page.getByText(
-        "You can use test accounts on a Prepare box only. Your changes were not saved.",
-      ),
-    )
+    .element(page.getByText(codeMessage("server.unavailable"), { exact: true }))
     .toBeVisible();
   await expect.element(tips).toBeChecked();
   await expect.element(save).toBeEnabled();

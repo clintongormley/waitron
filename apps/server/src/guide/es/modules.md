@@ -14,17 +14,11 @@ Los filtros **Habilitado**, **Deshabilitado** y **Todos** muestran el estado de 
 de su configuración. **Añadir un módulo** muestra los módulos deshabilitados en la misma lista.
 Elige **Todas las categorías** para ver todos los módulos opcionales.
 
-## Activar las propinas o una cuenta de prueba {#payment-settings}
+## Activar las propinas {#payment-settings}
 
 Abre **Ajustes del local → Local** y busca **Pagos**. Activa **Ofrecer propina en la caja** y
 pulsa **Guardar**. Con las propinas activadas, **Cobrar** en la cuenta de una mesa muestra primero
 al cliente su cuenta.
-
-En un servidor configurado para Preparar, configura primero las credenciales de prueba de tu
-proveedor en **Módulos**. Abre **Lectores de tarjetas** en **Hardware**. En **Ajustes**, arriba
-de la página, activa
-**Usar las cuentas de prueba de los proveedores de tarjetas** y pulsa **Guardar**.
-Desactiva la opción para volver al simulador de tarjetas.
 
 ## Desconectar un proveedor de tarjetas {#disconnect-provider}
 

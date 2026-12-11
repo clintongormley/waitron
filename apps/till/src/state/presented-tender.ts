@@ -16,7 +16,11 @@ interface PresentedTenderHost {
   held(open: PresentedPaying): boolean;
   show(open: PresentedPaying): void;
   start(): void;
-  payOnReader(id: number, bill: PartyBill, readerId: string | undefined): Promise<void>;
+  payOnReader(
+    id: number,
+    bill: PartyBill,
+    detail: Extract<PresentedPayDetail, { method: "card" }>,
+  ): Promise<void>;
   payWhole(
     tender: ConfirmPaymentDetail,
     refused: (error: unknown, earlierUnanswered: boolean) => boolean,
@@ -42,7 +46,7 @@ export class PresentedTender {
     this.host.show({ ...open, refusal: null });
     this.host.start();
     if (detail.method === "card") {
-      await this.host.payOnReader(open.id, bill, detail.readerId);
+      await this.host.payOnReader(open.id, bill, detail);
       return;
     }
     const tender: ConfirmPaymentDetail =

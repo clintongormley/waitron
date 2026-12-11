@@ -3203,21 +3203,17 @@ describe("payments settings", () => {
   });
   const put = (body: object) => send(app, "PUT", path, { cookie: venue.managerCookie, body });
 
-  it("returns the switches and requires hardware management", async () => {
+  it("returns tips settings and requires hardware management", async () => {
     const response = await send(app, "GET", path, { cookie: venue.managerCookie });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       tipsEnabled: false,
-      testProviders: false,
-      testProvidersAvailable: false,
       revision: 0,
     });
     for (const method of ["GET", "PUT"] as const) {
       const refused = await send(app, method, path, {
         cookie: venue.staffCookie,
-        ...(method === "PUT"
-          ? { body: { tipsEnabled: true, testProviders: false, revision: 0 } }
-          : {}),
+        ...(method === "PUT" ? { body: { tipsEnabled: true, revision: 0 } } : {}),
       });
       expect(refused.status).toBe(403);
       expect(await refused.json()).toMatchObject({
@@ -3226,29 +3222,21 @@ describe("payments settings", () => {
     }
   });
 
-  it("saves tips on Live, refuses practice providers and preserves provider choices", async () => {
+  it("saves tips on Live and preserves provider choices", async () => {
     await withTransaction(suite.db, (tx) =>
       saveSettings(tx, PAYMENTS_SETTINGS, {
         doc: {
           providers: { stripe: false },
           tipsEnabled: false,
-          testProviders: false,
           otherCardMachines: [],
         },
         expectedRevision: 0,
         personId: null,
       }),
     );
-    const denied = await put({ tipsEnabled: true, testProviders: true, revision: 1 });
-    expect(denied.status).toBe(409);
-    expect(await denied.json()).toEqual({
-      error: { code: "payment.test_providers_prepare_only", params: {} },
-    });
-    expect((await readPaymentsSettings(suite.db)).revision).toBe(1);
-
-    const saved = await put({ tipsEnabled: true, testProviders: false, revision: 1 });
+    const saved = await put({ tipsEnabled: true, revision: 1 });
     expect(saved.status).toBe(200);
-    const stale = await put({ tipsEnabled: false, testProviders: false, revision: 1 });
+    const stale = await put({ tipsEnabled: false, revision: 1 });
     expect(stale.status).toBe(409);
     expect(await stale.json()).toEqual({
       error: { code: "settings.out_of_date", params: { module: "payments", revision: 2 } },
@@ -3257,7 +3245,6 @@ describe("payments settings", () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
-        testProviders: false,
         otherCardMachines: [],
       },
       revision: 2,
@@ -3266,13 +3253,11 @@ describe("payments settings", () => {
 
   it.each([
     ["tipsEnabled", null],
-    ["testProviders", "true"],
     ["revision", -1],
     ["revision", 0.5],
   ])("refuses an invalid %s", async (field, value) => {
     const response = await put({
       tipsEnabled: false,
-      testProviders: false,
       revision: 0,
       [field]: value,
     });
@@ -3320,7 +3305,6 @@ describe("other card machines", () => {
         doc: {
           providers: { stripe: false },
           tipsEnabled: true,
-          testProviders: true,
           otherCardMachines: [],
         },
         expectedRevision: 0,
@@ -3352,7 +3336,6 @@ describe("other card machines", () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
-        testProviders: true,
         otherCardMachines: body.otherCardMachines,
       },
       revision: 2,
@@ -3468,7 +3451,7 @@ describe("other card machines", () => {
 });
 
 describe("provider On/Off", () => {
-  it("preserves the saved tips and practice switches when an administrator changes a provider", async () => {
+  it("preserves saved tips when an administrator changes a provider", async () => {
     const venue = await seedVenueWithStaff();
     const [admin] = await seedPersons(suite.db, { displayName: "Administrator", role: "admin" });
     const session = await withTransaction(suite.db, async (tx) => {
@@ -3476,7 +3459,6 @@ describe("provider On/Off", () => {
         doc: {
           providers: { sumup: false },
           tipsEnabled: true,
-          testProviders: true,
           otherCardMachines: [],
         },
         expectedRevision: 0,
@@ -3498,7 +3480,6 @@ describe("provider On/Off", () => {
       doc: {
         providers: { sumup: false, stripe: false },
         tipsEnabled: true,
-        testProviders: true,
         otherCardMachines: [],
       },
       revision: 2,

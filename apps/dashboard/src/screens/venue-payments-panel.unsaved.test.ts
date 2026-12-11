@@ -29,8 +29,6 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
     api: {
       getPaymentSettings: async () => ({
         tipsEnabled: false,
-        testProviders: false,
-        testProvidersAvailable: true,
         revision: 0,
       }),
     } as DashboardApi,
@@ -55,13 +53,10 @@ it("leaves without asking once the change is saved", async () => {
     api: {
       getPaymentSettings: async () => ({
         tipsEnabled: false,
-        testProviders: false,
-        testProvidersAvailable: false,
         revision: 1,
       }),
       savePaymentSettings: async (draft: object) => ({
         ...draft,
-        testProvidersAvailable: false,
         revision: 2,
       }),
     } as unknown as DashboardApi,

@@ -1537,6 +1537,10 @@ it.each(["cash", "reader"] as const)(
       await pressCashFoot(tender);
     } else {
       await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!);
+      const approve = () =>
+        tender.shadowRoot!.querySelector<HTMLElement>("[data-demo-reader-captured]");
+      await expect.poll(approve).not.toBeNull();
+      await userEvent.click(approve()!);
     }
     await expect.poll(() => vi.mocked(send).mock.calls.length).toBe(1);
     expect(api.markCollected).not.toHaveBeenCalled();
@@ -1654,6 +1658,7 @@ it("hands over a Ready order only after cash and card together pay the full amou
   await type(el, "amount", "25");
   inDialog(el, 'input[name="method"][value="card"]')!.click();
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-captured]");
   expect(vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request.method)).toEqual([
     "cash",
     "card",
@@ -1770,7 +1775,7 @@ it("checks Charge again before sending and repeats the exact unanswered payment"
     .fn()
     .mockResolvedValueOnce(allocation("35.00"))
     .mockResolvedValue(allocation("32.00"));
-  const takeBillPayment = vi.fn().mockRejectedValue({ code: "network" });
+  const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
   const { el } = await sentWaitingOrder(() => "no", {
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -1784,14 +1789,24 @@ it("checks Charge again before sending and repeats the exact unanswered payment"
   const charge = () => inDialog(el, "[data-quiet-pay-card]");
   await expect.poll(() => text(charge())).toContain(money("35.00"));
   await press(el, "[data-quiet-pay-card]");
+  expect(inDialog(el, "till-card-waiting")).toHaveProperty("amount", money("35.00"));
+  expect(takeBillPayment).not.toHaveBeenCalled();
+  await press(el, "[data-demo-reader-captured]");
   await expect.poll(() => text(charge())).toContain(money("32.00"));
   expect(takeBillPayment).not.toHaveBeenCalled();
 
   await press(el, "[data-quiet-pay-card]");
+  expect(inDialog(el, "till-card-waiting")).toHaveProperty("amount", money("32.00"));
+  await press(el, "[data-demo-reader-attempting]");
   await expect.poll(() => takeBillPayment.mock.calls.length).toBeGreaterThan(0);
   const first = takeBillPayment.mock.calls[0]!;
-  expect(first[1]).toMatchObject({ method: "card", entry: "reader", applied: "32.00" });
-  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  expect(first[1]).toMatchObject({
+    method: "card",
+    entry: "reader",
+    applied: "32.00",
+    simulationOutcome: "attempting",
+  });
+  await expect.poll(() => text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   await press(el, "[data-pay-confirm]");
   expect(takeBillPayment.mock.calls.at(-1)?.slice(0, 2)).toEqual(first.slice(0, 2));
   expect(takeBillPayment.mock.calls.length).toBeGreaterThan(1);
@@ -1861,6 +1876,7 @@ it("drops Charge after the Counter basket reloads during the kitchen check", asy
   await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
   const before = dialog(el)!.checkedQuote!.request.context;
   await press(el, "[data-quiet-pay-card]");
+  await press(el, "[data-demo-reader-captured]");
   expect(askOrderDeadEnds).toHaveBeenCalledOnce();
   redrawSavedCounterBasket(el);
   finish();
@@ -3398,6 +3414,7 @@ it("docked Counter Back skips a reader's retired second-card question", async ()
 
   await press(el, "[data-quiet-pay-card]");
   await press(el, "[data-pay-card-ask-take]");
+  await press(el, "[data-demo-reader-declined]");
   await expect.poll(() => dialog(el)?.refusal?.code).toBe("declined");
   expect(dialog(el)?.confirmationLocked).toBe(false);
   expect(api.takeBillPayment).toHaveBeenCalledOnce();

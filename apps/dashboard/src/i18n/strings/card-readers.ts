@@ -1,11 +1,6 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCardReaders = {
-  "payments.settings_heading": "Configuració",
-  "payments.settings_refreshed": "La configuració de pagaments ha canviat mentre l’editaves.",
-  "payments.test_providers_label": "Fes servir els comptes de prova dels proveïdors de targetes",
-  "payments.test_providers_hint":
-    "En aquest servidor de preparació, pots cobrar amb targeta amb el compte de prova del proveïdor, en lloc de fer servir el simulador.",
   "payments.readers_search": "Cerca lectors de targetes",
   "payments.readers_search_hint": "Cerca lectors",
   "payments.filter_provider_all": "Qualsevol proveïdor",
@@ -121,9 +116,6 @@ export const catalanCardReaders = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCardReaders = {
-  "payments.test_providers_label": "Usa els comptes de prova dels proveïdors de targetes",
-  "payments.test_providers_hint":
-    "En este servidor de preparació, pots cobrar amb targeta amb el compte de prova del proveïdor, en lloc d’usar el simulador.",
   "payments.readers_search": "Busca lectors de targetes",
   "payments.readers_search_hint": "Busca lectors",
   "payments.add_reader": "Afig un lector de targetes",

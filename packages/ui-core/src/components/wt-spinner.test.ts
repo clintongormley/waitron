@@ -52,6 +52,14 @@ test("the ring is not dimmed — inside a disabled busy button the disabled opac
   expect(getComputedStyle(el.shadowRoot!.querySelector(".ring")!).opacity).toBe("1");
 });
 
+test("can hold the decorative ring still", async () => {
+  const el = await mount("<wt-spinner decorative></wt-spinner>");
+  const ring = el.shadowRoot!.querySelector(".ring")!;
+  expect(getComputedStyle(ring).animationPlayState).toBe("running");
+  host.style.setProperty("--wt-spinner-play-state", "paused");
+  expect(getComputedStyle(ring).animationPlayState).toBe("paused");
+});
+
 test("an edge width override thickens the ring without changing the default", async () => {
   const el = await mount("<wt-spinner decorative></wt-spinner>");
   const ring = el.shadowRoot!.querySelector(".ring")!;

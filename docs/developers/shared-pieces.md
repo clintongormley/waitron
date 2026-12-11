@@ -104,7 +104,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
 - `wt-notice` displays a short message near the affected content. See **Unpaired**.
 - `wt-toast` announces a short, dismissible message such as a saved result or Undo. Its notice action moves below the message when the two would squeeze the text. See **2 new alerts**.
-- `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**.
+- `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**. The Demo card reader uses its still decorative ring while staff choose a result.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
 - `wt-count-badge` shows a count in a small badge with an optional status colour. The shared table puts its notice badge beside the funnel inside the Filters button. See **3**, **12**, **120** and **5** below the spinners.
 - `dashboard-status-dot` puts a small coloured dot, a hollow ring or a small spinner before a dashboard status word, which carries the meaning. It carries its own styles, so it works inside a `wt-data-table` cell. See a printed job's status in the print preview and in the Printers jobs table's Status column, and **Unpublished changes** in the Menus list's Status column. [Source](../../apps/dashboard/src/widgets/status-dot.ts)

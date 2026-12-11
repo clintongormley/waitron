@@ -6,17 +6,16 @@ import type { TillActiveReader } from "../api/device-session-api.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { payPaneInsets } from "../screens/table-action-panel-placement.js";
 import { typedAmount } from "../state/bill-payment.js";
-import { readerStopControl, readerStopPending } from "./card-waiting.js";
+import { DemoReaderStep, readerStopControl, readerStopPending } from "./card-waiting.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
 import { tipEntry } from "./tender-pay-tip.js";
 import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } from "./tender-pay.js";
 import "./reader-picker.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
+import { trackDialog } from "./track-dialog.js";
 
 export { typedAmountEntryStyles } from "./till-amount-entry.js";
-
-export type SimulationOutcome = NonNullable<CollectCardDetail["simulationOutcome"]>;
 
 interface TenderPayCardOptions {
   host: TillTenderPay;
@@ -26,8 +25,8 @@ interface TenderPayCardOptions {
   tipEntry: string;
   getTipTyped: () => boolean;
   setTipTyped: (value: boolean) => void;
-  simulationOutcome: SimulationOutcome;
-  chosenReaderId: string | undefined;
+  getChosenReaderId: () => string | undefined;
+  setChosenReaderId: (value: string) => void;
   getPickingReader: () => boolean;
   setPickingReader: (value: boolean) => void;
   readonly reading: "cash" | "card" | undefined;
@@ -87,15 +86,20 @@ const CARD_FAILURE_MESSAGES = new Map<string, StringKey>([
 
 export class TenderPayCard {
   readonly #options: TenderPayCardOptions;
+  readonly #demoReader: DemoReaderStep;
+  readonly #docked: ReturnType<typeof payPaneInsets>;
   #lastCollectDetail: CollectCardDetail = {};
   #cardOutcomeOrderId?: string;
 
   constructor(options: TenderPayCardOptions) {
     this.#options = options;
+    this.#demoReader = new DemoReaderStep(options.host);
+    this.#docked = payPaneInsets(options.host);
   }
 
   syncOutcome(changed: boolean): void {
     const { host } = this.#options;
+    if (host.cardProvider !== "simulator" || host.busy || changed) this.#demoReader.clear();
     if (this.#options.view === "card_outcome" && this.#cardOutcomeOrderId !== host.store.id)
       this.#options.view = "idle";
     if (changed && host.cardOutcome !== undefined) {
@@ -140,16 +144,55 @@ export class TenderPayCard {
         return;
       }
       const tip = typedAmount(this.#options.tipEntry);
-      this.#collectCard({
+      const readerId = this.#options.getChosenReaderId();
+      this.#offerCard({
         ...(host.tipsEnabled && tip !== null ? { tip } : {}),
-        ...(host.cardProvider === "simulator" && this.#options.chosenReaderId === undefined
-          ? { simulationOutcome: this.#options.simulationOutcome }
-          : {}),
-        ...(this.#options.chosenReaderId === undefined
-          ? {}
-          : { readerId: this.#options.chosenReaderId }),
+        ...(readerId === undefined ? {} : { readerId }),
       });
     });
+  }
+
+  #offerCard(detail: CollectCardDetail): void {
+    const { host, due } = this.#options;
+    if (host.cardProvider !== "simulator") {
+      this.#collectCard(detail);
+      return;
+    }
+    const orderId = host.store.id;
+    this.#demoReader.show({
+      heading: t("action.pay"),
+      subtitle: "",
+      amount: this.#cardTotal(due, detail.tip),
+      returnFocus: ".pay-card, .retry",
+      choose: (simulationOutcome) => {
+        if (host.store.id === orderId && !host.busy && host.cardProvider === "simulator")
+          this.#collectCard({
+            ...(detail.tip === undefined ? {} : { tip: detail.tip }),
+            simulationOutcome,
+          });
+      },
+    });
+  }
+
+  clearDemoReader(): void {
+    this.#demoReader.clear();
+  }
+
+  renderDemoReader() {
+    if (!this.#demoReader.open) return nothing;
+    const inset = this.#docked(
+      () => this.#options.host.readOrderSheetInsets?.() ?? { start: 0, end: 0 },
+    ).start;
+    return html`<wt-dialog
+      ${trackDialog()}
+      .open=${true}
+      .fullScreen=${true}
+      .panelInset=${inset}
+      ?data-pay-docked=${inset > 0}
+      .ariaLabel=${t("card.demo_reader")}
+      @wt-close=${() => this.#demoReader.cancel()}
+      >${this.#demoReader.render()}</wt-dialog
+    >`;
   }
 
   #onOtherCardTap(): void {
@@ -188,7 +231,8 @@ export class TenderPayCard {
       return;
     }
     this.#options.checkBeforeTender(() => {
-      if (this.#options.view === "card_outcome" && orderId === host.store.id) retry();
+      if (this.#options.view === "card_outcome" && orderId === host.store.id)
+        this.#offerCard(host.cardRetryDetail ?? this.#lastCollectDetail);
     });
   }
 
@@ -215,7 +259,7 @@ export class TenderPayCard {
 
   get #displayedReader(): TillActiveReader | undefined {
     const { host } = this.#options;
-    const id = this.#options.chosenReaderId ?? host.defaultReaderId;
+    const id = this.#options.getChosenReaderId() ?? host.defaultReaderId;
     return id === undefined ? undefined : host.activeReaders.find((reader) => reader.id === id);
   }
 
@@ -224,7 +268,7 @@ export class TenderPayCard {
   }
 
   #onReaderChosen(event: Event): void {
-    this.#options.chosenReaderId = (event as CustomEvent<{ readerId: string }>).detail.readerId;
+    this.#options.setChosenReaderId((event as CustomEvent<{ readerId: string }>).detail.readerId);
     this.#options.setPickingReader(false);
     this.#options.extrasChanged();
   }
@@ -276,7 +320,7 @@ export class TenderPayCard {
     if (!this.#options.getPickingReader()) return nothing;
     return html`<till-reader-picker
       .readers=${this.#pickableReaders}
-      .selectedReaderId=${this.#options.chosenReaderId ?? host.defaultReaderId}
+      .selectedReaderId=${this.#options.getChosenReaderId() ?? host.defaultReaderId}
       @reader-chosen=${(event: Event) => this.#onReaderChosen(event)}
       @reader-picker-cancel=${() => this.#onReaderPickerCancel()}
     ></till-reader-picker>`;
@@ -345,32 +389,7 @@ export class TenderPayCard {
     if (host.cardProvider === "none") return nothing;
     return html`
       <div class="card-extras">
-        ${this.#renderReaderControl()}
-        ${
-          host.cardProvider === "simulator" && this.#options.chosenReaderId === undefined
-            ? html`<div class="simulation-options">
-                <p>${t("card.simulation_help")}</p>
-                <wt-segmented-control
-                  name="simulationOutcome"
-                  hide-label
-                  equal-width
-                  .label=${t("card.simulation_result")}
-                  .options=${[
-                    { value: "captured", label: t("card.simulation_captured") },
-                    { value: "declined", label: t("card.simulation_declined") },
-                    { value: "attempting", label: t("card.simulation_attempting") },
-                  ]}
-                  .value=${this.#options.simulationOutcome}
-                  @wt-change=${(event: CustomEvent<{ value: SimulationOutcome }>) => {
-                    event.stopPropagation();
-                    this.#options.simulationOutcome = event.detail.value;
-                    this.#options.extrasChanged();
-                  }}
-                ></wt-segmented-control>
-              </div>`
-            : nothing
-        }
-        ${this.#renderTip(".pay-card", () => false)}
+        ${this.#renderReaderControl()} ${this.#renderTip(".pay-card", () => false)}
       </div>
     `;
   }
@@ -395,9 +414,10 @@ export class TenderPayCard {
 
   renderCollecting() {
     const { host } = this.#options;
+    const prompt = host.cardProvider === "simulator" ? "bill_pay.sending_title" : "card.collecting";
     return html`
       <div class="summary collecting">
-        ${readerStopPending(host.readerStop?.status) ? nothing : html`<p class="prompt">${t("card.collecting")}</p>`}
+        ${readerStopPending(host.readerStop?.status) ? nothing : html`<p class="prompt">${t(prompt)}</p>`}
       </div>
       <div class="actions">
         ${

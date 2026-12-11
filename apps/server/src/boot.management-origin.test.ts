@@ -1,5 +1,3 @@
-import { PAYMENTS_SETTINGS } from "@waitron/payments";
-import { saveSettings } from "@waitron/db";
 import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
 import { useTestProducer } from "./testing/test-producer.js";
 import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
@@ -186,26 +184,17 @@ const url = (path: string) => `http://127.0.0.1:${httpPort()}${path}`;
 const otherPort = () => `http://127.0.0.1:${httpPort() + 1}`;
 
 describe("the card-provider notice in the running server", () => {
-  it("starts a Prepare box on test accounts when the choice was saved", async () => {
-    await withServer(
-      { WAITRON_ONBOARDING_INTENT: "prepare" },
-      async ({ venue }) => {
-        const response = await fetch(url("/management-api/session/me"), {
-          headers: { cookie: venue.managerCookie },
-        });
-        expect(response.status).toBe(200);
-        expect(await response.json()).toMatchObject({ simulatedCardPayments: false });
-      },
-      async () => {
-        await withTransaction(suite.db, (tx) =>
-          saveSettings(tx, PAYMENTS_SETTINGS, {
-            doc: { ...PAYMENTS_SETTINGS.defaults(), testProviders: true },
-            expectedRevision: 0,
-            personId: null,
-          }),
-        );
-      },
-    );
+  it("starts a Prepare box with the simulator", async () => {
+    await withServer({ WAITRON_ONBOARDING_INTENT: "prepare" }, async ({ venue }) => {
+      const response = await fetch(url("/management-api/session/me"), {
+        headers: { cookie: venue.managerCookie },
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ simulatedCardPayments: true });
+      const till = await fetch(url("/api/till"), { headers: { cookie: venue.managerCookie } });
+      expect(till.status).toBe(200);
+      expect(await till.json()).toMatchObject({ cardProvider: "simulator" });
+    });
   });
 
   it("opens a dashboard's live updates from the position its sign-in check was given", async () => {
@@ -234,52 +223,13 @@ describe("the card-provider notice in the running server", () => {
       const saved = await fetch(url("/management-api/payments/settings"), {
         method: "PUT",
         headers: { ...headers, origin: TRUSTED, "content-type": "application/json" },
-        body: JSON.stringify({ tipsEnabled: true, testProviders: false, revision: 0 }),
+        body: JSON.stringify({ tipsEnabled: true, revision: 0 }),
       });
       expect(saved.status).toBe(200);
       expect(await firstEvent(before)).toContain(
         'event: ready\ndata: {"missed":[{"type":"settings.payments"}]}\n',
       );
       expect(await firstEvent(await position())).toContain('event: ready\ndata: {"missed":[]}\n');
-    });
-  });
-
-  it("switches new practice collections and the dashboard notice without restarting", async () => {
-    await withServer({ WAITRON_ONBOARDING_INTENT: "prepare" }, async ({ venue }) => {
-      const cookie = venue.managerCookie;
-      const get = async (path: string) => {
-        const response = await fetch(url(path), { headers: { cookie } });
-        expect(response.status).toBe(200);
-        return response.json();
-      };
-      const notice = () => get("/management-api/session/me");
-      const till = () => get("/api/till");
-      const save = async (testProviders: boolean, revision: number) => {
-        const response = await fetch(url("/management-api/payments/settings"), {
-          method: "PUT",
-          headers: { cookie, origin: TRUSTED, "content-type": "application/json" },
-          body: JSON.stringify({ tipsEnabled: false, testProviders, revision }),
-        });
-        expect(await answerOf(response)).toMatchObject({
-          status: 200,
-          body: { testProvidersAvailable: true },
-        });
-      };
-
-      expect(await notice()).toMatchObject({ simulatedCardPayments: true });
-      const before = await till();
-      expect(before).toMatchObject({ cardProvider: "simulator" });
-      await save(true, 0);
-      expect(await notice()).toMatchObject({ simulatedCardPayments: false });
-      const after = await till();
-      expect(after).toMatchObject({ cardProvider: "none" });
-      expect(after.setupRevision).not.toBe(before.setupRevision);
-      await save(false, 1);
-      expect(await notice()).toMatchObject({ simulatedCardPayments: true });
-      expect(await till()).toMatchObject({
-        cardProvider: "simulator",
-        setupRevision: before.setupRevision,
-      });
     });
   });
 });

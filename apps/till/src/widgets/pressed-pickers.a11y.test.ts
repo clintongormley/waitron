@@ -7,6 +7,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TillStationScreen } from "../screens/till-station-screen.js";
 import type { TillTenderPay } from "./tender-pay.js";
+import { deepActive } from "../../test/cash-pay.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "../screens/till-station-screen.js";
 import "./tender-pay.js";
@@ -93,7 +94,7 @@ for (const locale of ["en", "es"]) {
           });
         });
 
-        it(`simulation picker exposes the selected radio at ${width}`, async () => {
+        it(`demo reader offers keyboard-accessible outcomes at ${width}`, async () => {
           setLocale(locale);
           await page.viewport(width, 900);
           expect(window.innerWidth).toBe(width);
@@ -104,31 +105,16 @@ for (const locale of ["en", "es"]) {
             { store, cardProvider: "simulator" },
             theme,
           );
-          const picker = page
-            .elementLocator(el)
-            .getByRole("radiogroup", { name: t("card.simulation_result") });
-          const captured = picker
-            .getByRole("radio", { name: t("card.simulation_captured") })
-            .element() as HTMLButtonElement;
-          const declined = picker
-            .getByRole("radio", { name: t("card.simulation_declined") })
-            .element();
-          expect(captured.getAttribute("aria-checked")).toBe("true");
-          expect(declined.getAttribute("aria-checked")).toBe("false");
+          await userEvent.click(el.shadowRoot!.querySelector(".pay-card")!);
+          const screen = page.elementLocator(el);
+          const cancel = screen.getByRole("button", { name: t("bill_pay.cancel_reader") });
+          await expect.poll(deepActive).toBe(cancel.element());
           await expectNoA11yViolations(host);
-          await userEvent.click(declined);
-          await el.updateComplete;
-          expect(declined.getAttribute("aria-checked")).toBe("true");
-          expect(captured.getAttribute("aria-checked")).toBe("false");
-          await expectNoA11yViolations(host);
-          await page.screenshot({
-            path: `../../__screenshots__/a608/${locale}-${theme}-${width}-simulation.png`,
-          });
-          captured.focus();
-          await userEvent.keyboard(" ");
-          await el.updateComplete;
-          expect(captured.getAttribute("aria-checked")).toBe("true");
-          expect(declined.getAttribute("aria-checked")).toBe("false");
+          for (const choice of ["captured", "declined", "attempting"] as const) {
+            await userEvent.keyboard("{Tab}");
+            const button = screen.getByRole("button", { name: t(`card.simulation_${choice}`) });
+            await expect.poll(deepActive).toBe(button.element());
+          }
         });
       }
     });

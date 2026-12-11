@@ -6,7 +6,12 @@ import {
   otherCardPayStyles,
   openingMachine,
 } from "./other-card-pay.js";
-import { billPayConfirmation } from "./bill-pay-confirmation.js";
+import {
+  billPayConfirmation,
+  type BillPayConfirmDetail,
+  type PayRequest,
+  type PayWay,
+} from "./bill-pay-confirmation.js";
 import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
@@ -19,7 +24,11 @@ import {
   reconcileItemPicks,
   type PayLine,
 } from "./items-pay.js";
-import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import {
+  quoteKeyOf,
+  type TablePayQuote,
+  type TablePayQuoteRequest,
+} from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
@@ -76,11 +85,12 @@ import { guestTipLeavable, guestTipShown } from "../state/guest-tip.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
 import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
-import { payInput, payRadio, paySimulationFields, type PayAmountName } from "./bill-pay-input.js";
+import { payInput, payRadio, type PayAmountName } from "./bill-pay-input.js";
 import { payHeading, payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
 import {
   cardWaitingView,
+  DemoReaderStep,
   readerStopControl,
   readerStopPending,
   secondCardQuestion,
@@ -88,6 +98,7 @@ import {
   type BillReaderStopStatus,
   type ReaderStopControl,
   type SentCard,
+  type SimulationOutcome,
 } from "./card-waiting.js";
 import type { PayNotice } from "./pay-equipment.js";
 import { trackDialog } from "./track-dialog.js";
@@ -124,7 +135,6 @@ import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
-import type { ItemsInvoice } from "../api/item-payment-types.js";
 import {
   heldForEquipment,
   payNeedsReader,
@@ -149,25 +159,7 @@ import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";
-
-export type PayWay = PayChoice["kind"];
-export interface PayRequest {
-  choice: PayChoice;
-  pay: PayMethod;
-  card?: CardEntry;
-}
-
-export type BillPayConfirmDetail = {
-  readerId?: string;
-  manualCard?: Extract<CardEntry, { entry: "manual" }>;
-  ownReceipt?: true;
-  invoice?: ItemsInvoice;
-  quote?: TablePayQuote;
-};
-
-function quoteKeyOf(request: TablePayQuoteRequest | null): string {
-  return request === null ? "" : JSON.stringify(request);
-}
+export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confirmation.js";
 
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
@@ -302,7 +294,7 @@ export class TillBillPayDialog extends LitElement {
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
   readonly #cashFit = new PanelKeysFit(this, this.#compactKeys, CASH_PANEL);
-  @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
+  readonly #demoReader = new DemoReaderStep(this);
   get #shownRefusal(): PayRefusal | null {
     if (!this.#feedback.shows("refusal")) return null;
     if (this.refusal !== null || !this.#opening || (this.quietEntry && !this.#beforeManual))
@@ -357,6 +349,10 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
+    if (reason === "escape" && this.#demoReader.open) {
+      this.#demoReader.cancel();
+      return false;
+    }
     const step = this.scanning === "qr" ? "qr" : this.guest.step;
     if (reason === "escape" && step) {
       this.#backFromChild(step);
@@ -388,6 +384,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#demoReader.clear();
     clearTimeout(this.#quoteTimer);
     this.#quoteKey = "";
     this.#lastItemsQuote = null;
@@ -416,7 +413,6 @@ export class TillBillPayDialog extends LitElement {
       externalRef: this.externalRef,
       otherCardMachineId: this.otherCardMachineId,
       outside: this.outside,
-      simulationOutcome: this.simulationOutcome,
     };
   }
 
@@ -426,7 +422,6 @@ export class TillBillPayDialog extends LitElement {
       this.tipsEnabled,
       this.#keyed(value.method),
       this.sumUpConnected,
-      this.cardReader === "simulator",
       this.quiet && this.#tipsOnCard,
     );
   }
@@ -442,7 +437,6 @@ export class TillBillPayDialog extends LitElement {
     this.externalRef = value.externalRef;
     this.otherCardMachineId = value.otherCardMachineId;
     this.outside = value.outside;
-    this.simulationOutcome = value.simulationOutcome;
     this.#feedback.attempted = false;
     this.#editedAmounts.clear();
   }
@@ -520,6 +514,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (this.cardReader !== "simulator" || this.busy || this.confirmationLocked)
+      this.#demoReader.clear();
+    if (changed.has("preview") || changed.has("checkedQuote")) this.#demoReader.cancel();
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
     this.#guests.showing(this.balance);
     this.#askAgain();
@@ -822,7 +819,7 @@ export class TillBillPayDialog extends LitElement {
       return { choice, pay: { method: "cash", tendered: typedAmount(this.tendered)! } };
     const tip = this.tipsEnabled ? typedAmount(this.cardTip) : null;
     const pay: PayMethod = tip === null ? { method: "card" } : { method: "card", addedTip: tip };
-    if (!this.#keyed(method)) return { choice, pay, card: this.#readerEntry() };
+    if (!this.#keyed(method)) return { choice, pay, card: { entry: "reader" } };
     const ref = this.externalRef.trim();
     return {
       choice,
@@ -905,13 +902,6 @@ export class TillBillPayDialog extends LitElement {
     if (!this.handheld || this.autoPicking) return false;
     if (this.#opening) return payNeedsReader(this);
     return payRowWantsOpen(this.equipment, this.fixedReader);
-  }
-
-  #readerEntry(): CardEntry {
-    if (this.cardReader === "simulator")
-      return { entry: "reader", simulationOutcome: this.simulationOutcome };
-    // Pay with the device sheet names its reader when the payment is taken (`bill-pay-confirm`).
-    return { entry: "reader" };
   }
 
   #ownErrors(method = this.method): Map<Field, string> {
@@ -1172,7 +1162,10 @@ export class TillBillPayDialog extends LitElement {
   override render() {
     const moving = this.paymentsOnly
       ? null
-      : (this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting());
+      : (this.#demoReader.render() ??
+        this.#splitScreen() ??
+        this.#paidScreen() ??
+        this.#cardWaiting());
     const share = moving === null ? this.#guestShare() : null;
     const whole = moving === null && !this.paymentsOnly ? this.guestBill : null;
     const guest = share ? guestShareView(this.guestFacts!, this.balance) : whole;
@@ -1427,8 +1420,7 @@ export class TillBillPayDialog extends LitElement {
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
           : undefined,
       body: html`${this.#notices(
-        html`${payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined)}
-        ${!this.handheld && this.cardReader === "simulator" ? this.#simulationFields() : nothing}`,
+        payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
         !this.rowOpen,
         true,
       )}
@@ -2256,13 +2248,7 @@ export class TillBillPayDialog extends LitElement {
           },
         )
       : html`${this.tipsEnabled ? this.#cardTipField(errors) : nothing}
-        ${
-          this.#keyed(this.method)
-            ? this.#manualCardFields()
-            : this.cardReader === "simulator"
-              ? this.#simulationFields()
-              : nothing
-        }`;
+        ${this.#keyed(this.method) ? this.#manualCardFields() : nothing}`;
   }
 
   #quietTipEditor(errors: ReadonlyMap<Field, string>): TemplateResult {
@@ -2395,28 +2381,41 @@ export class TillBillPayDialog extends LitElement {
     )}`;
   }
 
-  #simulationFields(): TemplateResult {
-    return paySimulationFields(this.busy, (outcome, label) =>
-      this.#radio("simulation", outcome, label, this.simulationOutcome === outcome, () => {
-        this.simulationOutcome = outcome;
-      }),
-    );
-  }
-
   async #take(
     asked: PayRequest,
     preview: AllocationPreview,
     quote?: TablePayQuote,
     manualCard?: BillPayConfirmDetail["manualCard"],
+    simulationOutcome?: SimulationOutcome,
   ): Promise<void> {
     if (!this.isConnected || !this.#active || this.busy) return;
     const onReader = asked.card?.entry === "reader";
     if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
     if (this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
+    if (
+      onReader &&
+      this.cardReader === "simulator" &&
+      !this.confirmationLocked &&
+      simulationOutcome === undefined
+    ) {
+      const guest = this.chosenWay === "share" ? shareTitle(this.#run, Number(this.people)) : "";
+      this.#demoReader.show({
+        heading: t(`bill_pay.way_${this.chosenWay}`),
+        subtitle: [this.billName, guest].filter(Boolean).join(" · "),
+        amount: preview.charged!,
+        returnFocus: "[data-quiet-pay-card], [data-pay-confirm]",
+        choose: (outcome) => {
+          if (this.cardReader === "simulator" && !this.confirmationLocked)
+            void this.#take(asked, preview, quote, manualCard, outcome);
+        },
+      });
+      return;
+    }
     this.#feedback.dismiss("refusal");
     const reader =
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
-    this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
+    this.#sent =
+      reader && simulationOutcome === undefined ? sentCard(reader, preview.charged!) : null;
     const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
     const own = ownInvoiceAt(this, preview.applied);
     const ownLine = own === null ? this.savedInvoice : own.line;
@@ -2430,6 +2429,7 @@ export class TillBillPayDialog extends LitElement {
       this.#sentOwnInvoice ?? null,
     );
     this.#emit("bill-pay-confirm", {
+      ...(simulationOutcome === undefined ? {} : { simulationOutcome }),
       ...(quote === undefined ? {} : { quote }),
       ...(manualCard === undefined ? {} : { manualCard }),
       ...(reader?.id === undefined ? {} : { readerId: reader.id }),
@@ -2470,6 +2470,7 @@ export class TillBillPayDialog extends LitElement {
     const bottom = this.#bottomMessage(errors);
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
+    const waitsForCard = onReader && this.cardReader !== "simulator";
     return billPayConfirmation({ ...asked, machineName: this.sentMachineName }, preview, cash, {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),
@@ -2478,7 +2479,7 @@ export class TillBillPayDialog extends LitElement {
       recovery: recoveryLink(this.#shownRefusal),
       bottom,
       readerName: reader?.name,
-      collecting: this.busy && onReader && !readerStopPending(this.readerStop),
+      collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
       showTip: this.tipsEnabled && cash === null,
       busy: this.busy,
       unanswered,

@@ -1445,8 +1445,6 @@ it("uses one Venue connection retry for the four failed settings reads", async (
       }),
     getPaymentSettings: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
       tipsEnabled: true,
-      testProviders: false,
-      testProvidersAvailable: false,
       revision: 1,
     }),
     getVenuePrivacy: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({

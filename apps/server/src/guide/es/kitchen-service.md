@@ -5,11 +5,7 @@ evitar. Registra a la persona y asígnale sus platos en la
 [ventana de alergias](products.md#table-allergies) de la mesa. Estaciones recibe esas instrucciones
 junto con su trabajo.
 
-Con el simulador de pagos, los controles de cobro del mostrador y la ventana de pago de
-cuentas ofrecen **Aprobar**, **Rechazar** o **Sin respuesta** antes de pulsar **Tarjeta**. No se cobra ninguna tarjeta real. **Sin respuesta**
-mantiene el pago bloqueado para que puedas practicar su recuperación. En **Pagos** del panel,
-un encargado elige **Consultar al proveedor** y confirma. Así termina el intento de práctica sin
-registrar un cobro.
+Para practicar un cobro con tarjeta en un servidor en modo Demostración o Preparación, usa el [lector de tarjetas de demostración](card-readers.md#demo-card-reader).
 
 Para cobrar toda la cuenta o una parte en una mesa, abre **Cobrar** y usa la [ventana de pago](table-service.md#pay-window).
 

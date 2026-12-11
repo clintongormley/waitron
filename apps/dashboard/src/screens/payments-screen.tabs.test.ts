@@ -23,8 +23,6 @@ function api(readers: ReaderRow[] = [reader], overrides: Partial<DashboardApi> =
   return {
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: false,
-      testProviders: false,
-      testProvidersAvailable: false,
       revision: 0,
     }),
     listPaymentProviders: vi.fn().mockResolvedValue([]),
@@ -62,7 +60,6 @@ describe("Card readers tools", () => {
       const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
         api: api(readers, { listPaymentProviders: vi.fn().mockResolvedValue(providers) }),
         panels: [],
-        onboardingIntent: "prepare",
       });
       await vi.waitFor(() =>
         expect(
@@ -72,13 +69,10 @@ describe("Card readers tools", () => {
         ).toBeNull(),
       );
       expect(el.shadowRoot!.querySelector("wt-tabs")).toBeNull();
-      const settings = el.shadowRoot!.querySelector("dashboard-payments-settings");
-      expect(settings).not.toBeNull();
       const section = el.shadowRoot!.querySelector("[data-test=readers-section]")!;
       expect(section.querySelector("wt-data-table")?.getAttribute("aria-label")).toBe(
         "Card readers",
       );
-      expect(settings!.nextElementSibling).toBe(section);
       expect(el.shadowRoot!.querySelector("h2")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).toBeNull();
       const connect = el.shadowRoot!.querySelector<HTMLElement>("[data-test=connect-provider]")!;
@@ -100,7 +94,6 @@ describe("Card readers tools", () => {
           .mockResolvedValue([{ providerId: "acme", state: "not_connected" }]),
       }),
       panels: [],
-      onboardingIntent: "prepare",
     });
     const root = el.shadowRoot!;
     await vi.waitFor(() =>
@@ -133,7 +126,6 @@ describe("Card readers tools", () => {
       .toHaveAttribute("href", "/modules/view/card-providers/state/all/return-to/card-readers");
     expect(root.querySelector("wt-data-table")).toBeNull();
     expect(root.querySelector("[data-test=add-reader]")).toBeNull();
-    expect(root.querySelector("dashboard-payments-settings")).not.toBeNull();
     expect(root.querySelector("dashboard-other-card-machines")).not.toBeNull();
   });
 
@@ -375,7 +367,6 @@ describe("Card readers tools", () => {
 });
 
 const readerReads = [
-  "getPaymentSettings",
   "listPaymentProviders",
   "listReaders",
   "listReaderHolders",
@@ -397,7 +388,6 @@ it.each(["readers", "checks"] as const)(
       api: client,
       panels: [],
       surface,
-      onboardingIntent: "prepare",
     });
     const allowed = surface === "readers" ? readerReads : recoveryReads;
     const excluded = surface === "readers" ? recoveryReads : readerReads;
@@ -563,16 +553,9 @@ it.each([
         }),
       }),
       panels: [],
-      onboardingIntent: "prepare",
     });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("dashboard-payments-settings")).not.toBeNull(),
-    );
     const machines = el.shadowRoot!.querySelector("dashboard-other-card-machines")!;
     const section = el.shadowRoot!.querySelector("[data-test=readers-section]")!;
-    expect(el.shadowRoot!.querySelector("dashboard-payments-settings")!.nextElementSibling).toBe(
-      section,
-    );
     expect(section.nextElementSibling).toBe(machines);
     await vi.waitFor(() => expect(machines.sumUpConnected).toBe(!note));
     await vi.waitFor(() => expect(machines.shadowRoot!.querySelector("wt-input")).not.toBeNull());
@@ -641,107 +624,38 @@ it("drops the SumUp note when a later provider read fails", async () => {
   await vi.waitFor(() => expect(note()).not.toContain("SumUp is not connected"));
 });
 
-it("leaves the same section's gap between each heading and what is drawn above it", async () => {
+it("keeps the section gap between readers and other card machines", async () => {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api: api([reader], {
-      getPaymentSettings: vi.fn().mockResolvedValue({
-        tipsEnabled: false,
-        testProviders: true,
-        testProvidersAvailable: true,
-        revision: 0,
-      }),
       getOtherCardMachines: vi.fn().mockResolvedValue({ otherCardMachines: [], revision: 0 }),
     }),
     panels: [],
-    onboardingIntent: "prepare",
   });
   const root = el.shadowRoot!;
-  const inside = (host: string, selector: string) =>
-    root.querySelector(host)?.shadowRoot?.querySelector(selector) ?? null;
-  await vi.waitFor(() => {
-    expect(inside("dashboard-payments-settings", "wt-form-actions wt-button")).not.toBeNull();
-    expect(inside("dashboard-other-card-machines", "h2")).not.toBeNull();
-  });
+  const machinesHeading = () =>
+    root.querySelector("dashboard-other-card-machines")?.shadowRoot?.querySelector("h2");
+  await vi.waitFor(() => expect(machinesHeading()).not.toBeNull());
   const readers = root.querySelector("[data-test=readers-section]")!.getBoundingClientRect();
-  const settingsSave = inside(
-    "dashboard-payments-settings",
-    "wt-form-actions wt-button",
-  )!.getBoundingClientRect();
-  const machinesHeading = inside("dashboard-other-card-machines", "h2")!.getBoundingClientRect();
   const sectionGap = Number.parseFloat(
     getComputedStyle(el).getPropertyValue("--wt-space-5").trim() || "NaN",
   );
   expect(sectionGap).toBeGreaterThan(0);
-  expect(readers.top - settingsSave.bottom).toBe(sectionGap);
-  expect(machinesHeading.top - readers.bottom).toBe(sectionGap);
+  expect(machinesHeading()!.getBoundingClientRect().top - readers.bottom).toBe(sectionGap);
 });
 
-it("leaves the same section's gap above the readers when the test-accounts box shows a settings refusal", async () => {
+it("shows the practice notice above the readers without reading payment settings", async () => {
+  const client = api([reader]);
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
-    api: api([reader], {
-      getPaymentSettings: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
-      getOtherCardMachines: vi.fn().mockResolvedValue({ otherCardMachines: [], revision: 0 }),
-    }),
+    api: client,
     panels: [],
-    onboardingIntent: "prepare",
+    simulatedCardPayments: true,
   });
   const root = el.shadowRoot!;
-  const inside = (selector: string) =>
-    root.querySelector("dashboard-payments-settings")?.shadowRoot?.querySelector(selector) ?? null;
-  await vi.waitFor(() => {
-    expect(
-      inside('[data-test=read-error] [data-stage="failed"] [data-first-read-retry]'),
-    ).not.toBeNull();
-    expect(root.querySelector("[data-test=readers-section]")).not.toBeNull();
-  });
-  expect(inside("wt-form-actions")).toBeNull();
-  const readers = root.querySelector("[data-test=readers-section]")!.getBoundingClientRect();
-  const notice = inside("[data-test=read-error]")!.getBoundingClientRect();
-  const sectionGap = Number.parseFloat(
-    getComputedStyle(el).getPropertyValue("--wt-space-5").trim() || "NaN",
-  );
-  expect(sectionGap).toBeGreaterThan(0);
-  expect(readers.top - notice.bottom).toBe(sectionGap);
+  await vi.waitFor(() => expect(root.querySelector("[data-test=readers-section]")).not.toBeNull());
+  expect(
+    root
+      .querySelector("[data-test=simulator-banner]")
+      ?.nextElementSibling?.getAttribute("data-test"),
+  ).toBe("readers-section");
+  expect(client.getPaymentSettings).not.toHaveBeenCalled();
 });
-
-it("puts the test-accounts box straight under the simulated banner, at the top of the page", async () => {
-  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
-    api: api([reader], {
-      getPaymentSettings: vi.fn().mockResolvedValue({
-        tipsEnabled: false,
-        testProviders: false,
-        testProvidersAvailable: true,
-        revision: 0,
-      }),
-    }),
-    panels: [],
-    onboardingIntent: "prepare",
-  });
-  const root = el.shadowRoot!;
-  await vi.waitFor(() => expect(root.querySelector("[data-test=simulator-banner]")).not.toBeNull());
-  const settings = root.querySelector("dashboard-payments-settings")!;
-  expect(root.querySelector("[data-test=simulator-banner]")!.nextElementSibling).toBe(settings);
-  expect(settings.nextElementSibling).toBe(root.querySelector("[data-test=readers-section]"));
-  await vi.waitFor(() =>
-    expect(settings.shadowRoot!.querySelector("h2")?.textContent).toBe("Settings"),
-  );
-});
-
-it.each(["demo", "live", undefined] as const)(
-  "on a box set up for %s, draws no test-accounts box and never reads payment settings",
-  async (onboardingIntent) => {
-    const client = api([reader]);
-    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
-      api: client,
-      panels: [],
-      onboardingIntent,
-    });
-    await vi.waitFor(() => expect(client.listReaders).toHaveBeenCalled());
-    await vi.mocked(client.listReaders).mock.results[0]!.value;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=readers-section]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("dashboard-payments-settings")).toBeNull();
-    expect(client.getPaymentSettings).not.toHaveBeenCalled();
-  },
-);

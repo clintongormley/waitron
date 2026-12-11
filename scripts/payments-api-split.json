@@ -36,7 +36,7 @@
             }
           },
           "mountPaymentsProviderSettingsRoutes": {
-            "first": "local testProvidersAvailable",
+            "first": "local paymentSettingsAnswer",
             "last": "post /management-api/payments/providers/:id/disconnect",
             "parameters": {
               "app": "Hono",

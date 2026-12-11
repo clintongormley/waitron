@@ -293,6 +293,31 @@ const paidRows = (el: TillApp) =>
     .shares.map(({ detail }) => detail);
 
 describe("each guest's tip on their own share of a bill split equally", () => {
+  it("sends a guest's share and tip only after the demo reader approves", async () => {
+    const box = boxOf();
+    const el = await openPay(box, { tillOver: { cardProvider: "simulator" } });
+    await tap(el, "[data-guest-skip]");
+    await split(el, 3);
+    await guestAsked(el, 1, 3);
+    await tap(el, '[data-guest-tip="10"]');
+    await tap(el, "[data-guest-tip-done]");
+
+    await charge(el);
+    const reader = dialog(el)?.shadowRoot?.querySelector("till-card-waiting");
+    expect(reader?.amount).toBe(money("26.88"));
+    expect(box.sent()).toHaveLength(0);
+
+    await press(el, "[data-demo-reader-captured]");
+    await expect.poll(() => paidScreen(el)).not.toBeNull();
+    expect(box.sent()).toHaveLength(1);
+    expect(box.sent()[0]).toMatchObject({
+      kind: "share",
+      shareOf: 3,
+      addedTip: "2.44",
+      simulationOutcome: "captured",
+    });
+  });
+
   it("asks each guest before their Pay: guest 1's 10% is charged once, guest 2 starts with none", async () => {
     const box = boxOf();
     const el = await openPay(box);

@@ -110,6 +110,16 @@ async function choose(el: TillBillPayDialog, way: string): Promise<void> {
   await settle(el);
 }
 
+async function chargeCard(el: TillBillPayDialog): Promise<WtTopBar | null> {
+  root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+  await settle(el);
+  if (el.cardReader !== "simulator") return null;
+  const heading = root(el).querySelector<WtTopBar>(".reader-waiting wt-top-bar");
+  root(el).querySelector<HTMLElement>("[data-demo-reader-captured]")!.click();
+  await settle(el);
+  return heading;
+}
+
 /** Answers the latest quote with `applied`, presses Charge, and answers it as the app does. */
 async function pay(
   el: TillBillPayDialog,
@@ -133,13 +143,12 @@ async function pay(
     await settle(el);
   }
   const confirms = capture(el, "bill-pay-confirm");
-  root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
-  await settle(el);
+  const demoHeading = await chargeCard(el);
   expect(confirms).toHaveLength(1);
   el.busy = true;
   el.readerPaymentInFlight = true;
   await settle(el);
-  const waiting = root(el).querySelector("wt-top-bar");
+  const waiting = demoHeading ?? root(el).querySelector("wt-top-bar");
   el.readerPaymentInFlight = false;
   el.busy = false;
   el.balance = balanceOf(balance);
@@ -826,8 +835,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       await settle(el);
       root(el).querySelector<HTMLElement>('input[name="ownReceipt"][value="yes"]')!.click();
       const confirms = capture(el, "bill-pay-confirm");
-      root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
-      await settle(el);
+      await chargeCard(el);
       el.busy = true;
       await settle(el);
       // As the app holds a request left unanswered: its confirmation, locked, offering Check again.

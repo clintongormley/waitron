@@ -39,9 +39,11 @@ import { payNotice, payNoticeStyles, type SheetView } from "./pay-equipment.js";
 import {
   cardWaitingStyles,
   cardWaitingView,
+  DemoReaderStep,
   sentCard,
   type ReaderStopControl,
   type SentCard,
+  type SimulationOutcome,
 } from "./card-waiting.js";
 import type { PayNotice } from "./pay-equipment.js";
 import type { RetainedTender } from "./tender-pay.js";
@@ -64,7 +66,7 @@ type Method = "card" | "cash" | "manual";
 type Field = "tendered";
 
 export type PresentedPayDetail =
-  | { method: "card"; readerId?: string }
+  | { method: "card"; readerId?: string; simulationOutcome?: SimulationOutcome }
   | { method: "cash"; tendered: string }
   | ({
       method: "manual";
@@ -175,6 +177,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
+  @property({ attribute: false }) pendingSimulationOutcome?: SimulationOutcome;
   /** The phone is picking up a reader by itself; the row does not open for the missing reader
    * until that pick has answered. */
   @property({ type: Boolean }) autoPicking = false;
@@ -193,6 +196,7 @@ export class TillPresentedPayDialog extends LitElement {
   @state() private shownRefusal: PayRefusal | null = null;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
+  readonly #demoReader = new DemoReaderStep(this);
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   /** The card payment out on a reader. */
   #sent: SentCard | null = null;
@@ -203,6 +207,10 @@ export class TillPresentedPayDialog extends LitElement {
   readonly #baseline: EntryDraft = { externalRef: "" };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || this.busy) return false;
+    if (reason === "escape" && this.#demoReader.open) {
+      this.#demoReader.cancel();
+      return false;
+    }
     if (reason === "escape" && this.#cash.shown) {
       this.#backFromCash();
       return false;
@@ -220,6 +228,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#demoReader.clear();
     this.#dropDraft();
     this.#leave = undefined;
     super.disconnectedCallback();
@@ -301,6 +310,8 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.open || this.busy || changed.has("amount") || this.fixedReader === null)
+      this.#demoReader.clear();
     if (changed.has("open") && this.open) {
       this.#dropDraft();
       this.#cash.close();
@@ -404,7 +415,7 @@ export class TillPresentedPayDialog extends LitElement {
     this.#emit("presented-pay-resend");
   }
 
-  #take(method: Method): void {
+  #take(method: Method, simulationOutcome?: SimulationOutcome): void {
     if (!this.open || this.busy || this.confirmation !== undefined || this.#held(method)) return;
     if (method === "card" && !this.takesReaderCard) return;
     const manual = method === "manual" ? this.#manualCard() : undefined;
@@ -412,12 +423,27 @@ export class TillPresentedPayDialog extends LitElement {
     if (method === "cash" && !this.#cashCheck().ready) return;
     this.shownRefusal = null;
     const reader = method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
-    this.#sent = reader === null ? null : sentCard(reader, this.amount);
+    const demoOutcome = simulationOutcome ?? this.pendingSimulationOutcome;
+    if (method === "card" && this.fixedReader !== null && demoOutcome === undefined) {
+      this.#demoReader.show({
+        heading: t("bill_pay.way_whole"),
+        subtitle: this.billName,
+        amount: this.amount,
+        returnFocus: "[data-quiet-pay-card]",
+        choose: (outcome) => {
+          if (this.fixedReader !== null) this.#take("card", outcome);
+        },
+      });
+      return;
+    }
+    this.#sent =
+      reader === null || demoOutcome !== undefined ? null : sentCard(reader, this.amount);
     const detail: PresentedPayDetail =
       reader !== null
         ? {
             method: "card",
             ...(reader.id === undefined ? {} : { readerId: reader.id }),
+            ...(demoOutcome === undefined ? {} : { simulationOutcome: demoOutcome }),
           }
         : method === "cash"
           ? { method: "cash", tendered: this.#cash.toSend(this.amount)! }
@@ -432,7 +458,8 @@ export class TillPresentedPayDialog extends LitElement {
         : null;
     const panel =
       locked === null
-        ? (this.#cardWaiting() ??
+        ? (this.#demoReader.render() ??
+          this.#cardWaiting() ??
           (this.#cash.shown
             ? this.#cashScreen()
             : this.manualOpen
@@ -569,7 +596,9 @@ export class TillPresentedPayDialog extends LitElement {
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard
             ? {
-                retry: this.shownRefusal?.code === "declined",
+                retry:
+                  this.pendingSimulationOutcome !== undefined ||
+                  this.shownRefusal?.code === "declined",
                 disabled: this.#held("card"),
                 run: () => this.#take("card"),
               }

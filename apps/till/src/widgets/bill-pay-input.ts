@@ -99,19 +99,3 @@ export function payRadio(options: PayRadioOptions): TemplateResult {
     <span>${options.label}</span>
   </label>`;
 }
-
-export const SIMULATION_OUTCOMES = ["captured", "declined", "attempting"] as const;
-
-/** The simulated reader's result, one radio per outcome drawn by `radio`. */
-export function paySimulationFields(
-  busy: boolean,
-  radio: (outcome: (typeof SIMULATION_OUTCOMES)[number], label: string) => TemplateResult,
-): TemplateResult {
-  return html`<fieldset class="choice" data-pay-simulation ?disabled=${busy}>
-    <legend>${t("card.simulation_result")}</legend>
-    <p class="muted">${t("card.simulation_help")}</p>
-    <div class="options">
-      ${SIMULATION_OUTCOMES.map((outcome) => radio(outcome, t(`card.simulation_${outcome}`)))}
-    </div>
-  </fieldset>`;
-}

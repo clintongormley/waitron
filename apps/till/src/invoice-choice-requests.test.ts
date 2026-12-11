@@ -406,7 +406,11 @@ function nothingToPay(el: TillApp): void {
 }
 
 async function payNothing(el: TillApp, way: "cash" | "card"): Promise<void> {
-  if (way === "card") return tenderTap(el, ".pay-card");
+  if (way === "card") {
+    await tenderTap(el, ".pay-card");
+    await tenderTap(el, "[data-demo-reader-captured]");
+    return;
+  }
   await tenderTap(el, ".pay");
   await tenderTap(el, ".confirm");
 }
@@ -652,7 +656,7 @@ describe("the Counter's choice", () => {
 
   it("saved on an order sent without payment, is kept when Card pays it at nothing", async () => {
     const { el, api } = await placedFullInvoiceAtNothing();
-    await tenderTap(el, ".pay-card");
+    await payNothing(el, "card");
 
     await vi.waitFor(() => expect(api.pay).toHaveBeenCalledOnce());
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();

@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles, registerIcons, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -11,6 +12,11 @@ import { currentLocale, t } from "../i18n/t.js";
 import { payNotice, type PayNotice } from "./pay-equipment.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import type { BillReaderStopOutcome } from "../api/payments-api.js";
+import type { CollectCardDetail } from "./tender-pay.js";
+import { focusIn } from "./focus-in.js";
+import { mainLast, SidewaysFoot } from "./sideways-foot.js";
+
+export type SimulationOutcome = NonNullable<CollectCardDetail["simulationOutcome"]>;
 
 registerIcons({
   "reader-card":
@@ -121,6 +127,10 @@ export const cardWaitingStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
+  .demo-reader-foot > wt-button {
+    flex: 1;
+  }
+
   .reader-waiting-content .credited {
     align-self: stretch;
     margin: 0;
@@ -128,6 +138,103 @@ export const cardWaitingStyles = css`
     text-align: center;
   }
 `;
+
+interface DemoReaderPayment {
+  heading: string;
+  subtitle: string;
+  amount: string;
+  choose: (outcome: SimulationOutcome) => void;
+  returnFocus: string;
+}
+
+export class DemoReaderStep {
+  readonly #landscape: SidewaysFoot;
+  #step?: DemoReaderPayment;
+
+  constructor(private readonly host: LitElement) {
+    this.#landscape = new SidewaysFoot(host, "data-demo-reader-");
+  }
+
+  get open(): boolean {
+    return this.#step !== undefined;
+  }
+
+  show(step: DemoReaderPayment): void {
+    if (this.open) return;
+    this.#step = step;
+    this.host.requestUpdate();
+    void focusIn(this.host, "[data-demo-reader-cancel]");
+  }
+
+  clear(): void {
+    if (!this.open) return;
+    this.#step = undefined;
+    this.host.requestUpdate();
+  }
+
+  cancel(): void {
+    const step = this.#step;
+    if (step === undefined) return;
+    this.clear();
+    void focusIn(this.host, step.returnFocus);
+  }
+
+  render(): TemplateResult | null {
+    const step = this.#step;
+    if (step === undefined) return null;
+    const sideways = this.#landscape.matches;
+    const choose = (outcome: SimulationOutcome) => {
+      if (this.#step !== step) return;
+      this.clear();
+      step.choose(outcome);
+    };
+    return html`<wt-full-screen-panel class="reader-waiting" body-label=${step.heading}>
+      <wt-top-bar slot="header" .heading=${step.heading} .subtitle=${step.subtitle}></wt-top-bar>
+      <div class="reader-waiting-content">
+        <till-card-waiting
+          .amount=${formatMoney(step.amount, currentLocale())}
+          .reader=${t("card.demo_reader")}
+          .demo=${true}
+        ></till-card-waiting>
+        <div class="reader-waiting-stop">
+          <wt-button data-demo-reader-cancel variant="link" @click=${() => this.cancel()}>
+            ${t("bill_pay.cancel_reader")}
+          </wt-button>
+        </div>
+      </div>
+      <wt-foot-button-bar
+        class="demo-reader-foot"
+        slot="footer"
+        layout=${sideways ? "row" : nothing}
+      >
+        ${mainLast(
+          sideways,
+          html`<wt-button
+            variant="primary"
+            data-demo-reader-captured
+            @click=${() => choose("captured")}
+          >
+            ${t("card.simulation_captured")}
+          </wt-button>`,
+          html`<wt-button
+            variant="secondary"
+            data-demo-reader-declined
+            @click=${() => choose("declined")}
+          >
+            ${t("card.simulation_declined")}
+          </wt-button>`,
+          html`<wt-button
+            variant="secondary"
+            data-demo-reader-attempting
+            @click=${() => choose("attempting")}
+          >
+            ${t("card.simulation_attempting")}
+          </wt-button>`,
+        )}
+      </wt-foot-button-bar>
+    </wt-full-screen-panel>`;
+  }
+}
 
 function waitingStop(stop: ReaderStopControl): TemplateResult {
   const { status, refusal, request } = stop;
@@ -236,6 +343,10 @@ export class TillCardWaiting extends LitElement {
         --wt-spinner-track: var(--wt-color-surface-sunken);
       }
 
+      wt-spinner.still {
+        --wt-spinner-play-state: paused;
+      }
+
       wt-icon {
         inline-size: var(--wt-font-size-xl);
         block-size: var(--wt-font-size-xl);
@@ -283,31 +394,36 @@ export class TillCardWaiting extends LitElement {
   /** When the payment was sent, in epoch milliseconds. */
   @property({ type: Number }) since = 0;
   @property({ type: Boolean }) promptForCard = true;
+  @property({ type: Boolean }) demo = false;
 
   constructor() {
     super();
-    new TickingClock(this, 1000);
+    new TickingClock(this, 1000, () => !this.demo);
   }
 
   override render() {
     const seconds = Math.max(0, Math.floor((Date.now() - this.since) / 1000));
     return html`<div class="panel" data-pay-waiting>
       <div class="indicator" aria-hidden="true">
-        <wt-spinner decorative></wt-spinner>
+        <wt-spinner decorative class=${this.demo ? "still" : nothing}></wt-spinner>
         <wt-icon name="reader-card"></wt-icon>
       </div>
       <div role="status">
         ${
-          this.promptForCard
+          this.promptForCard && !this.demo
             ? html`<p class="lead" data-pay-collecting>${t("bill_pay.waiting_prompt")}</p>`
             : nothing
         }
         <p class="amount" data-pay-waiting-amount>${this.amount}</p>
         <p class="reader" data-pay-waiting-reader>${this.reader}</p>
       </div>
-      <p class="time" data-pay-waiting-since>
-        ${t("bill_pay.waiting_since").replace("{time}", () => elapsed(seconds))}
-      </p>
+      ${
+        this.demo
+          ? nothing
+          : html`<p class="time" data-pay-waiting-since>
+              ${t("bill_pay.waiting_since").replace("{time}", () => elapsed(seconds))}
+            </p>`
+      }
     </div>`;
   }
 }

@@ -93,6 +93,7 @@ it.each(["30.00", "24.00"])(
     expect(dialog(el)!.balance!.outstanding).toBe("27.00");
     expect(takeBillPayment).not.toHaveBeenCalled();
     await takeBillPaymentFromDialog(el);
+    await press(el, "[data-demo-reader-captured]");
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
     expect(takeBillPayment.mock.calls[0]?.[1]).toMatchObject({
       kind: "share",
@@ -129,6 +130,7 @@ it("keeps an unanswered reader request reachable on its original moved bill with
   await flush(el);
   await openDialog(el, "rest");
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-captured]");
   await vi.waitFor(() => expect(dialog(el)!.confirmationLocked).toBe(true), { timeout: 10_000 });
   const original = takeBillPayment.mock.calls[0];
   const sends = takeBillPayment.mock.calls.length;
@@ -359,6 +361,7 @@ it("does not resolve an unanswered card from a balance read started before the s
   await flush(el);
   await openDialog(el, "rest");
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-captured]");
   await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
   const request = takeBillPayment.mock.calls[0]![1];
   let answerOld!: (balance: ReturnType<typeof balanceOf>) => void;
@@ -504,6 +507,7 @@ it("keeps a reader's pending outcome visible when its bill moves", async () => {
   await flush(el);
   await openDialog(el, "rest");
   await takeBillPaymentFromDialog(el);
+  await press(el, "[data-demo-reader-attempting]");
   expect(dialog(el)!.taken?.pending).toBe("120.00");
   getPartyBills.mockResolvedValue([billOf({ workingOrderId: "wo-9", billNumber: 2 })]);
   stream.event("change", '[{"type":"working_orders"}]');

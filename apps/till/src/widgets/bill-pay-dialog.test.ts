@@ -133,14 +133,20 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
   expect(request.asked).toEqual({
     choice: { kind: "whole" },
     pay: { method: "card" },
-    card: { entry: "reader", simulationOutcome: "captured" },
+    card: { entry: "reader" },
   });
   expect(payments).toEqual([]);
   const charge = root(el).querySelector("[data-quiet-pay-card]")!;
   expect(text(charge)).toBe(`Charge ${money("117.00")}`);
   await userEvent.click(charge);
   expect(previews).toEqual([]);
-  expect(payments).toEqual([{ quote: el.checkedQuote }]);
+  expect(payments).toEqual([]);
+  await click(el, "[data-demo-reader-cancel]");
+  expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe(`Charge ${money("117.00")}`);
+  expect(payments).toEqual([]);
+  await click(el, "[data-quiet-pay-card]");
+  await click(el, "[data-demo-reader-captured]");
+  expect(payments).toEqual([{ quote: el.checkedQuote, simulationOutcome: "captured" }]);
 });
 
 it("keeps the order inset from opening Pay through the payment result", async () => {
@@ -155,6 +161,30 @@ it("keeps the order inset from opening Pay through the payment result", async ()
   expect(panel.fullScreen).toBe(false);
   expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
   expect(panel.panelInset).toBe(120);
+});
+
+it("returns from the demo reader if the checked amount changes", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    cardReader: "simulator",
+    fixedReader: { name: t("card.instant_simulator") },
+  });
+  const payments = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "117.00");
+  await click(el, "[data-quiet-pay-card]");
+  expect(root(el).querySelector("[data-demo-reader-captured]")).not.toBeNull();
+
+  const quote = el.checkedQuote!;
+  el.checkedQuote = {
+    ...quote,
+    preview: { ...quote.preview!, applied: "90.00", charged: "90.00" },
+  };
+  await el.updateComplete;
+
+  expect(root(el).querySelector("[data-demo-reader-captured]")).toBeNull();
+  expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe(`Charge ${money("90.00")}`);
+  expect(payments).toEqual([]);
 });
 
 it.each([false, true])("shows the sent card on wide Pay (Counter: %s)", async (counter) => {
@@ -658,14 +688,15 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   expect(request.asked).toEqual({
     choice: { kind: "whole" },
     pay: { method: "card" },
-    card: { entry: "reader", simulationOutcome: "captured" },
+    card: { entry: "reader" },
   });
   const untippedQuote = { ...el.checkedQuote!, request, preview: withoutTip };
   el.checkedQuote = untippedQuote;
   await el.updateComplete;
   await userEvent.click(charge);
+  await click(el, "[data-demo-reader-captured]");
   expect(previews).toEqual([]);
-  expect(payments).toEqual([{ quote: untippedQuote }]);
+  expect(payments).toEqual([{ quote: untippedQuote, simulationOutcome: "captured" }]);
 });
 
 /** The quiet Pay window choosing one line, quoted by a server whose reader preview refuses with
@@ -1989,6 +2020,14 @@ describe("till-bill-pay-dialog: a venue that takes no tips", () => {
 });
 
 describe("till-bill-pay-dialog: a card on the reader", () => {
+  const practicePreview: AllocationPreview = {
+    kind: "allocated",
+    applied: "40.00",
+    tip: "0.00",
+    change: null,
+    charged: "40.00",
+  };
+
   async function card(over: Partial<TillBillPayDialog>) {
     const el = await mount({ way: "contribution", ...over });
     await type(el, "amount", "40");
@@ -2012,23 +2051,21 @@ describe("till-bill-pay-dialog: a card on the reader", () => {
     ]);
   });
 
-  it("asks the practice simulator for the result chosen", async () => {
+  it("previews a practice card contribution before asking for the result", async () => {
     const el = await card({ cardReader: "simulator" });
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-
-    await pick(el, "simulation", "declined");
-    await click(el, "[data-pay-continue]");
-
-    expect(asked[0]!.card).toEqual({ entry: "reader", simulationOutcome: "declined" });
+    const asked = await previewed(el, practicePreview);
+    expect(asked.card).toEqual({ entry: "reader" });
+    expect(root(el).querySelector("[data-demo-reader-declined]")).toBeNull();
   });
 
-  it("sends No answer from the practice bill dialog to the payment preview", async () => {
+  it("sends No answer at the demo reader with the confirmed contribution", async () => {
     const el = await card({ cardReader: "simulator" });
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-    expect(root(el).querySelector('input[name="simulation"][value="attempting"]')).not.toBeNull();
-    await pick(el, "simulation", "attempting");
-    await click(el, "[data-pay-continue]");
-    expect(asked[0]!.card).toEqual({ entry: "reader", simulationOutcome: "attempting" });
+    const confirmed = capture(el, "bill-pay-confirm");
+    await previewed(el, practicePreview);
+    await click(el, "[data-pay-confirm]");
+    expect(confirmed).toEqual([]);
+    await click(el, "[data-demo-reader-attempting]");
+    expect(confirmed).toEqual([{ simulationOutcome: "attempting" }]);
   });
 
   it("says to present the card while the reader is being asked", async () => {
@@ -2882,13 +2919,18 @@ describe("till-bill-pay-dialog: the reader and printer on a handheld", () => {
     });
     const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
     expect(button(el, "[data-pay-continue]").disabled).toBe(false);
-    expect(root(el).querySelector("[data-pay-simulation]")).not.toBeNull();
-
-    await pick(el, "simulation", "declined");
     const asked = await previewed(el, cardPreview);
-    expect(asked.card).toEqual({ entry: "reader", simulationOutcome: "declined" });
+    expect(asked.card).toEqual({ entry: "reader" });
     await click(el, "[data-pay-confirm]");
-    expect(confirmed).toStrictEqual([{}]);
+    await click(el, "[data-demo-reader-declined]");
+    expect(confirmed).toStrictEqual([{ simulationOutcome: "declined" }]);
+
+    el.busy = true;
+    el.readerPaymentInFlight = true;
+    await el.updateComplete;
+    expect(root(el).querySelector("till-card-waiting, [data-pay-collecting]")).toBeNull();
+    el.busy = false;
+    el.readerPaymentInFlight = false;
 
     el.equipment = equipmentWith(null);
     el.asked = null;
@@ -4248,7 +4290,10 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       await pick(el, "ownReceipt", answer);
       expect(root(el).querySelector(slip)).toBeNull();
       await click(el, "[data-pay-confirm]");
-      expect(confirmed).toEqual([answer === "yes" ? { ownReceipt: true } : {}]);
+      await click(el, "[data-demo-reader-captured]");
+      expect(confirmed).toEqual([
+        { simulationOutcome: "captured", ...(answer === "yes" ? { ownReceipt: true } : {}) },
+      ]);
       expect(print).not.toHaveBeenCalled();
 
       el.paymentAccepted();

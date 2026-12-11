@@ -3969,7 +3969,6 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .request=${this.request}
           .simulatedCardPayments=${this.simulatedCardPayments}
-          .onboardingIntent=${this.onboardingIntent}
           .canChangeProfiles=${this.#canChangeProfiles()}
         ></dashboard-payments-screen>`;
       case "alerts":

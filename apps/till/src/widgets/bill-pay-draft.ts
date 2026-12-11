@@ -17,7 +17,6 @@ export interface PaymentDraft {
   externalRef: string;
   otherCardMachineId?: string;
   outside: OutsideCardDetails;
-  simulationOutcome: "captured" | "declined" | "attempting";
 }
 
 function amountKey(value: string): string | { invalid: string } {
@@ -29,7 +28,6 @@ export function comparablePayment(
   tipsEnabled: boolean,
   keyed: boolean,
   sumUpConnected: boolean,
-  simulator: boolean,
   tipBesideCash: boolean,
 ): string {
   const choice =
@@ -57,7 +55,7 @@ export function comparablePayment(
                 otherCardMachineId: value.otherCardMachineId,
                 ...outsideCardValues(value.outside, sumUpConnected),
               }
-            : { simulation: simulator ? value.simulationOutcome : null },
+            : null,
         };
   return JSON.stringify({ way: value.way, choice, method: value.method, pay });
 }

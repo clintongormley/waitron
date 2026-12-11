@@ -83,14 +83,6 @@ export const CODE_MESSAGES: Readonly<
     en: "Open this dashboard over HTTPS at the box’s own address before entering a Wi-Fi password.",
     es: "Abre este panel por HTTPS en la dirección del servidor antes de introducir una contraseña Wi-Fi.",
   },
-  "payment.test_providers_prepare_only": {
-    en: "You can use test accounts on a Prepare box only. Your changes were not saved.",
-    es: "Solo puedes usar cuentas de prueba en un servidor configurado para Preparar. No se han guardado tus cambios.",
-    "ca-ES":
-      "Els comptes de prova només estan disponibles al servidor de preparació. No s’han desat els canvis.",
-    "ca-ES-valencia":
-      "Els comptes de prova només estan disponibles en el servidor de preparació. No s’han guardat els canvis.",
-  },
   "module.providers_enabled": {
     en: "Payments can't be turned off while a card provider is on.",
     es: "No se puede desactivar Pagos mientras haya un proveedor de tarjeta activado.",
