@@ -1147,6 +1147,33 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(actions(el).error).toBe(said());
   });
 
+  it("labels the reader's button Check again, sending the card as Charge does, until the card is answered", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+    const sent = capture<PresentedPayDetail>(el, "presented-pay");
+
+    expect(text(charge(el))).toBe(es["bill_pay.check_again"]);
+    expect(charge(el).getAttribute("variant")).toBe("primary");
+    expect(charge(el).querySelector("wt-icon")?.getAttribute("name")).toBe("pay-card");
+    await take(el);
+    expect(sent).toEqual([{ method: "card", readerId: "r2" }]);
+
+    el.refusal = null;
+    await el.updateComplete;
+    expect(text(charge(el))).toBe(es["bill_pay.check_again"]);
+    setLocale("en-GB");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(text(charge(el))).toBe("Check again");
+
+    el.readerOnly = false;
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    expect(text(charge(el))).toBe("Try again");
+    el.refusal = null;
+    await el.updateComplete;
+    expect(text(charge(el))).toBe(`Charge ${money("62.40")}`);
+  });
+
   it("shows Check card payments / sign in at once, beside Charge", async () => {
     for (const refusal of [{ code: "card_timeout" }, null]) {
       const el = await mount({ readerOnly: true, refusal });

@@ -286,7 +286,8 @@ export function quietTenderActions(
     cash,
     manual,
   }: {
-    card?: QuietTenderAction & { retry: boolean };
+    /** `checkAgain`: the card already sent has no known outcome. */
+    card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
     cash?: QuietTenderAction;
     manual?: QuietTenderAction;
   },
@@ -317,7 +318,13 @@ export function quietTenderActions(
           .loading=${busy}
           .disabled=${busy || card.disabled === true}
           @click=${card.run}
-          >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
+          >${cardIcon}${
+            card.retry
+              ? t("bill_pay.retry")
+              : card.checkAgain
+                ? t("bill_pay.check_again")
+                : fill(t("bill_pay.charge_on_reader"), { amount })
+          }</wt-button
         >`
   }${manual?.primary ? manualButton : nothing}`;
   const cashButton =

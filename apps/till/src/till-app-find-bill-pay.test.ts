@@ -1028,14 +1028,17 @@ const offered = (shown: Element) =>
 const redLine = (shown: Element) =>
   shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
 
-it("after a reader timeout, Pay over the window takes only Charge, Cash and Other card machine greyed, also once S/101 is opened again, and Charge resends the same submission", async () => {
-  const { el, posts } = await findBill([
-    () => readerAnswer("timeout"),
-    () => receivedCard("reader"),
-  ]);
+it("after a reader timeout, Pay over the window takes only Charge, labelled Check again, Cash and Other card machine greyed, also once S/101 is opened again, and Check again resends the same submission", async () => {
+  const { el, posts } = await findBill(
+    [() => readerAnswer("timeout"), () => receivedCard("reader")],
+    {},
+    { getDeviceEquipment: vi.fn().mockResolvedValue(holdingLector2) },
+  );
+  const cardButton = (shown: Element) =>
+    shown.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!;
   let shown = await openPay(el);
   expect(offered(shown)).toEqual(["on", "on", "on"]);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  cardButton(shown).click();
   await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
   await flush(el);
   expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
@@ -1049,8 +1052,10 @@ it("after a reader timeout, Pay over the window takes only Charge, Cash and Othe
 
   expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  expect(cardButton(shown).textContent!.trim()).toBe(t("bill_pay.check_again"));
+  cardButton(shown).click();
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(pay(el)).toBeNull();
   expect(posts).toHaveLength(2);
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
 });
@@ -1092,6 +1097,9 @@ it("a reader timeout whose resend the reader then declines leaves S/101 reading 
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
   await flush(el);
   expect(offered(shown)).toEqual(["on", "on", "on"]);
+  expect(shown.shadowRoot!.querySelector("[data-quiet-pay-card]")!.textContent!.trim()).toBe(
+    t("bill_pay.retry"),
+  );
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   emit(windowOf(el)!, "find-bill-close");

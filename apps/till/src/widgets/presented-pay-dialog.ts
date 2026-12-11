@@ -627,8 +627,9 @@ export class TillPresentedPayDialog extends LitElement {
           card: this.takesReaderCard
             ? {
                 retry:
-                  this.pendingSimulationOutcome !== undefined ||
-                  this.shownRefusal?.code === "declined",
+                  this.shownRefusal?.code === "declined" ||
+                  (this.pendingSimulationOutcome !== undefined && !this.readerOnly),
+                checkAgain: this.readerOnly,
                 disabled: this.#held("card"),
                 run: () => this.#take("card"),
               }
