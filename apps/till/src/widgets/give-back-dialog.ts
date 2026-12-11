@@ -920,7 +920,7 @@ export class TillGiveBackDialog extends LitElement {
             : this.#details(this.view, purpose)
           : null;
     const underWay = this.#underWayOf(this.step) !== null;
-    const { heading, backLabel, subtitle, wrapBack } = refundPanelHeadings(
+    const { heading, backLabel, backName, subtitle, wrapBack } = refundPanelHeadings(
       purpose,
       this.choosingWay,
       underWay,
@@ -945,6 +945,7 @@ export class TillGiveBackDialog extends LitElement {
           heading,
           subtitle,
           this.step?.kind === "terminal" ? "" : backLabel,
+          backName,
           form?.body ?? this.#body(),
           form?.footer,
           this.#writing() || this.confirming,

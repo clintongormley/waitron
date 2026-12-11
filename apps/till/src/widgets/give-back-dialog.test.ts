@@ -2096,6 +2096,23 @@ describe("sending", () => {
     },
   );
 
+  it.each(["opening", "finished"] as const)(
+    "names the %s window's back link by the receipt number as written",
+    async (step) => {
+      const el = step === "finished" ? await ready(fakeGiveBackApi()) : (await mount()).el;
+      el.invoiceNumber = "A-0F4P1/417";
+      if (step === "finished") {
+        submit(el).click();
+        await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+      }
+      await el.updateComplete;
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      const back = bar.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+      expect(back.getAttribute("aria-label")).toBe("A-0F4P1/417");
+    },
+  );
+
   it("gives cash back with no PIN, under saved ids, and says it is back", async () => {
     const api = fakeGiveBackApi();
     const el = await press(api);
