@@ -12,7 +12,7 @@ import {
   goStep,
   reasonStep,
 } from "./reason-steps.js";
-import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -281,6 +281,7 @@ describe("the go step's button", () => {
   });
 
   it("ignores a press that begins within half a second of it being drawn", async () => {
+    holdPressClock();
     const { presses, button } = await goButton({ fresh: true });
     await userEvent.click(button);
     await userEvent.keyboard("{Enter}");
