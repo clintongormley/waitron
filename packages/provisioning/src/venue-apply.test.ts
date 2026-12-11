@@ -754,8 +754,6 @@ describe("applyVenue", () => {
       },
     ]);
 
-    // Through the table definition: a raw read of the JSON `capabilities` column returns the
-    // encoded text.
     const [defaultStation] = await suite.db
       .select({ id: kitchenStations.id })
       .from(kitchenStations)
