@@ -1,6 +1,7 @@
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, type WtDataTable } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
@@ -731,15 +732,10 @@ it("at 390px period rows keep their swatches and menus inside the available widt
     } finally {
       window.removeEventListener("click", follow);
     }
-    const editLink = rows[0]!.querySelector("a.row-activate")!;
-    const linkBox = editLink.getBoundingClientRect();
-    const menus = rows[0]!.querySelector('[part="phone-menus"]')!.getBoundingClientRect();
-    await userEvent.click(editLink, {
-      position: {
-        x: menus.left + menus.width / 2 - linkBox.left,
-        y: menus.top + menus.height / 2 - linkBox.top,
-      },
-    });
+    await clickRowBlank(rows[0]!.querySelector('[part="phone-menus"]')!, (box) => ({
+      x: box.width / 2,
+      y: box.height / 2,
+    }));
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
     await page.viewport(...previous);

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
+import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, LeaveController, NavigationGuard, type WtDataTable } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
@@ -546,15 +547,10 @@ it("on a phone a row tap opens its page and its row menu stays on screen", async
     expect(dialogOf(el)).toBeNull();
     expect(menu.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
     await userEvent.keyboard("{Escape}");
-    const link = editRow(el);
-    const linkBox = link.getBoundingClientRect();
-    const menus = row.querySelector("[part=phone-menus]")!.getBoundingClientRect();
-    await userEvent.click(link, {
-      position: {
-        x: menus.left + menus.width / 2 - linkBox.left,
-        y: menus.top + menus.height / 2 - linkBox.top,
-      },
-    });
+    await clickRowBlank(row.querySelector('[part="phone-menus"]')!, (box) => ({
+      x: box.width / 2,
+      y: box.height / 2,
+    }));
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
     await page.viewport(initial.width, initial.height);
