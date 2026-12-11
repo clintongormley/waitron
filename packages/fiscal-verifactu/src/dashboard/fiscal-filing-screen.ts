@@ -44,7 +44,6 @@ import {
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import { formatMoney, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
-import type { EnvioState } from "../filing-states.js";
 import type {
   ActiveConflictView,
   FilingCaseView,
@@ -66,6 +65,7 @@ import {
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
 import { caseView, filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
 import { calendarDay, minute, storedDate } from "./dates.js";
+import { filingProgress, recordState } from "./filing-progress.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
 
@@ -88,18 +88,7 @@ const NEEDS_ADMIN: ReadonlySet<string> = new Set([
   "person.suspended",
 ]);
 
-const STATES: readonly EnvioState[] = [
-  "pendiente",
-  "enviando",
-  "aceptado",
-  "aceptado_con_errores",
-  "rechazado",
-  "detenido",
-  "retenido",
-];
-
 const count = (value: number): string => value.toLocaleString(currentLocale());
-const when = (iso: string | null): string => (iso === null ? t("fiscal_filing.none") : minute(iso));
 
 function field(label: string, value: string | TemplateResult | null, test?: string) {
   return value === null || value === ""
@@ -144,11 +133,6 @@ function recordKind(
     return t(`fiscal_filing.kind.${type}`);
   if (/^R[1-4]$/.test(type)) return t("fiscal_filing.kind.corrective");
   return t("fiscal_filing.kind.other");
-}
-
-function recordState(submission: { estado: string } | null): string | null {
-  const state = STATES.find((known) => known === submission?.estado);
-  return state === undefined ? null : t(`fiscal_filing.record_state.${state}`);
 }
 
 /** A case only the check against AEAT opened (`retainLookupConflict`) leaves the record's sending
@@ -1468,7 +1452,6 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #parts(overview: FilingOverviewAnswer): TemplateResult {
-    const { progress } = overview;
     const sendingOff = !overview.filing
       ? t("fiscal_filing.not_filing")
       : overview.awaitingCertificate
@@ -1496,26 +1479,7 @@ export class FiscalFilingScreen extends LitElement {
               ><p class="box" data-test="filing-off">${sendingOff}</p></wt-notice
             >`
       }
-      <section aria-labelledby="fiscal-filing-progress" data-test="progress">
-        <h2 id="fiscal-filing-progress">${t("fiscal_filing.progress")}</h2>
-        <dl class="counts">
-          ${STATES.map(
-            (key) =>
-              html`<div>
-                <dt>${t(`fiscal_filing.state.${key}`)}</dt>
-                <dd data-count=${key}>${count(progress.counts[key])}</dd>
-              </div>`,
-          )}
-        </dl>
-        <p data-test="oldest-waiting">
-          <span class="muted">${t("fiscal_filing.oldest_waiting")}:</span>
-          ${when(progress.oldestWaitingGeneratedAt)}
-        </p>
-        <p data-test="last-accepted">
-          <span class="muted">${t("fiscal_filing.last_accepted")}:</span>
-          ${when(progress.lastConfirmedAt)}
-        </p>
-      </section>
+      ${filingProgress(overview.progress)}
       <section data-test="cases">
         <h2>${t("fiscal_filing.cases")}</h2>
         ${this.#cases(overview)}
