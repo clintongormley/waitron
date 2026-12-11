@@ -750,7 +750,7 @@ describe("closing it", () => {
   });
 
   /** Reopen bill, at its own table with its unserved dishes stopped or else onto a free table,
-   * unless `to` names where; answers the new bill, its rows and the records filed. */
+   * unless `to` names where; answers the new bill, its rows, the records filed and the answer. */
   async function reopened(bill: CloseBill, stopUnserved = false, to?: object) {
     const before = (await filedSaleIds()).length;
     const { status, body } = await reopen(bill, await signedInHolding("payment.take"), {
@@ -765,6 +765,7 @@ describe("closing it", () => {
       .where(eq(workingOrders.id, tabId));
     const rows = await specRows(spec, tabId);
     return {
+      answer: body,
       bill: { tabId, partyId: order!.partyId! },
       rows: rows.map((row) => [row.name, row.quantity, row.lineTotal, row.servedQuantity]),
       total: rows.reduce((sum, row) => sum + row.lineTotal, 0),
@@ -773,6 +774,15 @@ describe("closing it", () => {
         .map((saleId) => ({ saleId, ...filedInvoiceOf(venue.db, saleId) })),
     };
   }
+
+  const balanceOf = async ({ tabId }: CloseBill) =>
+    (await sendAsTill({ app, cookie }, "GET", `/api/working-orders/${tabId}/payments`)).body;
+
+  const finish = async ({ partyId }: CloseBill) =>
+    sendAsTill({ app, cookie }, "POST", `/api/parties/${partyId}/finish`, {
+      expectedPartyRevision: await revisionOf(venue, partyId),
+      expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, partyId)),
+    });
 
   /** Prints the reopened bill and pays it; answers the one receipt filed. */
   async function paid(bill: CloseBill, total: number) {
@@ -1190,15 +1200,6 @@ describe("closing it", () => {
       return bill;
     }
 
-    const balanceOf = async ({ tabId }: CloseBill) =>
-      (await sendAsTill({ app, cookie }, "GET", `/api/working-orders/${tabId}/payments`)).body;
-
-    const finish = async ({ partyId }: CloseBill) =>
-      sendAsTill({ app, cookie }, "POST", `/api/parties/${partyId}/finish`, {
-        expectedPartyRevision: await revisionOf(venue, partyId),
-        expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, partyId)),
-      });
-
     const giveBack = async (bill: CloseBill, amount: string) => {
       const [payment] = (await balanceOf(bill)).payments as { id: string }[];
       return sendAsTill(
@@ -1220,6 +1221,7 @@ describe("closing it", () => {
       const number = await receiptNumber(bill);
 
       const again = await reopened(bill, true);
+      expect(again.answer).not.toHaveProperty("invoice");
       expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
       expect(again.credit).toMatchObject([
         { kind: "R5", correctionKind: "I", total: "-18.00", corrects: [{ number }] },
@@ -1281,6 +1283,10 @@ describe("closing it", () => {
         { kind: "R5", correctionKind: "I", total: "-18.00", corrects: [{ number }] },
         { kind: "F2", total: "6.00", vatTotal: "0.55" },
       ]);
+      expect(again.answer.invoice).toMatchObject({
+        invoiceNumber: expect.any(String),
+        total: "6.00",
+      });
       expect(await balanceOf(again.bill)).toMatchObject({
         status: "settled",
         total: "6.00",
@@ -1317,6 +1323,7 @@ describe("closing it", () => {
         { kind: "F2", total: "6.00" },
       ]);
       expect(again.bill.partyId).not.toBe(bill.partyId);
+      expect(again.answer.invoice).toMatchObject({ total: "6.00" });
       expect(await statusOf(venue, again.bill.tabId)).toBe("settled");
       expect(await finish(again.bill)).toEqual({ status: 200, body: { state: "closed" } });
     });
@@ -1343,6 +1350,22 @@ describe("closing it", () => {
       ]);
     });
 
+    it("10.00 paid on account, more than the soup: refused, writing nothing", async () => {
+      const bill = await refusedPartPaid("10.00", true, "bill.served_dishes_paid");
+      const as = await signedInHolding("payment.take");
+      const before = bookRows();
+      const answer = await reopen(bill, as, { stopUnserved: true });
+      expect(bookRows()).toEqual(before);
+      expect(answer).toMatchObject({
+        status: 409,
+        body: {
+          error: { code: "bill.below_advances", params: { advances: "10.00", excess: "4.00" } },
+        },
+      });
+    });
+  });
+
+  describe("Reopen bill on a bill its payments cover exactly", () => {
     it("stopping nothing, a reopened bill 1 cent lower and paid exactly that: files its receipt and settles", async () => {
       const bill = await seated();
       await sendDishes(bill, [{ name: "Water" }]);
@@ -1359,6 +1382,7 @@ describe("closing it", () => {
 
       const atItsTable = {};
       const again = await reopened(bill, false, atItsTable);
+      expect(again.answer.invoice).toMatchObject({ total: "10.86" });
       expect(await balanceOf(again.bill)).toMatchObject({
         status: "settled",
         total: "10.86",
@@ -1369,20 +1393,6 @@ describe("closing it", () => {
         { kind: "F2", total: "10.86" },
       ]);
       expect(await finish(again.bill)).toEqual({ status: 200, body: { state: "closed" } });
-    });
-
-    it("10.00 paid on account, more than the soup: refused, writing nothing", async () => {
-      const bill = await refusedPartPaid("10.00", true, "bill.served_dishes_paid");
-      const as = await signedInHolding("payment.take");
-      const before = bookRows();
-      const answer = await reopen(bill, as, { stopUnserved: true });
-      expect(bookRows()).toEqual(before);
-      expect(answer).toMatchObject({
-        status: 409,
-        body: {
-          error: { code: "bill.below_advances", params: { advances: "10.00", excess: "4.00" } },
-        },
-      });
     });
   });
 
@@ -1545,6 +1555,7 @@ describe("closing it", () => {
       const { filed } = await closed(bill);
 
       const again = await reopened(bill);
+      expect(again.answer).not.toHaveProperty("invoice");
       expect(again.rows).toEqual([
         ["Soup", 1000, 600, 1000],
         ["Water", 1000, 200, 1000],

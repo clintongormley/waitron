@@ -46,11 +46,15 @@ import { handedOver, servedOrCharged } from "./served-dishes.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { removeFromLine } from "./working-order-removal.js";
 import { type TillSaleDeps } from "./working-order-context.js";
+import type { TillSaleResult } from "./till-sale.js";
 import "./errors.js";
 
+/** `invoice`: the new bill's receipt, present when its payments covered it exactly, so it was
+ * issued and the bill settled. */
 export interface SplitAfterPrint {
   billId: string;
   correctiveNumber: string;
+  invoice?: TillSaleResult;
 }
 
 /** `stopUnserved`: stop the bill's unserved dishes and leave them off the new bill. `mayStop`: the
@@ -64,7 +68,7 @@ const KEEP_UNSERVED: UnservedStop = { stopUnserved: false, mayStop: true };
 
 /** A printed bill reopened: its new open bill and its party, the corrective filed, and each dish's
  * copy. */
-export interface ReopenedBill extends SplitAfterPrint {
+export interface ReopenedBill extends Omit<SplitAfterPrint, "invoice"> {
   party: { id: string; revision: number };
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
   lineCopies: Map<string, string>;
@@ -86,10 +90,7 @@ export async function splitAfterPrint(
 ): Promise<SplitAfterPrint> {
   return withIssuanceTransaction(deps.db, async (tx) => {
     const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop });
-    // The money was taken on the printed bill, which gives no way to remove a discount that no
-    // longer holds, so such a discount must not refuse the reopening.
-    await issueIfFullyPaid(tx, deps, cfg, reopened.billId, operator.personId, { moneyMoved: true });
-    return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
+    return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
   });
 }
 
@@ -205,8 +206,21 @@ export async function reopenOnto(
     { kitchenBefore: null },
     { partyId: reopened.party.id },
   );
-  await issueIfFullyPaid(tx, deps, cfg, reopened.billId, operator.personId, { moneyMoved: true });
-  return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
+  return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
+}
+
+/** Issues and settles the reopened bill when its payments cover it exactly, and answers it. */
+async function reopenedAnswer(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  { billId, correctiveNumber }: ReopenedBill,
+  personId: string,
+): Promise<SplitAfterPrint> {
+  // The money was taken on the printed bill, which gives no way to remove a discount that no longer
+  // holds, so such a discount must not refuse the reopening.
+  const invoice = await issueIfFullyPaid(tx, deps, cfg, billId, personId, { moneyMoved: true });
+  return { billId, correctiveNumber, ...(invoice === null ? {} : { invoice }) };
 }
 
 /** The bill's own refusals, ahead of its money's: each says why this bill cannot be reopened. */

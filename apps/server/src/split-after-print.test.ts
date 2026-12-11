@@ -1755,6 +1755,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
     const answer = await stop(party.tabId);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).not.toHaveProperty("invoice");
     const newBill = answer.json.billId as string;
     expect(kitchenNotices(party.tabId)).toEqual([
       { kind: "void", lineName: "CHULETA", quantity: 1000 },
