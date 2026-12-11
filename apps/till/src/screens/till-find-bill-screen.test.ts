@@ -440,7 +440,7 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
-it("a list of corrections or credits says Issued for its period; every other kind says Paid", async () => {
+it("a list of corrections or credits says Issued for its period; the unfiltered list says Paid", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   await pick(el, "kind", "corrective");

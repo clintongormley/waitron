@@ -16,7 +16,6 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { newestCustomerJoin } from "./newest-customer.js";
-import { takenOffBy } from "./taken-off-sql.js";
 import "./errors.js";
 
 type RawBill = {
@@ -69,6 +68,11 @@ function findBillsRelation(
       : sql`wo.id = ${workingOrderId} and (${live} or (${handover}))`;
   const zone = VENUE_SERVICE.orderZoneIdSql(sql`wo.id`);
   const active = sql`l.quantity - coalesce(cancelled.quantity, 0)`;
+  // The part payments the bill's own ticket took off: their money was paid on the bill but is not
+  // in the ticket's total, so the meal is that total with them added back, and its corrections
+  // are each corrective's total with the deductions it reverses taken back out.
+  const takenOffBy = (sale: SQL) => sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
+       where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
   const takenOff = takenOffBy(sql`s.id`);
   // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
   // (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.

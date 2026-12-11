@@ -11,7 +11,6 @@ import type {
   TransactionsQuery,
 } from "./find-bill-types.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { takenOffBy } from "./taken-off-sql.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import "./errors.js";
 
@@ -77,11 +76,11 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
-/** True when the corrective `s` leaves the sale it corrects owing nothing, as the till's cancel
- * credits it: that sale's stored total, with the advances it took off added back, plus each
- * corrective of it written no later than `s`. */
-const leavesNothingOwing = sql`(select t.total + ${takenOffBy(sql`t.id`)} + (
-    select coalesce(sum(k.total + ${takenOffBy(sql`k.id`)}), 0) from sales k
+/** True when the corrective `s` takes the sale it corrects to zero, by the rule `takesToZero` uses
+ * for the printed document: that sale's stored total plus each corrective of it written no later
+ * than `s`. */
+const leavesNothingOwing = sql`(select t.total + (
+    select coalesce(sum(k.total), 0) from sales k
     where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
       and k.rowid <= s.rowid)
   from sales t where t.id = s.corrects_sale_id) = 0`;
