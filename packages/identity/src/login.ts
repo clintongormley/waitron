@@ -21,12 +21,18 @@ export interface Session {
 }
 
 /**
- * Throws `pin.invalid`, whatever the reason the person cannot sign in — a person the device's
- * current profile does not admit included, refused only after their PIN was checked.
+ * An operator needs profile admission in addition to a valid PIN. Checking the PIN first keeps
+ * the `pin.invalid` refusal identical for either failure.
  */
 export async function loginWithPin(
   tx: Transaction,
-  input: { deviceId: string; personId: string; pin: string; checked?: SecretCheck },
+  input: {
+    deviceId: string;
+    personId: string;
+    pin: string;
+    checked?: SecretCheck;
+    visitExpiresAt?: string;
+  },
 ): Promise<Session> {
   const { authority, locale } = await verifyPersonCredential(
     tx,
@@ -39,7 +45,11 @@ export async function loginWithPin(
     .from(devices)
     .where(eq(devices.id, input.deviceId));
   // An unknown device is left to the session's foreign key to refuse.
-  if (device !== undefined && !(await canUseDeviceProfile(tx, device.profileId, input.personId))) {
+  if (
+    input.visitExpiresAt === undefined &&
+    device !== undefined &&
+    !(await canUseDeviceProfile(tx, device.profileId, input.personId))
+  ) {
     throw new AppError("pin.invalid", {}, { reason: "not_admitted" });
   }
 
@@ -50,6 +60,7 @@ export async function loginWithPin(
       personId: input.personId,
       deviceId: input.deviceId,
       tokenHash: hashSessionToken(token),
+      visitExpiresAt: input.visitExpiresAt,
     })
     .returning({ id: tillSessions.id });
   return {

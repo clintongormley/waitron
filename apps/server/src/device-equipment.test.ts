@@ -859,6 +859,22 @@ describe("readDeviceEquipment", () => {
     const signedIn = await inTx((tx) => readDeviceEquipment(tx, a));
     expect(signedIn.roles[0]!.default!.heldBy).toEqual({ ...holderB, personName: "Lucy" });
 
+    const [visitor] = await seedPersons(suite.db, {
+      displayName: "Visitor",
+      pinHash: fixturePinHash("4321"),
+      role: "staff",
+    });
+    await inTx((tx) =>
+      loginWithPin(tx, {
+        deviceId: b,
+        personId: visitor!.id,
+        pin: "4321",
+        visitExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+      }),
+    );
+    const duringVisit = await inTx((tx) => readDeviceEquipment(tx, a));
+    expect(duringVisit.roles[0]!.default!.heldBy).toEqual({ ...holderB, personName: "Lucy" });
+
     const own = await inTx((tx) => readDeviceEquipment(tx, b));
     expect(own.roles[0]).toMatchObject({
       resolved: { id: handheld, name: "Handheld", available: true },

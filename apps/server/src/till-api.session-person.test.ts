@@ -49,6 +49,12 @@ type Class = "public" | "device only";
  * `session.required`: none of them acts as the signed-in person on these requests. */
 const BLIND: readonly { route: string; class: Class; reason: string }[] = [
   { route: "POST /api/session", class: "public", reason: "the sign-in itself" },
+  { route: "POST /api/session/visit", class: "device only", reason: "the visit's PIN check" },
+  {
+    route: "GET /api/session/visit/staff",
+    class: "device only",
+    reason: "the device's PIN-holder list",
+  },
   { route: "GET /api/staff", class: "public", reason: "the lock screen's roster" },
   { route: "GET /api/till", class: "public", reason: "the till's boot read, before sign-in" },
   { route: "GET /api/locales", class: "public", reason: "read before sign-in" },
@@ -110,6 +116,7 @@ const BODIES: Readonly<Record<string, () => unknown>> = {
   "POST /api/address-lookup": () => ({ kind: "available" }),
   // A fresh person each time, so no two sign-in attempts share a PIN throttle entry.
   "POST /api/session": () => ({ personId: randomUUID(), pin: "1234" }),
+  "POST /api/session/visit": () => ({ personId: randomUUID(), pin: "1234" }),
   "POST /api/custom-item-approval": () => ({ personId: randomUUID(), pin: "1234" }),
 };
 

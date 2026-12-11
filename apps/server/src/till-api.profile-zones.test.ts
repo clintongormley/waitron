@@ -127,6 +127,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/attendance/manager/commands | none: venue-wide manager record | same manager settlement case |
  * | POST /api/attendance/manager/approve-days | none: venue-wide manager record | same clock-only manager case |
  * Attendance allowed control: till-attendance-api.test.ts "serves own history to clock-only staff without service zones and keeps reads passive".
+ * | /api/session/visit and its staff, activity, PIN and phone routes | only the proved device and visit's person; no sale or zone access | till-api.sign-in.test.ts |
  * | GET/PUT /api/device/zones | current admitted session; PUT checks live profile/selection snapshot and subset | device-zones-api.test.ts: "refuses a foreign zone or profile...", "rechecks %s %s..."; allowed: "serves admitted staff..." |
  * | GET  /api/default-service-zone/offers                   | device's selected counters | "starts Counter in a selected counter...", "opens its saved counter..." |
  * | GET  /api/service-zones/:zoneId/offers                  | path zone              | refuses GET /api/service-zones/:zoneId/offers        |

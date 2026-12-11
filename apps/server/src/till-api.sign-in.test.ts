@@ -4,9 +4,11 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { eq, inArray, sql } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
+import { staffActivity, timeEntries } from "@waitron/workforce";
+import { recordAttendanceFact } from "./attendance-capture.js";
 import {
   createPinThrottle,
   deviceProfileAdmissionRoles,
@@ -19,6 +21,7 @@ import { permissionsForRole } from "@waitron/identity/src/permissions.js";
 import { PERSON_HEADER } from "@waitron/shared";
 import type { LogLevel } from "./logger.js";
 import { mountTillApi } from "./till-api.js";
+import { mountScheduleApi } from "./schedule-api.js";
 import { run } from "./till-api-errors.js";
 import { seedSessionDevice } from "./testing/session-device.js";
 import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
@@ -1052,6 +1055,269 @@ describe("a device's profile decides who may sign in on it", () => {
     );
     return rows[0]!.n;
   }
+
+  async function accountApi(
+    personId: string,
+    pin: string,
+    deviceCookie?: string,
+    signInRoute = "/api/session/visit",
+  ) {
+    const api = new Hono();
+    const auth = {
+      ...deps(suite.db),
+      workforceEnabled: true,
+      ...(signInRoute === "/api/session/visit" ? { attendance: recordAttendanceFact } : {}),
+    };
+    mountTillApi(api, auth, collect([]));
+    mountScheduleApi(api, auth, collect([]));
+    const cookie = deviceCookie ?? (await enrolTillDeviceCookie(suite.db));
+    const signIn = (pin: string) =>
+      api.request(signInRoute, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ personId, pin }),
+      });
+    const open = await signIn(pin);
+    expect(open.status).toBe(200);
+    const sessionCookie = open.headers.get("set-cookie")!.split(";")[0];
+    const headers = {
+      cookie: `${cookie}; ${sessionCookie}`,
+      [PERSON_HEADER]: personId,
+      "content-type": "application/json",
+    };
+    const send = (method: "POST" | "PUT" | "DELETE", url: string, body?: object) =>
+      api.request(url, { method, headers, body: JSON.stringify(body) });
+    return { api, open, signIn, sessionCookie, headers, send };
+  }
+
+  async function expectRefusal(
+    response: Response | Promise<Response>,
+    status: number,
+    code: string,
+  ) {
+    const refused = await response;
+    expect(refused.status).toBe(status);
+    expect(await refused.json()).toMatchObject({ error: { code } });
+  }
+
+  it("opens a limited account visit for a PIN holder outside the device's admission list", async () => {
+    const { cookie } = await managersAndAnnaDevice();
+    const { api, open, headers } = await accountApi(abel.id, "1111", cookie);
+    const visitor = { personId: abel.id, permissions: [], visit: true };
+    expect(await open.json()).toMatchObject(visitor);
+    expect(
+      await suite.db.select().from(staffActivity).where(eq(staffActivity.personId, abel.id)),
+    ).toEqual([]);
+    const reloaded = await api.request("/api/session", { headers });
+    expect(reloaded.status).toBe(200);
+    expect(await reloaded.json()).toMatchObject(visitor);
+    await expectRefusal(api.request("/api/menu-state", { headers }), 401, "session.required");
+  });
+
+  it("extends a visit on activity, expires it despite passive reads, and honours Done", async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => void vi.useRealTimers());
+    const from = Date.now();
+    vi.setSystemTime(from);
+    const { api, headers } = await accountApi(abel.id, "1111");
+    vi.setSystemTime(from + 20_000);
+    const active = await api.request("/api/session/visit/activity", { method: "POST", headers });
+    expect(active.status).toBe(204);
+    vi.setSystemTime(from + 49_999);
+    expect((await api.request("/api/session", { headers })).status).toBe(200);
+    vi.setSystemTime(from + 50_000);
+    await expectRefusal(api.request("/api/session", { headers }), 401, "session.required");
+
+    const next = await accountApi(abel.id, "1111");
+    const done = await next.send("DELETE", "/api/session");
+    expect(done.status).toBe(200);
+    expect((await next.api.request("/api/session", { headers: next.headers })).status).toBe(401);
+  });
+
+  it("uses the proved device and visit's person for their own schedule requests", async () => {
+    const { api, headers, sessionCookie, send } = await accountApi(abel.id, "1111");
+    const url = "/api/schedule/absences";
+    const foreign = await enrolTillDeviceCookie(suite.db);
+    const foreignHeaders = { ...headers, cookie: `${foreign}; ${sessionCookie}` };
+    await expectRefusal(api.request(url, { headers: foreignHeaders }), 401, "device.unauthorized");
+    const created = await send("POST", url, {
+      personId: anna.id,
+      kind: "holiday",
+      startsOn: "2027-01-21",
+      endsOn: "2027-01-22",
+      note: null,
+    });
+    expect(created.status).toBe(201);
+    const { absenceId } = (await created.json()) as { absenceId: string };
+    const own = await api.request(url, { headers });
+    expect(own.status).toBe(200);
+    expect(await own.json()).toMatchObject([{ id: absenceId, personId: abel.id }]);
+    const otherPerson = { ...headers, [PERSON_HEADER]: anna.id };
+    await expectRefusal(
+      api.request(url, { headers: otherPerson }),
+      409,
+      "session.person_not_signed_in",
+    );
+  });
+
+  it("refuses an absence request whose visit expires while its body arrives", async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => void vi.useRealTimers());
+    const from = Date.now();
+    vi.setSystemTime(from);
+    const { api, headers } = await accountApi(abel.id, "1111");
+    const absence = { kind: "holiday", startsOn: "2027-03-20", endsOn: "2027-03-21", note: null };
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          vi.setSystemTime(from + 30_000);
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(absence)));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const request = new Request("http://localhost/api/schedule/absences", {
+      method: "POST",
+      headers,
+      body,
+      duplex: "half",
+    } as RequestInit);
+    await expectRefusal(api.request(request), 401, "session.required");
+  });
+
+  it("keeps the existing PIN if the visit cannot verify the current PIN", async () => {
+    const { send } = await accountApi(abel.id, "1111");
+    const change = () => send("PUT", "/api/session/pin", { currentPin: "0000", pin: "8765" });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await expectRefusal(change(), 401, "pin.invalid");
+    }
+    await expectRefusal(change(), 429, "pin.throttled");
+    await accountApi(abel.id, "1111");
+  });
+
+  it("lists active PIN holders on a proved till even if the profile excludes them", async ({
+    onTestFinished,
+  }) => {
+    const app = new Hono();
+    mountTillApi(app, deps(suite.db), collect([]));
+    const { cookie } = await managersAndAnnaDevice();
+    const [withoutPin, bea, zach] = await seedPersons(suite.db, [
+      { displayName: `No PIN ${randomUUID()}`, role: "staff" },
+      { displayName: "bea", pinHash: fixturePinHash("5555"), role: "staff" },
+      { displayName: "Zach", pinHash: fixturePinHash("5555"), role: "staff" },
+    ]);
+    onTestFinished(async () => {
+      await suite.db
+        .delete(persons)
+        .where(inArray(persons.id, [withoutPin!.id, bea!.id, zach!.id]));
+    });
+    const url = "/api/session/visit/staff";
+    await expectRefusal(app.request(url), 401, "device.unauthorized");
+    const result = await app.request(url, { headers: { cookie } });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual([
+      { personId: abel.id, displayName: "Abel" },
+      { personId: anna.id, displayName: "Anna" },
+      { personId: bea!.id, displayName: "bea" },
+      { personId: zach!.id, displayName: "Zach" },
+    ]);
+  });
+
+  it("can record clock-in during a visit on a clock-enabled till that excludes the person from sales", async () => {
+    const { cookie, profileId } = await managersAndAnnaDevice();
+    await suite.db.execute(
+      sql`update device_profiles set capabilities = json_array('clock-in') where id = ${profileId}`,
+    );
+    const { api, headers, send } = await accountApi(abel.id, "1111", cookie);
+    const clock = await api.request("/api/clock/state", { headers });
+    expect(clock.status).toBe(200);
+    expect(await clock.json()).toMatchObject({ state: "out" });
+    const clocked = await send("POST", "/api/clock/in", { expectedEntryId: null });
+    expect(clocked.status).toBe(200);
+    expect(await clocked.json()).toMatchObject({ state: "working" });
+    expect(
+      await suite.db.select().from(timeEntries).where(eq(timeEntries.personId, abel.id)),
+    ).toMatchObject([{ personId: abel.id }]);
+  });
+
+  it.for(["/api/session/visit", "/api/session"])(
+    "saves only the person's own phone after signing in through %s",
+    async (signInRoute, { onTestFinished }) => {
+      const { api, headers, send } = await accountApi(abel.id, "1111", undefined, signInRoute);
+      const [before] = await suite.db
+        .select({ telephone: persons.telephone, locale: persons.locale })
+        .from(persons)
+        .where(eq(persons.id, abel.id));
+      onTestFinished(async () => {
+        await suite.db.update(persons).set(before!).where(eq(persons.id, abel.id));
+      });
+      const phone = await send("PUT", "/api/session/phone", {
+        personId: anna.id,
+        telephone: "+34 612 345 678",
+      });
+      expect(phone.status).toBe(200);
+      expect(await phone.json()).toEqual({ telephone: "+34 612 345 678" });
+      const saved = await suite.db
+        .select({ id: persons.id, telephone: persons.telephone })
+        .from(persons)
+        .where(inArray(persons.id, [abel.id, anna.id]));
+      expect(saved.find(({ id }) => id === abel.id)?.telephone).toBe("+34 612 345 678");
+      expect(saved.find(({ id }) => id === anna.id)?.telephone).toBeNull();
+      if (signInRoute === "/api/session/visit") {
+        const language = await send("PUT", "/api/session/locale", { locale: "en-GB" });
+        expect(language.status).toBe(204);
+        const reloaded = await api.request("/api/session", { headers });
+        expect(await reloaded.json()).toMatchObject({
+          personId: abel.id,
+          locale: "en-GB",
+          telephone: "+34 612 345 678",
+        });
+      }
+    },
+  );
+
+  it.for(["/api/session/visit", "/api/session"])(
+    "replaces only the person's own PIN and ends their till session after signing in through %s",
+    async (signInRoute, { onTestFinished }) => {
+      const [visitor] = await seedPersons(suite.db, {
+        displayName: `Visitor ${randomUUID()}`,
+        pinHash: fixturePinHash("5555"),
+        role: "staff",
+      });
+      const personId = visitor!.id;
+      onTestFinished(async () => {
+        await suite.db.execute(sql`delete from till_sessions where person_id = ${personId}`);
+        await suite.db.delete(persons).where(eq(persons.id, personId));
+      });
+      const { api, headers, signIn, send } = await accountApi(
+        personId,
+        "5555",
+        undefined,
+        signInRoute,
+      );
+      if (signInRoute === "/api/session") {
+        const activity = send("POST", "/api/session/visit/activity");
+        await expectRefusal(activity, 401, "session.required");
+      }
+      const saved = await send("PUT", "/api/session/pin", {
+        personId: anna.id,
+        currentPin: "5555",
+        pin: "8765",
+      });
+      expect(saved.status).toBe(204);
+      const [other] = await suite.db
+        .select({ pinHash: persons.pinHash })
+        .from(persons)
+        .where(eq(persons.id, anna.id));
+      expect(other?.pinHash).toBe(fixturePinHash("5555"));
+      expect((await api.request("/api/session", { headers })).status).toBe(401);
+      await expectRefusal(signIn("5555"), 401, "pin.invalid");
+      expect((await signIn("8765")).status).toBe(200);
+    },
+  );
 
   it("GET /api/staff lists only the people the device's profile admits", async () => {
     const app = new Hono();

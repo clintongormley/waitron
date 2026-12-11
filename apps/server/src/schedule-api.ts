@@ -13,7 +13,12 @@ import {
 } from "@waitron/workforce";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
-import { assertRequestDevice, requireSession, SESSION_STATUS } from "./till-session.js";
+import {
+  assertRequestDevice,
+  assertStillSignedIn,
+  requireSession,
+  SESSION_STATUS,
+} from "./till-session.js";
 import {
   requireBodyUuid,
   requireEnum,
@@ -60,15 +65,19 @@ const run = createErrorBoundary(STATUS, "schedule.failed");
  */
 export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger): void {
   const app = new Hono();
-  const asStaff = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> =>
+  const asStaff = <T>(
+    session: Awaited<ReturnType<typeof requireSession>>,
+    fn: (tx: Transaction) => Promise<T>,
+  ): Promise<T> =>
     withTransaction(deps.db, async (tx) => {
+      if (session.visit) await assertStillSignedIn(tx, session);
       return fn(tx);
     });
 
   // The requester's OWN shifts over a half-open [from, to) local-date window.
   app.get("/api/schedule/shifts", (c) =>
     run(c, log, async () => {
-      const { personId } = await requireSession(deps, c);
+      const { personId } = await requireSession(deps, c, { allowVisit: true });
       const from = requirePeriod(c.req.query("from"), "from");
       const to = requirePeriod(c.req.query("to"), "to");
       const rows = await deps.db.withWriteLock(async () => {
@@ -89,7 +98,7 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
 
   app.get("/api/schedule/swaps", (c) =>
     run(c, log, async () => {
-      const { personId } = await requireSession(deps, c);
+      const { personId } = await requireSession(deps, c, { allowVisit: true });
       const rows = await deps.db.withWriteLock(() => listSwapsForPerson(deps.db, { personId }));
       return c.json(rows);
     }),
@@ -98,14 +107,14 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
   // `toShiftId` null = a one-sided give-away.
   app.post("/api/schedule/swaps", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c);
+      const session = await requireSession(deps, c, { allowVisit: true });
       await assertRequestDevice(deps, c, session);
       const { personId } = session;
       const body = await readJsonBody<Record<string, unknown>>(c);
       const fromShiftId = requireBodyUuid(body.fromShiftId, "fromShiftId");
       const toPersonId = requireBodyUuid(body.toPersonId, "toPersonId");
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
-      const swapId = await asStaff((tx) =>
+      const swapId = await asStaff(session, (tx) =>
         requestSwap(tx, {
           requestedByPersonId: personId,
           fromShiftId,
@@ -119,18 +128,18 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
 
   app.post("/api/schedule/swaps/:swapId/accept", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c);
+      const session = await requireSession(deps, c, { allowVisit: true });
       await assertRequestDevice(deps, c, session);
       const { personId } = session;
       const swapId = requireUuidParam(c.req.param("swapId"), "SwapId");
-      await asStaff((tx) => acceptSwap(tx, { swapId, acceptingPersonId: personId }));
+      await asStaff(session, (tx) => acceptSwap(tx, { swapId, acceptingPersonId: personId }));
       return c.body(null, 204);
     }),
   );
 
   app.get("/api/schedule/absences", (c) =>
     run(c, log, async () => {
-      const { personId } = await requireSession(deps, c);
+      const { personId } = await requireSession(deps, c, { allowVisit: true });
       const rows = await deps.db.withWriteLock(() => listAbsencesForPerson(deps.db, { personId }));
       return c.json(rows);
     }),
@@ -138,7 +147,7 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
 
   app.post("/api/schedule/absences", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c);
+      const session = await requireSession(deps, c, { allowVisit: true });
       await assertRequestDevice(deps, c, session);
       const { personId } = session;
       const body = await readJsonBody<Record<string, unknown>>(c);
@@ -146,7 +155,7 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
       const startsOn = requirePeriod(body.startsOn, "startsOn");
       const endsOn = requirePeriod(body.endsOn, "endsOn");
       const note = requireNullableString(body.note, "note");
-      const absenceId = await asStaff((tx) =>
+      const absenceId = await asStaff(session, (tx) =>
         createAbsence(tx, { personId, kind, startsOn, endsOn, note }),
       );
       return c.json({ absenceId }, 201);

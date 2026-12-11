@@ -772,8 +772,8 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "device cookie (source)",
     actions: [],
     basis:
-      "PIN sign-in proves the device and checks admission; no selling action. till-session-routes.ts POST /api/session.",
-    routes: ["POST /api/session"],
+      "The lock screen proves the device for PIN sign-in and the visit roster. Only operator sign-in checks admission.",
+    routes: ["POST /api/session", "POST /api/session/visit", "GET /api/session/visit/staff"],
   },
   {
     proof: "device cookie (source)",
@@ -940,8 +940,13 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (tested)",
     actions: [],
     basis:
-      "Request proof: till-api.request-device.test.ts. A person changes only their own screen language; no selling action applies.",
-    routes: ["PUT /api/session/locale"],
+      "Personal settings and visit activity require the session's device. The device-proof sweep below covers absent and foreign proof.",
+    routes: [
+      "PUT /api/session/locale",
+      "POST /api/session/visit/activity",
+      "PUT /api/session/phone",
+      "PUT /api/session/pin",
+    ],
   },
   {
     proof: "matching request (tested)",
@@ -1075,7 +1080,7 @@ it("classifies every mounted till, device and schedule route and checks its decl
             ? {}
             : {
                 body:
-                  key === "POST /api/session"
+                  key === "POST /api/session" || key === "POST /api/session/visit"
                     ? JSON.stringify({ personId: id, pin: "1234" })
                     : "{}",
               }),

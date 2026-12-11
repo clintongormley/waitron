@@ -21,6 +21,8 @@ export const tillSessions = table(
       .references(() => devices.id, { onDelete: "restrict" }),
     openedAt: tsString("opened_at").notNull().$defaultFn(nowIso),
     endedAt: tsString("ended_at"),
+    // A deadline marks a visit whose credential must never authorize till work.
+    visitExpiresAt: tsString("account_expires_at"),
   },
   (t) => [
     foreignKey({

@@ -105,6 +105,7 @@ export {
   confirmOwnEmailChange,
   changeOwnPassword,
   changeOwnPin,
+  replacePersonPin,
   beginOwnTotpEnrollment,
   finishOwnTotpEnrollment,
   regenerateOwnRecoveryCodes,
@@ -155,6 +156,7 @@ export type {
   IssuedAccountAction,
 } from "./account-action.js";
 export { hashSecret, hashSecretAsync, verifySecretAsync } from "./secret-hash.js";
+export { checkedPersonTelephone } from "./person-telephone.js";
 export { hashPin, hashPinAsync, verifyPin } from "./verify-pin.js";
 export {
   PIN_THROTTLE_FREE_ATTEMPTS,
