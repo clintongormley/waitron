@@ -8,6 +8,7 @@ import {
   attendanceItem,
   attendancePrompt,
 } from "../../test/attendance-questions.js";
+import type { AttendancePrompt } from "../attendance-contract.js";
 import type { AttendanceQuestions } from "./attendance-questions.js";
 import "./attendance-questions.js";
 
@@ -230,6 +231,197 @@ describe("attendance questions before work", () => {
       "Entrada a las 19:10, sin salida.",
     ]);
     expect(Array.from(card.querySelectorAll("wt-button"), words)).toEqual(["Corregir mis horas"]);
+  });
+
+  function workerRequest(
+    patch: Partial<AttendancePrompt["history"][number]>,
+    decision: "approved" | "declined",
+  ) {
+    const request = attendanceEntry({
+      entryKind: "correction",
+      offsetMinutes: 60,
+      recordedByPersonId: "worker",
+      correctionStatus: "requested",
+      correctionActorId: "worker",
+      ...patch,
+      extension: {
+        ...attendanceEntry().extension!,
+        authorKind: "worker",
+        direction: "worker_request",
+      },
+    });
+    const response = attendanceEntry({
+      ...request,
+      entryId: `${decision}-${request.entryId}`,
+      recordedAt: new Date(Date.parse(request.recordedAt) + 3_600_000).toISOString(),
+      sequenceNo: request.sequenceNo + 1,
+      recordedByPersonId: "manager",
+      correctionStatus: decision,
+      correctionActorId: "manager",
+      extension: {
+        ...request.extension!,
+        selfApproved: false,
+        authorKind: "manager",
+        respondsToEntryId: request.entryId,
+      },
+    });
+    const item = attendanceItem({
+      id: `item-${request.entryId}`,
+      direction: "worker_request",
+      status: decision,
+      readyToApply: false,
+      requestEntryIds: [request.entryId],
+      responseEntryIds: [response.entryId],
+      changes: [
+        {
+          target: { entryId: request.correctsEntryId! },
+          at: request.eventAt,
+          offsetMinutes: request.offsetMinutes,
+        },
+      ],
+      reason: request.correctionReason!,
+      requestedByPersonId: "worker",
+      history: [request, response],
+    });
+    return { request, response, item };
+  }
+
+  it("keeps a manager's decline under a reopened automatic clock-out's one line", async () => {
+    const clockIn = attendanceEntry({
+      entryId: "clock-in",
+      entryKind: "in",
+      eventAt: "2026-11-26T08:00:00.000Z",
+      recordedAt: "2026-11-26T08:00:00.000Z",
+      offsetMinutes: 60,
+      sequenceNo: 1,
+      recordedByPersonId: "worker",
+      extension: { ...attendanceEntry().extension!, authorKind: "worker" },
+    });
+    const automatic = attendanceEntry({
+      eventAt: "2026-11-26T16:00:00.000Z",
+      recordedAt: "2026-11-27T04:00:00.000Z",
+      offsetMinutes: 60,
+    });
+    const { request, response, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-26T17:00:00.000Z",
+        recordedAt: "2026-11-27T09:00:00.000Z",
+        sequenceNo: 3,
+        correctsEntryId: automatic.entryId,
+        correctionReason: "Worked later",
+      },
+      "declined",
+    );
+    const prompt = attendancePrompt({
+      businessDay: "2026-11-26",
+      day: {
+        businessDay: "2026-11-26",
+        startAt: "2026-11-26T04:00:00.000Z",
+        endAt: "2026-11-27T04:00:00.000Z",
+      },
+      timeZone: "Europe/Madrid",
+      history: [clockIn, automatic, request, response],
+    });
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual([
+      "Thu 26 Nov",
+      "Waitron clocked you out at 17:00, when you last used a till.",
+      "You asked to change it to 18:00: Worked later · declined by a manager",
+    ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual([
+      "jue 26 nov",
+      "Waitron registró tu salida a las 17:00, cuando usaste una caja por última vez.",
+      "Pediste cambiarlo a las 18:00: Worked later · rechazada por un responsable",
+    ]);
+  });
+
+  it("names the clock-in in force once a manager approved moving it", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const clockIn = attendanceEntry({
+      ...missing.history[0]!,
+      eventAt: "2026-11-23T08:00:00.000Z",
+      recordedAt: "2026-11-23T08:00:00.000Z",
+    });
+    const breakStart = attendanceEntry({
+      ...clockIn,
+      entryId: "break-start",
+      entryKind: "break_start",
+      eventAt: "2026-11-23T19:15:00.000Z",
+      recordedAt: "2026-11-23T19:15:00.000Z",
+      sequenceNo: 2,
+    });
+    const breakEnd = attendanceEntry({
+      ...breakStart,
+      entryId: "break-end",
+      entryKind: "break_end",
+      eventAt: "2026-11-23T19:45:00.000Z",
+      recordedAt: "2026-11-23T19:45:00.000Z",
+      sequenceNo: 3,
+    });
+    const { request, response, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-23T17:00:00.000Z",
+        recordedAt: "2026-11-23T20:00:00.000Z",
+        sequenceNo: 4,
+        correctsEntryId: clockIn.entryId,
+        correctionReason: "Forgot to clock in",
+      },
+      "approved",
+    );
+    const prompt = {
+      ...missing,
+      history: [clockIn, breakStart, breakEnd, request, response],
+    };
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual([
+      "Mon 23 Nov",
+      "Clocked in at 18:00, no clock-out.",
+      "You changed it to 18:00: Forgot to clock in",
+      "Approved 18:00",
+    ]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T17:00:00.000Z");
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual([
+      "lun 23 nov",
+      "Entrada a las 18:00, sin salida.",
+      "Lo cambiaste a las 18:00: Forgot to clock in",
+      "Aprobado 18:00",
+    ]);
+  });
+
+  it("keeps the list when a missing clock-out's day has no single clock-in in force", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const [clockIn] = missing.history;
+    const prompt = {
+      ...missing,
+      history: [
+        clockIn!,
+        attendanceEntry({
+          ...clockIn!,
+          entryId: "second-clock-in",
+          eventAt: "2026-11-23T19:10:00.000Z",
+          recordedAt: "2026-11-23T19:10:00.000Z",
+          sequenceNo: 2,
+        }),
+      ],
+    };
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(Array.from(card.querySelectorAll("h2, p, li"), words)).toEqual([
+      "Mon 23 Nov",
+      "Some times are missing.",
+      "Clocked in 19:10",
+      "Clocked in 20:10",
+    ]);
   });
 
   it("uses the singular Spanish hour article on clock-outs and answers at one", async () => {

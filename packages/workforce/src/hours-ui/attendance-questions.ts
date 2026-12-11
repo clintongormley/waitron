@@ -6,6 +6,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
+import { effectiveClockEntries } from "../attendance-day-edit.js";
 import { attendanceDateInWords } from "./time.js";
 import {
   questionAttendanceHistory,
@@ -142,14 +143,11 @@ export class AttendanceQuestions extends LitElement {
       const out = history.find((entry) => entry.entryId === prompt.automaticEntryId);
       return out && questionSentence(this.locale, "attendance.automatic_out_question", out, prompt);
     }
-    const onlyClockOutMissing =
-      prompt.kind === "missing-times" &&
-      prompt.missingKinds.length === 1 &&
-      prompt.missingKinds[0] === "out" &&
-      history.every(({ entryKind }) => entryKind === "in" || entryKind.startsWith("break_"));
-    const clockIn = history.filter(({ entryKind }) => entryKind === "in").at(-1);
-    return onlyClockOutMissing && clockIn
-      ? questionSentence(this.locale, "attendance.missing_out_question", clockIn, prompt)
+    if (prompt.kind !== "missing-times" || prompt.missingKinds.join() !== "out") return undefined;
+    const clock = effectiveClockEntries(history);
+    const clockIns = clock.filter(({ entryKind }) => entryKind === "in");
+    return clockIns.length === 1 && !clock.some(({ entryKind }) => entryKind === "out")
+      ? questionSentence(this.locale, "attendance.missing_out_question", clockIns[0]!, prompt)
       : undefined;
   }
 
@@ -162,7 +160,9 @@ export class AttendanceQuestions extends LitElement {
     const sentence = this.#sentence({ ...prompt, history });
     const onlyEdit = prompt.kind === "missing-times";
     const lines = sentence
-      ? []
+      ? questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? [], {
+          clockTimes: false,
+        })
       : proposal && item
         ? questionAttendanceProposal(this.locale, item, prompt.timeZone)
         : questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? []);
