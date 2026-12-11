@@ -2051,6 +2051,51 @@ describe("sending", () => {
       expect(text(root(el).querySelector("wt-amount-block"))).toBe("€5.00 refunded on card ··4242");
   });
 
+  /** The visible text of `label`, one string per line it is drawn on. */
+  function drawnLines(label: HTMLElement): string[] {
+    const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    const lines = new Map<number, string>();
+    const range = document.createRange();
+    for (let node = texts.nextNode() as Text | null; node; node = texts.nextNode() as Text | null)
+      for (let index = 0; index < node.length; index++) {
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const box = range.getBoundingClientRect();
+        if (box.width === 0) continue;
+        const top = Math.round(box.top);
+        lines.set(top, (lines.get(top) ?? "") + node.data[index]);
+      }
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, line]) => line);
+  }
+  it.each([
+    ["en", "opening"],
+    ["es", "opening"],
+    ["en", "finished"],
+    ["es", "finished"],
+  ] as const)(
+    "in %s, keeps the receipt number whole in the %s window's back link at phone width in the largest text",
+    async (language, step) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      onTestFinished(() => page.viewport(viewport.width, viewport.height));
+      await page.viewport(390, 844);
+      setLocale(language);
+      const el = step === "finished" ? await ready(fakeGiveBackApi()) : (await mount()).el;
+      el.parentElement!.style.setProperty("--wt-font-size-md", "1.125rem");
+      el.invoiceNumber = "A-0F4P1/417";
+      if (step === "finished") {
+        submit(el).click();
+        await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+      }
+      await el.updateComplete;
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      await document.fonts.ready;
+      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      expect(drawnLines(back)).toEqual(["A-0F4P1/", "417"]);
+      expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+    },
+  );
+
   it("gives cash back with no PIN, under saved ids, and says it is back", async () => {
     const api = fakeGiveBackApi();
     const el = await press(api);
