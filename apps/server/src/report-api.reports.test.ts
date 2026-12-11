@@ -284,6 +284,32 @@ interface PeriodBody {
 }
 
 describe("mountReportApi — /reports/daily-close", () => {
+  it("downloads the named business day for a supervisor", async () => {
+    const path = `/management-api/reports/daily-close?businessDay=${DAY1}&download=true`;
+    const app = mountApp();
+    const res = await get(app, path, { cookie: supervisorCookie });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toBe(
+      'attachment; filename="daily-report-2026-06-10.txt"',
+    );
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const text = await res.text();
+    expect(text).toContain("Omelette");
+    expect(text).not.toContain("Mineral water");
+    expect((await get(app, path, { cookie: staffCookie })).status).toBe(403);
+  });
+
+  it("keeps returning the daily-close JSON when the file is turned off", async () => {
+    const app = mountApp();
+    const path = `/management-api/reports/daily-close?businessDay=${DAY1}`;
+    const json = await (await get(app, path)).json();
+    const response = await get(app, `${path}&download=false`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(json);
+    expect((await get(app, `${path}&download=unknown`)).status).toBe(400);
+  });
+
   it("200 returns the close (vat.byRate, cash.byOrigin, counts, topSellers) for the seeded day", async () => {
     const res = await get(mountApp(), `/management-api/reports/daily-close?businessDay=${DAY1}`);
     expect(res.status).toBe(200);

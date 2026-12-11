@@ -22,11 +22,7 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     openFloats: "Open waiter floats",
     drawerCounted: "Counted",
     drawerDifference: "Difference",
-    drawerReminders: "Drawer close reminders",
-    drawerOverdue: (drawer: string) => `${drawer} needs a close.`,
-    drawerNeedsTill: (drawer: string) =>
-      `${drawer} needs a close. Assign it to a till so staff can close it.`,
-    salesHistory: "Find earlier closes in Sales.",
+    fullReport: "Download the full report from Sales:",
     methods: {
       cash: "Cash",
       card: "Card",
@@ -58,11 +54,7 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     openFloats: "Fondos de cambio del personal pendientes",
     drawerCounted: "Recuento",
     drawerDifference: "Diferencia",
-    drawerReminders: "Avisos de cierre de caja",
-    drawerOverdue: (drawer: string) => `Falta cerrar ${drawer}.`,
-    drawerNeedsTill: (drawer: string) =>
-      `Falta cerrar ${drawer}. Asígnalo a un TPV para que el personal pueda cerrarlo.`,
-    salesHistory: "Consulta los cierres anteriores en Ventas.",
+    fullReport: "Descarga el informe completo en Ventas:",
     methods: {
       cash: "Efectivo",
       card: "Tarjeta",

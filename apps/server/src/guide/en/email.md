@@ -44,13 +44,14 @@ a policy that requires only security keys can block app passwords.
 
 In **System → Email**, turn on **Email the daily report**, choose recipients and save. Each
 recipient needs an account email address and access to **Sales & takings**. Set up a mail server
-on the same page, or use paid email on a box paired with test Cloud. To get the day's figures yourself, open
-**Sales & takings** and select the day. Choose a printer and select **Print category sales**, or
-select **Download for accountant (XLSX)** if you can export reports.
+on the same page, or use paid email on a box paired with test Cloud.
 
-Waitron emails the most recently ended trading day's report after the automatic close completes.
-You can also receive that report after a box restart. After a closure spanning several days, open
-**Sales & takings** and select an earlier day to see its figures.
+After the automatic close, the email shows the most recently ended trading day's totals. Open the
+link and choose **Download daily report** to save the full report from the box. You may also receive
+this email after the box restarts.
+
+To see an earlier day, open **Sales & takings** and select the day. Choose a printer and select
+**Print category sales**, or select **Download for accountant (XLSX)** if you can export reports.
 
 ## Choose staff email during test setup {#cloud-staff-email}
 

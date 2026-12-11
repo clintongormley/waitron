@@ -1127,6 +1127,39 @@ describe("dashboard-sales-screen accountant workbook", () => {
     return { clicked };
   }
 
+  it("downloads the linked day from the existing export row for a report viewer", async () => {
+    setLocale("en-GB");
+    const downloadDailyReport = vi.fn().mockResolvedValue(new Blob(["daily report"]));
+    const api = stubApi({
+      getSalesOverview: vi.fn().mockResolvedValue(overview("2026-08-29")),
+      downloadDailyReport,
+    });
+    const { clicked } = catchDownloads();
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      reportDay: "2026-10-12",
+      canViewReport: true,
+    });
+    await flush(el);
+    expect(api.getDailyClose).toHaveBeenLastCalledWith("2026-10-12");
+    expect(downloadDailyReport).not.toHaveBeenCalled();
+    await userEvent.click(page.getByRole("button", { name: "Download daily report" }));
+    expect(downloadDailyReport).toHaveBeenCalledExactlyOnceWith("2026-10-12");
+    await expect
+      .poll(() => clicked.map((link) => link.download))
+      .toEqual(["daily-report-2026-10-12.txt"]);
+
+    await setDate(el, "to", "2026-10-13");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=export-daily-report]")).toBeNull();
+    expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-10-12", "2026-10-13");
+
+    await setDate(el, "from", "2026-10-13");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=export-daily-report]")).toBeNull();
+    expect(api.getDailyClose).toHaveBeenLastCalledWith("2026-10-13");
+  });
+
   it("resets a historic report and its accountant download to the box's fresh business day", async () => {
     setLocale("en-GB");
     let answerOverview!: (value: SalesOverview) => void;

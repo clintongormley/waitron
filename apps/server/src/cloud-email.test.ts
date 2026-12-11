@@ -527,7 +527,7 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
   }
 });
 
-it("sends every row of a daily report larger than the signed body limit", async () => {
+it("submits only the signed daily report totals and dated link", async () => {
   const id = randomUUID();
   const authority = { ...grant(), paid: true };
   const zero = decimal("0.00");
@@ -541,7 +541,7 @@ it("sends every row of a daily report larger than the signed body limit", async 
     expiresAt: new Date(Date.now() + 1800000).toISOString(),
     facts: {
       businessDay: "2026-11-29",
-      salesUrl: "https://box.test/sales",
+      salesUrl: "https://box.test/sales/daily-report/2026-11-29",
       totals: {
         received: total,
         deferredPayments: zero,
@@ -549,29 +549,8 @@ it("sends every row of a daily report larger than the signed body limit", async 
         tips: zero,
         gross: total,
       },
-      counts: { sales: 300, corrections: 0, voids: 0 },
-      byOrigin: [
-        {
-          deviceName: "Bar",
-          byMethod: [{ method: "cash" as const, amount: total, tip: zero }],
-        },
-      ],
-      vat: { baseTotal: total, taxTotal: zero, byRate: [] },
-      outsidePayments: Array.from({ length: 300 }, (_, i) => ({
-        orderNumber: i + 1,
-        amount: decimal("4.00"),
-        refunded: zero,
-      })),
-      drawerCloses: [{ name: "Bar", counted: total, difference: zero }],
-      drawerReminders: [{ name: "Terrace", needsTill: true }],
-      openFloats: ["Alex"],
-      departments: [],
-      topSellers: [{ name: "Coffee", quantity: decimal("300.000"), total: total, variants: [] }],
     },
   };
-  const { businessDay, salesUrl, totals, ...details } = payload.facts;
-  const report = JSON.stringify(details);
-  expect(Buffer.byteLength(report)).toBeGreaterThan(4096);
   const submit = vi.fn();
   const f = await installationFixture(undefined, {
     email: async (v, _saved, _req, res, sent) => {
@@ -594,29 +573,11 @@ it("sends every row of a daily report larger than the signed body limit", async 
       expect.objectContaining({
         version: 2,
         class: "daily_report",
-        report: {
-          length: Buffer.byteLength(report),
-          sha256: createHash("sha256").update(report).digest("hex"),
-        },
+        facts: payload.facts,
       }),
-      report,
+      undefined,
     );
-    expect(submit.mock.calls[0]![0].facts).toEqual({ businessDay, salesUrl, totals });
-    const oversized = {
-      ...payload,
-      facts: {
-        ...payload.facts,
-        outsidePayments: Array.from({ length: 30_000 }, (_, i) => ({
-          orderNumber: i + 1,
-          amount: total,
-          refunded: zero,
-        })),
-      },
-    };
-    await expect(f.client.sendEmail(authority, randomUUID(), oversized)).resolves.toMatchObject({
-      status: "rejected",
-    });
-    expect(submit).toHaveBeenCalledOnce();
+    expect(submit.mock.calls[0]![0]).not.toHaveProperty("report");
   } finally {
     await f.close();
   }

@@ -1,5 +1,7 @@
 # A240 · Take and settle a waiter's float
 
+> 11 December 2026: [A2004](2026-12-11-f-a2004-daily-report-download.md) moves the list of open floats to the full report linked in the email.
+
 Staff can take and add to a float from an assigned till drawer, see their cash from guests on any
 device, and count and return what they hold at a till. The daily sales email lists floats still open
 at the close. Use the [till redesign](../specs/2026-11-26-till-handheld-redesign-design.md#714-pass-3-clocking-in-and-out-hours-the-cash-drawer-and-a-waiters-float)

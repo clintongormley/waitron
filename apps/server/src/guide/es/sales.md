@@ -54,6 +54,8 @@ Si queda un cajón por cerrar después del horario de apertura, revisa **Avisos*
 caja asignada, elige **Más → Cerrar cajón**. Si el aviso indica que el cajón no tiene un terminal asignado,
 asígnalo primero en **Dispositivos**.
 
-Si recibes el correo diario de ventas, usa el enlace para abrir **Ventas y recaudación** y buscar cierres
-anteriores. El correo incluye los recuentos guardados del día, sus diferencias y los avisos de
-cierre que ya correspondan.
+## Descarga el informe diario {#daily-report-download}
+
+El correo diario de ventas muestra los totales del día. Abre el enlace para ver ese día en
+**Ventas y recaudación** y pulsa **Descargar informe diario** para guardar las cifras completas,
+incluidos los recuentos de caja y sus diferencias.

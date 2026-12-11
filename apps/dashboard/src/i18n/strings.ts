@@ -1776,7 +1776,7 @@ export const en = {
   "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
-    "Set up a mail server to email the last trading day’s report after automatic close. In Sales & takings, select the day to print category sales or download the accountant export.",
+    "After automatic close, the email shows the day’s totals and links to the full report in Sales & takings.",
   "email.daily_report.enabled": "Email the daily report",
   "email.daily_report.recipients": "Recipients (required)",
   "email.daily_report.pick_recipient": "Choose at least one person who can view Sales & takings.",
@@ -3573,6 +3573,7 @@ export const en = {
   "sales.printer": "Printer",
   "sales.print_categories": "Print category sales",
   "sales.export_accountant": "Download for accountant (XLSX)",
+  "sales.export_daily_report": "Download daily report",
   "sales.accountant_dates":
     "A date range includes both dates. Deferred payments use the trading day the bill was closed. The other sheets use calendar dates. Invoices issued later are listed under the sale date.",
   "sales.drawer_history": "Drawer close history",
@@ -7156,12 +7157,13 @@ export const es: Record<StringKey, string> = {
   "email.cloud.unsupported":
     "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
   "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
-  "email.daily_report.heading": "Correo diario de Ventas y cobros",
+  "email.daily_report.heading": "Correo diario de Ventas y recaudación",
   "email.daily_report.hint":
-    "Configura un servidor de correo para enviar el informe del último día de actividad después del cierre automático. En Ventas y cobros, selecciona el día para imprimir las ventas por categoría o descargar el archivo para tu gestor.",
+    "Después del cierre automático, el correo muestra los totales del día e incluye un enlace al informe completo en Ventas y recaudación.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obligatorio)",
-  "email.daily_report.pick_recipient": "Elige al menos a una persona con acceso a Ventas y cobros.",
+  "email.daily_report.pick_recipient":
+    "Elige al menos a una persona con acceso a Ventas y recaudación.",
   "email.daily_report.stale": "Esta configuración se cambió en otro lugar.",
   "email.settings.guide": "Ayuda con la configuración del correo",
   "email.settings.remove_help": "Qué ocurre al quitar el servidor de correo",
@@ -9007,6 +9009,7 @@ export const es: Record<StringKey, string> = {
   "sales.printer": "Impresora",
   "sales.print_categories": "Imprimir ventas por categoría",
   "sales.export_accountant": "Descargar para tu gestor (XLSX)",
+  "sales.export_daily_report": "Descargar informe diario",
   "sales.accountant_dates":
     "El intervalo incluye ambas fechas. Los pagos aplazados usan la jornada en que se cerró la cuenta. Las demás hojas usan fechas del calendario. Si la factura se expidió más tarde, se usa la fecha de la venta.",
   "sales.drawer_history": "Historial de cierres de caja",

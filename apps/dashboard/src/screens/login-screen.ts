@@ -1132,7 +1132,7 @@ export class LoginScreen extends LitElement {
       if (!this.#current(generation)) return;
       this.#clearSecrets();
       prepareGoogleLoginPreference(this.rememberEmail, this.rememberedEmail);
-      if (this.continuation) preparePermissionReturn(window.location.pathname);
+      preparePermissionReturn(window.location.pathname);
       this.navigate(authorizationUrl);
     } catch (error) {
       if (!this.#current(generation)) return;
