@@ -643,6 +643,9 @@ export class TableOrderSplitPanel {
             const remaining = stayingCount + leavingCount - (next.guestCount ?? 0);
             if (remaining < 0 || remaining > MAX_GUEST_COUNT) return;
             options.splitStaying = remaining === 0 ? "" : String(remaining);
+            if (remaining !== stayingCount && options.splitCountRefusal?.field === "staying") {
+              options.splitCountRefusal = null;
+            }
           }
           options.splitLeaving = value;
         }

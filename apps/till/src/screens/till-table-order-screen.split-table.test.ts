@@ -16,7 +16,6 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import type { Draft, SplitSources } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { billLabel } from "../state/bill-state.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 import {
@@ -1466,6 +1465,17 @@ describe("A803 split: reopening with a refusal", () => {
     expect(stepper(el, "leaving").error).toBe("");
     expect(bottom(el).error).toBe("");
     expect(split(el).disabled).toBe(false);
+  });
+
+  it("reopen: clears the staying count's refusal when the leaving table takes a guest", async () => {
+    const { el, prompt } = await sentOnce();
+    await refuse(el, reopenedAt({ field: "staying", message: "Too many", prompt }));
+    expect(stepper(el, "staying").error).toBe("Too many");
+
+    await pressCount(stepper(el, "leaving"), 1);
+
+    expect(stepper(el, "staying").value).toBe(2);
+    expect(stepper(el, "staying").error).toBe("");
   });
 
   it("reopen: a refused count's message goes when Split is pressed again", async () => {
