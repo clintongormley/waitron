@@ -647,7 +647,9 @@ describe("the release reminder in Sent", () => {
       const fireButton = sq(el, "[data-reminder-fire]")!;
       expect(text(fireButton)).toBe(t("table.destination_fire_now"));
       await userEvent.click(fireButton);
-      const dialog = el.shadowRoot!.querySelector("wt-dialog[data-fire-dialog]")!;
+      const dialog = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
+        "wt-dialog[data-fire-dialog]",
+      )!;
       await dialog.updateComplete;
       expect(dialog.open).toBe(true);
       expect(dialog.heading).toBe(t("table.fire_group_title"));
