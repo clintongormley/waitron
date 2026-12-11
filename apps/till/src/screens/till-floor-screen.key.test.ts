@@ -262,7 +262,7 @@ describe("till-floor-screen: the map's Key", () => {
       };
       const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
       for (const card of [busy!, quiet!]) {
-        const title = card.querySelector<HTMLElement>("button span")!;
+        const title = card.querySelector<HTMLElement>(".floor-counter-title")!;
         expect.soft(getComputedStyle(title).fontSize).toBe(roomTitleStyle.fontSize);
         expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitleStyle.fontWeight);
         expect.soft(Math.abs(firstLineTop(title) - firstLineTop(roomTitle))).toBeLessThanOrEqual(2);

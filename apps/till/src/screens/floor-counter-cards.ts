@@ -20,11 +20,11 @@ export function floorCounterCards(
       ({ id, name, ready, preparing, parked, preparationTimings }) => html`
         <article data-floor-overview-counter=${id} class="floor-counter-card">
           <button type="button" @click=${() => select(id)}>
-            <span class="floor-counter-title">${name}</span
-            >${counterZoneAlertDot(counterZoneAlert(preparationTimings, now))}<wt-icon
-              name="chevron-right"
-              aria-hidden="true"
-            ></wt-icon>
+            <span class="floor-counter-heading">
+              <span class="floor-counter-title">${name}</span>
+              ${counterZoneAlertDot(counterZoneAlert(preparationTimings, now))}
+            </span>
+            <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
           </button>
           <dl>
             <div>
@@ -79,7 +79,9 @@ export const floorCounterCardStyles = css`
     ${cardFrameStyles}
     display: grid;
     grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
     grid-row: span 4;
+    min-inline-size: 0;
     row-gap: 0;
     position: relative;
     padding: 0;
@@ -103,8 +105,13 @@ export const floorCounterCardStyles = css`
     align-items: start;
     padding-block: var(--counter-card-inset) 0;
   }
+  .floor-counter-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    min-inline-size: 0;
+  }
   .floor-counter-title {
-    flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
