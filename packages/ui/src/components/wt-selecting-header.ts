@@ -61,7 +61,10 @@ export class WtSelectingHeader extends LitElement {
         --wt-action-border-color: currentColor;
         --wt-action-radius: var(--wt-radius-md);
         --wt-action-padding: 0 var(--wt-space-3);
-        --wt-focus-ring: var(--wt-field-line-width-active) solid var(--wt-color-surface);
+        --wt-focus-ring: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-surface)
+        );
       }
 
       :host([layout="dashboard"][open]) {
@@ -146,7 +149,10 @@ export class WtSelectingHeader extends LitElement {
         color: var(--wt-color-surface);
         border: var(--wt-action-border);
         --wt-action-native-icon-color: var(--wt-color-surface);
-        --wt-focus-ring: var(--wt-field-line-width-active) solid var(--wt-color-surface);
+        --wt-focus-ring: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-surface)
+        );
       }
 
       ${actionChoiceStyles}

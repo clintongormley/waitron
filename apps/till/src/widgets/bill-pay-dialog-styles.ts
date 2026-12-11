@@ -36,7 +36,7 @@ export const billPayDialogStyles = css`
   }
 
   .pay-amount-entry[data-selected] > wt-price-input:not(:focus-within, [disabled])::part(field) {
-    outline: var(--wt-focus-ring);
+    outline: var(--wt-state-outline);
     outline-offset: var(--wt-focus-offset);
   }
 

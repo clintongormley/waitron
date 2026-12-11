@@ -1196,7 +1196,10 @@ it("marks Cash handed over, never the keypad, while the keys type into it, and n
   const teal = { active: true, outline: "solid", label: rgb(focusColour) };
   expect(marked()).toEqual(teal);
 
-  tile(el, "€90")!.click();
+  await userEvent.click(fieldBox);
+  expect(marked()).toEqual(teal);
+
+  await userEvent.click(tile(el, "€90")!);
   await el.updateComplete;
   expect(marked()).toMatchObject({ active: false, outline: "none" });
   expect(marked().label).not.toBe(teal.label);

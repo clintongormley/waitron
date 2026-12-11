@@ -210,7 +210,10 @@ export class RotaView extends LitElement {
         cursor: pointer;
       }
       .strip button:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+        outline: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-focus)
+        );
         outline-offset: var(--wt-focus-offset);
       }
       .strip button[data-closed] {

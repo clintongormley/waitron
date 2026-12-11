@@ -21,3 +21,5 @@ A tap or mouse click activates a control without leaving a focus ring. Tab and k
 Expected size is 40–90 added product lines and 90–140 added test lines, with fewer lines if existing selectors suffice. Keep picture artifacts outside Git.
 
 The watcher cleared this plan at 13:25 on 11 December. Include the standalone box forms by inlining the same import-free field focus helper. Check box pointer and keyboard focus in Chromium and keep the forced-colours editing cue. Cover dashboard module screens, leave selection rings alone, and reuse the CSS template scanner in the root guard.
+
+At 19:57 the watcher cleared extending the same handler to the shared focus ring after Chromium left it on a switch clicked after Tab. Keep the error, selection and refusal markers visible after a click. Check those markers, the switch, and keyboard return before taking the control pictures.

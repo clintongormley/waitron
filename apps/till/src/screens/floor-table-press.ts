@@ -15,7 +15,7 @@ export const floorTablePressStyles = css`
     user-select: none;
   }
   [data-floor-table][data-held] {
-    outline: var(--wt-focus-ring);
+    outline: var(--wt-state-outline);
     outline-offset: -1px;
   }
 `;

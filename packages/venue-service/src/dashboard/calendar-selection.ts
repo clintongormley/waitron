@@ -104,7 +104,10 @@ export const calendarTickStyles = css`
     inset-inline-end: calc(var(--wt-space-1) / 2);
   }
   .calendar-tick:has(input:focus-visible) {
-    outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+    outline: var(
+      --pointer-focus-ring,
+      var(--wt-field-line-width-active) solid var(--wt-color-focus)
+    );
     outline-offset: calc(-1 * var(--wt-field-line-width-active));
   }
 `;

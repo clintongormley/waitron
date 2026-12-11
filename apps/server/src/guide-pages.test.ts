@@ -788,6 +788,16 @@ describe("the box pages' form style", () => {
         expect(await style("#f-email", "outline-width"), scheme).toBe("2px");
         expect(await style("#f-email", "outline-color"), scheme).toBe(colours.primary);
         expect(await style("#f-email", "box-shadow"), scheme).toContain(colours.danger);
+
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        expect(await page.locator("#f-tick").evaluate((el) => el === document.activeElement)).toBe(
+          true,
+        );
+        expect(await style("#f-tick", "outline-style"), scheme).toBe("solid");
+        await page.locator("#f-tick").tap();
+        expect(await page.locator("#f-tick").isChecked()).toBe(true);
+        expect(await style("#f-tick", "outline-style"), scheme).toBe("none");
         await page.close();
       }
     } finally {

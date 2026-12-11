@@ -155,7 +155,10 @@ export class AddDatesCalendar extends LitElement {
         box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
       }
       td button:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+        outline: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-focus)
+        );
         outline-offset: var(--wt-focus-offset);
       }
       @media (forced-colors: active) {

@@ -69,7 +69,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Layout and navigation
 
-- `renderBoxPage` draws the box's standalone card and logo for server-rendered pages. Use `renderBoxMessage` when the heading and browser tab title match. Use `BOX_FORM_STYLE` for the card's form fields and buttons. The box and app fields share the same pointer handling for keyboard rings on invalid fields. [Source](../../apps/server/src/guide-pages.ts)
+- `renderBoxPage` draws the box's standalone card and logo for server-rendered pages. Use `renderBoxMessage` when the heading and browser tab title match. Use `BOX_FORM_STYLE` for the card's form fields and buttons. It uses the same pointer and keyboard handling as the apps. [Source](../../apps/server/src/guide-pages.ts)
 - `wt-card` groups related content on one surface. See **Ticket**.
 - `wt-disclosure` opens a section from its heading row and can show a summary while closed. See **Kitchen**, **Descriptors** and **SumUp comparison**.
 - `wt-tabs` switches between views without leaving the screen. See **Status**, **Team** and **Menu**. Set `marked` to flag a tab with an invalid setting, as in **Device profiles** and **Department settings**. A Help-mode badge sits after the label and any warning triangle. To link it to the guide, pass `help.guideHref` and `help.guideLabel`. See **Device profiles** → **What it can do**.

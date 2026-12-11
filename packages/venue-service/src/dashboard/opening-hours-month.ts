@@ -197,7 +197,10 @@ export class OpeningHoursMonthView extends LitElement {
           0 0 0 calc(var(--wt-field-line-width-active) * 2) var(--wt-color-text);
       }
       button.day:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+        outline: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-focus)
+        );
         outline-offset: var(--wt-focus-offset);
       }
       td[data-tint] .day {

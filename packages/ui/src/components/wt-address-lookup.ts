@@ -98,7 +98,7 @@ export class WtAddressLookup extends WtInput {
       }
 
       .option.active {
-        outline: var(--wt-focus-ring);
+        outline: var(--wt-state-outline);
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
 

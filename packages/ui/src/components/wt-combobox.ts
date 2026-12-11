@@ -335,7 +335,7 @@ export class WtCombobox extends LitElement {
       }
 
       .option.active {
-        outline: var(--wt-focus-ring);
+        outline: var(--wt-state-outline);
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
 

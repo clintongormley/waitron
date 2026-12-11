@@ -107,7 +107,7 @@ export function keypadAmountEntryStyles(container: string) {
   const scope = unsafeCSS(container);
   return css`
     ${scope} wt-price-input[active]::part(field) {
-      outline: var(--wt-focus-ring);
+      outline: var(--wt-state-outline);
       outline-offset: 0;
     }
 

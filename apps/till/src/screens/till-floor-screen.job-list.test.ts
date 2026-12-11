@@ -473,6 +473,22 @@ it("opens a List table menu with Shift+F10 and returns focus on Escape", async (
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(opener);
 });
 
+it("keeps the List order row's outline for keyboard focus only", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [seated({ signals: [ready] })],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const row = el.shadowRoot!.querySelector<HTMLButtonElement>(".floor-job-open")!;
+  await userEvent.keyboard("{Tab}");
+  row.focus();
+  expect(getComputedStyle(row).outlineStyle).toBe("solid");
+  await userEvent.click(row);
+  expect(el.shadowRoot!.activeElement).toBe(row);
+  expect(getComputedStyle(row).outlineStyle).toBe("none");
+});
+
 it.each([true, false])("opens a List order with its row's draft choice (%s)", async (draft) => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     tables: [

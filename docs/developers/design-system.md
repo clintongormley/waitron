@@ -294,7 +294,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-font-weight-normal|medium|bold`, `--wt-google-mark-size`, `--wt-google-mark-gap`,
 `--wt-google-button-line-height`, `--wt-google-button-font-size` and
 `--wt-google-button-font-weight` (Google's sign-in button, which no theme writes),
-`--wt-shadow-1|2`, `--wt-focus-ring`, `--wt-focus-offset`,
+`--wt-shadow-1|2`, `--wt-focus-ring`, `--wt-focus-offset`, `--wt-state-outline`,
 `--wt-menu-count-ring-width` (the ring the till's menu tiles draw round a count),
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
@@ -320,6 +320,9 @@ is a labelled field's height, above `--wt-tap-min` (`packages/ui-core/src/tokens
 holds it); `--wt-field-line-width` is the filled field's bottom line and the outlined field's border
 at rest, and `--wt-field-line-width-active` the focused or invalid line; `--wt-dropdown-row-height`
 is the least height of a row in `wt-combobox`'s and `wt-address-lookup`'s open lists.
+
+Use `--wt-focus-ring` for keyboard focus and `--wt-state-outline` for outlines that also need to
+show after a tap, such as a selected opening-hours block or a refused table on the floor plan.
 
 Text sizes are in `rem`, so they follow the browser's root text size. Shared fields and their
 dropdown searches use `--wt-text-control-font-size`; with a fine primary pointer the field
@@ -2029,7 +2032,8 @@ The box carries data attributes its primitive sets, and `fieldStyles` draws each
 - **Focus** (`:focus-within`). A dropdown whose list is open (`data-open`) with a search box
   (`data-search`) drops the focus marking; `wt-combobox` owns both open-list rules.
 - **Invalid** (`data-invalid`, from `invalid` or a non-empty `error`). When the control matches
-  `:focus-visible`, the box draws `--wt-focus-ring` at `--wt-focus-offset`. The message is a
+  `:focus-visible` after keyboard input, the box draws `--wt-focus-ring` at `--wt-focus-offset`.
+  A tap or click leaves the danger line visible. The message is a
   paragraph under the box, read after the hint in the control's `aria-describedby`.
 - **Disabled** (`data-disabled`): the dashed bottom line is drawn by the box's `::after`, so a
   disabled field is as tall as an enabled one. A disabled field box is not dimmed by

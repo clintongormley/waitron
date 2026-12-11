@@ -75,6 +75,19 @@ describe.each(["light", "dark"] as const)("wt-floor-plan-canvas a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
+  test("clicking a refused table keeps its refusal outline", async () => {
+    const refused = [{ ...tables[0]!, refused: "Booked 12 Oct, 21:00" }];
+    const el = await mountCanvas(theme, { tables: refused });
+    const table = el.shadowRoot!.querySelector('button[data-key="t1"]')!;
+    const outline = getComputedStyle(table);
+    expect(outline.outlineStyle).toBe("solid");
+    const colour = outline.outlineColor;
+    await userEvent.click(table);
+    expect(outline.outlineStyle).toBe("solid");
+    expect(outline.outlineColor).toBe(colour);
+    expect(outline.outlineWidth).toBe("2px");
+  });
+
   test("a selected table at the top-left corner with its handles", async () => {
     const cornered = tables.map((t) =>
       t.key === "b1" ? { ...t, placement: { ...t.placement, x: 0, y: 0 } } : t,

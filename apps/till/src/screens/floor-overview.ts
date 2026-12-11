@@ -192,7 +192,7 @@ export const floorOverviewStyles = css`
     inset: 0;
   }
   .overview-room:has(button:focus-visible) {
-    outline: 2px solid var(--wt-color-focus);
+    outline: var(--pointer-focus-ring, 2px solid var(--wt-color-focus));
   }
   .overview-room wt-floor-map {
     margin-block-start: var(--wt-space-2);

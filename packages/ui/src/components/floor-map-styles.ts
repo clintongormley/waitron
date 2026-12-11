@@ -98,7 +98,7 @@ export const floorMapStyles = css`
       /* Leave space between the pulse, selection and focus, even when they share a colour. */
       --map-selection: calc(var(--wt-space-1) / 2) dashed Highlight;
       --map-selection-offset: calc(var(--wt-space-1) * 1.5);
-      --map-focus: calc(var(--wt-space-1) / 2) solid Highlight;
+      --map-focus: var(--pointer-focus-ring, calc(var(--wt-space-1) / 2) solid Highlight);
       --map-focus-offset: calc(var(--wt-space-1) * 2.5);
     }
 

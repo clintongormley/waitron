@@ -42,7 +42,7 @@
     "./submit-on-enter": "./src/submit-on-enter.ts",
     "./base-styles": "./src/base-styles.ts",
     "./field-styles": "./src/field-styles.ts",
-    "./field-pointer-focus": "./src/field-pointer-focus.ts",
+    "./pointer-focus": "./src/pointer-focus.ts",
     "./tokens/colors.css": "./src/tokens/colors.css",
     "./tokens/structure.css": "./src/tokens/structure.css",
     "./unsaved-changes": "./src/unsaved-changes.ts",
@@ -118,9 +118,9 @@
         "types": "./dist/types/field-styles.d.ts",
         "import": "./dist/field-styles.js"
       },
-      "./field-pointer-focus": {
-        "types": "./dist/types/field-pointer-focus.d.ts",
-        "import": "./dist/field-pointer-focus.js"
+      "./pointer-focus": {
+        "types": "./dist/types/pointer-focus.d.ts",
+        "import": "./dist/pointer-focus.js"
       },
       "./tokens/colors.css": "./dist/tokens/colors.css",
       "./tokens/structure.css": "./dist/tokens/structure.css",

@@ -510,9 +510,9 @@ test("the menu is a dialog the block controls, and Tab from its last choice reac
   expect(block(el, "fri").getAttribute("aria-expanded")).toBe("true");
 });
 
-test("the selected block's outline reads the focus-ring tokens", async () => {
+test("clicking a block keeps its selection outline", async () => {
   const el = await grid({ thu: [lunch] });
-  host.style.setProperty("--wt-focus-ring", "3px dashed rgb(1, 2, 3)");
+  host.style.setProperty("--wt-state-outline", "3px dashed rgb(1, 2, 3)");
   host.style.setProperty("--wt-focus-offset", "5px");
   await userEvent.click(block(el, "thu"));
   const style = getComputedStyle(block(el, "thu"));
