@@ -182,7 +182,9 @@ export class MyHoursPanel extends LitElement {
   }
   #showReadError(): void {
     const day = this.#readErrors.get("day");
-    this.dayReadError = day ? codeMessage(codeOf(day.error)) : "";
+    this.dayReadError = day
+      ? dashboardReadError(day.error, hoursText(currentLocale(), "hours.day_load_failed")).message
+      : "";
     this.readError =
       [...this.#readErrors].find(([slot]) => !this.dayDate || slot !== "day")?.[1] ?? null;
   }
@@ -608,6 +610,7 @@ export class MyHoursPanel extends LitElement {
       .reading=${this.dayReading}
       .busy=${this.#commands.busy}
       .error=${this.dayReadError}
+      .readUnreachable=${isUnreachableReadError(this.#readErrors.get("day")?.error)}
       @retry-attendance=${(event: Event) => {
         event.stopPropagation();
         void this.#loadChosenDay();

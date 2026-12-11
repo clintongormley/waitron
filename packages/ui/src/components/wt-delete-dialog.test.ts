@@ -444,12 +444,13 @@ test("a blocked delete can offer an action alongside Close", async () => {
   expect(nativeDialog(el).open).toBe(true);
 });
 
-test("Retry takes the secondary slot after a failed read and releases it after recovery", async () => {
+test("the failed preview offers its own Retry and keeps the secondary action", async () => {
   const el = await openDialog({ impact: refusedImpact(), readError: "Could not load." });
   el.copy = { ...copy, secondary: "Show products" };
   await settle(el);
   const secondary = () => el.shadowRoot!.querySelectorAll('wt-form-actions [slot="secondary"]');
-  expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Try again"]);
+  expect(el.shadowRoot!.querySelector(".first-read-notice [data-first-read-retry]")).not.toBeNull();
+  expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Show products"]);
   el.readError = "";
   await settle(el);
   expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Show products"]);
@@ -499,15 +500,21 @@ test("the loading line is spoken by changing the text of a status line already i
 test("a failed read shows its message above the buttons, keeps Delete off and offers Retry", async () => {
   const el = await openDialog({ impact: null, readError: "Could not load what this affects." });
   const actions = el.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
-  expect((await formMessageOf(actions))?.textContent).toBe("Could not load what this affects.");
+  const notice = el.shadowRoot!.querySelector(".first-read-notice");
+  expect(notice?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Could not load what this affects.",
+  );
+  expect(await formMessageOf(actions)).toBeNull();
   expect(button(el, "confirm").variant).toBe("secondary");
   expect(inner(el, "confirm").disabled).toBe(true);
-  expect(button(el, "retry").variant).toBe("secondary");
-  expect(inner(el, "retry").disabled).toBe(false);
+  expect(inner(el, "cancel").disabled).toBe(false);
+  const retry = notice!.querySelector<WtButton>("[data-first-read-retry]")!;
+  const retryButton = retry.shadowRoot!.querySelector("button")!;
+  expect(retryButton.disabled).toBe(false);
 
   const retries = record(el, "wt-delete-retry");
   const confirms = record(el, "wt-delete-confirm");
-  await userEvent.click(inner(el, "retry"));
+  await userEvent.click(retryButton);
   expect(retries).toHaveLength(1);
   expect(retries[0]!.detail).toEqual({});
   expect(retries[0]!.bubbles && retries[0]!.composed).toBe(true);
@@ -515,15 +522,14 @@ test("a failed read shows its message above the buttons, keeps Delete off and of
 
   el.loading = true;
   await settle(el);
-  expect(
-    inner(el, "retry").getAttribute("aria-disabled"),
-    "Retry while the read is under way",
-  ).toBe("true");
-  button(el, "retry").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  expect(retryButton.getAttribute("aria-disabled"), "Retry while the read is under way").toBe(
+    "true",
+  );
+  retry.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
   expect(retries).toHaveLength(1);
   el.loading = false;
   await settle(el);
-  expect(inner(el, "retry").disabled, "Retry after a second failure").toBe(false);
+  expect(retryButton.disabled, "Retry after a second failure").toBe(false);
 });
 
 test("a stale impact beside a failed refresh still keeps Delete off", async () => {
@@ -532,16 +538,24 @@ test("a stale impact beside a failed refresh still keeps Delete off", async () =
   expect(inner(el, "confirm").disabled).toBe(true);
 });
 
-test("an action error given as a template keeps its link, after the read error", async () => {
+test("an unreachable preview shows the connection panel with the supplied wording", async () => {
+  const el = await openDialog({ impact: null, readError: "Can't reach the box." });
+  el.setAttribute("read-unreachable", "");
+  await settle(el);
+
+  const notice = el.shadowRoot!.querySelector('[data-stage="unreachable"]');
+  expect(notice?.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Can't reach the box.");
+  expect(notice?.querySelector("[data-first-read-retry]")).not.toBeNull();
+});
+
+test("an action error given as a template keeps its link in the footer", async () => {
   const el = await openDialog({
     readError: "Could not load what this affects.",
     actionError: html`Refused at <a href="https://box.example">https://box.example</a>.`,
   });
   const actions = el.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
   const message = (await formMessageOf(actions))!;
-  expect(message.textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "Could not load what this affects. Refused at https://box.example.",
-  );
+  expect(message.textContent!.replace(/\s+/g, " ").trim()).toBe("Refused at https://box.example.");
   expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
 });
 
@@ -551,13 +565,14 @@ test("an action error alone leaves Delete usable, and clearing the read error ke
     actionError: "The printer could not be deleted.",
   });
   const actions = el.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
-  const both = (await formMessageOf(actions))!.textContent!;
-  expect(both).toContain("Could not load what this affects.");
-  expect(both).toContain("The printer could not be deleted.");
+  expect((await formMessageOf(actions))?.textContent).toBe("The printer could not be deleted.");
+  expect(el.shadowRoot!.querySelector(".first-read-notice")?.textContent).toContain(
+    "Could not load what this affects.",
+  );
   el.readError = "";
   await settle(el);
   expect((await formMessageOf(actions))?.textContent).toBe("The printer could not be deleted.");
-  expect(el.shadowRoot!.querySelector('[data-test="delete-retry"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   expect(button(el, "confirm").variant).toBe("danger");
   expect(inner(el, "confirm").disabled).toBe(false);
   const seen = record(el, "wt-delete-confirm");

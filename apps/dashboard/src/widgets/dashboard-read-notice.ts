@@ -3,7 +3,7 @@ import { css } from "lit";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 
 export const dashboardReadNoticeStyles = css`
   ${firstReadNoticeStyles}
@@ -19,6 +19,14 @@ export function dashboardReadError(error: unknown, subject?: string) {
   return {
     message: readFailureText(code, subject, reason),
     unreachable: isUnreachableReadError(error),
+  };
+}
+
+export function deletePreviewReadError(error: unknown) {
+  const { message, unreachable } = dashboardReadError(error, t("action.delete_preview_error"));
+  return {
+    readError: unreachable ? readStateCopy(currentLocale()).unreachable : message,
+    readUnreachable: unreachable,
   };
 }
 

@@ -88,6 +88,31 @@ describe("till clocking integration", () => {
     ).toBe(t("server.none_answering"));
   });
 
+  it("offers one connection panel when the clock read and the box probe both fail", async () => {
+    const router = new ServerRouter({
+      origin: "https://box.example.test",
+      fetchImpl: async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const { el, api } = await clockApp({ props: { router } });
+    await signIn(el);
+    const opened = await vi.waitFor(() => {
+      expect(clockPage(el)).not.toBeNull();
+      return clockPage(el)!;
+    });
+    await router.probeNow();
+    api.getClockState.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    opened.dispatchEvent(new CustomEvent("retry-clock-read", { bubbles: true, composed: true }));
+
+    await vi.waitFor(() =>
+      expect(
+        opened.shadowRoot!.querySelector('[data-stage="unreachable"] [data-first-read-retry]'),
+      ).not.toBeNull(),
+    );
+    expect(el.shadowRoot!.querySelector("wt-banner[data-server-notice]")).toBeNull();
+  });
+
   it("shows every notice on the clock-in page, words only, with no Open drawer", async () => {
     const openDrawer = vi.fn().mockResolvedValue(undefined);
     const f = await clockApp({

@@ -149,9 +149,7 @@ const cancel = (dialog: PeriodDeleteDialog) =>
     "[data-test=delete-cancel]",
   )!;
 const retry = (dialog: PeriodDeleteDialog) =>
-  sharedRoot(dialog).querySelector<HTMLElement>(
-    "[data-test=delete-retry], [data-test=delete-secondary]",
-  );
+  sharedRoot(dialog).querySelector<HTMLElement>("[data-first-read-retry]");
 const heading = (dialog: PeriodDeleteDialog) =>
   sharedRoot(dialog).querySelector("wt-modal")?.heading;
 const body = (dialog: PeriodDeleteDialog) =>
@@ -329,7 +327,11 @@ it("a failed impact read shows Retry, and Retry reads it again; a failed re-read
     }),
   );
   const dialog = await removePeriod(el);
-  await expect.poll(() => bottom(dialog)).toBe("What deleting it changes could not be read.");
+  await expect
+    .poll(() =>
+      sharedRoot(dialog).querySelector('.first-read-notice [role="alert"]')?.textContent?.trim(),
+    )
+    .toBe("What deleting it changes could not be read.");
   expect(confirm(dialog).disabled).toBe(true);
   fail = false;
   retry(dialog)!.click();
@@ -341,7 +343,11 @@ it("a failed impact read shows Retry, and Retry reads it again; a failed re-read
 
   fail = true;
   el.api.rereadWatches();
-  await expect.poll(() => bottom(dialog)).toBe("What deleting it changes could not be read.");
+  await expect
+    .poll(() =>
+      sharedRoot(dialog).querySelector('.first-read-notice [role="alert"]')?.textContent?.trim(),
+    )
+    .toBe("What deleting it changes could not be read.");
   expect(body(dialog)).toContain("on 2 special days.");
   expect(confirm(dialog).disabled).toBe(false);
   fail = false;
@@ -528,7 +534,11 @@ it("when the impact read after a changed-clock refusal fails, the dialog says so
   server.revision = 4;
   server.failImpact = true;
   confirm(dialog).click();
-  await expect.poll(() => bottom(dialog)).toBe("What deleting it changes could not be read.");
+  await expect
+    .poll(() =>
+      sharedRoot(dialog).querySelector('.first-read-notice [role="alert"]')?.textContent?.trim(),
+    )
+    .toBe("What deleting it changes could not be read.");
   expect(retry(dialog)).not.toBeNull();
   expect(confirm(dialog).disabled).toBe(true);
   expect(body(dialog), "the refused impact is not shown").toBe("");

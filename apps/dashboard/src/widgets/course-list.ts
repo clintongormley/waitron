@@ -25,6 +25,7 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import { ANY_TIME, timingOptions, timingPatch, timingValue } from "./course-timing.js";
 import { courseDeleteCopy } from "./course-delete-copy.js";
+import { deletePreviewReadError } from "./dashboard-read-notice.js";
 import { courseSettingsStyles } from "./course-settings.styles.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -62,6 +63,7 @@ interface Deleting {
   course: Course;
   impact: DeleteImpact | null;
   readError: string;
+  readUnreachable?: boolean;
   actionError: string;
   loading: boolean;
   busy: boolean;
@@ -575,7 +577,7 @@ export class CourseList extends LitElement {
       .watch("getCourseDeleteImpact", [target.course.id], (impact) => {
         if (generation !== this.#deleteGeneration || !this.deleting) return;
         if (impact.target.id !== target.course.id) {
-          this.#impactFailed({ code: "connection.failed" });
+          this.#impactFailed(undefined);
           return;
         }
         this.#setDeleting({ ...this.deleting, impact, loading: false, readError: "" });
@@ -590,7 +592,7 @@ export class CourseList extends LitElement {
       if (!target.busy) this.#courseGone(target.course.id, true);
       return;
     }
-    this.#setDeleting({ ...target, loading: false, readError: codeMessage(codeOf(error)) });
+    this.#setDeleting({ ...target, loading: false, ...deletePreviewReadError(error) });
   }
 
   #courseGone(id: string, refused: boolean): void {
@@ -763,6 +765,7 @@ export class CourseList extends LitElement {
         .loading=${target.loading}
         .submitting=${target.busy}
         .readError=${target.readError}
+        .readUnreachable=${target.readUnreachable === true}
         .actionError=${target.actionError}
         .copy=${courseDeleteCopy(impact?.target.name ?? target.course.name)}
         .opener=${target.opener}

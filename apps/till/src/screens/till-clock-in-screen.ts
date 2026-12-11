@@ -7,6 +7,8 @@ import { TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-initials.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { MyShift, TillClockState } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
 import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
@@ -42,6 +44,8 @@ export function renderClockInScreen(
       .breakStart=${snapshot.state?.breakStart ?? null}
       .canAct=${snapshot.state?.state === (action === "in" ? "out" : "on_break")}
       .error=${clockMessage(snapshot)}
+      .readFailure=${snapshot.error === "read"}
+      .readUnreachable=${snapshot.readUnreachable === true}
     ></till-clock-in-screen>`,
   );
 }
@@ -71,6 +75,7 @@ export class TillClockInScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: flex;
@@ -100,6 +105,9 @@ export class TillClockInScreen extends LitElement {
       }
       .subheading {
         color: var(--wt-color-text-muted);
+      }
+      .first-read-notice {
+        text-align: start;
       }
       .details {
         inline-size: min(100%, var(--wt-form-max-width));
@@ -134,6 +142,8 @@ export class TillClockInScreen extends LitElement {
   @property({ type: Boolean }) reading = false;
   @property({ type: Boolean }) canAct = true;
   @property() error = "";
+  @property({ type: Boolean }) readFailure = false;
+  @property({ type: Boolean }) readUnreachable = false;
 
   protected override updated(): void {
     const api = this.api;
@@ -209,7 +219,19 @@ export class TillClockInScreen extends LitElement {
             : nothing
         }
         ${this.#details()}
-        ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${t("clock.reading")}</p>` : nothing}
+        ${
+          this.error && this.readFailure
+            ? firstReadNotice(
+                this.readUnreachable ? "unreachable" : { failed: this.error },
+                readStateCopy(currentLocale()),
+                () => this.#emit("retry-clock-read"),
+                true,
+                this.busy || this.reading,
+              )
+            : this.error || this.reading
+              ? html`<p role="status">${this.error || t("clock.reading")}</p>`
+              : nothing
+        }
       </main>
       <wt-foot-button-bar>
         <wt-button
@@ -221,7 +243,7 @@ export class TillClockInScreen extends LitElement {
           @click=${() => (endingBreak ? this.#emit("clock-action", { action: "break-end" }) : this.#emit("clock-in"))}
           >${action} · ${clockTime(this.#clock.now)}</wt-button
         >
-        ${this.error ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
+        ${this.error && !this.readFailure ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
         <wt-button
           data-cancel
           slot="link"

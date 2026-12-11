@@ -6,6 +6,8 @@ import {
   periodStepperStyles,
   periodTitlePlaceholder,
 } from "@waitron/ui";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   formatAbsoluteDate,
   formatDayAndMonth,
@@ -79,6 +81,7 @@ export const hoursAmountStyles = css`
 export class HoursView extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     periodStepperStyles,
     hoursAmountStyles,
     css`
@@ -232,6 +235,8 @@ export class HoursView extends LitElement {
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property() error = "";
+  @property({ type: Boolean }) actionFailure = false;
+  @property({ type: Boolean }) readUnreachable = false;
   @state() private selection: HoursSelection = { kind: "week" };
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view) this.selection = { ...this.view.selection };
@@ -408,7 +413,7 @@ export class HoursView extends LitElement {
           </div>
         </div>
         ${
-          this.error
+          this.error && (this.canRetry || this.actionFailure)
             ? html`<p role="status">${this.error}</p>
                 ${
                   this.canRetry
@@ -420,14 +425,22 @@ export class HoursView extends LitElement {
                         >${this.#t("attendance.retry_response")}</wt-button
                       >`
                     : html`<wt-button
-                        data-refresh
+                        data-check-hours-response
                         variant="secondary"
                         .disabled=${this.reading}
                         @click=${(event: Event) => this.emit(event, "hours-refresh")}
                         >${this.#t("attendance.retry_read")}</wt-button
                       >`
                 }`
-            : nothing
+            : this.error
+              ? firstReadNotice(
+                  this.readUnreachable ? "unreachable" : { failed: this.error },
+                  readStateCopy(this.locale),
+                  (event) => this.emit(event, "hours-refresh"),
+                  true,
+                  this.reading,
+                )
+              : nothing
         }
         ${
           view
@@ -436,7 +449,7 @@ export class HoursView extends LitElement {
                 ><span data-total>${formatDayLength(view.workedMinutes)}</span>
                 ${rotaMinutes === undefined ? nothing : html`<span slot="breakdown" data-rota-total>${this.#t("hours.rota_total", { time: formatDayLength(Math.round(rotaMinutes)) })}</span>`}
               </wt-amount-block>`
-            : this.reading
+            : this.reading && !this.error
               ? this.renderLoading()
               : nothing
         }

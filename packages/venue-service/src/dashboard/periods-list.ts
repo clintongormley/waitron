@@ -1,4 +1,5 @@
-import { t as tableText } from "@waitron/dashboard-kit";
+import { currentLocale, isUnreachableReadError, t as tableText } from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { CalendarColour } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -60,6 +61,7 @@ type Deletion = {
   /** The delete sends this impact's clock revision. */
   impact?: PeriodDeleteImpact;
   readError: string;
+  readUnreachable?: boolean;
   busy: boolean;
 };
 
@@ -682,9 +684,12 @@ export class PeriodsList extends LitElement {
     let impact: PeriodDeleteImpact;
     try {
       impact = await this.api.readPeriodDeleteImpact(deletion.period.id, { passive: automatic });
-    } catch {
+    } catch (error) {
       if (current()) {
-        deletion.readError = t("period.delete_read_error");
+        deletion.readUnreachable = isUnreachableReadError(error);
+        deletion.readError = deletion.readUnreachable
+          ? readStateCopy(currentLocale()).unreachable
+          : t("period.delete_read_error");
         this.requestUpdate();
       }
       return;
@@ -755,6 +760,7 @@ export class PeriodsList extends LitElement {
         }}
         .impact=${deletion.impact}
         .readError=${deletion.readError}
+        .readUnreachable=${deletion.readUnreachable === true}
         .busy=${deletion.busy}
         @period-delete-confirm=${(
           event: CustomEvent<{ periodId: string; replacementPeriodId: string | null }>,

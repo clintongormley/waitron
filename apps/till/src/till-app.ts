@@ -12778,6 +12778,11 @@ export class TillApp extends LitElement {
         @box-answers-again=${this.#onSalesWait}
       ></till-lock-screen>`;
     const attendanceMessage = this.attendancePage ? this.#ownTime.attendanceMessage(true) : "";
+    const clockShowsConnectionNotice =
+      this.frontDoor === undefined &&
+      !this.attendancePage &&
+      this.clockPage &&
+      this.#ownTime.clockReadUnreachable;
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#tableServiceActions.currentServedCommand();
     const errorLine = (error: CounterError) => {
@@ -13286,6 +13291,7 @@ export class TillApp extends LitElement {
         ${
           noBoxAnswering &&
           (this.frontDoor !== undefined || this.clockPage || this.attendancePage) &&
+          !clockShowsConnectionNotice &&
           attendanceMessage !== t("server.none_answering")
             ? serverConnectionNotice(true)
             : nothing

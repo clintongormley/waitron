@@ -147,13 +147,13 @@ it("a failed hours read can retry and the next period uses its own read", async 
   f.api.getHours.mockRejectedValueOnce({ code: "attendance.read_failed" });
   await open(f.el);
   const retry = await vi.waitFor(() => {
-    const button = screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-refresh]");
+    const button = screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     expect(button).not.toBeNull();
     return button!;
   });
   await userEvent.click(retry);
   await vi.waitFor(() => expect(screen(f.el)!.view?.workedMinutes).toBe(480));
-  expect(screen(f.el)!.shadowRoot!.querySelector("[data-refresh]")).toBeNull();
+  expect(screen(f.el)!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   await userEvent.click(
     screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-step="next"]')!,
   );
@@ -291,16 +291,20 @@ it("a failed calendar-day read offers Retry, which reads the day again", async (
     screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-fix="2026-01-05"]')!,
   );
   const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
-  await vi.waitFor(() => expect(day()?.shadowRoot?.querySelector("[data-retry]")).toBeTruthy());
+  await vi.waitFor(() =>
+    expect(day()?.shadowRoot?.querySelector("[data-first-read-retry]")).toBeTruthy(),
+  );
   expect(day()!.shadowRoot!.querySelector("[data-effective]")).toBeNull();
   const calls = f.api.getAttendanceDay.mock.calls.length;
   f.api.getAttendanceDay.mockImplementation(read);
-  await userEvent.click(day()!.shadowRoot!.querySelector<HTMLElement>("[data-retry]")!);
+  await userEvent.click(day()!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await vi.waitFor(() => expect(f.api.getAttendanceDay.mock.calls.length).toBeGreaterThan(calls));
   expect(f.api.getAttendanceDay).toHaveBeenLastCalledWith("2026-01-05", {
     signal: expect.any(AbortSignal),
   });
-  await vi.waitFor(() => expect(day()!.shadowRoot!.querySelector("[data-retry]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(day()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
+  );
 });
 it("a phone's floor More menu offers My hours and My schedule, with Fix my hours inside the day", async () => {
   const row = "[data-my-hours]";

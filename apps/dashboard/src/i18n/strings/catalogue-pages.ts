@@ -39,7 +39,7 @@ export const catalanCataloguePages = {
   "modifiers.count_products_one": "1 producte",
   "modifiers.delete_list": "Vols eliminar {name}?",
   "modifiers.delete_loading": "S’està comprovant quins productes fan servir la llista…",
-  "modifiers.delete_preview_error": "No s’ha pogut carregar la vista prèvia de l’eliminació.",
+  "action.delete_preview_error": "No s’ha pogut carregar la vista prèvia de l’eliminació.",
   "modifiers.delete_retry": "Torna-ho a provar",
   "modifiers.delete_warning_intro": "Aquesta acció no es pot desfer.",
   "modifiers.disable": "Desactiva",

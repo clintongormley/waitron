@@ -115,6 +115,7 @@ export class PeriodDeleteDialog extends LitElement {
   /** Undefined while it loads, including while a clock reread keeps the choice. */
   @property({ attribute: false }) impact?: PeriodDeleteImpact;
   @property() readError = "";
+  @property({ type: Boolean }) readUnreachable = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) refusal?: Refusal;
   @state() private choice?: Choice;
@@ -167,7 +168,7 @@ export class PeriodDeleteDialog extends LitElement {
   }
   private bottomError(): string {
     const refusal = this.refusal;
-    if (!refusal || this.fieldError()) return this.readError;
+    if (!refusal || this.fieldError()) return "";
     switch (refusal.code) {
       case "hours.clock_changed":
         return t("period.delete_clock_changed");
@@ -325,17 +326,16 @@ export class PeriodDeleteDialog extends LitElement {
     const period = this.period;
     const impact = this.impact;
     const hint = impact ? this.choiceHint(impact) : "";
-    const readError = impact ? "" : this.readError;
     const copy = namedDeleteCopy(format("opening.delete_confirm", { name: period.name }));
-    // A failed refresh leaves the displayed impact usable with the list's revision check.
-    if (impact && this.readError) copy.secondary = copy.retry;
     return html`<wt-delete-dialog
       open
       .copy=${copy}
       .impact=${impact ? { target: period, refusals: [], ends: [], removes: [] } : null}
-      .loading=${!impact && !readError}
-      .readError=${readError}
-      .actionError=${readError ? "" : this.bottomError()}
+      .loading=${!impact && !this.readError}
+      .readError=${this.readError}
+      .readUnreachable=${this.readUnreachable}
+      .readErrorKeepsImpact=${true}
+      .actionError=${!impact && this.readError ? "" : this.bottomError()}
       .confirmDisabled=${Boolean(hint)}
       .confirmDescription=${hint}
       .submitting=${this.busy}
@@ -345,7 +345,6 @@ export class PeriodDeleteDialog extends LitElement {
         this.emit("period-delete-close");
       }}
       @wt-delete-retry=${this.retry}
-      @wt-delete-secondary=${this.retry}
       @wt-delete-confirm=${(event: Event) => {
         event.stopPropagation();
         if (!this.impact || this.choiceHint(this.impact) || this.busy) return;

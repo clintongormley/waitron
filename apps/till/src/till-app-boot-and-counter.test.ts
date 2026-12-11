@@ -593,7 +593,7 @@ describe("till-app session activity", () => {
       expect(screen.shadowRoot!.querySelector("wt-powered-by")).not.toBeNull();
       expect(screen.shadowRoot!.querySelector(".operator-button")).toBeNull();
       getDeviceStationScreen.mockResolvedValue({ stations: [] });
-      screen.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-retry]")!.click();
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull(),
       );
@@ -628,7 +628,7 @@ describe("till-app session activity", () => {
       await flush(el);
       const screen = lock(el)!;
       await screen.updateComplete;
-      expect(screen.shadowRoot!.querySelector("[data-kitchen-retry]")).toBeNull();
+      expect(screen.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
       expect(screen.shadowRoot!.textContent).not.toContain(t("login.kitchen_unavailable"));
       expect(screen.shadowRoot!.querySelector(".operator-button")).toBeNull();
     };
@@ -640,7 +640,7 @@ describe("till-app session activity", () => {
     await failed.updateComplete;
     expect(failed.shadowRoot!.textContent).toContain(t("login.kitchen_unavailable"));
     getDeviceStationScreen.mockClear();
-    failed.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-retry]")!.click();
+    failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await loading();
 
     answer.resolve({ stations: [] });

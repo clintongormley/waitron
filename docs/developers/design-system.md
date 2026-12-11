@@ -505,8 +505,9 @@ Pass the name of the failed read as its failure sentence. Set the notice's `retr
 when the caller owns the pending state. Workforce questions and the correction dialog take a
 localized message and `unreachable` flag. The approval queue takes `readError` and
 `readUnreachable`. Their retry events ask the app to read again.
-`scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
-lists the forms it misses.
+`scripts/read-error-retry.test.ts` checks for direct retry controls in Till and Dashboard markup and
+Dashboard modules, including common retry translation keys. Its opening comment lists the forms
+it misses.
 
 For a shared table, set `loading` while the read is pending and supply a localized
 `loadingMessage` for screen readers. Set `readError` with the failure message and a retry
@@ -2446,16 +2447,18 @@ A setting turned off (backups, a toggle) is not a record and keeps its own words
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording, and owns the requests: it sets `submitting` inside its
 `wt-delete-confirm` listener, reads again on `wt-delete-retry`, and closes the dialog itself after a
-delete succeeds. A failed read goes in `readError` and a refused delete in `actionError`, which
-alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
+delete succeeds. A failed preview goes in `readError`. Use `readUnreachable` with the shared
+connection wording when the box did not answer. The panel in the dialog body retries the
+preview. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
 or set `confirmDisabled` and use the body for the reason and links. The optional
 `copy.refused(impact)` is asked while the impact has refusals; when it returns `{ heading, lines }`,
 the dialog shows them instead of the refusal list, with Cancel and a `primary` `copy.retry` button
 that sends `wt-delete-retry`. Set `copy.nameInHeading` for a question that includes the item’s
 name. The dialog omits the separate name line. Set `copy.secondary` to offer a secondary choice, handled with
 `wt-delete-secondary`; if the choice depends on the impact, wait for that read before setting it.
-When a failed refresh leaves an impact usable, you can show its refusal with `actionError` and
-wire Try again through the secondary action. Set `confirmDescription` to the visible reason that
+Use `readErrorKeepsImpact` when a failed refresh leaves the previous preview usable and the
+delete checks the revision from that preview. The period dialog uses it to keep Delete beside
+Cancel while the panel offers another read. Set `confirmDescription` to the visible reason that
 an unfinished choice holds Delete disabled, then clear it once the choice is complete.
 The dialog draws `irreversible` in bold, so give it only the "can't be undone" sentence; any other
 closing line, such as what is kept or what happens on Save, goes in `note`, drawn in normal weight

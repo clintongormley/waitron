@@ -105,7 +105,7 @@ export const firstReadNoticeStyles = css`
 export function firstReadNotice(
   view: FirstReadView | { failed: string },
   copy: { waiting: string; retry: string; unreachable?: string; connectionDetail?: string },
-  retry?: (() => void) | { whileWaiting: () => void },
+  retry?: ((event: Event) => void) | { whileWaiting: (event: Event) => void },
   inline = false,
   retrying = false,
 ) {
@@ -155,7 +155,7 @@ export function firstReadNotice(
             @click=${function (this: unknown, event: Event) {
               const button = event.currentTarget as WtButton;
               if (button.loading) return;
-              const read: unknown = retryAction.call(this);
+              const read: unknown = retryAction.call(this, event);
               if (read instanceof Promise) {
                 button.loading = true;
                 void read.finally(() => {

@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
+import { currentLocale, isUnreachableReadError } from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   baseStyles,
   FormFeedback,
@@ -79,6 +81,7 @@ export class DepartmentDialogs extends LitElement {
   @state() private refused: Partial<Record<keyof Draft, string>> = {};
   @state() private failure = "";
   @state() private impactFailure = "";
+  @state() private impactUnreachable = false;
   @state() private impact: DeleteImpact | null = null;
   @state() private impactLoading = false;
   @property({ attribute: false }) opener: HTMLElement | null = null;
@@ -207,7 +210,10 @@ export class DepartmentDialogs extends LitElement {
         return;
       }
       this.impactLoading = false;
-      this.impactFailure = t("venue.delete_load_error");
+      this.impactUnreachable = isUnreachableReadError(error);
+      this.impactFailure = this.impactUnreachable
+        ? readStateCopy(currentLocale()).unreachable
+        : t("venue.delete_load_error");
     };
     const apply = (impact: DeleteImpact) => {
       if (!current() || this.busy) return;
@@ -448,6 +454,7 @@ export class DepartmentDialogs extends LitElement {
           .loading=${this.impactLoading || this.refreshing || this.readonly}
           .submitting=${this.busy}
           .readError=${this.impactFailure}
+          .readUnreachable=${this.impactUnreachable}
           .actionError=${this.failure}
           .copy=${this.deleteCopy(dialog)}
           .opener=${this.opener}

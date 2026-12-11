@@ -13,6 +13,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { MenuSummary } from "../api/menu-api.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
+import { deletePreviewReadError } from "./dashboard-read-notice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 
@@ -43,6 +44,7 @@ export class MenuDeleteDialog extends LitElement {
   @state() private draft: Record<string, string> = {};
   @state() private busy = false;
   @state() private problem = "";
+  private readUnreachable = false;
   @state() private permission = "";
   private scope?: DraftScope<Record<string, string>>;
 
@@ -77,6 +79,7 @@ export class MenuDeleteDialog extends LitElement {
   private async load(): Promise<void> {
     this.impact = undefined;
     this.problem = "";
+    this.readUnreachable = false;
     this.permission = "";
     try {
       const impact = await this.api.getMenuDeleteImpact(this.menu.id);
@@ -91,7 +94,13 @@ export class MenuDeleteDialog extends LitElement {
       this.draft = draft;
       this.impact = impact;
     } catch (error) {
-      if (this.isConnected) this.refuse(error);
+      if (!this.isConnected) return;
+      this.refuse(error);
+      if (!this.permission) {
+        const failure = deletePreviewReadError(error);
+        this.problem = failure.readError;
+        this.readUnreachable = failure.readUnreachable;
+      }
     }
   }
 
@@ -212,6 +221,7 @@ export class MenuDeleteDialog extends LitElement {
       .loading=${!impact && !this.problem}
       .submitting=${this.busy}
       .readError=${readError}
+      .readUnreachable=${this.readUnreachable}
       .actionError=${readError ? "" : this.problem}
       @wt-delete-confirm=${() => void this.deleteMenu()}
       @wt-delete-retry=${() => void this.load()}

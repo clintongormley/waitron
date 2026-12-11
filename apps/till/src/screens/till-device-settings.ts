@@ -1,10 +1,12 @@
 import type { LeaveController, WtDialog } from "@waitron/ui";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { ProfileChoice } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { DRAFT_REFUSALS, type DraftSync } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { lostNothing } from "../state/refusal-errors.js";
@@ -13,20 +15,15 @@ import { PAGE_NOTICE } from "../widgets/page-notices.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
-function zoneRetryButton(retry: () => void, loading = false): TemplateResult {
-  return html`<wt-button
-    data-retry-device-zones
-    variant="secondary"
-    .loading=${loading}
-    @click=${retry}
+function zoneRetryButton(retry: () => void): TemplateResult {
+  return html`<wt-button data-retry-device-zones variant="secondary" @click=${retry}
     >${t("find_page.retry")}</wt-button
   >`;
 }
 
 export function zoneReadNotice(message: string, retry: (() => void) | undefined, loading: boolean) {
   return html`<div class="zone-recovery-actions ${PAGE_NOTICE}">
-    <p role="status">${message}</p>
-    ${retry === undefined ? nothing : zoneRetryButton(retry, loading)}
+    ${firstReadNotice({ failed: message }, readStateCopy(currentLocale()), retry, true, loading)}
   </div>`;
 }
 
@@ -35,11 +32,17 @@ export function emptyZones(
   retry: () => void,
   openSettings?: () => void,
 ): TemplateResult {
-  const message = readFailed
-    ? t("device_zones.read_failed")
-    : codeMessage("device_profile.no_service_zone");
-  return html`<section data-device-zones-empty role="status">
-    <p>${message}</p>
+  return html`<section data-device-zones-empty>
+    ${
+      readFailed
+        ? firstReadNotice(
+            { failed: t("device_zones.read_failed") },
+            readStateCopy(currentLocale()),
+            retry,
+            true,
+          )
+        : html`<p role="status">${codeMessage("device_profile.no_service_zone")}</p>`
+    }
     <div class="zone-recovery-actions">
       ${
         openSettings === undefined
@@ -48,7 +51,7 @@ export function emptyZones(
               >${t("device_zones.settings")}</wt-button
             >`
       }
-      ${zoneRetryButton(retry)}
+      ${readFailed ? nothing : zoneRetryButton(retry)}
     </div>
   </section>`;
 }

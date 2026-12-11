@@ -1422,7 +1422,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
         expect(dialog.readError).not.toBe("");
         await expectNoA11yViolations(host);
 
-        q(el, "[data-test=delete-retry]")!.click();
+        q(el, "[data-first-read-retry]")!.click();
         await flush(el);
         q(el, "[data-test=delete-confirm]")!.click();
         await flush(el);

@@ -5,6 +5,7 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { deletePreviewReadError } from "./dashboard-read-notice.js";
 
 type ImpactQuery =
   | "getDeviceDeleteImpact"
@@ -32,6 +33,7 @@ export class HardwareDeleteDialog {
   #loading = false;
   #submitting = false;
   #readError = "";
+  #readUnreachable = false;
   #actionError = "";
 
   constructor(
@@ -102,7 +104,9 @@ export class HardwareDeleteDialog {
       return;
     }
     this.#loading = false;
-    this.#readError = codeMessage(code);
+    const { readError, readUnreachable } = deletePreviewReadError(error);
+    this.#readError = readError;
+    this.#readUnreachable = readUnreachable;
     this.host.requestUpdate();
   }
 
@@ -145,6 +149,7 @@ export class HardwareDeleteDialog {
       .loading=${this.#loading}
       .submitting=${this.#submitting}
       .readError=${this.#readError}
+      .readUnreachable=${this.#readUnreachable}
       .actionError=${this.#actionError}
       .copy=${copy}
       .opener=${this.#opener}

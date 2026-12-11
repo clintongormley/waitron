@@ -5,7 +5,13 @@ import {
   previewTo,
   previewPeriodNames,
 } from "./routing-preview.js";
-import { QueryController, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import {
+  QueryController,
+  codeOf,
+  currentLocale,
+  isUnreachableReadError,
+} from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -88,6 +94,7 @@ type StationAction = {
   routesChecked: boolean;
   loading: boolean;
   readError: string;
+  readUnreachable?: boolean;
   actionError: string;
   busy: boolean;
 };
@@ -307,7 +314,15 @@ export class PrepStationsScreen extends LitElement {
         this.#stationGone(action.stationId);
         return;
       }
-      this.stationAction = { ...action, loading: false, readError: t("prep.delete_load_error") };
+      const readUnreachable = isUnreachableReadError(error);
+      this.stationAction = {
+        ...action,
+        loading: false,
+        readUnreachable,
+        readError: readUnreachable
+          ? readStateCopy(currentLocale()).unreachable
+          : t("prep.delete_load_error"),
+      };
     },
   );
   #leave?: LeaveCoordinator;
@@ -1280,6 +1295,7 @@ export class PrepStationsScreen extends LitElement {
         .loading=${action.loading}
         .submitting=${action.busy}
         .readError=${action.readError}
+        .readUnreachable=${action.readUnreachable === true}
         .actionError=${action.actionError}
         .copy=${stationDeleteCopy(
           action.impact?.target.name ?? this.#stationName(action.stationId),

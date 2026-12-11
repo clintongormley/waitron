@@ -2331,7 +2331,7 @@ describe("deleting a reason", () => {
     expect(inDialog(el, '[data-test="delete-secondary"]').getAttribute("slot")).toBe("secondary");
     expect(buttonText(el, "delete-confirm")).toBe(t("adjustments.delete"));
     expect(confirm(el).disabled).toBe(true);
-    expect(root.querySelector('[data-test="delete-retry"]')).toBeNull();
+    expect(root.querySelector("[data-first-read-retry]")).toBeNull();
     expect(`${root.textContent}${element.textContent}`).not.toContain("then delete this one");
   }
 
@@ -2503,7 +2503,7 @@ describe("deleting a reason", () => {
       tf("adjustments.delete_load_error", { reason: codeMessage("server.internal") }),
     );
     expect(confirm(el).disabled).toBe(true);
-    inDialog(el, '[data-test="delete-retry"]').click();
+    inDialog(el, "[data-first-read-retry]").click();
     await settle(el);
     expect(read).toHaveBeenCalledTimes(2);
     expect(dialog(el)!.readError).toBe("");

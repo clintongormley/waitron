@@ -85,7 +85,7 @@ describe.each(["light", "dark"] as const)("Period delete dialog (%s)", (theme) =
     if (state === "loading")
       expect(sharedRoot(el).querySelector("[role=status] wt-spinner")).not.toBeNull();
     if (state === "read-failed")
-      expect(sharedRoot(el).querySelector("[data-test=delete-retry]")).not.toBeNull();
+      expect(sharedRoot(el).querySelector("[data-first-read-retry]")).not.toBeNull();
     if (state === "painted") {
       expect(picker).not.toBeNull();
       const radios = Array.from(el.shadowRoot!.querySelectorAll("input[type=radio]"));

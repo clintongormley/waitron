@@ -6421,10 +6421,10 @@ describe("Delete", () => {
       deleteDevice: vi.fn().mockRejectedValue(coded("server.unavailable")),
     } as Partial<DashboardApi>);
     await openDelete(el, "d1");
-    expect(dialogOf(el)!.readError).toBe(codeMessage("connection.failed"));
+    expect(dialogOf(el)!.readError).toBe("No se puede conectar con el servidor.");
     expect(confirmState(el)).toEqual(quiet);
 
-    const retry = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!;
+    const retry = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
     expect(retry.textContent!.trim()).toBe(t("devices.delete_retry"));
     retry.click();
     await flush(el);
@@ -6438,7 +6438,9 @@ describe("Delete", () => {
 
     getDeviceDeleteImpact.mockRejectedValueOnce(coded("connection.failed"));
     liveData.invalidate([{ type: "payments", id: "x1" }]);
-    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(dialogOf(el)!.readError).toBe("No se puede conectar con el servidor."),
+    );
     expect(dialogOf(el)!.actionError).toBe(codeMessage("server.unavailable"));
 
     liveData.invalidate([{ type: "payments", id: "x1" }]);

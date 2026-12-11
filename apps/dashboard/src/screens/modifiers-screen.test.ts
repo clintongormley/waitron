@@ -235,7 +235,7 @@ function deleteDialog(el: ModifiersScreen) {
 }
 function deleteButton(el: ModifiersScreen, name: "confirm" | "cancel" | "retry" | "secondary") {
   return deleteDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    `[data-test="delete-${name}"]`,
+    name === "retry" ? "[data-first-read-retry]" : `[data-test="delete-${name}"]`,
   );
 }
 /**

@@ -144,6 +144,10 @@ export class TillOwnTime {
     return this.hoursBusy || this.attendanceSnapshot?.uncertainCommandId != null;
   }
 
+  get clockReadUnreachable(): boolean {
+    return this.clockSnapshot.error === "read" && this.clockSnapshot.readUnreachable === true;
+  }
+
   refreshClock(): void {
     void this.#clocking?.refresh();
   }
@@ -597,6 +601,8 @@ export class TillOwnTime {
               .blocked=${blocked}
               .canRetry=${snapshot?.retryCommand != null}
               .error=${this.attendanceMessage()}
+              .actionFailure=${this.#attendanceActionFailed()}
+              .readUnreachable=${this.#attendanceReadUnreachable()}
               @retry-attendance=${(event: Event) => {
                 event.stopPropagation();
                 void this.#retryAttendance();
@@ -832,6 +838,8 @@ export class TillOwnTime {
   }
 
   renderHours(backLabel: string) {
+    const attendanceMessage = this.attendanceMessage();
+    const hoursError = this.hoursSnapshot?.readError;
     return html`<till-hours-screen
       slot="drill"
       .view=${this.hoursSnapshot?.view ?? null}
@@ -841,7 +849,9 @@ export class TillOwnTime {
       .reading=${this.hoursSnapshot?.reading || this.attendanceSnapshot?.reading || false}
       .blocked=${this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null || !this.attendanceSnapshot?.inbox || this.attendanceSnapshot?.readError != null}
       .canRetry=${this.attendanceSnapshot?.retryCommand != null && !this.attendanceSnapshot?.busy}
-      .error=${this.attendanceMessage() || (this.hoursSnapshot?.readError ? codeMessage(this.hoursSnapshot.readError.code) : "")}
+      .error=${attendanceMessage || (hoursError ? codeMessage(hoursError.code) : "")}
+      .actionFailure=${this.#attendanceActionFailed()}
+      .readUnreachable=${attendanceMessage ? this.#attendanceReadUnreachable() : hoursError?.code === NO_BOX_ANSWERING}
       @hours-select=${(event: CustomEvent<{ selection: HoursSelection }>) => {
         event.stopPropagation();
         if (this.attendanceSnapshot?.inbox) void this.#hours?.select(event.detail.selection);
@@ -865,6 +875,23 @@ export class TillOwnTime {
         this.callbacks.requestLeave(() => this.callbacks.closeDrill());
       }}
     ></till-hours-screen>`;
+  }
+
+  #attendanceActionFailed(): boolean {
+    const snapshot = this.attendanceSnapshot;
+    return (
+      snapshot?.uncertainCommandId != null ||
+      snapshot?.retryCommand != null ||
+      snapshot?.actionError != null ||
+      (snapshot?.readError == null &&
+        snapshot?.dayError == null &&
+        (this.clockSnapshot.error === "write" || this.clockSnapshot.error === "uncertain"))
+    );
+  }
+
+  #attendanceReadUnreachable(): boolean {
+    const error = this.attendanceSnapshot?.readError ?? this.attendanceSnapshot?.dayError;
+    return error ? error.code === NO_BOX_ANSWERING : this.clockReadUnreachable;
   }
 
   renderClockOut() {

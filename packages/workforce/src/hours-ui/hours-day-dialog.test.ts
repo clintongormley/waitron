@@ -29,6 +29,17 @@ function button(el: HoursDayDialog, selector: string) {
 }
 
 describe("chosen-day attendance detail", () => {
+  it("puts the day read and its retry in the shared panel", async () => {
+    const { el } = await mount({ view: null, error: "The day could not be loaded." });
+    const reads = watch(el, "retry-attendance");
+    const notice = el.shadowRoot!.querySelector(".first-read-notice");
+    expect(notice?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "The day could not be loaded.",
+    );
+    await userEvent.click(button(el, "[data-first-read-retry]"));
+    expect(reads).toHaveLength(1);
+  });
+
   it("uncertain day actions offer separate receipt reads and explicit response retries", async () => {
     const { el } = await mount({ blocked: true, canRetry: true, error: "The answer was lost." });
     const reads = watch(el, "retry-attendance");
@@ -116,11 +127,13 @@ describe("chosen-day attendance detail", () => {
     expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
     el.reading = false;
     el.error = "Could not send the request";
+    el.actionFailure = true;
     await el.updateComplete;
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
     expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
       "Could not send the request",
     );
+    expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
     el.busy = true;
     await el.updateComplete;
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(true);

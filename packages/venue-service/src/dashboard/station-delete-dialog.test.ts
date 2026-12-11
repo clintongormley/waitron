@@ -15,7 +15,7 @@ import {
 } from "../../test/station-delete-test-helpers.js";
 const button = (dialog: HTMLElementTagNameMap["wt-delete-dialog"], kind = "confirm") =>
   dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    `[data-test="delete-${kind}"]`,
+    kind === "retry" ? "[data-first-read-retry]" : `[data-test="delete-${kind}"]`,
   )!;
 async function ready(dialog: HTMLElementTagNameMap["wt-delete-dialog"]) {
   await expect.poll(() => dialog.loading).toBe(false);

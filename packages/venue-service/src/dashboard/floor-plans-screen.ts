@@ -63,6 +63,7 @@ type Deletion = SetTarget & {
   generation: number;
   impact?: FloorPlanSetDeleteImpact;
   readError: string;
+  readUnreachable?: boolean;
   busy: boolean;
 };
 
@@ -727,9 +728,12 @@ export class FloorPlansScreen extends LitElement {
     let impact: FloorPlanSetDeleteImpact;
     try {
       impact = await this.api.readFloorPlanSetDeleteImpact(deletion.setId);
-    } catch {
+    } catch (error) {
       if (current()) {
-        deletion.readError = t("period.delete_read_error");
+        deletion.readUnreachable = isUnreachableReadError(error);
+        deletion.readError = deletion.readUnreachable
+          ? readStateCopy(currentLocale()).unreachable
+          : t("period.delete_read_error");
         this.requestUpdate();
       }
       return;
@@ -779,6 +783,7 @@ export class FloorPlansScreen extends LitElement {
           .map(({ id, name }) => ({ id, name }))}
         .impact=${deletion.impact}
         .readError=${deletion.readError}
+        .readUnreachable=${deletion.readUnreachable === true}
         .busy=${deletion.busy}
         @floor-plan-set-delete-confirm=${(event: CustomEvent<FloorPlanSetDeleteConfirm>) =>
           void this.confirmDelete(event)}

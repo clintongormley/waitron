@@ -24,10 +24,13 @@ it("loading and refusal states expose Retry without rendering a raw code or enab
   const { el } = await mount({ view: null, reading: true, firstRead: "placeholder" });
   expect(el.shadowRoot!.querySelector("[aria-busy=true] wt-placeholder")).not.toBeNull();
   el.reading = false;
-  el.error = "Check your connection and try again.";
+  el.error = "Hours could not be loaded.";
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).toContain("Check your connection");
-  expect(el.shadowRoot!.querySelector("[data-refresh]")).not.toBeNull();
+  const notice = el.shadowRoot!.querySelector(".first-read-notice");
+  expect(notice?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Hours could not be loaded.",
+  );
+  expect(notice?.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-prompt-action]")).toBeNull();
 });
 it("the first read's Retry asks for the hours again", async () => {

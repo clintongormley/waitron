@@ -12,7 +12,7 @@ import {
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 const button = (dialog: HTMLElementTagNameMap["wt-delete-dialog"], kind = "confirm") =>
   dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    `[data-test="delete-${kind}"]`,
+    kind === "retry" ? "[data-first-read-retry]" : `[data-test="delete-${kind}"]`,
   )!;
 async function ready(dialog: HTMLElementTagNameMap["wt-delete-dialog"]) {
   await expect.poll(() => dialog.loading).toBe(false);
@@ -31,7 +31,13 @@ it("permanent delete cannot confirm a pending or failed read and retries it", as
   dialog.dispatchEvent(new CustomEvent("wt-delete-confirm", { detail: { id: "d1" } }));
   expect(api.deleteDepartment).not.toHaveBeenCalled();
   read.reject({ code: "connection.failed" });
-  await expect.poll(() => dialog.readError).not.toBe("");
+  await expect
+    .poll(() =>
+      dialog
+        .shadowRoot!.querySelector('[data-stage="unreachable"] [role="alert"]')
+        ?.textContent?.trim(),
+    )
+    .toBe("Can't reach the box.");
   button(dialog, "retry").click();
   await expect.poll(() => dialog.loading).toBe(true);
   next.resolve(allowedImpact);

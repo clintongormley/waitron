@@ -771,7 +771,7 @@ describe("till-lock-screen", () => {
       const stage = () => query(el, ".first-read-notice")?.getAttribute("data-stage");
       expect(stage()).toBe("quiet");
       expect(query(el, ".operator-button")).toBeNull();
-      expect(query(el, "[data-kitchen-retry]")).toBeNull();
+      expect(query(el, "[data-first-read-retry]")).toBeNull();
       await vi.advanceTimersByTimeAsync(5_000);
       await el.updateComplete;
       expect(stage()).toBe("waiting");
@@ -788,8 +788,8 @@ describe("till-lock-screen", () => {
       el.kitchenLoading = false;
       el.kitchenUnavailable = true;
       await el.updateComplete;
-      expect(query(el, ".first-read-notice")).toBeNull();
-      expect(query(el, "[data-kitchen-retry]")).not.toBeNull();
+      expect(query(el, ".first-read-notice")?.getAttribute("data-stage")).toBe("failed");
+      expect(query(el, "[data-first-read-retry]")).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -1818,14 +1818,14 @@ describe("the staff chooser and the PIN screen share one frame", () => {
     expect(label.bottom).toBeLessThanOrEqual(button.bottom);
   });
 
-  it("keeps the kitchen Retry button its own width at the start edge", async () => {
+  it("keeps kitchen Retry inside the failed-load panel on a phone", async () => {
     await page.viewport(390, 600);
     await frame();
     const el = await mountInShell([ana, ben], { kitchenUnavailable: true });
-    const retry = rect(el, "[data-kitchen-retry]");
-    const column = rect(el, ".screen");
-    expect(retry.width).toBeLessThan(column.width / 2);
-    expect(retry.left).toBeCloseTo(column.left, 0);
+    const retry = rect(el, "[data-first-read-retry]");
+    const notice = rect(el, ".first-read-notice");
+    expect(retry.left).toBeGreaterThanOrEqual(notice.left);
+    expect(retry.right).toBeLessThanOrEqual(notice.right);
   });
 
   it("keeps Choose another device well apart from the names and the PIN actions", async () => {

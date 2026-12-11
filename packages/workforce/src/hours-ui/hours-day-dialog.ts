@@ -147,6 +147,8 @@ export class HoursDayDialog extends LitElement {
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property() error = "";
+  @property({ type: Boolean }) actionFailure = false;
+  @property({ type: Boolean }) readUnreachable = false;
   readonly #beforeClose = (): boolean => !this.busy;
 
   #current(): boolean {
@@ -317,11 +319,26 @@ export class HoursDayDialog extends LitElement {
     const view = this.view?.date === this.date && !this.reading ? this.view : null;
     const title = this.date ? formatBusinessDate(this.date, this.locale) : this.#t("hours.mine");
     const waiting = view?.items.filter((item) => item.status === "waiting-manager") ?? [];
+    const readFailure = this.error && !this.canRetry && !this.actionFailure;
     const rota = this.shifts?.filter((shift) =>
       storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).startsWith(this.date),
     );
     const content = html` <div class="body" aria-busy=${this.reading ? "true" : "false"}>
-      ${this.error ? html`<p class="message" role="status">${this.error}</p>` : nothing}
+      ${
+        readFailure
+          ? html`<div class="first-content-read">
+              ${firstReadNotice(
+                this.readUnreachable ? "unreachable" : { failed: this.error },
+                readStateCopy(this.locale),
+                (event) => this.#retry(event, false),
+                true,
+                this.busy || this.reading,
+              )}
+            </div>`
+          : this.error
+            ? html`<p class="message" role="status">${this.error}</p>`
+            : nothing
+      }
       ${
         view && !waiting.length
           ? html`<wt-amount-block>
@@ -341,7 +358,7 @@ export class HoursDayDialog extends LitElement {
       ${
         view
           ? this.#times(view, waiting)
-          : this.reading && this.firstRead !== "quiet"
+          : this.reading && !readFailure && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
                 ${
                   stage === "unreachable"
@@ -357,7 +374,7 @@ export class HoursDayDialog extends LitElement {
     </div>`;
     const actions = html`
       ${
-        this.error
+        this.error && !readFailure
           ? html`<wt-button
               data-retry
               variant="secondary"
@@ -420,7 +437,7 @@ export class HoursDayDialog extends LitElement {
               </section>
               ${content}
               ${
-                this.error || this.canRetry || (view && !waiting.length)
+                (this.error && !readFailure) || this.canRetry || (view && !waiting.length)
                   ? html`<section slot="footer">
                       <wt-foot-button-bar>${actions}</wt-foot-button-bar>
                     </section>`

@@ -49,6 +49,7 @@ export class FloorPlanSetDeleteDialog extends LitElement {
   /** Undefined while it loads. */
   @property({ attribute: false }) impact?: FloorPlanSetDeleteImpact;
   @property() readError = "";
+  @property({ type: Boolean }) readUnreachable = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) refusal?: Refusal;
   @state() private replacement = "";
@@ -135,6 +136,7 @@ export class FloorPlanSetDeleteDialog extends LitElement {
       .copy=${namedDeleteCopy(format("floor_plans.delete_heading", { set: set.name }))}
       .loading=${!impact && !this.readError}
       .readError=${this.readError}
+      .readUnreachable=${this.readUnreachable}
       .actionError=${this.readError ? "" : this.actionError()}
       .submitting=${this.busy}
       @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {

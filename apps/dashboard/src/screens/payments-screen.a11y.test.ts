@@ -436,7 +436,7 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
       expect(dialog.readError).not.toBe("");
       await expectNoA11yViolations(host);
 
-      dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+      dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
       await flush(el);
       dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
       await flush(el);
