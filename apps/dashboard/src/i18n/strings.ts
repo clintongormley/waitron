@@ -7157,12 +7157,13 @@ export const es: Record<StringKey, string> = {
   "email.cloud.unsupported":
     "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
   "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
-  "email.daily_report.heading": "Correo diario de Ventas y cobros",
+  "email.daily_report.heading": "Correo diario de Ventas y recaudación",
   "email.daily_report.hint":
     "Después del cierre automático, el correo muestra los totales del día e incluye un enlace al informe completo en Ventas y recaudación.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obligatorio)",
-  "email.daily_report.pick_recipient": "Elige al menos a una persona con acceso a Ventas y cobros.",
+  "email.daily_report.pick_recipient":
+    "Elige al menos a una persona con acceso a Ventas y recaudación.",
   "email.daily_report.stale": "Esta configuración se cambió en otro lugar.",
   "email.settings.guide": "Ayuda con la configuración del correo",
   "email.settings.remove_help": "Qué ocurre al quitar el servidor de correo",

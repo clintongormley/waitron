@@ -7230,14 +7230,26 @@ describe("dashboard URL navigation", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api: stubApi({ getMe }) });
     await flush(el);
+    const sales = () => el.shadowRoot!.querySelector("dashboard-sales-screen");
+    const download = () => sales()?.shadowRoot?.querySelector("[data-test=export-daily-report]");
     expect(location.pathname).toBe(path);
-    navSales(el)!.click();
-    await expect.poll(() => location.pathname).toBe("/sales");
-    history.back();
-    await expect.poll(() => location.pathname).toBe(path);
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("dashboard-sales-screen")?.reportDay)
-      .toBe("2026-10-12");
+    expect(download()).toBeTruthy();
+    const push = vi.spyOn(history, "pushState");
+    try {
+      navSales(el)!.click();
+      await expect.poll(() => location.pathname).toBe("/sales");
+      expect(
+        push.mock.calls.map(([, , url]) => new URL(String(url), location.origin).pathname),
+      ).toEqual(["/sales"]);
+      await expect.poll(() => sales()?.reportDay).toBeNull();
+      expect(download()).toBeNull();
+      history.back();
+      await expect.poll(() => location.pathname).toBe(path);
+      await expect.poll(() => sales()?.reportDay).toBe("2026-10-12");
+      expect(download()).toBeTruthy();
+    } finally {
+      push.mockRestore();
+    }
   });
 
   it("does not offer a file for an impossible date in a Sales email link", async () => {

@@ -49,15 +49,16 @@ organización. Por ejemplo, una política que solo permite llaves de seguridad p
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios
 y guarda. Cada destinatario necesita una dirección de correo en su cuenta y acceso a **Ventas y
-cobros**. Configura un servidor de correo en la misma página o usa el correo de pago en un
+recaudación**. Configura un servidor de correo en la misma página o usa el correo de pago en un
 servidor vinculado a Cloud de prueba.
-Para obtener las cifras del día, abre **Ventas y cobros** y selecciona la fecha. Elige una
+
+Después del cierre automático, el correo muestra los totales del último día de actividad terminado.
+Abre el enlace y pulsa **Descargar informe diario** para guardar el informe completo del servidor.
+También puedes recibir este correo tras un reinicio del servidor.
+
+Para consultar un día anterior, abre **Ventas y recaudación** y selecciona la fecha. Elige una
 impresora y pulsa **Imprimir ventas por categoría**, o pulsa **Descargar para tu gestor (XLSX)**
 si puedes exportar informes.
-
-Waitron envía el informe del último día de actividad terminado cuando concluye el cierre
-automático. También puedes recibirlo después de un reinicio del servidor. Tras un cierre que abarque
-varios días, abre **Ventas y cobros** y elige un día anterior para consultar sus cifras.
 
 ## Elegir el correo del personal durante la configuración de prueba {#cloud-staff-email}
 

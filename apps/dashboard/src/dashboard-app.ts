@@ -1,4 +1,3 @@
-import { isCalendarDate } from "@waitron/shared";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
@@ -43,6 +42,7 @@ import {
   watchPopupAnchor,
 } from "@waitron/ui/src/popup-helpers.js";
 import {
+  isCalendarDate,
   isDashboardPath,
   FALLBACK_LOCALE,
   resolveActiveLocale,
