@@ -372,13 +372,11 @@ describe("A773 bill document choices retain their editing observation", () => {
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const setOrderReceiptLanguage = vi.fn().mockResolvedValue({ revision: 8 });
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({
-          ...orderTakingTill,
-          fullInvoices: true,
-          receiptLanguages: ["es-ES", "en-GB"],
-        }),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        receiptLanguages: ["es-ES", "en-GB"],
+      }),
       getPartyBills: vi
         .fn()
         .mockResolvedValue([

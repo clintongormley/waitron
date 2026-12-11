@@ -56,13 +56,11 @@ export const form = invoiceScreen;
 
 async function mount(overrides: Record<string, unknown>, orderFlow?: "ticket_then_pay") {
   const api = stubApi({
-    getTill: vi
-      .fn()
-      .mockResolvedValue({
-        ...orderTakingTill,
-        fullInvoices: true,
-        ...(orderFlow ? { orderFlow } : {}),
-      }),
+    getTill: vi.fn().mockResolvedValue({
+      ...orderTakingTill,
+      fullInvoices: true,
+      ...(orderFlow ? { orderFlow } : {}),
+    }),
     setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
     ...overrides,
   });
