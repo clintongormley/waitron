@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { formatPercent } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
+import type { WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -36,8 +36,8 @@ import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import {
   approvalStep,
   approvalStepStyles,
+  ApprovalPlacement,
   leaveApproval,
-  panelTooShort,
   type ApprovalAsked,
 } from "./approval-step.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
@@ -158,8 +158,7 @@ export class TillDiscountSheet extends LitElement {
   @state() private shownRefusal = "";
   /** The step `shownRefusal` belongs to; on few words it shows beside the note. */
   @state() private shownRefusalStep: RefusalStep = null;
-  @state() private approvalRises = false;
-  @query("wt-step-sheet") private stepSheet!: WtStepSheet | null;
+  readonly #placement = new ApprovalPlacement(this, () => this.approval !== null);
   /** The last `adjust-preview` sent: what the preview answers. */
   #asked: DiscountPreviewDetail | null = null;
   /** The preview on hand when `#asked` was sent, which answers an earlier choice. */
@@ -252,11 +251,9 @@ export class TillDiscountSheet extends LitElement {
       this.#current() !== null
     )
       this.step = "how-much";
-    if (changed.has("approval") && this.approval === null) this.approvalRises = false;
   }
 
   override updated(): void {
-    this.#rise();
     const kindBar = this.renderRoot.querySelector("wt-segmented-control");
     if (kindBar !== this.#kindBar) {
       this.#kindBar = kindBar;
@@ -275,18 +272,6 @@ export class TillDiscountSheet extends LitElement {
     super.disconnectedCallback();
     this.#labelResize.disconnect();
     this.#label = null;
-  }
-
-  #rise(): void {
-    if (this.approval === null || this.approvalRises) return;
-    // The side panel is placed over the frames after the step is drawn.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (this.approval === null || !panelTooShort(this.stepSheet)) return;
-        this.approvalRises = true;
-        void this.updateComplete.then(() => this.stepSheet?.reposition());
-      }),
-    );
   }
 
   /** Puts the amount on its own line, without its dot, unless the words and amount fit one line. */
@@ -417,12 +402,7 @@ export class TillDiscountSheet extends LitElement {
   #dismiss(reason: WtStepSheetDismissReason): void {
     if (this.busy) return;
     if (this.approval === null) this.#emit("adjust-close");
-    else
-      leaveApproval(
-        this.renderRoot,
-        reason === "escape" || reason === "backdrop" ? reason : "cancel",
-        () => this.#emit("adjust-close"),
-      );
+    else leaveApproval(this.renderRoot, reason, () => this.#emit("adjust-close"));
   }
   /** The button's words and amount, as one line. */
   #approvalWhat(): string {
@@ -653,7 +633,7 @@ export class TillDiscountSheet extends LitElement {
     const what = approval === null ? "" : this.#approvalWhat();
     return html`<wt-step-sheet
       open
-      .anchor=${this.approvalRises ? null : this.anchor}
+      .anchor=${this.#placement.anchor(this.anchor)}
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${this.#heading()}
@@ -679,7 +659,7 @@ export class TillDiscountSheet extends LitElement {
       }}
       >${
         approval !== null
-          ? approvalStep(approval, what, this.busy)
+          ? approvalStep({ approval, what, busy: this.busy })
           : step === "reasons"
             ? this.#reasonsStep()
             : step === "few-words"

@@ -31,6 +31,7 @@ import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helper
 import {
   approvalIn,
   chooseApprover,
+  expectApprovalStepFollowsTheScreen,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
 
@@ -1705,6 +1706,20 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await frames(4);
     expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
     expect(sheetBox().left).toBe(whyLeft);
+  });
+
+  it("moves the step to the bottom when the till turns to a sideways phone and back beside the dish when it turns back", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+      });
+      await askedForPin(el);
+      await expectApprovalStepFollowsTheScreen(cancelSheet(el)!);
+    } finally {
+      await page.viewport(1280, 900);
+    }
   });
 
   it("draws what is being approved in the muted colour of the sheets' other muted lines", async () => {

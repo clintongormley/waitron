@@ -1,18 +1,18 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
+import type { WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import {
   approvalStep,
   approvalStepStyles,
+  ApprovalPlacement,
   leaveApproval,
-  panelTooShort,
   type ApprovalAsked,
 } from "./approval-step.js";
 import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
@@ -70,8 +70,7 @@ export class TillExtraCancelSheet extends LitElement {
   @state() private note = "";
   @state() private shownRefusal = "";
   @state() private shownRefusalStep: RefusalStep = null;
-  @state() private approvalRises = false;
-  @query("wt-step-sheet") private stepSheet!: WtStepSheet | null;
+  readonly #placement = new ApprovalPlacement(this, () => this.approval !== null);
   #asked: AdjustmentChoice | null = null;
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -103,19 +102,6 @@ export class TillExtraCancelSheet extends LitElement {
     }
     if (changed.has("preview") && this.stop && this.preview !== null && this.#asked !== null)
       this.step = "stop";
-    if (changed.has("approval") && this.approval === null) this.approvalRises = false;
-  }
-
-  override updated(): void {
-    if (this.approval === null || this.approvalRises) return;
-    // The side panel is placed over the frames after the step is drawn.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (this.approval === null || !panelTooShort(this.stepSheet)) return;
-        this.approvalRises = true;
-        void this.updateComplete.then(() => this.stepSheet?.reposition());
-      }),
-    );
   }
 
   #emit(name: string, detail: unknown = {}): void {
@@ -153,12 +139,7 @@ export class TillExtraCancelSheet extends LitElement {
   #dismiss(reason: WtStepSheetDismissReason): void {
     if (this.busy) return;
     if (this.approval === null) this.#emit("adjust-close");
-    else
-      leaveApproval(
-        this.renderRoot,
-        reason === "escape" || reason === "backdrop" ? reason : "cancel",
-        () => this.#emit("adjust-close"),
-      );
+    else leaveApproval(this.renderRoot, reason, () => this.#emit("adjust-close"));
   }
 
   #heading(): string {
@@ -201,7 +182,7 @@ export class TillExtraCancelSheet extends LitElement {
         : `${this.#cancelWords()} · ${this.reason.name}`;
     return html`<wt-step-sheet
       open
-      .anchor=${this.approvalRises ? null : this.anchor}
+      .anchor=${this.#placement.anchor(this.anchor)}
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${this.#heading()}
@@ -225,7 +206,7 @@ export class TillExtraCancelSheet extends LitElement {
       }}
       >${
         approval !== null
-          ? approvalStep(approval, what, this.busy)
+          ? approvalStep({ approval, what, busy: this.busy })
           : step === "reasons"
             ? html`<p data-sheet-message class="fact" data-cancel-lead>${this.#lead()}</p>
                 ${reasonStep({

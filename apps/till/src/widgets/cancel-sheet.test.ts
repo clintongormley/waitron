@@ -7,6 +7,11 @@ import type { CancelItemChoice } from "../state/cancel-answers.js";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  expectApprovalStepFollowsTheScreen,
+  standInForFootBar,
+  typeApproverPin,
+} from "./approval-step.test-helpers.js";
 import type { TillCancelSheet } from "./cancel-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import "./cancel-sheet.js";
@@ -825,6 +830,48 @@ describe("the approval step", () => {
     await dropApproval(el);
     expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
     expect(sheet(el).heading).toBe(t("cancel.why"));
+  });
+
+  it("moves the step between the side panel and the bottom as the screen turns, keeping what was typed", async () => {
+    await page.viewport(1280, 800);
+    const dish = document.createElement("button");
+    dish.textContent = "Croquetas";
+    document.body.append(dish);
+    try {
+      const { el } = await mount({ anchor: dish });
+      standInForFootBar(el);
+      await tap(el, answer("cancel.started_no_charge"));
+      await tap(el, '[data-reason="house"]');
+      await askApproval(el);
+      await expectApprovalStepFollowsTheScreen(el);
+    } finally {
+      dish.remove();
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("moves a step opened on a sideways phone into the side panel when the screen turns upright", async () => {
+    await page.viewport(844, 390);
+    const dish = document.createElement("button");
+    document.body.append(dish);
+    try {
+      const { el } = await mount({ anchor: dish });
+      standInForFootBar(el);
+      await tap(el, answer("cancel.started_no_charge"));
+      await tap(el, '[data-reason="house"]');
+      await askApproval(el);
+      await expect.poll(() => step(el)!.isConnected).toBe(true);
+      for (let frame = 0; frame < 3; frame++)
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(sheet(el).hasAttribute("data-sheet-panel")).toBe(false);
+      await typeApproverPin(step(el)!, "3");
+      await page.viewport(1280, 800);
+      await expect.poll(() => sheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+      expect(step(el)!.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(1);
+    } finally {
+      dish.remove();
+      await page.viewport(1280, 900);
+    }
   });
 
   it("passes the host's busy to the step, and a dismiss while busy closes nothing", async () => {

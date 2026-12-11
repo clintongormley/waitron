@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 
 const SHEETS = "till-cancel-sheet, till-discount-sheet, till-extra-cancel-sheet";
@@ -76,8 +76,7 @@ export async function expectApprovalStepFits(host: Element): Promise<void> {
   const rows = stepSheet.querySelector<HTMLElement>(".rows")!;
   expect(rows.scrollHeight, "the step scrolls").toBeGreaterThan(rows.clientHeight);
   rows.scrollTop = rows.scrollHeight;
-  for (let frame = 0; frame < 2; frame++)
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+  await frames(2);
   await userEvent.keyboard("{Shift}");
   padHost.focus({ preventScroll: true });
   const sheet = stepSheet.querySelector(".sheet")!.getBoundingClientRect();
@@ -98,9 +97,56 @@ export async function expectApprovalStepFits(host: Element): Promise<void> {
   ).toBeLessThanOrEqual(bar.top);
 }
 
+async function frames(count: number): Promise<void> {
+  for (let frame = 0; frame < count; frame++)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
 function deepFocus(): string {
   const chain: string[] = [];
   for (let at = document.activeElement; at !== null; at = at.shadowRoot?.activeElement ?? null)
     chain.push(at.localName);
   return chain.join(" > ");
+}
+
+/** Stands in for the till's foot bar under `host`, which a side panel's height cap keeps clear of. */
+export function standInForFootBar(host: Element): void {
+  (host as HTMLElement).style.setProperty("--wt-menu-sheet-bottom-offset", "80px");
+}
+
+/** With the step drawn in `host`'s sheet as a side panel at 1280 × 800, chooses its first approver
+ * and types two digits, then turns the screen to 844 × 390 and back: the step rises from the
+ * bottom with Who approves above its buttons, then returns to the side panel, the approver, the
+ * digits and the focus kept throughout. */
+export async function expectApprovalStepFollowsTheScreen(host: Element): Promise<void> {
+  const shadow = host.shadowRoot!;
+  const sheet = shadow.querySelector("wt-step-sheet")!;
+  const step = shadow.querySelector<TillSupervisorOverrideDialog>(ELEMENT)!;
+  await expect.poll(() => sheet.hasAttribute("data-sheet-panel")).toBe(true);
+  await chooseApprover(step, step.authorizers[0]!.personId);
+  await typeApproverPin(step, "12");
+  const padHost = step.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!;
+  padHost.focus();
+  const kept = () => ({
+    approver: step.shadowRoot!.querySelector("wt-combobox")!.value,
+    digits: step.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]").length,
+    focused: step.shadowRoot!.activeElement === padHost,
+  });
+  const before = { approver: step.authorizers[0]!.personId, digits: 2, focused: true };
+  expect(kept()).toEqual(before);
+  // Past the frames in which the sheet checks the panel's room after drawing.
+  await frames(3);
+  expect(sheet.hasAttribute("data-sheet-panel")).toBe(true);
+
+  await page.viewport(844, 390);
+  await expect.poll(() => sheet.hasAttribute("data-sheet-panel")).toBe(false);
+  await frames(2);
+  const who = step.shadowRoot!.querySelector("wt-combobox")!.getBoundingClientRect();
+  const actions = step.shadowRoot!.querySelector(".step-actions")!.getBoundingClientRect();
+  expect(who.bottom, JSON.stringify({ who, actions })).toBeLessThanOrEqual(actions.top);
+  expect(kept()).toEqual(before);
+
+  await page.viewport(1280, 800);
+  await expect.poll(() => sheet.hasAttribute("data-sheet-panel")).toBe(true);
+  expect(kept()).toEqual(before);
 }

@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
+import type { WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { CancellationRead, CancelWouldClose } from "../api/line-cancel-types.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -28,8 +28,8 @@ import { billGoes } from "../state/discount-answers.js";
 import {
   approvalStep,
   approvalStepStyles,
+  ApprovalPlacement,
   leaveApproval,
-  panelTooShort,
   type ApprovalAsked,
 } from "./approval-step.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
@@ -139,8 +139,7 @@ export class TillCancelSheet extends LitElement {
   @state() private tapped: Tapped | null = null;
   @state() private shownRefusal = "";
   @state() private shownRefusalField: TillCancelSheet["refusalField"] = null;
-  @state() private approvalRises = false;
-  @query("wt-step-sheet") private stepSheet!: WtStepSheet | null;
+  readonly #placement = new ApprovalPlacement(this, () => this.approval !== null);
   #key?: string;
   /** `tapped` names only the row; this keeps the answer and reason a refusal of the note steps back to. */
   #sent?: { answer: CancelAnswer; reason?: AdjustmentReason };
@@ -186,7 +185,6 @@ export class TillCancelSheet extends LitElement {
     // The host's busy can come and go within one redraw, so the approval's arrival or end is what
     // ends the send.
     if ((changed.has("busy") && !this.busy) || changed.has("approval")) this.sending = false;
-    if (changed.has("approval") && this.approval === null) this.approvalRises = false;
     if (changed.has("stop") && this.stop !== null && this.#sent !== undefined)
       this.step = { kind: "stop", ...this.#sent, bill: this.stop };
     if (changed.has("stop") && this.stop === null && this.step.kind === "stop") this.#stepBack();
@@ -281,12 +279,7 @@ export class TillCancelSheet extends LitElement {
   #dismiss(reason: WtStepSheetDismissReason): void {
     if (this.#busy()) return;
     if (this.approval === null) this.#emit("cancel-item-close");
-    else
-      leaveApproval(
-        this.renderRoot,
-        reason === "escape" || reason === "backdrop" ? reason : "cancel",
-        () => this.#emit("cancel-item-close"),
-      );
+    else leaveApproval(this.renderRoot, reason, () => this.#emit("cancel-item-close"));
   }
   #clearRefusal(field?: "quantity" | "note"): void {
     if (field !== undefined && this.shownRefusalField !== field) return;
@@ -410,18 +403,6 @@ export class TillCancelSheet extends LitElement {
     }`;
   }
 
-  override updated(): void {
-    if (this.approval === null || this.approvalRises) return;
-    // The side panel is placed over the frames after the step is drawn.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (this.approval === null || !panelTooShort(this.stepSheet)) return;
-        this.approvalRises = true;
-        void this.updateComplete.then(() => this.stepSheet?.reposition());
-      }),
-    );
-  }
-
   /** "{answer} · {n} {dish} · {reason}", for the answer and reason sent. */
   #approvalWhat(): string {
     const sent = this.#sent;
@@ -458,7 +439,7 @@ export class TillCancelSheet extends LitElement {
     const what = approval === null ? "" : this.#approvalWhat();
     return html`<wt-step-sheet
       open
-      .anchor=${this.approvalRises ? null : this.anchor}
+      .anchor=${this.#placement.anchor(this.anchor)}
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${approval === null ? heading : t("override.title")}
@@ -478,7 +459,7 @@ export class TillCancelSheet extends LitElement {
       }}
       >${
         approval !== null
-          ? approvalStep(approval, what, this.busy)
+          ? approvalStep({ approval, what, busy: this.busy })
           : step.kind === "answers"
             ? this.#answersStep()
             : step.kind === "reasons"

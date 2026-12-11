@@ -19,7 +19,11 @@ import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.
 import "./discount-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
-import { expectApprovalStepFits } from "./approval-step.test-helpers.js";
+import {
+  expectApprovalStepFits,
+  expectApprovalStepFollowsTheScreen,
+  standInForFootBar,
+} from "./approval-step.test-helpers.js";
 
 usePressClock();
 beforeEach(() => setLocale("en"));
@@ -1166,6 +1170,23 @@ describe("the approval step", () => {
     el.approval = null;
     await settle(el);
   }
+
+  it("moves the step between the side panel and the bottom as the screen turns, keeping what was typed", async () => {
+    await page.viewport(1280, 800);
+    const dish = document.createElement("button");
+    document.body.append(dish);
+    try {
+      const { el } = await mount({ anchor: dish });
+      standInForFootBar(el);
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      await askApproval(el);
+      await expectApprovalStepFollowsTheScreen(el);
+    } finally {
+      dish.remove();
+      await page.viewport(1280, 900);
+    }
+  });
 
   it("on a sideways phone keeps the buttons at the sheet's foot with every key above them, what is approved muted", async () => {
     await page.viewport(844, 390);

@@ -1,7 +1,13 @@
-import { css, html, nothing, type TemplateResult } from "lit";
-import type { WtStepSheet } from "@waitron/ui";
+import {
+  css,
+  html,
+  nothing,
+  type ReactiveController,
+  type ReactiveControllerHost,
+  type TemplateResult,
+} from "lit";
+import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { LeaveReason } from "@waitron/ui";
 import type {
   ApproverRefusal,
   TillSupervisorOverrideDialog,
@@ -20,9 +26,16 @@ export interface ApprovalAsked {
  * stuck buttons, so the step rises from the bottom instead. */
 const PANEL_ROWS_MIN_PX = 240;
 
+export interface ApprovalStepView {
+  approval: ApprovalAsked;
+  /** What is being approved; empty draws no line. */
+  what: string;
+  busy: boolean;
+}
+
 /** What is being approved, as one muted line, then Who approves, the PIN and the buttons. The host
  * listens for `override-confirm` and `override-cancel`. */
-export function approvalStep(approval: ApprovalAsked, what: string, busy: boolean): TemplateResult {
+export function approvalStep({ approval, what, busy }: ApprovalStepView): TemplateResult {
   return html`${what === "" ? nothing : html`<p data-sheet-message class="fact" data-approval-what>${what}</p>`}
     <till-supervisor-override-dialog
       step
@@ -44,19 +57,87 @@ export const approvalStepStyles = css`
 `;
 
 /** Asks about typed digits on the step drawn in `root`, if any, before `proceed`. */
-export function leaveApproval(root: ParentNode, reason: LeaveReason, proceed: () => void): void {
+export function leaveApproval(
+  root: ParentNode,
+  reason: WtStepSheetDismissReason,
+  proceed: () => void,
+): void {
   const step = root.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
   if (step === null) proceed();
-  else step.requestLeave(reason, proceed);
+  else step.requestLeave(reason === "escape" || reason === "backdrop" ? reason : "cancel", proceed);
 }
 
 /** Whether `sheet`, drawn as a side panel, leaves the step too little room. The room is what the
  * panel's height cap leaves its rows, not their height now, which a short step keeps low. */
-export function panelTooShort(sheet: WtStepSheet | null): boolean {
+function panelTooShort(sheet: WtStepSheet | null): boolean {
   if (sheet === null || !sheet.hasAttribute("data-sheet-panel")) return false;
   const panel = sheet.shadowRoot?.querySelector<HTMLElement>(".sheet");
   const rows = panel?.querySelector<HTMLElement>(".rows");
   if (panel === null || panel === undefined || rows === null || rows === undefined) return false;
   const cap = parseFloat(getComputedStyle(panel).maxHeight);
   return cap - (panel.offsetHeight - rows.clientHeight) < PANEL_ROWS_MIN_PX;
+}
+
+/** Where a sheet's `wt-step-sheet` draws the approval step: beside its anchor, or rising from the
+ * bottom where that side panel leaves the step too little room. It decides again when the window
+ * resizes, so a step opened on one screen shape suits the next. */
+export class ApprovalPlacement implements ReactiveController {
+  readonly #host: ReactiveControllerHost & HTMLElement;
+  readonly #asked: () => boolean;
+  #rises = false;
+  #placing: Promise<void> = Promise.resolve();
+
+  /** `asked` says whether the host draws the approval step now. */
+  constructor(host: ReactiveControllerHost & HTMLElement, asked: () => boolean) {
+    this.#host = host;
+    this.#asked = asked;
+    host.addController(this);
+  }
+
+  /** The anchor to hand `wt-step-sheet`: none while the step rises from the bottom. */
+  anchor(anchor: Element | null): Element | null {
+    return this.#rises ? null : anchor;
+  }
+
+  hostConnected(): void {
+    window.addEventListener("resize", this.#resized);
+  }
+
+  hostDisconnected(): void {
+    window.removeEventListener("resize", this.#resized);
+  }
+
+  hostUpdate(): void {
+    if (!this.#asked()) this.#rises = false;
+  }
+
+  hostUpdated(): void {
+    if (!this.#asked() || this.#rises) return;
+    // The side panel is placed over the frames after the step is drawn.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (this.#asked() && panelTooShort(this.#sheet())) void this.#rise(true);
+      }),
+    );
+  }
+
+  readonly #resized = (): void => {
+    this.#placing = this.#placing.then(async () => {
+      if (!this.#asked()) return;
+      if (this.#rises) await this.#rise(false);
+      else this.#sheet()?.reposition();
+      if (this.#asked() && panelTooShort(this.#sheet())) await this.#rise(true);
+    });
+  };
+
+  async #rise(rises: boolean): Promise<void> {
+    this.#rises = rises;
+    this.#host.requestUpdate();
+    await this.#host.updateComplete;
+    this.#sheet()?.reposition();
+  }
+
+  #sheet(): WtStepSheet | null {
+    return this.#host.shadowRoot?.querySelector("wt-step-sheet") ?? null;
+  }
 }
