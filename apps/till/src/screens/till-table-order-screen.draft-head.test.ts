@@ -55,7 +55,11 @@ it.each([
     expect(title.textContent!.trim()).toBe(heading);
     const drawn = title.getBoundingClientRect();
     expect(drawn.width).toBeGreaterThan(1);
-    expect(drawn.height).toBeGreaterThan(1);
+    expect(drawn.height).toBeGreaterThanOrEqual(48);
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    const letters = text.getBoundingClientRect();
+    expect(letters.top - drawn.top).toBeCloseTo(drawn.bottom - letters.bottom, 0);
     el.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
     const style = getComputedStyle(title);
     const dock = q(el, "[data-order-dock]");

@@ -232,7 +232,7 @@ export const orderColumnStyles = css`
 
   /* When the bill controls share the scroll area, leave room for a dish beside them and the dock. */
   .columns .draft-pane:has(> .screen-head) {
-    gap: var(--wt-space-1);
+    --order-pane-gap: var(--wt-space-1);
   }
 
   .columns .draft-pane > .screen-head {

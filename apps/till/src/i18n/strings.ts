@@ -5355,7 +5355,7 @@ export const es: Record<StringKey, string> = {
   "table.bill_to_pay": "{amount} por pagar",
   "table.bill_receipt": "Copia del ticket",
   "table.take_payment": "Cobrar esta cuenta",
-  "table.still_to_pay": "Pendiente de pago en la mesa",
+  "table.still_to_pay": "Queda por pagar en la mesa",
   "table.being_paid_on": "Se está cobrando en la {bill}",
   "table.booking_payment_waiting": "Pago de la reserva pendiente: {amount}",
   "table.give_back": "Devolver {amount}",

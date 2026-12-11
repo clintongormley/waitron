@@ -404,6 +404,22 @@ export const tableOrderScreenStyles = css`
     display: none;
   }
 
+  .set-menu-courses:has(.draft-title:not([data-empty]))
+    > [data-sent-orders]:has(> till-sent-orders:not([data-empty])) {
+    --sent-panel-padding-end: 0px;
+    margin-block-end: calc(-1 * var(--order-pane-gap));
+
+    &::after {
+      content: "";
+      display: block;
+      box-sizing: content-box;
+      block-size: 14px;
+      margin-inline: calc(-1 * var(--order-pane-inset));
+      border-block-end: 1px solid var(--wt-color-border);
+      background: var(--wt-color-bg);
+    }
+  }
+
   .draft-title {
     margin: 0;
     font-size: var(--wt-font-size-sm);
@@ -413,9 +429,16 @@ export const tableOrderScreenStyles = css`
   }
 
   .draft-title:not([data-empty]) {
+    display: flex;
+    align-items: center;
+    min-block-size: calc(3 * var(--wt-space-4));
     margin-inline: calc(-1 * var(--order-pane-inset));
     padding-inline: var(--order-row-inset);
     background: var(--wt-color-surface);
+  }
+
+  .draft-sections > .draft-title {
+    margin-block-end: calc(-1 * var(--wt-space-3));
   }
 
   /* The order pane still needs its accessible name and return-focus target when empty. */

@@ -2528,6 +2528,10 @@ start. In forced colours a border image keeps its own colours, so every styleshe
 `rowLineBleed`, and the course heading's band, turns it off in a `@media (forced-colors: active)`
 block, and the row draws within its own box.
 
+When both Sent and New order have dishes, the table order gives `till-sent-orders` zero end padding
+through `--sent-panel-padding-end` and draws a divider across the order before the New order heading.
+The heading uses the same band at every width (`table-order-screen-styles.ts`).
+
 ### A dish not yet sent (till)
 
 `unsentRowMore` (`apps/till/src/widgets/unsent-row-more.ts`) is app-owned, not a `wt-*` primitive.

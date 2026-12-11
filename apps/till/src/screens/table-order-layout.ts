@@ -21,9 +21,10 @@ export const orderLayoutStyles = css`
 
   .draft-pane {
     --order-pane-inset: var(--order-end-reach);
+    --order-pane-gap: var(--wt-space-3);
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-3);
+    gap: var(--order-pane-gap);
     min-width: 0;
   }
 

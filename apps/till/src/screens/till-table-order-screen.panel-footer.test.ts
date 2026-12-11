@@ -410,6 +410,20 @@ describe("A803 no tab panel", () => {
     expect(getComputedStyle(still).fontSize).toBe(getComputedStyle(dock).fontSize);
   });
 
+  it("uses the same Spanish wording for the bill and table amounts still to pay", async () => {
+    setLocale("es");
+    const { el } = await mountFooter({
+      ...twoBills,
+      bills: [{ ...footerBill, hasPayments: true, outstanding: "8.00" }, twoBills.bills[1]!],
+      billBalance: footerBalance,
+    });
+    await resized(el);
+    const bill = q(el, "[data-bill-totals] [data-last] dt")!.textContent!.trim();
+    const table = q(el, "[data-party-outstanding-row] .label")!.textContent!.trim();
+    expect(bill).toBe(t("bill_pay.outstanding"));
+    expect(table.startsWith(`${bill} `)).toBe(true);
+  });
+
   // After a failed lines read, the bills read is all the till has of this bill's total.
   it.each([
     ["presented", { status: "placed", outstanding: "7.80" }, "€7.80"],

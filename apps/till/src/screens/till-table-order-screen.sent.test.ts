@@ -201,24 +201,23 @@ it.each([1280, 844])(
   },
 );
 
-it.each([1280, 390])(
-  "at %ipx leaves the page's space below the sent part before the New order heading",
-  async (width) => {
-    const { el } = await sent();
-    await resizeTestWindow(width);
-    el.style.width = `${width}px`;
-    el.style.setProperty("--wt-space-3", "20px");
-    el.draftStore!.addProduct(beer, "1");
-    await resized(el);
-    const rows = panel(el).shadowRoot!.querySelectorAll("li");
-    const last = rows[rows.length - 1]!.getBoundingClientRect();
-    const title = find(el, "#draft-title");
-    expect(title.getBoundingClientRect().height).toBeGreaterThan(1);
-    expect(title.getBoundingClientRect().top - last.bottom).toBeGreaterThanOrEqual(40 - 0.5);
-    const section = panel(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-panel]")!;
-    expect(getComputedStyle(section).paddingBottom).toBe("20px");
-  },
-);
+it.each([1280, 390])("at %ipx draws the same divider between Sent and New order", async (width) => {
+  const { el } = await sent();
+  await resizeTestWindow(width);
+  el.style.width = `${width}px`;
+  el.style.setProperty("--wt-space-3", "20px");
+  await resized(el);
+  const section = inside(el, "[data-sent-panel]");
+  expect(getComputedStyle(section).paddingBlockEnd).toBe("20px");
+
+  el.draftStore!.addProduct(beer, "1");
+  await resized(el);
+  const rows = section.querySelectorAll("li");
+  const last = rows[rows.length - 1]!.getBoundingClientRect();
+  const title = find(el, "#draft-title").getBoundingClientRect();
+  expect(title.height).toBeGreaterThanOrEqual(48);
+  expect(title.top - last.bottom).toBeCloseTo(15, 0);
+});
 
 it("the draft already counts 330 ml as one item while keeping its quantity", async () => {
   const drink = {
