@@ -45,8 +45,8 @@ it("renders English sample identities and dishes while retaining the Spanish inv
       expect(texts[`credit-${locale}-a4.pdf`]).toContain(labels.creditsSimplifiedInvoice);
     }
     for (const [locale, change, reduction, back] of [
-      ["es-ES", "-33,00 €", "-55,00", "22,00"],
-      ["en-GB", "-€33.00", "-55.00", "22.00"],
+      ["es-ES", "−33,00 €", "−55,00", "22,00"],
+      ["en-GB", "−€33.00", "−55.00", "22.00"],
     ] as const) {
       const labels = receiptLabelsFor(locale);
       const backedOut = texts[`backed-out-${locale}-a4.pdf`]!;
@@ -94,7 +94,7 @@ it("renders English sample identities and dishes while retaining the Spanish inv
         expect(restated).toContain(text);
       expect(restated).not.toContain(locale === "es-ES" ? "19,69" : "19.69");
       // As the live reader prints a restatement: both waters kept, the one given back a discount.
-      const money = (amount: string) => formatMoney(amount, locale);
+      const money = (amount: string) => formatMoney(amount, locale, "a4");
       const water = locale === "es-ES" ? "Agua mineral" : "Mineral water";
       const rate = locale === "es-ES" ? "10 %" : "10%";
       expect(restated).toContain(
@@ -110,10 +110,10 @@ it("renders English sample identities and dishes while retaining the Spanish inv
     ])
       expect(restatedAgain).toContain(text);
     expect(restatedAgain).toContain(
-      `Agua mineral 2 4,00 € 8,00 € 10 % 8,80 € ${spanish.discount} 100 % -8,00 € 10 % -8,80 €`,
+      `Agua mineral 2 4,00 € 8,00 € 10 % 8,80 € ${spanish.discount} 100 % −8,00 € 10 % −8,80 €`,
     );
     const correctiveR1 = texts["a1566-corrective-a4.pdf"]!;
-    for (const text of ["FR/1", "FF/1", "B11223344", "-8,80"]) expect(correctiveR1).toContain(text);
+    for (const text of ["FR/1", "FF/1", "B11223344", "−8,80"]) expect(correctiveR1).toContain(text);
     for (const text of ["19,69", spanish.change]) expect(correctiveR1).not.toContain(text);
     const allText = Object.values(texts).join(" ");
     for (const dish of [

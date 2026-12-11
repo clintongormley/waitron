@@ -318,7 +318,7 @@ describe("the full invoice of a takeaway set menu divided between 10% and 21%", 
       expect(a4Rows(document)).toEqual([
         ["Soup", "1", "2,95", "2,95", "10\u00a0%", "3,24"],
         ["Bread", "1", "1,24", "1,24", "21\u00a0%", "1,50"],
-        ["Descuento", "", "", "-0,12", "21\u00a0%", "-0,15"],
+        ["Descuento", "", "", "−0,12", "21\u00a0%", "−0,15"],
         ["Hake", "1", "6,68", "6,68", "10\u00a0%", "7,35"],
         ["Lemonade", "1", "1,70", "1,70", "21\u00a0%", "2,06"],
         ["Lunch menu", "1", "", "", "", ""],
@@ -352,7 +352,7 @@ describe("the full invoice of a takeaway set menu divided between 10% and 21%", 
       ["Lemonade", "1", "0,85", "0,85", "21\u00a0%", "1,03"],
       ["Lunch menu", "1", "", "", "", ""],
       ["Daily menu", "1", "12,73", "12,73", "10\u00a0%", "14,00"],
-      ["Descuento", "", "", "-7,00", "10\u00a0%", "-7,70"],
+      ["Descuento", "", "", "−7,00", "10\u00a0%", "−7,70"],
     ]);
     expect(printed.replace(/\s+/gu, " ")).toContain("Descuento -7,00 10 %");
     expect(settled.total).toBe("12.60");

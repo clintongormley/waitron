@@ -44,6 +44,7 @@ useVenueDb({
 
 const L = receiptLabelsFor("es-ES");
 const money = (amount: string) => formatMoney(amount, "es-ES");
+const minus = (copy: string): string => (copy === "paper58" || copy === "paper80" ? "-" : "−");
 
 /** Gives `amount` back in cash off the line `lineId` of `saleId`, as the administrator. */
 async function giveBackOff(saleId: string, amount: string, lineId?: string) {
@@ -187,13 +188,13 @@ describe("every copy of an R1 restating a full invoice", () => {
       for (const shown of [
         `${L.replacesInvoiceInFull} ${replaced}`,
         L.rectificationAmount,
-        money("-10.00"),
+        `${minus(copy)}10,00 €`,
         money("27.00"),
         money("24.55"),
         money("2.45"),
         // The rows before VAT: the steak's 22.73 with 9.09 off, and the salad's 10.91.
         "22,73",
-        "-9,09",
+        `${minus(copy)}9,09`,
         "10,91",
         name!,
         taxId!,
@@ -229,7 +230,7 @@ describe("every copy of an R1 restating a full invoice", () => {
       for (const shown of [
         `${L.replacesInvoiceInFull} ${firstNumber}`,
         L.rectificationAmount,
-        money("-5.00"),
+        `${minus(copy)}5,00 €`,
         money("22.00"),
       ]) {
         expect(text, `${copy} shows ${shown}`).toContain(shown);
@@ -250,7 +251,7 @@ describe("an R1 giving a full invoice back to zero", () => {
     const replaced = (await emailDocument(saleId)).result.invoiceNumber;
     for (const [copy, text] of Object.entries(await copiesOf(corrective!))) {
       expect(text, copy).toContain(`${L.correctsInvoiceInFull} ${replaced}`);
-      expect(text, copy).toContain(money("-37.00"));
+      expect(text, copy).toContain(`${minus(copy)}37,00 €`);
       expect(text, copy).not.toContain(L.replacesInvoiceInFull);
       expect(text, copy).not.toContain(L.rectificationAmount);
     }

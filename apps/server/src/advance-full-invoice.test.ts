@@ -783,10 +783,10 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     expect(await a4Row(invoiceSaleId, words)).toEqual([
       words,
       "1",
-      "-27,27 €",
-      "-27,27 €",
+      "−27,27 €",
+      "−27,27 €",
       "10\u00a0%",
-      "-30,00 €",
+      "−30,00 €",
     ]);
 
     const credit = await readTicket(creditSaleId);
@@ -805,7 +805,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     expect(await a4Row(creditSaleId, words)).toEqual([words, "-1", "30,00 €"]);
     expect(await a4Row(creditSaleId, spanish.restaurantService)).toEqual([
       spanish.restaurantService,
-      "-120,00 €",
+      "−120,00 €",
     ]);
   });
 

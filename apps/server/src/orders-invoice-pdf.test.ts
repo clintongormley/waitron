@@ -696,7 +696,7 @@ describe("tax office copy: a ticket at ticket width, a full invoice on A4", () =
     expect(width).toBe(A4);
     const money = (value: string) => formatMoney(value, "es-ES");
     expect(text).toContain(money("2538.00"));
-    expect(text).toContain(`${receiptLabelsFor("es-ES").rectificationAmount}: ${money("-3.00")}`);
+    expect(text).toContain(`${receiptLabelsFor("es-ES").rectificationAmount}: −3,00 €`);
   }, 60_000);
 
   it("draws a ticket too long to read back whole on an A4 page", async () => {
