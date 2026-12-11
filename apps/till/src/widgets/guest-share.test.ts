@@ -15,6 +15,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  shownLines,
   usePhoneFont,
 } from "./test-helpers.js";
 import "./guest-bill.js";
@@ -614,49 +615,193 @@ describe("a guest's share on a phone", () => {
         }
       });
 
+  const longTable =
+    "Terrace beside the old fountain, under the vine, by the garden gate and the well";
+
   it.each([
-    [360, 760, 130, "whole", typed],
-    [360, 640, 115, "whole", largest],
-    [360, 640, 130, "cut to one line over the guest and the bill", largest],
+    [360, 760, 130, typed],
+    [360, 640, 115, largest],
   ] as const)(
-    "keeps every tip above the foot at %i×%i with text at %i% and a long table name, its line %s",
-    async (width, height, scale, line, share) => {
+    "keeps every tip above the foot at %i×%i with text at %i% and a long table name, its line whole",
+    async (width, height, scale, share) => {
       await usePhoneFont();
-      const table =
-        "Terrace beside the old fountain, under the vine, by the garden gate and the well";
-      const el = await mountAt([width, height], share, { language: "es-ES", table }, scale);
+      const el = await mountAt(
+        [width, height],
+        share,
+        { language: "es-ES", table: longTable },
+        scale,
+      );
       await fitted();
-      expectWholeTiles(el, table);
+      expectWholeTiles(el, longTable);
       expect(panel(el).hasAttribute("data-crowded")).toBe(true);
+      expect(panel(el).hasAttribute("data-tight")).toBe(false);
       expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
       const when = root(el).querySelector<HTMLElement>("[data-guest-when]")!;
-      expect(when.textContent).toContain(table);
+      expect(when.textContent).toContain(longTable);
       expect(when.scrollHeight).toBe(when.clientHeight);
-      if (line === "whole") return;
-      const parts = [...when.querySelectorAll<HTMLElement>(".dot-part")];
-      const name = parts.find((part) => part.querySelector("[data-guest-table]") !== null)!;
-      const rest = parts.filter((part) => part !== name);
-      const oneLine = rest[0]!.getBoundingClientRect().height;
-      expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(oneLine + 0.5);
-      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
-      expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
-      const box = when.getBoundingClientRect();
-      expect(box.height).toBeLessThanOrEqual(2 * oneLine + 0.5);
-      expect(rest.map((part) => part.textContent!.replace(/\s+/g, " ").trim()).join(" ")).toBe(
-        "Comensal 1 de 3 · cuenta 73,30 €",
-      );
-      for (const part of rest) {
-        const words = document.createRange();
-        words.selectNodeContents(part);
-        const drawn = words.getBoundingClientRect();
-        expect(drawn.top).toBeGreaterThanOrEqual(box.top - 0.5);
-        expect(drawn.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
-        expect(drawn.right).toBeLessThanOrEqual(box.right + 0.5);
-        expect(drawn.bottom).toBeLessThanOrEqual(window.innerHeight);
-        expect(part.checkVisibility()).toBe(true);
-      }
     },
   );
+
+  const normal = (words: string) => words.replace(/\s+/g, " ").trim();
+  /** The line under the heading as `language`'s `shareLine` words it: whole, and without the table's
+   * part. */
+  function shareLineFor(
+    language: string,
+    guest: number,
+    guests: number,
+    total: string,
+    table: string = longTable,
+  ) {
+    const { shareLine } = guestBillLabelsFor(language);
+    const words = {
+      table,
+      guest: String(guest),
+      guests: String(guests),
+      amount: formatMoney(total, language),
+    };
+    const rest = shareLine.split(" · ").filter((part) => !part.includes("{table}"));
+    return {
+      whole: normal(fill(shareLine, words)),
+      rest: normal(rest.map((part) => fill(part, words)).join(" · ")),
+    };
+  }
+
+  /** Checks the tight share's line under the heading: at most two lines, nothing to scroll, the whole
+   * line in the page's text, and the guest number and the bill drawn in full inside it and the window,
+   * with the dot between them. Returns the table's name, the line's box and the parts after the name. */
+  function expectGuestAndBill(el: TillGuestBill, expected: { whole: string; rest: string }) {
+    expect(panel(el).hasAttribute("data-tight")).toBe(true);
+    const when = root(el).querySelector<HTMLElement>("[data-guest-when]")!;
+    expect(normal(when.textContent!)).toBe(expected.whole);
+    expect(when.scrollHeight).toBe(when.clientHeight);
+    const name = when.querySelector<HTMLElement>("[data-guest-table]")!;
+    const rest = [...when.querySelectorAll<HTMLElement>(".dot-part")].filter(
+      (part) => !part.contains(name),
+    );
+    expect(normal(rest.map((part) => part.textContent!).join(" "))).toBe(expected.rest);
+    const oneLine = rest.at(-1)!.getBoundingClientRect().height;
+    const box = when.getBoundingClientRect();
+    expect(box.height).toBeLessThanOrEqual(2 * oneLine + 0.5);
+    for (const part of [...rest, ...rest.slice(0, -1).map((part) => part.querySelector(".dot")!)]) {
+      const words = document.createRange();
+      words.selectNodeContents(part);
+      const drawn = words.getBoundingClientRect();
+      expect(drawn.width, part.textContent!).toBeGreaterThan(0);
+      expect(drawn.top, part.textContent!).toBeGreaterThanOrEqual(box.top - 0.5);
+      expect(drawn.bottom, part.textContent!).toBeLessThanOrEqual(box.bottom + 0.5);
+      expect(drawn.left, part.textContent!).toBeGreaterThanOrEqual(box.left - 0.5);
+      expect(drawn.right, part.textContent!).toBeLessThanOrEqual(box.right + 0.5);
+      expect(drawn.bottom, part.textContent!).toBeLessThanOrEqual(window.innerHeight);
+      expect(part.checkVisibility(), part.textContent!).toBe(true);
+    }
+    return { name, box, rest };
+  }
+
+  it("cuts a long table name to one line over the guest and the bill at 360×640 with text at 130%", async () => {
+    await usePhoneFont();
+    const el = await mountAt([360, 640], largest, { language: "es-ES", table: longTable }, 130);
+    await fitted();
+    expectWholeTiles(el, longTable);
+    const { name, box, rest } = expectGuestAndBill(el, shareLineFor("es-ES", 1, 3, "73.30"));
+    const lines = shownLines(name);
+    expect(lines.map((line) => line.cut)).toEqual([true]);
+    expect(lines[0]!.text.top).toBeGreaterThanOrEqual(box.top - 0.5);
+    expect(lines[0]!.right).toBeLessThanOrEqual(box.right + 0.5);
+    expect(rest[0]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      lines[0]!.text.bottom - 0.5,
+    );
+    expect(name.nextElementSibling!.matches(".dot")).toBe(true);
+    expect(name.nextElementSibling!.checkVisibility()).toBe(false);
+  });
+
+  /** Checks that the guest number and the bill take both lines, and that the table's name is drawn
+   * nowhere: not in the line's box, nor over the heading above it. */
+  function expectNameGivenWay(
+    el: TillGuestBill,
+    { name, box, rest }: { name: HTMLElement; box: DOMRect; rest: HTMLElement[] },
+  ) {
+    const [guest, bill] = rest.map((part) => part.getBoundingClientRect());
+    expect(bill!.top).toBeGreaterThanOrEqual(guest!.bottom - 0.5);
+    const drawn = name.getBoundingClientRect();
+    expect(drawn.bottom).toBeLessThanOrEqual(box.top + 0.5);
+    const middle = root(el).elementsFromPoint(
+      drawn.left + drawn.width / 2,
+      drawn.top + drawn.height / 2,
+    );
+    expect(middle).not.toContain(name);
+  }
+
+  it("puts a short table name on a line of its own, over the guest and the bill, on the tight share", async () => {
+    await usePhoneFont();
+    const el = await mountAt([320, 568], typed, { language: "es-ES" }, 130);
+    await fitted();
+    const { name, rest } = expectGuestAndBill(el, shareLineFor("es-ES", 1, 3, "73.30", "4"));
+    expect(shownLines(name).map((line) => line.cut)).toEqual([false]);
+    expect(rest[0]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      name.getBoundingClientRect().bottom - 0.5,
+    );
+    expect(name.nextElementSibling!.checkVisibility()).toBe(false);
+  });
+
+  /** Checks that every tile ends above the foot. At 320 wide with text at 130%, a typed tip leaves
+   * "personalizado" too little room in Custom amount whatever the line above, so there only this. */
+  function expectTilesAboveFoot(el: TillGuestBill, at: string) {
+    for (const tile of root(el).querySelectorAll("wt-choice-tile"))
+      expect(
+        tile.shadowRoot!.querySelector("button")!.getBoundingClientRect().bottom,
+        at,
+      ).toBeLessThanOrEqual(footTop(el));
+  }
+  const largeBillSizes = [
+    [360, 640, expectWholeTiles],
+    [320, 680, expectTilesAboveFoot],
+  ] as const;
+
+  for (const [width, height, expectTiles] of largeBillSizes)
+    it(`lets the table's name give way where the guest number and a large bill need both lines at ${width}×${height} with text at 130%`, async () => {
+      await usePhoneFont();
+      const el = await mountAt(
+        [width, height],
+        { ...largest, guest: 10, guests: 12 },
+        { language: "es-ES", table: longTable, total: "11999.88" },
+        130,
+      );
+      await fitted();
+      expectTiles(el, longTable);
+      expectNameGivenWay(el, expectGuestAndBill(el, shareLineFor("es-ES", 10, 12, "11999.88")));
+    });
+
+  it("lets the table's name give way when a large bill's total arrives after the share is drawn tight", async () => {
+    await usePhoneFont();
+    const el = await mountAt(
+      [360, 640],
+      { ...largest, guest: 10, guests: 12 },
+      { language: "es-ES", table: longTable, total: null },
+      130,
+    );
+    await fitted();
+    expect(panel(el).hasAttribute("data-tight")).toBe(true);
+    el.view = { ...el.view, total: "11999.88" };
+    await el.updateComplete;
+    await measured();
+    expectWholeTiles(el, longTable);
+    expectNameGivenWay(el, expectGuestAndBill(el, shareLineFor("es-ES", 10, 12, "11999.88")));
+  });
+
+  for (const [width, height, expectTiles] of largeBillSizes)
+    for (const language of languages)
+      it(`keeps the guest number and a large bill whole, with every tip above the foot, at ${width}×${height} with text at 130% and a long table name in ${language}`, async () => {
+        await usePhoneFont();
+        const el = await mountAt(
+          [width, height],
+          { ...largest, guest: 10, guests: 12 },
+          { language, table: longTable, total: "11999.88" },
+          130,
+        );
+        await fitted();
+        expectTiles(el, longTable);
+        expectGuestAndBill(el, shareLineFor(language, 10, 12, "11999.88"));
+      });
 
   /** The space between the lowest ink of Custom amount's label and the tile's bottom border, and how
    * many lines the label takes. A text rectangle ends at the font's descent, not at the ink's. */

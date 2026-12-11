@@ -133,15 +133,27 @@ export const guestShareStyles = css`
   }
   /* Upright, the share fills the body. Of any height to spare, a little stays under the last tile and
      the rest is halved above the amount and above the tips. Where the tips still do not fit (tight),
-     the table's name is cut to one line, over the guest and the bill. */
+     the line under the heading keeps to two lines, aligned to its bottom: the table's name takes a
+     line of its own, cut to one line, and where the guest and the bill need both lines the name is
+     pushed out of sight above them. */
   @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
-    [data-guest-share-step][data-tight] .when .dot-part:has([data-guest-table]) {
-      display: block;
-      white-space: nowrap;
+    [data-guest-share-step][data-tight] .when {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      max-block-size: 2lh;
       overflow: hidden;
+      container-type: inline-size;
+    }
+    [data-guest-share-step][data-tight] [data-guest-table] {
+      display: block;
+      inline-size: 100cqi;
+      white-space: nowrap;
+      /* Not hidden: with hidden, the name's line is drawn taller than the others and its top is cut. */
+      overflow: clip;
       text-overflow: ellipsis;
     }
-    [data-guest-share-step][data-tight] .when .dot-part:has([data-guest-table]) .dot {
+    [data-guest-share-step][data-tight] [data-guest-table] + .dot {
       display: none;
     }
     [data-guest-share-step][data-crowded]::part(body) {
@@ -203,13 +215,15 @@ export function guestShareHeading(
   return html`<p class="venue" data-guest-venue>${view.venueName}</p>
     <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
     <p class="when" data-guest-when>
-      ${dotParts(
-        parts.map((part) =>
-          part.includes("{table}")
-            ? html`<span data-guest-table>${fill(part, words)}</span>`
-            : fill(part, words),
-        ),
-      )}
+      <span
+        >${dotParts(
+          parts.map((part) =>
+            part.includes("{table}")
+              ? html`<span data-guest-table>${fill(part, words)}</span>`
+              : fill(part, words),
+          ),
+        )}</span
+      >
     </p>`;
 }
 

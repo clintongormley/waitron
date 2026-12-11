@@ -459,7 +459,7 @@ tiles do not fit; on a phone held sideways the tiles stay 64px, the percentages 
 its amount, with Custom amount in a row under them; where the tips still do not fit, the venue's name
 goes and tiles shrink to as little as 44px, and where they still do not fit on an upright phone, the
 table's name is cut to one line ending in "…", over the guest number and the bill, which always
-show in full); one plain button at the foot, "No tip · hand back to your waiter". (2026-12-09: "Done · hand back to
+show in full, and where the guest number and the bill need both lines, the table's name is not shown); one plain button at the foot, "No tip · hand back to your waiter". (2026-12-09: "Done · hand back to
 your waiter" sits above it, off until a tip is chosen; owner: "Yes, add Done (Recommended)".) `ba` 2 draws the three
 percentages side by side; they follow step 2 so the two tip screens match (owner, 2026-11-26: "A", the column on both).
 
