@@ -611,9 +611,7 @@ export class TillLockScreen extends LitElement {
         ${
           this.kitchenUnavailable
             ? firstReadNotice(
-                this.#noBoxCausedFailure()
-                  ? "box-unreachable"
-                  : { failed: "login.kitchen_unavailable" },
+                this.noBoxAnswering ? "box-unreachable" : { failed: "login.kitchen_unavailable" },
                 () => this.dispatchEvent(new Event("kitchen-retry")),
                 true,
               )

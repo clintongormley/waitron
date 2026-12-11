@@ -88,6 +88,28 @@ describe("till clocking integration", () => {
     ).toBe(t("server.none_answering"));
   });
 
+  it.each([new Error("Clock read failed"), { code: "server.internal", status: 500 }])(
+    "names the clock-in record when its read fails without a known cause (%o)",
+    async (failure) => {
+      const { el, api } = await clockApp();
+      await signIn(el);
+      const opened = await vi.waitFor(() => {
+        expect(clockPage(el)).not.toBeNull();
+        return clockPage(el)!;
+      });
+      api.getClockState.mockRejectedValueOnce(failure);
+      opened.dispatchEvent(new CustomEvent("retry-clock-read", { bubbles: true, composed: true }));
+
+      await vi.waitFor(() =>
+        expect(
+          opened
+            .shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
+            ?.textContent?.trim(),
+        ).toBe("Your clock-in record could not be loaded."),
+      );
+    },
+  );
+
   it("offers one connection panel when the clock read and the box probe both fail", async () => {
     const router = new ServerRouter({
       origin: "https://box.example.test",

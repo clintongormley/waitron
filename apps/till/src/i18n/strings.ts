@@ -438,7 +438,7 @@ export const en = {
   "clock.break_since": "On a break since",
   "clock.shift_today": "Your shift today",
   "clock.reading": "Reading your clock…",
-  "clock.read_error": "Your clock could not be read.",
+  "clock.read_error": "Your clock-in record could not be loaded.",
   "clock.write_error": "Your time could not be recorded.",
   "clock.uncertain": "Could not confirm whether your time was recorded.",
   "clock.retry": "Retry read",
@@ -838,7 +838,7 @@ export const en = {
   "login.loading": "Loading…",
   "login.no_staff": "No staff available",
   "login.load_failed": "Could not load staff.",
-  "login.kitchen_unavailable": "Could not load the kitchen screen.",
+  "login.kitchen_unavailable": "The kitchen screen could not be loaded.",
   "login.error": "Could not log in.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.
   "login.throttled": "{n} s",
