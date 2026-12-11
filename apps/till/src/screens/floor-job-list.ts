@@ -28,7 +28,7 @@ import { orderLabel } from "../widgets/order-label.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
-import type { WarningReply } from "../widgets/step-chip.js";
+import { answeringWarning, type WarningReply } from "../widgets/step-chip.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -49,6 +49,7 @@ interface ListActions {
   moveBooking?: FloorBookingMove;
   moving: (table: TableState) => boolean;
   answer?: (table: TableState, reply: WarningReply) => void;
+  answering: ReadonlySet<string>;
 }
 
 type RowActions = Pick<ListActions, "open" | "rooms" | "offline">;
@@ -331,7 +332,9 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                         actions.moving(table),
                       )
                     : warning && actions.answer
-                      ? warningAnswers(table, warning, actions.answer, actionFor)
+                      ? warningAnswers(table, warning, actions.answer, (text, run) =>
+                          actionFor(text, run, answeringWarning(actions.answering, table, warning)),
+                        )
                       : kind === "delivery" &&
                           actions.moveDelivery &&
                           table.movableDeliveries?.length

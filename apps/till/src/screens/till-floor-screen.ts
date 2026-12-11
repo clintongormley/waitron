@@ -136,6 +136,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) offlineAt?: number;
   @property({ attribute: false }) offlineRetrying = false;
+  @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
   @property({ attribute: false }) showOfflineNotice = true;
   @property({ attribute: false }) rememberedPlan?: ReadonlyMap<string, PlanRect[]>;
   @property({ attribute: false }) knownZones?: readonly Pick<FloorZone, "id" | "name">[];
@@ -669,6 +670,7 @@ export class TillFloorScreen extends LitElement {
             answer: this.canAnswerWarnings
               ? (table, reply) => this.#onWarningAnswer(table, reply)
               : undefined,
+            answering: this.answeringWarnings,
           });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
@@ -893,6 +895,7 @@ export class TillFloorScreen extends LitElement {
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),
       canAnswerWarnings: this.canAnswerWarnings,
+      answering: this.answeringWarnings,
       prefersReducedMotion: () => this.#prefersReducedMotion(),
       fireDue: (shown) => this.#fireDue(shown),
       actsOn: (kind) => this.#tableDialogs.actsOn(kind),

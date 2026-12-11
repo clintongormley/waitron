@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { deferred } from "../test/clock-app.js";
 import { noOrderWarning } from "../test/table-warning.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -216,6 +217,51 @@ it("sends Checked on a quiet table to the server, then reads the floor without i
   expect(snoozeTableWarning).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
   await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
+});
+
+it("sends no second answer to a warning until the first answer's floor refresh has finished", async () => {
+  const snoozed = deferred<undefined>();
+  const snoozeTableWarning = vi.fn(() => snoozed.promise);
+  const checkQuietTable = vi.fn().mockResolvedValue(undefined);
+  const { floor, api } = await mount(snoozeTableWarning, { kind: "quiet_table", checkQuietTable });
+  const answers = () => [...warningRow(floor)!.querySelectorAll("wt-button")];
+  const checkedAgain = () =>
+    floor.dispatchEvent(
+      new CustomEvent("table-warning-answer", {
+        detail: {
+          tableId: "t9",
+          partyId: "p9",
+          dueAt: "2000-01-01T00:00:00.000Z",
+          kind: "quiet_table",
+          answer: "checked",
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+
+  await press(floor, "snooze");
+  await vi.waitFor(() => expect(answers().map((button) => button.disabled)).toEqual([true, true]));
+  checkedAgain();
+  expect(checkQuietTable).not.toHaveBeenCalled();
+
+  const read = deferred<undefined>();
+  api.getTablesState.mockImplementation(async () => {
+    await read.promise;
+    return [seated([])];
+  });
+  const reads = api.getTablesState.mock.calls.length;
+  snoozed.resolve(undefined);
+  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+  checkedAgain();
+  expect(checkQuietTable).not.toHaveBeenCalled();
+
+  read.resolve(undefined);
+  await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
+  await new Promise((resolve) => setTimeout(resolve));
+  checkedAgain();
+  expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
+  expect(snoozeTableWarning).toHaveBeenCalledOnce();
 });
 
 describe.each(["snooze", "checked"] as const)("%s", (answer) => {

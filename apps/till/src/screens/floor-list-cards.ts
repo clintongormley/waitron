@@ -15,7 +15,7 @@ import {
 import { signalOf, tableWarning, type TableWarning } from "../state/table-signals.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { chipState } from "../widgets/signal-chips.js";
-import { warningChip, type WarningReply } from "../widgets/step-chip.js";
+import { answeringWarning, warningChip, type WarningReply } from "../widgets/step-chip.js";
 import { paidWords, partyPaid, unsentText } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import {
@@ -42,6 +42,7 @@ interface CardOptions {
   offline: boolean;
   pendingAction: TodayAction | undefined;
   canAnswerWarnings: boolean;
+  answering: ReadonlySet<string>;
   prefersReducedMotion(): boolean;
   fireDue(table: TableState): boolean;
   actsOn(kind: Waiting): boolean;
@@ -311,7 +312,7 @@ function marks(
           warning,
           options.drawnAt,
           () => options.answer(table, { answer: "snooze", warning }),
-          options.offline,
+          options.offline || answeringWarning(options.answering, table, warning),
           warning.kind === "quiet_table"
             ? () => options.answer(table, { answer: "checked", warning })
             : undefined,

@@ -14,6 +14,20 @@ export type TableWarningAnswer = { tableId: string; partyId: string; dueAt: stri
   | { kind: QuietWarning["kind"]; answer: "checked" }
 );
 
+export function warningAnswerKey(at: Pick<TableWarningAnswer, "tableId" | "partyId" | "dueAt">) {
+  return `${at.tableId} ${at.partyId} ${at.dueAt}`;
+}
+
+export function answeringWarning(
+  pending: ReadonlySet<string>,
+  table: TableState,
+  warning: TableWarning,
+): boolean {
+  return pending.has(
+    warningAnswerKey({ tableId: table.id, partyId: table.party!.id, dueAt: warning.dueAt }),
+  );
+}
+
 export function warningAnswerDetail(table: TableState, reply: WarningReply): TableWarningAnswer {
   const at = { tableId: table.id, partyId: table.party!.id };
   // Two identical branches: one spread of the union does not narrow to TableWarningAnswer.
