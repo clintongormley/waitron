@@ -267,6 +267,14 @@ export type ReopenRevisions = Pick<
   "otherPartyId" | "expectedOtherPartyRevision" | "expectedEdits"
 > & { closedZoneId?: string };
 
+/** A printed bill reopened: the new bill, the corrective filed, and the new bill's receipt when its
+ * payments covered it exactly, so it was issued and the bill settled. */
+export interface ReopenAnswer {
+  billId: string;
+  correctiveNumber: string;
+  invoice?: TillSaleResult;
+}
+
 export class OrdersApi extends FloorApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -548,8 +556,8 @@ export class OrdersApi extends FloorApi {
    * and `canStop`: whether `stopUnserved` may be sent to stop them and leave them off the new bill,
    * except a dish the kitchen started or finished, which stays on it, charged), and
    * `bill.below_advances` (`advances`, `excess`) when a payment with its own receipt is more than
-   * what is left. A new bill whose payments cover it exactly is already paid, its receipt issued.
-   * `to` takes the new bill to a table or the counter, which a bill left unpaid needs once its party
+   * what is left. A new bill whose payments cover it exactly is already paid, its receipt issued:
+   * the answer then carries that receipt as `invoice`. `to` takes the new bill to a table or the counter, which a bill left unpaid needs once its party
    * has closed; it is refused as Move bill refuses its place.
    */
   splitAfterPrint(
@@ -559,7 +567,7 @@ export class OrdersApi extends FloorApi {
       to?: MoveBillTarget;
       revisions?: ReopenRevisions;
     } = {},
-  ): Promise<{ billId: string; correctiveNumber: string }> {
+  ): Promise<ReopenAnswer> {
     const { stopUnserved, to, revisions } = options;
     const body = {
       ...(stopUnserved ? { stopUnserved: true } : {}),

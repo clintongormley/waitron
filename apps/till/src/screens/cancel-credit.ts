@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
+import type { ReopenAnswer } from "../api/orders-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { GroupCommand } from "../api/order-types.js";
@@ -11,7 +12,7 @@ import type { CounterError } from "../state/counter-error.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
-import { creditedNotice, latestCorrectiveOf } from "../state/reopened-bill.js";
+import { latestCorrectiveOf } from "../state/reopened-bill.js";
 import type { CancelCrediting, ReopenedPaymentWay } from "../state/till-app-types.js";
 import { CANCEL_MAY_HAVE_LANDED, type ReadBills } from "../till-app-helpers.js";
 import {
@@ -140,7 +141,7 @@ export class CancelCredit {
     this.host.cancelCrediting = sending;
     const sent = this.host.sentNow();
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let answer: { billId: string; correctiveNumber: string } | { filed: CancelCreditDone["filed"] };
+    let answer: ReopenAnswer | { filed: CancelCreditDone["filed"] };
     try {
       if (open.mode === "split")
         answer = await this.host.api.splitAfterPrint(open.workingOrderId, {
@@ -174,31 +175,36 @@ export class CancelCredit {
   async #onSplitAfterPrint(
     id: number,
     sent: Sent,
-    { billId, correctiveNumber }: { billId: string; correctiveNumber: string },
+    { billId, correctiveNumber, invoice }: ReopenAnswer,
   ): Promise<void> {
     const open = this.#cancelCreditingNow(id);
     if (open === null) return;
+    const settled = invoice !== undefined;
     if (open.paymentWay !== undefined) {
-      await this.#payAfterReopen(open, sent, billId);
+      await this.#payAfterReopen(open, sent, billId, settled);
       return;
     }
-    const done = { filed: "corrective", corrective: correctiveNumber } as const;
-    this.#showCancelCredited(id, done);
+    this.#showCancelCredited(id, {
+      filed: "corrective",
+      corrective: correctiveNumber,
+      paid: settled,
+    });
     if (this.host.hasLeftParty(open.partyId, sent)) return;
     const shown =
       this.host.activeTabId === open.workingOrderId && (await this.host.switchToBill(billId));
     await this.host.retakePartyFromFloor();
     if (this.host.hasLeftParty(open.partyId, sent)) return;
-    const { bills } = await this.host.loadPartyBills();
-    if (this.host.hasLeftParty(open.partyId, sent)) return;
-    if (bills?.some((bill) => bill.workingOrderId === billId && bill.status === "settled")) {
-      const paid = creditedNotice(bills, { to: billId, customer: open.customer ?? undefined });
-      this.#showCancelCredited(id, { ...done, paid });
-    }
-    if (shown) await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+    await this.host.loadPartyBills();
+    if (shown && !this.host.hasLeftParty(open.partyId, sent))
+      await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
   }
 
-  async #payAfterReopen(open: CancelCrediting, sent: Sent, billId: string): Promise<void> {
+  async #payAfterReopen(
+    open: CancelCrediting,
+    sent: Sent,
+    billId: string,
+    settled: boolean,
+  ): Promise<void> {
     const current = () =>
       this.#cancelCreditingNow(open.id) !== null && !this.host.hasLeftParty(open.partyId, sent);
     if (!current()) return;
@@ -209,8 +215,7 @@ export class CancelCredit {
     if (!current()) return;
     const { bills } = await this.host.loadPartyBills();
     if (!current()) return;
-    const reopened = bills?.find((bill) => bill.workingOrderId === billId);
-    if (reopened === undefined) {
+    if (!bills?.some((bill) => bill.workingOrderId === billId)) {
       this.host.errorKey = "table.reread_failed";
       return this.close();
     }
@@ -227,7 +232,7 @@ export class CancelCredit {
       if (bills === null && !this.host.hasLeftParty(open.partyId, sent))
         this.host.errorKey = "table.reread_failed";
     } else if (!linesRead || !balanceRead) this.host.errorKey = "table.reread_failed";
-    else if (open.paymentWay !== undefined && reopened.status !== "settled")
+    else if (open.paymentWay !== undefined && !settled)
       await this.continuePayment(billId, open.paymentWay);
   }
 
@@ -325,7 +330,12 @@ export class CancelCredit {
         return;
       const successor = bills?.find((row) => row.reopenedFrom === open.workingOrderId);
       if (successor !== undefined)
-        return this.#payAfterReopen(open, sent, successor.workingOrderId);
+        return this.#payAfterReopen(
+          open,
+          sent,
+          successor.workingOrderId,
+          successor.status === "settled",
+        );
     }
     this.#closeCancelCreditApprovers();
     this.host.cancelCrediting = {
@@ -344,6 +354,9 @@ export class CancelCredit {
       filed: corrective === null ? "cancellation" : "corrective",
       corrective,
       creditedElsewhere: creditedElsewhere(open, bills!),
+      paid: bills!.some(
+        (row) => row.reopenedFrom === open.workingOrderId && row.status === "settled",
+      ),
     });
   }
 

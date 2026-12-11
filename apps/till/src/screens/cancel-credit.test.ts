@@ -2,6 +2,7 @@ import { render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
+import type { TillSaleResult } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { CancelCredit, type CancelCreditHost } from "./cancel-credit.js";
@@ -170,15 +171,19 @@ describe("CancelCredit sending", () => {
 
   it.each([
     ["still to pay", "open", null, () => t("split.done")],
-    ["already paid", "settled", null, () => fill(t("table.bill_credited"), { shown: "Bill 2" })],
+    ["already paid", "settled", null, () => t("split.done_paid")],
     [
       "already paid, on a full invoice",
       "settled",
       "Acme SL",
-      () => fill(t("table.bill_credited_full"), { customer: "Acme SL", shown: "Bill 2" }),
+      () => fill(t("split.done_paid_full"), { customer: "Acme SL" }),
     ],
   ] as const)("says where a reopened bill stands: %s", async (_, status, customer, words) => {
-    const splitAfterPrint = vi.fn(async () => ({ billId: "w2", correctiveNumber: "R-1" }));
+    const splitAfterPrint = vi.fn(async () => ({
+      billId: "w2",
+      correctiveNumber: "R-1",
+      ...(status === "settled" ? { invoice: {} as TillSaleResult } : {}),
+    }));
     const { host, credit, fire, result } = setUp({ splitAfterPrint } as Partial<TillApi>, [
       { ...printed, latestCustomer: customer } as PartyBill,
     ]);
@@ -266,6 +271,41 @@ describe("CancelCredit refusals", () => {
     expect(host.cancelCreditApprovers).toBeUndefined();
   });
 
+  it("opens no Pay after a lost reopen whose new bill the read lists as paid", async () => {
+    const splitAfterPrint = vi.fn(async () => {
+      throw new TypeError("network");
+    });
+    const { host, credit, continuePayment, fire } = setUp({ splitAfterPrint } as Partial<TillApi>);
+    const paid = { ...reopened, status: "settled" } as PartyBill;
+    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills: [printed, paid] }));
+    credit.openForPayment("w1", "share");
+
+    fire("cancel-credit-continue", { reason: "" });
+
+    await vi.waitFor(() => expect(host.loadTabLines).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([host.activeTabId, host.cancelCrediting]).toEqual(["w2", null]);
+    expect(continuePayment).not.toHaveBeenCalled();
+  });
+
+  it("says the bill is paid after a lost reopen whose new bill the read lists as paid", async () => {
+    const splitAfterPrint = vi.fn(async () => {
+      throw new TypeError("network");
+    });
+    const { host, credit, fire, result } = setUp({ splitAfterPrint } as Partial<TillApi>);
+    const bills = [
+      { ...printed, status: "abandoned" },
+      { ...reopened, status: "settled" },
+    ] as PartyBill[];
+    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills }));
+    opened(credit, "split");
+
+    fire("cancel-credit-continue", { reason: "" });
+
+    await vi.waitFor(() => expect(host.cancelCrediting?.done).toBeTruthy());
+    expect(await result()).toBe(t("split.done_paid"));
+  });
+
   it("does not pay when the dialog is closed while a lost reopen is looked for", async () => {
     const bills = deferred<{ read: number; partyId: string; bills: PartyBill[] }>();
     const splitAfterPrint = vi.fn(async () => {
@@ -297,8 +337,13 @@ describe("CancelCredit paying after a reopen", () => {
   /** Reopens the printed bill to pay its share; `during` runs as the step it names is answered. */
   async function reopenToPay(
     during: (host: FakeHost, credit: CancelCredit, leave: () => void) => void,
+    invoice?: TillSaleResult,
   ) {
-    const splitAfterPrint = vi.fn(async () => ({ billId: "w2", correctiveNumber: "R-1" }));
+    const splitAfterPrint = vi.fn(async () => ({
+      billId: "w2",
+      correctiveNumber: "R-1",
+      ...(invoice === undefined ? {} : { invoice }),
+    }));
     const set = setUp({ splitAfterPrint } as Partial<TillApi>);
     during(set.host, set.credit, set.leave);
     set.credit.openForPayment("w1", share);
@@ -315,15 +360,9 @@ describe("CancelCredit paying after a reopen", () => {
     expect(host.cancelCrediting).toBeNull();
   });
 
-  it("shows the reopened bill and opens no Pay when its payments already cover it", async () => {
-    const { host, continuePayment } = await reopenToPay((host) => {
-      const paid = { ...reopened, status: "settled" } as PartyBill;
-      host.loadPartyBills = vi.fn(async () => ({
-        read: 1,
-        partyId: "p1",
-        bills: [printed, paid],
-      }));
-    });
+  it("shows the reopened bill and opens no Pay when the reopen answers it already paid", async () => {
+    // The read lists the bill as open, so only the answer says it is paid.
+    const { host, continuePayment } = await reopenToPay(() => {}, {} as TillSaleResult);
     expect(host.loadTabLines).toHaveBeenCalled();
     expect([host.activeTabId, host.cancelCrediting, host.errorKey]).toEqual([
       "w2",

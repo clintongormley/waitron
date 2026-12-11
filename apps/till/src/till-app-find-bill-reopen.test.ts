@@ -268,6 +268,11 @@ describe("Reopen bill from Find a bill", () => {
     const { el, api } = await openLeftBill({
       getFindBill,
       getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("6.00")),
+      splitAfterPrint: vi.fn().mockResolvedValue({
+        billId: "wo-10",
+        correctiveNumber: "R/5",
+        invoice: invoiceOf("6.00"),
+      }),
     });
     await pressTile(el);
     await tapTable(el, "counter");
@@ -281,7 +286,29 @@ describe("Reopen bill from Find a bill", () => {
         result: { total: "6.00" },
       }),
     );
+    expect(getFindBill).not.toHaveBeenCalledWith("wo-10", expect.anything());
     expect(root(el).querySelector('p.error[role="alert"]')).toBeNull();
+  });
+
+  it("a bill reopened at the counter and left to pay, then not found, says so and shows no receipt", async () => {
+    const getFindBill = vi.fn((id: string) =>
+      id === "wo-9"
+        ? Promise.resolve(left)
+        : Promise.reject({ code: "working_order.not_found", status: 404 }),
+    );
+    const { el, api } = await openLeftBill({ getFindBill, getFiledTicket: vi.fn() });
+    await pressTile(el);
+    await tapTable(el, "counter");
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledWith("wo-10", expect.anything()));
+    await vi.waitFor(() =>
+      expect(root(el).querySelector('p.error[role="alert"]')?.textContent).toContain(
+        t("held.stale"),
+      ),
+    );
+    expect(api.getFiledTicket).not.toHaveBeenCalled();
+    expect(root(el).querySelector("till-ticket-view")).toBeNull();
   });
 
   it("a reopen answered after the window was closed through Back leaves the till where it is", async () => {
