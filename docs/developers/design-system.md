@@ -2542,8 +2542,8 @@ The cards keep each ready order number together and share row heights with neigh
 cards. On a phone they use the floor's side inset.
 
 Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room-card
-alerts. Pass `words` when the dot conveys the alert on its own. Omit them when nearby text already
-names the alert, as in the other-zone strip.
+alerts. The chooser sizes the dot to 12 px in `floorBarStyles`. Pass `words` when the dot conveys the
+alert on its own. Omit them when nearby text already names the alert, as in the other-zone strip.
 
 ### The order's sent rows (till)
 

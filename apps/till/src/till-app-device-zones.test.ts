@@ -4452,6 +4452,8 @@ describe("a handheld's zones", () => {
       )!;
       expect(getComputedStyle(chooserDot).backgroundColor).toBe(readyColor);
       expect(getComputedStyle(chooserDot).outlineColor).toBe(getComputedStyle(dot).outlineColor);
+      const { width, height } = chooserDot.getBoundingClientRect();
+      expect({ width, height }).toEqual({ width: 12, height: 12 });
       await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
       await vi.waitFor(() =>
         expect(
