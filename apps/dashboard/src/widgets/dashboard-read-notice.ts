@@ -32,7 +32,7 @@ export function deletePreviewReadError(error: unknown) {
 
 export function dashboardReadNotice(
   error: unknown,
-  retry?: () => void,
+  retry?: (event: Event) => void,
   subject?: string,
   retrying = false,
 ) {

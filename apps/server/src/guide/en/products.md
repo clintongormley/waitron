@@ -427,6 +427,8 @@ To sell several courses for one price, open **Set menus** under **Products and m
 choose **Add set menu**. Give it a name and price, add customer names in the languages you use,
 then save.
 
+If a set menu or the list of menus to copy from fails to load, choose **Try again** in the panel.
+
 In **Dishes**, choose **Add products** to pick dishes or **Copy dishes from another set menu…**
 to start from another menu’s list. Select a dish row to open its product and
 [set its course](products.md#course). Keep dishes sold by weight on the full menu, where staff

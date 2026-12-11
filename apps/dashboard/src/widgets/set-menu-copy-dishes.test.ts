@@ -57,13 +57,19 @@ async function chooseSpecial() {
   await page.getByRole("option", { name: "Special menu" }).click();
 }
 
-it("offers Try again when the set menus fail to load, and then lists the other set menus", async () => {
+it.each([
+  [new Error("unknown reason"), "failed", "The set menus could not be loaded."],
+  [{ code: "connection.failed" }, "unreachable", "Can't reach the box."],
+])("retries the copy source read after a %s error", async (error, stage, message) => {
   const api = fakeApi();
-  api.listMenus.mockRejectedValueOnce(new Error("offline"));
+  api.listMenus.mockRejectedValueOnce(error);
   await mountCopy(api);
-  await expect
-    .element(page.getByRole("alert"))
-    .toHaveTextContent("The set menus could not be loaded.");
+  const alert = page.getByRole("alert");
+  await expect.element(alert).toBeVisible();
+  expect(alert.element().textContent?.trim()).toBe(message);
+  expect(alert.element().closest("[data-first-read-failed]")?.getAttribute("data-stage")).toBe(
+    stage,
+  );
   expect(copyButton().elements()).toHaveLength(0);
 
   await page.getByRole("button", { name: "Try again" }).click();

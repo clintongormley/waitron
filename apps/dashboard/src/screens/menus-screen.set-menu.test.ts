@@ -220,7 +220,10 @@ it("retries the set menu removal check before deleting it from the list", async 
   const dialog = page.getByRole("dialog", { name: "Delete Daily menu" });
   const confirm = page.getByRole("button", { name: "Delete", exact: true });
   await openDelete();
-  await expect.element(dialog.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByText("The delete preview could not be loaded.", { exact: true }))
+    .toBeVisible();
   await expect.element(confirm).toBeDisabled();
   expect(client.deleteMenu).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
@@ -1002,6 +1005,25 @@ it("opens a created set menu and reports a failed re-read of the menus", async (
   const problem = screen.shadowRoot!.querySelector("[data-first-read-failed]")!;
   expect(problem.getAttribute("data-stage")).toBe("failed");
   expect(problem.querySelector("[data-danger-icon]")).not.toBeNull();
+});
+
+it("retries a set menu details read when the box cannot be reached", async () => {
+  const client = api();
+  client.readSetMenu.mockRejectedValueOnce({ code: "connection.failed" });
+  await mount(dailyPath, client);
+
+  const editor = page.getByRole("heading", { level: 1, name: "Daily menu" });
+  await expect.element(editor).toBeVisible();
+  const alert = page.getByRole("alert");
+  await expect.element(alert).toBeVisible();
+  expect(alert.element().textContent?.trim()).toBe("Can't reach the box.");
+  expect(alert.element().closest("[data-first-read-failed]")?.getAttribute("data-stage")).toBe(
+    "unreachable",
+  );
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect.element(page.getByRole("heading", { name: "Name and price" })).toBeVisible();
+  expect(client.readSetMenu.mock.calls).toEqual([["daily"], ["daily"]]);
+  await expect.element(alert).not.toBeInTheDocument();
 });
 
 it("shows the saved name in the heading after the set menu's terms are saved", async () => {

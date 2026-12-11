@@ -198,7 +198,7 @@ see [Primitives](design-system.md#primitives).
   Tables use their own `loading` property. For cells waiting in an otherwise usable table, use
   `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 
-- `dashboardReadNotice` turns a rejected Dashboard read into the shared in-page panel. Pass the original error and the screen’s retry callback. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
+- `dashboardReadNotice` turns a rejected Dashboard read into the shared in-page panel. Pass the original error and the screen’s retry callback, which receives the click event. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
 
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. In a picker window whose choices have their own borderless layout, place an empty answer in a `wt-card`. [Source](../../packages/ui/src/empty-read-message.ts)
 

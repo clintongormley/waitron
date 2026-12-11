@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -15,6 +16,7 @@ import "./set-menu-dishes.js";
 export class SetMenuEditor extends LitElement {
   static override styles = [
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     css`
       :host {
@@ -32,10 +34,9 @@ export class SetMenuEditor extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
   @state() private details: SetMenuDetails | null = null;
-  @state() private failed = false;
-  readonly #firstRead = new FirstListRead(this, () => this.details === null && !this.failed);
+  @state() private readError: { error: unknown } | null = null;
+  readonly #firstRead = new FirstListRead(this, () => this.details === null && !this.readError);
   @state() private lineNotices: string[] = [];
-  @state() private retrying = false;
   // A fresh read of inclusion lines must not reset a separate edit to the terms.
   #terms: SetMenuDetails | null = null;
   #read = 0;
@@ -58,9 +59,9 @@ export class SetMenuEditor extends LitElement {
       if (generation !== this.#read) return;
       this.#terms ??= details;
       this.details = details;
-      this.failed = false;
-    } catch {
-      if (generation === this.#read) this.failed = true;
+      this.readError = null;
+    } catch (error) {
+      if (generation === this.#read) this.readError = { error };
     }
   }
 
@@ -71,7 +72,7 @@ export class SetMenuEditor extends LitElement {
       ?.applyDishLineChanges(details.lines, addedLines);
     this.#read++;
     this.details = details;
-    this.failed = false;
+    this.readError = null;
     this.lineNotices = addedLines.map((line) =>
       fill("menus.set_menu_line_added", {
         count: String(line.count),
@@ -141,24 +142,18 @@ export class SetMenuEditor extends LitElement {
     }
   }
 
-  #renderFailure() {
-    return html`<p role="alert">${t("menus.set_menu_load_error")}</p>
-      <wt-button
-        variant="secondary"
-        .loading=${this.retrying}
-        @click=${async () => {
-          this.retrying = true;
-          await this.#load();
-          this.retrying = false;
-        }}
-        >${t("menus.retry")}</wt-button
-      >`;
-  }
-
   override render() {
     const details = this.details;
-    if (details === null) return this.failed ? this.#renderFailure() : this.#firstRead.render();
+    const notice = this.readError
+      ? dashboardReadNotice(
+          this.readError.error,
+          () => this.#load(),
+          t("menus.set_menu_load_error"),
+        )
+      : nothing;
+    if (details === null) return this.readError ? notice : this.#firstRead.render();
     return html`
+      ${notice}
       <h2>${t("menus.set_menu_terms")}</h2>
       ${
         details.heldBy.length
@@ -190,9 +185,8 @@ export class SetMenuEditor extends LitElement {
           void this.#load();
         }}
       ></dashboard-set-menu-lines-form>
-      ${this.failed ? this.#renderFailure() : nothing}
       ${
-        !this.failed && details.problems.length
+        !this.readError && details.problems.length
           ? html` <h2>${t("menus.set_menu_fix_before_publishing")}</h2>
               <ul>
                 ${details.problems.map((problem) => html`<li>${this.#problem(problem, details)}</li>`)}

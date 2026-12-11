@@ -752,6 +752,14 @@ async function mountLunch(client: Api = api()) {
   return el;
 }
 
+function previewReadAlert(el: MenusScreen) {
+  return (
+    q(el, "dashboard-menu-preview")?.shadowRoot?.querySelector(
+      '[data-first-read-failed] [role="alert"]',
+    ) ?? null
+  );
+}
+
 function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): T | null {
   const root = el.shadowRoot!;
   const bar = root.querySelector("wt-selecting-header");
@@ -7214,7 +7222,7 @@ describe("publishing", () => {
     expect(schedule.preview?.hash).toBe(LUNCH_HASH);
     client.getMenuPreview.mockRejectedValue({ code: "server.internal" });
     live.invalidate([{ type: "products" }]);
-    await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
+    await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
     expect(panel(el).preview).not.toBeNull();
     expect(schedule.preview).toBeNull();
   });
@@ -7496,7 +7504,7 @@ describe("publishing", () => {
       expect(renderer.view).toEqual({ kind: "customer", language: "es" });
       expect(treeRows(renderer).textContent).toContain("Frozen dinner title");
       expect(treeRows(renderer).textContent).not.toContain("Lemonade para clientes");
-      expect(inPanel(el, "preview-error")).toBeNull();
+      expect(previewReadAlert(el)).toBeNull();
       expect(inPanel(el, "return-change")).toBeNull();
       expect(writeCalls(client)).toEqual([]);
     },
@@ -7628,7 +7636,7 @@ describe("publishing", () => {
       expect(retired).not.toBeNull();
       client.getMenuPreview.mockRejectedValue({ code });
       live.invalidate([{ type: "products" }]);
-      await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
+      await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
       expect(inPanel(el, "publish-confirmation")).toBeNull();
       retired.click();
       await el.updateComplete;
@@ -7646,7 +7654,7 @@ describe("publishing", () => {
     const retired = inPanel(el, "publish")!;
     client.getMenuPreview.mockRejectedValue({ code: "server.internal" });
     live.invalidate([{ type: "products" }]);
-    await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
+    await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
     retired.click();
     await el.updateComplete;
     expect(writeCalls(client)).toEqual([]);
@@ -7716,7 +7724,7 @@ describe("publishing", () => {
     const shown = `Live: version 2 · 1 h 15 min ago`;
     await vi.waitFor(() => expect(text(q(el, '[data-test="menu-status"]'))).toBe(shown));
     await chooseTab(el, "preview");
-    await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
+    await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
     expect(text(q(el, '[data-test="menu-status"]'))).toBe(shown);
     expect(inPanel(el, "live")).toBeNull();
   });
@@ -8103,7 +8111,7 @@ describe("publishing", () => {
         "Lunch Menu version 3 is now live. 1 shortcut on Lunch Menu's Device Home Page points at something no longer in this menu. It stays as an empty space until you remove it.",
       ),
     );
-    await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
+    await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
     expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 55 min ago`);
     expect(inPanel(el, "live")).toBeNull();
     cleanupWidgets();
@@ -8118,7 +8126,7 @@ describe("publishing", () => {
     const kept = await mountPreview(again);
     again.getMenuPreview.mockRejectedValue(new Error("offline"));
     await publish(kept);
-    await vi.waitFor(() => expect(inPanel(kept, "preview-error")).not.toBeNull());
+    await vi.waitFor(() => expect(previewReadAlert(kept)).not.toBeNull());
     expect(text(q(kept, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 h 15 min ago`);
   });
 
@@ -8525,11 +8533,11 @@ describe("publishing", () => {
         .mockResolvedValue(lunchPreview()),
     });
     const el = await mount(client, PREVIEW_PATH);
-    await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
+    await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
     expect(inPanel(el, "publish")).toBeNull();
-    inPanel(el, "preview-retry")!.click();
+    panel(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(inPanel(el, "changes")).not.toBeNull());
-    expect(inPanel(el, "preview-error")).toBeNull();
+    expect(previewReadAlert(el)).toBeNull();
   });
 });
 
@@ -9968,11 +9976,7 @@ it.each(["en", "es-ES"])(
       PREVIEW_PATH,
     );
     await vi.waitFor(() =>
-      expect(
-        text(
-          q(el, "dashboard-menu-preview")!.shadowRoot!.querySelector('[data-test="preview-error"]'),
-        ),
-      ).toContain(codeMessage("menu.reset_required")),
+      expect(text(previewReadAlert(el))).toContain(codeMessage("menu.reset_required")),
     );
     expect(q(el, '.heading [data-test="publish"]')).toBeNull();
   },
@@ -10049,15 +10053,11 @@ it("replaces a later preview reset refusal with the next successful document", a
   });
   live.refresh();
   await vi.waitFor(() =>
-    expect(text(panel.shadowRoot!.querySelector('[data-test="preview-error"]'))).toBe(
-      "This venue has a menu in an unsupported format.",
-    ),
+    expect(text(previewReadAlert(el))).toBe("This venue has a menu in an unsupported format."),
   );
   client.getMenuPreview.mockImplementation(normalRead);
   live.refresh();
-  await vi.waitFor(() =>
-    expect(panel.shadowRoot!.querySelector('[data-test="preview-error"]')).toBeNull(),
-  );
+  await vi.waitFor(() => expect(previewReadAlert(el)).toBeNull());
   expect(panel.failed).toBe(false);
   expect(panel.preview!.document.menuId).toBe("menu-lunch");
 });

@@ -501,7 +501,8 @@ wording. It covers English and Spanish and includes staged wording for Catalan a
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
-Pass the name of the failed read as its failure sentence. Set the notice's `retrying` argument
+Pass the name of the failed read as its failure sentence. The retry callback receives the click
+event. Set the notice's `retrying` argument
 when the caller owns the pending state. Workforce questions and the correction dialog take a
 localized message and `unreachable` flag. The approval queue takes `readError` and
 `readUnreachable`. Their retry events ask the app to read again.
