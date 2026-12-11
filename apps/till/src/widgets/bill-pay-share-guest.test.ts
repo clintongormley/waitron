@@ -197,6 +197,18 @@ describe("the dishes one guest pays for", () => {
   });
 });
 
+describe("the rest of a bill some dishes of were paid for", () => {
+  it("is offered all that is left of a typed total, whatever the box prices the rest at", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
+    guests.ask("rest");
+    const rest = { ...bill, outstanding: "55.50" };
+
+    expect(guests.items("55.50", rest).opens).toEqual({ tip: "5.08" });
+    expect(guests.items("50.00", rest).opens).toEqual({ tip: "5.08" });
+  });
+});
+
 describe("the tip agreed on a printed bill, reopened as another", () => {
   const reopened = { ...bill, workingOrderId: "wo-5" };
 

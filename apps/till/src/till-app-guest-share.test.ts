@@ -2167,6 +2167,8 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
 
     await itemsAsked(el, "50.00");
     expect(chosen(el)).toBe("custom");
+    expect(share(el)?.share?.opens).toEqual({ tip: "5.08" });
+    expect(moneyPlus(box.tips()[0]!, "5.08")).toBe("6.70");
     expect(box.sent()).toHaveLength(1);
   });
 

@@ -97,7 +97,8 @@ export class ShareGuests {
     };
   }
 
-  /** The dishes one guest pays for, priced `dishes`, or the rest of the bill. */
+  /** The dishes one guest pays for, priced `dishes`, or the rest of the bill, which is offered all
+   * that is left of the agreed tip whatever the box prices it at. */
   items(dishes: string | null, balance: BillBalance | null): GuestShare {
     const table = this.#table();
     return {
@@ -105,7 +106,7 @@ export class ShareGuests {
       items: true,
       opens: agreedItemsTip(table.on(balance?.workingOrderId), {
         dishes,
-        outstanding: balance?.outstanding ?? null,
+        outstanding: this.#asking === "rest" ? dishes : (balance?.outstanding ?? null),
         payments: balance?.payments ?? [],
         itemsTips: table.itemsTips,
       }),
