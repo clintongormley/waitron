@@ -905,13 +905,26 @@ describe("Split a table's panel", () => {
       expect(sent[0]!.guestCounts).toEqual({ staying: 5, leaving: 1 });
     });
 
-    it("stops taking guests when the staying table is empty and can give the last guest back", async () => {
+    it.each([
+      [null, null],
+      [3, 2],
+    ])(
+      "adds one guest to the leaving table when the initial count is %s",
+      async (count, staying) => {
+        const el = await mountScreen({ party: { ...garcia, guestCount: count } });
+        await toPanel(el);
+
+        await pressCount(stepper(el, "leaving"), 1);
+        expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([staying, 1]);
+      },
+    );
+
+    it("can give the last transferred guest back", async () => {
       const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
       await toPanel(el);
 
       await pressCount(stepper(el, "leaving"), 1);
       expect(stepper(el, "staying").value).toBeNull();
-      expect(plusButton(el, "leaving").disabled).toBe(true);
       await pressCount(stepper(el, "leaving"), -1);
       expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([1, null]);
     });

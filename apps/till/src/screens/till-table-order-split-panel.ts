@@ -70,7 +70,6 @@ export function splitGuestsField(
   busy: boolean,
   error: string,
   onChange: (event: Event, text: string) => void,
-  max?: number,
 ) {
   return guestsStepper({
     name: `${side}Guests`,
@@ -78,7 +77,6 @@ export function splitGuestsField(
     text,
     disabled: busy,
     error: error,
-    ...(max === undefined ? {} : { max }),
     onChange,
   });
 }
@@ -622,16 +620,13 @@ export class TableOrderSplitPanel {
     const leaving = parseGuestCount(options.splitLeaving);
     const stayingCount = staying?.guestCount ?? 0;
     const leavingCount = leaving?.guestCount ?? 0;
-    const max =
-      side === "leaving" ? Math.min(MAX_GUEST_COUNT, stayingCount + leavingCount) : undefined;
     const refused =
       options.splitCountRefusal?.field === side ? options.splitCountRefusal.message : "";
     return splitGuestsField(
       side,
       table,
       text,
-      options.host.busy ||
-        (side === "leaving" && staying !== undefined && leaving !== undefined && max === 0),
+      options.host.busy,
       this.#splitCountError(text) || refused,
       (event, value) => {
         event.stopPropagation();
@@ -640,8 +635,8 @@ export class TableOrderSplitPanel {
         else {
           const next = parseGuestCount(value);
           if (next !== undefined && staying !== undefined) {
-            const remaining = stayingCount + leavingCount - (next.guestCount ?? 0);
-            if (remaining < 0 || remaining > MAX_GUEST_COUNT) return;
+            const remaining = Math.max(0, stayingCount + leavingCount - (next.guestCount ?? 0));
+            if (remaining > MAX_GUEST_COUNT) return;
             options.splitStaying = remaining === 0 ? "" : String(remaining);
             if (remaining !== stayingCount && options.splitCountRefusal?.field === "staying") {
               options.splitCountRefusal = null;
@@ -652,7 +647,6 @@ export class TableOrderSplitPanel {
         if (refused !== "") options.splitCountRefusal = null;
         options.actionsChanged();
       },
-      max,
     );
   }
 
