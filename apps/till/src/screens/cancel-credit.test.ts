@@ -286,7 +286,7 @@ describe("CancelCredit refusals", () => {
     };
 
     const paying = lost();
-    paying.credit.openForPayment("w1", "share");
+    paying.credit.openForPayment("w1", share);
     paying.fire("cancel-credit-continue", { reason: "" });
     await vi.waitFor(() => expect(paying.host.loadTabLines).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
