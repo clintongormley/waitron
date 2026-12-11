@@ -95,12 +95,15 @@ export function mountTillAccountVisitRoutes(
       const { personId, deviceId } = session;
       const attempts = { throttle, slot: deviceId };
       const credential = typeof currentPin === "string" ? { personId, pin: currentPin } : undefined;
-      const replace = (checked?: Parameters<typeof verifyThrottledCredential>[4]) =>
-        withTransaction(deps.db, async (tx) => {
+      const replace = async (checked?: Parameters<typeof verifyThrottledCredential>[4]) => {
+        throttle.check(deviceId, personId);
+        const pinHash = await hashPinAsync(pin);
+        await withTransaction(deps.db, async (tx) => {
           await assertStillSignedIn(tx, session);
           await verifyThrottledCredential(tx, personId, currentPin, attempts, checked);
-          await replacePersonPin(tx, personId, await hashPinAsync(pin));
+          await replacePersonPin(tx, personId, pinHash);
         });
+      };
       if (credential === undefined) await inPinTurn(attempts, personId, replace);
       else await withPinCheckAhead(deps.db, credential, attempts, replace);
       return c.body(null, 204);

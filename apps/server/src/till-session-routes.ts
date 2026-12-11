@@ -155,8 +155,7 @@ export function mountTillSessionRoutes(
     }),
   );
 
-  // A reloaded till page asks who is still signed in on its cookie. Admission is asked again: a
-  // change to who a profile admits (`canUseDeviceProfile`) can leave a session open.
+  // Profile admission can change while an operator session is open. Recheck it on reload.
   app.get("/api/session", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { passive: true, allowVisit: true });

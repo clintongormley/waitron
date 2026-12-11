@@ -103,14 +103,14 @@ async function enrol(
   return { deviceId: accepted.deviceId, jar: deviceCookieFrom(res) };
 }
 
-async function openTillSession(deviceId: string): Promise<string> {
+async function openTillSession(deviceId: string, visitExpiresAt?: string): Promise<string> {
   const [person] = await seedPersons(suite.db, {
     displayName: `Server ${randomUUID()}`,
     pinHash: fixturePinHash("4321"),
     role: "staff",
   });
   const session = await withTransaction(suite.db, (tx) =>
-    loginWithPin(tx, { deviceId, personId: person!.id, pin: "4321" }),
+    loginWithPin(tx, { deviceId, personId: person!.id, pin: "4321", visitExpiresAt }),
   );
   return `${SESSION_COOKIE}=${session.token}`;
 }
@@ -250,6 +250,7 @@ describe("device delete routes", () => {
     const app = mountApp(venue.cfg, mode);
     const { deviceId } = await enrol(app, venue, mode, "Terrace");
     await openTillSession(deviceId);
+    await openTillSession(deviceId, new Date(Date.now() - 1_000).toISOString());
 
     const read = await send(app, "GET", impactPath(deviceId), { cookie: venue.managerCookie });
     expect(read.status).toBe(200);

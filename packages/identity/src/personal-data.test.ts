@@ -384,6 +384,20 @@ describe("IDENTITY_PERSONAL_DATA", () => {
     ]);
   });
 
+  it("exports an idle till visit with its expiry as the end time", async () => {
+    const { marta } = await seedBoth();
+    const openedAt = at(2021, 34);
+    const expiry = at(2021, 35);
+    await suite.db
+      .update(tillSessions)
+      .set({ visitExpiresAt: expiry })
+      .where(eq(tillSessions.openedAt, openedAt));
+    expect((await downloadParsed(marta.personId)).signIn).toHaveProperty("deviceSessions", [
+      { device: "marta-Bar tablet", openedAt: at(2021, 13), endedAt: at(2021, 14) },
+      { device: "marta-Kitchen phone", openedAt, endedAt: expiry },
+    ]);
+  });
+
   it("declares its two files", () => {
     expect(IDENTITY_PERSONAL_DATA.files).toEqual(["profile.json", "sign-in.json"]);
   });

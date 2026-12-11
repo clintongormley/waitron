@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { AppError, type DeleteImpact, type DeleteImpactItem } from "@waitron/shared";
 import {
   refunds,
@@ -7,6 +7,7 @@ import {
   deviceNotDeleted,
   devices,
   isReceiptPrinter,
+  nowIso,
   printers,
   readOrderPlaces,
   workingOrders,
@@ -72,7 +73,13 @@ async function deviceDeleteRules(
   const openSessions = await tx
     .select({ id: tillSessions.id })
     .from(tillSessions)
-    .where(and(eq(tillSessions.deviceId, id), isNull(tillSessions.endedAt)));
+    .where(
+      and(
+        eq(tillSessions.deviceId, id),
+        isNull(tillSessions.endedAt),
+        or(isNull(tillSessions.visitExpiresAt), gt(tillSessions.visitExpiresAt, nowIso())),
+      ),
+    );
   const heldPrinters = await tx
     .select({ id: printers.id, name: printers.name })
     .from(printers)

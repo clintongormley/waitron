@@ -1177,6 +1177,45 @@ describe("a device's profile decides who may sign in on it", () => {
     expect(await other.json()).toMatchObject({ error: { code: "session.person_not_signed_in" } });
   });
 
+  it("refuses an absence request whose visit expires while its body arrives", async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const from = Date.now();
+    vi.setSystemTime(from);
+    const { api, headers } = await visitApi(abel.id, "1111");
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          vi.setSystemTime(from + 30_000);
+          controller.enqueue(
+            new TextEncoder().encode(
+              JSON.stringify({
+                kind: "holiday",
+                startsOn: "2027-03-20",
+                endsOn: "2027-03-21",
+                note: null,
+              }),
+            ),
+          );
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const request = new Request("http://localhost/api/schedule/absences", {
+      method: "POST",
+      headers,
+      body,
+      duplex: "half",
+    } as RequestInit);
+    const refused = await api.request(request);
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toMatchObject({ error: { code: "session.required" } });
+  });
+
   it("keeps the existing PIN if the visit cannot verify the current PIN", async () => {
     const { api, headers } = await visitApi(abel.id, "1111");
     const change = () =>

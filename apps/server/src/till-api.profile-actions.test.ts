@@ -772,7 +772,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "device cookie (source)",
     actions: [],
     basis:
-      "PIN sign-in proves the device and checks admission; no selling action. till-session-routes.ts POST /api/session.",
+      "The lock screen proves the device for PIN sign-in and the visit roster. Only operator sign-in checks admission.",
     routes: ["POST /api/session", "POST /api/session/visit", "GET /api/session/visit/staff"],
   },
   {
@@ -940,7 +940,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (tested)",
     actions: [],
     basis:
-      "Request proof: till-api.request-device.test.ts. A person changes only their own screen language; no selling action applies.",
+      "Personal settings and visit activity require the device that owns the session. till-api.sign-in.test.ts.",
     routes: [
       "PUT /api/session/locale",
       "POST /api/session/visit/activity",

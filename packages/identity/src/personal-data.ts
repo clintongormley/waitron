@@ -27,7 +27,7 @@ const isSet = (column: AnyColumn) => truth(sql`${column} is not null`);
 export const IDENTITY_PERSONAL_DATA: ModulePersonalData = {
   files: ["profile.json", "sign-in.json"],
 
-  async prepare(tx: Transaction, { personId }) {
+  async prepare(tx: Transaction, { personId, at }) {
     const [person] = await tx
       .select({
         profile: {
@@ -101,7 +101,12 @@ export const IDENTITY_PERSONAL_DATA: ModulePersonalData = {
       .select({
         device: devices.label,
         openedAt: tillSessions.openedAt,
-        endedAt: tillSessions.endedAt,
+        endedAt: sql<string | null>`case
+          when ${tillSessions.visitExpiresAt} <= ${at.toISOString()}
+            and (${tillSessions.endedAt} is null or ${tillSessions.visitExpiresAt} < ${tillSessions.endedAt})
+          then ${tillSessions.visitExpiresAt}
+          else ${tillSessions.endedAt}
+        end`,
       })
       .from(tillSessions)
       .innerJoin(devices, eq(devices.id, tillSessions.deviceId))

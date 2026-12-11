@@ -21,8 +21,8 @@ export interface Session {
 }
 
 /**
- * Throws `pin.invalid`, whatever the reason the person cannot sign in — a person the device's
- * current profile does not admit included, refused only after their PIN was checked.
+ * An operator needs profile admission in addition to a valid PIN. Checking the PIN first keeps
+ * the `pin.invalid` refusal identical for either failure.
  */
 export async function loginWithPin(
   tx: Transaction,
