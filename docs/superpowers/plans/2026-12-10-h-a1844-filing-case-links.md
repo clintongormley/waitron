@@ -8,8 +8,8 @@ D1–D2, approved on 4 December 2026 (“yes and yes”, “i agree”).
 
 **Current design.** Use Fiscal filing on main under DESIGN.md’s 7 December rule for screens
 without drawings. Its table follows Round 12, `option-report-A.png` (2 December). Apply A1844
-§§4.1–4.3 and the 4 December List rows decision. Recommend removing the single-action **View** menu
-now that the row carries the action. The watcher will settle that visible change before build.
+§§4.1–4.3 and the 4 December List rows decision. The watcher cleared removing the single-action **View** menu on 11 December at 00:12.
+Show the owner before-and-after pictures for the landing decision.
 The unavailable notice uses the 8 December floating refusal and the 10 December “Always float it,
 as on Orders” decision, recorded in the [A1912 plan](2026-12-10-a1912-remaining-saved-links.md).
 

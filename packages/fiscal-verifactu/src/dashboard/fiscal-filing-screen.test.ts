@@ -37,6 +37,7 @@ import {
 
 const hosts: HTMLElement[] = [];
 let locale = "";
+const initialUrl = location.href;
 const minute = (iso: string) => formatRecentMinute(iso, currentLocale());
 
 beforeEach(() => {
@@ -45,6 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const h of hosts.splice(0)) h.remove();
+  history.replaceState(null, "", initialUrl);
   setLocale(locale);
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -677,6 +679,70 @@ describe("vf-fiscal-filing-screen", () => {
     expect(details).toContain("Registro de facturación duplicado.");
   });
 
+  it("gives the case a native link and Back returns to the list", async () => {
+    history.replaceState(null, "", "/fiscal-filing");
+    const { screen } = await mount(vi.fn(async () => overview()));
+    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const link = table.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate");
+    expect(link?.getAttribute("href")).toBe("/fiscal-filing/case/rec-1");
+    await userEvent.click(link!);
+    expect(location.pathname).toBe("/fiscal-filing/case/rec-1");
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    await vi.waitFor(() => expect(details.open).toBe(true));
+    history.back();
+    await vi.waitFor(() => expect(details.open).toBe(false));
+    expect(location.pathname).toBe("/fiscal-filing");
+  });
+
+  it("opens a pasted case on its page and Close replaces the pasted address", async () => {
+    history.replaceState(null, "", "/fiscal-filing/case/later%2Fcase");
+    const cases = Array.from({ length: 50 }, (_, index) =>
+      conflictCase(`earlier-${index}`, "2026-11-03T11:02:00.000Z"),
+    );
+    cases.push(conflictCase("later/case", "2026-11-02T11:02:00.000Z"));
+    const { screen } = await mount(vi.fn(async () => overview({ cases })));
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    expect(details.open).toBe(true);
+    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector('tr[data-row-key="later/case"]')).not.toBeNull();
+    details.querySelector<HTMLElement>("[data-test=close]")!.click();
+    await vi.waitFor(() => expect(details.open).toBe(false));
+    expect(location.pathname).toBe("/fiscal-filing");
+  });
+
+  it("keeps a pasted case address through a failed first read and opens it after retry", async () => {
+    history.replaceState(null, "", "/fiscal-filing/case/rec-1");
+    const request = vi.fn(async () => overview());
+    request.mockRejectedValueOnce({ code: "connection.failed" });
+    const { screen } = await mount(request);
+    expect(location.pathname).toBe("/fiscal-filing/case/rec-1");
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    expect(details.open).toBe(false);
+    button(screen, "refresh").click();
+    await vi.waitFor(() => expect(details.open).toBe(true));
+  });
+
+  it("clears an unavailable case address and shows the floating refusal", async () => {
+    history.replaceState(null, "", "/fiscal-filing/case/missing");
+    const { screen } = await mount(vi.fn(async () => overview()));
+    expect(location.pathname).toBe("/fiscal-filing");
+    const refusal = screen.shadowRoot!.querySelector('[slot="row-refusal"] wt-banner');
+    expect(refusal).toHaveProperty("message", "This filing case is no longer available.");
+    expect(
+      screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "wt-modal[data-test=case-details]",
+      ),
+    ).toHaveProperty("open", false);
+  });
+
   it("opens a case once from a click on a later cell's blank space, and hands focus back to that row's button on close", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
@@ -685,9 +751,9 @@ describe("vf-fiscal-filing-screen", () => {
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    const { button: opener, click } = await rowBlankSpot(
-      table.shadowRoot!.querySelector('tbody tr[data-row-key="rec-1"] td:nth-child(3)')!,
-    );
+    const cell = table.shadowRoot!.querySelector('tbody tr[data-row-key="rec-1"] td:nth-child(3)')!;
+    cell.scrollIntoView({ block: "center" });
+    const { button: opener, click } = await rowBlankSpot(cell);
     expect(opener.getAttribute("aria-label")).toBe(`${t("fiscal_filing.view")}: T1/41`);
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
@@ -1177,7 +1243,6 @@ describe("putting a case right", () => {
         key: "fiscal-filing.case",
         value: {
           registroId: "rec-1",
-          page: 0,
           kind: "record-correction",
           text: "Venta en establecimiento",
         },
@@ -1200,7 +1265,6 @@ describe("putting a case right", () => {
       key: "fiscal-filing.case",
       value: {
         registroId: "rec-1",
-        page: 0,
         kind: "record-correction",
         text: "Servicio de restauración",
       },
@@ -2062,7 +2126,10 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
 
 it("offers localized remembered column choices for waitron.fiscal-filing.cases.table", async () => {
   setLocale("es-ES");
-  localStorage.setItem("waitron.fiscal-filing.cases.table:columns", '{"code":false}');
+  localStorage.setItem(
+    "waitron.fiscal-filing.cases.table:columns",
+    '{"code":false,"actions":true}',
+  );
   try {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;

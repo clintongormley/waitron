@@ -23,6 +23,9 @@ let evidenceView: ((ctx: DashboardModuleContext) => unknown) | undefined;
 vi.mock("@waitron/dashboard-modules", async (original) => ({
   ...(await original<typeof import("@waitron/dashboard-modules")>()),
   DASHBOARD_MODULES: [
+    ...(await original<typeof import("@waitron/dashboard-modules")>()).DASHBOARD_MODULES.filter(
+      (entry) => entry.module === "fiscal-verifactu",
+    ),
     {
       module: "test-evidence",
       strings: {
@@ -107,15 +110,16 @@ async function mountShell(
   path: string,
   permissions = ["fiscal.view"],
   screenApi: Partial<DashboardApi> = {},
+  request = vi.fn(async () => ({}) as never),
+  modules = ["test-evidence"],
 ) {
-  let me = identity(permissions);
+  let me = { ...identity(permissions), modules };
   const getMe = vi.fn<DashboardApi["getMe"]>(async () => me);
   const login = vi.fn<DashboardApi["login"]>(async () => ({
     personId: "untrusted-login-detail",
     offerPasskey: true,
   }));
   const logout = vi.fn();
-  const request = vi.fn(async () => ({}) as never);
   const api = {
     getMe,
     login,
@@ -932,4 +936,108 @@ it("does not reopen the case on a later visit when a passkey sign-in's page was 
   await vi.waitFor(() => expect(view()).not.toBeNull());
   await screen()!.updateComplete;
   expect(details()?.open).toBe(false);
+});
+
+const filingCasePath = "/fiscal-filing/case/rec-1";
+const filingModules = ["fiscal-verifactu"];
+const filingScreen = (app: DashboardApp) =>
+  app.shadowRoot!.querySelector("vf-fiscal-filing-screen");
+const filingRequestFor = () =>
+  vi.fn(
+    async () => overview({ cases: [refusedCase(1100, NAMES_DESCRIPTION)], totalCases: 1 }) as never,
+  );
+
+async function openFilingRow(app: DashboardApp) {
+  const screen = await vi.waitFor(() => {
+    const found = filingScreen(app);
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  const inScreen = <T extends HTMLElement>(selector: string) =>
+    screen.shadowRoot!.querySelector<T>(selector);
+  const row = () =>
+    inScreen("wt-data-table")?.shadowRoot?.querySelector<HTMLElement>(".row-activate");
+  await vi.waitFor(() => expect(row()).toBeDefined());
+  await userEvent.click(row()!);
+  await vi.waitFor(() => expect(location.pathname).toBe(filingCasePath));
+  return { screen, inScreen };
+}
+
+it("keeps the addressed filing case and draft across administrator sign-in, then closes in one step", async () => {
+  const h = await mountShell(
+    "/fiscal-filing",
+    ["report.export"],
+    {},
+    filingRequestFor(),
+    filingModules,
+  );
+  const guard = navigationGuardFor(window)!;
+  const { screen, inScreen } = await openFilingRow(h.app);
+  typeDescription(inScreen, "Corrected meal description");
+  const question = () => h.app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  history.back();
+  await expect.poll(() => question().open).toBe(true);
+  question().shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!.click();
+  await expect.poll(() => guard.hasPendingNavigation).toBe(false);
+  expect(location.pathname).toBe(filingCasePath);
+  inScreen("[data-test=put-right]")!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+  const submitted = await submitHeldLogin(h);
+  h.setMe({ ...identity(["report.export", "fiscal.remedy"]), modules: filingModules });
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  const current = () => filingScreen(h.app)?.shadowRoot;
+  await vi.waitFor(() =>
+    expect(current()?.querySelector("wt-textarea")).toHaveProperty(
+      "value",
+      "Corrected meal description",
+    ),
+  );
+  expect(screen.isConnected).toBe(false);
+  expect(location.pathname).toBe(filingCasePath);
+  await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
+  const back = vi.spyOn(history, "back");
+  current()!.querySelector<HTMLElement>("[data-test=stop]")!.click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
+  expect(back).toHaveBeenCalledOnce();
+});
+
+it("applies the shell's filing permission before reading a saved case", async () => {
+  const h = await mountShell(
+    filingCasePath,
+    ["fiscal.view"],
+    {},
+    filingRequestFor(),
+    filingModules,
+  );
+  await vi.waitFor(() => expect(location.pathname).not.toBe(filingCasePath));
+  expect(filingScreen(h.app)).toBeNull();
+  expect(h.request.mock.calls.flat()).not.toContain("/management-api/fiscal-filing");
+});
+
+it("keeps a filing send in view when Back is pressed until its outcome arrives", async () => {
+  const request = filingRequestFor();
+  const h = await mountShell(
+    "/fiscal-filing",
+    ["report.export", "fiscal.remedy"],
+    {},
+    request,
+    filingModules,
+  );
+  const { inScreen } = await openFilingRow(h.app);
+  typeDescription(inScreen, "Corrected meal description");
+  const send = held<never>();
+  request.mockImplementationOnce(() => send.promise);
+  inScreen("[data-test=put-right]")!.click();
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  const popped = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  history.back();
+  await popped;
+  await vi.waitFor(() => expect(location.pathname).toBe(filingCasePath));
+  await vi.waitFor(() => expect(navigationGuardFor(window)?.hasPendingNavigation).toBe(false));
+  expect(h.app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  send.reject({ code: "filing_case.already_resolved" });
+  await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
+  expect(inScreen("[data-test=case-changed]")).not.toBeNull();
 });

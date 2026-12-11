@@ -237,6 +237,7 @@ const en = {
   "fiscal_filing.history.identity.changed": "Changed {time}",
   "fiscal_filing.history.identity.none": "None found.",
   "fiscal_filing.cases.none": "No case needs a decision.",
+  "fiscal_filing.case_unavailable": "This filing case is no longer available.",
   "fiscal_filing.cases.bounded": "The newest {shown} of {total}",
   "fiscal_filing.cases.open_to_put_right": "Open a case to see whether Waitron can put it right.",
   "fiscal_filing.cases.future_date":
@@ -653,6 +654,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.history.identity.changed": "Cambio: {time}",
   "fiscal_filing.history.identity.none": "No se ha encontrado ninguno.",
   "fiscal_filing.cases.none": "Ningún caso necesita una decisión.",
+  "fiscal_filing.case_unavailable": "Este caso ya no está disponible.",
   "fiscal_filing.cases.bounded": "Los {shown} más recientes de {total}",
   "fiscal_filing.cases.open_to_put_right": "Abre un caso para ver si Waitron puede corregirlo.",
   "fiscal_filing.cases.future_date":
