@@ -2,6 +2,8 @@
 
 > **2026-10-19, A796:** for the handheld payment form the owner replaced §2's "never selected silently": the form preselects the card reader and receipt printer last used on the device ([A796 design](2026-10-19-a796-handheld-payments-design.md) §8, default 4).
 
+> **2026-12-11:** §6 gains the kitchen screens (a station tablet and a pass screen), §7 a row for them and §8 their sources. Prices for those are sourced from Amazon.it that day.
+
 **Date:** 2026-09-18
 **Status:** owner decisions from a hardware conversation, recorded (docs-only). **Nothing here is
 committed to build.** It records five owner decisions and the findings behind them, so neither is
@@ -253,6 +255,56 @@ for the former, €200–250 for the latter; no Spanish quote was obtained for e
 - A customer-facing display is already a device kind (a second enrolled screen, since only a native
   app can drive the second screen of a dual-screen Android). Not needed at launch.
 
+### The kitchen screens (added 2026-12-11)
+
+A station screen and the pass are web pages a paired device opens in Chrome, so any device with a
+current Chrome runs them. What decides the choice is the kitchen: heat, splashes, wet fingers, and a
+device left switched on and plugged in all day. Prices were read on Amazon.it on 2026-12-11 (§8) and
+are **sourced**; none of these devices has been tried with Waitron.
+
+**A station: an 11" Samsung Galaxy Tab A11+ (Wi-Fi, 6 GB, 128 GB), €249, on a wall bracket (~€60).**
+
+- **11 inches** is big enough to read tickets at arm's length. The Tab A11 (€149) is 8.7 inches at
+  1340×800 and is not worth the saving.
+- **Light splashes only:** Samsung rates it IP52. Mount it on the wall, away from the fryer and the
+  sink, not beside them.
+- **Turn on Battery protection → Maximum at setup**, so it stops charging at 80% and runs from the
+  charger after that. A tablet held at 100% in a warm kitchen is the one most likely to swell (the
+  counter-till point above, made worse by the heat). Samsung documents the setting for its tablets;
+  confirm it on the first unit.
+- **The kitchen-proof upgrade is the Galaxy Tab Active5:** 8" at about €520–545, or the 10.1"
+  Active5 Pro at about €635. Waterproof (IP68), and it can run with the battery removed, which
+  Samsung offers for kiosks and hot places to avoid a swollen battery. That needs Samsung's separate
+  power accessory, and Samsung says it lowers performance, volume and brightness. Worth twice the
+  price only for a station right beside the cooking.
+- **Not the cheap waterproof Chinese tablets** (Hotwav, Blackview, Ulefone, €210–320): we could not
+  find whether they can cap the charge, and their software updates are thin.
+
+**The pass: a 21.5" touch screen with its computer built in.**
+
+| Option                                                                 | Price           | Splash-proof   |
+| ---------------------------------------------------------------------- | --------------- | -------------- |
+| **HP ProOne 600 G6 all-in-one, refurbished** (i5-10500, 8 GB, Windows) | **€390**        | No             |
+| Atlantis 22" touch monitor + refurbished ThinkCentre M910q             | €249 + €169     | No             |
+| GreenTouch 21.5" Android all-in-one, sealed front (IP65)               | €589            | Front only     |
+| GreenTouch 21.5" sealed-front (IP65) touch monitor + refurbished mini PC | €469 + €169   | Front only     |
+
+- **The HP is the pick** when the pass stands a step back from the cooking: one box and one cable,
+  and cheaper than a separate monitor plus a mini PC. It is office equipment, not sealed, and the
+  Amazon seller had 3.7 stars from 7 reviews, so check the return terms. It is x86, so §5's
+  boot-straight-into-the-app recipe applies; on its own Windows it needs Chrome set to open the pass
+  full screen at power-on.
+- **If the pass gets wet, the GreenTouch all-in-one:** sealed front, Google Play, speakers. Only 11
+  reviews, and it runs Android 11, which Chrome will stop updating years before it stops on a
+  current tablet.
+- **The Atlantis 22"** (the monitor first asked about) is a monitor only, with no computer inside and
+  no water rating; it takes HDMI and sends touch over USB. With a ~€99 refurbished micro like the box
+  (the price paid for the M710q) the pair comes to about €350.
+- A Raspberry Pi 5 starter kit was €175–190 that day, more than the refurbished micro, which also
+  stays x86 (the spare-box point above).
+- **Unsourced:** that phone-style (capacitive) touch misreads wet or greasy fingers and gloves. The
+  Tab Active5's glove and wet-touch handling is a claim we did not check.
+
 ## 7. What this changes in the buy list
 
 [2026-07-30-deli-hardware-design.md](2026-07-30-deli-hardware-design.md) §3 is unchanged as a record of
@@ -263,8 +315,9 @@ what was decided on that date. Against it:
 | Handheld — phone or 8" tablet      | 1 × ~€180      | 1 × ~€70–100, **plus a spare**, venue-owned (O1)                             |
 | Counter till — tablet + stand      | 2 × ~€250      | One position folds onto the box (O5); the other ~€200–450 depending on §6    |
 | — | — | **New:** NFC or QR stickers for each reader, and labels naming them (§2) — pennies |
+| — | — | **New (2026-12-11):** kitchen screens — per station a Tab A11+ and bracket ~€310, the pass ~€390 (§6) |
 
-Every figure is an estimate. The deli's three Solos are unchanged, and so is the €79 sourced price.
+Every figure is an estimate except the kitchen-screen row, which is sourced. The deli's three Solos are unchanged, and so is the €79 sourced price.
 
 ## 8. Provenance — external claims (read 2026-09-18)
 
@@ -277,7 +330,13 @@ Every figure is an estimate. The deli's three Solos are unchanged, and so is the
 | Square Mobile Payments SDK drives any Square Reader or Square Stand; native iOS/Android only; accounts in US, Canada, UK, Australia | <https://developer.squareup.com/docs/mobile-payments-sdk>                                             |
 | Square Stand has an embedded reader needing no pairing                                            | <https://developer.squareup.com/docs/mobile-payments-sdk/ios/pair-manage-readers>                     |
 | Six Spanish models roughly €48–94; NFC normal below €150, easy to find at €100–120                | <https://blog.masmovil.es/moviles-menos-100-euros/>, <https://blog.masmovil.es/moviles-baratos-nfc/>, <https://www.rincondego.com/moviles/top6-moviles-baratos-2026.html> |
+| (2026-12-11) Galaxy Tab A11+ carries an IP52 rating | <https://www.samsung.com/us/support/answer/ANS10001610/> |
+| (2026-12-11) Battery protection on Galaxy phones and tablets: Maximum "will stop at the charging level you set" | <https://www.samsung.com/us/support/answer/ANS10002534/> |
+| (2026-12-11) Tab Active5 No Battery Mode: for kiosks, "avoid a swollen battery"; needs a dedicated USB-C power accessory sold separately; "limits device's CPU/GPU performance and reduces maximum volume, and display brightness" | <https://www.samsung.com/hk_en/business/tablets/galaxy-tab-active/galaxy-tab-active5-5g-sm-x306bzgatgy/> |
+| (2026-12-11) Prices, specs and review counts: Tab A11+ €249 (B0FXXJGTFF), Tab A11 €149 8.7" 1340×800 (B0GVKNFGM5), Tab Active5 8" €545 (B0CS2YH4WH), Active5 Pro €635 (B0FT89SMDS), wall bracket €58.88 (B0FKN2S9NC), HP ProOne 600 G6 €390.09 (B0G44634R6), Atlantis 22" €249 no water rating (B0CHWFV2J1), ThinkCentre M910q €169 (B0CK5JQJWB), GreenTouch Android IP65 front, Android 11, Google Play €588.88 (B0CJ8WSG5P), GreenTouch IP65 monitor €468.88 (B0B31BRQG2), Raspberry Pi 5 4 GB kits €175–190 | `https://www.amazon.it/dp/<ASIN>` |
 
 Unsourced and labelled as such above: that a URL record on a tag invites the operating system to open
 it; that 4 GB suffices for a till (reasoning, not measured); every price marked estimate; the four
-kiosk traps in §5, none of which has been run on a real machine.
+kiosk traps in §5, none of which has been run on a real machine; and, from 2026-12-11, how capacitive
+touch behaves with wet hands, that Chrome drops Android 11 before current Android (general knowledge),
+and that none of the kitchen screens has been run with Waitron.
