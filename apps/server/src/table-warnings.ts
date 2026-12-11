@@ -3,6 +3,7 @@ import type { TableSignal } from "@waitron/shared";
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { onShownBill, readReleaseReminders } from "./order-group-reads.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
+import { restartQuietCountdown } from "./working-order-serving.js";
 
 type TableWarning = Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>;
 
@@ -146,19 +147,7 @@ export async function checkQuietTable(
   nowMs: number,
 ): Promise<void> {
   if (!(await isWarningDue(tx, tableId, partyId, "quiet_table", dueAt, nowMs))) return;
-  await restartQuietCountdown(tx, partyId, nowMs);
-}
-
-export async function restartQuietCountdown(
-  tx: Transaction,
-  partyId: string,
-  nowMs: number,
-): Promise<void> {
-  const at = new Date(nowMs).toISOString();
-  await tx
-    .update(parties)
-    .set({ quietActivityAt: sql`max(coalesce(${parties.quietActivityAt}, ${at}), ${at})` })
-    .where(eq(parties.id, partyId));
+  await restartQuietCountdown(tx, partyId, new Date(nowMs).toISOString());
 }
 
 async function isWarningDue(

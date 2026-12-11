@@ -42,7 +42,7 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { requestBill } from "./bill-request.js";
 import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { readBillSignals } from "./table-signals.js";
-import { checkQuietTable, restartQuietCountdown, snoozeTableWarning } from "./table-warnings.js";
+import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import type { Logger } from "./logger.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import { republishMenus } from "./testing/publish-menu.js";
@@ -77,7 +77,12 @@ import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { listHeldOrders } from "./working-order-held-read.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
-import { markGroupServed, markServed, unmarkServed } from "./working-order-serving.js";
+import {
+  markGroupServed,
+  markServed,
+  restartQuietCountdown,
+  unmarkServed,
+} from "./working-order-serving.js";
 import "./errors.js";
 
 // The floor's attention signals (service spec §1; plan Task 10): several on one table at once, each
@@ -1771,9 +1776,7 @@ describe("Check the table", () => {
     await inTx(v, (tx) =>
       tx.update(parties).set({ quietActivityAt: later }).where(eq(parties.id, partyId)),
     );
-    await inTx(v, (tx) =>
-      restartQuietCountdown(tx, partyId, Date.parse("2026-11-28T20:25:00.000Z")),
-    );
+    await inTx(v, (tx) => restartQuietCountdown(tx, partyId, "2026-11-28T20:25:00.000Z"));
     const [row] = await inTx(v, (tx) =>
       tx.select({ at: parties.quietActivityAt }).from(parties).where(eq(parties.id, partyId)),
     );
