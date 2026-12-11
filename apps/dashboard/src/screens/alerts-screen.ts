@@ -48,9 +48,12 @@ export class AlertsScreen extends LitElement {
       :host {
         display: block;
         container-type: inline-size;
+        --alerts-label-columns-width: max(
+          3 * var(--wt-space-6) + var(--wt-space-4),
+          12ch + 3 * var(--wt-space-3)
+        );
         --alerts-side-columns-width: calc(
-          4 * var(--wt-tap-min) +
-            max(3 * var(--wt-space-6) + var(--wt-space-4), 12ch + 3 * var(--wt-space-3))
+          4 * var(--wt-tap-min) + var(--alerts-label-columns-width)
         );
       }
       .title {
@@ -61,10 +64,33 @@ export class AlertsScreen extends LitElement {
       wt-data-table::part(alert-message) {
         display: block;
         max-width: min(60ch, calc(100cqi - var(--alerts-side-columns-width)));
+        overflow-wrap: anywhere;
       }
       wt-data-table::part(alert-actions) {
         display: flex;
         gap: var(--wt-space-2);
+      }
+      @container (width < 48rem) {
+        wt-data-table::part(alert-message) {
+          hyphens: auto;
+        }
+      }
+      @container (min-width: 48rem) {
+        wt-data-table::part(alert-message) {
+          /* Reserve both sides of four cells and the scroll container's border. */
+          max-inline-size: min(
+            60ch,
+            calc(
+              60cqi - var(--alerts-label-columns-width) - 8 *
+                var(--wt-table-cell-padding-inline, var(--wt-space-3)) - 2px
+            )
+          );
+        }
+        wt-data-table::part(alert-actions) {
+          flex-wrap: wrap;
+          inline-size: max-content;
+          max-inline-size: 40cqi;
+        }
       }
       wt-data-table::part(alert-area) {
         display: block;

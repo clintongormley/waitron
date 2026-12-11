@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -78,6 +78,38 @@ const q = (el: AlertsBell, sel: string) => el.shadowRoot!.querySelector<HTMLElem
 const qa = (el: AlertsBell, sel: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>(sel)];
 
 describe("dashboard-alerts-bell", () => {
+  it.each([390, 1280])("shows the See all action in a full panel at %d px", async (width) => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(before.width, before.height));
+    await page.viewport(width, 844);
+    setLocale("ca-ES");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: Array.from({ length: 5 }, (_, i) => event(String(i))),
+    });
+    el.open();
+    await document.fonts.ready;
+
+    const panel = popup(el);
+    const seeAll = q(el, "[data-test=alerts-see-all]")!;
+    expect(panel.matches(":popover-open")).toBe(true);
+    expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+    expect(seeAll.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().bottom,
+    );
+
+    const buttons = qa(el, "[data-test=alert-handle]");
+    const last = buttons.at(-1)!;
+    const seeAllTop = seeAll.getBoundingClientRect().top;
+    // Put the next Tab stop under the footer while it is still within the panel.
+    panel.scrollTop += last.getBoundingClientRect().bottom - seeAllTop - 8;
+    buttons.at(-2)!.focus({ preventScroll: true });
+    await userEvent.tab();
+    expect(el.shadowRoot!.activeElement).toBe(last);
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      seeAll.getBoundingClientRect().top,
+    );
+  });
+
   it.each([
     ["ca-ES", "Alguna cosa requereix atenció"],
     ["ca-ES-valencia", "Alguna cosa requerix atenció"],

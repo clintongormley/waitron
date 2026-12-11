@@ -182,9 +182,19 @@ it.each([
 ] as const)("reports the saved profile's kitchen and opening state in %s", (locale, opening) => {
   expect
     .soft(t("device_profiles.till.stored_pass_actions", locale))
-    .toBe("Les accions del passaplats continuen activades.");
+    .toBe("Les accions del passe continuen activades.");
   expect(t("device_profiles.till.stored_opening", locale)).toBe(opening);
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "distinguishes the interactive Pass from its view-only screen in %s",
+  (locale) => {
+    expect(t("device_profiles.kitchen_screen.pass", locale)).toBe("Passe");
+    expect(t("device_profiles.kitchen_screen.pass_monitor", locale)).toBe(
+      "Pantalla del passe (només consulta)",
+    );
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "explains that a refused pairing needs a new request in %s",

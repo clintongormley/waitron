@@ -263,6 +263,25 @@ it("names the Valencian keep action in the sold-out dish explanation", () => {
   expect(catalogue["table.flag_choices"]).toContain(catalogue["table.flag_keep"]!);
 });
 
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "names the till's kitchen actions in Dashboard alerts in %s",
+  (locale) => {
+    const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+    const released = ALERT_MESSAGES["route.released_at_closed_station"]!;
+    const waiting = ALERT_MESSAGES["route.waiting_at_closed_station"]!;
+    const move = `«${till["table.move_station"]}»`;
+    expect(released[locale] ?? released["ca-ES"]).toContain(move);
+    expect(waiting[locale] ?? waiting["ca-ES"]).toContain(move);
+    expect(waiting[locale] ?? waiting["ca-ES"]).toContain(`«${till["pass.fire"]}»`);
+    for (const code of ["kitchen_screen.pass_dark", "kitchen_screen.pass_monitor_dark"]) {
+      const pass = ALERT_MESSAGES[code]!;
+      expect(pass[locale] ?? pass["ca-ES"], code).toContain(
+        `vista del ${till["expo.title"]!.toLowerCase()}`,
+      );
+    }
+  },
+);
+
 it.each([
   ["ca-ES", "aquest"],
   ["ca-ES-valencia", "este"],
@@ -775,6 +794,10 @@ const topics: {
   {
     name: "Catalan and Valencian Dashboard backup and box alerts",
     ...dashboardAlertTopic(/^(backup|start|storage|restore)\./),
+  },
+  {
+    name: "Catalan and Valencian Dashboard kitchen alerts",
+    ...dashboardAlertTopic(/^(station|kitchen_screen|route)\./),
   },
   {
     name: "Catalan and Valencian Dashboard Card reader refusals",

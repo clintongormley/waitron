@@ -4,6 +4,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, timesAcrossLines } from "../widgets/test-helpers.js";
 import { chooseOptions, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
+import "@waitron/venue-service/dashboard";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView, AlertsResponse } from "../api/servers-api.js";
 import "./alerts-screen.js";
@@ -78,6 +79,69 @@ afterEach(() => {
 });
 
 describe("dashboard-alerts-screen", () => {
+  it("keeps long Catalan alert words inside the message column on a phone", async () => {
+    setLocale("ca-ES");
+    const alert: AlertView = {
+      ...open,
+      code: "route.released_at_closed_station",
+      params: { orderNumber: 42, dishes: "Chips", station: "Upstairs bar" },
+      area: "kitchen",
+    };
+    const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+      api: stubApi({ listAlerts }),
+    });
+    el.style.inlineSize = "358px";
+    await flush(el);
+    await document.fonts.ready;
+
+    const message = rows(el, "open-alerts-table")[0]!.querySelector('[part="alert-message"]')!;
+    expect(message.textContent).toContain("desactivada.");
+    expect(getComputedStyle(message).hyphens).toBe("auto");
+    const text = document.createRange();
+    text.selectNodeContents(message);
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      message.getBoundingClientRect().right,
+    );
+  });
+
+  it.each([780, 948])(
+    "fits the Catalan Prep stations action on one line at %d px",
+    async (width) => {
+      setLocale("ca-ES");
+      const alert: AlertView = {
+        ...open,
+        code: "route.dish_not_sent",
+        params: { orderNumber: 43, dishes: "Salad", allergyUnanswered: true },
+        area: "kitchen",
+        screen: "prep-stations",
+      };
+      const listAlerts = vi.fn().mockResolvedValue({
+        visible: true,
+        alerts: [alert],
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts }),
+        canOpen: () => true,
+      });
+      el.style.inlineSize = `${width}px`;
+      await flush(el);
+      await document.fonts.ready;
+
+      const row = rows(el, "open-alerts-table")[0]!;
+      const button = row.querySelector('[data-test="alert-go-to"]')!;
+      expect(button.textContent).toBe("Ves a Estacions de preparació");
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      expect(text.getClientRects()).toHaveLength(1);
+      const actions = row.lastElementChild!.getBoundingClientRect();
+      for (const cell of row.querySelectorAll('[part="alert-area"], [part="alert-since"]')) {
+        text.selectNodeContents(cell);
+        expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(actions.left);
+      }
+    },
+  );
+
   it.each([
     ["ca-ES", "Cerca avisos oberts"],
     ["ca-ES-valencia", "Busca avisos oberts"],

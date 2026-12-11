@@ -2262,6 +2262,8 @@ const es: Record<keyof typeof en, string> = {
 
 const ca = {
   "period.link_unavailable": "Aquest període ja no està disponible.",
+  "nav.prep_stations": "Estacions de preparació",
+  "prep.title": "Estacions de preparació",
   "prep.station_link_unavailable": "Aquesta estació ja no està disponible.",
   "venue.close_notice": "Tanca",
   "venue.department_link_unavailable": "Aquest departament ja no està disponible.",

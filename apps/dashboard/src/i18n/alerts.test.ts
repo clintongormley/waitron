@@ -70,6 +70,22 @@ it("explains station output failures in English and Spanish without promising re
   }
 });
 
+it("describes an open or closed station in the Catalan kitchen alerts", () => {
+  expect(
+    alertMessage("station.printer_down", { station: "Grill", printer: "Epson" }, "ca-ES"),
+  ).toContain("Si Grill està oberta");
+  expect(
+    alertMessage("route.dish_not_sent", { orderNumber: 42, dishes: "Salad" }, "ca-ES"),
+  ).toContain("si una estació està tancada");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("words the station screen delay naturally in %s", (locale) => {
+  for (const code of ["station.screens_dark", "station.default_screens_dark"])
+    expect(alertMessage(code, { station: "Grill" }, locale), code).toContain(
+      "fa més de tres minuts que no es connecta cap de les",
+    );
+});
+
 it("names a dark pass screen or monitor and points to the till's Pass view", () => {
   for (const code of ["kitchen_screen.pass_dark", "kitchen_screen.pass_monitor_dark"]) {
     const en = alertMessage(code, { device: "Front pass" }, "en");
@@ -144,6 +160,25 @@ it("names unanswered allergy information when a paid order could not be sent", (
     "faltaba responder a la pregunta sobre alergias de la mesa",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "distinguishes routing and unanswered allergies for a paid order in %s",
+  (locale) => {
+    const params = { dishes: "Steak", orderNumber: 42 };
+    const routing = alertMessage("route.dish_not_sent", params, locale);
+    const allergy = alertMessage(
+      "route.dish_not_sent",
+      { ...params, allergyUnanswered: true },
+      locale,
+    );
+    expect(routing).toContain("comanda pagada 42");
+    expect(routing).toContain("Steak");
+    expect(routing).toContain("sense destinació");
+    expect(allergy).toBe(
+      "Els plats de la comanda pagada 42 han quedat en espera perquè faltava respondre a la pregunta sobre al·lèrgies de la taula: Steak.",
+    );
+  },
+);
 
 it("explains a release into a closed station in English and Spanish", () => {
   const params = {
