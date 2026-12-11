@@ -439,6 +439,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
   3. F/13, F1, issued 5 April, date of operation 20 March, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82).
 
   For (e), in the example of 5 April: printed, the customer gets F/12 and then the credit S/140 from the same printer; by email, the email carries F/12 alone, and the credit can be printed later from the list of past bills.
+  _2026-12-11 (A2011 part 2): by email, the credit is now emailed too, to the same address._
 
   *Is each of these right?*
 
@@ -779,6 +780,7 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
   3. F/13, F1, expedida el 5 de abril, fecha de operación 20 de marzo, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €).
 
   Para (e), en el ejemplo del 5 de abril: si se imprime, el cliente recibe F/12 y después el abono S/140 en la misma impresora; por correo electrónico, el correo lleva solo F/12, y el abono puede imprimirse después desde la lista de cuentas anteriores.
+  _2026-12-11 (A2011, parte 2): por correo electrónico, ahora también se envía el abono, a la misma dirección._
 
   *¿Es correcto cada uno de estos puntos?*
 

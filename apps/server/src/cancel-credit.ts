@@ -77,8 +77,7 @@ export async function refuseServedDishes(tx: Transaction, workingOrderId: string
 }
 
 /**
- * {@link creditToZero}, which sends or prints the credit, then settle the invoice owing nothing.
- * Answers the corrective's id.
+ * {@link creditToZero}, then settle the invoice owing nothing. Answers the corrective's id.
  */
 export async function creditWholeInvoice(
   tx: Transaction,
@@ -107,7 +106,8 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and is sent under `credit.personId` the way the give-back form would default to
  * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
- * prints its original on the request device's receipt printer when that device may print receipts.
+ * prints its original on the request device's receipt printer when that device may print receipts
+ * and its receipt printer resolves.
  * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
  * been checked under a wrong-PIN limit, and the caller checks the economic write
  * (`requireEconomicWrite`). Answers the corrective's id.
