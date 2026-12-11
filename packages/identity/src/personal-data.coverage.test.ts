@@ -50,7 +50,7 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
     out: ["id", "person_id", "code_hash", "created_at"],
   },
   till_sessions: {
-    in: ["device_id", "opened_at", "ended_at"],
+    in: ["device_id", "opened_at", "ended_at", "account_expires_at"],
     out: ["id", "person_id", "token_hash"],
   },
   dashboard_sessions: {
