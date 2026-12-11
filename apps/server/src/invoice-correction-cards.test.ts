@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { invoiceCorrectionRefunds, sales, refunds, tenders } from "@waitron/db";
+import {
+  deviceProfiles,
+  devices,
+  invoiceCorrectionRefunds,
+  sales,
+  refunds,
+  tenders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPrinter } from "@waitron/printing";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -224,6 +231,19 @@ describe("a correction's connected card legs", () => {
       createPrinter(tx, { name: "Receipts", transport: "cloud_poll", pollId: randomUUID() }),
     );
     v.db.run(sql`update devices set receipt_printer_id = ${printer.id} where id = ${v.deviceId}`);
+    const [profile] = await v.db
+      .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
+      .from(devices)
+      .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+      .where(eq(devices.id, v.deviceId));
+    const setCapabilities = async (capabilities: string[]) => {
+      await v.db
+        .update(deviceProfiles)
+        .set({ capabilities })
+        .where(eq(deviceProfiles.id, profile!.id));
+    };
+    onTestFinished(() => setCapabilities(profile!.capabilities as string[]));
+    await setCapabilities([...(profile!.capabilities as string[]), "print-receipt"]);
     const t = await cashAndReader();
     const { correction } = await open(t.saleId, "24.20");
     const session = await inTx(v, (tx) =>
@@ -271,10 +291,17 @@ describe("a correction's connected card legs", () => {
         total: -2420,
         authorizedBy: v.adminId,
       });
-      // Filed with nobody asking at the till, so nothing prints.
-      expect(v.db.all(sql`select id from print_jobs where sale_id = ${corrective!.id}`)).toEqual(
-        [],
-      );
+      // Filed with nobody asking at the till, its receipt still prints, once, on that till's
+      // receipt printer, and opens no drawer.
+      expect(
+        v.db.all(
+          sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${corrective!.id}`,
+        ),
+      ).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+      await recoverTenderRefunds(v.deps);
+      expect(
+        v.db.all(sql`select kind from print_jobs where sale_id = ${corrective!.id}`),
+      ).toHaveLength(1);
     } finally {
       v.db.run(sql`update devices set receipt_printer_id = null where id = ${v.deviceId}`);
       // Later cases sign in through the venue's operator session.

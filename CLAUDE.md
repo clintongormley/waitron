@@ -360,6 +360,10 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   [conventions-ui.md](docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guards,
   weaker than the rule.
 
+- **Every receipt or invoice Waitron issues is printed or emailed** (owner, 2026-12-11: "any time
+  we issue any type of receipt or invoice we must either print it or email it, by law"). Nothing
+  guards it yet.
+
 - **One database per environment.** A pre-production database is never promoted. `WAITRON_ENV`
   governs this; unset means `preproduction`, `production` must be typed out, and `dev` is
   preproduction plus `config.devMode`. A box joining as a spare with it unset takes the main box's

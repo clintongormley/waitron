@@ -603,9 +603,9 @@ export async function listWaitingCardRefunds(
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when a
- * person asked (`asked`) and `cfg`'s device may print receipts, queues its original on that
- * device's receipt printer when one resolves; an automatic filing queues none.
+ * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when `asked`
+ * says print and `cfg`'s device may print receipts, queues its original on that device's receipt
+ * printer when one resolves.
  */
 export async function fileCorrectionIn(
   tx: Transaction,

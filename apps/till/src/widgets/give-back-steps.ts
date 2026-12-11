@@ -310,9 +310,9 @@ export function resultHeading(outcome: GiveBackOutcome): StringKey {
 }
 
 /** What went back, what waits, and why anything did not, from the write's answer. A receipt's own
- * cash correction (an R5) prints its own receipt. Any other, including a receipt's correction filed
- * against the full invoice it was made into, says it is in Find a bill (D14), unless the box is
- * sending or has sent its corrective invoice. */
+ * correction (an R5) prints its own receipt, whichever way the money went back. A full invoice's,
+ * including a receipt's correction filed against the full invoice it was made into, says it is in
+ * Find a bill unless the box is sending or has sent its corrective invoice. */
 function outcomeLines(
   { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
@@ -368,11 +368,7 @@ function outcomeLines(
           ? cancelled
             ? "give_back.print_later_cancellation_invoice"
             : "give_back.print_later_invoice"
-          : wayId === "cash"
-            ? null
-            : cancelled
-              ? "give_back.print_later_cancellation"
-              : "give_back.print_later",
+          : null,
       ),
     );
   if (positive(pending))
