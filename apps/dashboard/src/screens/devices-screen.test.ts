@@ -4516,15 +4516,22 @@ describe("add a device", () => {
   it("keeps Rechazar and Emparejar on the same line at 390 px", async () => {
     const previousWidth = window.innerWidth;
     const previousHeight = window.innerHeight;
+    const before = currentLocale();
+    setLocale("es-ES");
     try {
       await page.viewport(390, 844);
       const el = await openAdd(stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) }));
-      const deny = d(el, "[data-test=join-deny-r1]")!.getBoundingClientRect();
-      const pair = d(el, "[data-test=pair-r1]")!.getBoundingClientRect();
+      const denyButton = q(el, "[data-test=join-deny-r1]")!;
+      const pairButton = q(el, "[data-test=pair-r1]")!;
+      expect(denyButton.textContent?.trim()).toBe("Rechazar");
+      expect(pairButton.textContent?.trim()).toBe("Emparejar");
+      const deny = denyButton.getBoundingClientRect();
+      const pair = pairButton.getBoundingClientRect();
 
       expect(deny.top).toBe(pair.top);
       expect(deny.right).toBeLessThan(pair.left);
     } finally {
+      setLocale(before);
       await page.viewport(previousWidth, previousHeight);
     }
   });
