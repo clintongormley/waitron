@@ -10,7 +10,7 @@ export const catalanPay = {
   "bill_pay.amount_add_tip": "Afegeix una propina",
   "bill_pay.amount_invalid": "Introdueix un import superior a zero, com ara 20 o 20,50",
   "bill_pay.amount_part_payment": "Pagament parcial",
-  "bill_pay.amount_question": "Quant paga aquest client?",
+  "bill_pay.amount_question": "Quant paga aquest comensal?",
   "bill_pay.amount_remainder": "Pendent després d’aquest pagament",
   "bill_pay.amount_separate_receipt": "Tiquet separat",
   "bill_pay.amount_subtitle": "{bill} · {amount} per pagar",
@@ -34,7 +34,7 @@ export const catalanPay = {
   "bill_pay.card_unreachable":
     "El lector no s’ha pogut connectar a la xarxa de targetes. No s’ha fet cap cobrament.",
   "bill_pay.cash_bill_changed": "El compte ha canviat.",
-  "bill_pay.cash_exact": "Import exacte",
+  "bill_pay.cash_exact": "Exacte",
   "bill_pay.cash_took": "Efectiu rebut: {tendered} · Canvi: {change}",
   "bill_pay.cash_took_exact": "Efectiu rebut: {tendered} · Sense canvi",
   "bill_pay.change": "Canvi per tornar",
@@ -70,7 +70,7 @@ export const catalanPay = {
   "bill_pay.items_own_bill_printed": "Això anul·la el tiquet existent i reobre el compte.",
   "bill_pay.items_own_bill_printed_full":
     "Això anul·la la factura de {customer} amb una factura rectificativa i reobre el compte.",
-  "bill_pay.items_question": "Toca els plats que paga el client",
+  "bill_pay.items_question": "Toca els plats que paga aquest comensal",
   "bill_pay.items_recipient_invalid":
     "Les dades del client per a la factura completa no són vàlides.",
   "bill_pay.items_required": "Tria com a mínim un plat",
@@ -103,13 +103,14 @@ export const catalanPay = {
     "El servidor no ha pogut comprovar el pagament. És possible que s’hagi fet el primer cobrament.",
   "bill_pay.outstanding": "Pendent de pagar",
   "bill_pay.overpaid": "Pagat de més",
-  "bill_pay.own_invoice": "El client vol un tiquet o una factura separats per aquest import?",
+  "bill_pay.own_invoice":
+    "La persona que paga vol un tiquet o una factura separats per aquest import?",
   "bill_pay.own_invoice_no": "No, inclou-lo a la factura final",
   "bill_pay.own_invoice_yes":
     "Sí, un tiquet o una factura separats. La factura final descomptarà aquest pagament.",
   "bill_pay.own_invoice_yes_final_receipt":
     "Sí, un tiquet o una factura separats. El tiquet final descomptarà aquest pagament.",
-  "bill_pay.own_receipt": "El client vol un tiquet separat per aquest import?",
+  "bill_pay.own_receipt": "La persona que paga vol un tiquet separat per aquest import?",
   "bill_pay.own_receipt_no": "No, inclou-lo al tiquet final",
   "bill_pay.own_receipt_yes": "Sí, un tiquet separat. El tiquet final descomptarà aquest pagament.",
   "bill_pay.paid": "Pagat",
@@ -150,7 +151,7 @@ export const catalanPay = {
   "bill_pay.scope_contribution": "Pagament parcial de {amount}",
   "bill_pay.scope_contribution_empty": "Pagament parcial del compte",
   "bill_pay.scope_items": "Es cobren {items}: {amount}",
-  "bill_pay.scope_items_none": "Tria els plats que paga el client",
+  "bill_pay.scope_items_none": "Tria els plats que paga aquest comensal",
   "bill_pay.scope_items_unpriced": "Es cobren {items}",
   "bill_pay.scope_share": "Una part dels {amount} pendents, repartits entre {n} persones",
   "bill_pay.scope_share_empty": "Una part dels {amount} pendents, a parts iguals",
@@ -209,7 +210,7 @@ export const catalanPay = {
   "bill_pay.way_items": "Plats",
   "bill_pay.way_items_hint": "tria els plats",
   "bill_pay.way_share": "Divideix a parts iguals",
-  "bill_pay.way_share_hint": "entre els clients",
+  "bill_pay.way_share_hint": "entre comensals",
   "bill_pay.way_whole": "Tot el compte",
   "bill_pay.way_whole_hint": "Cobra tot el que queda",
   "bill_pay.zero_menu_amount": "Menú · res a pagar",
@@ -452,17 +453,15 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
-  "action.use_different_reader": "Usa un altre lector",
   "bill_pay.amount_add_tip": "Afig una propina",
   "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50",
-  "bill_pay.amount_question": "Quant paga este client?",
+  "bill_pay.amount_question": "Quant paga este comensal?",
   "bill_pay.amount_remainder": "Pendent després d’este pagament",
   "bill_pay.balance": "Este compte",
   "bill_pay.card_pending":
     "El pagament amb targeta continua en curs. Es reserven {amount} en el compte fins que acabe.",
   "bill_pay.card_pending_items":
     "El pagament amb targeta continua en curs. Es reserven {amount} i els plats que cobrix en un compte separat fins que acabe.",
-  "bill_pay.change": "Canvi per a tornar",
   "bill_pay.chargeable":
     "L’import màxim per a esta targeta és {amount} perquè l’establiment no accepta propines.",
   "bill_pay.charged_clock_unconfirmed":
@@ -475,18 +474,20 @@ export const valencianPay = {
     "No es pot cobrar per plats una comanda del taulell amb el tiquet emés.",
   "bill_pay.items_barred_found":
     "Des de Busca un compte no es pot cobrar per plats un compte de taula imprés.",
-  "bill_pay.items_invoice_save": "Usa per a este pagament",
-  "bill_pay.items_none": "No hi ha plats per a triar en este compte.",
+  "bill_pay.items_invoice_save": "Fes servir per a este pagament",
+  "bill_pay.items_none": "No hi ha plats per triar en este compte.",
+  "bill_pay.items_question": "Toca els plats que paga este comensal",
   "bill_pay.keep_question":
     "El compte quedarà a {zero} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
-  "bill_pay.own_invoice": "El client vol un tiquet o una factura separats per a este import?",
+  "bill_pay.own_invoice":
+    "La persona que paga vol un tiquet o una factura separats per a este import?",
   "bill_pay.own_invoice_yes":
     "Sí, un tiquet o una factura separats. La factura final descomptarà este pagament.",
   "bill_pay.own_invoice_yes_final_receipt":
     "Sí, un tiquet o una factura separats. El tiquet final descomptarà este pagament.",
-  "bill_pay.own_receipt": "El client vol un tiquet separat per a este import?",
+  "bill_pay.own_receipt": "La persona que paga vol un tiquet separat per a este import?",
   "bill_pay.own_receipt_yes": "Sí, un tiquet separat. El tiquet final descomptarà este pagament.",
   "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1",
   "bill_pay.reader_not_held":
@@ -496,6 +497,7 @@ export const valencianPay = {
   "bill_pay.reader_not_shown_unknown":
     "El dispositiu no mostra cap lector disponible. És possible que s’haja fet el primer cobrament.",
   "bill_pay.remove_tip": "Trau la propina",
+  "bill_pay.scope_items_none": "Tria els plats que paga este comensal",
   "bill_pay.share_back": "Dividix a parts iguals",
   "bill_pay.stop_unavailable": "El lector no està preparat per a cancel·lar el pagament.",
   "bill_pay.stop_unavailable_at_reader":
@@ -511,9 +513,6 @@ export const valencianPay = {
   "card.collecting": "Acosta o inserix la targeta…",
   "card.invalid_amount": "Targeta rebutjada: import no admés",
   "card.not_permitted": "Targeta rebutjada: pagament no permés",
-  "card.test_card": "Targeta rebutjada: s’ha usat una targeta de prova",
-  "card_reader.not_set_up": "El dispositiu no està configurat per a usar el lector de targetes",
-  "comp.free": "Debades",
   "invoice.pay_printed_a4": "S’imprimix en A4",
   "invoice.pay_printed_on": "S’imprimix en {printer}",
   "other_card.amount": "Cobra en l’altre datàfon",
@@ -524,7 +523,6 @@ export const valencianPay = {
     "El tiquet separat s’imprimix quan s’accepta el pagament amb targeta",
   "paid.receipt_printed": "Tiquet imprés a {printer}",
   "paid.receipt_printed_unnamed": "Tiquet imprés",
-  "pay_equipment.choose_reader_in_use": "Tria el lector que uses.",
   "pay_equipment.not_saved": "No s’ha pogut guardar",
   "pay_equipment.printer_switched_off":
     "{item} està apagada. El tiquet s’imprimirà quan la impressora es torne a encendre.",

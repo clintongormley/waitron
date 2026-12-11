@@ -346,6 +346,20 @@ it.each([
   expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
 });
 
+it.each([
+  ["ca-ES", "aquest"],
+  ["ca-ES-valencia", "este"],
+])("uses consistent ways-to-pay wording in %s", (locale, thisBill) => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  expect(till).toMatchObject({
+    "bill_pay.way_share_hint": "entre comensals",
+    "bill_pay.amount_question": `Quant paga ${thisBill} comensal?`,
+    "bill_pay.items_question": `Toca els plats que paga ${thisBill} comensal`,
+    "bill_pay.scope_items_none": `Tria els plats que paga ${thisBill} comensal`,
+    "bill_pay.items_none": `No hi ha plats per triar en ${thisBill} compte.`,
+  });
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
   for (const key of floorHelpKeys) {
     expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
