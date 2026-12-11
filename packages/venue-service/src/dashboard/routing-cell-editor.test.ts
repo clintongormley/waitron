@@ -149,7 +149,9 @@ it.each([390, 1280])(
 );
 
 it.each(
-  ["en", "es"].flatMap((locale) => ["", 'Verdana, "DejaVu Sans"'].map((font) => [locale, font])),
+  ["en", "es", "ca-ES", "ca-ES-valencia"].flatMap((locale) =>
+    ["", 'Verdana, "DejaVu Sans"'].map((font) => [locale, font]),
+  ),
 )("shows the full fallback label in %s at phone width (font %j)", async (locale, font) => {
   await page.viewport(390, 800);
   try {

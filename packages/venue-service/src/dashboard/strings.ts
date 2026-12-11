@@ -2412,7 +2412,7 @@ const ca = {
   "routing.editor_clear": "Esborra aquesta ruta",
   "routing.editor_clear_ask": ". Sense aquesta ruta, la caixa preguntarà on ha d’enviar els plats.",
   "routing.cell_place": "{row}, {zone}",
-  "routing.any_other_time": "Altres hores i després d’últimes comandes",
+  "routing.any_other_time": "La resta i després d’últimes comandes",
   "routing.line_periods": "Períodes",
   "routing.line_station": "Estació",
   "routing.add_line": "+ Una altra estació a certes hores",
