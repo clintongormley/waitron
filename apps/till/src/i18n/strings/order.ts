@@ -378,6 +378,7 @@ export const catalanOrderEntry = {
   "table.dishes_removed": "S’han tret {n} plats",
   "table.draft_changed_elsewhere":
     "La teva comanda d’aquesta taula ha canviat en un altre dispositiu.",
+  "table.draft_joins_courses": "Juntament amb {courses}",
   "table.draft_joins_group": "S’afegeix al grup {n}",
   "table.draft_not_sent": "Nova · Sense enviar",
   "table.draft_recount": "La comanda d’aquesta taula ha canviat.",
