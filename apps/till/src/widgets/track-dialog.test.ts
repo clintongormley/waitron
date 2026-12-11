@@ -101,8 +101,11 @@ describe("every dialog the till draws is tracked", () => {
   );
 
   it("reads the till's sources, dialogs among them", () => {
-    const withDialogs = Object.entries(sources).filter(([, text]) => text.includes("<wt-dialog"));
-    expect(withDialogs.map(([path]) => path)).toContain("../screens/till-table-order-screen.ts");
+    const withDialogs = Object.entries(sources)
+      .filter(([, text]) => text.includes("<wt-dialog"))
+      .map(([path]) => path);
+    expect(withDialogs).toContain("../screens/till-table-order-service-dialogs.ts");
+    expect(withDialogs).toContain("../screens/till-table-order-take-over.ts");
   });
 
   it("puts trackDialog() first on each wt-dialog, wt-modal and dialog tag", () => {

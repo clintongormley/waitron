@@ -543,7 +543,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   confirmation code beside their panel templates. The Sent dish actions and Change dish window share a file. The dish
   options picker’s selection calculations and Tender Pay’s weighing, card and Hold flows have their
   own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have
-  their own file. Tables reads and the open table’s draft now have separate files.
+  their own file. Tables reads and the open table’s draft now have separate files. The Table Order’s
+  Not served and Fire confirmations share a file, and Take over draft has its own.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
@@ -1273,8 +1274,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). The Counter’s
-  unsent-dish sheet needs the shared icon row and chevron when the sheet in #5552 lands. Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
+  unsent-dish sheet needs the shared icon row and chevron when the sheet in #5552 lands. The Not
+  served window’s hand-made stepper (`.split-stepper`) duplicates `wt-count-row` and
+  `wt-number-stepper`. Lane item.
+  [Spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

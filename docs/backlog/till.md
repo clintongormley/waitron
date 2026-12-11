@@ -855,7 +855,8 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
     The server accepts a quantity in the line's precision for serve and undo. Finish table
     passes the unserved amount to cancellation with the charge kept. For a line with decimal
     places the server requires the whole available amount.
-    [Till serve and undo](../../apps/till/src/screens/till-table-order-screen.ts),
+    [Till serve](../../apps/till/src/widgets/sent-orders.ts),
+    [Till undo served](../../apps/till/src/screens/till-table-order-service-dialogs.ts),
     [server serve and undo](../../apps/server/src/working-order-serving.ts),
     [zero-decimal measure test](../../packages/menu/src/units.operations.test.ts),
     [Finish table](../../apps/server/src/finish-party-service.ts),
@@ -2363,8 +2364,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Defer payment extraction plan](../superpowers/plans/2026-12-08-f-split-till-deferred-close.md),
 [Counter Place and Hold extraction plan](../superpowers/plans/2026-12-08-f-split-till-counter-placement.md),
 [invoice details and receipt-language extraction plan](../superpowers/plans/2026-12-10-f-split-till-document-choices.md),
-[Tables reads and open draft extraction plan](../superpowers/plans/2026-12-10-f-split-till-floor-reads.md) and
-[Table Order picker extraction plan](../superpowers/plans/2026-12-10-f-split-till-order-pickers.md).
+[Tables reads and open draft extraction plan](../superpowers/plans/2026-12-10-f-split-till-floor-reads.md),
+[Table Order picker extraction plan](../superpowers/plans/2026-12-10-f-split-till-order-pickers.md) and
+[Table Order confirmation and draft take-over extraction plan](../superpowers/plans/2026-12-11-f-split-till-service-dialogs.md).
 The basket, Till shell, dish options picker and Tender Pay now fit within 1,000 lines.
 The Till app, Table Order screen, Floor screen and Bill pay dialog still exceed
 1,000 lines. The [file-size limits](../../scripts/product-file-size-limits.json) list their caps.

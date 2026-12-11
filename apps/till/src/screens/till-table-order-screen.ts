@@ -1,3 +1,5 @@
+import { TableOrderTakeOver } from "./till-table-order-take-over.js";
+import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-service-dialogs.js";
 import {
   TableOrderSentDishes,
   stationAllowsChange,
@@ -70,7 +72,6 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing, re
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { trackDialog } from "../widgets/track-dialog.js";
 import {
   NO_SPLIT_PICKS,
   TableOrderSplitPanel,
@@ -93,8 +94,7 @@ import { keyed } from "lit/directives/keyed.js";
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
-import { byFiringOrder, waitsForFire } from "../state/sent-panel.js";
-import { type SentWindowCount, partlyServed } from "../state/sent-window.js";
+import { byFiringOrder } from "../state/sent-panel.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   allergenLabel,
@@ -104,14 +104,13 @@ import {
   decimal,
   formatMoney,
   multiplyDecimal,
-  subtractDecimal,
   type BillSetMenuState,
   type Decimal,
   type PlacedDish,
   type Dining,
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
-import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
+import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
@@ -125,7 +124,6 @@ import { quantityText, servableDishes, serveListed, trimQuantity } from "../widg
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered, sellsFrom } from "../state/ended-menus.js";
-import { servedOfText } from "../widgets/dish-format.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
 import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
@@ -223,7 +221,6 @@ import type {
 } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type {
-  CurrentOrderRow,
   CurrentOrders,
   GroupLine,
   OrderGroup,
@@ -770,7 +767,8 @@ export class TillTableOrderScreen extends LitElement {
       unprintedLineIds: () => screen.#unprintedLineIds,
       adjustName: (line) => screen.#adjustName(line),
       displayQty: (quantity) => screen.#displayQty(quantity),
-      requestUnserve: (row, shown, members) => screen.#requestUnserve(row, shown, members),
+      requestUnserve: (row, shown, members) =>
+        screen.#serviceDialogs.requestUnserve(row, shown, members),
       openRecalled: (store, line) =>
         screen.#openRow.open(store, line, () => focusWithSent(screen.renderRoot)),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
@@ -813,83 +811,29 @@ export class TillTableOrderScreen extends LitElement {
 
   /** The held group whose Fire waits for confirmation. */
   @state() private fireGroupPending: OrderGroup | null = null;
-  #fireAuthority?: {
-    api: TillApi | undefined;
-    partyId: string | null;
-    billId: string | undefined;
-    visit: number;
-  };
   /** A grouped row's `members` are its portions by line number; `count` counts portions. */
-  @state() private servePending: {
-    row: CurrentOrderRow;
-    count: Decimal;
-    members?: readonly CurrentOrderRow[];
-    /** The row's portions, for its heading. */
-    shown: SentWindowCount;
-  } | null = null;
+  @state() private servePending: ServePending | null = null;
+  readonly #serviceDialogs = TillTableOrderScreen.serviceDialogs(this);
 
-  #serveAuthority?: {
-    api: TillApi | undefined;
-    partyId: string | null;
-    billId: string | undefined;
-    visit: number;
-  };
-
-  readonly #serveId = {};
-  #serveScope?: DraftScope<Decimal>;
-  #serveBaseline?: Decimal;
-  #serveLeave?: LeaveCoordinator;
-  #serveOpening = 0;
-  readonly #beforeServeClose = async (reason: LeaveReason): Promise<boolean> => {
-    const opening = this.#serveOpening;
-    const outcome = await this.#serveLeave!.request({
-      scopes: [this.#serveId],
-      reason,
-      proceed() {},
-    });
-    return outcome === "proceeded" && opening === this.#serveOpening;
-  };
-
-  #watchServe(): void {
-    if (this.servePending === null) {
-      this.#serveScope?.dispose();
-      this.#serveScope = undefined;
-      this.#serveBaseline = undefined;
-      return;
-    }
-    if (this.#serveScope) return;
-    this.#serveLeave = leaveCoordinatorFor(this);
-    if (!this.#serveLeave) return;
-    this.#serveBaseline ??= this.servePending.count;
-    this.#serveScope = this.#serveLeave.register<Decimal>({
-      id: this.#serveId,
-      parent: this,
-      current: () => this.servePending!.count,
-      snapshot: (value) => value,
-      equal: (a, b) => compareDecimal(a, b) === 0,
-      restore: (count) => {
-        if (this.servePending) this.servePending = { ...this.servePending, count };
+  private static serviceDialogs(screen: TillTableOrderScreen): TableOrderServiceDialogs {
+    return new TableOrderServiceDialogs({
+      host: screen,
+      get fireGroupPending() {
+        return screen.fireGroupPending;
       },
+      set fireGroupPending(value) {
+        screen.fireGroupPending = value;
+      },
+      get servePending() {
+        return screen.servePending;
+      },
+      set servePending(value) {
+        screen.servePending = value;
+      },
+      serveRefused: () => screen.#serveRefused(),
+      billOpen: (row) => screen.#sent.billOpen(row),
+      dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
-    this.#serveScope.commit(this.#serveBaseline);
-  }
-
-  #closeServe(event: Event): void {
-    event.stopPropagation();
-    if (event.target !== event.currentTarget || !this.isConnected || !this.servePending) return;
-    this.servePending = null;
-    this.#watchServe();
-  }
-
-  #dismissServe(): void {
-    if (!this.isConnected || !this.servePending) return;
-    if (this.#serveScope) {
-      void this.renderRoot
-        .querySelector<WtDialog>("[data-serve-dialog]")!
-        .requestClose("navigation");
-    } else {
-      this.servePending = null;
-    }
   }
 
   @state() private actionStep: ActionStep = "closed";
@@ -1170,12 +1114,35 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) revealOtherDrafts = 0;
   /** Moved on by the app each time a take-over it was asked for has answered, or failed. */
   @property({ attribute: false }) takeOversAnswered = 0;
-  /** The draft whose take-over has just answered, until its dialog has closed. */
-  #takeOverAnswered?: TakeOverAsked;
   /** The draft whose take-over is being asked about. */
   @state() private takeOverPending: TakeOverAsked | null = null;
   /** {@link takeOversAnswered} when a take-over was sent; unset while none is out. */
   @state() private takeOverSent: number | null = null;
+  readonly #takeOver = TillTableOrderScreen.takeOver(this);
+
+  private static takeOver(screen: TillTableOrderScreen): TableOrderTakeOver {
+    return new TableOrderTakeOver({
+      host: screen,
+      splitPanel: screen.#splitPanel,
+      get takeOverPending() {
+        return screen.takeOverPending;
+      },
+      set takeOverPending(value) {
+        screen.takeOverPending = value;
+      },
+      get takeOverSent() {
+        return screen.takeOverSent;
+      },
+      set takeOverSent(value) {
+        screen.takeOverSent = value;
+      },
+      orderShown: () => screen.view === "order",
+      showOrder: () => screen.#showOrder(),
+      lineSummary: (line, nameClass) => screen.#lineSummary(line, nameClass),
+      dispatch: (type, detail) => screen.#dispatch(type, detail),
+    });
+  }
+
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
   @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
   /** The bill a quiet Pay was tapped on, while it still has unsent dishes. */
@@ -1405,9 +1372,7 @@ export class TillTableOrderScreen extends LitElement {
     this.removeEventListener("weighing-change", this.#onWeighing);
     this.#move.close();
     super.disconnectedCallback();
-    this.#serveScope?.dispose();
-    this.#serveScope = undefined;
-    this.#serveLeave = undefined;
+    this.#serviceDialogs.disconnect();
     this.#actionOpening++;
     this.#actionScope?.dispose();
     this.#actionScope = undefined;
@@ -1751,12 +1716,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#refreshKept();
     if (this.#drag.press !== undefined && !this.#drag.current()) this.#drag.end();
     this.#move.closeIfStale();
-    if (this.takeOverSent !== null && this.takeOversAnswered !== this.takeOverSent) {
-      this.#takeOverAnswered = this.takeOverPending ?? undefined;
-      if (this.#takeOverAnswered?.billId !== undefined) this.#splitPanel.takeOverReplied();
-      this.takeOverSent = null;
-      this.takeOverPending = null;
-    }
+    this.#takeOver.watchReply();
     // The gross map is filled BEFORE the total is summed from it below.
     if (changed.has("lines") || this.#payStore === undefined)
       this.#lineGrossByLineNo = new Map(
@@ -1817,7 +1777,7 @@ export class TillTableOrderScreen extends LitElement {
       this.actionStep !== "split-table-pick"
     )
       this.#dispatch("split-table-leave", {});
-    this.#watchServe();
+    this.#serviceDialogs.watchServe();
     this.#watchActions();
     this.#followStoredGuests();
     this.#moveDishes.countDestination();
@@ -1838,7 +1798,7 @@ export class TillTableOrderScreen extends LitElement {
       changed.get("revealOtherDrafts") !== undefined &&
       this.revealOtherDrafts !== changed.get("revealOtherDrafts")
     )
-      void this.#revealTakeOver();
+      void this.#takeOver.reveal();
     if (changed.has("finishRefused") && this.finishRefused)
       void this.#revealFootNotice("[data-finish-refusal]");
     if (changed.has("nameRefusal") && this.nameRefusal !== null) {
@@ -2298,8 +2258,8 @@ export class TillTableOrderScreen extends LitElement {
           }
           ${this.#actionPanel()}
         </div>
-        ${this.#orderDock(draft)} ${this.#sent.dialog()} ${this.#fireGroupDialog()}
-        ${this.#serveDialog()} ${this.#takeOverDialog()} ${this.#nameDialog()}
+        ${this.#orderDock(draft)} ${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
+        ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#nameDialog()}
         ${this.#billNameDialog()} ${this.#guestsDialog()} ${this.#billPrintChoice()}
       </section>
     `;
@@ -2405,8 +2365,7 @@ export class TillTableOrderScreen extends LitElement {
                   ${draftTitle(this.tablePayFirst)}
                 </div>`
           }
-          ${this.#roundControl(draft)} ${this.#otherDraftPanels(draft)}
-          ${this.#retainedDraftPanel()}
+          ${this.#roundControl(draft)} ${this.#takeOver.panels(draft)} ${this.#retainedDraftPanel()}
         </div>
         ${this.#orderSummary(draft)}
       </section>
@@ -2668,7 +2627,7 @@ export class TillTableOrderScreen extends LitElement {
           event.stopPropagation();
           if (this.busy || this.groupCommandBusy) return;
           const group = this.#heldInOrder.find((group) => group.id === event.detail.groupId);
-          if (group !== undefined) this.#requestFireGroup(group);
+          if (group !== undefined) this.#serviceDialogs.requestFireGroup(group);
         }}
       ></till-sent-orders>
     </div>`;
@@ -2764,112 +2723,6 @@ export class TillTableOrderScreen extends LitElement {
     </section>`;
   }
 
-  /** Read-only: nothing in a panel changes or sends another person's lines but taking them over. */
-  #otherDraftPanels(draft: WorkingOrderStore): TemplateResult[] {
-    const busy = draft.sending || this.takeOverSent !== null;
-    return this.otherDrafts.map((other, index) => {
-      const title = other.takenFromYou
-        ? named(other.ownerName, t("table.draft_taken_by"), t("table.draft_taken_by_unnamed"))
-        : named(other.ownerName, t("table.others_draft"), t("table.others_draft_unnamed"));
-      return html`<section
-        class="other-draft"
-        data-other-draft=${other.id}
-        aria-labelledby=${`other-draft-${index}`}
-      >
-        <h3 class="other-draft-title" id=${`other-draft-${index}`}>${title}</h3>
-        <ul class="other-draft-lines">
-          ${other.lines.map(
-            (line) =>
-              html`<li class="other-draft-line" data-other-draft-line>
-                ${this.#lineSummary(line, "other-draft-name")}
-              </li>`,
-          )}
-        </ul>
-        <wt-button
-          variant="secondary"
-          data-take-over=${other.id}
-          aria-label=${`${t("table.take_over")} · ${title}`}
-          ?disabled=${busy}
-          @click=${() => (this.takeOverPending = other)}
-        >
-          ${t("table.take_over")}
-        </wt-button>
-      </section>`;
-    });
-  }
-
-  #takeOverDialog(): TemplateResult {
-    const other = this.takeOverPending;
-    const name = other?.ownerName ?? "";
-    return html`<wt-dialog
-      ${trackDialog()}
-      class="take-over-dialog"
-      data-take-over-dialog
-      .open=${other !== null}
-      .dismissible=${this.takeOverSent === null}
-      .heading=${named(name, t("table.take_over_title"), t("table.take_over_title_unnamed"))}
-      @wt-close=${() => void this.#takeOverClosed()}
-    >
-      <p data-take-over-body>
-        ${named(name, t("table.take_over_body"), t("table.take_over_body_unnamed"))}
-      </p>
-      <div slot="footer" class="cancel-actions">
-        <wt-button
-          variant="secondary"
-          data-take-over-cancel
-          ?disabled=${this.takeOverSent !== null}
-          @click=${() => (this.takeOverPending = null)}
-        >
-          ${t("action.cancel")}
-        </wt-button>
-        <wt-button
-          variant="primary"
-          data-take-over-confirm
-          ?disabled=${this.takeOverSent !== null}
-          @click=${() => this.#confirmTakeOver()}
-        >
-          ${t("table.take_over_confirm")}
-        </wt-button>
-      </div>
-    </wt-dialog>`;
-  }
-
-  /** Once answered, focus goes to the draft's Take over when the draft is still there, and
-   * otherwise to the person's own order, which now holds it. */
-  async #takeOverClosed(): Promise<void> {
-    this.takeOverPending = null;
-    const taken = this.#takeOverAnswered;
-    this.#takeOverAnswered = undefined;
-    if (taken === undefined) return;
-    await this.updateComplete;
-    if (taken.billId !== undefined) {
-      await this.#splitPanel.focusTakeOverReply(taken.billId);
-      return;
-    }
-    const still = this.otherDrafts.some((other) => other.id === taken.id);
-    this.renderRoot
-      .querySelector<HTMLElement>(still ? `[data-take-over="${taken.id}"]` : "#draft-title")
-      ?.focus();
-  }
-
-  /** One request per press: Confirm stays off until the app says this one has answered. */
-  #confirmTakeOver(): void {
-    const other = this.takeOverPending;
-    if (other === null || this.takeOverSent !== null) return;
-    this.takeOverSent = this.takeOversAnswered;
-    const detail: TakeOverDraftDetail = {
-      draftId: other.id,
-      revision: other.revision,
-      ...(other.billId === undefined
-        ? {}
-        : {
-            billId: other.billId,
-            ...(this.#splitPanel.prompt === undefined ? {} : { prompt: this.#splitPanel.prompt }),
-          }),
-    };
-    this.#dispatch("take-over-draft", detail);
-  }
-
   #menuFoot(store: WorkingOrderStore): TemplateResult {
     const rise = this.#risePriced ? newOrderRise(store.lines, this.#quotedBill) : decimal("0");
     const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
@@ -2947,14 +2800,6 @@ export class TillTableOrderScreen extends LitElement {
           ? nothing
           : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`
       }`;
-  }
-
-  async #revealTakeOver(): Promise<void> {
-    if (!this.wide && this.view !== "order") await this.#showOrder();
-    await this.updateComplete;
-    this.renderRoot
-      .querySelector<HTMLElement>("[data-take-over]")
-      ?.scrollIntoView({ block: "nearest" });
   }
 
   get historyPane(): "order" | "menu" {
@@ -3834,44 +3679,6 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** The most Undo served can take back: what is served. */
-  #mostToUnserve(row: CurrentOrderRow): Decimal {
-    return decimal(trimQuantity(decimal(row.servedQuantity)));
-  }
-
-  /** The most a dialog can count: a grouped row's portions, or the row's own {@link #mostToUnserve}. */
-  #serveMost(pending: NonNullable<typeof this.servePending>): Decimal {
-    return pending.members === undefined
-      ? this.#mostToUnserve(pending.row)
-      : decimal(String(pending.members.length));
-  }
-
-  /** Undo served of more than one whole unit, a grouped row's portions included, asks how many;
-   * anything else, a weighed dish included, goes whole. */
-  #requestUnserve(
-    row: CurrentOrderRow,
-    shown: SentWindowCount,
-    members?: readonly CurrentOrderRow[],
-  ): void {
-    if (this.#serveRefused() || !this.#sent.billOpen(row)) return;
-    this.#takeServeAuthority();
-    const most = members === undefined ? this.#mostToUnserve(row) : decimal(String(members.length));
-    if (
-      row.unitPrecision === 0 &&
-      row.countsWholePortions !== false &&
-      compareDecimal(most, decimal("1")) > 0
-    ) {
-      this.#openServeDialog({
-        row,
-        count: most,
-        shown,
-        ...(members === undefined ? {} : { members }),
-      });
-      return;
-    }
-    this.#sendUnserve(row, most);
-  }
-
   /** No serve is sent while another command is out or the dishes on the table are unread. */
   #serveRefused(): boolean {
     return !this.isConnected || this.busy || this.groupCommandBusy || this.currentOrdersUnread;
@@ -3881,280 +3688,6 @@ export class TillTableOrderScreen extends LitElement {
   #markListedServed(dishes: readonly MealEndUnservedDish[]): void {
     if (this.#serveRefused()) return;
     this.#dispatch("serve-lines", { items: serveListed(dishes) } satisfies ServeLinesDetail);
-  }
-
-  /** Remembers what the count dialog's answer may act on: this api, party, bill and visit. */
-  #takeServeAuthority(): void {
-    this.#serveAuthority = {
-      api: this.api,
-      partyId: this.party?.id ?? null,
-      billId: this.orderId,
-      visit: this.serviceVisit,
-    };
-  }
-
-  /** Spends what {@link #takeServeAuthority} remembered: true when the screen may still act on it
-   * now. */
-  #spendServeAuthority(): boolean {
-    const authority = this.#serveAuthority;
-    this.#serveAuthority = undefined;
-    return (
-      authority !== undefined &&
-      this.isConnected &&
-      !this.busy &&
-      !this.groupCommandBusy &&
-      !this.currentOrdersUnread &&
-      authority.api === this.api &&
-      authority.partyId === (this.party?.id ?? null) &&
-      authority.billId === this.orderId &&
-      authority.visit === this.serviceVisit
-    );
-  }
-
-  /** Opens the count dialog on `pending`, whose count is also what the dialog counts as unchanged. */
-  #openServeDialog(pending: NonNullable<typeof this.servePending>): void {
-    this.#serveOpening++;
-    this.#serveScope?.dispose();
-    this.#serveScope = undefined;
-    this.#serveBaseline = pending.count;
-    this.servePending = pending;
-    this.#watchServe();
-    const dialog = this.renderRoot.querySelector<WtDialog>("[data-serve-dialog]");
-    if (dialog) dialog.open = true;
-  }
-
-  #sendUnserve(
-    row: CurrentOrderRow,
-    quantity: Decimal,
-    members?: readonly CurrentOrderRow[],
-  ): void {
-    if (!this.#spendServeAuthority()) return;
-    const rows =
-      this.currentOrders === null
-        ? []
-        : [
-            ...this.currentOrders.ungrouped,
-            ...this.currentOrders.groups.flatMap((group) => group.rows),
-          ];
-    const find = (wanted: CurrentOrderRow) =>
-      rows.find(
-        (candidate) =>
-          candidate.lineId === wanted.lineId && candidate.workingOrderId === wanted.workingOrderId,
-      );
-    if (members !== undefined) {
-      // Every portion of the group must still be there to take back; the first
-      // `quantity` of them go, each whole.
-      const found = members.map(find);
-      const picked = found.slice(0, Number.parseInt(trimQuantity(quantity), 10));
-      // Any portion that changed since the dialog opened, picked or not, stops the send.
-      if (
-        found.some(
-          (current) =>
-            current === undefined ||
-            !this.#sent.billOpen(current) ||
-            compareDecimal(this.#mostToUnserve(current), decimal("0")) <= 0,
-        ) ||
-        picked.length === 0 ||
-        compareDecimal(quantity, decimal(String(members.length))) > 0
-      )
-        return;
-      const items = picked.map((current) => ({
-        lineId: current!.lineId,
-        quantity: trimQuantity(this.#mostToUnserve(current!)),
-      }));
-      this.#dispatch("unserve-lines", { items } satisfies ServeLinesDetail);
-      return;
-    }
-    const current = find(row);
-    if (
-      current === undefined ||
-      !this.#sent.billOpen(current) ||
-      compareDecimal(quantity, decimal("0")) <= 0 ||
-      compareDecimal(quantity, this.#mostToUnserve(current)) > 0
-    )
-      return;
-    this.#dispatch("unserve-lines", {
-      items: [{ lineId: row.lineId, quantity: trimQuantity(quantity) }],
-    } satisfies ServeLinesDetail);
-  }
-
-  #stepServe(delta: -1 | 1): void {
-    const pending = this.servePending;
-    if (!this.isConnected || pending === null) return;
-    const count =
-      delta === -1
-        ? subtractDecimal(pending.count, decimal("1"))
-        : addDecimal(pending.count, decimal("1"));
-    this.servePending = { ...pending, count };
-    this.#serveScope?.changed();
-  }
-
-  #confirmServe(): void {
-    const pending = this.servePending;
-    if (!this.isConnected || pending === null) return;
-    this.servePending = null;
-    this.#watchServe();
-    this.renderRoot.querySelector<WtDialog>("[data-serve-dialog]")!.closeAfter("saved");
-    this.#sendUnserve(pending.row, pending.count, pending.members);
-  }
-
-  /** Always present, driven by {@link servePending}, so an Escape close flows back through
-   * `wt-close` into the state. */
-  #serveDialog(): TemplateResult {
-    const pending = this.servePending;
-    const count = pending === null ? 0 : Number.parseInt(pending.count, 10);
-    return html`<wt-dialog
-      ${trackDialog()}
-      class="serve-dialog"
-      data-serve-dialog
-      .open=${pending !== null}
-      .heading=${t("table.unserve")}
-      .beforeClose=${this.#serveScope ? this.#beforeServeClose : undefined}
-      @wt-close=${(event: Event) => this.#closeServe(event)}
-    >
-      ${
-        pending === null
-          ? nothing
-          : html`<p class="move-dish">
-                ${pending.row.name} ×${quantityText(pending.shown.quantity)}
-              </p>
-              ${
-                partlyServed(pending.shown)
-                  ? html`<p class="serve-so-far">${servedOfText(pending.shown, pending.row)}</p>`
-                  : nothing
-              }
-              <div class="split-stepper">
-                <span>${t("table.split_quantity")}</span>
-                <wt-button
-                  variant="ghost"
-                  data-serve-dec
-                  aria-label=${`${t("basket.decrease")} ${pending.row.name}`}
-                  ?disabled=${count <= 1}
-                  @click=${() => this.#stepServe(-1)}
-                >
-                  <span aria-hidden="true">−</span>
-                </wt-button>
-                <span class="split-count" data-serve-count>${count}</span>
-                <wt-button
-                  variant="ghost"
-                  data-serve-inc
-                  aria-label=${`${t("basket.increase")} ${pending.row.name}`}
-                  ?disabled=${compareDecimal(pending.count, this.#serveMost(pending)) >= 0}
-                  @click=${() => this.#stepServe(1)}
-                >
-                  <span aria-hidden="true">+</span>
-                </wt-button>
-              </div>`
-      }
-      <div slot="footer" class="cancel-actions">
-        <wt-button variant="secondary" data-serve-dismiss @click=${() => this.#dismissServe()}>
-          ${t("action.back")}
-        </wt-button>
-        <wt-button variant="primary" data-serve-confirm @click=${() => this.#confirmServe()}>
-          ${t("table.unserve_n").replace("{n}", String(count))}
-        </wt-button>
-      </div>
-    </wt-dialog>`;
-  }
-
-  #requestFireGroup(group: OrderGroup): void {
-    if (!this.isConnected || this.busy || this.groupCommandBusy) return;
-    this.#fireAuthority = {
-      api: this.api,
-      partyId: this.party?.id ?? null,
-      billId: this.orderId,
-      visit: this.serviceVisit,
-    };
-    this.fireGroupPending = group;
-  }
-
-  #confirmFireGroup(): void {
-    const group = this.fireGroupPending;
-    const authority = this.#fireAuthority;
-    this.fireGroupPending = null;
-    this.#fireAuthority = undefined;
-    if (
-      group === null ||
-      authority === undefined ||
-      !this.isConnected ||
-      this.busy ||
-      this.groupCommandBusy
-    )
-      return;
-    if (
-      authority.api !== this.api ||
-      authority.partyId !== (this.party?.id ?? null) ||
-      authority.billId !== this.orderId ||
-      authority.visit !== this.serviceVisit
-    )
-      return;
-    if (!this.groups.some((current) => current.id === group.id && current.state === "held")) return;
-    this.#dispatch("fire-group", { groupId: group.id } satisfies FireGroupDetail);
-  }
-
-  #fireGroupSummary(group: OrderGroup): string {
-    const rows = this.currentOrders?.groups.find((current) => current.id === group.id)?.rows;
-    const byId = new Map(rows?.map((row) => [row.lineId, row]));
-    if (group.lineIds.length === 0 || !group.lineIds.every((id) => byId.has(id)))
-      return group.summary;
-    const tally = (rows: readonly CurrentOrderRow[]) => {
-      const counts = new Map<string, Decimal>();
-      for (const row of rows) {
-        const quantity = subtractDecimal(
-          decimal(row.quantity),
-          decimal(row.cancelledQuantity ?? "0"),
-        );
-        counts.set(row.name, addDecimal(counts.get(row.name) ?? decimal("0"), quantity));
-      }
-      return [...counts].map(([name, quantity]) => [name, trimQuantity(quantity)] as const);
-    };
-    const rowsOf = group.lineIds.map((id) => byId.get(id)!);
-    // The two reads can arrive separately; a stale row must not change what Fire confirms.
-    if (
-      tally(rowsOf)
-        .map(([name, quantity]) => `${quantity} × ${name}`)
-        .join(", ") !== group.summary
-    )
-      return group.summary;
-    // The server's summary also names the group's dishes already sent, which Fire does not send
-    // again.
-    const quantities = tally(rowsOf.filter(waitsForFire));
-    if (quantities.length === 0) return group.summary;
-    return quantities
-      .map(([name, quantity]) => `${formatDecimalInput(quantity, currentLocale())} × ${name}`)
-      .join(", ");
-  }
-
-  #fireGroupDialog(): TemplateResult {
-    const group = this.fireGroupPending;
-    return html`<wt-dialog
-      ${trackDialog()}
-      class="fire-group-dialog"
-      data-fire-dialog
-      .open=${group !== null}
-      .heading=${t("table.fire_group_title")}
-      @wt-close=${() => (this.fireGroupPending = null)}
-    >
-      ${
-        group === null
-          ? nothing
-          : html`<p data-fire-summary>
-              ${t("table.fire_group_body").replace("{summary}", () => this.#fireGroupSummary(group))}
-            </p>`
-      }
-      <div slot="footer" class="cancel-actions">
-        <wt-button
-          variant="secondary"
-          data-fire-dismiss
-          @click=${() => (this.fireGroupPending = null)}
-        >
-          ${t("action.back")}
-        </wt-button>
-        <wt-button variant="primary" data-fire-confirm @click=${() => this.#confirmFireGroup()}>
-          ${t("table.group_fire")}
-        </wt-button>
-      </div>
-    </wt-dialog>`;
   }
 
   #shownBillLabel(): string | undefined {
