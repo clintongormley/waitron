@@ -15,7 +15,7 @@ import {
 import { signalOf, tableWarning, type TableWarning } from "../state/table-signals.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { chipState } from "../widgets/signal-chips.js";
-import { warningChip } from "../widgets/step-chip.js";
+import { warningChip, type WarningReply } from "../widgets/step-chip.js";
 import { paidWords, partyPaid, unsentText } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import {
@@ -48,7 +48,7 @@ interface CardOptions {
   open(table: TableState): void;
   leaveHere(table: TableState): void;
   markWaiting(kind: Waiting, table: TableState): void;
-  snooze(table: TableState, warning: TableWarning, answer?: "checked"): void;
+  answer(table: TableState, reply: WarningReply): void;
 }
 
 interface CardMark {
@@ -310,10 +310,10 @@ function marks(
         mark: warningChip(
           warning,
           options.drawnAt,
-          () => options.snooze(table, warning),
+          () => options.answer(table, { answer: "snooze", warning }),
           options.offline,
           warning.kind === "quiet_table"
-            ? () => options.snooze(table, warning, "checked")
+            ? () => options.answer(table, { answer: "checked", warning })
             : undefined,
         ),
       });

@@ -168,13 +168,19 @@ describe("till-floor-screen: a table's order warning", () => {
     ]);
   });
 
-  it("sends table-warning-snooze with the displayed warning, and does not open the table", async () => {
+  it("sends table-warning-answer with the displayed warning, and does not open the table", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
     const opened = record(el, "open-table");
-    const done = record(el, "table-warning-snooze");
+    const done = record(el, "table-warning-answer");
     await userEvent.click(doneOf(el)!);
     expect(done).toEqual([
-      { partyId: "p9", kind: "no_order_yet", dueAt: "2026-10-22T20:00:00.000Z", tableId: "t9" },
+      {
+        partyId: "p9",
+        kind: "no_order_yet",
+        dueAt: "2026-10-22T20:00:00.000Z",
+        tableId: "t9",
+        answer: "snooze",
+      },
     ]);
     expect(opened).toEqual([]);
   });
@@ -182,15 +188,17 @@ describe("till-floor-screen: a table's order warning", () => {
   it("offers Checked beside Snooze on a quiet table's chip, and sends each answer", async () => {
     const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
     const opened = record(el, "open-table");
-    const sent = record(el, "table-warning-snooze");
+    const sent = record(el, "table-warning-answer");
     const checked = cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
     expect(checked.getAttribute("aria-label")).toBe("Checked · Check the table");
     expect(checked.previousElementSibling).toBe(doneOf(el));
     await userEvent.click(doneOf(el)!);
     await userEvent.click(checked);
     const warning = { partyId: "p9", kind: "quiet_table", dueAt: inMinutes(0), tableId: "t9" };
-    expect(sent).toEqual([warning, { ...warning, answer: "checked" }]);
-    expect(sent[0]).not.toHaveProperty("answer");
+    expect(sent).toEqual([
+      { ...warning, answer: "snooze" },
+      { ...warning, answer: "checked" },
+    ]);
     expect(opened).toEqual([]);
   });
 

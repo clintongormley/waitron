@@ -64,9 +64,9 @@ import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
-import { type TableWarning } from "../state/table-signals.js";
 import { signalChipStyles } from "../widgets/signal-chips.js";
-import { snoozeWarningDetail, stepChipStyles, warningCardStyles } from "../widgets/step-chip.js";
+import { stepChipStyles, warningAnswerDetail, warningCardStyles } from "../widgets/step-chip.js";
+import type { WarningReply } from "../widgets/step-chip.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
   floorJobList,
@@ -666,8 +666,8 @@ export class TillFloorScreen extends LitElement {
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
-            snooze: this.canSnoozeWarnings
-              ? (table, warning, answer) => this.#onWarningSnooze(table, warning, answer)
+            answer: this.canSnoozeWarnings
+              ? (table, reply) => this.#onWarningAnswer(table, reply)
               : undefined,
           });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
@@ -899,13 +899,13 @@ export class TillFloorScreen extends LitElement {
       open: (shown) => this.#tableDialogs.openTable(shown),
       leaveHere: (shown) => this.#tableDialogs.leaveHere(shown),
       markWaiting: (kind, shown) => this.#tableDialogs.markWaiting(kind, shown),
-      snooze: (shown, warning, answer) => this.#onWarningSnooze(shown, warning, answer),
+      answer: (shown, reply) => this.#onWarningAnswer(shown, reply),
     });
   }
 
-  #onWarningSnooze(table: TableState, warning: TableWarning, answer?: "checked"): void {
+  #onWarningAnswer(table: TableState, reply: WarningReply): void {
     if (this.offlineAt !== undefined) return;
-    this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning, answer));
+    this.#emit("table-warning-answer", warningAnswerDetail(table, reply));
   }
 }
 

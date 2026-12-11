@@ -386,10 +386,16 @@ describe("Table and bill actions", () => {
         await expect.poll(() => back.matches(":focus")).toBe(true);
         await userEvent.keyboard("{Escape}");
         await userEvent.keyboard("{Escape}");
-        const snoozes = capture(el, "table-warning-snooze");
+        const snoozes = capture(el, "table-warning-answer");
         await userEvent.click(band.shadowRoot!.querySelector("[data-warning-snooze]")!);
         expect(snoozes).toEqual([
-          { tableId: "t5", partyId: namedParty.id, kind: "no_order_yet", dueAt: openedAt },
+          {
+            tableId: "t5",
+            partyId: namedParty.id,
+            kind: "no_order_yet",
+            dueAt: openedAt,
+            answer: "snooze",
+          },
         ]);
         expect(warning.checkVisibility()).toBe(true);
       } finally {
@@ -408,7 +414,7 @@ describe("Table and bill actions", () => {
         el.canSnoozeWarnings = true;
         el.tables = el.tables.map((row) => ({ ...row, signals: [quietWarning(openedAt)] }));
         await resized(el);
-        const heard = capture(el, "table-warning-snooze");
+        const heard = capture(el, "table-warning-answer");
         const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
         await band.updateComplete;
         const strip = band.shadowRoot!.querySelector("[data-table-warning-band]")!;

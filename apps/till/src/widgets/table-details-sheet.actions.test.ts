@@ -109,7 +109,7 @@ it.each([
       table: table({ party, signals: [{ kind, dueAt }] }),
     });
     const heard: unknown[] = [];
-    el.addEventListener("table-warning-snooze", (event) => {
+    el.addEventListener("table-warning-answer", (event) => {
       expect(event.bubbles && event.composed).toBe(true);
       heard.push((event as CustomEvent).detail);
     });
@@ -117,7 +117,7 @@ it.each([
     expect(button?.textContent?.trim()).toBe("Snooze 5 min");
     expect(button?.getAttribute("aria-label")).toBe(`Snooze 5 min · ${title}`);
     await userEvent.click(button!);
-    expect(heard).toEqual([{ tableId: "t1", partyId: "p1", kind, dueAt }]);
+    expect(heard).toEqual([{ tableId: "t1", partyId: "p1", kind, dueAt, answer: "snooze" }]);
   },
 );
 
@@ -129,7 +129,7 @@ it("offers Checked after Snooze 5 min only for the Check the table warning", asy
     table: table({ party, signals: [{ kind: "quiet_table", dueAt }] }),
   });
   const heard: unknown[] = [];
-  el.addEventListener("table-warning-snooze", (event) => heard.push((event as CustomEvent).detail));
+  el.addEventListener("table-warning-answer", (event) => heard.push((event as CustomEvent).detail));
   const band = el.shadowRoot!.querySelector("[data-table-warning-band]")!;
   const answers = [...band.querySelectorAll<HTMLElement>("wt-button")];
   expect(answers.map((each) => each.textContent?.trim())).toEqual(["Snooze 5 min", "Checked"]);

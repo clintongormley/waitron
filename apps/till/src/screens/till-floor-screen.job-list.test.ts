@@ -930,7 +930,7 @@ describe.each([
     try {
       const el = await mountWarnings();
       const sent: unknown[] = [];
-      el.addEventListener("table-warning-snooze", (event) =>
+      el.addEventListener("table-warning-answer", (event) =>
         sent.push((event as CustomEvent).detail),
       );
       await page.getByRole("button", { name: /Snooze 5 min · 4/ }).click();
@@ -941,6 +941,7 @@ describe.each([
           partyId: expect.any(String),
           kind: "quiet_table",
           dueAt: quietWarning().dueAt,
+          answer: "snooze",
         },
         {
           tableId: "t4",
@@ -950,7 +951,6 @@ describe.each([
           answer: "checked",
         },
       ]);
-      expect(sent[0] as object).not.toHaveProperty("answer");
     } finally {
       cleanupWidgets();
       await resetPage();

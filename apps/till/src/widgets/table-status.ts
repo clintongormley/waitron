@@ -22,7 +22,7 @@ import {
   type TableWarning,
 } from "../state/table-signals.js";
 import { delayUntil } from "../state/release-reminder.js";
-import { snoozeWarningDetail } from "./step-chip.js";
+import { warningAnswerDetail, type WarningReply } from "./step-chip.js";
 
 /** The party's tables in its table order. */
 function partyRows(tables: readonly TableState[], party: TableParty): TableState[] {
@@ -135,17 +135,17 @@ function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, snooze?: Warni
 }
 
 function warningAnswers({ table, warning }: WarningTarget) {
-  const answer = (text: string, data: string, answer?: "checked") =>
+  const answer = (text: string, reply: WarningReply) =>
     html`<wt-button
       variant="secondary"
-      ?data-warning-snooze=${data === "snooze"}
-      ?data-warning-checked=${data === "checked"}
+      ?data-warning-snooze=${reply.answer === "snooze"}
+      ?data-warning-checked=${reply.answer === "checked"}
       aria-label=${`${text} · ${warningLabel(warning)}`}
       @click=${(event: Event) => {
         event.stopPropagation();
         event.currentTarget!.dispatchEvent(
-          new CustomEvent("table-warning-snooze", {
-            detail: snoozeWarningDetail(table, warning, answer),
+          new CustomEvent("table-warning-answer", {
+            detail: warningAnswerDetail(table, reply),
             bubbles: true,
             composed: true,
           }),
@@ -154,9 +154,9 @@ function warningAnswers({ table, warning }: WarningTarget) {
       >${text}</wt-button
     >`;
   return html`<div class="table-warning-answers">
-    ${answer(t("floor.snooze_warning"), "snooze")}${
+    ${answer(t("floor.snooze_warning"), { answer: "snooze", warning })}${
       warning.kind === "quiet_table"
-        ? answer(t("floor.checked_warning"), "checked", "checked")
+        ? answer(t("floor.checked_warning"), { answer: "checked", warning })
         : nothing
     }
   </div>`;

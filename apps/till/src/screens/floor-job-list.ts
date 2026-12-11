@@ -28,6 +28,7 @@ import { orderLabel } from "../widgets/order-label.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
+import type { WarningReply } from "../widgets/step-chip.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -47,7 +48,7 @@ interface ListActions {
   moveDelivery?: (table: TableState) => void;
   moveBooking?: FloorBookingMove;
   moving: (table: TableState) => boolean;
-  snooze?: (table: TableState, warning: TableWarning, answer?: "checked") => void;
+  answer?: (table: TableState, reply: WarningReply) => void;
 }
 
 type RowActions = Pick<ListActions, "open" | "rooms" | "offline">;
@@ -329,8 +330,8 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                         () => actions.move!(table),
                         actions.moving(table),
                       )
-                    : warning && actions.snooze
-                      ? warningAnswers(table, warning, actions.snooze, actionFor)
+                    : warning && actions.answer
+                      ? warningAnswers(table, warning, actions.answer, actionFor)
                       : kind === "delivery" &&
                           actions.moveDelivery &&
                           table.movableDeliveries?.length
@@ -345,13 +346,17 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
 function warningAnswers(
   table: TableState,
   warning: TableWarning,
-  snooze: NonNullable<ListActions["snooze"]>,
+  answer: NonNullable<ListActions["answer"]>,
   actionFor: (text: string, run: () => void) => TemplateResult,
 ): TemplateResult {
-  const later = actionFor(t("floor.snooze_warning"), () => snooze(table, warning));
+  const later = actionFor(t("floor.snooze_warning"), () =>
+    answer(table, { answer: "snooze", warning }),
+  );
   if (warning.kind !== "quiet_table") return later;
   return html`<div class="floor-job-answers">
-    ${later}${actionFor(t("floor.checked_warning"), () => snooze(table, warning, "checked"))}
+    ${later}${actionFor(t("floor.checked_warning"), () =>
+      answer(table, { answer: "checked", warning }),
+    )}
   </div>`;
 }
 

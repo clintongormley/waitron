@@ -4,7 +4,7 @@ import {
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
 import { listedMachineName } from "./widgets/outside-card.js";
-import type { TableWarningSnooze } from "./widgets/step-chip.js";
+import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
@@ -9519,8 +9519,8 @@ export class TillApp extends LitElement {
     await this.#floorRead.refresh();
   }
 
-  async #onTableWarningSnooze(event: Event): Promise<void> {
-    const { tableId, partyId, dueAt, kind, answer } = (event as CustomEvent<TableWarningSnooze>)
+  async #onTableWarningAnswer(event: Event): Promise<void> {
+    const { tableId, partyId, dueAt, kind, answer } = (event as CustomEvent<TableWarningAnswer>)
       .detail;
     this.errorKey = undefined;
     try {
@@ -13068,7 +13068,7 @@ export class TillApp extends LitElement {
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}
         @reprint-kitchen-tickets=${(event: Event) => void this.#onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}
-        @table-warning-snooze=${(event: Event) => void this.#onTableWarningSnooze(event)}
+        @table-warning-answer=${(event: Event) => void this.#onTableWarningAnswer(event)}
         @pay-tab=${(event: Event) => void this.#onPayTab(event)}
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}

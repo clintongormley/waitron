@@ -745,7 +745,7 @@ describe("till-table-details-sheet", () => {
       const menu = find(el, "wt-row-actions")!;
       const surface = actionSheetPart(menu.shadowRoot!, "sheet");
       const snooze = vi.fn();
-      el.addEventListener("table-warning-snooze", snooze);
+      el.addEventListener("table-warning-answer", snooze);
       await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
       await userEvent.keyboard("{Enter}");
       expect(snooze).not.toHaveBeenCalled();

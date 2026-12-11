@@ -4,21 +4,22 @@ import type { TableState } from "../api/floor-api.js";
 import { warningElapsed, warningLabel, type TableWarning } from "../state/table-signals.js";
 import { t } from "../i18n/t.js";
 
-export interface TableWarningSnooze {
-  tableId: string;
-  partyId: string;
-  kind: TableWarning["kind"];
-  dueAt: string;
-  /** Absent means Snooze. */
-  answer?: "snooze" | "checked";
-}
+type QuietWarning = Extract<TableWarning, { kind: "quiet_table" }>;
 
-export function snoozeWarningDetail(
-  table: TableState,
-  warning: TableWarning,
-  answer?: "checked",
-): TableWarningSnooze {
-  return { tableId: table.id, partyId: table.party!.id, ...warning, ...(answer && { answer }) };
+/** Checked answers only Check the table. */
+export type WarningReply =
+  { answer: "snooze"; warning: TableWarning } | { answer: "checked"; warning: QuietWarning };
+
+export type TableWarningAnswer = { tableId: string; partyId: string; dueAt: string } & (
+  | { kind: TableWarning["kind"]; answer: "snooze" }
+  | { kind: QuietWarning["kind"]; answer: "checked" }
+);
+
+export function warningAnswerDetail(table: TableState, reply: WarningReply): TableWarningAnswer {
+  const at = { tableId: table.id, partyId: table.party!.id };
+  return reply.answer === "checked"
+    ? { ...at, ...reply.warning, answer: reply.answer }
+    : { ...at, ...reply.warning, answer: reply.answer };
 }
 
 export function warningChip(
