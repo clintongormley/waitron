@@ -67,9 +67,6 @@ export const catalanPay = {
   "bill_pay.items_many": "Cobra {count} plats",
   "bill_pay.items_none": "No hi ha plats per triar en aquest compte.",
   "bill_pay.items_one": "Cobra 1 plat",
-  "bill_pay.items_own_bill_printed": "Això anul·la el tiquet existent i reobre el compte.",
-  "bill_pay.items_own_bill_printed_full":
-    "Això anul·la la factura de {customer} amb una factura rectificativa i reobre el compte.",
   "bill_pay.items_question": "Toca els plats que paga aquest comensal",
   "bill_pay.items_recipient_invalid":
     "Les dades del client per a la factura completa no són vàlides.",
