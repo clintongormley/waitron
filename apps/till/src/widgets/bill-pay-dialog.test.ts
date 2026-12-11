@@ -4389,17 +4389,9 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   });
 
   it.each([
-    [
-      "en",
-      "Does this payer want their own receipt for this amount?",
-      ["Part payment", "Separate receipt"],
-    ],
-    [
-      "es",
-      "¿Quiere quien paga su propio ticket por este importe?",
-      ["Pago parcial", "Ticket propio"],
-    ],
-  ] as const)("words the question and its answers in %s", async (locale, words, labels) => {
+    ["en", "Receipt for this amount", ["Part payment", "Separate receipt"]],
+    ["es", "Ticket de este importe", ["Pago parcial", "Ticket propio"]],
+  ] as const)("labels the receipt choices in %s", async (locale, words, labels) => {
     setLocale(locale);
     const el = await confirming({ kind: "contribution", amount: "30.00" });
     expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
@@ -4407,10 +4399,10 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   });
 
   it.each([
-    ["en", "Does this payer want their own receipt or invoice for this amount?"],
-    ["es", "¿Quiere quien paga su propio ticket o factura por este importe?"],
+    ["en", "Receipt for this amount"],
+    ["es", "Ticket de este importe"],
   ] as const)(
-    "asks for a receipt or invoice in %s on a bill set for a full invoice",
+    "labels the choice in %s and records the separate document on a bill set for a full invoice",
     async (locale, words) => {
       setLocale(locale);
       const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
@@ -4430,10 +4422,10 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   );
 
   it.each([
-    ["en", "Does this payer want their own receipt or invoice for this amount?"],
-    ["es", "¿Quiere quien paga su propio ticket o factura por este importe?"],
+    ["en", "Receipt for this amount"],
+    ["es", "Ticket de este importe"],
   ] as const)(
-    "asks for a receipt or invoice in %s when Full invoice is offered",
+    "labels the receipt choices in %s when Full invoice is offered",
     async (locale, words) => {
       setLocale(locale);
       const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {

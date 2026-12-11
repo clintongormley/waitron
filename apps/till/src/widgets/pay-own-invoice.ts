@@ -70,17 +70,15 @@ export function renderOwnReceiptChoice(
         )
       : nothing;
   if (asked.switched) return ownLine;
-  const question = t(
-    ownMayBeInvoice(view, asked.applied) ? "bill_pay.own_invoice" : "bill_pay.own_receipt",
-  );
+  const label = t("bill_pay.receipt_for_amount");
   const selected = asked.answer === null ? "" : asked.answer ? "separate" : "part";
   return html`<div class="choice" data-pay-own-receipt>
-    <p>${question}<span class="required" aria-hidden="true">&#8288;*</span></p>
+    <p>${label}<span class="required" aria-hidden="true">&#8288;*</span></p>
     <wt-segmented-control
       name="ownReceipt"
       hide-label
       equal-width
-      .label=${question}
+      .label=${label}
       .options=${[
         { value: "part", label: t("bill_pay.amount_part_payment") },
         { value: "separate", label: t("bill_pay.amount_separate_receipt") },

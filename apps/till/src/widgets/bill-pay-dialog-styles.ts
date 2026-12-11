@@ -125,7 +125,19 @@ export const billPayDialogStyles = css`
   }
 
   [data-pay-own-receipt] > p {
-    margin: 0 0 var(--wt-space-2);
+    margin-block-end: var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+  }
+
+  [data-quiet-pay] [data-pay-own-receipt] {
+    margin-block-start: var(--wt-space-2);
+  }
+
+  [data-quiet-pay] [data-pay-own-receipt] > :is(p, wt-segmented-control) {
+    max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
+    margin-inline: auto;
   }
 
   .required,

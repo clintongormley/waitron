@@ -10910,7 +10910,7 @@ describe("a parked counter bill from Find a bill", () => {
     await press(el, "[data-pay-continue]");
 
     expect(text(inDialog(el, "[data-pay-own-receipt] > p"))).toBe(
-      `${t("bill_pay.own_invoice")}\u2060*`,
+      `${t("bill_pay.receipt_for_amount")}\u2060*`,
     );
     await answerOwnReceipt(el, "yes");
     await press(el, "[data-pay-confirm]");
