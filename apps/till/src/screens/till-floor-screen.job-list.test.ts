@@ -514,20 +514,13 @@ it.each([
     await pageAt(width, height);
     try {
       setLocale(locale);
+      const reminder = {
+        groupId: "mains",
+        courseName: "Mains for the birthday party at the garden table",
+        dueAt: new Date(now - 33 * 60_000).toISOString(),
+      };
       const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-        tables: [
-          seated(
-            {},
-            {
-              reminder: {
-                groupId: "mains",
-                courseName: "Mains for the birthday party at the garden table",
-                dueAt: new Date(now - 33 * 60_000).toISOString(),
-              },
-              reminderDishCount: 4,
-            },
-          ),
-        ],
+        tables: [seated({}, { reminder, reminderDishCount: 4 })],
         zones: [zone],
         tablesAnswered: true,
         handheld: width === 390,
@@ -548,6 +541,17 @@ it.each([
       const ageBounds = age.getBoundingClientRect();
       expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
       expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+
+      el.tables = [
+        seated({}, { reminder: { ...reminder, courseName: "BirthdayDinnerSpecial".repeat(4) } }),
+      ];
+      await el.updateComplete;
+      const longTitle = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
+      const longHeading = longTitle.querySelector(".floor-job-heading")!;
+      const longAge = longTitle.querySelector(".floor-job-time")!;
+      const rowEnd = longTitle.closest("button")!.getBoundingClientRect().right;
+      expect(longHeading.getBoundingClientRect().right).toBeLessThanOrEqual(rowEnd);
+      expect(longAge.getBoundingClientRect().right).toBeLessThanOrEqual(rowEnd);
     } finally {
       setLocale(priorLocale);
       cleanupWidgets();
@@ -621,6 +625,12 @@ it("keeps the collection colour when its minutes warn and shows clearing with a 
   const collection = root.querySelector('[data-job="ready"]')!;
   const edge = () => getComputedStyle(collection).borderInlineStartColor;
   const minutes = collection.querySelector(".floor-job-time")!;
+  const heading = collection.querySelector(".floor-job-heading")!;
+  const headingText = document.createRange();
+  headingText.selectNodeContents(heading);
+  expect(
+    minutes.getBoundingClientRect().left - headingText.getBoundingClientRect().right,
+  ).toBeCloseTo(4);
   const fresh = edge();
   expect(getComputedStyle(minutes).color).toBe(fresh);
   expect(getComputedStyle(collection).borderInlineStartWidth).toBe("6px");
@@ -696,9 +706,9 @@ it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async
     word.setStart(heading, 0);
     word.setEnd(heading, "Tomar".length);
     expect(word.getClientRects()).toHaveLength(1);
-    expect(age.getBoundingClientRect().right).toBeLessThan(
-      title.closest("button")!.getBoundingClientRect().right,
-    );
+    const ageBounds = age.getBoundingClientRect();
+    expect(ageBounds.top).toBeGreaterThanOrEqual(word.getBoundingClientRect().bottom);
+    expect(ageBounds.right).toBeLessThan(title.closest("button")!.getBoundingClientRect().right);
   } finally {
     cleanupWidgets();
     document.fonts.delete(phoneFont);
