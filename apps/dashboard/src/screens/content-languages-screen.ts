@@ -20,6 +20,7 @@ import {
   encodePathSegment,
   navigationGuardFor,
   pageTitleStyles,
+  rowLinkChevron,
   setContentLanguages,
   UrlStateController,
   type DataTableColumn,
@@ -564,9 +565,14 @@ export class ContentLanguagesScreen extends LitElement {
         key: "edit",
         label: t("content_languages.edit_all"),
         hideHeadingLabel: true,
+        pinned: "end",
         align: "end",
         cell: (code) =>
-          this.narrow && this.#count(code) ? this.#missing(code, rules) : this.#editAll(code),
+          this.#count(code) === 0
+            ? rowLinkChevron()
+            : this.narrow
+              ? this.#missing(code, rules)
+              : this.#editAll(code),
       },
     ];
   }

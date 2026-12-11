@@ -6,6 +6,7 @@ import { keyed } from "lit/directives/keyed.js";
 import {
   DialogEntryHistory,
   rowActionTail,
+  rowLinkChevron,
   focusFirstInvalid,
   FormFeedback,
   ListRefusalActions,
@@ -3709,7 +3710,7 @@ export class PrintersScreen extends LitElement {
             ? this.#printerActions(r.printer)
             : this.canManage
               ? this.#pagePrinterRowActions(r.row)
-              : nothing,
+              : rowLinkChevron(),
       },
     ];
   }

@@ -15680,7 +15680,9 @@ describe("one table for every printer", () => {
     const { el } = await mountTable({}, false);
     for (const id of ["pp1", "pp2", "pp3"]) expect(menuIn(el, id), id).toBeNull();
     expect(table(el).columns.map(({ key }) => key)).toContain("actions");
-    printerRowLink(el, "pp1").click();
+    const cell = printerRowLink(el, "pp1").closest("tr")!.querySelector("td:last-child")!;
+    expect(cell.querySelector('wt-icon[name="chevron-right"]')).not.toBeNull();
+    await userEvent.click(cell.querySelector("a")!);
     await flush(el);
     expect(inDetails(el, "[data-test=edit-page-printer-details]")).toBeNull();
   });

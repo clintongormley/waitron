@@ -271,7 +271,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
       .shadowRoot!.querySelector<HTMLElement>(
         gaps.find(({ language }) => language === "ca")!.gaps.length
           ? "[data-test=missing-translations-ca]"
-          : "[data-test=edit-translations-ca]",
+          : "a.row-activate[href='/translations/language/ca']",
       )!
       .click();
     await flush(el);
@@ -294,7 +294,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
       "wt-data-table[data-test=languages]",
     )!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-translations-ca]")!
+      .shadowRoot!.querySelector<HTMLElement>("a.row-activate[href='/translations/language/ca']")!
       .click();
     await flush(el);
     await expectNoA11yViolations(host);

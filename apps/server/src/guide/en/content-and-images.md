@@ -43,7 +43,7 @@ A **Required in** label names the area that keeps a language enabled. Turn on he
 notice.
 
 Open **Translations** under **Products and menus**, or follow the link on the Languages card.
-Choose a missing count to work on names that need a translation. Choose **Edit all** to include
+Choose a missing count to work on names that need a translation. Open the language row to include
 names that already have text, or to edit a regional version. Open the language row or its missing
 count in a new tab to keep the list open in the first tab. You can edit regional names for
 products, variants, options, extras, menus, set menus, sections, included folders, units, courses,
@@ -189,7 +189,7 @@ that entry or choose another file.
 
 Open the photograph's **⋮** menu and choose **Edit** to change a name, including a regional
 version, frame the picture or replace it. You can also change regional names in **Translations**
-using **Edit all** for that version. You can open **Edit** from the full-size photo too. The editor
+by opening that version’s row. You can open **Edit** from the full-size photo too. The editor
 shows its original dimensions, file name if recorded and links to each place that uses it. Check
 **Uploaded** to see how recently the photo was added.
 

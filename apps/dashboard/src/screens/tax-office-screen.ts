@@ -11,6 +11,7 @@ import {
   belongsToComposition,
   navigationGuardFor,
   pageTitleStyles,
+  rowLinkColumn,
   type DataTableColumn,
   type TableFilterTag,
 } from "@waitron/ui";
@@ -645,6 +646,7 @@ export class TaxOfficeScreen extends LitElement {
         numeric: true,
         cell: (invoice) => lines(invoice, "tax", (line) => money(line.tax)),
       },
+      rowLinkColumn(t("orders.view")),
     ];
   }
 

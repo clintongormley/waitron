@@ -42,7 +42,8 @@ it("opens Enabled, and Add discovers Disabled without changing the independent c
   expect(rows(el)).toHaveLength(3);
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   expect(table.shadowRoot!.querySelector("[data-test=configure-payments]")).toBeNull();
-  expect(table.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(2);
+  expect(table.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(1);
+  expect(table.shadowRoot!.querySelectorAll('[part="row-link-chevron"]')).toHaveLength(1);
   expect(rows(el).join()).toContain("Card payments");
   expect(rows(el).join()).not.toContain("Bookings");
   change(el, "category", "card-providers");
@@ -212,11 +213,21 @@ it("confirms provider Off separately from configuration and keeps attached-reade
     "Front reader",
   );
 });
-it("a manager can configure but cannot switch a provider", async () => {
-  const el = await mount();
-  const root = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
-  expect(root.querySelector("[data-test=configure-sumup]")).not.toBeNull();
-  expect(root.querySelector("[data-test=switch-sumup]")).toBeNull();
+it("shows a linked chevron when Configure is the provider's only action", async () => {
+  const el = await mount(
+    modulesClient({
+      listPaymentProviders: vi
+        .fn()
+        .mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]),
+    }),
+  );
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  const row = table.shadowRoot!.querySelector('tr[data-row-key="card-provider:sumup"]')!;
+  expect(row.querySelector("wt-row-actions")).toBeNull();
+  const marker = row.querySelector('td:last-child wt-icon[name="chevron-right"]');
+  expect(marker?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
+    "/modules/provider/sumup",
+  );
 });
 
 it.each([true, false])(

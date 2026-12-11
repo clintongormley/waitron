@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { leftToBrowser } from "./app-links.js";
+import type { DataTableColumn } from "./components/wt-data-table.js";
 
 export interface RowActivateOptions {
   /** The activator's accessible name: the action and the row it opens, e.g. "Edit: Starters". */
@@ -43,6 +44,12 @@ export const rowActivateButtonStyles = css`
     background: transparent;
     cursor: pointer;
     z-index: 0;
+  }
+
+  [part~="row-link-chevron"] {
+    margin: var(--wt-space-1);
+    pointer-events: none;
+    vertical-align: middle;
   }
 
   .row-activate:is(:disabled, [aria-disabled="true"]) {
@@ -161,6 +168,25 @@ export function pinnedRowLink(
         });
     }}
   ></a>`;
+}
+
+export function rowLinkChevron(): TemplateResult {
+  return html`<wt-icon
+    part="row-link-chevron"
+    name="chevron-right"
+    size="lg"
+    aria-hidden="true"
+  ></wt-icon>`;
+}
+
+export function rowLinkColumn<Row>(label: string): DataTableColumn<Row> {
+  return {
+    key: "view",
+    label,
+    hideHeadingLabel: true,
+    pinned: "end",
+    cell: rowLinkChevron,
+  };
 }
 
 export function rowOpener(event: Event): HTMLElement {

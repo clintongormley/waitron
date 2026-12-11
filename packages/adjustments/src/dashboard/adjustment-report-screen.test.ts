@@ -262,7 +262,7 @@ describe("the adjustment report", () => {
     expect(row(part(el, "people")!, ALEX).Name).toBe("Unknown person");
   });
 
-  it("offers the per-person columns in a chooser, and never the name", async () => {
+  it("keeps the name and row link fixed in the per-person column chooser", async () => {
     const el = await mount(fakeApi());
     const table = part(el, "people") as HTMLElement & {
       viewKey: string;
@@ -273,6 +273,7 @@ describe("the adjustment report", () => {
     expect(choosable.name).toBeUndefined();
     expect(Object.entries(choosable).filter(([, value]) => value === undefined)).toEqual([
       ["name", undefined],
+      ["view", undefined],
     ]);
     expect(choosable.approvalsGiven).toBe("hidden");
   });
@@ -1031,6 +1032,11 @@ describe("entry addresses", () => {
       const link = reportRow.querySelector("a.row-activate");
       expect(link?.getAttribute("href")).toBe(`/adjustment-report/entries/${key}`);
       expect(link?.getAttribute("aria-label")).toBe(name);
+      const marker = reportRow.querySelector('td:last-child wt-icon[name="chevron-right"]');
+      expect(marker).not.toBeNull();
+      expect(marker?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
+        `/adjustment-report/entries/${key}`,
+      );
     }
   });
 

@@ -7,6 +7,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   ListRefusalActions,
   rowActionTail,
+  rowLinkChevron,
   baseStyles,
   pageTitleStyles,
   DialogEntryHistory,
@@ -450,6 +451,7 @@ export class ModulesScreen extends LitElement {
       this.canManageProviders &&
       this.menu?.find((module) => module.id === "payments" && module.category === "module")
         ?.enabled !== false;
+    if (panel && !canSwitch && !connected) return rowLinkChevron();
     const switchModule = canSwitch
       ? html`<wt-button
           icon=${row.enabled ? "menu-disable" : "menu-invite"}

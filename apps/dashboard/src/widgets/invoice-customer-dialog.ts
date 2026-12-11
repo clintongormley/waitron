@@ -19,6 +19,7 @@ import {
   draftScopeFor,
   navigationGuardFor,
   submitOnEnter,
+  rowLinkColumn,
   type DataTableColumn,
   type DraftScope,
   type LeaveCoordinator,
@@ -329,6 +330,7 @@ export class InvoiceCustomerDialog extends LitElement {
         numeric: true,
         cell: (row) => formatMoney(row.total, currentLocale()),
       },
+      ...(this.canInspectInvoices ? [rowLinkColumn<FoundInvoice>(t("orders.view"))] : []),
     ];
   }
 

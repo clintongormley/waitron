@@ -5,6 +5,7 @@ import {
   baseStyles,
   currentContentLanguages,
   pageTitleStyles,
+  rowLinkColumn,
   setContentLanguages,
   leaveCoordinatorFor,
   UrlStateController,
@@ -633,12 +634,7 @@ export class UnitsScreen extends LitElement {
           product.active ? t("product.active_badge") : t("product.deleted_badge"),
         sortValue: (product) => (product.active ? 1 : 0),
       },
-      {
-        key: "edit",
-        label: t("units.actions"),
-        pinned: "end",
-        cell: () => t("action.edit"),
-      },
+      rowLinkColumn(t("action.edit")),
     ];
   }
 

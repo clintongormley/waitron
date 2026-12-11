@@ -792,8 +792,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   item mentions are still open. A saved invoice address opens its preview over the dated Invoices
   list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
   numbers in Order details and invoice rows in customer search open the preview for their issue
-  day. Filing case rows, their › chevrons and invoice links in the conflict notice open the case over
-  Fiscal filing. The single-case summary and individual incidents for listed open cases in Alerts
+  day. Filing case rows, the shared › chevron and invoice links in the conflict notice open the
+  case over Fiscal filing. Other rows that only open a record, including Invoices, show the same
+  chevron. The single-case summary and individual incidents for listed open cases in Alerts
   and its bell open the case over Fiscal filing. Box status also links its one-case summary and
   refusal reasons that point to one listed open case. Case mentions in the alert pop-up still need
   links.

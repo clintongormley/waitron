@@ -135,7 +135,9 @@ describe("required content languages", () => {
       }),
     );
     for (const code of ["ca", "es"]) {
-      expect(q(el, "[data-test=edit-translations-" + code + "]")).not.toBeNull();
+      expect(
+        rowOf(el, code).querySelector("td:last-child wt-icon[name=chevron-right]"),
+      ).not.toBeNull();
     }
     expect(rowOf(el, "ca").textContent).not.toContain(t("content_languages.required"));
     expect(rowOf(el, "es").textContent).toContain(t("content_languages.required"));
@@ -261,17 +263,16 @@ describe("content languages screen", () => {
     expect(shown(el)).toEqual(["Catalan", "English", "German"]);
   });
 
-  it("keeps Edit translations and moves language-setting actions off the menu page", async () => {
+  it("marks language rows that only open All names", async () => {
     const el = await mount(api());
     expect(q(el, "[data-test=add-language]")).toBeNull();
-    for (const [index, code] of [
-      [0, "ca"],
-      [1, "de"],
-      [2, "en"],
-    ] as const) {
-      const buttons = [...rows(el)[index]!.querySelectorAll("wt-button")];
-      expect(buttons.map((button) => button.dataset.test)).toEqual([`edit-translations-${code}`]);
-      expect(buttons[0]!.textContent!.trim()).toBe(t("content_languages.edit_all"));
+    for (const code of ["ca", "de", "en"]) {
+      const row = rowOf(el, code);
+      expect(row.querySelectorAll("wt-button")).toHaveLength(0);
+      const marker = row.querySelector('td:last-child wt-icon[name="chevron-right"]');
+      expect(marker?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
+        `/translations/language/${code}`,
+      );
     }
   });
 
@@ -288,7 +289,7 @@ describe("content languages screen", () => {
     }
   });
 
-  it("keeps each row's actions on screen at phone width", async () => {
+  it("keeps each row's chevron on screen at phone width", async () => {
     const width = window.innerWidth,
       height = window.innerHeight;
     await page.viewport(390, 800);
@@ -296,12 +297,14 @@ describe("content languages screen", () => {
       const el = await mount(api());
       const edge = document.documentElement.clientWidth;
       const table = q(el, "[data-test=languages]")!;
-      const buttons = table.shadowRoot!.querySelectorAll("wt-button");
-      expect(buttons).toHaveLength(3);
-      for (const button of buttons) {
-        const box = button.getBoundingClientRect();
-        expect(box.left, button.dataset.test).toBeGreaterThanOrEqual(0);
-        expect(box.right, button.dataset.test).toBeLessThanOrEqual(edge);
+      const markers = table.shadowRoot!.querySelectorAll(
+        'td:last-child wt-icon[name="chevron-right"]',
+      );
+      expect(markers).toHaveLength(3);
+      for (const marker of markers) {
+        const box = marker.getBoundingClientRect();
+        expect(box.left, marker.closest("tr")?.dataset.rowKey).toBeGreaterThanOrEqual(0);
+        expect(box.right, marker.closest("tr")?.dataset.rowKey).toBeLessThanOrEqual(edge);
       }
     } finally {
       await page.viewport(width, height);
@@ -927,7 +930,7 @@ it.each([
   );
 });
 
-it("opens All names for the exact regional version from its Edit all action", async () => {
+it("opens All names for the exact regional version from its row link", async () => {
   setLocale("en-GB");
   const client = api({
     getContentLanguages: vi
@@ -937,9 +940,10 @@ it("opens All names for the exact regional version from its Edit all action", as
   const el = await mount(client);
   const regional = rows(el).find((row) => row.textContent!.includes("English (United Kingdom)"))!;
   expect(regional.textContent).toContain("Blank names use English");
-  const edit = q(el, "[data-test=edit-translations-en-GB]");
-  expect(edit?.textContent?.trim()).toBe("Edit all");
-  rowLink(el, "en-GB").click();
+  const marker = regional.querySelector('td:last-child wt-icon[name="chevron-right"]');
+  const endLink = marker?.closest("td")?.querySelector("a");
+  expect(endLink?.getAttribute("href")).toBe("/translations/language/en-GB");
+  await userEvent.click(endLink!);
   await vi.waitFor(() =>
     expect(client.getContentTranslationTargets).toHaveBeenCalledWith({
       languages: ["ca", "en-GB"],
@@ -974,13 +978,13 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
       capture: true,
     });
     const { button: opener, click } = await rowBlankSpot(
-      rowOf(el, "en").querySelector("td:nth-child(2)")!,
+      rowOf(el, "en").querySelector("td:first-child")!,
     );
     expect(opener.getAttribute("href")).toBe("/translations/language/en");
     expect(opener.getAttribute("aria-label")).toBe(
       `${t("content_languages.edit_all")}: ${name("en")}`,
     );
-    expect(q(el, "[data-test=edit-translations-en]")!.inert).toBe(true);
+    expect(q(el, "[data-test=edit-translations-en]")).toBeNull();
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
     target.rowClick = opens;

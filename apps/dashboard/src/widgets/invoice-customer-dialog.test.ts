@@ -179,7 +179,11 @@ it.each([true, false])(
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     expect(await rows(el)).toHaveLength(3);
-    const openers = [...table.shadowRoot!.querySelectorAll("tbody :is(a, .row-activate)")];
+    const markers = table.shadowRoot!.querySelectorAll(
+      "tbody td:last-child wt-icon[name=chevron-right]",
+    );
+    expect(markers).toHaveLength(canInspect ? 3 : 0);
+    const openers = [...table.shadowRoot!.querySelectorAll("tbody a.row-activate")];
     expect(openers.map((opener) => opener.getAttribute("href"))).toEqual(
       canInspect
         ? [

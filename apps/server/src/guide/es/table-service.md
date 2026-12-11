@@ -406,6 +406,7 @@ palabras muestra primero las coincidencias más cercanas. Vacía **Buscar** para
 columna.
 
 Pulsa una fila para ver el pedido y usa **Atrás** en el navegador para volver a la lista.
+Si la fila no tiene una opción para imprimir, puedes abrir el pedido con la flecha › al final.
 Para abrir el pedido en otra pestaña y mantener esta lista abierta, pulsa la fila con Ctrl (Cmd en
 Mac) o con el botón central del ratón, o haz clic derecho y elige **Abrir enlace en una pestaña nueva**.
 
