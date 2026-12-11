@@ -153,11 +153,13 @@ for (const [width, height] of [
     await vi.waitFor(() => expect(floor(el)!.allZones).toBe(false));
     const map = () => floor(el)!.shadowRoot!.querySelector("wt-floor-map")?.fitKey;
     await vi.waitFor(() => expect(map()).toBe("z1"));
-    await vi.waitFor(() => expect(arrow("next")).toBeNull());
-    expect(box(controls.querySelector(".floor-paging-line")!).height).toBeLessThan(44);
+    await vi.waitFor(() => expect(arrow("next")?.getAttribute("aria-label")).toBe("Next: Bar"));
+    expect(places()).toEqual(atTop);
 
     floor(el)!.setAllZones!(true);
-    await vi.waitFor(() => expect(arrow("previous")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(arrow("previous")?.getAttribute("aria-label")).toBe("Previous: Patio"),
+    );
     await userEvent.click(arrow("previous")!);
     await vi.waitFor(() => expect(map()).toBe("z3"));
   });

@@ -950,11 +950,12 @@ shown as a list, and `slideIn` on every other page that opens a map. All zones a
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
 Between All zones and a zone shown as a list nothing slides. The arrows (part `page-hint`,
 `--wt-tap-min` square) show while zoomed too; they are hidden unless the page shows
-`::part(page-hint)`, as the till does at phone width. `copy.pagePrevious` and `copy.pageNext` name
-them, `{zone}` standing for the room. A page without a map draws the same arrows with
+`::part(page-hint)`. `copy.pagePrevious` and `copy.pageNext` name
+them, `{zone}` standing for the room. A page can draw the same arrows outside the map with
 `renderPageArrows` and `pageArrowStyles` from `packages/ui/src/components/floor-map-paging.ts`, as the
-till's All zones page does at phone width, at the two ends of its paging dots line above the bottom
-bar (`floorZoneDots` in `apps/till/src/screens/floor-zone-paging.ts`), outside the list that scrolls.
+till does at phone width on every floor page, a room's map and All zones alike: at the two ends of
+its paging dots line above the bottom bar (`floorZoneDots` in
+`apps/till/src/screens/floor-zone-paging.ts`), outside the map and the list that scrolls.
 Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
 fitted view then draws the room lower or smaller, only when a table would
 reach into the space the element and its margins take there. It reads the element's size, not its

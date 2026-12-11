@@ -85,7 +85,7 @@ const shown = (el: TillFloorScreen) =>
   el.allZones ? ALL : el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")?.fitKey;
 const mapOf = (el: TillFloorScreen) => el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
 const screenOf = (el: TillFloorScreen) => el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
-/** The shell's, where All zones' arrows stand at the ends of the dots line. */
+/** The shell's, where the arrows stand at the ends of the dots line. */
 const controlsOf = (el: TillFloorScreen) => el.closest("till-shell")!.shadowRoot!;
 const arrow = (root: ShadowRoot, side: "previous" | "next") =>
   root.querySelector<HTMLButtonElement>(`button[part="page-hint"][data-page-${side}]`);
@@ -133,8 +133,7 @@ async function step(el: TillFloorScreen, direction: -1 | 1, way: Way): Promise<v
     (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.keyboard(direction < 0 ? "{ArrowLeft}" : "{ArrowRight}");
   } else if (way === "arrow") {
-    const root = el.allZones ? controlsOf(el) : mapOf(el).shadowRoot!;
-    arrow(root, direction < 0 ? "previous" : "next")!.click();
+    await userEvent.click(arrow(controlsOf(el), direction < 0 ? "previous" : "next")!);
   } else {
     const start = el.allZones ? screenOf(el) : background(el);
     await swipeOn(el, start, direction < 0 ? 120 : -120);
@@ -202,7 +201,7 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     const swipes = mapOf(el).swipeZones;
     expect([swipes?.previous?.name, swipes?.next?.name]).toEqual([ALL, "Bar"]);
     expect(swipes?.previous?.tables).toEqual([]);
-    expect(arrow(mapOf(el).shadowRoot!, "previous")?.getAttribute("aria-label")).toBe(
+    expect(arrow(controlsOf(el), "previous")?.getAttribute("aria-label")).toBe(
       "Previous: All zones",
     );
     el.allZones = true;
@@ -314,6 +313,54 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     await userEvent.keyboard("{ArrowRight}");
     await el.updateComplete;
     expect(shown(el)).toBe("z1");
+  });
+
+  it("on a phone, a room's map keeps its arrows beside the paging dots where All zones has them", async () => {
+    await resizeTestWindow(390, 844);
+    const el = await mount({ selectedZoneId: "z1" });
+    const shell = el.closest("till-shell")!;
+    const place = () => {
+      const [previous, next] = (["previous", "next"] as const).map((side) =>
+        arrow(controlsOf(el), side)!,
+      );
+      const marks = [...controlsOf(el).querySelectorAll("[data-zone-dot]")].map((dot) =>
+        dot.getBoundingClientRect(),
+      );
+      const dots = new DOMRect(
+        marks[0]!.left,
+        marks[0]!.top,
+        marks.at(-1)!.right - marks[0]!.left,
+        marks[0]!.height,
+      );
+      return {
+        labels: [previous!, next!].map((button) => button.getAttribute("aria-label")),
+        visible: [previous!, next!].map((button) => button.checkVisibility()),
+        boxes: [previous!, next!].map((button) => button.getBoundingClientRect().toJSON()),
+        dots: dots.toJSON(),
+      };
+    };
+    await vi.waitFor(() => expect(arrow(controlsOf(el), "next")).toBeTruthy());
+    const room = place();
+    expect(room.labels).toEqual(["Previous: All zones", "Next: Bar"]);
+    expect(room.visible).toEqual([true, true]);
+    for (const box of room.boxes) {
+      expect(box.top + box.height / 2).toBeCloseTo(room.dots.top + room.dots.height / 2, 0);
+      expect(box.top).toBeGreaterThanOrEqual(mapOf(el).getBoundingClientRect().bottom);
+    }
+    expect(room.boxes[0]!.right).toBeLessThanOrEqual(room.dots.left);
+    expect(room.boxes[1]!.left).toBeGreaterThanOrEqual(room.dots.right);
+    expect(
+      [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')].some((hint) =>
+        hint.checkVisibility(),
+      ),
+    ).toBe(false);
+    await userEvent.click(arrow(controlsOf(el), "next")!);
+    await settled(el);
+    expect(shown(el)).toBe("z2");
+    el.allZones = true;
+    await el.updateComplete;
+    await shell.updateComplete;
+    expect(place().boxes).toEqual(room.boxes);
   });
 });
 
@@ -515,7 +562,7 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
         if (byKey) {
           await blurAll();
           await userEvent.keyboard(direction < 0 ? "{ArrowLeft}" : "{ArrowRight}");
-        } else await userEvent.click(arrow(map.shadowRoot!, direction < 0 ? "previous" : "next")!);
+        } else await userEvent.click(arrow(controlsOf(el), direction < 0 ? "previous" : "next")!);
         await el.updateComplete;
         await map.updateComplete;
       };
@@ -579,7 +626,7 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
       await userEvent.keyboard(direction < 0 ? "{ArrowLeft}" : "{ArrowRight}");
     } else if (way === "arrow") {
       const side = direction < 0 ? "previous" : "next";
-      await userEvent.click(arrow(mapOf(el).shadowRoot!, side)!);
+      await userEvent.click(arrow(controlsOf(el), side)!);
     } else await swipeOn(el, background(el), -120 * direction);
     await el.updateComplete;
     await mapOf(el)?.updateComplete;
@@ -638,14 +685,14 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
     const opened = vi.fn();
     el.addEventListener("open-table", opened);
     const map = mapOf(el);
-    const { left, right, top, bottom } = arrow(map.shadowRoot!, "next")!.getBoundingClientRect();
+    const { left, right, top, bottom } = arrow(controlsOf(el), "next")!.getBoundingClientRect();
     for (const [part, to] of [
       [0, "z2"],
       [1 / 3, "z3"],
     ] as const) {
       if (part > 0) freeze(map, part);
-      const hit = map.shadowRoot!.elementFromPoint((left + right) / 2, (top + bottom) / 2)!;
-      expect(arrow(map.shadowRoot!, "next")!.contains(hit)).toBe(true);
+      const hit = controlsOf(el).elementFromPoint((left + right) / 2, (top + bottom) / 2)!;
+      expect(arrow(controlsOf(el), "next")!.contains(hit)).toBe(true);
       await go(el, 1, "arrow");
       expect(shown(el)).toBe(to);
     }

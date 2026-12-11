@@ -47,7 +47,7 @@ export const floorZonePagingStyles = css`
     touch-action: pan-y;
   }
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    .floor-paging-line[data-all-zones] {
+    .floor-paging-line {
       position: relative;
       display: grid;
       align-items: center;
@@ -185,7 +185,8 @@ export class AllZonesPaging implements ReactiveController {
 const PAN_STARTS_ELSEWHERE =
   'button, a, input, select, textarea, [role="button"], li, article, wt-floor-map, wt-dialog, wt-step-sheet, [data-floor-table]';
 
-/** The paging dots; on All zones, first in `rooms`, between arrows to the rooms either side. */
+/** The paging dots between arrows to the rooms either side of the one shown; All zones is first in
+ * `rooms`. */
 export function floorZoneDots(
   rooms: readonly ZoneTab[],
   activeKey: string | undefined,
@@ -196,8 +197,9 @@ export function floorZoneDots(
   const dots = html`<div class="floor-zone-dots" aria-hidden="true">
     ${rooms.map(({ key }) => html` <span data-zone-dot ?data-current=${key === current}></span>`)}
   </div>`;
+  const at = rooms.findIndex(({ key }) => key === current);
   const [previous, next] = renderPageArrows(
-    allZones ? { previous: wrappedRoom(rooms, 0, -1), next: wrappedRoom(rooms, 0, 1) } : null,
+    at < 0 ? null : { previous: wrappedRoom(rooms, at, -1), next: wrappedRoom(rooms, at, 1) },
     floorMapCopy(),
     page,
   );
@@ -206,9 +208,7 @@ export function floorZoneDots(
     >${
       rooms.length < 2
         ? nothing
-        : html`<div class="floor-paging-line" ?data-all-zones=${allZones}>
-            ${previous}${dots}${next}
-          </div>`
+        : html`<div class="floor-paging-line">${previous}${dots}${next}</div>`
     }`;
 }
 

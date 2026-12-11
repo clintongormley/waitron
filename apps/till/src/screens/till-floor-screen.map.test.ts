@@ -236,7 +236,12 @@ it("gives the phone map top space and fills both paging dots", async () => {
     active!.style.color = "var(--wt-color-text)";
     expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);
     expect(getComputedStyle(inactive!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-    const hints = [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')];
+    expect(
+      [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')].some((hint) =>
+        hint.checkVisibility(),
+      ),
+    ).toBe(false);
+    const hints = [...controls.querySelectorAll('.floor-paging-line > [part="page-hint"]')];
     expect(hints.map((hint) => hint.querySelector("wt-icon")?.getAttribute("name"))).toEqual([
       "chevron-left",
       "chevron-right",
@@ -251,7 +256,7 @@ it("gives the phone map top space and fills both paging dots", async () => {
   }
 });
 
-it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
+it("fits the phone's room map to its whole width, with no arrow drawn over the plan", async () => {
   const previous = { width: innerWidth, height: innerHeight };
   try {
     await page.viewport(390, 844);
@@ -267,22 +272,15 @@ it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
     });
     const map = mapOf(el);
     await vi.waitFor(() => expect(map.tableOpener("t2")).toBeTruthy());
-    const arrow = map.shadowRoot!.querySelector("[data-page-next]")!;
-    const hint = arrow.querySelector("wt-icon")!;
-    expect(hint.checkVisibility()).toBe(true);
+    expect(map.swipeZones?.next?.name).toBe("Patio");
+    expect(map.shadowRoot!.querySelector("[data-page-next]")!.checkVisibility()).toBe(false);
     const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
-    const bar = hint.getBoundingClientRect();
-    const table = shape.getBoundingClientRect();
-    expect(arrow.getBoundingClientRect().left).toBeGreaterThanOrEqual(table.right);
-    expect(bar.left - table.right).toBeGreaterThanOrEqual(30);
-    expect(bar.left - table.right).toBeLessThanOrEqual(34);
-    expect(bar.bottom).toBeGreaterThan(table.top);
-    expect(bar.top).toBeLessThan(table.bottom);
+    const paging = shape.getBoundingClientRect().toJSON();
     el.zones = [zone()];
     await el.updateComplete;
     await map.updateComplete;
-    expect(map.shadowRoot!.querySelector("[data-page-next]")).toBeNull();
-    expect(shape.getBoundingClientRect().right).toBeGreaterThan(table.right);
+    expect(map.hasAttribute("data-room-paging")).toBe(false);
+    expect(shape.getBoundingClientRect().toJSON()).toEqual(paging);
   } finally {
     await page.viewport(previous.width, previous.height);
   }
