@@ -1650,7 +1650,8 @@ mark, removes trailing zeros and includes the saved unit where applicable. For e
 
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
 Pass `amount` and `unitName` for an extra measured per dish, or `perDish` for a counted extra.
-The label leaves the count off when there is one.
+The label leaves the count off when there is one. Put a `+ ` before the label and use
+`kitchenExtraStyles` with `class="dish-extras"` on the lines below the dish name.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device

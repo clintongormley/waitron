@@ -261,10 +261,15 @@ describe("A738 order item previews", () => {
     await userEvent.click(row.querySelector<HTMLButtonElement>("button.summary")!);
     await el.updateComplete;
     expect(
-      [...row.querySelectorAll(".preview-quantity")].map((cell) => cell.textContent!.trim()),
-    ).toEqual(["1 ×", `${fraction} kg × Staff cheese`, "2 ×"]);
+      [...row.querySelectorAll("[data-preview-dish] > .preview-quantity")].map((cell) =>
+        cell.textContent!.trim(),
+      ),
+    ).toEqual(["1 × Staff soup (Large)", "2 × Staff water"]);
+    expect(row.querySelector("[data-preview-extra]")?.textContent?.trim()).toBe(
+      `+ ${fraction} kg × Staff cheese`,
+    );
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
-      "Staff soup (Large), 2 Staff water",
+      "Staff soup (Large), 2 × Staff water",
     );
   });
 
@@ -282,7 +287,7 @@ describe("A738 order item previews", () => {
       "No. 11 · Ana",
     );
     expect(row.querySelector(".elapsed")?.textContent?.trim()).toBe("· 2 min");
-    expect(row.querySelector(".summary")?.textContent).toContain("2 Staff water");
+    expect(row.querySelector(".summary")?.textContent).toContain("2 × Staff water");
     expect(buttons(row)).toEqual(["Handed over"]);
   });
 
@@ -300,7 +305,7 @@ describe("A738 order item previews", () => {
     });
     const row = rowOf(el, sent.id);
     expect(row.querySelector(".state")?.textContent?.trim()).toBe(
-      "0.375 Staff soup (Large), 2 Staff water · not paid",
+      "0.375 × Staff soup (Large), 2 × Staff water · not paid",
     );
     expect(row.querySelector("[data-count]")).toBeNull();
     expect(buttons(row)).toEqual([]);
@@ -343,11 +348,12 @@ describe("A738 order item previews", () => {
     expect(preview.hidden).toBe(false);
     expect(preview.querySelectorAll("[data-preview-dish]")).toHaveLength(2);
     expect(preview.querySelector("[data-preview-dish]")!.textContent).toContain("2 × Croquette");
+    expect(summary().querySelector(".dishes")?.textContent).toContain("2 × Croquette");
     expect(
       [...preview.querySelectorAll("[data-preview-extra]")].map((extra) =>
         extra.textContent?.trim(),
       ),
-    ).toEqual(["0.25 kg × Staff cheese", "2 × Lime", "Sauce"]);
+    ).toEqual(["+ 0.25 kg × Staff cheese", "+ 2 × Lime", "+ Sauce"]);
     expect(preview.textContent).toContain("No salt <please>");
     expect(preview.querySelector("please")).toBeNull();
     expect(preview.id).toBe(summary().getAttribute("aria-controls"));

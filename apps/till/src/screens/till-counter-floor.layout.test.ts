@@ -253,7 +253,7 @@ it("on a 390 px phone, an opened Counter order's items start on its 16 px text c
 
   const item = opened!.querySelector<HTMLElement>(".order-preview li")!;
   const number = opened!.querySelector<HTMLElement>(".number")!;
-  expect(getComputedStyle(item.parentElement!).listStylePosition).toBe("inside");
+  expect(getComputedStyle(item).listStyleType).toBe("none");
   expect(item.getBoundingClientRect().left).toBeCloseTo(number.getBoundingClientRect().left, 0);
   expect(number.getBoundingClientRect().left - opened!.getBoundingClientRect().left).toBeCloseTo(
     16,

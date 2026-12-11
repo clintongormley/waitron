@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formatDayLength, formatMoney } from "@waitron/shared";
+import { formatDayLength, formatMoney, formatQuantityName } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 import { quantityText } from "./dish-format.js";
@@ -29,7 +29,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
   const dishes = order.items
     .map(({ quantity, name }) => {
       const count = quantityText(quantity);
-      return count === "1" ? name : `${count} ${name}`;
+      return count === "1" ? name : formatQuantityName(count, name);
     })
     .join(", ");
   const minutes =
@@ -175,7 +175,6 @@ export const counterListRowStyles = css`
   }
   .counter-list-row .order-preview > ul {
     padding-inline: var(--wt-space-4);
-    list-style-position: inside;
   }
   .counter-list-row .order-preview .controls {
     display: flex;

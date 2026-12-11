@@ -35,7 +35,14 @@ describe("till-make-now", () => {
     expect(el.shadowRoot!.textContent).toContain("2 × Lager");
     expect(el.shadowRoot!.textContent).toContain("Size: Large");
     expect(el.shadowRoot!.textContent).not.toContain("Glass size");
-    expect(el.shadowRoot!.textContent).toContain("+ Lime");
+    const dish = el.shadowRoot!.querySelector("li")!.firstElementChild!;
+    const extra = [...el.shadowRoot!.querySelectorAll("li span")].find(
+      (line) => line.childElementCount === 0 && line.textContent?.trim() === "+ Lime",
+    )!;
+    expect.soft(getComputedStyle(dish).fontWeight).toBe(getComputedStyle(extra).fontWeight);
+    expect(extra.getBoundingClientRect().left - dish.getBoundingClientRect().left).toBeCloseTo(
+      parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3")),
+    );
     expect(el.shadowRoot!.textContent).toContain("Cold");
     const dismissed = vi.fn();
     el.addEventListener("dismiss", dismissed);
@@ -77,10 +84,10 @@ describe("till-make-now", () => {
             },
           ],
         });
-        const details = [...el.shadowRoot!.querySelectorAll(".detail")].map((span) =>
+        const details = [...el.shadowRoot!.querySelectorAll(".dish-extras > span")].map((span) =>
           span.textContent!.trim(),
         );
-        expect(el.shadowRoot!.querySelector("strong")!.textContent).toBe(dish);
+        expect(el.shadowRoot!.querySelector("li")!.firstElementChild!.textContent).toBe(dish);
         expect(details).toEqual([ham, "+ 2 × Lima"]);
       } finally {
         setContentLanguages(priorLanguages);

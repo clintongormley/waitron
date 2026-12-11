@@ -21,6 +21,7 @@ import type { OverviewRow } from "../state/kitchen-overview.js";
 import { extraNutrition } from "./diet-badges.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { kitchenExtraStyles } from "./kitchen-extra-styles.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { optionAnswers } from "./option-snapshot.js";
 
@@ -70,6 +71,8 @@ export function ageAccentClasses(band: TimingBand, reducedMotion?: boolean): str
 }
 
 export const kitchenBoardStyles = css`
+  ${kitchenExtraStyles}
+
   .width-probe {
     height: 0;
   }
@@ -122,10 +125,8 @@ export const kitchenBoardStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .item-modifiers,
   .item-crossrefs,
   .item-customisation,
-  .line-modifiers,
   .line-crossrefs,
   .line-customisation {
     display: flex;
@@ -134,10 +135,8 @@ export const kitchenBoardStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  .item-modifiers,
   .item-crossrefs,
   .item-note,
-  .line-modifiers,
   .line-crossrefs,
   .line-note {
     color: var(--wt-color-text-muted);
@@ -413,7 +412,7 @@ export function dishModifiers(item: DishLines, prefix: string): TemplateResult |
   const modifiers = item.modifiers ?? [];
   const answers = optionAnswers(item.optionSnapshots, { reads: "kitchen" });
   if (modifiers.length === 0 && answers.length === 0) return nothing;
-  return html`<span class="${prefix}-modifiers">
+  return html`<span class="${prefix}-modifiers dish-extras">
     ${answers.map((answer) => html`<span class="modifier-answer">${answer}</span>`)}
     ${modifiers.map(
       (modifier, i) =>
