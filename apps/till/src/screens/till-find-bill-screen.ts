@@ -175,7 +175,12 @@ export class TillFindBillScreen extends LitElement {
   @state() private found: number | null = null;
   @state() private more = false;
   @state() private listLoading: "list" | "more" | null = null;
-  @state() private listError: { page: "list" | "more"; view: FailedReadView } | null = null;
+  /** `through` is the last page the failed read was to show, which Try again reads up to. */
+  @state() private listError: {
+    page: "list" | "more";
+    view: FailedReadView;
+    through: number;
+  } | null = null;
   #page = 0;
   /** The last page a refresh under way reads; Show more pressed meanwhile adds one. */
   #refresh: { through: number } | null = null;
@@ -504,7 +509,9 @@ export class TillFindBillScreen extends LitElement {
       }, 200);
     else void this.#read();
   }
-  async #read(more = false): Promise<void> {
+  /** Reads from the next page with `more`, otherwise from the first, through to `through` (at least
+   * one page), showing each as it answers. */
+  async #read(more = false, through = 0): Promise<void> {
     if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     this.#cancel();
     const generation = this.#generation;
@@ -518,15 +525,20 @@ export class TillFindBillScreen extends LitElement {
       this.#page = 0;
       this.#opened = undefined;
     }
+    const last = Math.max(page, through);
     try {
-      const result = await this.#readPage(page, controller.signal);
-      if (generation !== this.#generation || !this.active || !this.isConnected) return;
-      this.#take(result, page, more ? this.rows : []);
+      for (let next = page; next <= last; next++) {
+        const result = await this.#readPage(next, controller.signal);
+        if (generation !== this.#generation || !this.active || !this.isConnected) return;
+        this.#take(result, next, more || next > page ? this.rows : []);
+        if ((next + 1) * result.pageSize >= result.total) break;
+      }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
       this.listError = {
-        page: more ? "more" : "list",
+        page: more || this.rows.length > 0 ? "more" : "list",
         view: failedTillRead(error, "find_page.load_failed"),
+        through: last,
       };
     } finally {
       if (generation === this.#generation) this.listLoading = null;
@@ -562,6 +574,7 @@ export class TillFindBillScreen extends LitElement {
       this.listError = {
         page: read.length === 0 ? "list" : "more",
         view: failedTillRead(error, "find_page.load_failed"),
+        through: refresh.through,
       };
     } finally {
       if (generation === this.#generation) {
@@ -771,7 +784,11 @@ export class TillFindBillScreen extends LitElement {
     const failure =
       error &&
       html`<div class="read-error" data-list-error>
-        ${firstReadNotice(error.view, () => void this.#read(error.page === "more"), error.page === "list")}
+        ${firstReadNotice(
+          error.view,
+          () => void (error.page === "more" ? this.#read(true, error.through) : this.#read()),
+          error.page === "list",
+        )}
       </div>`;
     if (error?.page === "list") return failure;
     if (this.listLoading === "list")

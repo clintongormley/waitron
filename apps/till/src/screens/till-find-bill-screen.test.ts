@@ -1950,15 +1950,16 @@ it("readAgain with no rows shown says the list is loading, not that it is empty"
   await ready(el);
 });
 /** Six sales in pages of two, headed by a new sale once `fresh`; while `hold`, each read waits for
- * its release. */
+ * its release; the page `fail` names is refused. */
 function heldPages() {
-  const box = { fresh: false, hold: false };
+  const box = { fresh: false, hold: false, fail: null as number | null };
   const held: { page: string; release: () => void }[] = [];
   const source = findBillApi(async (url) => {
     if (url.pathname.endsWith("options")) return json(billOptions);
     if (url.pathname === "/api/bills") return json(listPage([]));
     const page = Number(url.searchParams.get("page"));
     if (box.hold) await new Promise<void>((release) => held.push({ page: `${page}`, release }));
+    if (page === box.fail) throw new TypeError("Failed to fetch");
     const sales = [...(box.fresh ? [0] : []), 1, 2, 3, 4, 5, 6].map(pagedSale);
     const rows = sales.slice(page * 2, page * 2 + 2);
     return json({ rows, total: sales.length, page, pageSize: 2, dates: resolvedDates });
@@ -2021,6 +2022,36 @@ it("Show more pressed while readAgain is reading adds its page only once every r
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-list-more]")!.hasAttribute("loading")).toBe(false),
   );
+});
+async function failRereadOnSecondPage(el: Screen, box: ReturnType<typeof heldPages>["box"]) {
+  await type(el, "fish");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await showMore(el, 4);
+  await showMore(el, 6);
+  box.fail = 1;
+  el.readAgain();
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("[data-list-error] [data-first-read-retry]"),
+    ).not.toBeNull(),
+  );
+  expect(shownIds(el)).toEqual(["sale-1", "sale-2"]);
+  box.fail = null;
+}
+const allSix = ["sale-1", "sale-2", "sale-3", "sale-4", "sale-5", "sale-6"];
+it("Try again after readAgain failed part-way through the sales reads every page it had left", async () => {
+  const { box, ...source } = heldPages();
+  const { el, fetcher } = await mount(source);
+  await failRereadOnSecondPage(el, box);
+  const before = requests(fetcher).length;
+
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-list-error] [data-first-read-retry]")!,
+  );
+
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(allSix));
+  expect(el.shadowRoot!.querySelector("[data-list-more], [data-list-error]")).toBeNull();
+  expect(pagesAsked(fetcher, before)).toEqual(["1", "2"]);
 });
 it("returning from a sale missing from the refreshed results shows the list without an error", async () => {
   let returning = false;
