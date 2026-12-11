@@ -78,8 +78,8 @@ export async function correctiveReceiptPrints(
 
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective});
- * for a receipt's, when `printReceipt` and `cfg`'s device may print receipts, queues its original on
- * that device's receipt printer when one resolves.
+ * for a receipt's, when `cfg`'s device may print receipts, queues its original on that device's
+ * receipt printer when one resolves.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -90,13 +90,12 @@ export async function deliverPartialCorrective(
     id: string;
     requestedBy: string;
     delivery: InvoiceCorrectionDelivery | null;
-    printReceipt: boolean;
   },
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
   if (fullInvoice)
     await sendFiledCorrective(tx, deps, cfg, request, saleId, request.delivery ?? undefined);
-  else if (request.printReceipt)
+  else
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
       if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
       await enqueueOriginalReceipt(

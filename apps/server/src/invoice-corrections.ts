@@ -603,9 +603,9 @@ export async function listWaitingCardRefunds(
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when `asked`
- * says print and `cfg`'s device may print receipts, queues its original on that device's receipt
- * printer when one resolves.
+ * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when `cfg`'s
+ * device may print receipts, queues its original on that device's receipt printer when one
+ * resolves.
  */
 export async function fileCorrectionIn(
   tx: Transaction,
@@ -615,7 +615,7 @@ export async function fileCorrectionIn(
   authz: RecordCorrectionInput["authz"],
   /** Null when filed automatically, with nobody asking. */
   endedBy: string | null,
-  asked?: { expectedSplit?: readonly SplitLine[]; print: true },
+  expectedSplit?: readonly SplitLine[],
 ): Promise<SaleId> {
   const correction = await openCorrection(tx, correctionId);
   const { completed, legs } = await readSettledMoney(tx, correction);
@@ -638,8 +638,8 @@ export async function fileCorrectionIn(
     AS_ADMITTED,
   );
   const fullInvoice = preview.fullInvoice === true;
-  if (asked?.expectedSplit !== undefined)
-    await refuseChangedSplit(tx, saleId, preview, asked.expectedSplit, paying);
+  if (expectedSplit !== undefined)
+    await refuseChangedSplit(tx, saleId, preview, expectedSplit, paying);
   if ((await deps.backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
     throw new AppError("invoice_correction.chain_unsound", { saleId });
 
@@ -675,7 +675,7 @@ export async function fileCorrectionIn(
     deps,
     cfg,
     { saleId: correctiveSaleId, fullInvoice },
-    { ...correction, printReceipt: asked?.print === true },
+    correction,
   );
   return correctiveSaleId;
 }
@@ -692,10 +692,15 @@ export async function fileInvoiceCorrectionNow(
   request: { expectedSplit: readonly SplitLine[] },
   actor: { personId: string; authz: AuthzInput },
 ): Promise<InvoiceCorrectionView> {
-  await fileCorrectionIn(tx, deps, cfg, correctionId, actor.authz, actor.personId, {
-    expectedSplit: request.expectedSplit,
-    print: true,
-  });
+  await fileCorrectionIn(
+    tx,
+    deps,
+    cfg,
+    correctionId,
+    actor.authz,
+    actor.personId,
+    request.expectedSplit,
+  );
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 

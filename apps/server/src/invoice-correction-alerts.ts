@@ -195,7 +195,6 @@ export async function fileCorrectionAutomatically(
           correctionId,
           { invoiceCorrectionId: correctionId },
           null,
-          { print: true },
         );
       });
   } catch (error) {

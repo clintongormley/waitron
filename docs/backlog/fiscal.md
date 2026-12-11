@@ -1422,8 +1422,9 @@ cash correction prints its receipt and a card one does not
 ([plan](../superpowers/plans/2026-11-24-give-money-back.md), D14).
 _2026-12-11 (A2011): reversed by the owner ("any time we issue any type of receipt or invoice we
 must either print it or email it, by law"): an automatic filing now prints a receipt's corrective
-as a person's filing does, on the device that opened the correction when it may print receipts;
-a replayed request still prints nothing more._
+as a person's filing does, on the device that opened the correction when it may print receipts and
+its receipt printer resolves; a replayed request still prints nothing more. The done screen's "Its
+corrective receipt can be printed from Find a bill." is gone._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-11-29 (CORRECT-FULL-INVOICE, its corrective's way): The corrective goes out once, when it is filed, and the give-back form's
@@ -1451,6 +1452,7 @@ longer available, then create an alert"). Money back under way's end screen does
 printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
 Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3)._
 _2026-12-11 (A2006): that line now reads "Receipt correction: available in Find a bill. It was not printed."; for a correction that takes the receipt to zero it reads "Cancellation receipt: available in Find a bill. It was not printed." (A2006 follow-up)._
+_2026-12-11 (A2011): that line is gone._
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._

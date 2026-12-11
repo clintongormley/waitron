@@ -1,13 +1,10 @@
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  deviceProfiles,
-  devices,
   incidents,
   invoiceCorrections,
-  printJobs,
   sales,
   refunds,
   tenders,
@@ -20,7 +17,6 @@ import { markIncidentHandled, previewCorrectionAmounts } from "@waitron/core";
 import { persons } from "@waitron/identity";
 import type { Logger } from "@waitron/server-kit";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter } from "@waitron/printing";
 import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { takeBillPayment } from "./bill-payments.js";
@@ -29,6 +25,7 @@ import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import { fileInvoiceCorrectionNow, openInvoiceCorrection } from "./invoice-corrections.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
 import { refundSettledTender } from "./tender-refunds.js";
@@ -374,39 +371,20 @@ const nextNumbers = () =>
   v.db.all<{ n: number }>(
     sql`select sum((select coalesce(max(sales.invoice_number), 0) + 1 from sales where sales.series_id = invoice_series.id)) as n from invoice_series`,
   )[0]!.n;
-/** The print jobs of the corrective that filed `correctionId`. */
+/** The print jobs of the corrective that filed `correctionId`: kind, printer and whether a copy. */
 async function receiptJobsOf(correctionId: string) {
   const { correctiveSaleId } = await correctionOf(correctionId);
   expect(correctiveSaleId).not.toBeNull();
-  return v.db
-    .select({ id: printJobs.id })
-    .from(printJobs)
-    .where(eq(printJobs.saleId, correctiveSaleId!));
-}
-/** Gives the till a receipt printer and a profile allowing `print-receipt` until the case ends. */
-async function letTheTillPrintReceipts() {
-  const printer = await inTx(v, (tx) =>
-    createPrinter(tx, { name: "Receipts", transport: "cloud_poll", pollId: randomUUID() }),
+  return v.db.all(
+    sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${correctiveSaleId}`,
   );
-  const [till] = await v.db
-    .select({
-      profileId: deviceProfiles.id,
-      capabilities: deviceProfiles.capabilities,
-      receiptPrinterId: devices.receiptPrinterId,
-    })
-    .from(devices)
-    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-    .where(eq(devices.id, v.deviceId));
-  const capabilities = till!.capabilities as string[];
-  const set = async (to: string[], receiptPrinterId: string | null) => {
-    await v.db
-      .update(deviceProfiles)
-      .set({ capabilities: to })
-      .where(eq(deviceProfiles.id, till!.profileId));
-    await v.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, v.deviceId));
-  };
-  onTestFinished(() => set(capabilities, till!.receiptPrinterId));
-  await set([...capabilities, "print-receipt"], printer.id);
+}
+/** The drawer jobs of the original and corrective sales of `correctionId`. */
+async function drawerJobsOf(saleId: SaleId, correctionId: string) {
+  const { correctiveSaleId } = await correctionOf(correctionId);
+  return v.db.all(
+    sql`select id from print_jobs where sale_id in (${saleId}, ${correctiveSaleId}) and kind = 'drawer'`,
+  );
 }
 const FILING_REFUSED = "invoice_correction.filing_refused";
 
@@ -589,7 +567,8 @@ describe("automatic filing of a correction whose money is all back", () => {
   });
 
   it("prints the receipt of an automatic filing once, as a person's filing prints it, opening no drawer", async () => {
-    await letTheTillPrintReceipts();
+    const printer = await letTheTillPrintReceipts(v);
+    const printed = [{ kind: "document", printerId: printer.id, copy: 0 }];
     const asked = await fifteenBack();
     const expectedSplit = await splitOf(asked.saleId, "15.00");
     await inTx(v, (tx) =>
@@ -602,25 +581,44 @@ describe("automatic filing of a correction whose money is all back", () => {
         { personId: v.adminId, authz: { sessionId: v.operator.sessionId } },
       ),
     );
-    expect(await receiptJobsOf(asked.correctionId)).toHaveLength(1);
+    expect(await receiptJobsOf(asked.correctionId)).toEqual(printed);
 
     at(1);
     const t = await paidOnTheReader();
     const correctionId = await open(t.saleId, "10.00");
     await cardLeg(t, correctionId, "10.00");
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
-    expect(await receiptJobsOf(correctionId)).toHaveLength(1);
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
 
     // A later pass over the filed correction prints nothing more.
     await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
     await recoverTenderRefunds(v.deps);
-    const jobs = await receiptJobsOf(correctionId);
-    expect(jobs).toHaveLength(1);
-    expect(
-      v.db.all(
-        sql`select kind from print_jobs where sale_id in (${t.saleId}, ${(await correctionOf(correctionId)).correctiveSaleId}) and kind = 'drawer'`,
-      ),
-    ).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+    expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
+  });
+
+  it("prints the receipt once when the background check files a correction left open with all its money back", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const t = await paidOnTheReader();
+    const correctionId = await open(t.saleId, "10.00");
+    expect(await cardLeg(t, correctionId, "10.00", standIn(true).backend)).toMatchObject({
+      state: "completed",
+    });
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "open" });
+    const before = salesCount();
+
+    at(1);
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    expect(salesCount()).toBe(before + 1);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    const printed = [{ kind: "document", printerId: printer.id, copy: 0 }];
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+
+    at(2);
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    await recoverTenderRefunds(v.deps);
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+    expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
   });
 
   it("files nothing while refunds are paused, and files on the first pass after", async () => {

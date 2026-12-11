@@ -309,10 +309,10 @@ export function resultHeading(outcome: GiveBackOutcome): StringKey {
   return positive(completedTotal(outcome)) ? "give_back.result_partial" : "give_back.result_failed";
 }
 
-/** What went back, what waits, and why anything did not, from the write's answer. A receipt's own
- * correction (an R5) prints its own receipt, whichever way the money went back. A full invoice's,
- * including a receipt's correction filed against the full invoice it was made into, says it is in
- * Find a bill unless the box is sending or has sent its corrective invoice. */
+/** What went back, what waits, and why anything did not, from the write's answer. Says nothing of a
+ * receipt's own corrective (an R5). A full invoice's, including a receipt's correction filed against
+ * the full invoice it was made into, says it is in Find a bill unless the box is sending or has sent
+ * its corrective invoice. */
 function outcomeLines(
   { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
