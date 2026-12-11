@@ -245,25 +245,47 @@ async function longPress(el: Panel, node: HTMLElement) {
   await el.updateComplete;
 }
 
-it("takes a tap on the arrow after a long press on the row as the row's tap", async () => {
+it("takes a long press on the row as the row's tap, and a tap on the arrow after it as the next", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
   const details = collect(el, "sent-line-info");
+  const serves = collect(el, "serve-lines");
   await longPress(el, rowButton(el, "bravas"));
-  expect(details).toHaveLength(1);
-  expect(portions(el)).toEqual([]);
-  await tap(el, arrow("bravas"));
   expect(expanded(el, "bravas")).toBe("true");
+  expect(opened(el)).toEqual([[false, null, ["Serve 1", "Serve 2"]]]);
   expect(portions(el)).toHaveLength(2);
+  await tap(el, arrow("bravas"));
+  expect(expanded(el, "bravas")).toBe("false");
+  expect(portions(el)).toEqual([]);
+  expect([details, serves]).toEqual([[], []]);
 });
 
-it("takes a long press on the arrow as the row's long press", async () => {
+it("takes a long press on the arrow as a tap on it", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
   const details = collect(el, "sent-line-info");
-  await longPress(el, find(el, `${arrow("bravas")} wt-icon`)!);
-  expect(details).toEqual([{ lineId: "bravas", workingOrderId: "b1", kind: "fired" }]);
-  expect(portions(el)).toEqual([]);
-  await tap(el, arrow("bravas"));
+  const serves = collect(el, "serve-lines");
+  const icon = () => find(el, `${arrow("bravas")} wt-icon`)!;
+  await longPress(el, icon());
+  expect(opened(el)).toEqual([[false, null, ["Serve 1", "Serve 2"]]]);
   expect(portions(el)).toHaveLength(2);
+  await longPress(el, icon());
+  expect(opened(el)).toEqual([]);
+  expect(portions(el)).toEqual([]);
+  expect([details, serves]).toEqual([[], []]);
+});
+
+it("takes a long press on an unfolded portion as a tap on it, its row staying unfolded", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+  const details = collect(el, "sent-line-info");
+  const serves = collect(el, "serve-lines");
+  await tap(el, rowButton(el, "bravas"));
+  const opens = collect(el, "sent-row-opened");
+  await longPress(el, portions(el)[1]!.querySelector<HTMLElement>("[data-sent-row]")!);
+  expect(opened(el)).toEqual([[true, null, ["Serve 1"]]]);
+  expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
+  expect(expanded(el, "bravas")).toBe("true");
+  expect(portions(el)).toHaveLength(3);
+  expect(opens).toHaveLength(1);
+  expect([details, serves]).toEqual([[], []]);
 });
 
 it("opens each unfolded portion on its own, and Serve 1 sends that portion only", async () => {

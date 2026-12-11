@@ -1234,34 +1234,53 @@ it("closes when the bill changes or no row holds its line any more", async () =>
   expect(opened(el)).toEqual([]);
 });
 
-it.each<[string, Partial<CurrentOrderRow>]>([
-  ["a released row", { readyAt: at(59) }],
-  ["a row not yet released", { released: false, firedAt: null }],
-])("holding %s opens the dish window, and does not open the row", async (_row, over) => {
-  const el = await mount(sentCurrent([sentDish("bravas", over)]));
+it.each<[string, CurrentOrders]>([
+  ["a ready dish", sentCurrent([sentDish("bravas", { readyAt: at(59) })])],
+  [
+    "a dish not yet released",
+    sentCurrent([sentDish("bravas", { released: false, firedAt: null })]),
+  ],
+  [
+    "a held dish",
+    sentCurrent([], [sentGroup("g", [sentDish("bravas", { released: false, firedAt: null })])]),
+  ],
+  [
+    "a served dish",
+    sentCurrent([sentDish("bravas", { servedQuantity: "1.000", servedAt: at(59) })]),
+  ],
+])("holding %s opens its row once, and holding it again closes it", async (_row, data) => {
+  const el = await mount(data);
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
+  const opens = collect(el, "sent-row-opened");
+  let presses = 0;
+  el.parentElement!.addEventListener("pointerdown", () => presses++);
   const dish = find(el, toggle("bravas"))!;
-  dish.dispatchEvent(
-    new PointerEvent("pointerdown", {
-      bubbles: true,
-      composed: true,
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 10,
-      clientY: 10,
-    }),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  window.dispatchEvent(
-    new PointerEvent("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 }),
-  );
-  dish.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+  await userEvent.click(dish, { delay: 600 });
   await el.updateComplete;
-  expect(details).toEqual([{ lineId: "bravas", workingOrderId: "b1", kind: "fired" }]);
-  expect(serves).toEqual([]);
+  expect(opened(el).map(([line]) => line)).toEqual(["bravas"]);
+  expect(opens).toHaveLength(1);
+  expect(presses).toBe(1);
+  await userEvent.click(dish, { delay: 600 });
+  await el.updateComplete;
   expect(opened(el)).toEqual([]);
+  expect(opens).toHaveLength(1);
+  expect(details).toEqual([]);
+  expect(serves).toEqual([]);
+});
+
+it("holding a dish while busy opens its row, and serves nothing", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas")]), { busy: true });
+  const serves = collect(el, "serve-lines");
+  const opens = collect(el, "sent-row-opened");
+  // A touch hold's release, which need not bring a click.
+  pointer(find(el, toggle("bravas"))!, "pointerdown", 1);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  pointer(window, "pointerup", 1);
+  await el.updateComplete;
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
+  expect(opens).toHaveLength(1);
+  expect(serves).toEqual([]);
 });
 
 it("draws the opened row as the new rows' box, its text in full colour and weight", async () => {
