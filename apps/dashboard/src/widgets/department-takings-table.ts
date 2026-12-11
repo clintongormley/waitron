@@ -28,6 +28,7 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       key: "department",
       label: t("reports.department"),
       rowHeader: true,
+      pinned: "start",
       cell: (row) => (row.active === false ? `${name(row)} · ${t("reports.inactive")}` : name(row)),
       sortValue: name,
     },

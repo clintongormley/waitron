@@ -329,6 +329,7 @@ describe("dashboard-sales-screen", () => {
     const root = el.shadowRoot!;
     const row = reportRoot(root, "department").querySelector('[data-row-key="dining"]');
     expect(row).not.toBeNull();
+    expect(getComputedStyle(row!.querySelector('th[scope="row"]')!).position).toBe("sticky");
     expect([...row!.querySelectorAll("td")].map((td) => td.textContent?.trim())).toEqual([
       "€80.00",
       "€96.00",

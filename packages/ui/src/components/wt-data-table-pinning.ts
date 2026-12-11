@@ -25,6 +25,13 @@ export const tablePinningStyles = css`
     inset-inline-start: 0;
   }
 
+  @media (width <= 768px) {
+    [data-scroll-cue] [data-pinned="start"] {
+      max-inline-size: max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)));
+      overflow-wrap: anywhere;
+    }
+  }
+
   [data-pinned="end"] {
     inset-inline-end: 0;
   }
@@ -45,6 +52,10 @@ export const tablePinningStyles = css`
   [data-pinned="start"]:not([colspan])::before {
     inset-inline-end: 0;
     border-inline-end: 1px solid var(--wt-color-border);
+  }
+
+  [data-scroll-cue]:not([data-overflowing]) [data-pinned="start"]::before {
+    border-inline-end-width: 0;
   }
 
   [data-pinned="end"]::before {

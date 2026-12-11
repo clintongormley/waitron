@@ -126,7 +126,7 @@ export interface DataTableColumn<Row> {
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
   choosable?: "shown" | "hidden";
-  /** Use `start` on the first column of a flat table whose controls act on individual cells.
+  /** Use `start` on the first column of a flat table with static rows or individual cell controls.
    * Use `end` to hold the last column at the trailing edge. */
   pinned?: "start" | "end";
   /** Keep the whole cell outside row activation, including blank space beside its action. */
@@ -1070,8 +1070,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
   readonly #showScrollCue = (): void => {
     const scroll = this.#observedScroll;
     if (!scroll?.hasAttribute("data-scroll-cue")) return;
-    const remaining = scroll.scrollWidth - scroll.clientWidth - Math.abs(scroll.scrollLeft);
-    scroll.toggleAttribute("data-more-columns", remaining >= 1);
+    const overflow = scroll.scrollWidth - scroll.clientWidth;
+    scroll.toggleAttribute("data-overflowing", overflow > 0);
+    scroll.toggleAttribute("data-more-columns", overflow - Math.abs(scroll.scrollLeft) >= 1);
   };
 
   #cancelNarrowFrame(): void {

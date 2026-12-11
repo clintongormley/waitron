@@ -206,6 +206,51 @@ describe("dashboard-overview-screen", () => {
     },
   );
 
+  it("keeps a long department name beside the last figure after scrolling on a phone", async () => {
+    const previous = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 900);
+    try {
+      setLocale("es-ES");
+      const name = "Terraza del jardín de invierno junto al restaurante";
+      const api = stubApi({
+        getSalesOverview: vi.fn().mockResolvedValue({
+          ...overview,
+          departmentTakings: [
+            {
+              departmentId: "terrace",
+              departmentName: name,
+              active: true,
+              byMethod: [],
+              billsClosed: { count: 53, total: "1790.04" },
+            },
+          ],
+        }),
+      });
+      const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+      await flush(el);
+      const table = el.shadowRoot!.querySelector('[data-test="department-table"]')!.shadowRoot!;
+      const scroll = table.querySelector<HTMLElement>(".scroll")!;
+      const heading = table.querySelector("thead th")!;
+      const label = table.querySelector('tbody th[scope="row"]')!;
+      const figure = label.parentElement!.lastElementChild!;
+      const start = scroll.getBoundingClientRect().left + scroll.clientLeft;
+      scroll.scrollLeft = scroll.scrollWidth;
+      expect(scroll.scrollLeft).toBeGreaterThan(0);
+      expect(heading.getBoundingClientRect().left).toBeCloseTo(start, 0);
+      expect(label.getBoundingClientRect().left).toBeCloseTo(start, 0);
+      expect(label.textContent!.trim()).toBe(name);
+      expect(figure.textContent!.trim()).toBe("53 · 1790,04 €");
+      expect(figure.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        label.getBoundingClientRect().right,
+      );
+      expect(figure.getBoundingClientRect().right).toBeLessThanOrEqual(
+        scroll.getBoundingClientRect().right + 1,
+      );
+    } finally {
+      await page.viewport(...previous);
+    }
+  });
+
   it("loads today's overview on connect and renders the takings totals", async () => {
     const api = stubApi();
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });

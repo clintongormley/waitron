@@ -71,15 +71,9 @@ export const profileEquipmentStyles = css`
   @media (max-width: 768px) {
     wt-data-table[data-test="printer-assignments"]::part(printer-assignment-name) {
       display: block;
-      max-inline-size: max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)));
-      overflow-wrap: anywhere;
     }
   }
   @media (width > 768px) {
-    wt-data-table[data-test="printer-assignments"]::part(column-name)::before,
-    wt-data-table[data-test="printer-assignments"]::part(printer-job-cell)::before {
-      border-inline-end: 0;
-    }
     wt-data-table[data-test="printer-assignments"]::part(printer-name-line) {
       display: flex;
       align-items: baseline;
