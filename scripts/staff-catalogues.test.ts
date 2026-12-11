@@ -213,7 +213,7 @@ function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
 function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(find_bill|find_page|receipt_screen|refund_ack|split|document)\.|^(full_invoice\.(make|make_hint|show)|customer_change\.title|give_back\.title|tender_refund\.(choose|completed)|cancel_credit\.(approvers_failed|refused_payment_in_flight))$|^(action\.(print_receipt|reprint)|equipment\.(invoice|none_printer)|invoice\.(print_on|print_on_copy|printer|receipt_paper))$/.test(
+      /^(find_bill|find_page|receipt_screen|refund_ack|split|document)\.|^(full_invoice\.(make|make_hint|show)|customer_change\.title|give_back\.title|tender_refund\.(choose|completed|pending|failed)|cancel_credit\.(approvers_failed|refused_payment_in_flight|keep|done_action))$|^(action\.(print_receipt|reprint)|equipment\.(invoice|none_printer)|invoice\.(print_on|print_on_copy|printer|receipt_paper))$/.test(
         key,
       ),
     ),

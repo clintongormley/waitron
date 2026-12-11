@@ -113,6 +113,8 @@ export const catalanFindBill = {
   "action.reprint": "Torna a imprimir",
   "cancel_credit.approvers_failed":
     "No s’ha pogut carregar la llista de persones que ho poden autoritzar.",
+  "cancel_credit.done_action": "Fet",
+  "cancel_credit.keep": "Conserva el compte",
   "cancel_credit.refused_payment_in_flight":
     "Hi ha un pagament amb targeta pendent en aquest compte.",
   "customer_change.title": "Canvia el client",
@@ -189,6 +191,9 @@ export const catalanFindBill = {
     "La factura d’aquest compte ja s’ha anul·lat en un altre dispositiu.",
   "tender_refund.choose": "Pagament original",
   "tender_refund.completed": "S’han retornat els diners. La factura original no canvia.",
+  "tender_refund.failed":
+    "No s’ha pogut fer la devolució. Aquest intent no ha retornat cap import.",
+  "tender_refund.pending": "La devolució està pendent de confirmació.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFindBill = {
@@ -243,4 +248,5 @@ export const valencianFindBill = {
   "split.credited_elsewhere": "El tiquet d’este compte ja s’ha anul·lat en un altre dispositiu.",
   "split.credited_elsewhere_full":
     "La factura d’este compte ja s’ha anul·lat en un altre dispositiu.",
+  "tender_refund.failed": "No s’ha pogut fer la devolució. Este intent no ha retornat cap import.",
 } satisfies Partial<Record<StringKey, string>>;

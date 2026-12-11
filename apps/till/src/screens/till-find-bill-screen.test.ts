@@ -140,7 +140,11 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   async (language) => {
     const { el } = await mount(answering([transactionRow()]), language);
     await ready(el);
-    expect(topBar(el).heading).toBe(t("find_bill.open", language));
+    expect(topBar(el).heading).toBe(t("find_bill.title", language));
+    expect(topBar(el).heading).not.toBe(t("find_bill.title", "en-GB"));
+    if (language === "ca-ES-valencia") {
+      expect(topBar(el).heading).not.toBe(t("find_bill.title", "ca-ES"));
+    }
     expect(topBar(el).subtitle).toBe(t("find_page.paid_today", language));
     expect(topBar(el).subtitle).not.toBe(t("find_page.paid_today", "en-GB"));
     const dates = await openSheet(el, "days");
@@ -149,6 +153,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     await userEvent.click(todayRow);
     await pick(el, "kind", "corrective");
     expect(topBar(el).subtitle).toBe(t("find_page.issued_today", language));
+    expect(topBar(el).subtitle).not.toBe(t("find_page.issued_today", "en-GB"));
   },
 );
 
@@ -703,6 +708,8 @@ it.each([
     await (field as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     const input = field.shadowRoot!.querySelector("input")!;
     expect(input.placeholder).toBe(hint);
+    if (language.startsWith("ca-"))
+      expect(input.placeholder).not.toBe(t("find_page.transaction_search", "en-GB"));
     const style = getComputedStyle(input);
     const placeholder = getComputedStyle(input, "::placeholder");
     expect(placeholder.fontFamily).toBe(PHONE_FONT);
