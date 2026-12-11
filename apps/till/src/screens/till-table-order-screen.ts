@@ -60,8 +60,7 @@ import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
-import { ContentLanguageController, formatDecimalInput, leaveCoordinatorFor } from "@waitron/ui";
-import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
+import { ContentLanguageController, formatDecimalInput } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
@@ -74,13 +73,15 @@ import {
   type TakeOverAsked,
 } from "./till-table-order-split-panel.js";
 import {
-  billTargetPicker,
-  tableTargetPicker,
   TableOrderMoveDishes,
   type DishDestination,
   type TableOrderMoveOptions,
 } from "./till-table-order-move-panel.js";
-import { tableActionPanel } from "./table-action-panel.js";
+import {
+  TableOrderActionWindow,
+  type TableOrderActionWindowOptions,
+  type TableVerb,
+} from "./till-table-order-action-window.js";
 import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
@@ -141,13 +142,7 @@ import "../widgets/diet-filter.js";
 import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
-import {
-  partyHeadingName,
-  partyTablesLabel,
-  partyTitle,
-  seatedRead,
-  type SeatedRead,
-} from "../widgets/table-targets.js";
+import { partyTablesLabel, partyTitle, type SeatedRead } from "../widgets/table-targets.js";
 import {
   billLabel,
   billName,
@@ -220,7 +215,6 @@ import { heldGroupNames } from "../state/fire-group-name.js";
 import { draftMoveNames } from "./draft-course-heading.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
@@ -228,17 +222,11 @@ import { itemsPayLines } from "../state/bill-payment.js";
 import { billHasUnsent } from "../state/bill-unsent.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type SentRow } from "../state/sent-sections.js";
-import {
-  pickGroups,
-  sameBillPicks,
-  samePicks,
-  type PickGroups,
-  type Picks,
-} from "../state/portion-selection.js";
+import { pickGroups, type PickGroups, type Picks } from "../state/portion-selection.js";
 import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
 import type { SplitPicks, SplitSelection } from "../state/split-selection.js";
-import { sameGuestCount, type SplitGuestsDetail } from "../widgets/guest-count.js";
+import type { SplitGuestsDetail } from "../widgets/guest-count.js";
 import {
   billActionRow,
   billActions,
@@ -305,8 +293,6 @@ function shownName(product: TillProduct): string {
   return lineProductName(product) || t("basket.not_offered");
 }
 
-/** The table actions that name a table: Move guests, Join a table and Move this bill. */
-type TableVerb = "move" | "join" | "move-bill";
 export type ActionVerb = TableVerb | "merge" | "move-dishes";
 
 export type MoveDishesDetail = {
@@ -317,16 +303,6 @@ export type MoveDishesDetail = {
 /** The pay section's controls by what a tap on one starts: the tender's Cash and Card, the
  * bill-payment ways and Pay the rest, or the handheld's Pay. */
 type PayControl = "tender" | "bill-pay" | "sheet";
-
-interface ActionDraft {
-  tableId: string | null;
-  picks: Picks;
-  moveTo: DishDestination | undefined;
-  whole: ReadonlySet<string>;
-  billPicks: ReadonlyMap<string, Picks>;
-  staying: string;
-  leaving: string;
-}
 
 /** Move this bill's choice: to a table, with who the picker showed seated there, or to the counter. */
 export interface MoveBillDetail {
@@ -368,18 +344,6 @@ export type SplitRefusal = {
  * nothing on screen has said the refusal and the app says it on its banner. */
 export interface SplitRefusalDeclinedDetail {
   refusal: SplitRefusal;
-}
-
-function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {
-  return (
-    a.tableId === b.tableId &&
-    a.moveTo === b.moveTo &&
-    samePicks(a.picks, b.picks) &&
-    samePicks(a.whole, b.whole) &&
-    sameBillPicks(a.billPicks, b.billPicks) &&
-    sameGuestCount(a.staying, b.staying) &&
-    sameGuestCount(a.leaving, b.leaving)
-  );
 }
 
 function namesCustomer(bill: PartyBill): boolean {
@@ -789,7 +753,6 @@ export class TillTableOrderScreen extends LitElement {
   @state() private actionVerb: ActionVerb | null = null;
   /** The table Split a table takes away, once chosen. */
   @state() private splitTableId: string | null = null;
-  #relocationPrompt: object | null = null;
   /** The party-name dialog, while open: the name it starts from and a refusal beside the field. */
   @state() private naming: { value: string; refusal: string } | null = null;
   /** The Name this bill window, while open: the bill, the name it starts from and a refusal. */
@@ -814,10 +777,11 @@ export class TillTableOrderScreen extends LitElement {
   readonly #pickerOptions = TillTableOrderScreen.pickerOptions(this);
   readonly #splitPanel = new TableOrderSplitPanel(this.#pickerOptions);
   readonly #moveDishes = new TableOrderMoveDishes(this.#pickerOptions);
+  readonly #actionWindow = new TableOrderActionWindow(this.#pickerOptions);
 
   private static pickerOptions(
     screen: TillTableOrderScreen,
-  ): TableOrderSplitOptions & TableOrderMoveOptions {
+  ): TableOrderSplitOptions & TableOrderMoveOptions & TableOrderActionWindowOptions {
     return {
       host: screen,
       get splitTableId() {
@@ -889,6 +853,19 @@ export class TillTableOrderScreen extends LitElement {
       get relocationRefusal() {
         return screen.relocationRefusal;
       },
+      set relocationRefusal(value) {
+        screen.relocationRefusal = value;
+      },
+      get splitPanel() {
+        return screen.#splitPanel;
+      },
+      get moveDishes() {
+        return screen.#moveDishes;
+      },
+      editorOpen: () =>
+        screen.naming !== null || screen.billNaming !== null || screen.counting !== null,
+      focusMenuOpener: () => screen.#focusMenuOpener(),
+      shownBills: () => screen.#shownBills(),
       get takeOverPending() {
         return screen.takeOverPending;
       },
@@ -910,53 +887,36 @@ export class TillTableOrderScreen extends LitElement {
       set moveDishesTo(value) {
         screen.moveDishesTo = value;
       },
-      actionsChanged: () => screen.#actionScope?.changed(),
+      actionsChanged: () => screen.#actionWindow.actionsChanged(),
       actionControlCurrent: (event) => screen.#actionControlCurrent(event),
       savedGuestCount: () => screen.#savedGuestCount(),
-      moveActionBaseline: () => screen.#moveActionBaseline(),
-      actionsHoldWork: () => screen.#actionsHoldWork(),
-      closeActions: () => screen.#closeActions(),
+      moveActionBaseline: () => screen.#actionWindow.moveActionBaseline(),
+      actionsHoldWork: () => screen.#actionWindow.actionsHoldWork(),
+      closeActions: () => screen.#actionWindow.closeActions(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
-      setReopenedSplitBaseline: () => {
-        screen.#actionBaseline = {
-          ...screen.#actionPayload(),
-          whole: new Set(),
-          billPicks: new Map(),
-          staying: screen.#savedGuestCount(),
-          leaving: "",
-        };
-      },
-      focusStep: () => {
-        screen.#stepFocus = "step";
-      },
-      stepFocusPending: () => screen.#stepFocus !== undefined,
-      clearRelocation: () => {
-        screen.#relocationPrompt = null;
-        screen.relocationRefusal = "";
-      },
+      setReopenedSplitBaseline: () => screen.#actionWindow.setReopenedSplitBaseline(),
+      focusStep: () => screen.#actionWindow.focusStep(),
+      stepFocusPending: () => screen.#actionWindow.stepFocusPending,
+      clearRelocation: () => screen.#actionWindow.clearRelocation(),
       allergy: () => screen.#allergy()?.snapshot ?? null,
       nameForLine: (line) => screen.#nameForLine(line),
       waitingMark: (line) => screen.#waitingMark(line),
       pickContents: (line, dishes, lines) => screen.#pickContents(line, dishes, lines),
       money: (amount) => screen.#money(amount),
-      leavingActions: (choose) => screen.#leavingActions(choose),
-      prepareRelocation: (verb, table, proceed) => screen.#prepareRelocation(verb, table, proceed),
-      retireActions: () => screen.#retireActions(),
-      sendTableAction: (verb, table, prompt) => screen.#sendTableAction(verb, table, prompt),
+      leavingActions: (choose) => screen.#actionWindow.leavingActions(choose),
+      prepareRelocation: (verb, table, proceed) =>
+        screen.#actionWindow.prepareRelocation(verb, table, proceed),
+      retireActions: () => screen.#actionWindow.retireActions(),
+      sendTableAction: (verb, table, prompt) =>
+        screen.#actionWindow.sendTableAction(verb, table, prompt),
       shownBillLabel: () => screen.#shownBillLabel(),
       dishSources: () => screen.#dishSources(),
       dishGroupsFor: (sources) => screen.#dishGroupsFor(sources),
-      tableTargets: () => screen.#tableTargets(),
-      otherOpenBills: () => screen.#otherOpenBills(),
-      watchActions: () => screen.#watchActions(),
+      tableTargets: () => screen.#actionWindow.tableTargets(),
+      otherOpenBills: () => screen.#actionWindow.otherOpenBills(),
+      watchActions: () => screen.#actionWindow.watchActions(),
     };
   }
-
-  readonly #actionId = {};
-  #actionScope?: DraftScope<ActionDraft>;
-  #actionBaseline?: ActionDraft;
-  #actionLeave?: LeaveCoordinator;
-  #actionOpening = 0;
 
   #actionControlCurrent(event: Event): boolean {
     const control = event.currentTarget as HTMLElement;
@@ -968,81 +928,8 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #actionPayload(): ActionDraft {
-    return {
-      tableId: this.splitTableId,
-      picks: new Set(this.moveDishesPicks),
-      moveTo: this.#moveDishes.chosen(),
-      whole: new Set(this.splitPicks.whole),
-      billPicks: new Map(this.splitPicks.picks),
-      staying: this.splitStaying,
-      leaving: this.splitLeaving,
-    };
-  }
-
-  /** What the panel holds now is what its unsaved work is measured from. */
-  #moveActionBaseline(): void {
-    this.#actionBaseline = this.#actionPayload();
-    this.#actionScope?.commit(this.#actionBaseline);
-  }
-
-  /** An untouched staying side follows the stored count; a typed one stays, measured against it. */
-  #followStoredGuests(): void {
-    if (this.actionStep !== "split-table-pick") return;
-    const stored = this.#savedGuestCount();
-    const baseline = this.#actionBaseline!;
-    if (sameGuestCount(stored, baseline.staying)) return;
-    if (sameGuestCount(this.splitStaying, baseline.staying)) this.splitStaying = stored;
-    this.#actionBaseline = { ...baseline, staying: stored };
-    this.#actionScope?.commit(this.#actionBaseline);
-  }
-
   get dishActionOpen(): boolean {
-    return (
-      this.actionVerb === "move-dishes" ||
-      this.actionStep === "split-table" ||
-      this.actionStep === "split-table-pick"
-    );
-  }
-
-  #watchActions(): void {
-    if (!this.dishActionOpen) {
-      this.#retireActions();
-      return;
-    }
-    if (this.#actionScope) return;
-    this.#actionLeave = leaveCoordinatorFor(this);
-    if (!this.#actionLeave) return;
-    this.#actionBaseline ??= this.#actionPayload();
-    this.#actionScope = this.#actionLeave.register<ActionDraft>({
-      id: this.#actionId,
-      parent: this,
-      current: () => this.#actionPayload(),
-      snapshot: (value) => ({
-        ...value,
-        picks: new Set(value.picks),
-        whole: new Set(value.whole),
-        billPicks: new Map(value.billPicks),
-      }),
-      equal: sameActionDraft,
-      restore: (value) => {
-        this.splitTableId = value.tableId;
-        this.moveDishesPicks = new Set(value.picks);
-        this.moveDishesTo = value.moveTo;
-        this.splitPicks = { whole: new Set(value.whole), picks: new Map(value.billPicks) };
-        this.splitStaying = value.staying;
-        this.splitLeaving = value.leaving;
-      },
-    });
-    this.#actionScope.commit(this.#actionBaseline);
-  }
-
-  #retireActions(): void {
-    this.#actionOpening++;
-    this.#actionScope?.dispose();
-    this.#actionScope = undefined;
-    this.#actionBaseline = undefined;
-    this.#actionLeave = undefined;
+    return this.#actionWindow.dishActionOpen;
   }
 
   @property({ attribute: false }) draftStore?: WorkingOrderStore | null;
@@ -1320,10 +1207,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#move.close();
     super.disconnectedCallback();
     this.#serviceDialogs.disconnect();
-    this.#actionOpening++;
-    this.#actionScope?.dispose();
-    this.#actionScope = undefined;
-    this.#actionLeave = undefined;
+    this.#actionWindow.disconnect();
     this.#draftDishes.resetAutomaticRouting();
     this.#watchedDraft?.stop();
     this.#watchedDraft = undefined;
@@ -1526,7 +1410,7 @@ export class TillTableOrderScreen extends LitElement {
    * removes a closed step. */
   protected override update(changed: PropertyValues<this>): void {
     closeHiddenDialogs(this, changed, (pane) => this.#requestPane(pane));
-    this.#noteStepFocus();
+    this.#actionWindow.noteStepFocus();
     super.update(changed);
   }
 
@@ -1579,7 +1463,7 @@ export class TillTableOrderScreen extends LitElement {
     const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
     if (switched) {
       this.#opening.cancel();
-      this.#closeActions();
+      this.#actionWindow.closeActions();
       this.fireGroupPending = null;
       this.servePending = null;
       if (this.wide) this.view = "menu";
@@ -1610,10 +1494,10 @@ export class TillTableOrderScreen extends LitElement {
     )
       this.#dispatch("split-table-leave", {});
     this.#serviceDialogs.watchServe();
-    this.#watchActions();
-    this.#followStoredGuests();
+    this.#actionWindow.watchActions();
+    this.#actionWindow.followStoredGuests();
     this.#moveDishes.countDestination();
-    if (changed.has("busy") && this.busy) this.#actionScope?.changed();
+    if (changed.has("busy") && this.busy) this.#actionWindow.actionsChanged();
     if (changed.has("busy")) this.#splitPanel.followBusyFocus();
     this.#updateSetMenuDisplay();
     if (
@@ -1666,7 +1550,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#placeOrderPanels();
     this.#refocusMenu();
     this.#refocusAfterPrintChoice();
-    this.#placeStepFocus();
+    this.#actionWindow.placeStepFocus();
     focusSheetOverCovered(this.renderRoot as ShadowRoot);
     this.#draftDishes.watchAutomaticRouting();
     this.#sizeOrderDock();
@@ -1718,46 +1602,6 @@ export class TillTableOrderScreen extends LitElement {
     trigger?.focus();
   }
 
-  #noteStepFocus(): void {
-    if (this.actionStep === this.#drawnStep) return;
-    const panel = this.renderRoot.querySelector("[data-action-panel]");
-    const active = (this.renderRoot as ShadowRoot).activeElement;
-    const inPanel = panel !== null && active !== null && panel.contains(active);
-    if (this.actionStep === "closed") {
-      if (inPanel) this.#stepFocus = "menu";
-    } else if (inPanel) this.#stepFocus = "step";
-    this.#drawnStep = this.actionStep;
-  }
-
-  get #tableActionCanOpen(): boolean {
-    // A new panel waits behind an editor. An already open panel keeps its draft underneath it.
-    const editing = this.naming !== null || this.billNaming !== null || this.counting !== null;
-    return (
-      !editing ||
-      this.renderRoot.querySelector<WtDialog>("[data-table-action-dialog]")?.open === true
-    );
-  }
-
-  #placeStepFocus(): void {
-    const focus = this.#stepFocus;
-    this.#stepFocus = undefined;
-    if (focus === "menu") {
-      this.#focusMenuOpener();
-      return;
-    }
-    if (focus !== "step") return;
-    const dialog = this.renderRoot.querySelector<WtDialog>("[data-action-panel]");
-    if (dialog === null) return;
-    if (!this.#tableActionCanOpen) {
-      this.#stepFocus = "step";
-      return;
-    }
-    void dialog.updateComplete.then(() => {
-      if (dialog.open && dialog.isConnected)
-        dialog.querySelector<HTMLElement>("[data-action-heading]")?.focus({ preventScroll: true });
-    });
-  }
-
   /** The step's buttons draw after the screen does, and only then does the panel have its height. */
   async #scrollIntoViewOnceDrawn(panel: HTMLElement): Promise<void> {
     const drawing = [...panel.querySelectorAll("*")].flatMap((node) =>
@@ -1776,9 +1620,6 @@ export class TillTableOrderScreen extends LitElement {
     const notice = this.renderRoot.querySelector<HTMLElement>(selector);
     if (notice !== null) await this.#scrollIntoViewOnceDrawn(notice);
   }
-
-  #drawnStep: ActionStep = "closed";
-  #stepFocus?: "step" | "menu";
 
   /** Copies the dock's height to `--order-dock-size` on the dock's parent, so the order's lines and
    * the action panel are scrolled clear of it (0 side by side, `dockSize`). Measured at once when
@@ -1939,7 +1780,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #back(): void {
-    this.#actionOpening++;
+    this.#actionWindow.invalidateOpening();
     this.dispatchEvent(new CustomEvent("back-to-floor", { bubbles: true, composed: true }));
   }
 
@@ -2057,7 +1898,7 @@ export class TillTableOrderScreen extends LitElement {
                 </section>`
               : this.#ordering(draft)
           }
-          ${this.#actionPanel()}
+          ${this.#actionWindow.actionPanel()}
         </div>
         ${this.#orderDock(draft)} ${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
         ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#nameDialog()}
@@ -3056,154 +2897,12 @@ export class TillTableOrderScreen extends LitElement {
     return shown === undefined ? undefined : billLabel(shown);
   }
 
-  #tableTargets(): TableState[] {
-    const own = new Set(this.party?.tableIds ?? []);
-    const keepOwn = this.actionVerb === "move" && own.size > 1;
-    const partyZoneId = this.#partyZoneId();
-    const zoneId = this.actionVerb === "join" ? partyZoneId : null;
-    const ownRoomFirst = (table: TableState) =>
-      partyZoneId !== null && table.zoneId === partyZoneId ? 0 : 1;
-    const tables = pickableTables(
-      this.tables.filter((table) => zoneId === null || table.zoneId === zoneId),
-      this.zones,
-    ).sort((a, b) => ownRoomFirst(a) - ownRoomFirst(b));
-    const owned = keepOwn ? tables.filter((table) => own.has(table.id)) : [];
-    return [...owned, ...tables.filter((table) => !own.has(table.id))];
-  }
-
-  /** The zone of the first of the party's tables this screen knows with one; null when none. */
-  #partyZoneId(): string | null {
-    for (const id of this.party?.tableIds ?? []) {
-      const zoneId = this.tables.find((table) => table.id === id)?.zoneId;
-      if (zoneId != null) return zoneId;
-    }
-    return null;
-  }
-
-  /** The party's other open bills holding no payment, pending or received, which merge offers,
-   * each with its name. The server decides whether it takes the chosen one. */
-  #otherBills(): PartyBill[] {
-    return this.#otherOpenBills().filter((bill) => !bill.hasPayments);
-  }
-
-  /** The party's other open bills, one holding a payment included, which Move dishes offers. */
-  #otherOpenBills(): PartyBill[] {
-    const party = this.party;
-    if (party === null) return [];
-    return this.#shownBills().filter(
-      (bill) =>
-        bill.workingOrderId !== this.orderId && bill.partyId === party.id && bill.status === "open",
-    );
-  }
-
-  #closeActions(): void {
-    this.#relocationPrompt = null;
-    this.relocationRefusal = "";
-    this.#retireActions();
-    this.actionStep = "closed";
-    this.actionVerb = null;
-    this.splitTableId = null;
-    this.#splitPanel.reset();
-    this.moveDishesPicks = new Set();
-    this.moveDishesTo = undefined;
-  }
-
   #dispatch(type: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  #chooseVerb(verb: ActionVerb): void {
-    this.#relocationPrompt = null;
-    this.relocationRefusal = "";
-    this.actionVerb = verb;
-    if (verb === "move-dishes") {
-      this.moveDishesPicks = new Set();
-      this.moveDishesTo = undefined;
-      const opening = ++this.#actionOpening;
-      const ready = () => {
-        if (!this.isConnected || opening !== this.#actionOpening || this.actionVerb !== verb)
-          return;
-        this.actionStep = "move-dishes";
-        this.#stepFocus = "step";
-        this.#watchActions();
-      };
-      const event = new CustomEvent("move-dishes-open", {
-        detail: { ready },
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      });
-      if (this.dispatchEvent(event)) ready();
-      return;
-    }
-    this.actionStep = "pick";
-    this.#stepFocus = "step";
-    this.#watchActions();
-  }
-
-  #prepareRelocation(
-    verb: TableRelocationOpenDetail["verb"],
-    table: TableState | null,
-    proceed: (prompt: object) => void,
-  ): void {
-    const prompt = {};
-    const step = this.actionStep;
-    const action = this.actionVerb;
-    this.#relocationPrompt = prompt;
-    this.relocationRefusal = "";
-    const current = () =>
-      this.isConnected &&
-      this.#relocationPrompt === prompt &&
-      this.actionStep === step &&
-      this.actionVerb === action;
-    const ready = () => {
-      if (current()) proceed(prompt);
-    };
-    const refused = (message: string) => {
-      if (current()) this.relocationRefusal = message;
-    };
-    const opening = new CustomEvent<TableRelocationOpenDetail>("table-relocation-open", {
-      detail: { verb, table, prompt, ready, refused },
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-    });
-    if (this.dispatchEvent(opening)) ready();
-  }
-
-  #pickTable(table: TableState): void {
-    if (this.actionStep === "move-dishes-table") {
-      this.#prepareRelocation("move-dishes", table, (prompt) => {
-        this.#moveDishes.chooseTable(table, prompt);
-      });
-      return;
-    }
-    const verb: TableVerb =
-      this.actionVerb === "move" || this.actionVerb === "move-bill" ? this.actionVerb : "join";
-    this.#prepareRelocation(verb, table, (prompt) => this.#sendTableAction(verb, table, prompt));
-  }
-
-  #sendTableAction(verb: TableVerb, table: TableState, prompt: object): void {
-    const tableId = table.id;
-    if (verb === "move") this.#dispatch("move-guests", { toTableId: tableId, prompt });
-    else if (verb === "move-bill")
-      this.#dispatch("move-bill", {
-        to: { tableId, seated: seatedRead(table) },
-        prompt,
-      } satisfies MoveBillDetail);
-    else this.#dispatch("join-tables", { tableId, prompt });
-    this.#closeActions();
-  }
-
-  #moveBillToCounter(): void {
-    this.#prepareRelocation("move-bill", null, (prompt) => {
-      this.#dispatch("move-bill", { to: { counter: true }, prompt } satisfies MoveBillDetail);
-      this.#closeActions();
-    });
-  }
-
   #openNaming(): void {
-    this.#closeActions();
+    this.#actionWindow.closeActions();
     this.naming = { value: this.party?.name ?? "", refusal: "" };
   }
 
@@ -3233,7 +2932,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #openBillNaming(): void {
-    this.#closeActions();
+    this.#actionWindow.closeActions();
     const shown = this.#shownBills().find((bill) => bill.workingOrderId === this.orderId);
     if (shown === undefined) return;
     this.billNaming = { billId: shown.workingOrderId, value: shown.billName ?? "", refusal: "" };
@@ -3268,7 +2967,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #openCounting(): void {
-    this.#closeActions();
+    this.#actionWindow.closeActions();
     this.counting = { value: this.#savedGuestCount(), refusal: "" };
   }
 
@@ -3302,17 +3001,6 @@ export class TillTableOrderScreen extends LitElement {
     ></till-party-guests-dialog>`;
   }
 
-  /** Read directly from the baseline, since a screen just put back has no scope to ask yet. A
-   * question is checked anywhere in the till: replacing this step's scope would close one covering
-   * it. */
-  #actionsHoldWork(): boolean {
-    const baseline = this.#actionBaseline;
-    return (
-      (baseline !== undefined && !sameActionDraft(baseline, this.#actionPayload())) ||
-      leaveCoordinatorFor(this)?.isAsking() === true
-    );
-  }
-
   /** The word the order screen gives a held dish, and the course it waits for when it has one. */
   #waitingMark(line: TabLine): string {
     if (line.waitsInHeldGroup !== true) return "";
@@ -3320,126 +3008,17 @@ export class TillTableOrderScreen extends LitElement {
     return line.course === undefined ? held : `${held} · ${line.course.name}`;
   }
 
-  #pickBill(bill: PartyBill): void {
-    this.#dispatch("merge-bills", { fromBillId: bill.workingOrderId });
-    this.#closeActions();
-  }
-
   @state() private relocationRefusal = "";
-
-  readonly #beforeTableActionClose = async (reason: LeaveReason): Promise<boolean> => {
-    if (this.busy) return false;
-    if (this.actionStep === "move-dishes-table") {
-      this.#moveDishes.backToDishes();
-      return false;
-    }
-    if (this.splitAsking) {
-      this.#splitPanel.leaveQuestion();
-      void this.#splitPanel.focusOnceDrawn("[data-split-confirm]");
-      return false;
-    }
-    const opening = this.#actionOpening;
-    const step = this.actionStep;
-    if (this.#actionScope) {
-      const result = await this.#actionLeave!.request({
-        scopes: [this.#actionId],
-        reason,
-        proceed() {},
-      });
-      if (result !== "proceeded") return false;
-    }
-    if (
-      !this.isConnected ||
-      this.busy ||
-      opening !== this.#actionOpening ||
-      step !== this.actionStep
-    )
-      return false;
-    this.#relocationPrompt = null;
-    this.relocationRefusal = "";
-    if (step !== "split-table-pick") return true;
-    this.splitTableId = null;
-    this.#splitPanel.reset();
-    this.actionStep = "split-table";
-    this.#moveActionBaseline();
-    this.#actionScope?.changed();
-    this.#watchActions();
-    return false;
-  };
-
-  #actionPanel(): TemplateResult | typeof nothing {
-    if (this.actionStep === "closed") return nothing;
-    const bill = this.actionVerb === "merge" || this.actionVerb === "move-bill";
-    const label =
-      this.actionVerb === "move-dishes"
-        ? t("table.action_move_dishes")
-        : t(bill ? "table.bill_actions" : "table.actions_title");
-    return tableActionPanel(
-      this.#tableActionCanOpen,
-      this.#beforeTableActionClose,
-      (event) => {
-        if (event.target !== event.currentTarget) return;
-        event.stopPropagation();
-        this.#closeActions();
-        this.#stepFocus = "menu";
-      },
-      this.#actionSection(),
-      label,
-    );
-  }
-
-  #actionSection(): TemplateResult | typeof nothing {
-    switch (this.actionStep) {
-      case "closed":
-        return nothing;
-      case "pick":
-        return this.#targetPicker();
-      case "move-dishes":
-        return this.#moveDishes.step();
-      case "move-dishes-table":
-        return this.#tablePicker();
-      case "split-table":
-        return this.#splitPanel.tableStep();
-      case "split-table-pick":
-        return this.#splitPanel.pickStep();
-    }
-  }
 
   #fromMenu(event: Event, choose: () => void): void {
     if (!this.#actionControlCurrent(event)) return;
     const opener = (event.currentTarget as HTMLElement).closest("[data-party-menu]")
       ? "[data-party-menu]"
       : "[data-table-menu]";
-    this.#leavingActions(() => {
+    this.#actionWindow.leavingActions(() => {
       this.#menuOpener = opener;
       if (this.wide) this.#orderBeforeWide = true;
       choose();
-    });
-  }
-
-  /** A ⋮ item or switcher choice that leaves an open step asks first, as Back does, while the step
-   * holds a choice. */
-  #leavingActions(choose: () => void): void {
-    if (!this.#actionScope) {
-      choose();
-      return;
-    }
-    const opening = this.#actionOpening;
-    const step = this.actionStep;
-    void this.#actionLeave!.request({
-      scopes: [this.#actionId],
-      reason: "navigation",
-      proceed: () => {
-        if (
-          !this.isConnected ||
-          this.busy ||
-          opening !== this.#actionOpening ||
-          step !== this.actionStep
-        )
-          return;
-        this.#closeActions();
-        choose();
-      },
     });
   }
 
@@ -3460,8 +3039,10 @@ export class TillTableOrderScreen extends LitElement {
         newBillBusy: this.newBillBusy,
         place: () => this.#placeOrderPanels(),
         onSwitch: (workingOrderId) =>
-          this.#leavingActions(() => this.#dispatch("switch-bill", { workingOrderId })),
-        onNewBill: () => this.#leavingActions(() => this.#dispatch("new-bill", {})),
+          this.#actionWindow.leavingActions(() =>
+            this.#dispatch("switch-bill", { workingOrderId }),
+          ),
+        onNewBill: () => this.#actionWindow.leavingActions(() => this.#dispatch("new-bill", {})),
       })}
       ${this.#billActions()}
     </div>`;
@@ -3473,7 +3054,7 @@ export class TillTableOrderScreen extends LitElement {
     const action = (name: string, key: StringKey, choose: () => void) =>
       billActionRow(key, (event) => this.#fromMenu(event, choose), { action: name });
     const verb = (name: ActionVerb, key: StringKey) =>
-      action(name, key, () => this.#chooseVerb(name));
+      action(name, key, () => this.#actionWindow.chooseVerb(name));
     const { invoice, receipt, cancelCredit, reopen } = this.#billDocumentItems(shown);
     const empty = emptyOpenBill(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
     // Closing never frees the table, so the party's only bill is not offered; the server refuses it
@@ -3493,7 +3074,7 @@ export class TillTableOrderScreen extends LitElement {
       invoice,
       receipt,
       shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
-      shown.status === "open" && this.#otherBills().length > 0
+      shown.status === "open" && this.#actionWindow.otherBills().length > 0
         ? verb("merge", "table.action_merge_bills")
         : nothing,
       this.#movable() ? verb("move-bill", "table.action_move_bill") : nothing,
@@ -3610,7 +3191,7 @@ export class TillTableOrderScreen extends LitElement {
 
   openFloorPartyAction(action: FloorPartyAction): void {
     if (this.loading || this.busy || this.party === null) return;
-    this.#leavingActions(() => {
+    this.#actionWindow.leavingActions(() => {
       this.#menuOpener = "[data-party-menu]";
       if (this.wide) this.#orderBeforeWide = true;
       if (action === "finish") this.#dispatch("finish-table", {});
@@ -3621,11 +3202,11 @@ export class TillTableOrderScreen extends LitElement {
   #chooseTableAction(action: TablePartyAction): void {
     switch (action) {
       case "allergy":
-        this.#closeActions();
+        this.#actionWindow.closeActions();
         this.#dispatch("edit-party-allergy", {});
         break;
       case "kitchen-note":
-        this.#closeActions();
+        this.#actionWindow.closeActions();
         this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu");
         break;
       case "name":
@@ -3635,12 +3216,10 @@ export class TillTableOrderScreen extends LitElement {
         this.#openCounting();
         break;
       case "split-table":
-        this.actionStep = "split-table";
-        this.#stepFocus = "step";
-        this.#watchActions();
+        this.#actionWindow.openSplit();
         break;
       default:
-        this.#chooseVerb(action);
+        this.#actionWindow.chooseVerb(action);
     }
   }
 
@@ -3691,78 +3270,6 @@ export class TillTableOrderScreen extends LitElement {
    * and `tab.not_open`. */
   #movable(): boolean {
     return this.party !== null && this.#chargeable();
-  }
-
-  #targetPicker(): TemplateResult {
-    const forTables =
-      this.actionVerb === "move" || this.actionVerb === "join" || this.actionVerb === "move-bill";
-    if (forTables) return this.#tablePicker();
-    return billTargetPicker(
-      this.#otherBills(),
-      this.#shownBillLabel(),
-      this.busy,
-      (amount) => this.#money(amount),
-      (bill, event) => {
-        if (this.#actionControlCurrent(event)) this.#pickBill(bill);
-      },
-    );
-  }
-
-  #tablePicker(): TemplateResult {
-    const moveBill = this.actionVerb === "move-bill";
-    const moveDishes = this.actionStep === "move-dishes-table";
-    const closed = (zoneId: string | null) =>
-      this.zones.some((zone) => zone.id === zoneId && zone.closed);
-    const targets = this.#tableTargets();
-    const label = this.#tablePickerHeading();
-    return tableTargetPicker({
-      targets,
-      moveBill,
-      moveDishes,
-      partyId: this.party?.id,
-      busy: this.busy,
-      refusal: this.relocationRefusal,
-      label,
-      showLabel: moveBill || moveDishes || this.actionVerb === "move",
-      title: t(
-        moveDishes
-          ? "table.action_move_dishes"
-          : moveBill
-            ? "table.action_move_bill"
-            : this.actionVerb === "move"
-              ? "table.action_move_guests"
-              : "table.action_join",
-      ),
-      subtitle: moveDishes
-        ? this.#moveDishes.subtitle()
-        : moveBill
-          ? (this.#shownBillLabel() ?? "")
-          : this.party === null
-            ? ""
-            : this.actionVerb === "move"
-              ? fill(t("table.move_guests_heading"), {
-                  party: partyHeadingName(this.party, this.tables),
-                })
-              : partyHeadingName(this.party, this.tables),
-      closed,
-      counterClosed: () => closed(this.counterZoneId),
-      onCounter: () => this.#moveBillToCounter(),
-      onPick: (picked) => this.#pickTable(picked),
-    });
-  }
-
-  #tablePickerHeading(): string {
-    if (this.actionStep === "move-dishes-table") return t("table.move_dishes_to");
-    if (this.actionVerb === "move") return t("table.move_guests_to");
-    const party = this.party;
-    if (party === null) return t("table.actions_title");
-    if (this.actionVerb === "move-bill") {
-      const bill = this.#shownBillLabel();
-      return bill === undefined
-        ? t("table.actions_title")
-        : fill(t("table.move_bill_heading").replace(/:$/, ""), { bill });
-    }
-    return t("table.join_heading").replace("{party}", () => partyHeadingName(party, this.tables));
   }
 
   #dishSources(): DishSources {
