@@ -604,7 +604,7 @@ it("Painted in opens its painter through the shell and Close returns to Periods"
     document.removeEventListener("click", preventNativeNavigation);
   }
 });
-it("uses period cards when the dashboard sidebar leaves less than 600 pixels", async () => {
+it("uses phone rows for periods when the dashboard sidebar leaves less than 600 pixels", async () => {
   const key = "waitron-dashboard-sidebar-folded";
   const previous = localStorage.getItem(key);
   try {
@@ -616,7 +616,12 @@ it("uses period cards when the dashboard sidebar leaves less than 600 pixels", a
     await expect.poll(() => periods.getBoundingClientRect().width).toBeLessThan(600);
     expect(periods.getBoundingClientRect().width).toBeGreaterThan(300);
     await expect
-      .poll(() => periods.shadowRoot!.querySelector(".phone-period")?.checkVisibility())
+      .poll(() =>
+        periods.shadowRoot
+          ?.querySelector("wt-data-table")
+          ?.shadowRoot?.querySelector('[data-row-key="period:lunch"] [part="phone-row"]')
+          ?.checkVisibility(),
+      )
       .toBe(true);
     expect(periods.scrollWidth).toBe(periods.clientWidth);
   } finally {
