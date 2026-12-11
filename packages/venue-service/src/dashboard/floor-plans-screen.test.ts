@@ -822,6 +822,19 @@ async function phoneTable(root: ShadowRoot, department: string) {
   return table()!.shadowRoot!;
 }
 
+it("gives empty and populated set lists the same card corners on a phone", async () => {
+  await page.viewport(390, 844);
+  const { root } = await mountScreen();
+  const phone = await phoneTable(root, "Restaurant");
+  const emptyMessage = page.getByText("No sets yet. Add one to place this department's tables.", {
+    exact: true,
+  });
+  await expect.element(emptyMessage).toBeVisible();
+  expect(getComputedStyle(emptyMessage.element().parentElement!).borderRadius).toBe(
+    getComputedStyle(phone.querySelector(".scroll")!).borderRadius,
+  );
+});
+
 it.each(["en", "es"] as const)(
   "at 390 px in %s lists one row per set and opens only that set's zone plans",
   async (locale) => {
@@ -844,6 +857,9 @@ it.each(["en", "es"] as const)(
     const details = rows.map((row) => text(row.querySelector('[part="phone-row-detail"]')!));
     expect(details[0]).toBe(
       `${locale === "en" ? "Periods" : "Periodos"}: ${longName} · ${locale === "en" ? "Zones" : "Zonas"}: Inside (12), Terrace (10)`,
+    );
+    expect(rows[0]!.querySelector('[part="phone-row-detail"]')?.textContent).toContain(
+      "Inside\u00a0(12), Terrace\u00a0(10)",
     );
     expect(details[2]).toContain(VENUE_SERVICE_STRINGS[locale]["floor_plans.not_used"]);
     expect(phone.querySelector("tbody a[href]")).toBeNull();

@@ -512,7 +512,7 @@ export class FloorPlansScreen extends LitElement {
       }
       const periods = set.usedBy.map(({ name }) => name).join(", ") || t("floor_plans.not_used");
       const zoneSummary = zones.map(
-        (zone) => `${zone.name} (${this.zoneCounts(set, zone).onPlan})`,
+        (zone) => `${zone.name}\u00a0(${this.zoneCounts(set, zone).onPlan})`,
       );
       return {
         title: set.name,
@@ -532,6 +532,7 @@ export class FloorPlansScreen extends LitElement {
       initiallyCollapsed
       .rows=${rows}
       .columns=${columns}
+      .emptyMessage=${t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set")}
       .phoneRow=${phoneRow}
       .rowKey=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id) : set.id)}
       .rowParent=${({ set, zone }: SetRow) => (zone ? set.id : null)}
@@ -581,12 +582,12 @@ export class FloorPlansScreen extends LitElement {
                     >`
               }
             </div>`
-          : !department.sets.length
-            ? html`<div class="empty">
-                ${emptyReadMessage(t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set"))}
-              </div>`
-            : this.narrow
-              ? this.phoneSets(department)
+          : this.narrow
+            ? this.phoneSets(department)
+            : !department.sets.length
+              ? html`<div class="empty">
+                  ${emptyReadMessage(t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set"))}
+                </div>`
               : this.grid(department, headingId)
       }
     </section>`;
