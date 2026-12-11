@@ -825,6 +825,8 @@ What each element sends, and what its code does not show at a glance:
   Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
   layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet
   supplies its own inset.
+- `kitchenNoteActionRow(note, choose, disabled)`: include `tablePartyActionStyles` in the host. A
+  long note can end in an ellipsis. The editor shows the full note.
 - `wt-relative-time`: put the words in a sentence of the screen's own ("Updated {time}"). With
   `day-only`, check the time with `isDayOnlyTime` first. `now` (`() => Date`) is for a screen whose
   clock is replaced. Pass `recent-label` (`recentLabel` from the Dashboard wrapper) for a translated

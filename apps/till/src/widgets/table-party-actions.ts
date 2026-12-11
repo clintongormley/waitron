@@ -74,6 +74,28 @@ export function partyActionRow<Action extends string>(
   </button>`;
 }
 
+export function kitchenNoteActionRow(
+  note: string | null,
+  choose: (event: Event, action: "kitchen-note") => void,
+  disabled: boolean,
+) {
+  return html`<button
+    type="button"
+    data-row-choice
+    data-action="kitchen-note"
+    ?disabled=${disabled}
+    @click=${(event: Event) => choose(event, "kitchen-note")}
+  >
+    <wt-menu-row label=${t("kitchen_note.menu_title")}>
+      ${tableActionIcon("kitchen_note.menu_title")}
+      <span class="kitchen-note-value">
+        <span>${note}</span>
+        <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+      </span>
+    </wt-menu-row>
+  </button>`;
+}
+
 export function billRequestRow(
   requested: boolean,
   commandBusy: boolean,
@@ -120,8 +142,25 @@ export const tablePartyActionStyles = css`
     flex: 0 1 auto;
     justify-content: end;
     max-inline-size: 50%;
-    min-inline-size: calc(100% / 3);
+    min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+  .kitchen-note-value {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-menu-row-value-gap);
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    color: var(--wt-color-text-muted);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
+  }
+  .kitchen-note-value span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kitchen-note-value wt-icon {
+    flex: none;
   }
   .bill-request-row[data-actionable] {
     cursor: pointer;

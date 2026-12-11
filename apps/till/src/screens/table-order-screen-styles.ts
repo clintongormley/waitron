@@ -109,7 +109,7 @@ export const tableOrderScreenStyles = css`
       )
     ) {
     display: var(--empty-order-head-display, flex);
-    margin-block-end: var(--empty-order-head-margin, 0px);
+    margin-block-end: var(--empty-order-head-margin, calc(-1 * var(--wt-space-4)));
   }
   .columns {
     --empty-order-head-display: none;

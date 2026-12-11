@@ -11,7 +11,7 @@ import {
   resized,
   showView,
 } from "./till-table-order-screen.test-helpers.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, tokenColour } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "./till-table-order-screen.js";
 import { clearOrderTopOfDock } from "./table-view-scroll.js";
@@ -77,6 +77,16 @@ it("opens the table-wide note from its menu under Allergies", async () => {
   const menu = el.shadowRoot!.querySelector("[data-party-menu]")!;
   expect(menu.shadowRoot!.activeElement).toBe(
     menu.shadowRoot!.querySelector("button[part=trigger]"),
+  );
+});
+
+it("draws the phone Kitchen note strip on the order surface", async () => {
+  await page.viewport(390, 844);
+  const { el } = await mount({ party, kitchenNote: "Together" });
+  await showView(el, "order");
+  expect(orderNote(el)?.checkVisibility()).toBe(true);
+  expect(getComputedStyle(widget(el)).backgroundColor).toBe(
+    tokenColour(el.shadowRoot!, "--wt-color-surface"),
   );
 });
 

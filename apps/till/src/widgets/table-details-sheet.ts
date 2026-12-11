@@ -34,6 +34,7 @@ import {
   allergySummary,
   billRequestRow,
   finishTableButton,
+  kitchenNoteActionRow,
   partyActionRow,
   tablePartyActionStyles,
 } from "./table-party-actions.js";
@@ -387,7 +388,7 @@ export class TillTableDetailsSheet extends LitElement {
     const requested = billRequestOf(this.tables, party.id) !== undefined;
     return html`<div data-keep-open>
       ${row("allergy", "allergy.title", allergy)}
-      ${row("kitchen-note", "kitchen_note.menu_title", party.kitchenNote.note)}
+      ${kitchenNoteActionRow(party.kitchenNote.note, (_, action) => choose(action), this.billBusy)}
       ${row("guests", "table.action_guests", party.guestCount)}
       ${row("name", "table.action_name", party.name)}
       ${billRequestRow(requested, this.billBusy, (_, checked) => this.requestPartyBill?.(party, checked), true)}

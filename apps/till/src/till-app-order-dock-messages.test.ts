@@ -585,7 +585,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
   it.each(["en", "es"] as const)(
     "in %s with only sent dishes, the dock is the foot alone, leaving a sent row's room under the order's head and an opened sent dish's once it scrolls away",
     async (locale) => {
-      const { el, root } = await sideways(locale, false);
+      const { el, root } = await sideways(locale, false, 844, true);
+      await expect.poll(() => tableOrder(el)?.allergyView?.snapshot.answer).toBe("allergies");
       expect(root.querySelector("[data-selection-foot]")).toBeNull();
       for (const selector of DRAFT_BUTTONS)
         expect(root.querySelector(selector), selector).toBeNull();

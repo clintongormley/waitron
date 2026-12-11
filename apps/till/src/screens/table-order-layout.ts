@@ -40,8 +40,12 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-surface);
   }
 
-  .screen:not(.columns) till-order-kitchen-note {
-    margin-inline: calc(${WIDE_ORDER_INLINE} - var(--order-pane-inset));
+  .screen:not(.columns) .draft-pane > till-order-kitchen-note:not([data-empty-table-note]) {
+    margin-block: calc(-1 * var(--order-pane-gap));
+    margin-inline: calc(-1 * var(--order-pane-inset));
+    padding-block: var(--order-pane-gap);
+    padding-inline: ${WIDE_ORDER_INLINE};
+    background: var(--wt-color-surface);
   }
 
   .screen:not(.columns) .order-lead {

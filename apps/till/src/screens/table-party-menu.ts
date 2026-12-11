@@ -20,7 +20,7 @@ import {
   billRequestRow,
   finishTableButton,
   partyActionRow,
-  tableActionIcon,
+  kitchenNoteActionRow,
   tablePartyActionStyles,
 } from "../widgets/table-party-actions.js";
 
@@ -95,21 +95,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
   const note =
     options.kitchenNote === undefined
       ? nothing
-      : html`<button
-          type="button"
-          data-row-choice
-          data-action="kitchen-note"
-          ?disabled=${options.kitchenNoteBusy}
-          @click=${(event: Event) => options.choose(event, "kitchen-note")}
-        >
-          <wt-menu-row label=${t("kitchen_note.menu_title")}>
-            ${tableActionIcon("kitchen_note.menu_title")}
-            <span class="kitchen-note-value">
-              <span>${options.kitchenNote}</span>
-              <wt-icon name="chevron-right" size="lg"></wt-icon>
-            </span>
-          </wt-menu-row>
-        </button>`;
+      : kitchenNoteActionRow(options.kitchenNote, options.choose, options.kitchenNoteBusy);
   return html`<wt-row-actions
     slot=${options.nested ? nothing : "action"}
     class="party-menu table-action-sheet"
@@ -189,7 +175,7 @@ const partyMenuStyles = css`
     text-wrap: wrap;
   }
   [data-open-table-menu] {
-    background: var(--wt-color-surface-lifted);
+    background: var(--wt-color-bg);
   }
   [data-open-table-menu] wt-menu-row::part(label) {
     flex: 0 1 auto;
@@ -223,23 +209,6 @@ const partyMenuStyles = css`
   }
   [data-table-menu-table] > [data-row-choice]:last-child {
     border-block-end-color: transparent;
-  }
-  .kitchen-note-value {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-menu-row-value-gap);
-    min-inline-size: 0;
-    max-inline-size: 50%;
-    color: var(--wt-color-text-muted);
-    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
-  }
-  .kitchen-note-value span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .kitchen-note-value wt-icon {
-    flex: none;
   }
   ${tablePartyActionStyles}
 `;

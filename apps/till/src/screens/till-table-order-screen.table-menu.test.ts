@@ -201,7 +201,11 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
   const billHeading = actionSheetPart(bill.shadowRoot!, "sheet").querySelector("h2")!;
   expect(getComputedStyle(billHeading).textTransform).toBe("none");
-  await userEvent.click(bill.querySelector<HTMLElement>("[data-open-table-menu]")!);
+  const tableLink = bill.querySelector<HTMLElement>("[data-open-table-menu]")!;
+  expect(getComputedStyle(tableLink).backgroundColor).toBe(
+    tokenColour(el.shadowRoot!, "--wt-color-bg"),
+  );
+  await userEvent.click(tableLink);
 
   const table = partyMenu(el);
   expect(table.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
@@ -235,6 +239,45 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   expect(bill.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
   expect(bill.hasAttribute("data-open")).toBe(true);
   expect(el.shadowRoot!.activeElement).toBe(bill.querySelector("[data-open-table-menu]"));
+});
+
+it("shows the same one-line Kitchen note preview on Floor and Order", async () => {
+  const before = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 844);
+  try {
+    const note = "Please serve the first two dishes together and bring the third dish later";
+    const party = { ...switcherParty, kitchenNote: { ...switcherParty.kitchenNote, note } };
+    const el = await mountScreen({ party });
+    el.kitchenNote = note;
+    const orderSheet = await openTableActions(el);
+    const noteRow = (root: ParentNode) =>
+      root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+        '[data-action="kitchen-note"] wt-menu-row',
+      )!;
+    const preview = (row: HTMLElementTagNameMap["wt-menu-row"]) => {
+      const value = row.querySelector("span span") ?? row.shadowRoot!.querySelector(".value")!;
+      expect(value.textContent).toBe(note);
+      expect(getComputedStyle(value).textOverflow).toBe("ellipsis");
+      expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+      return value.getBoundingClientRect().height;
+    };
+    const orderHeight = preview(noteRow(orderSheet));
+    await closePartyMenu(el);
+
+    const { el: floor } = await mountWidget<HTMLElementTagNameMap["till-table-details-sheet"]>(
+      "till-table-details-sheet",
+      {
+        table: table(party.tableIds[0]!, party),
+        actions: true,
+        primary: { label: "floor.menu_open", run: () => undefined },
+      },
+    );
+    const floorRow = noteRow(floor.shadowRoot!);
+    await expect.poll(() => floorRow.checkVisibility()).toBe(true);
+    expect(preview(floorRow)).toBeCloseTo(orderHeight);
+  } finally {
+    await page.viewport(...before);
+  }
 });
 
 it("keeps the bill picker on the title and switches to the chosen order", async () => {
