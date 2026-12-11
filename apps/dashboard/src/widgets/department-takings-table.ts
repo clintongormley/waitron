@@ -7,7 +7,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMoney } from "@waitron/shared";
 import type { DepartmentTakingsDto } from "../api/reporting-api.js";
 import { guideHref } from "../help-guide.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: string) {
   const title = t("reports.by_department");
@@ -63,9 +63,9 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       <wt-help-tooltip
         mode="help-mode"
         placement="inline"
-        aria-label=${title}
+        aria-label=${fill("help.badge_label", { part: title })}
         guide-href=${guideHref("sales.sort-report-tables")}
-        guide-label=${t("nav.sales")}
+        guide-label=${t("help.guide_link")}
         >${t("reports.department_note")}</wt-help-tooltip
       >
     </h2>

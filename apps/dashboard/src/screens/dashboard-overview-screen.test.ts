@@ -129,7 +129,7 @@ describe("dashboard-overview-screen", () => {
     const table = root.querySelector('[data-test="department-table"]')!.shadowRoot!;
     expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe("Avui d’una ullada");
     expect(table.querySelector("thead th")?.textContent?.trim()).toBe("Departament");
-    const help = page.getByRole("button", { name: "Per departament", exact: true });
+    const help = page.getByRole("button", { name: "Ajuda: Per departament", exact: true });
     await expect.element(help).not.toBeInTheDocument();
     expect(
       root.querySelector('[data-test="department-table"]')!.previousElementSibling?.tagName,
@@ -141,6 +141,9 @@ describe("dashboard-overview-screen", () => {
       expect(bubble.shadowRoot!.querySelector(":popover-open")).not.toBeNull(),
     );
     expect(bubble.textContent).toContain(issued);
+    await expect
+      .element(page.getByRole("link", { name: "Més informació a la guia" }))
+      .toBeVisible();
   });
 
   it.each(["en-GB", "es-ES"] as const)(
@@ -236,7 +239,10 @@ describe("dashboard-overview-screen", () => {
                 departmentName: name,
                 active: true,
                 byMethod: [],
-                billsClosed: { count: 53, total: "1790.04" },
+                billsClosed:
+                  width === 390
+                    ? { count: 53, total: "1790.04" }
+                    : { count: 1234, total: "123456.78" },
               },
             ],
           }),
@@ -254,7 +260,15 @@ describe("dashboard-overview-screen", () => {
         expect(heading.getBoundingClientRect().left).toBeCloseTo(start, 0);
         expect(label.getBoundingClientRect().left).toBeCloseTo(start, 0);
         expect(label.textContent!.trim()).toBe(name);
-        expect(figure.textContent!.trim()).toBe("53 · 1790,04 €");
+        const nameRange = document.createRange();
+        nameRange.selectNodeContents(label.querySelector('[part="pinned-label"]')!);
+        expect(nameRange.getClientRects().length).toBeGreaterThan(1);
+        expect(nameRange.getBoundingClientRect().right).toBeLessThan(
+          label.getBoundingClientRect().right,
+        );
+        expect(figure.textContent!.trim()).toBe(
+          width === 390 ? "53 · 1790,04 €" : "1234 · 123.456,78 €",
+        );
         expect(figure.getBoundingClientRect().left).toBeGreaterThanOrEqual(
           label.getBoundingClientRect().right,
         );
