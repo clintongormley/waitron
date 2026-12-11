@@ -2402,6 +2402,45 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     await expect.poll(() => location.pathname).toBe(restPath);
     await expect.poll(() => share(el)?.share).toMatchObject({ items: true, amount: "55.50" });
   });
+
+  it.each([
+    ["Pay the rest", payTheRest],
+    [
+      "Next guest: choose dishes",
+      async (el: TillApp) => {
+        const nextGuest = () =>
+          settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
+        await expect.poll(nextGuest).not.toBeNull();
+        nextGuest()!.click();
+        await flush(el);
+        await vi.waitFor(() => expect(inDialog(el, "[data-items-continue]")).not.toBeNull());
+        await pressPayDish(el, 2);
+        await reviewItemsOnly(el);
+        await itemsAsked(el, "25.50");
+      },
+    ],
+  ])("opens %s's guest in the language the guest paying for dishes picked", async (_, then) => {
+    const box = itemsBoxOf();
+    const el = await openPay(box, {
+      tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
+    });
+    await agreeTotal(el);
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").shareHeading);
+    guest(el)!.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }));
+    await flush(el);
+    await tap(el, "[data-guest-tip-done]");
+    const first = dialog(el);
+    await charge(el);
+
+    await then(el);
+    expect(dialog(el)).not.toBe(first);
+    expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
+      guestBillLabelsFor("en-GB").shareHeading,
+    );
+  });
 });
 
 /** Presses Continue under the dishes chosen, as `reviewItems` does, but leaves the guest's screen

@@ -24,6 +24,19 @@ function agreed(percent: 10 | null): ShareGuests & { table: TableTip } {
   return guests;
 }
 
+describe("the language a guest picked on the bill", () => {
+  it("is kept through an agreement and while the same bill is shown again, not for another", () => {
+    const guests = agreed(10);
+    guests.table.language = "en-GB";
+    guests.agree("6.70", null, []);
+    guests.table.showing(bill.workingOrderId);
+    expect(guests.table.language).toBe("en-GB");
+
+    guests.table.showing("wo-9");
+    expect(guests.table.language).toBeNull();
+  });
+});
+
 describe("the tip agreed on the whole bill", () => {
   it.each([
     [10, { percent: 10 }],

@@ -95,6 +95,8 @@ export function agreedItemsTip(
  * never show on its payments. Pay may show one of those bills, as where the box kept dishes whose
  * card charged nothing on theirs, without the agreement going. */
 export class TableTip {
+  /** The language last picked on a guest's screen of that bill, null for none. */
+  language: string | null = null;
   #billId: string | null = null;
   #agreed: AgreedTip | null = null;
   #items = new Map<string, BillPaymentView>();
@@ -106,11 +108,13 @@ export class TableTip {
     return billId === this.#billId ? this.#agreed : null;
   }
 
-  /** Pay shows bill `billId`: nothing agreed on another is kept, unless `billId` is one that
-   * dishes paid for under the agreement were put on. */
+  /** Pay shows bill `billId`: nothing agreed or picked on another is kept, unless `billId` is one
+   * that dishes paid for under the agreement were put on. */
   showing(billId: string): void {
     this.#shown = billId;
-    if (billId !== this.#billId && !this.#dishesBills.has(billId)) this.#start(billId, null);
+    if (billId === this.#billId || this.#dishesBills.has(billId)) return;
+    this.#start(billId, null);
+    this.language = null;
   }
 
   /** The guest agreed `agreed`, or nothing, on the bill Pay shows; on a bill of dishes paid for

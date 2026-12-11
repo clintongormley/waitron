@@ -1165,7 +1165,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : payHeading(this)}
-      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guest, share)) : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.#guestState(share), share)) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -1191,7 +1191,10 @@ export class TillBillPayDialog extends LitElement {
   #guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
     const actions: GuestBillActions = {
       history: this.payHistory,
-      change: (guest) => (this.guest = guest),
+      change: (guest) => {
+        this.guest = guest;
+        this.tableTip.language = guest.picked ?? this.tableTip.language;
+      },
       back: (step) => this.#backFromChild(step),
       done: (tip, percent) => {
         this.#retireGuestTip();
@@ -1206,7 +1209,13 @@ export class TillBillPayDialog extends LitElement {
         void this.#focusButton("wt-top-bar");
       },
     };
-    return guestBillPanel(view, this.guest, this.#tipByCard, actions, share);
+    return guestBillPanel(view, this.#guestState(share), this.#tipByCard, actions, share);
+  }
+
+  /** A guest's share opens in the language last picked on its bill, which outlasts this Pay. */
+  #guestState(share: GuestShare | null) {
+    if (share === null) return this.guest;
+    return { ...this.guest, picked: this.guest.picked ?? this.tableTip.language };
   }
 
   /** Asks the guest whose share it now is, starting from no tip: one chosen at an earlier price, or
