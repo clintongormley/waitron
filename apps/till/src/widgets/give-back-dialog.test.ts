@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../test/clock-app.js";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { inputContentBox } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, measured, mountWidget } from "./test-helpers.js";
@@ -17,7 +18,9 @@ import type {
   GiveBackWrite,
   SentCorrective,
 } from "../api/give-back-types.js";
+import type { RoleEquipment } from "../api/device-session-api.js";
 import { GiveBackSession } from "../state/give-back.js";
+import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import {
@@ -2166,6 +2169,62 @@ describe("sending", () => {
       expect(outcomeText(inCash)).toContain("€5.00 refunded in cash. Give it to the customer."),
     );
     expect(outcomeText(inCash)).not.toContain("Find a bill");
+  });
+
+  describe("when this device cannot print the correction's receipt", () => {
+    const BAR = equipmentItem("p1", "Bar printer");
+    const ASSIGNED = roleOf("receipt", BAR, [BAR]);
+    async function refunded(wayId: string, receiptPrinter: RoleEquipment) {
+      const api = fakeGiveBackApi();
+      answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
+      const el = await press(api, wayId);
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      el.receiptPrinter = receiptPrinter;
+      await el.updateComplete;
+      return el;
+    }
+
+    it.each(["card-1", "cash"])(
+      "says nothing of a printer on %s when one is ready",
+      async (way) => {
+        const el = await refunded(way, ASSIGNED);
+        expect(outcomeText(el)).not.toMatch(/printer/i);
+      },
+    );
+
+    it.each(["card-1", "cash"])("says no receipt printer is assigned, on %s", async (way) => {
+      const el = await refunded(way, roleOf("receipt", null, [BAR]));
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it.each(["card-1", "cash"])("says no receipt printer is available, on %s", async (way) => {
+      const el = await refunded(way, roleOf("receipt", null, []));
+      expect(outcomeText(el)).toContain("No receipt printer is available to this device.");
+    });
+
+    it.each(["card-1", "cash"])("says its printer is switched off, on %s", async (way) => {
+      const off = roleOf("receipt", equipmentItem("p1", "Bar printer", { available: false }), []);
+      const el = await refunded(way, off);
+      expect(outcomeText(el)).toContain(
+        "Bar printer is switched off, and this device has no other receipt printer.",
+      );
+    });
+
+    it.each(["card-1", "cash"])(
+      "says no receipt printer is available to a device that may not print receipts, on %s",
+      async (way) => {
+        const el = await refunded(way, NO_RECEIPT_PRINTER);
+        expect(outcomeText(el)).toContain("No receipt printer is available to this device.");
+      },
+    );
+
+    it("says nothing of a receipt printer for a full invoice's corrective invoice", async () => {
+      const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
+      el.fullInvoice = true;
+      await el.updateComplete;
+      expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
+      expect(outcomeText(el)).not.toContain("No receipt printer");
+    });
   });
 
   it("says a full invoice's card correction is in Find a bill as its invoice correction", async () => {
