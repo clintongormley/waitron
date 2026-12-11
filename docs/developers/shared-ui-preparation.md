@@ -91,7 +91,7 @@ CONTRACT_PACKAGE_TARBALL=/tmp/waitron-contract-inspection/waitron-io-contract-0.
 ```
 
 The contract has no runtime or peer dependencies. Its installed consumer checks
-declarations, the signing formats and the Spanish tax number check in Node, using the shared archive,
+declarations, the signing formats, the Spanish tax number check and the relay's failure reasons in Node, using the shared archive,
 source-commit and licence checks. UI keeps its Lit peer and browser checks.
 Changes to that shared installed-package checker select both packages in pull-request CI.
 The publishing workflow selects both packages. A local check still does not establish

@@ -4,6 +4,9 @@ Status: landed (#5658, `9ecf9610ae`), with the review's fixes (2026-12-09) beyon
 It changes the database's starting setup, so every venue is reset when it lands.
 Since 2026-12-10 Send the email again is offered after a used-up allowance:
 [plan](2026-12-09-a1948-send-again.md).
+Since 2026-12-11 an ordinary send through Waitron Cloud records a refused address
+(`recipient_refused`, Cloud D708) as `mail.address_refused`; a typed retry still records
+`mail.relay_refused` (branch `fix/a1948-recipient-refused`).
 
 ## 1. Outcome
 
