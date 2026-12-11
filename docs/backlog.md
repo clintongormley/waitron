@@ -484,10 +484,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
-- **Windows on the floor, the Counter and inside Pay take no history step** (left open by A1984).
+- **Windows on the floor, the Counter and inside Pay take no history step** (left open by A1984, #5707).
   Decision 7 of the till's browser Back design gives every dialog a step; only windows over a
   table's order have one.
-  [Detail](backlog/till.md#windows-on-the-floor-the-counter-and-inside-pay-take-no-history-step-left-open-by-a1984).
+  [Detail](backlog/till.md#windows-on-the-floor-the-counter-and-inside-pay-take-no-history-step-left-open-by-a1984-5707).
 
 - **A1988. The Counter on the new order column (owner, 2026-12-09).** Add the Counter's own alerts
   and give counters a group in the zone list and a card on All zones. Add one check at Pay or Send

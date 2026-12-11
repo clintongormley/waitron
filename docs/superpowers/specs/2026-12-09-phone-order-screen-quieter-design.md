@@ -218,7 +218,7 @@ closes it through its guard; (2) a sheet or dialog closes whenever its pane is h
 is left. Check every modal on the order screen, not only Options, and test it with Back, not Escape
 (Escape works today and hides the fault).
 
-Added 2026-12-09: branch `fix/a1984-order-screen-faults` built fix (2) for a change of pane on a phone: a window the new pane hides is asked to close, and one that will not close brings its pane back. Fix (1) stays open in `docs/backlog/till.md`, A1984. Updated 2026-12-11: fix (1) is built on branch `fix/a1984-back-closes-window`, at every width, with a history step for each window over a table's order, on the owner's answer of 2026-12-10.
+Added 2026-12-09: branch `fix/a1984-order-screen-faults` built fix (2) for a change of pane on a phone: a window the new pane hides is asked to close, and one that will not close brings its pane back. Fix (1) was left open then. Updated 2026-12-11: fix (1) is built on branch `fix/a1984-back-closes-window`, at every width, with a history step for each window over a table's order, on the owner's answer of 2026-12-10.
 
 ### 8.2 The table sheet runs off the screen and has no side margins
 

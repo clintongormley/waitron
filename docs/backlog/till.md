@@ -768,7 +768,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
-## Windows on the floor, the Counter and inside Pay take no history step (left open by A1984)
+## Windows on the floor, the Counter and inside Pay take no history step (left open by A1984, #5707)
 
 Decision 7 of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog a
 history step. A1984 built it for windows over a table's order only
