@@ -2163,7 +2163,7 @@ CREATE TABLE `till_sessions` (
 	`device_id` text NOT NULL,
 	`opened_at` text NOT NULL,
 	`ended_at` text,
-	`visit_expires_at` text,
+	`account_expires_at` text,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "till_sessions_token_hash_ck" CHECK(length("till_sessions"."token_hash") = 64)
