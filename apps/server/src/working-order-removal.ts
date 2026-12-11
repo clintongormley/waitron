@@ -105,7 +105,7 @@ function heldChangeOf(
 }
 interface RemovalOptions {
   /** Lets the bill fall below its payments on account, for a caller with its own refusal. */
-  belowAdvances?: boolean;
+  allowBelowAdvances?: boolean;
 }
 /**
  * The caller checks that the bill allows removal. Corrections must precede
@@ -122,7 +122,7 @@ export async function removeFromLine(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { belowAdvances = false }: RemovalOptions = {},
+  { allowBelowAdvances = false }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const wasStarted = preparationStarted || isStarted(target.state);
@@ -205,7 +205,8 @@ export async function removeFromLine(
       );
     if (extra !== null) await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
     const regrouped = await regroupAfterRemoval(tx, tabId);
-    if (!belowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
+    if (!allowBelowAdvances)
+      await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
     await partyAfterEdit(
       tx,
       tabId,
@@ -228,7 +229,7 @@ export async function removeFromLine(
     );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = await regroupAfterRemoval(tx, tabId);
-  if (!belowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
+  if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, [], operatorId, attendance);
   return regrouped;
 }
@@ -256,7 +257,7 @@ export async function removePortions(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { belowAdvances = false }: RemovalOptions = {},
+  { allowBelowAdvances = false }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const ids = targets.map(({ id }) => id);
@@ -316,7 +317,7 @@ export async function removePortions(
       ),
     );
   const regrouped = await regroupAfterRemoval(tx, tabId);
-  if (!belowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
+  if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);
   return regrouped;
 }

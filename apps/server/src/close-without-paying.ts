@@ -83,7 +83,7 @@ import {
 import { takeUnservedDishesOff, type DishTakenOff } from "./unserved-dishes-off.js";
 import "./errors.js";
 
-/** An unserved dish coming off a bill with a receipt. */
+/** An unserved dish coming off a bill. */
 export interface DishComingOff extends UnservedBillDish {
   /** What the bill falls by for it, its extras included: a set menu's price is on the menu's first
    * dish. */

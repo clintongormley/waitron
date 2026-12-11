@@ -53,7 +53,7 @@ export async function takeUnservedDishesOff(
       return { dish, line, family, removed, cents };
     });
     const [first] = off;
-    const options = { belowAdvances: true };
+    const options = { allowBelowAdvances: true };
     const regrouped =
       first!.removed < first!.line.quantity
         ? await removeFromLine(

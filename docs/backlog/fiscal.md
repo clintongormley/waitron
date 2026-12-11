@@ -158,7 +158,8 @@ held until the adviser answers Q8. Where the company can pay afterwards instead,
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
 arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with everything still owed.
-(2026-12-10, A1986: the box can now bill only the served dishes; see the note of that date under
+(2026-12-10, A1986: the box can now leave the unserved dishes off the invoice, or take them off one
+already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
 Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is piece 5, giving back the part of a booking's payment the meal did not use. Fiscal: the owner lands it.
@@ -1314,9 +1315,12 @@ never came offers **Stop these dishes and reopen** (CANCEL-UNSERVED PR 2, [plan]
 owner's "yes", lane L `questions.md`, 16:43). It stops those dishes in the kitchen and leaves them off
 the reopened bill, except a dish the kitchen had started or finished, which keeps its charge there
 (watcher, 22:42). On the till, that dish's ⋮ sheet among the sent dishes offers **Discount…**, as for any dish cancelled with its charge kept, which takes the charge off with a reason (A1599). An extra of that dish the kitchen had not started comes off. The stop is not offered on a bill holding a payment, one given back in full included.
-(2026-12-10: it is; the payments move to the reopened bill, and when they come to exactly what is left
-on it, its receipt is issued and it is settled at once. Watcher, lane C `questions.md`, 01:56 and 05:54.
-It is refused, `bill.below_advances`, when a payment with its own receipt is more than what is left.)
+(2026-12-10: it is; the payments move to the reopened bill. Watcher, lane C `questions.md`, 01:56.
+It is refused, `bill.below_advances`, when a payment with its own receipt is more than what is left.
+After any Reopen, stop or not, when the payments come to exactly the reopened bill's total, its
+receipt is issued and it is settled at once: the watcher ruled for a Reopen that stops dishes (05:54);
+lane C extended it to every Reopen on 11 December, after task C's review found reopened bills a cent
+lower by rounding left open and unclosable.)
 A dish held in an unsent group is stopped without being fired; D4 still applies to **Mark served**._
 
 _2026-11-26: **Reopen bill**, **Pay for items** on a printed bill and a cancel that files a corrective

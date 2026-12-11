@@ -30,7 +30,7 @@ export type CancelCreditMode = "cancel" | "split";
 
 /** A cancelled bill: what was filed for its receipt, and the corrective's number once a read of the
  * bills names it. `creditedElsewhere` is a split that found the bill already credited and no open
- * bill reopened from it. `paid` names the reopened bill when its payments already cover it. */
+ * bill reopened from it. `paid` names the reopened bill when its payments already cover it exactly. */
 export interface CancelCreditDone {
   filed: CancelFiled;
   corrective: string | null;

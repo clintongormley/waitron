@@ -1104,8 +1104,6 @@ something on the bill has been served, **Stop these dishes and reopen**,
 offered only on a device whose profile **Takes orders**, stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
 started or finished, which stays on it, charged. To take that charge off, tap the dish
 among the sent dishes at the top of the order, press **More** (⋮) at the end of its row and choose **Discount…**.
-**Stop these dishes and reopen** is refused when a payment with its own receipt is more than what is
-left.
 If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
 the bill is paid.
 

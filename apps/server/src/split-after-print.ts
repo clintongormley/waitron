@@ -74,7 +74,7 @@ export interface ReopenedBill extends SplitAfterPrint {
  * Credit a table's printed ticket in full and put copies of its dishes on a new open bill of the
  * same party, so each guest's dishes can be moved to their own bill and printed; the copies leave
  * out the dishes `stopUnserved` stops that the kitchen had not started, and those Close without
- * paying took off. A new bill its payments then cover is issued ({@link issueIfCovered}). Refuses in
+ * paying took off. A new bill its payments then cover exactly is issued and settled. Refuses in
  * the order the till offers the fix: the bill's state, then its money, then its unserved dishes.
  */
 export async function splitAfterPrint(
@@ -86,24 +86,11 @@ export async function splitAfterPrint(
 ): Promise<SplitAfterPrint> {
   return withIssuanceTransaction(deps.db, async (tx) => {
     const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop });
-    await issueIfCovered(tx, deps, cfg, reopened, operator.personId);
+    // The money was taken on the printed bill, which gives no way to remove a discount that no
+    // longer holds, so such a discount must not refuse the reopening.
+    await issueIfFullyPaid(tx, deps, cfg, reopened.billId, operator.personId, { moneyMoved: true });
     return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
   });
-}
-
-/**
- * Issues and settles the reopened bill when its payments cover it exactly. `moneyMoved`: that
- * money was taken on the printed bill, so a discount that no longer holds, which a printed bill
- * gives no way to remove, must not refuse the reopening.
- */
-async function issueIfCovered(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
-  { billId }: ReopenedBill,
-  personId: string,
-): Promise<void> {
-  await issueIfFullyPaid(tx, deps, cfg, billId, personId, { moneyMoved: true });
 }
 
 /** How a bill is reopened: `read` is the bill as the caller has read it in this transaction, when
@@ -218,7 +205,7 @@ export async function reopenOnto(
     { kitchenBefore: null },
     { partyId: reopened.party.id },
   );
-  await issueIfCovered(tx, deps, cfg, reopened, operator.personId);
+  await issueIfFullyPaid(tx, deps, cfg, reopened.billId, operator.personId, { moneyMoved: true });
   return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
 }
 

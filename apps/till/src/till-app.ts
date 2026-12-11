@@ -5060,7 +5060,7 @@ export class TillApp extends LitElement {
         this.#showTicket(workingOrderId, false);
       };
       const read = api.getFindBill(workingOrderId, { signal: controller.signal });
-      // A reopened bill its payments already cover is settled, with nothing to hand over: not found.
+      // A reopened bill its payments already cover exactly is settled, with nothing to hand over: not found.
       const row = await read.catch((error: unknown) => {
         if (reopened && isOrderGone(error)) return null;
         throw error;
