@@ -8,7 +8,7 @@ see [Primitives](design-system.md#primitives).
 ## Actions and choices
 
 - `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and style either mode through the `button` part. See **Pay**, **Searching…**, the greyed-out **Pay** and **Charge** beside it, and **Dialog examples**.
-- `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples.
+- `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples. `--wt-icon-tooltip-above: 1` opens its label above it.
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
 - `pairedHeadingTick` draws the green check beside a paired device or card reader’s name in Dashboard. [Source](../../packages/ui/src/paired-heading.ts)
 - `largeSuccessMark` draws a check on a solid green disc above the device’s pairing confirmation, Paid, the refund’s done screen and the drawer close’s done screen. [Source](../../packages/ui/src/success-mark.ts)
@@ -65,7 +65,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-master-key-input` accepts a master key for a restore or recovery. See the master key field below **Unpaired**.
 - `wt-master-key-box` shows the saved master key when someone reveals it. See the key box below **Unpaired**.
 - `wt-qr-scanner` reads QR codes from a camera. Select **Show the framed camera** in **Ticket**.
-- `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**. Set `stacked` to give each action a full-width row of its own, as Find a bill does on a phone.
+- `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**. Set `stacked` to give each action a full-width row of its own, as Find a bill does on a phone. Its message, and a `wt-dialog` footer's, can be drawn by the app instead of the red line (`setFootMessageDrawing`), floating above the buttons.
 - `wt-invoice-email-dialog` collects the customer's email for the till and dashboard. Pass the screen's labels and send callback. Select **Open invoice email**.
 - `invoiceIdentifierFields` draws the customer number, identifier type and issuing country. Pass the screen's labels, errors and change handler. See **Invoice identifier**.
 - `wt-invoice-recipient-fields` draws a full invoice's company form: the identifier, legal name, country and address, and how the invoice is sent. Pass the screen's labels and locale. [Source](../../packages/ui/src/components/wt-invoice-recipient-fields.ts)

@@ -19,11 +19,18 @@ import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
+  footMessage,
+  footMessageDrawn,
+  footMessageStyles,
   formMessage,
   formMessageLinkStyles,
   formMessageStyles,
   WtFormActions,
 } from "./wt-form-actions.js";
+
+/** The space a drawn foot message keeps below it, above the foot's line, and above it, under the
+ * window's top. */
+const FOOT_MESSAGE_ENDS = 16;
 
 @customElement("wt-dialog")
 export class WtDialog extends LitElement {
@@ -31,6 +38,7 @@ export class WtDialog extends LitElement {
     baseStyles,
     formMessageStyles,
     formMessageLinkStyles,
+    footMessageStyles,
     css`
       :host {
         --wt-table-max: none;
@@ -215,6 +223,15 @@ export class WtDialog extends LitElement {
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
+      }
+
+      /* Measured from the window's outer edge: less its border. */
+      .foot-anchor {
+        --wt-foot-message-inset: calc(var(--wt-space-3) - 1px);
+      }
+
+      :host([full-screen]) .foot-anchor {
+        --wt-foot-message-inset: var(--wt-space-3);
       }
 
       .footer-row {
@@ -665,13 +682,27 @@ export class WtDialog extends LitElement {
   private observedMessage: HTMLElement | null = null;
 
   /** The footer's message scrolls once it is taller than the room left to it, and is then a tab
-   * stop, so it can be scrolled from the keyboard where the browser does not make it one itself. */
+   * stop, so it can be scrolled from the keyboard where the browser does not make it one itself.
+   * A drawn message's room is the window above its foot, less a space at each end; the window and
+   * the box are watched rather than the holder, whose size that room sets. */
   private syncMessageTabStop(): void {
-    const message = this.renderRoot.querySelector<HTMLElement>(".footer > .form-message");
+    const message = this.renderRoot.querySelector<HTMLElement>(
+      ".footer > .form-message, .foot-message",
+    );
     if (message !== this.observedMessage) {
       this.messageResize.disconnect();
-      if (message) this.messageResize.observe(message);
+      const box = message?.classList.contains("foot-message") ? message.firstElementChild : message;
+      if (box) this.messageResize.observe(box);
+      if (box !== message) this.messageResize.observe(this.dialog);
       this.observedMessage = message;
+    }
+    if (message?.classList.contains("foot-message")) {
+      const room = message.parentElement!.offsetTop - FOOT_MESSAGE_ENDS;
+      message.style.setProperty("--wt-foot-message-room", `${room}px`);
+      message.toggleAttribute(
+        "data-scrolls",
+        ((message.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0) > room,
+      );
     }
     if (message && message.scrollHeight > message.clientHeight) message.tabIndex = 0;
     else message?.removeAttribute("tabindex");
@@ -746,6 +777,11 @@ export class WtDialog extends LitElement {
     );
   }
 
+  /** A drawn footer message has a ✕ unless a row whose message ends by itself says it. */
+  private footerMessageClosable(): boolean {
+    return !this.footerActions.some((each) => each.error !== "" && each.errorEndsItself);
+  }
+
   /** Every footer row's message, so one row's change cannot hide or clear another's. */
   private readFooterMessage(): void {
     this.footerMessage = bottomMessage(...this.footerActions.map((each) => each.error));
@@ -783,6 +819,7 @@ export class WtDialog extends LitElement {
   }
 
   override render() {
+    const drawn = footMessageDrawn();
     return html`
       <dialog
         part="dialog"
@@ -824,8 +861,9 @@ export class WtDialog extends LitElement {
           ${this.fixedHeading ? nothing : this.renderHeading()}
           <slot @wt-form-error=${this.onBodyMessage} @slotchange=${this.observeBody}></slot>
         </div>
+        ${drawn ? footMessage(this.footerMessage, { closable: this.footerMessageClosable() }) : nothing}
         <div class="footer">
-          ${formMessage(this.footerMessage)}
+          ${drawn ? nothing : formMessage(this.footerMessage)}
           <div class="footer-row">
             <slot
               name="footer"

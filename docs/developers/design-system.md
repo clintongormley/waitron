@@ -803,7 +803,10 @@ What each element sends, and what its code does not show at a glance:
   release or a keyboard step (during input with `continuous`).
 - `wt-dialog`: set `.dismissible=${false}` so Escape cannot close it. `opener` is where focus goes on
   close when it would otherwise be left on the body or inside the dialog. A `wt-form-actions` placed
-  directly in `footer` shows its message once in the footer instead. Mark an icon in `heading-icon`
+  directly in `footer` shows its message once in the footer instead; with an app's foot-message
+  drawing (see `wt-form-actions`) it floats 8 px above the footer's line and 12 px in from the
+  window's sides, over the body, and a message taller than the window above the footer scrolls
+  there and is a tab stop. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
@@ -829,7 +832,14 @@ What each element sends, and what its code does not show at a glance:
 - `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`;
   `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
-  ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`.
+  ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`. An app calls
+  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself: the
+  drawing gets the message and `{ closable }`, false when the row sets `error-ends-itself` (a
+  countdown), and is shown in a holder floating 8 px above the row's top or the footer's line,
+  over what lies there, moving nothing. A row holding only that message counts as empty
+  (`data-actions-empty`) and takes no room. `footMessage(message)` gives the drawing, or
+  `formMessage` where no app set one; its shadow root also includes `footMessageStyles`. The
+  Dashboard and setup set no drawing and keep the red line.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: use the `leading` slot for decorative content before the label, for example
@@ -1502,7 +1512,8 @@ button's `aria-pressed` or `aria-expanded`. Its name is its `aria-label`; an `ar
 `.icon-tooltip` inside it repeats that name. Bind `trackIconTooltip` to the button's
 `pointerenter`, `pointerleave`, `focus` and `blur`: while the pointer is on it or it has focus,
 Escape hides the tooltip, which can show again once both have left (WCAG 1.4.13). Binding it also
-means a click on a showing tooltip does not press its button.
+means a click on a showing tooltip does not press its button. Set `--wt-icon-tooltip-above: 1` on an
+ancestor to open the tooltip above the button, where below it would cover another control.
 
 ### Password visibility
 
