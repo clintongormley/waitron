@@ -1920,8 +1920,9 @@ editor, below):
   `till-app-bill-payments.test.ts` ("A803 quiet Pay …") and
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
   **Exception: Cash and Other card machine on Pay while a card payment is unconfirmed** (owner,
-  10 Dec 2026, A1945): on the table's Pay and on the Pay Find a bill's window opens, they are drawn
-  `unavailable` and the tap explains (`deferred_close.payment_unconfirmed`), sending nothing.
+  10 Dec 2026, A1945): on a presented bill's Pay and on the Pay Find a bill's window opens, they are drawn
+  `unavailable`; the tap sends nothing and explains (`deferred_close.payment_unconfirmed`, unless
+  another refusal is already shown, which stays).
   Guards: in `apps/till/src/`, `widgets/presented-pay-dialog.test.ts` ("while a card payment is
   unconfirmed"), `widgets/presented-pay-dialog.a11y.test.ts` (both themes),
   `till-app-handheld-pay.test.ts` and `till-app-find-bill-pay.test.ts` ("greyed %s").
