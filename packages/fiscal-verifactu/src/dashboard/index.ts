@@ -1,11 +1,20 @@
 import { html } from "lit";
+import { createRef, ref, type Ref } from "lit/directives/ref.js";
+import { DialogEntryHistory } from "@waitron/ui";
 import type { DashboardContribution } from "@waitron/dashboard-kit";
 import { AEAT_CERTIFICATE_STRINGS } from "./strings.js";
 import { AeatCertificateClient } from "./client.js";
 import { FiscalFilingClient } from "./fiscal-filing-client.js";
 import "./certificate-card.js";
 import "./conflict-recovery.js";
+import { filingScreenId } from "./filing-case-address.js";
 import "./fiscal-filing-screen.js";
+import type { FiscalFilingScreen } from "./fiscal-filing-screen.js";
+
+const caseMounts = new WeakMap<
+  object,
+  { screen: Ref<FiscalFilingScreen>; history: DialogEntryHistory }
+>();
 
 export const VERIFACTU_DASHBOARD: DashboardContribution = {
   module: "fiscal-verifactu",
@@ -13,7 +22,7 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
   moreScreens: [
     {
       screen: {
-        id: "fiscal-filing",
+        id: filingScreenId,
         navLabelKey: "nav.fiscal_filing",
         group: "reports",
         order: 70,
@@ -21,10 +30,21 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
       },
       create(ctx) {
         const client = new FiscalFilingClient(ctx.request);
+        const owner = ctx.permissionContinuation ?? ctx;
+        let mount = caseMounts.get(owner);
+        if (!mount) {
+          const screen = createRef<FiscalFilingScreen>();
+          mount = { screen, history: new DialogEntryHistory(() => screen.value!.caseUrl, "case") };
+          caseMounts.set(owner, mount);
+        }
+        const { screen, history } = mount;
         return {
+          blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
           render: () =>
             html`<vf-fiscal-filing-screen
+              ${ref(screen)}
               .client=${client}
+              .caseHistory=${history}
               .permissionContinuation=${ctx.permissionContinuation}
             ></vf-fiscal-filing-screen>`,
         };

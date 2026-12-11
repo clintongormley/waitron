@@ -112,8 +112,7 @@ async function openCase() {
   const screen = await mountPage();
   const table = screen.shadowRoot!.querySelector("wt-data-table")!;
   const view = () =>
-    table.shadowRoot?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
-    table.querySelector<HTMLElement>("[data-test=view-rec-1]");
+    table.shadowRoot?.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate');
   await vi.waitFor(() => expect(view()).not.toBeNull());
   view()!.click();
   const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
@@ -181,8 +180,12 @@ it("asks before Escape closes a chosen day, Keep leaves it, and Stop discards it
   expect(details).toHaveProperty("open", true);
   expect(field().value).toBe("2026-11-02");
 
+  const closed = new Promise((resolve) =>
+    details.addEventListener("wt-close", resolve, { once: true }),
+  );
   await userEvent.click(details.querySelector("[data-test=stop]")!);
-  await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+  await closed;
+  expect(details).toHaveProperty("open", false);
   await screen.updateComplete;
   expect(unload()).toBe(false);
   view().click();
@@ -219,12 +222,16 @@ it("asks before Escape closes a description carried over a sign-in, Keep leaves 
   expect(details).toHaveProperty("open", true);
   expect(description()).toBe("Servicio de restauración");
 
+  const closed = new Promise((resolve) =>
+    details.addEventListener("wt-close", resolve, { once: true }),
+  );
   await userEvent.click(details.querySelector("[data-test=stop]")!);
-  await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+  await closed;
+  expect(details).toHaveProperty("open", false);
   await screen.updateComplete;
   expect(unload()).toBe(false);
   const table = screen.shadowRoot!.querySelector("wt-data-table")!;
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=view-rec-1]")!.click();
+  table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate')!.click();
   await vi.waitFor(() => expect(details).toHaveProperty("open", true));
   await screen.updateComplete;
   expect(description()).toBe("Venta en establecimiento");

@@ -237,6 +237,7 @@ const en = {
   "fiscal_filing.history.identity.changed": "Changed {time}",
   "fiscal_filing.history.identity.none": "None found.",
   "fiscal_filing.cases.none": "No case needs a decision.",
+  "fiscal_filing.case_unavailable": "This filing case is no longer available.",
   "fiscal_filing.cases.bounded": "The newest {shown} of {total}",
   "fiscal_filing.cases.open_to_put_right": "Open a case to see whether Waitron can put it right.",
   "fiscal_filing.cases.future_date":
@@ -249,8 +250,7 @@ const en = {
   "fiscal_filing.column.reason": "Reason",
   "fiscal_filing.column.code": "AEAT code",
   "fiscal_filing.column.held": "Held behind it",
-  "fiscal_filing.column.actions": "Actions",
-  "fiscal_filing.view": "View",
+  "fiscal_filing.view": "View case",
   "fiscal_filing.close": "Close",
   "fiscal_filing.put_right.heading": "Correct the description",
   "fiscal_filing.put_right.intro":
@@ -653,6 +653,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.history.identity.changed": "Cambio: {time}",
   "fiscal_filing.history.identity.none": "No se ha encontrado ninguno.",
   "fiscal_filing.cases.none": "Ningún caso necesita una decisión.",
+  "fiscal_filing.case_unavailable": "Este caso ya no está disponible.",
   "fiscal_filing.cases.bounded": "Los {shown} más recientes de {total}",
   "fiscal_filing.cases.open_to_put_right": "Abre un caso para ver si Waitron puede corregirlo.",
   "fiscal_filing.cases.future_date":
@@ -665,8 +666,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.column.reason": "Motivo",
   "fiscal_filing.column.code": "Código de la AEAT",
   "fiscal_filing.column.held": "Detenidos detrás",
-  "fiscal_filing.column.actions": "Acciones",
-  "fiscal_filing.view": "Ver",
+  "fiscal_filing.view": "Ver caso",
   "fiscal_filing.close": "Cerrar",
   "fiscal_filing.put_right.heading": "Corregir la descripción",
   "fiscal_filing.put_right.intro":

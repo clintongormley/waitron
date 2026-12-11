@@ -37,6 +37,7 @@ import {
 
 const hosts: HTMLElement[] = [];
 let locale = "";
+const initialUrl = location.href;
 const minute = (iso: string) => formatRecentMinute(iso, currentLocale());
 
 beforeEach(() => {
@@ -45,6 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const h of hosts.splice(0)) h.remove();
+  history.replaceState(null, "", initialUrl);
   setLocale(locale);
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -100,8 +102,7 @@ function unfolded(el: Element): string {
 async function openDetails(screen: FiscalFilingScreen): Promise<HTMLElement> {
   const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
   await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
-  const view = table.shadowRoot!.querySelector("[data-test=view-rec-1]") as HTMLElement | null;
-  (view ?? (table.querySelector("[data-test=view-rec-1]") as HTMLElement)).click();
+  table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate')!.click();
   const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
   await vi.waitFor(() => expect(details).toHaveProperty("open", true));
   return details as HTMLElement;
@@ -650,7 +651,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(text(screen, "[data-test=read-at]")).toContain("Last read");
   });
 
-  it("lists each case, and View on a conflict case shows both fingerprints", async () => {
+  it("lists each case, and opening a conflict case shows both fingerprints", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
     await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
@@ -662,8 +663,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(row).toContain("AEAT holds a different record");
     expect(row).toContain("3000");
     expect(screen.shadowRoot!.querySelector("[data-test=bounded]")).toBeNull();
-    const view = table.shadowRoot!.querySelector("[data-test=view-rec-1]") as HTMLElement | null;
-    (view ?? (table.querySelector("[data-test=view-rec-1]") as HTMLElement)).click();
+    table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="rec-1"] .row-activate')!.click();
     await vi.waitFor(() =>
       expect(screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")).toHaveProperty(
         "open",
@@ -677,6 +677,135 @@ describe("vf-fiscal-filing-screen", () => {
     expect(details).toContain("Registro de facturación duplicado.");
   });
 
+  it("gives the case a native link and Back returns to the list", async () => {
+    history.replaceState(null, "", "/fiscal-filing");
+    const { screen } = await mount(vi.fn(async () => overview()));
+    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const link = table.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate");
+    expect(link?.getAttribute("href")).toBe("/fiscal-filing/case/rec-1");
+    await userEvent.click(link!);
+    expect(location.pathname).toBe("/fiscal-filing/case/rec-1");
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    await vi.waitFor(() => expect(details.open).toBe(true));
+    history.back();
+    await vi.waitFor(() => expect(details.open).toBe(false));
+    expect(location.pathname).toBe("/fiscal-filing");
+  });
+
+  it("opens a case from the chevron at the row end with one keyboard link", async () => {
+    history.replaceState(null, "", "/fiscal-filing");
+    const { screen } = await mount(vi.fn(async () => overview()));
+    applyTokens(screen);
+    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector('tr[data-row-key="rec-1"]')!;
+    const chevron = row.querySelector("td:last-child wt-icon[name=chevron-right]");
+    expect(chevron).not.toBeNull();
+    const links = Array.from(row.querySelectorAll<HTMLAnchorElement>("a[href]"));
+    expect(links.filter((link) => link.tabIndex >= 0).map((link) => link.ariaLabel)).toEqual([
+      "View case: T1/41",
+    ]);
+
+    chevron!.scrollIntoView({ block: "center", inline: "nearest" });
+    const { x, y, width, height } = chevron!.getBoundingClientRect();
+    const hit = table.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+    expect(hit?.getAttribute("href")).toBe("/fiscal-filing/case/rec-1");
+    const target = hit!.getBoundingClientRect();
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    await userEvent.click(hit!);
+    expect(location.pathname).toBe("/fiscal-filing/case/rec-1");
+    expect(screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")).toHaveProperty(
+      "open",
+      true,
+    );
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
+  });
+
+  it("opens a pasted case on its page and Close replaces the pasted address", async () => {
+    history.replaceState(null, "", "/fiscal-filing/case/later%2Fcase");
+    const cases = Array.from({ length: 50 }, (_, index) =>
+      conflictCase(`earlier-${index}`, "2026-11-03T11:02:00.000Z"),
+    );
+    cases.push(conflictCase("later/case", "2026-11-02T11:02:00.000Z"));
+    const { screen } = await mount(vi.fn(async () => overview({ cases })));
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    expect(details.open).toBe(true);
+    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector('tr[data-row-key="later/case"]')).not.toBeNull();
+    details.querySelector<HTMLElement>("[data-test=close]")!.click();
+    await vi.waitFor(() => expect(details.open).toBe(false));
+    expect(location.pathname).toBe("/fiscal-filing");
+  });
+
+  it("keeps a pasted case address through a failed first read and opens it after retry", async () => {
+    history.replaceState(null, "", "/fiscal-filing/case/rec-1");
+    const request = vi.fn(async () => overview());
+    request.mockRejectedValueOnce({ code: "connection.failed" });
+    const { screen } = await mount(request);
+    expect(location.pathname).toBe("/fiscal-filing/case/rec-1");
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    expect(details.open).toBe(false);
+    button(screen, "refresh").click();
+    await vi.waitFor(() => expect(details.open).toBe(true));
+  });
+
+  it("keeps an address after a failed refresh until it can find the case", async () => {
+    const address = "/fiscal-filing/case/rec-1";
+    history.replaceState(null, "", address);
+    history.pushState(null, "", "/fiscal-filing");
+    const request = vi.fn(async () => overview());
+    request.mockResolvedValueOnce(overview({ cases: [], totalCases: 0 }));
+    request.mockRejectedValueOnce({ code: "connection.failed" });
+    const { screen } = await mount(request);
+    button(screen, "refresh").click();
+    await vi.waitFor(() => expect(text(screen, "[data-test=read-error]")).not.toBe(""));
+    const restored = new Promise((resolve) =>
+      window.addEventListener("popstate", resolve, { once: true }),
+    );
+    history.back();
+    await restored;
+    expect(location.pathname).toBe(address);
+
+    button(screen, "refresh").click();
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    await vi.waitFor(() => expect(details.open).toBe(true));
+  });
+
+  it.each([
+    { count: 1, list: "single-page list" },
+    { count: 51, list: "paged list" },
+  ])("shows the unavailable case refusal on a $list", async ({ count }) => {
+    history.replaceState(null, "", "/fiscal-filing/case/missing");
+    const cases = Array.from({ length: count }, (_, index) =>
+      conflictCase(`case-${index}`, "2026-11-03T11:02:00.000Z"),
+    );
+    const { screen } = await mount(vi.fn(async () => overview({ cases, totalCases: count })));
+    await screen.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
+    await screen.updateComplete;
+    expect(location.pathname).toBe("/fiscal-filing");
+    const refusal = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    );
+    expect(refusal?.message).toBe("This filing case is no longer available.");
+    expect(
+      screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "wt-modal[data-test=case-details]",
+      ),
+    ).toHaveProperty("open", false);
+  });
+
   it("opens a case once from a click on a later cell's blank space, and hands focus back to that row's button on close", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
@@ -685,9 +814,9 @@ describe("vf-fiscal-filing-screen", () => {
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    const { button: opener, click } = await rowBlankSpot(
-      table.shadowRoot!.querySelector('tbody tr[data-row-key="rec-1"] td:nth-child(3)')!,
-    );
+    const cell = table.shadowRoot!.querySelector('tbody tr[data-row-key="rec-1"] td:nth-child(3)')!;
+    cell.scrollIntoView({ block: "center" });
+    const { button: opener, click } = await rowBlankSpot(cell);
     expect(opener.getAttribute("aria-label")).toBe(`${t("fiscal_filing.view")}: T1/41`);
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
@@ -1177,9 +1306,9 @@ describe("putting a case right", () => {
         key: "fiscal-filing.case",
         value: {
           registroId: "rec-1",
-          page: 0,
           kind: "record-correction",
           text: "Venta en establecimiento",
+          openedFromList: false,
         },
         draft: expect.any(Object),
       },
@@ -1200,9 +1329,9 @@ describe("putting a case right", () => {
       key: "fiscal-filing.case",
       value: {
         registroId: "rec-1",
-        page: 0,
         kind: "record-correction",
         text: "Servicio de restauración",
+        openedFromList: false,
       },
       draft: expect.any(Object),
     });
@@ -2062,12 +2191,16 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
 
 it("offers localized remembered column choices for waitron.fiscal-filing.cases.table", async () => {
   setLocale("es-ES");
-  localStorage.setItem("waitron.fiscal-filing.cases.table:columns", '{"code":false}');
+  localStorage.setItem(
+    "waitron.fiscal-filing.cases.table:columns",
+    '{"code":false,"actions":true}',
+  );
   try {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     const root = table.shadowRoot!;
+    expect(root.querySelector('th[part="column-actions"]')).toBeNull();
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
     expect(chooser?.getAttribute("aria-label")).toBe(
       TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],

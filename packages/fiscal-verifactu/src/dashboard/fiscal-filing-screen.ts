@@ -12,6 +12,9 @@ import {
   saveFile,
   baseStyles,
   ChangeObserver,
+  DialogEntryHistory,
+  ListRefusalActions,
+  UrlStateController,
   pageTitleStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -31,7 +34,6 @@ import "@waitron/ui/src/components/wt-textarea.js";
 import type { WtModal } from "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   codeMessage,
   codeOf,
@@ -41,13 +43,7 @@ import {
   t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import {
-  formatMoney,
-  formatRecentMinute,
-  localCalendarDate,
-  subscribeLocalDay,
-} from "@waitron/shared";
-import type { EnvioState } from "../filing-states.js";
+import { formatMoney, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import type {
   ActiveConflictView,
   FilingCaseView,
@@ -67,17 +63,18 @@ import {
   type PutRight,
 } from "../put-right.js";
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
-import { calendarDay } from "./dates.js";
+import { caseView, filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
+import { calendarDay, minute, storedDate } from "./dates.js";
+import { filingProgress, recordState } from "./filing-progress.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
 
 const CARRIED_CASE = "fiscal-filing.case";
-/** The open case and its typed text, carried to the page that replaces this one after a sign-in. */
 interface CarriedCase {
   registroId: string;
-  page: number;
   kind: PutRight["kind"];
   text: string;
+  openedFromList: boolean;
 }
 
 const RECOVERY_PATH = "/recovery/fiscal-conflict";
@@ -91,20 +88,7 @@ const NEEDS_ADMIN: ReadonlySet<string> = new Set([
   "person.suspended",
 ]);
 
-/** The sending states in the order the screen lists them. */
-const STATES: readonly EnvioState[] = [
-  "pendiente",
-  "enviando",
-  "aceptado",
-  "aceptado_con_errores",
-  "rechazado",
-  "detenido",
-  "retenido",
-];
-
 const count = (value: number): string => value.toLocaleString(currentLocale());
-const minute = (iso: string): string => formatRecentMinute(iso, currentLocale());
-const when = (iso: string | null): string => (iso === null ? t("fiscal_filing.none") : minute(iso));
 
 function field(label: string, value: string | TemplateResult | null, test?: string) {
   return value === null || value === ""
@@ -149,11 +133,6 @@ function recordKind(
     return t(`fiscal_filing.kind.${type}`);
   if (/^R[1-4]$/.test(type)) return t("fiscal_filing.kind.corrective");
   return t("fiscal_filing.kind.other");
-}
-
-function recordState(submission: { estado: string } | null): string | null {
-  const state = STATES.find((known) => known === submission?.estado);
-  return state === undefined ? null : t(`fiscal_filing.record_state.${state}`);
 }
 
 /** A case only the check against AEAT opened (`retainLookupConflict`) leaves the record's sending
@@ -316,12 +295,6 @@ function conflictLine(conflict: ActiveConflictView): TemplateResult {
       </dl>
     </wt-disclosure>
   </li>`;
-}
-
-/** AEAT writes an invoice's date `DD-MM-YYYY`; the screen shows dates as the box stores them. */
-function storedDate(aeatDate: string): string {
-  const [day, month, year] = aeatDate.split("-");
-  return `${year}-${month}-${day}`;
 }
 
 function notIssuedLine(found: NotIssuedHereView): TemplateResult {
@@ -551,8 +524,6 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
   </section>`;
 }
 
-/** Reads how this box's invoice records are being sent to AEAT, and sends the fix `putRightFor`
- * offers for a case. */
 @customElement("vf-fiscal-filing-screen")
 export class FiscalFilingScreen extends LitElement {
   static override styles = [
@@ -560,10 +531,16 @@ export class FiscalFilingScreen extends LitElement {
     pageTitleStyles,
     firstReadNoticeBaseStyles,
     emptyReadMessageStyles,
+    ListRefusalActions.styles,
     css`
       :host {
         display: block;
         min-width: 0;
+      }
+      wt-data-table::part(case-view-icon) {
+        margin: var(--wt-space-1);
+        pointer-events: none;
+        vertical-align: middle;
       }
       h1 {
         margin-top: 0;
@@ -703,6 +680,8 @@ export class FiscalFilingScreen extends LitElement {
   @property({ attribute: false }) client!: FiscalFilingClient;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   fullInvoiceReplacement = FULL_INVOICE_REPLACEMENT_ON;
+  readonly caseUrl = new UrlStateController(this, () => this.#restoreAddress(), filingCasePath);
+  @property({ attribute: false }) caseHistory = new DialogEntryHistory(this.caseUrl, "case");
 
   @state() private overview: FilingOverviewAnswer | null = null;
   @state() private firstRead: FirstReadView = "quiet";
@@ -720,6 +699,7 @@ export class FiscalFilingScreen extends LitElement {
   @state() private sending = false;
   @state() private refusal = "";
   @state() private caseChanged = false;
+  @state() private caseUnavailable = false;
   @state() private replacementIssued: "issued" | "issued_emailed" | "issued_not_emailed" | null =
     null;
 
@@ -734,6 +714,16 @@ export class FiscalFilingScreen extends LitElement {
   #signingIn = false;
   #readOnce = false;
   #carried?: CarriedCase;
+  // The new screen inherits this from the draft because sign-in resets the history guard.
+  #returnToCaseList = false;
+  // Refresh can finish before Back removes the case address after a send.
+  #closingCase?: string;
+  readonly #caseRefusal = new ListRefusalActions(
+    this,
+    "[data-test=case-table]",
+    () => (this.caseUnavailable = false),
+    (event) => event.type === "wt-query-change",
+  );
 
   constructor() {
     super();
@@ -757,6 +747,18 @@ export class FiscalFilingScreen extends LitElement {
     this.#unsubscribeAccount?.();
     this.#forget();
     super.disconnectedCallback();
+  }
+
+  readonly blocksNavigation = (): boolean => this.sending;
+
+  async #openSaved(row: FilingCaseView, opener: HTMLElement): Promise<void> {
+    this.caseUnavailable = false;
+    if (this.caseUrl.read("dashboard") === filingScreenId) {
+      await this.caseHistory.push(row.registroId);
+      if (!this.isConnected || this.caseUrl.read("case") !== row.registroId) return;
+    }
+    if (this.viewing?.registroId === row.registroId) this.opener = opener;
+    else this.#open(row, opener);
   }
 
   #open(row: FilingCaseView, opener: HTMLElement | null = null): void {
@@ -791,6 +793,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #forget(): void {
+    this.#returnToCaseList = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
@@ -803,6 +806,16 @@ export class FiscalFilingScreen extends LitElement {
     this.#forget();
     this.viewing = null;
     this.#fix = null;
+  }
+
+  #dismiss(): void {
+    const id = this.viewing?.registroId;
+    const returnToCaseList = this.#returnToCaseList;
+    this.#close();
+    if (id === undefined || this.caseUrl.read("case") !== id) return;
+    this.#closingCase = id;
+    if (returnToCaseList) history.back();
+    else void Promise.resolve(this.caseHistory.close(id)).then(() => this.#restoreAddress());
   }
 
   #replaces(): boolean {
@@ -843,7 +856,6 @@ export class FiscalFilingScreen extends LitElement {
     return today !== null && today !== this.#deviceDay();
   }
 
-  /** What is wrong with the chosen day by the server's upper bounds; empty while none is chosen. */
   #dayProblem(found: FilingCaseView): string {
     const day = this.operationDate;
     if (day === "") return "";
@@ -866,7 +878,6 @@ export class FiscalFilingScreen extends LitElement {
     return this.#serverDay() === null || this.#daysDiffer();
   }
 
-  /** What holds Send: the day's own check once Send was chosen, or a state that rules it out. */
   #replacementBlocked(problem: string): boolean {
     return (this.attempted && problem !== "") || this.#replacementRuledOut();
   }
@@ -916,9 +927,10 @@ export class FiscalFilingScreen extends LitElement {
       this.viewing !== null && scope !== undefined && kind !== undefined
         ? {
             registroId: this.viewing.registroId,
-            page: this.page,
             kind,
             text: this.#replaces() ? this.operationDate : this.description,
+            openedFromList:
+              this.#returnToCaseList || this.caseHistory.owns(this.viewing.registroId),
           }
         : undefined;
     await signInInPlace(
@@ -977,7 +989,7 @@ export class FiscalFilingScreen extends LitElement {
       if (CASE_CHANGED.has(code)) {
         void this.#read();
         if (!sameOpening()) return;
-        this.#close();
+        this.#dismiss();
         this.caseChanged = true;
         return;
       }
@@ -989,7 +1001,7 @@ export class FiscalFilingScreen extends LitElement {
     void this.#read();
     if (!sameOpening()) return;
     this.#scope?.commit(sent);
-    this.#close();
+    this.#dismiss();
     this.replacementIssued = !replaces
       ? null
       : found.record.tipoFactura !== "F1"
@@ -1156,10 +1168,8 @@ export class FiscalFilingScreen extends LitElement {
       if (generation !== this.#generation) return;
       this.overview = overview;
       this.readError = "";
-      if (!this.#readOnce) {
-        this.#readOnce = true;
-        this.#reopen(overview);
-      }
+      this.#readOnce = true;
+      this.#restoreAddress();
     } catch (error) {
       if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
     } finally {
@@ -1171,25 +1181,47 @@ export class FiscalFilingScreen extends LitElement {
     }
   }
 
-  #reopen(overview: FilingOverviewAnswer): void {
+  #restoreAddress(): void {
+    if (!this.overview || this.sending) return;
+    const onList = this.caseUrl.read("dashboard") === filingScreenId;
     const carried = this.#carried;
-    const row = overview.cases.find((found) => found.registroId === carried?.registroId);
-    if (
-      carried === undefined ||
-      row === undefined ||
-      putRightFor(row, { fullInvoiceReplacement: this.fullInvoiceReplacement }).kind !==
-        carried.kind
-    )
+    this.#carried = undefined;
+    const id = onList ? this.caseUrl.read("case") : (carried?.registroId ?? null);
+    if (id !== null && id === this.#closingCase) return;
+    this.#closingCase = undefined;
+    if (id === null) {
+      if (onList && this.viewing) this.#close();
       return;
-    this.page = carried.page;
+    }
+    if (id === this.viewing?.registroId) return;
+    const index = this.overview.cases.findIndex((row) => row.registroId === id);
+    const row = this.overview.cases[index];
+    if (!row) {
+      if (onList && !this.readError) {
+        if (this.viewing) this.#close();
+        this.caseUnavailable = true;
+        void this.caseUrl.write({ case: null }, true);
+      }
+      return;
+    }
+    const carry =
+      carried?.registroId === id &&
+      carried.kind ===
+        putRightFor(row, {
+          fullInvoiceReplacement: this.fullInvoiceReplacement,
+        }).kind;
+    if (!onList && !carry) return;
+    this.page = Math.floor(index / PAGE_SIZE);
     this.#open(row);
-    if (carried.kind === "replacement-invoice") this.operationDate = carried.text;
-    else this.description = carried.text;
-    this.#scope?.changed();
+    if (carry) {
+      this.#returnToCaseList = onList && carried.openedFromList;
+      if (carried.kind === "replacement-invoice") this.operationDate = carried.text;
+      else this.description = carried.text;
+      this.#scope?.changed();
+    }
     void this.#returnFocusToRow(row);
   }
 
-  /** The row's own button, as a click on the row would have handed the dialog. */
   async #returnFocusToRow(row: FilingCaseView): Promise<void> {
     await this.updateComplete;
     const table = this.shadowRoot?.querySelector<LitElement>("wt-data-table[data-test=case-table]");
@@ -1252,22 +1284,7 @@ export class FiscalFilingScreen extends LitElement {
         numeric: true,
         cell: (row) => count(row.heldBehind),
       },
-      {
-        key: "actions",
-        label: t("fiscal_filing.column.actions"),
-        pinned: "end",
-        cell: (row) =>
-          html`<wt-row-actions
-            align="end"
-            label=${`${t("fiscal_filing.column.actions")}: ${row.record.numSerieFactura}`}
-            ><wt-button
-              icon="menu-open"
-              data-test=${`view-${row.registroId}`}
-              @click=${() => this.#open(row)}
-              >${t("fiscal_filing.view")}</wt-button
-            ></wt-row-actions
-          >`,
-      },
+      caseView(),
     ];
   }
 
@@ -1313,7 +1330,8 @@ export class FiscalFilingScreen extends LitElement {
         .columns=${this.#columns()}
         .rows=${cases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
         .rowKey=${(row: FilingCaseView) => row.registroId}
-        .rowClick=${(row: FilingCaseView, opener: HTMLElement) => this.#open(row, opener)}
+        .rowHref=${(row: FilingCaseView) => filingCaseHref(row.registroId)}
+        .rowClick=${(row: FilingCaseView, opener: HTMLElement) => void this.#openSaved(row, opener)}
         .rowClickLabel=${(row: FilingCaseView) =>
           `${t("fiscal_filing.view")}: ${row.record.numSerieFactura}`}
         .serverPaging=${
@@ -1326,12 +1344,17 @@ export class FiscalFilingScreen extends LitElement {
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           this.page = event.detail.page;
         }}
-      ></wt-data-table>`;
+        >${this.#caseRefusal.render(
+          this.caseUnavailable ? t("fiscal_filing.case_unavailable") : null,
+          t("fiscal_filing.close"),
+          "row-refusal",
+        )}</wt-data-table
+      >`;
   }
 
   #details(): TemplateResult {
     const found = this.viewing;
-    const close = () => this.#close();
+    const close = () => this.#dismiss();
     const problem = found !== null && this.#replaces() ? this.#dayProblem(found) : "";
     return html`<wt-modal
       size="compact"
@@ -1429,7 +1452,6 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #parts(overview: FilingOverviewAnswer): TemplateResult {
-    const { progress } = overview;
     const sendingOff = !overview.filing
       ? t("fiscal_filing.not_filing")
       : overview.awaitingCertificate
@@ -1457,26 +1479,7 @@ export class FiscalFilingScreen extends LitElement {
               ><p class="box" data-test="filing-off">${sendingOff}</p></wt-notice
             >`
       }
-      <section aria-labelledby="fiscal-filing-progress" data-test="progress">
-        <h2 id="fiscal-filing-progress">${t("fiscal_filing.progress")}</h2>
-        <dl class="counts">
-          ${STATES.map(
-            (key) =>
-              html`<div>
-                <dt>${t(`fiscal_filing.state.${key}`)}</dt>
-                <dd data-count=${key}>${count(progress.counts[key])}</dd>
-              </div>`,
-          )}
-        </dl>
-        <p data-test="oldest-waiting">
-          <span class="muted">${t("fiscal_filing.oldest_waiting")}:</span>
-          ${when(progress.oldestWaitingGeneratedAt)}
-        </p>
-        <p data-test="last-accepted">
-          <span class="muted">${t("fiscal_filing.last_accepted")}:</span>
-          ${when(progress.lastConfirmedAt)}
-        </p>
-      </section>
+      ${filingProgress(overview.progress)}
       <section data-test="cases">
         <h2>${t("fiscal_filing.cases")}</h2>
         ${this.#cases(overview)}

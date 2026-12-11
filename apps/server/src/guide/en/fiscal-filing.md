@@ -32,8 +32,9 @@ If the page says nothing can be sent until the tax agency's certificate is insta
 ## Filing cases {#cases}
 
 Each row is a record that still needs a decision; **Reason** says why. **Held behind it** counts
-the records waiting behind that one. Select a row, or choose **View** in its menu, to see what the
-record is, where it stands, AEAT's reply in its own words (in Spanish), and **What happens now**.
+the records waiting behind that one. Select the row or the chevron at its end to see the record,
+its status, AEAT's reply in Spanish and **What happens now**. To open a case in a new tab, hold Ctrl
+or Cmd while you click the row. You can also use the browser's link menu.
 The codes and fingerprints your tax adviser may ask for are under **Technical details**.
 
 When AEAT refused a record for its operation description, the case shows AEAT's message beside the
