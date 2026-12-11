@@ -3,6 +3,7 @@ import { css } from "lit";
 export const tablePinningStyles = css`
   :host([report]) [data-scroll-cue] {
     container-type: inline-size;
+    --pinned-label-padding: calc(2 * var(--wt-table-cell-padding-inline, var(--wt-space-3)));
   }
 
   [data-scroll-cue][data-more-columns] {
@@ -30,31 +31,18 @@ export const tablePinningStyles = css`
   }
 
   :host([report]) [data-scroll-cue] [part~="pinned-label"] {
-    --pinned-label-room: max(40cqi, 100cqi - 12rem);
+    --pinned-label-room: max(40cqi, 100cqi - 4 * var(--wt-tap-min) - var(--wt-space-4));
   }
 
   [data-scroll-cue] [part~="pinned-label"] {
     display: block;
-    max-inline-size: var(--pinned-label-room, none);
+    max-inline-size: min(
+      var(--pinned-label-room, 100vw),
+      calc(
+        max(3 * var(--wt-tap-min), 60vw - 6 * var(--wt-tap-min)) - var(--pinned-label-padding, 0px)
+      )
+    );
     overflow-wrap: anywhere;
-  }
-
-  @media (width <= 768px) {
-    :host([report]) [data-scroll-cue] {
-      --pinned-label-padding: calc(2 * var(--wt-table-cell-padding-inline, var(--wt-space-3)));
-    }
-
-    [data-scroll-cue] [part~="pinned-label"] {
-      max-inline-size: min(
-        var(--pinned-label-room, 100vw),
-        calc(
-          max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min))) - var(
-              --pinned-label-padding,
-              0px
-            )
-        )
-      );
-    }
   }
 
   [data-pinned="end"] {

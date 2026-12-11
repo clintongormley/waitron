@@ -248,6 +248,7 @@ describe("dashboard-overview-screen", () => {
           }),
         });
         const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+        if (width === 820) el.style.maxInlineSize = "440px";
         await flush(el);
         const table = el.shadowRoot!.querySelector('[data-test="department-table"]')!.shadowRoot!;
         const scroll = table.querySelector<HTMLElement>(".scroll")!;
