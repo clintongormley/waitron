@@ -628,12 +628,15 @@ describe("Order opens with its order clear of the dock", () => {
     await drawn(el);
     await showView(el, "order");
     await drawn(el);
-    const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
     const first = draftRows(el.shadowRoot!)[0]!.getBoundingClientRect();
     const header = el.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect();
     expect(host.scrollTop).toBeGreaterThan(0);
-    expect(Math.abs(pane.getBoundingClientRect().top - header.bottom)).toBeLessThanOrEqual(1);
-    expect(first.bottom).toBeLessThanOrEqual(dockOf(el).getBoundingClientRect().top);
+    expect(first.top).toBeGreaterThanOrEqual(header.bottom);
+    const dockTop = dockOf(el).getBoundingClientRect().top;
+    expect(
+      first.bottom,
+      `first row ${first.top}–${first.bottom}, dock starts at ${dockTop}`,
+    ).toBeLessThanOrEqual(dockTop);
   });
 
   it("keeps the screen's top when the order's first row is clear of the dock, though the order has content below it", async () => {

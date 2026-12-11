@@ -232,17 +232,19 @@ export const tableOrderScreenStyles = css`
     align-items: baseline;
     justify-content: space-between;
     gap: var(--wt-space-3);
-    padding-top: var(--wt-space-2);
-    border-top: 1px solid var(--wt-color-border);
+    padding-block-start: var(--wt-space-2);
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+
+  .order-dock [data-party-outstanding-row] {
+    padding: var(--wt-space-2);
   }
 
   .total-row .label {
     color: var(--wt-color-text-muted);
-    font-weight: var(--wt-font-weight-bold);
   }
 
   .total-row .amount {
-    font-size: var(--wt-font-size-xl);
     font-weight: var(--wt-font-weight-bold);
     font-variant-numeric: tabular-nums;
   }
@@ -377,41 +379,29 @@ export const tableOrderScreenStyles = css`
     color: var(--wt-color-warning);
   }
 
-  /* An ordinary table's courses start the order; the heading only names it and takes focus. */
-  /* Positioned, so the hidden heading's box scrolls with the order. */
-  .draft-head[data-names-only] {
-    position: relative;
-    height: 0;
-  }
-  .draft-head[data-names-only] > .draft-title,
-  .draft-sections > .draft-title {
-    ${visuallyHiddenStyles}
-    margin: 0;
-  }
-
   /* Nothing sent: no box, so no gap above the first course. */
   [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty]))) {
     display: none;
   }
 
-  .draft-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
+  .set-menu-courses:has(
+      > [data-sent-orders] > :is(till-sent-orders:not([data-empty]), [data-sent-fallback])
+    )
+    .round-bar
+    > till-basket {
+    display: none;
   }
 
   .draft-title {
     margin: 0;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
   }
 
   .draft-title[data-pay-first] {
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    letter-spacing: var(--wt-letter-spacing-caps);
-    text-transform: uppercase;
   }
 
   .other-draft {

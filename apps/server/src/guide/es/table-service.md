@@ -1064,10 +1064,10 @@ toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
 cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
-lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
-**Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los
-platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
-o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
+lugar de **Cobrar**. Cuando queda dinero por pagar en varias cuentas, **Pendiente de pago en la
+mesa** sigue encima de los botones mientras te desplazas. Incluye los platos sin enviar de
+cualquiera de las cuentas de la mesa. Abre **Cobrar** para elegir el idioma del ticket o una
+factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
 **⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y **Queda por pagar** debajo
 del pedido. El total incluye los platos de **Nuevo pedido**. Envíalos o quítalos antes de elegir
 **Devolver** o **Dejar de propina** en una cuenta pagada de más. Si se había pagado de más,

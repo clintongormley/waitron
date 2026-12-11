@@ -598,6 +598,8 @@ holds only the actions and the link.
 Use the till's `renderOrderFoot()` for order actions. For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
 and draws **Menu** beside it when `menu` is true.
+Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
+Place the table balance in the dock above the buttons so it stays in view as the order scrolls.
 
 When a wide table's menu can start another round, give `till-menu-browser` an `openRoundFor`
 callback. It opens the editable bill and runs the supplied dish pick on the new bill's menu. The

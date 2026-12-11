@@ -1000,9 +1000,9 @@ a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
 including dishes not yet sent. Without **Take payments**, **To pay** shows that amount instead of
-**Pay**. When more than one of the table's bills owes money, **Still to pay at
-this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
-bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
+**Pay**. When several bills owe money, **Still to pay at this table** stays above the buttons as
+you scroll. It includes dishes you haven't sent on any of the table's bills. Open **Pay** to choose
+a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
 payment, check **Paid** and **Still to pay** below the order. The total includes dishes in
 **New order**. Send or remove those dishes before choosing **Refund** or **Keep as tip** on an

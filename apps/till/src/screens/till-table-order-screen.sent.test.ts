@@ -95,6 +95,14 @@ it.each(["en", "es"])("shows the sent rows before New order in %s", async (local
   expect(panel(el).shadowRoot!.querySelector('[data-fired-line="l-pulpo"]')).toBeNull();
 });
 
+it("leaves out the empty basket below the sent dishes", async () => {
+  const { el } = await sent();
+  const draft = find(el, "[data-round-controls]");
+  const basket = draft.querySelector("till-basket");
+  expect(panel(el).checkVisibility()).toBe(true);
+  expect(basket?.checkVisibility() ?? false).toBe(false);
+});
+
 it.each([
   ["en", "Bill 2", "Bill 3 · Clint"],
   ["es", "Cuenta 2", "Cuenta 3 · Clint"],

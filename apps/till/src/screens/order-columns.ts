@@ -552,8 +552,8 @@ export class OrderOpeningPlace implements ReactiveController {
     const heading = root.querySelector("#draft-title");
     if (entries.length > 0 && heading !== null) {
       const top = heading.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-      if (Math.max(...entries.map((row) => footOffset(pane, row))) - top <= 0)
-        return uncutOffset(pane, root, top);
+      const endWithGap = Math.max(...entries.map((row) => footOffset(pane, row)));
+      if (endWithGap <= top) return uncutOffset(pane, root, top, endWithGap - gap(pane));
     }
     const row = lastDish(root, this.draft());
     return row === undefined ? 0 : footOffset(pane, row);
@@ -579,10 +579,13 @@ function sentCourses(root: ParentNode): Element[] {
   ];
 }
 
-/** `wanted`, unless the pane reaches its end first with its top inside a sent course, no more than
- * a row's height below that course's top: then that top, so the course's rows do not show without
- * its heading, at the cost of at most a row's height of the new rows at the foot. */
-function uncutOffset(pane: HTMLElement, root: ParentNode, wanted: number): number {
+/** Keep the sent course's heading in view if doing so leaves at most one new row below the dock. */
+function uncutOffset(
+  pane: HTMLElement,
+  root: ParentNode,
+  wanted: number,
+  draftEnd: number,
+): number {
   const lands = Math.min(wanted, pane.scrollHeight - pane.clientHeight - pane.scrollTop);
   const style = getComputedStyle(pane);
   const row =
@@ -592,7 +595,7 @@ function uncutOffset(pane: HTMLElement, root: ParentNode, wanted: number): numbe
   for (const course of sentCourses(root)) {
     const box = course.getBoundingClientRect();
     const from = box.top - top;
-    if (from < lands - 0.5 && lands - from <= row + 0.5 && box.bottom - top > lands + 0.5)
+    if (from < lands - 0.5 && draftEnd - from <= row + 0.5 && box.bottom - top > lands + 0.5)
       return from;
   }
   return wanted;

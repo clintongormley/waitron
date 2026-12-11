@@ -137,8 +137,6 @@ export function clearOrderTopOfDock(screen: Element, root: ParentNode): void {
   scroller.scrollTop += pane.getBoundingClientRect().top - orderAreaTop(root, scroller);
 }
 
-/** Order opens on the dishes just added: the New order's last row is scrolled clear of the bar
- * stuck at the foot (the dock), as far as the order's top can rise below Back. */
 export function revealLastNewRow(screen: Element, root: ParentNode): void {
   const dock = root.querySelector("[data-order-dock]");
   const top = root.querySelector("[data-draft-pane]");
@@ -148,6 +146,8 @@ export function revealLastNewRow(screen: Element, root: ParentNode): void {
   if (dock === null || top === null || last === undefined) return;
   const scroller = scrollAreaOf(screen);
   const below = last.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-  const room = top.getBoundingClientRect().top - orderAreaTop(root, scroller);
+  // On a short display a draft with no earlier content can scroll its headings before its dishes.
+  const start = firstDrawn(top)?.hasAttribute("data-draft-sections") ? baskets[0]! : top;
+  const room = start.getBoundingClientRect().top - orderAreaTop(root, scroller);
   if (below > 0 && room > 0) scroller.scrollTop += Math.min(below, room);
 }

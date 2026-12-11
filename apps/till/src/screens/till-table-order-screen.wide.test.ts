@@ -341,16 +341,13 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
   });
 
   it.each([
-    [1280, 800, "--wt-field-height"],
-    [390, 844, "--wt-tap-min"],
-  ])("at %i × %i the foot's buttons are as tall as %s", async (width, height, size) => {
+    [1280, 800],
+    [390, 844],
+  ])("at %i × %i the foot's buttons are 52 px tall", async (width, height) => {
     const { el } = await inWideShell(width, height, { handheld, ...paying() });
     for (const kind of ["pay", "send"] as const) {
       const button = foot(el, kind).shadowRoot!.querySelector("button")!;
-      expect(button.getBoundingClientRect().height, kind).toBeCloseTo(
-        size === "--wt-tap-min" ? token(el, size) + token(el, "--wt-space-2") : token(el, size),
-        0,
-      );
+      expect(button.getBoundingClientRect().height, kind).toBeCloseTo(52, 0);
     }
   });
 
@@ -1466,7 +1463,11 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       expect(courses.length).toBeGreaterThan(0);
       for (const course of courses) {
         const box = course.getBoundingClientRect();
-        if (box.bottom > top + 0.5) expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+        if (box.bottom > top + 0.5)
+          expect(
+            box.top,
+            `pane scroll ${area.scrollTop}/${area.scrollHeight - area.clientHeight}, heading offset ${title}, last dish overflow ${newest(el).bottom - dock(el).getBoundingClientRect().top}`,
+          ).toBeGreaterThanOrEqual(top - 0.5);
       }
       const first = root(el)
         .querySelector<TillBasket>("[data-draft-pane] till-basket")!

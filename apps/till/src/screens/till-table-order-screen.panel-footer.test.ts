@@ -170,6 +170,16 @@ describe("the bill actions below Sent and New order", () => {
     expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€8.00");
   });
 
+  it("leaves out the zero amount on an empty bill when this device cannot settle", async () => {
+    const { el } = await mountFooter({
+      canSettle: false,
+      bills: [{ ...footerBill, total: "0.00", outstanding: "0.00" }],
+      lines: [],
+    });
+    await resized(el);
+    expect(q(el, "[data-order-amount]")).toBeNull();
+  });
+
   it("adds the bill's unsent dishes to the amount to pay when this device cannot settle", async () => {
     const draft = new DraftStore();
     draft.appendLines([{ product: beer, quantity: "2" }]);
@@ -374,7 +384,7 @@ describe("A803 no tab panel", () => {
     expect(q(el, ".drawer-handle, .badge, [data-drawer]")).toBeNull();
   });
 
-  it("shows this bill's amount on Pay, and what is still to pay at the whole table above the bill actions", async () => {
+  it("keeps the table balance with the order footer above Pay", async () => {
     const { el } = await mountFooter(twoBills);
     await resized(el);
     const total = q(el, "[data-pay-sheet] .foot-amount")!;
@@ -383,10 +393,10 @@ describe("A803 no tab panel", () => {
     expect(still.checkVisibility()).toBe(true);
     expect(still.textContent!.trim()).toBe("€38.50");
     expect(q(el, "[data-party-outstanding-row]")!.textContent).toContain(t("table.still_to_pay"));
-    expect(
-      still.compareDocumentPosition(q(el, "[data-bill-actions]")!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const dock = q(el, "[data-order-dock]")!;
+    expect(dock.contains(still)).toBe(true);
+    expect(still.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(getComputedStyle(still).fontSize).toBe(getComputedStyle(dock).fontSize);
   });
 
   // After a failed lines read, the bills read is all the till has of this bill's total.
@@ -551,10 +561,10 @@ describe("A803 pay scope", () => {
     expect(q(el, "[data-discount-bill]:not([data-table-menu] *)")).toBeNull();
   });
 
-  it("draws, for a part-paid bill, what the table and the bill still owe before Pay", async () => {
+  it("draws the part-paid bill's balance in the order and the table balance above Pay", async () => {
     const { el } = await mountFooter(partPaid);
     await resized(el);
-    expect(await footParts(el)).toEqual(["table still to pay", "bill still to pay", "foot pay"]);
+    expect(await footParts(el)).toEqual(["bill still to pay", "table still to pay", "foot pay"]);
   });
 
   it("draws, on a handheld, what the table still owes and one Pay", async () => {
