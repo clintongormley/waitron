@@ -1479,6 +1479,9 @@ export const en = {
   "alerts.tab_open": "Open",
   "alerts.tab_handled": "Handled",
   "alerts.col_alert": "Alert",
+  "alerts.single_filing_case":
+    "This {case} needs a decision. Any answer from AEAT is on Fiscal filing.",
+  "alerts.filing_case": "filing case",
   "alerts.col_area": "Area",
   "alerts.col_since": "Since",
   "alerts.col_handled": "Handled",
@@ -7008,6 +7011,9 @@ export const es: Record<StringKey, string> = {
   "alerts.tab_open": "Abiertos",
   "alerts.tab_handled": "Resueltos",
   "alerts.col_alert": "Aviso",
+  "alerts.single_filing_case":
+    "Este {case} requiere una decisión. La respuesta de la AEAT, si la hay, está en Remisión a la AEAT.",
+  "alerts.filing_case": "caso",
   "alerts.col_area": "Área",
   "alerts.col_since": "Desde",
   "alerts.col_handled": "Resuelto",

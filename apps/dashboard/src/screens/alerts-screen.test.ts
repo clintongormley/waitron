@@ -179,6 +179,61 @@ describe("dashboard-alerts-screen", () => {
     expect(location.pathname).toBe("/alerts/view/open");
   });
 
+  it.each([
+    {
+      count: 1,
+      allowed: true,
+      href: "/fiscal-filing/case/record%2F1",
+      message: "This filing case needs a decision.",
+    },
+    { count: 1, allowed: false, href: null, message: "This filing case needs a decision." },
+    {
+      count: 2,
+      allowed: true,
+      href: null,
+      message: "2 fiscal record(s) need someone to decide what to do.",
+    },
+  ])(
+    "renders the filing summary for $count case(s) with Fiscal filing access $allowed",
+    async ({ count, allowed, href, message }) => {
+      const alert: AlertView = {
+        key: "fiscal.filing_cases_open",
+        kind: "ongoing",
+        code: "fiscal.filing_cases_open",
+        params: count === 1 ? { count, registroId: "record/1" } : { count },
+        severity: "error",
+        since: open.since,
+        area: "fiscal",
+        screen: "fiscal-filing",
+      };
+      const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts }),
+        canOpen: (screen: string) => screen !== "fiscal-filing" || allowed,
+      });
+      await flush(el);
+
+      const row = rows(el, "open-alerts-table")[0]!;
+      const cell = row.querySelector('[part="alert-message"]')!;
+      const links = [...cell.querySelectorAll("a")];
+      expect
+        .soft(links.map((link) => [link.textContent, link.getAttribute("href")]))
+        .toEqual(href === null ? [] : [["filing case", href]]);
+      expect.soft(cell.textContent).toContain(message);
+      const goTo = row.querySelector<HTMLElement>('[data-test="alert-go-to"]');
+      if (allowed) {
+        const navigate = vi.fn();
+        el.addEventListener("wt-alert-go-to", navigate);
+        goTo!.click();
+        expect(navigate).toHaveBeenCalledWith(
+          expect.objectContaining({ detail: { screen: "fiscal-filing" } }),
+        );
+      } else {
+        expect(goTo).toBeNull();
+      }
+    },
+  );
+
   it("never breaks a written time across two lines", async () => {
     const stepped = (n: number): AlertView => ({
       key: `incident:m${n}`,

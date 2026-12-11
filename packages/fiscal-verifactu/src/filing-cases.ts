@@ -416,14 +416,18 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
 /** How many cases have no resolution yet, and when the oldest of them opened; null when none. */
 export async function openFilingCasesSummary(
   tx: Transaction,
-): Promise<{ count: number; oldestOpenedAt: Date } | null> {
-  const [{ n, oldest }] = await tx
-    .select({ n: count(), oldest: min(cases.caseOpenedAt) })
+): Promise<{ count: number; oldestOpenedAt: Date; registroId?: string } | null> {
+  const [{ n, oldest, registroId }] = await tx
+    .select({ n: count(), oldest: min(cases.caseOpenedAt), registroId: min(cases.registroId) })
     .from(cases)
     .where(openCase);
   // `opened_at` is not null, so the oldest is null exactly when no case is open.
   if (oldest === null) return null;
-  return { count: n, oldestOpenedAt: new Date(oldest) };
+  return {
+    count: n,
+    oldestOpenedAt: new Date(oldest),
+    ...(n === 1 ? { registroId: registroId! } : {}),
+  };
 }
 
 /**

@@ -81,11 +81,27 @@ describe("fiscalSubmissionSource — open filing cases", () => {
     ]);
   });
 
-  it("counts a case with only notes as open", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
+  it("identifies the single open case even when an older resolved case exists", async () => {
+    const seeded = await seedPendingEnvios(suite.db, { count: 2 });
+    const [closedId, openId] = seeded.registroIds;
     await withTransaction(suite.db, async (tx) => {
+      const personId = await seedPerson(tx, { id: PERSON });
+      await openFilingCase(tx, {
+        registroId: closedId!,
+        cause: "fiscal.registro_rechazado",
+        evidence: EVIDENCE,
+        now: EARLIER,
+      });
+      await recordCaseEvent(tx, {
+        caseRegistroId: closedId!,
+        actionKey: "resolve",
+        kind: "resolved",
+        personId,
+        action: "Corrected with a new record",
+        now: LATER,
+      });
       const opened = await openFilingCase(tx, {
-        registroId: seeded.registroIds[0]!,
+        registroId: openId!,
         cause: "fiscal.duplicado_anulado",
         evidence: EVIDENCE,
         now: LATER,
@@ -94,13 +110,15 @@ describe("fiscalSubmissionSource — open filing cases", () => {
         caseRegistroId: opened.registroId,
         actionKey: "note",
         kind: "note",
-        personId: await seedPerson(tx, { id: PERSON }),
+        personId,
         action: "Asked the adviser",
         now: LATER,
       });
     });
 
-    expect((await openCasesAlert()).map((alert) => alert.params)).toEqual([{ count: 1 }]);
+    expect((await openCasesAlert()).map((alert) => alert.params)).toEqual([
+      { count: 1, registroId: openId },
+    ]);
   });
 });
 

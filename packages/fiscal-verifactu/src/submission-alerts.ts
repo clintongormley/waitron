@@ -73,12 +73,13 @@ export const fiscalSubmissionSource: AlertSource = {
 
     const open = await openFilingCasesSummary(tx);
     if (open !== null) {
+      const { count, registroId, oldestOpenedAt } = open;
       alerts.push({
         key: "fiscal.filing_cases_open",
         code: "fiscal.filing_cases_open",
-        params: { count: open.count },
+        params: { count, ...(registroId === undefined ? {} : { registroId }) },
         severity: "error",
-        since: open.oldestOpenedAt.toISOString(),
+        since: oldestOpenedAt.toISOString(),
         screen: "fiscal-filing",
       });
     }
