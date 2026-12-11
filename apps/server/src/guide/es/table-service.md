@@ -237,10 +237,10 @@ devolución posterior va en la factura completa.
 
 Para cambiar el cliente de una factura completa, ábrela en **Buscar cuenta** y elige
 **Cambiar cliente**. La pantalla se abre con los datos del cliente. Corrígelos y elige **Emitir
-factura actualizada**: Waitron emite una factura rectificativa con estos datos y los importes no
-cambian. Con otro número fiscal, tipo de documento o país de expedición, el botón dice **Emitir factura nueva**: Waitron anula la factura con una
-factura rectificativa, emite una factura nueva con estos datos y la abre. La línea bajo los datos
-dice adónde va la factura rectificativa, o la factura nueva cuando se emite una; elige **Cambiar**
+factura actualizada**: Waitron emite una corrección de factura con estos datos y los importes no
+cambian. Con otro número fiscal, tipo de documento o país de expedición, el botón dice **Emitir factura nueva**: Waitron anula la factura,
+emite una factura nueva con estos datos y la abre. La línea bajo los datos
+dice adónde va la corrección de factura, o la factura nueva cuando se emite una; elige **Cambiar**
 para enviarla a otro sitio. Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes,
 elige a alguien que lo tenga y pídele que introduzca su PIN. Una factura aún sin cobrar sigue
 debiendo lo mismo: la cuenta se cobra después como siempre. Una factura de [pago aplazado](table-service.md#deferred-payment)
@@ -373,12 +373,12 @@ quedes. Después pulsa **Imprimir en {printer}** o **Imprimir una copia en {prin
 pregunta el idioma cuando hay más de uno; cancelar, cambiar el documento o la impresora y **Atrás**
 no imprimen nada.
 
-Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
+Para una factura completa antigua sin cuenta, o una corrección de factura, ábrela en **Buscar cuenta** y
 elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
-completado un original, una impresora de tickets para una copia compacta. Una factura rectificativa, o una factura completa hecha a partir de
+completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, o una factura completa hecha a partir de
 un ticket, también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
-Una factura rectificativa que no ha llegado a su cliente
+Una corrección de factura que no ha llegado a su cliente
 también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
 falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
@@ -391,7 +391,7 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 ## Imprimir desde Pedidos del panel {#dashboard-documents}
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. El
-aviso de una factura rectificativa no tiene botón: cuando dice que la factura no ha llegado a su
+aviso de una corrección de factura no tiene botón: cuando dice que la factura no ha llegado a su
 cliente, ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
@@ -663,7 +663,7 @@ registrarla con su PIN. Consulta
 Después de **Cancelar y devolver**, o de **Cerrar mesa** con platos marcados, la ventana se abre en
 **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
 ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
-cubre el dinero que va en una factura rectificativa, que necesita **Emitir tickets y facturas
+cubre el dinero que va en una corrección de factura, que necesita **Emitir tickets y facturas
 rectificativos**.
 Mantén la ventana abierta para aprovecharla: una que abras después desde el ticket no viene
 rellenada.
@@ -672,12 +672,12 @@ Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **C
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no
 puedes devolver dinero, un responsable o encargado aprueba la consulta con su PIN. Si la ventana dice
 que el servidor no respondió, elige **Enviar de nuevo**. **Comprobar de nuevo** y **Enviar de nuevo**
-nunca devuelven el mismo dinero dos veces. Una factura rectificativa sale sola cuando se emite. La
+nunca devuelven el mismo dinero dos veces. Una corrección de factura sale sola cuando se emite. La
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
 elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Entrega al cliente lo que se
-imprima. Un ticket rectificativo o una factura
-rectificativa que no se imprime solo se puede imprimir desde **Buscar cuenta**.
+imprima. Una corrección de ticket o de
+factura que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 
 Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
 en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
@@ -1159,7 +1159,7 @@ como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **A
 la cuenta sin imprimir. Si los clientes ya han tomado esos platos, elige **Marcar enviados como
 servidos** si aparece y vuelve a elegir **Imprimir la cuenta**. Si no, elige **Imprimir de todos
 modos**: un plato que al final no llegue se devuelve después del cobro con [Devolución desde un ticket](table-service.md#give-money-back). En una factura completa a nombre
-de un cliente, esa devolución emite una factura rectificativa, así que en esas cuentas quita antes de
+de un cliente, esa devolución emite una corrección de factura, así que en esas cuentas quita antes de
 imprimir los platos que puedan no llegar. Si marcas un plato como servido por error, toca
 **Deshacer** al pie del panel antes de 5 segundos.
 
@@ -1169,7 +1169,7 @@ nueva**.
 Si después los clientes quieren pagar por separado, abre **⋮** y elige **Reabrir cuenta**. Esto
 anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.md#move-dishes).
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
-antes de volver a imprimirla. En una factura completa, una factura rectificativa la anula; la
+antes de volver a imprimirla. En una factura completa, la factura se anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
 mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta. También se puede reabrir una
 cuenta cuyos clientes se fueron sin pagar.
@@ -1185,7 +1185,7 @@ ofrece en una cuenta impresa que no ha recibido ningún pago.
 Recupera el ticket en papel, indica el motivo y confirma. Waitron anula el ticket y avisa a cocina
 para que pare los platos de la cuenta. Necesitas **Anular ventas**; si no lo tienes, elige a alguien
 que lo tenga y pídele que introduzca su PIN. En una factura completa, el cliente se queda el papel:
-una factura rectificativa a su nombre la anula, y necesitas **Emitir tickets y facturas
+una corrección de factura a su nombre la anula, y necesitas **Emitir tickets y facturas
 rectificativos** en lugar de **Anular ventas**. Si algo de la cuenta se ha servido, la caja muestra esos
 platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
 

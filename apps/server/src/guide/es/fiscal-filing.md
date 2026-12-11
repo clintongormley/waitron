@@ -44,14 +44,14 @@ Los códigos y las huellas que puede pedirte tu asesor fiscal están en
 Cuando la AEAT rechazó un registro por su descripción de la operación, el caso muestra el mensaje de
 la AEAT junto a la descripción: corrígela ahí y elige **Enviar la subsanación**. Cuando la AEAT
 rechazó una factura simplificada porque su fecha era futura, indica el día en que se hizo de
-verdad la venta y elige **Enviar el rectificativo**: Waitron emite un ticket rectificativo que la
+verdad la venta y elige **Enviar el rectificativo**: Waitron emite una corrección de ticket que la
 sustituye, con fecha de hoy. Si es una factura completa, elige **Enviar la factura
-rectificativa**: Waitron emite una factura rectificativa que la sustituye, a nombre del mismo
+rectificativa**: Waitron emite una corrección de factura que la sustituye, a nombre del mismo
 cliente, con fecha de hoy. Solo un administrador puede hacer cualquiera de estos envíos;
 cualquier otra persona puede iniciar sesión como administrador desde el caso. La sustitución no se
 imprime sola: en una caja, ábrela en **Buscar cuenta** para imprimirla. La que sustituye a una
 factura completa se envía sola por correo cuando el servidor puede enviar correo y la factura
-rechazada se envió por correo o, si se emitió una factura rectificativa sobre ella, la última se
+rechazada se envió por correo o, si se emitió una corrección de factura sobre ella, la última se
 envió por correo: va a esa misma dirección. Si no, imprímela en la impresora de oficina o envíala
 por correo desde ahí. Cuando la factura simplificada
 rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT solo
