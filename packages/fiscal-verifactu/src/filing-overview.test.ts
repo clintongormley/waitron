@@ -344,7 +344,7 @@ describe("readFilingOverview", () => {
   });
 
   it("gives this node's active conflicts, the diverged record and the live series' invoice this box did not issue, each with where it was found, and none for no node", async () => {
-    const { seeded, installation } = await seedOverview();
+    const { seeded, installation, diverged } = await seedOverview();
 
     const forNode = await inTx((tx) =>
       readFilingOverview(tx, { nodeId: seeded.nodeId, limit: 200 }),
@@ -354,6 +354,7 @@ describe("readFilingOverview", () => {
     expect(forNode.activeConflicts).toEqual([
       {
         source: "record",
+        registroId: diverged,
         invoiceNumber: "S7/1",
         installationName: installation,
         cause: "fiscal.huella_divergente",
@@ -365,6 +366,7 @@ describe("readFilingOverview", () => {
       },
       {
         source: "series",
+        registroId: null,
         invoiceNumber: "S1/99",
         installationName: installation,
         cause: "fiscal.huella_divergente",
@@ -471,6 +473,7 @@ describe("readFilingOverview", () => {
       ".cases[].lookups[].invoice": invoice,
       ".activeConflicts[]": [
         "source",
+        "registroId",
         "invoiceNumber",
         "installationName",
         "cause",
