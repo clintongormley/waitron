@@ -209,7 +209,7 @@ it("a weighed dish, or one not counted in whole portions, offers one Serve for t
   ]);
 });
 
-it("draws a measured dish's unit after its quantity, with a gap before the name, and a counted dish's bare count where it was", async () => {
+it("draws a measured dish's unit after its quantity, and starts every dish's name at one place, a gap after the longest quantity", async () => {
   const el = await mount(
     sentCurrent([
       sentDish("juice", {
@@ -231,26 +231,89 @@ it("draws a measured dish's unit after its quantity, with a gap before the name,
   const li = (line: string) => find(el, toggle(line))!.closest("li")!;
   const qty = (line: string) => text(li(line).querySelector(".row-qty")!);
   expect([qty("juice"), qty("ham"), qty("croquettes")]).toEqual(["250 ml", "0.35 kg", "2"]);
-  const textRight = (cell: Element) => {
+  const nameStarts = () =>
+    ["juice", "ham", "croquettes", "bravas"].map(
+      (line) => li(line).querySelector(".product-name")!.getBoundingClientRect().left,
+    );
+  const names = nameStarts();
+  expect(names).toEqual(names.map(() => names[0]));
+  // The column leaves room for an open dish's bold quantity, so the gap is measured in bold: how
+  // much wider bold is depends on the machine's font.
+  const ends = ["juice", "ham"].map((line) => {
+    const cell = li(line).querySelector<HTMLElement>(".row-qty")!;
+    cell.style.fontWeight = "var(--wt-font-weight-bold)";
     const range = document.createRange();
     range.selectNodeContents(cell);
+    range.setEndBefore(cell.querySelector(".row-sizer")!);
     return range.getBoundingClientRect().right;
-  };
-  const juice = li("juice");
-  const gap =
-    juice.querySelector(".product-name")!.getBoundingClientRect().left -
-    textRight(juice.querySelector(".row-qty")!);
-  expect(gap).toBeGreaterThanOrEqual(4);
-  const nameIndent = (counted: Element) =>
-    counted.querySelector(".product-name")!.getBoundingClientRect().left -
-    counted.querySelector(".sent-row-open")!.getBoundingClientRect().left;
-  expect(nameIndent(li("croquettes"))).toBeCloseTo(28, 1);
-  expect(nameIndent(li("bravas"))).toBeCloseTo(28, 1);
+  });
+  expect(nameStarts()).toEqual(names);
+  expect(names[0]! - Math.max(...ends)).toBeCloseTo(4, 0);
   await tap(el, toggle("juice"));
   expect(find(el, "li[data-open] [data-sent-more]")!.getAttribute("sheet-label")).toBe(
     "250 ml juice",
   );
 });
+
+it("starts a name 28 px into the row in an order without a unit, also once its dish with one has gone", async () => {
+  const counted = [
+    sentDish("croquettes", { quantity: "2.000" }),
+    sentDish("bravas", { quantity: "12.000", lineNo: 2 }),
+  ];
+  const el = await mount(sentCurrent(counted));
+  const indents = () =>
+    ["croquettes", "bravas"].map((line) => {
+      const open = find(el, toggle(line))!;
+      return (
+        open.querySelector(".product-name")!.getBoundingClientRect().left -
+        open.getBoundingClientRect().left
+      );
+    });
+  const show = async (dishes: typeof counted) => {
+    el.snapshot = { ...el.snapshot!, current: sentCurrent(dishes) };
+    await el.updateComplete;
+  };
+  for (const indent of indents()) expect(indent).toBeCloseTo(28, 1);
+  await show([
+    ...counted,
+    sentDish("salad", { countsWholePortions: false, unitName: { en: "rac" }, lineNo: 3 }),
+  ]);
+  for (const indent of indents()) expect(indent).toBeGreaterThan(34);
+  await show(counted);
+  for (const indent of indents()) expect(indent).toBeCloseTo(28, 1);
+});
+
+it.each([390, 1280])(
+  "at %i wide Served and the Serve buttons start under the name in an order with a unit",
+  async (width) => {
+    await page.viewport(width, 800);
+    for (const unit of ["rac", "millilitres of a prepared drink"]) {
+      const el = await mount(
+        sentCurrent([
+          sentDish("salad", {
+            countsWholePortions: false,
+            unitName: { en: unit },
+            servedAt: at(50),
+            servedQuantity: "1.000",
+          }),
+          sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", lineNo: 2 }),
+        ]),
+      );
+      const salad = find(el, toggle("salad"))!;
+      expect(text(salad.querySelector(".row-more")!)).toBe("Served");
+      await expect
+        .element(salad)
+        .toHaveAccessibleName(new RegExp(`^1 ${unit} ?salad ?Served`, "u"));
+      const left = (within: Element, selector: string) =>
+        within.querySelector(selector)!.getBoundingClientRect().left;
+      expect(left(salad, ".row-more")).toBe(left(salad, ".product-name"));
+      await tap(el, toggle("bravas"));
+      const box = find(el, "li[data-open]")!;
+      expect(left(box, "[data-sent-serve=one]"), unit).toBeCloseTo(left(box, ".product-name"), 0);
+      el.remove();
+    }
+  },
+);
 
 it("at 390 wide a long unit wraps its quantity and leaves the dish's name room", async () => {
   await page.viewport(390, 800);

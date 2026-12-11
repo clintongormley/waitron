@@ -53,15 +53,26 @@ it("shows no unit on a dish line with no unit snapshot", () => {
   expect(dishLine({ quantity: "2.000", unitName: null }, "Croqueta")).toBe("2× Croqueta");
 });
 
-it("keeps the unit when the payload carries no Each flag", () => {
-  expect(dishLine({ quantity: "2.000", unitName: { es: "ud" } }, "Croqueta")).toBe(
-    "2 ud× Croqueta",
+it.each<Record<string, string>>([{}, { es: "" }, { en: " ", es: "" }])(
+  "counts a dish whose unit has no word, %j, as one with no unit",
+  (unitName) => {
+    expect(dishLine({ quantity: "1.000", unitName }, "Salad")).toBe("1× Salad");
+  },
+);
+
+it("keeps a unit worded only in a language the screen did not ask for", () => {
+  expect(dishLine({ quantity: "0.500", unitName: { en: "", ca: "kg" } }, "Fish")).toBe(
+    "0.5 kg Fish",
   );
+});
+
+it("keeps the unit when the payload carries no Each flag", () => {
+  expect(dishLine({ quantity: "2.000", unitName: { es: "ud" } }, "Croqueta")).toBe("2 ud Croqueta");
 });
 
 it("keeps a measured unit after the trimmed quantity", () => {
   expect(dishLine({ quantity: "0.500", unitName: { es: "kg" }, soldInEach: false }, "Pulpo")).toBe(
-    "0.5 kg× Pulpo",
+    "0.5 kg Pulpo",
   );
 });
 
@@ -74,7 +85,7 @@ it.each([
     ["0.000", "2.000", "0.500", "0.125", "-0.500", "1234.500"].map((quantity) =>
       dishLine({ quantity, unitName: { en: "kg" } }, "Fish"),
     ),
-  ).toEqual(expected.map((quantity) => `${quantity} kg× Fish`));
+  ).toEqual(expected.map((quantity) => `${quantity} kg Fish`));
   expect(trimQuantity("0.500")).toBe("0.5");
 });
 

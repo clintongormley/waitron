@@ -1472,7 +1472,7 @@ describe("till-table-order-screen", () => {
         expect(sent.detail.joinGroupId).toBeUndefined();
       });
 
-      it("lists only held Move to targets in firing order, using their stable group numbers", async () => {
+      it("lists only held Move to targets in firing order, named by their courses, or by their stable number where no course is known", async () => {
         const { el } = await mount({
           courses: serviceCourses,
           products: menu,
@@ -1482,7 +1482,7 @@ describe("till-table-order-screen", () => {
         expect(moveDialog(el).open).toBe(false);
         await openMove(el, "Croquetas");
         expect(heldChoices(el)).toEqual([
-          { id: "join:g-mains", text: "Joins Group 8" },
+          { id: "join:g-mains", text: "Joins Mains" },
           { id: "join:g-desserts", text: "Joins Group 3" },
         ]);
       });
@@ -1504,30 +1504,39 @@ describe("till-table-order-screen", () => {
       it("keeps dollar replacement characters literal in a joined group's course heading", async () => {
         const odd = "Tapa $& $'";
         const { el } = await mount({
-          courses: [{ ...serviceCourses[2]!, name: odd }],
+          courses: [
+            { ...serviceCourses[2]!, name: odd },
+            { ...serviceCourses[0]!, name: `Mains ${odd}` },
+          ],
           products: menu,
-          groups: [{ ...held[1]!, courseIds: ["starters"] }],
+          groups: [{ ...held[1]!, courseIds: ["mains"] }],
         });
         await ring(el, [croquettes, "1"]);
         await openMove(el, "Croquetas");
         await move(el, "join:g-mains");
-        expect(el.shadowRoot!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
-          `${odd} · Joins Group 2`,
-        );
+        expect(
+          el
+            .shadowRoot!.querySelector("[data-draft-group-name]")!
+            .textContent!.replace(/\s+/g, " ")
+            .trim(),
+        ).toBe(`${odd} · Joins Mains ${odd}`);
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "hold", lineIndexes: [0], joinGroupId: "g-mains" },
         ]);
       });
 
-      it("uses the same stable number in Move to and the joined group heading", async () => {
+      it("uses the same course names in Move to and the joined group heading", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"]);
         await openMove(el, "Croquetas");
-        expect(heldChoices(el)[0]).toEqual({ id: "join:g-mains", text: "Joins Group 2" });
+        expect(heldChoices(el)[0]).toEqual({ id: "join:g-mains", text: "Joins Mains" });
         await move(el, "join:g-mains");
-        expect(el.shadowRoot!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
-          "Starters · Joins Group 2",
-        );
+        expect(
+          el
+            .shadowRoot!.querySelector("[data-draft-group-name]")!
+            .textContent!.replace(/\s+/g, " ")
+            .trim(),
+        ).toBe("Starters · Joins Mains");
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "hold", lineIndexes: [0], joinGroupId: "g-mains" },
         ]);
@@ -2386,7 +2395,7 @@ describe("till-table-order-screen", () => {
       it("reads how long ago a fired dish went, from when it was fired", async () => {
         const { panel } = await mountProgress({}, { now: minutesLater(20) });
         expect(state(panel, "l-beer")).toBe("Fired\u00a020\u00a0min\u00a0ago");
-        expect(state(panel, "l-croq")).toBe(t("table.group_held"));
+        expect(state(panel, "l-croq")).toBe(`Group 3\u00a0· ${t("table.group_held")}`);
       });
 
       it("never reads Ready while nobody marked it ready, however long ago it was fired (a station on paper)", async () => {

@@ -262,14 +262,14 @@ it.each([
 );
 
 it.each([
-  // width, height, handheld, where the heading's words start.
-  [390, 720, true, 68],
-  [350, 720, true, 68],
-  [700, 720, false, 76],
-  [1024, 720, false, 653],
+  // width, height, handheld, where the heading starts.
+  [390, 720, true, 32],
+  [350, 720, true, 32],
+  [700, 720, false, 40],
+  [1024, 720, false, 617],
 ])(
-  "at %i × %i the new course's heading band runs the order area's width, its words unmoved",
-  async (width, height, handheld, wordsLeft) => {
+  "at %i × %i the new course's heading band runs the order area's width without moving the heading",
+  async (width, height, handheld, headingLeft) => {
     const { el, host } = await inWideShell(width, height, { handheld, currentOrders: snoozed() });
     el.draftStore!.addProduct(beer, "2");
     el.draftStore!.addProduct(flan, "1");
@@ -291,7 +291,7 @@ it.each([
       const painted = await shot.at(x, middle);
       expect(distance(painted, band), `band at x ${x}: ${painted}, words ${words}`).toBeLessThan(3);
     }
-    expect(words).toBe(wordsLeft);
+    expect(words).toBe(headingLeft);
   },
 );
 

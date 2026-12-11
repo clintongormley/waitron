@@ -6,8 +6,16 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, sentQuantityText, servedOfText } from "./dish-format.js";
-import { GRIP_WIDTH, rowLineBleed, rowMore, rowNote, rowTextStyles } from "./row-text.js";
+import { countedExtraText, sentQuantityText, sentUnitText, servedOfText } from "./dish-format.js";
+import {
+  GRIP_WIDTH,
+  discountQuantity,
+  rowLineBleed,
+  rowMore,
+  rowNote,
+  rowQuantity,
+  rowTextStyles,
+} from "./row-text.js";
 import "./fired-ago.js";
 
 export interface SentRowView {
@@ -96,8 +104,8 @@ function cells(
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
 ) {
-  return html`<span class="row-qty">${sentQuantityText(dish, quantity)}</span
-    ><span class="row-text"
+  return html`${rowQuantity(sentQuantityText(dish, quantity), sentUnitText(dish) !== "")}<span
+      class="row-text"
       ><span class="row-name"
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
           >${dish.name}</span
@@ -218,6 +226,14 @@ export const sentRowStyles = [
       text-align: start;
       -webkit-user-select: none;
       user-select: none;
+    }
+    .sent-row > till-bill-discount-row::before {
+      ${discountQuantity(
+        GRIP_WIDTH,
+        css`
+          ${GRIP_WIDTH} + var(--wt-tap-min)
+        `,
+      )}
     }
     /* The quantity and price sit on the name's first line, so a second line does not move them. */
     .sent-row-open > .row-qty,

@@ -19,12 +19,13 @@ import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badg
 import { endedPeriodWords } from "./last-orders-line.js";
 import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { lineProductName, soldByTheUnit } from "./product-name.js";
+import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
   GRIP_WIDTH,
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
+  discountQuantity,
   endColumnMore,
   endColumnMoreReach,
   moreRingInside,
@@ -34,7 +35,10 @@ import {
   rowLineBleed,
   rowMore,
   rowNote,
+  rowQuantity,
   rowTextStyles,
+  quantityCell,
+  quantitySizerStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { lineTotal } from "./price-was.js";
@@ -244,7 +248,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
         @click=${view.open}
         @contextmenu=${preventTouchContextMenu}
       >
-        <span class="row-qty">${quantity}</span>
+        ${rowQuantity(quantity, !isCounted(line) && unitName(line.product) !== "")}
         <span class="row-text"
           ><span class="row-name"
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
@@ -561,10 +565,15 @@ export const draftRowStyles = css`
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     padding-inline-start: var(--till-row-start);
     --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--till-row-start));
+    --draft-row-beside: var(--wt-tap-min);
+  }
+  :host .draft-row[data-plain] > till-bill-discount-row::before {
+    ${discountQuantity(css`0px`, css`var(--draft-row-beside)`)}
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-inline-start: calc(var(--till-row-start) - ${OPEN_INSET});
+    --draft-row-beside: calc(var(--wt-tap-min) - ${OPEN_INSET});
   }
   :host .draft-row[data-plain] > .draft-row-grip,
   :host .draft-row[data-plain] > .draft-row-lead {
@@ -579,6 +588,7 @@ export const draftRowStyles = css`
   }
   :host([counter-round]) .order-lines > .draft-row[data-plain][data-single]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
+    --draft-row-beside: var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);
@@ -588,6 +598,11 @@ export const draftRowStyles = css`
     column-gap: var(--wt-space-4);
   }
   :host([counter-round]) .draft-row[data-plain] > .draft-row-open > .row-qty {
+    min-width: var(--wt-space-6);
+    padding-inline-end: 0;
+  }
+  :host([counter-round]) .draft-row[data-plain] > till-bill-discount-row::before {
+    margin-inline-start: calc(var(--wt-space-4) - var(--till-discount-start));
     min-width: var(--wt-space-6);
     padding-inline-end: 0;
   }
@@ -657,6 +672,7 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  ${quantitySizerStyles}
   ${allergenChipStyles}
   ${dietBadgeStyles}
   .draft-grip {
@@ -799,7 +815,7 @@ export const draftRowSlotStyles = css`
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns:
-      ${GRIP_WIDTH} minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)
+      ${GRIP_WIDTH} fit-content(calc(0.4 * (100% - ${GRIP_WIDTH} - var(--wt-tap-min))))
       minmax(0, 1fr) auto var(--wt-tap-min);
     align-items: center;
     box-sizing: border-box;
@@ -861,7 +877,7 @@ export const draftRowSlotStyles = css`
     min-height: calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width));
     box-shadow: none;
     grid-template-columns:
-      minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)
+      fit-content(calc(0.4 * (100% - var(--wt-tap-min))))
       minmax(0, 1fr) auto var(--wt-tap-min);
   }
   .draft-family-controls > :is(.draft-grip, .draft-row-select) {
@@ -907,6 +923,7 @@ export const draftRowSlotStyles = css`
     font-size: var(--wt-font-size-lg);
   }
   .draft-family-row .row-qty {
+    ${quantityCell}
     font-weight: var(--wt-font-weight-bold);
   }
   .draft-family-row .row-name {

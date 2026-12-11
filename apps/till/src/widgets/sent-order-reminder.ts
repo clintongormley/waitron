@@ -8,22 +8,19 @@ export function sentOrderReminder(
   group: CurrentOrderGroup,
   reminder: ReleaseReminder,
   now: number,
-  courseNames: () => string,
+  name: string,
   busy: boolean,
   command: (name: "fire-group" | "snooze-group" | "unsnooze-group", groupId: string) => void,
 ): TemplateResult | typeof nothing {
   const dueAt = reminderDueAt(reminder);
   if (dueAt === Number.POSITIVE_INFINITY) return nothing;
   const due = dueAt <= now;
-  const names = due ? "" : courseNames();
   const label = groupName(group);
   const warning = due
     ? html`${fireWarningWords(reminder, "table.reminder_due")}&nbsp;<span class="reminder-age"
           >· ${fireWarningAge(dueAt, now)}</span
         >`
-    : [label, names, t("table.reminder_at").replace("{time}", clockTime(dueAt))]
-        .filter(Boolean)
-        .join(" · ");
+    : `${name || label} · ${t("table.reminder_at").replace("{time}", clockTime(dueAt))}`;
   return html`<div
     class="reminder"
     part=${due ? "held-reminder" : nothing}

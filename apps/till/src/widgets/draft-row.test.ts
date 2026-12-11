@@ -325,7 +325,7 @@ describe("a new dish's compact row", () => {
   );
 
   it.each([320, 400])(
-    "in a Counter round's basket at %i px keeps each number of a quantity on one line, a gap before the name, and a count's name where it was",
+    "in a Counter round's basket at %i px keeps each number of a quantity on one line, and starts every name at one place, a gap after the quantities",
     async (width) => {
       const juice = product("juice", "Juice", {
         unit: {
@@ -384,11 +384,19 @@ describe("a new dish's compact row", () => {
         whole.selectNodeContents(cell);
         expect(nameLeft(entry) - whole.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
       }
+      expect(entries.map(nameLeft)).toEqual(entries.map(() => nameLeft(entries[0]!)));
       const indent = (entry: HTMLElement) =>
         nameLeft(entry) - entry.querySelector(".draft-row-open")!.getBoundingClientRect().left;
       const counted =
         tokenLength(el.shadowRoot!, "--wt-space-6") + tokenLength(el.shadowRoot!, "--wt-space-4");
-      expect(entries.slice(3).map(indent)).toEqual([counted, counted, counted]);
+      expect(indent(entries[0]!)).toBeGreaterThan(counted);
+      el.store.loadFrom(
+        "counted",
+        ["2", "12", "99"].map((quantity) => ({ product: steak, quantity })),
+      );
+      await el.updateComplete;
+      const alone = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
+      expect(alone.map(indent)).toEqual([counted, counted, counted]);
     },
   );
 

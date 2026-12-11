@@ -344,7 +344,7 @@ Where each one surfaces:
 | Station ticket | dishes, split-off extras and following extras read frozen prep station names, falling back to staff names; cross-references read prep station names; options answers read prep station names, falling back to staff names | `buildTicketItems`, `apps/server/src/kitchen-ticket-items.ts` |
 | The rest of the order — "Also on this order" on a station's own ticket, on a ticket a printer shares between stations, and on the station screen's card — listing dishes at stations not on the ticket or card | the prep station names, through `kitchenPresentationName` | `readRestOfOrder`, `apps/server/src/rest-of-order.ts` |
 | Prep station display and the expediter's pass | dishes, split-off extras and following extras read frozen prep station names, falling back to staff names; cross-references read prep station names | `readQueueSubItems` and `listStationQueue` in `apps/server/src/working-order-station-queue.ts` and `readPassRows` in `apps/server/src/working-order-pass.ts`; the pass reads `readPassRows` through `readScopedPassBoard`, `apps/server/src/pass-board.ts` |
-| Make now, on the till that sent made-here items | the staff names through `staffPresentationName`, each option answer's staff wording, and each extra's frozen staff name — followed by ` x<n>` when counted, or by its amount in the screen language's decimal mark and its recorded unit abbreviation when measured | `readMadeHereItems`, `apps/server/src/made-here.ts`, which sends each extra as data; written by `dishLine` and `extraLine`, `apps/till/src/widgets/dish-format.ts`; shown by `apps/till/src/widgets/make-now.ts` |
+| Make now, on the till that sent made-here items | the staff names through `staffPresentationName`, each option answer's staff wording, and each extra's frozen staff name — followed by ` x<n>` when counted, or by its amount in the screen language's decimal mark and its unit abbreviation when measured (see [Unit names on future orders](#unit-names-on-future-orders)) | `readMadeHereItems`, `apps/server/src/made-here.ts`, which sends each extra as data; written by `dishLine` and `extraLine`, `apps/till/src/widgets/dish-format.ts`; shown by `apps/till/src/widgets/make-now.ts` |
 | Till buttons and basket | the staff names | `apps/till/src/widgets/product-name.ts` |
 | A table tab's line list | the staff names, resolved server-side; each line also carries its customer-facing name (`customerName`), which this list does not show | `readTabLines`, `apps/server/src/stored-order-lines.ts` |
 | The guest's bill on the till | customer-facing names, resolved server-side | `readTabLines`, `apps/server/src/stored-order-lines.ts`; shown by `apps/till/src/widgets/guest-bill.ts` |
@@ -411,7 +411,10 @@ A newly priced line uses the published unit facts: its receipt map holds the def
 or staff abbreviation under the default key, while its line context holds the full unit name.
 The server prepares these through `prepareUnitSnapshot` and `newCustomerText`; the till uses
 the same preparation for previews. Changing a unit requires publication before new orders use
-it. Retained lines and reprints keep their recorded maps. When you reopen a parked order, the
+it. Retained lines and reprints keep their recorded maps. For a sent
+dish, `readStaffUnitNames` (`apps/server/src/staff-unit-names.ts`) adds the unit's words in the menu's
+other languages to what the box sends the table's and bill's rows, the pass, the station queue and Make now,
+while the unit's word in the recorded language is unchanged; nothing it adds is stored or printed. When you reopen a parked order, the
 till uses the saved abbreviation and whether the line was counted in portions. The parent, added-extra, retained-pick
 cases in `apps/server/src/working-order.test.ts` and `working-order-held-write.test.ts`,
 and the complete stored-row

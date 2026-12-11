@@ -81,7 +81,7 @@ describe("New order quantities keep display separate from submission", () => {
 
   for (const locale of ["en", "es"] as const)
     for (const abbreviation of ["kg1.5, 2", ""]) {
-      it(`${locale} keeps precision and unit punctuation ${JSON.stringify(abbreviation)}`, async () => {
+      it(`${locale} drops trailing zeros from the text and keeps unit punctuation ${JSON.stringify(abbreviation)}`, async () => {
         setLocale(locale);
         const product = {
           ...ham,
@@ -103,8 +103,7 @@ describe("New order quantities keep display separate from submission", () => {
         )!;
         await basket.updateComplete;
         expect(basket.shadowRoot!.querySelector(".row-qty")!.textContent).toBe(
-          (locale === "es" ? "0,350" : "0.350") +
-            (abbreviation === "" ? " su" : ` ${abbreviation}`),
+          (locale === "es" ? "0,35" : "0.35") + (abbreviation === "" ? " su" : ` ${abbreviation}`),
         );
         expect(store(el).lines[0]!.quantity).toBe("0.350");
       });

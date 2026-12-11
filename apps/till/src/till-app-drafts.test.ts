@@ -2255,6 +2255,7 @@ describe("till-app: sending the draft", () => {
   });
 
   describe("A773 raced draft targets", () => {
+    const MAINS_CHANGED = "Mains changed. The affected dishes have been re-arranged.";
     const mains: OrderGroup = {
       id: "held-mains",
       position: 1,
@@ -2288,10 +2289,11 @@ describe("till-app: sending the draft", () => {
     async function raced(
       when: "save" | "submit" | "party",
       overrides: Record<string, unknown> = {},
+      gone: readonly OrderGroup[] = [mains],
     ) {
       const listGroups = vi
         .fn()
-        .mockResolvedValue({ revision: 3, groups: [mains, desserts], printProblems: [] });
+        .mockResolvedValue({ revision: 3, groups: [...gone, desserts], printProblems: [] });
       const { el } = await mountApp({
         listGroups,
         readCurrentOrders: vi.fn().mockResolvedValue(current),
@@ -2317,7 +2319,14 @@ describe("till-app: sending the draft", () => {
       const refuse = () => {
         listGroups.mockResolvedValue({
           revision: 4,
-          groups: [{ ...mains, state: "fired", firedAt: "2026-10-17T12:00:00.000Z" }, desserts],
+          groups: [
+            ...gone.map((group) => ({
+              ...group,
+              state: "fired",
+              firedAt: "2026-10-17T12:00:00.000Z",
+            })),
+            desserts,
+          ],
           printProblems: [],
         });
         api.getTablesState!.mockResolvedValue([
@@ -2371,14 +2380,52 @@ describe("till-app: sending the draft", () => {
         expect(api.submitDraft).toHaveBeenCalledTimes(when === "save" ? 0 : 1);
         expect(tableOrder(el)!.orderId).toBe("wo-4");
         expect(tableOrder(el)!.party!.revision).toBe(4);
-        expect(banner(el)?.textContent).toContain("Group 7");
-        expect(banner(el)?.textContent?.trim()).toMatch(
-          /The affected dishes have been re-arranged\.$/,
-        );
+        expect(banner(el)?.textContent?.trim()).toBe(MAINS_CHANGED);
         await flush(el, 6);
         expect(api.submitDraft).toHaveBeenCalledTimes(when === "save" ? 0 : 1);
       },
     );
+
+    const second: OrderGroup = { ...mains, id: "held-second", displayNumber: 8 };
+    it.each([
+      ["one course for two groups of it", "en", [mains, second], "Mains changed."],
+      [
+        "a course no longer on the menu",
+        "en",
+        [{ ...mains, courseIds: ["mains", "old-starters"] }],
+        "Old starters, Mains changed.",
+      ],
+      ["a number when no course is known", "en", [{ ...mains, courseIds: [] }], "Group 7 changed."],
+      ["the courses in Spanish", "es", [mains, second], "Cambios en Mains."],
+    ])("names %s in the notice after a refused Send", async (_case, locale, gone, says) => {
+      const read = vi.fn().mockResolvedValue({
+        ...current,
+        retainedCourses: [
+          { id: "old-starters", name: "Old starters", displayOrder: 0, fireNowZoneIds: [] },
+        ],
+      });
+      const { el, store, detail } = await raced("submit", { readCurrentOrders: read }, gone);
+      store.setLinePlaces([1], { kind: "new", slot: 4, afterGroupId: gone.at(-1)!.id });
+      read.mockResolvedValue(current);
+      setLocale(locale);
+      emit(tableOrder(el)!, "submit-draft", detail);
+      await vi.waitFor(() =>
+        expect(banner(el)?.textContent?.trim()).toBe(
+          `${says} ${t("table.draft_replaced_groups").split(". ")[1]}`,
+        ),
+      );
+    });
+
+    it("names no course for a group this till never read", async () => {
+      const { el, store, detail } = await raced("submit");
+      store.setLinePlaces([0, 1], { kind: "join", groupId: "held-unread" });
+      emit(tableOrder(el)!, "submit-draft", detail);
+      await vi.waitFor(() =>
+        expect(banner(el)?.textContent?.trim()).toBe(
+          "Held changed. The affected dishes have been re-arranged.",
+        ),
+      );
+    });
 
     it("a course-place repair saved after a newer party read keeps that party and its orders", async () => {
       const { el, store, detail } = await raced("submit");
@@ -2442,7 +2489,7 @@ describe("till-app: sending the draft", () => {
       const groupReads = listGroups.mock.calls.length;
       emit(tableOrder(el)!, "submit-draft", detail);
       await vi.waitFor(() => expect(store.sending).toBe(false));
-      await vi.waitFor(() => expect(banner(el)?.textContent).toContain("Group 7"));
+      await vi.waitFor(() => expect(banner(el)?.textContent?.trim()).toBe(MAINS_CHANGED));
       expect(listGroups).toHaveBeenCalledTimes(groupReads + 1);
       expect(tableOrder(el)!.printProblems).toEqual(problems);
     });
@@ -2484,7 +2531,7 @@ describe("till-app: sending the draft", () => {
       await vi.waitFor(() => expect(tableOrder(el)!.printProblems).toEqual(problems));
       finishOlder();
       await vi.waitFor(() => expect(store.sending).toBe(false));
-      await vi.waitFor(() => expect(banner(el)?.textContent).toContain("Group 7"));
+      await vi.waitFor(() => expect(banner(el)?.textContent?.trim()).toBe(MAINS_CHANGED));
       await flush(el, 6);
       expect(reprintOrder).toHaveBeenCalledOnce();
       expect(listGroups).toHaveBeenCalledTimes(groupReads + 2);
@@ -2509,7 +2556,7 @@ describe("till-app: sending the draft", () => {
       api.readCurrentOrders!.mockResolvedValue({ ...current, nextDisplayNumber: 12 });
       emit(tableOrder(el)!, "submit-draft", detail);
       await vi.waitFor(() => expect(store.sending).toBe(false));
-      await vi.waitFor(() => expect(banner(el)?.textContent).toContain("Group 7"));
+      await vi.waitFor(() => expect(banner(el)?.textContent?.trim()).toBe(MAINS_CHANGED));
       const recovered = [
         { ...mains, state: "fired", firedAt: "2026-10-17T12:00:00.000Z" },
         desserts,
@@ -2589,7 +2636,7 @@ describe("till-app: sending the draft", () => {
 
       emit(tableOrder(el)!, "submit-draft", detail);
       await vi.waitFor(() => expect(store.sending).toBe(false));
-      await vi.waitFor(() => expect(banner(el)?.textContent).toContain("Group 7"));
+      await vi.waitFor(() => expect(banner(el)?.textContent?.trim()).toBe(MAINS_CHANGED));
       expect(api.getTablesState!.mock.calls.length).toBe(reads + 2);
       const t4Revision = () =>
         floor(el)!.tables.find((each) => each.id === "t4")?.party?.revision ?? null;

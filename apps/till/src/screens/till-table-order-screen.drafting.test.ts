@@ -138,10 +138,10 @@ describe("till-table-order-screen: the last-added bar", () => {
     await el.updateComplete;
 
     expect(rows(el)).toEqual(["Jamón ×0.250"]);
-    expect(barText(el)).toContain("Jamón 0.250 kg");
+    expect(barText(el)).toContain("Jamón 0.25 kg");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
-    expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.250 kg");
+    expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.25 kg");
     expect(lastAddedStepper(bar(el)!)).toBeNull();
   });
 

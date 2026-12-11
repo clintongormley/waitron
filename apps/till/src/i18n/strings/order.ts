@@ -378,13 +378,13 @@ export const catalanOrderEntry = {
   "table.dishes_removed": "S’han tret {n} plats",
   "table.draft_changed_elsewhere":
     "La teva comanda d’aquesta taula ha canviat en un altre dispositiu.",
+  "table.draft_joins_courses": "Juntament amb {courses}",
   "table.draft_joins_group": "S’afegeix al grup {n}",
   "table.draft_not_sent": "Nova · Sense enviar",
   "table.draft_recount": "La comanda d’aquesta taula ha canviat.",
   "table.draft_recovery_failed":
     "No s’ha pogut actualitzar la comanda. Els teus plats no han canviat.",
-  "table.draft_replaced_groups":
-    "Han canviat aquests grups: {groups}. Els plats afectats s’han reordenat.",
+  "table.draft_replaced_groups": "Canvis a {groups}. Els plats afectats s’han reordenat.",
   "table.draft_save_failed": "No s’ha desat el teu últim canvi a la comanda.",
   "table.draft_taken_by": "{name} se n’ha fet càrrec",
   "table.draft_taken_by_unnamed": "Una altra persona se n’ha fet càrrec",
@@ -724,8 +724,6 @@ export const valencianOrderEntry = {
     "La teua comanda d’esta taula ha canviat en un altre dispositiu.",
   "table.draft_joins_group": "S’afig al grup {n}",
   "table.draft_recount": "La comanda d’esta taula ha canviat.",
-  "table.draft_replaced_groups":
-    "Han canviat estos grups: {groups}. Els plats afectats s’han reordenat.",
   "table.draft_save_failed": "No s’ha guardat el teu últim canvi a la comanda.",
   "table.draft_taken_over_unsaved":
     "{name} s’ha fet càrrec de la comanda. El teu últim canvi no s’ha guardat.",

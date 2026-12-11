@@ -27,6 +27,7 @@ import {
   type DraftRefused,
   type DraftSync,
 } from "../state/draft-sync.js";
+import { goneGroupsText } from "../state/fire-group-name.js";
 import type { TablesRead } from "../state/floor-table-opening.js";
 import {
   closedZoneQuestionOf,
@@ -156,6 +157,7 @@ export class TableDraftSend {
     )
       return false;
     const oldGroups = this.host.tabGroups;
+    const oldCourses = this.host.orderScreen()?.currentOrders?.retainedCourses ?? [];
     const partyId = sync.partyId;
     const billId = sync.billId;
     const current = () =>
@@ -212,15 +214,11 @@ export class TableDraftSend {
         this.host.setGroupsReadFor(partyId);
         this.host.setCurrentOrdersUnread(false);
       }
+      const goneIds = new Set(invalid.values());
+      const gone = oldGroups.filter((group) => goneIds.has(group.id));
       this.host.errorKey = {
-        replacedGroups: [...new Set(invalid.values())]
-          .map((id) => {
-            const group = oldGroups.find((group) => group.id === id);
-            return group === undefined
-              ? t("table.group_held")
-              : t("table.group_n").replace("{n}", () => String(group.displayNumber));
-          })
-          .join(", "),
+        replacedGroups:
+          goneGroupsText(gone, [...oldCourses, ...this.host.courses]) || t("table.group_held"),
       };
       return true;
     } catch {

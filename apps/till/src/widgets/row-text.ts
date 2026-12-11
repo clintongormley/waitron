@@ -22,10 +22,59 @@ export function rowNote(note: string | null | undefined): TemplateResult | typeo
     : nothing;
 }
 
+/** Holds the width of the order's widest quantity, and no height, where the order has a unit
+ * (`RowQuantities`); the declarations for a pseudo-element. */
+export const quantityWidth = css`
+  content: var(--row-quantities, "");
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: var(--wt-font-size-lg);
+  font-weight: var(--wt-font-weight-bold);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+`;
+/** A row's quantity, with {@link quantityWidth} hidden beside it so its words stay out of the row's
+ * name. `unit` says whether `quantity` ends in a unit, which can be any text, digits included. */
+export const rowQuantity = (quantity: string, unit: boolean): TemplateResult =>
+  html`<span class="row-qty" ?data-unit=${unit}
+    >${quantity}<span class="row-sizer" aria-hidden="true"></span
+  ></span>`;
+export const quantitySizerStyles = css`
+  .row-sizer {
+    display: block;
+  }
+  .row-sizer::after {
+    ${quantityWidth}
+  }
+`;
+
+/** An order row's quantity cell: at least a two-digit count's room, and a gap before the name. */
+export const quantityCell = css`
+  box-sizing: border-box;
+  min-width: calc(var(--wt-space-5) + var(--wt-space-1));
+  padding-inline-end: var(--wt-space-1);
+  overflow-wrap: anywhere;
+`;
+
+/** Starts a dish's discount where the dish's name does in an order with a unit, and draws nothing
+ * in any other: the declarations for a `till-bill-discount-row::before` in a row whose quantity
+ * starts `start` in and whose columns beside its button come to `beside`. */
+export const discountQuantity = (start: CSSResult, beside: CSSResult) => css`
+  ${quantityWidth}
+  ${quantityCell}
+  content: var(--row-quantities, none);
+  flex: none;
+  max-width: calc(0.4 * (100% + var(--till-discount-start) + var(--wt-space-3) - (${beside})));
+  margin-inline: calc(${start} - var(--till-discount-start)) calc(-1 * var(--wt-space-3));
+`;
+
 /** The text cells an order row draws — quantity, name, second line and price — and the columns they
  * sit in, shared by the new dishes' rows and the sent ones. */
 export const rowTextStyles = css`
   ${dotPartStyles}
+  ${quantitySizerStyles}
 
   .row-qty {
     font-size: var(--wt-font-size-lg);
@@ -38,10 +87,7 @@ export const rowTextStyles = css`
   }
   .draft-row-open > .row-qty,
   .sent-row-open > .row-qty {
-    box-sizing: border-box;
-    min-width: calc(var(--wt-space-5) + var(--wt-space-1));
-    padding-inline-end: var(--wt-space-1);
-    overflow-wrap: anywhere;
+    ${quantityCell}
   }
   .row-text {
     min-width: 0;

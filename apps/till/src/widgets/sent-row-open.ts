@@ -20,10 +20,13 @@ import {
   OPEN_BORDER,
   OPEN_INSET,
   OPEN_MARGIN,
+  discountQuantity,
   endColumnMore,
   endColumnMoreReach,
   moreRingInside,
   openRowBox,
+  quantityCell,
+  quantityWidth,
 } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -343,14 +346,30 @@ export const sentOpenStyles = css`
   .sent-row[data-open] .row-name {
     font-weight: var(--wt-font-weight-medium);
   }
-  /* One line under the dish, starting where a one- or two-digit count's name starts: the
-     quantity's least width. */
+  /* One line under the dish, starting where its name does: after the quantity's column. */
   .sent-open {
     grid-column: 2 / -1;
     display: flex;
     align-items: center;
     gap: var(--wt-space-2);
-    padding: 0 0 var(--wt-space-2) calc(var(--wt-space-5) + var(--wt-space-1));
+    padding: 0 0 var(--wt-space-2);
+  }
+  .sent-open:not([data-more-only])::before {
+    ${quantityWidth}
+    ${quantityCell}
+    flex: none;
+    max-width: calc(0.4 * (100% - var(--wt-tap-min) + ${OPEN_INSET}));
+    margin-inline-end: calc(-1 * var(--wt-space-2));
+  }
+  .sent-row[data-open] > till-bill-discount-row::before {
+    ${discountQuantity(
+      css`
+        ${GRIP_WIDTH} - ${OPEN_MARGIN}
+      `,
+      css`
+        ${GRIP_WIDTH} - ${OPEN_MARGIN} + var(--wt-tap-min) - ${OPEN_INSET}
+      `,
+    )}
   }
   .sent-open[data-more-only] {
     grid-row: 1;
@@ -448,8 +467,8 @@ export const sentOpenStyles = css`
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */
   @container (width < 330px) {
-    .sent-open:not([data-state-only]) {
-      padding-inline-start: 0;
+    .sent-open:not([data-state-only], [data-more-only])::before {
+      display: none;
     }
     .sent-open > [data-sent-serve] {
       --wt-button-padding-inline: var(--wt-space-1);

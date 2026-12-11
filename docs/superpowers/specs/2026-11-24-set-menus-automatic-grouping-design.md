@@ -225,6 +225,8 @@ colour words (teal, light blue, outlined, dark, muted, small capitals) are that 
   line under it, no grip. The quantity column is empty, or holds the count on a folded kind (16
   semibold). The name is 16 bold, the price 15 semibold at the right, then `chevron-up` when
   unfolded or `chevron-down` when folded at the far right, muted like a dish row's arrow.
+  (Dated note, 2026-12-10, A1980: in Bill, a set menu's line starts at the course headings' edge,
+  with its count first when folded; plates stay 22 past the dish names.)
 - **A plate under it** (`sm-ab` 3): indented 22 under the line on the page background, at least 40
   tall, a line under it. The dish's name is 15 medium. Under it, a muted 13 line: the place it fills,
   then its options, then "not sent yet" when it is new, joined with " · " ("Main · Medium · not

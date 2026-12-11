@@ -261,8 +261,8 @@ describe("the dish options panel while adding", () => {
   });
 
   it.each([
-    ["en-GB", "0.350 kg · €16.50/kg"],
-    ["es-ES", "0,350 kg · 16,50\u00a0€/kg"],
+    ["en-GB", "0.35 kg · €16.50/kg"],
+    ["es-ES", "0,35 kg · 16,50\u00a0€/kg"],
   ])(
     "subtitles a weighed dish in %s with its weight, then its price a kilo",
     async (locale, shown) => {

@@ -116,9 +116,9 @@ describe("New order: stored placement and selection", () => {
     ).toEqual(["fire", "join:held", "new:2"]);
     expect(
       [...root(el).querySelectorAll("[data-draft-group-name]")].map((name) =>
-        name.textContent!.trim(),
+        name.textContent!.replace(/\s+/g, " ").trim(),
       ),
-    ).toEqual(["No course", "No course · Joins Group 7", "Mains"]);
+    ).toEqual(["No course", "No course · Joins Mains", "Mains"]);
     expect(
       [...group(el, "new:2")!.querySelectorAll("[data-draft-select]")].map((row) =>
         row.getAttribute("data-draft-select"),
@@ -326,7 +326,9 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([0], { kind: "join", groupId: "held" });
     await el.updateComplete;
     const heading = group(el, "join:held")!.querySelector("wt-course-heading")!;
-    expect(heading.textContent!.trim()).toBe("No course · Joins Group 7 · Table 4");
+    expect(heading.textContent!.replace(/\s+/g, " ").trim()).toBe(
+      "No course · Joins Group 7 · Table 4",
+    );
     await heading.updateComplete;
     expect(heading.shadowRoot!.querySelector('wt-lozenge[part="mark"]')?.textContent?.trim()).toBe(
       "Held · fire later",
@@ -838,7 +840,7 @@ describe("New order: course headings", () => {
       ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-course-heading"]>(
         "[data-draft-group-name]",
       ),
-    ].map((each) => [each.textContent!.trim(), each.mark, each.markLabel]);
+    ].map((each) => [each.textContent!.replace(/\s+/g, " ").trim(), each.mark, each.markLabel]);
   const preview = (el: TillTableOrderScreen) =>
     root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]");
 
@@ -908,7 +910,9 @@ describe("New order: course headings", () => {
     const grip = group(el, "new:1")!.querySelector<HTMLButtonElement>("[data-draft-course-grip]")!;
     const gripBox = grip.getBoundingClientRect();
     expect(Math.min(gripBox.width, gripBox.height)).toBeGreaterThanOrEqual(44);
-    expect(point(grip).x).toBeLessThan(heading(el, "new:1").getBoundingClientRect().left);
+    const dots = grip.querySelector("wt-icon")!.shadowRoot!.querySelector("svg path")!;
+    const words = heading(el, "new:1").querySelector("span")!;
+    expect(dots.getBoundingClientRect().right).toBeLessThan(words.getBoundingClientRect().left);
     for (const x of [gripBox.left + 1, gripBox.right - 1]) {
       expect(root(el).elementFromPoint(x, point(grip).y)).toBe(grip);
     }
@@ -1161,7 +1165,7 @@ describe("New order: course headings", () => {
       ["Mains · 1", "held", "held · fire later"],
       ["Mains · 2", "held", "held · fire later"],
     ]);
-    expect(heading(el, "new:3").textContent!.trim()).toBe("Mains · 2");
+    expect(heading(el, "new:3").textContent!.replace(/\s+/g, " ").trim()).toBe("Mains · 2");
     const releases = pills(el).map(([, mark]) => (mark === "now" ? "fire" : "hold"));
 
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);

@@ -2503,7 +2503,8 @@ dish, so a control in the dish's facts never takes the first focus.
 A screen whose order area runs wider than the rows sets `--sent-row-bleed` on `till-sent-orders`,
 and `--draft-row-bleed` on the new dishes' `till-basket` and their course heading. `rowLineBleed`
 (`apps/till/src/widgets/row-text.ts`) paints each sent and new row's bottom line, and a new row's
-background, that far past the row's box without moving the row or its words. An open sent row's
+background, that far past the row's box without moving the row or its words. A new course's grip
+reaches out into the same room, so its heading's words start where a sent course's do. An open sent row's
 clear box (`openRowClear` in `apps/till/src/widgets/sent-row-open.ts`), which the dish's ⋮ and the
 sheets raised from it keep clear of, reaches that far past where a closed row starts. With neither set, as
 on the Counter, the rows draw within their own box. The table order sets them in

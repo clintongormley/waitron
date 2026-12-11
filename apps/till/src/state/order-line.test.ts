@@ -125,8 +125,16 @@ describe("order-line pricing", () => {
 
   describe("quantityLabel", () => {
     it("labels every line with its selected unit", () => {
-      expect(quantityLabel({ product: ham, quantity: "0.320" })).toBe("0.320 kg");
+      expect(quantityLabel({ product: ham, quantity: "0.320" })).toBe("0.32 kg");
       expect(quantityLabel({ product: coffee, quantity: "2" })).toBe("2 ea");
+    });
+
+    it("drops the trailing zeros of a quantity the server returned", () => {
+      expect(quantityLabel({ product: coffee, quantity: "1.000" })).toBe("1 ea");
+      expect(quantityLabel({ product: coffee, quantity: "10.000" })).toBe("10 ea");
+      expect(quantityLabel({ product: ham, quantity: "2.000" })).toBe("2 kg");
+      expect(quantityLabel({ product: ham, quantity: "1.500" })).toBe("1.5 kg");
+      expect(quantityLabel({ product: ham, quantity: "0.005" })).toBe("0.005 kg");
     });
 
     it("reads the quantity alone when the unit has no name to show", () => {

@@ -7,7 +7,6 @@ import type { OrderSelection } from "../state/order-selection.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { Place } from "../state/draft-place.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { groupNumberText } from "../widgets/group-name.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -23,6 +22,7 @@ export interface DraftMoveScreen {
   api(): TillApi | undefined;
   epoch(): number;
   layout(store: WorkingOrderStore): LayoutGroup[];
+  /** Every draft group's and held group's, by key. */
   names(
     store: WorkingOrderStore,
     layout: readonly LayoutGroup[],
@@ -182,13 +182,7 @@ export class DraftMove {
         })}
       ${this.screen
         .heldInOrder()
-        .map((group) =>
-          option(
-            `join:${group.id}`,
-            t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
-            { kind: "join", groupId: group.id },
-          ),
-        )}
+        .map((group) => option(`join:${group.id}`, "", { kind: "join", groupId: group.id }))}
       ${option("new", t("table.new_course"), "new")}
     </wt-step-sheet>`;
   }

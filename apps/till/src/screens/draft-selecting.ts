@@ -197,7 +197,6 @@ export const draftSelectingStyles = css`
     position: relative;
   }
   .draft-course-header:has(> .draft-course-select) > wt-course-heading {
-    grid-column: 1 / -1;
     padding-inline-start: calc(${GRIP_WIDTH} + var(--wt-space-4));
   }
   .draft-course-header:has(> .draft-course-select) > [data-draft-course-grip] {

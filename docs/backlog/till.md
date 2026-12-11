@@ -706,28 +706,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
   shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
   (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
 
-## A1980. A table's bill on the phone: menus, units, headings and one selection
-
-The owner, on an Android phone, 9 December 2026, Table 3 of the demo venue. No mock-ups needed; a
-change to a look writes a `Design rule change:` line in its PR.
-
-- **A portion's short name stays in the till's language after Send.** On a till in English the
-  salad's portion read "srv" while ordering and "rac" once sent (the demo's unit in
-  `packages/country-es/src/demo/menu.ts`: `abbreviation` `en: "srv"`, `es: "rac"`). A sent line
-  shows its saved copy of the unit's words (`snapshotDescriptionFor` in
-  `apps/till/src/widgets/dish-format.ts`), which falls back to the venue's main menu language when
-  that copy has no English; find why the English is missing.
-- **The unit sits with the quantity, not the name.** "1 rac Salad" starts "rac" in the name's column,
-  so "Salad" and its "Served" sit out of line with the dishes above and below.
-- **Course headings line up.** "Menu of the day" and the "Mains · Joins group 2" heading of a reopened
-  dish sit pushed right of the other headings, with a wide gap on their left.
-- **A reopened dish names the group it joins** (owner: "probably 'Mains' should just replace
-  'group 2'"). "Joins Group {n}" (`table.draft_joins_group`) points at a number shown nowhere on the
-  screen; it names the group's courses instead. Where that would repeat the heading ("Mains · Joins
-  Mains"), the name shows once.
-- **One dish selected at a time.** A sent dish (Cheese and honey, held) and a dish waiting to be sent
-  (Catalan sausage) were both framed in teal at once. Selecting one lets go of the other.
-
 ## A1983. No PIN digit or dish tap is lost
 
 The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.
@@ -1258,7 +1236,8 @@ their display numbers; removing or moving groups does not make their original nu
 again. `apps/server/src/order-group-numbers.test.ts` checks these operations and both group reads.
 `apps/till/src/widgets/sent-orders.test.ts` checks that a group at position 5 with display number 7
 is named Group 7 in its Fire button's accessible name. This replaces Task 4's position-derived-number observation; gaps in the
-visible numbers alone do not imply a numbering defect.
+visible numbers alone do not imply a numbering defect. The "· 1" and "· 2" that tell apart held
+groups of the same courses (A1980) are not these numbers: they follow firing order.
 
 ### Replacement order controls (A773)
 
@@ -1313,9 +1292,10 @@ checks, not a server polling or physical-till trial.
 
 New order's editable and read-only row labels and the basket's measured quantities use the
 screen's decimal mark. `till-table-order-screen.new-order-quantities.test.ts` checks English and
-Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed units and retained
-trailing zeros. Its native Send these checks still emit `0.375` when Spanish shows `0,375`;
-names and notes keep their punctuation. These component checks do not exercise server persistence.
+Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed units and that
+trailing zeros are dropped from the text but kept in the stored quantity. Its native Send these
+checks still emit `0.375` when Spanish shows `0,375`; names and notes keep their punctuation. These
+component checks do not exercise server persistence.
 
 Choosing Keep in an unavailable dish's panel survives a refresh of that saved line in the
 open screen. The warning stays and the dish still cannot be sent. A different draft, bill, store

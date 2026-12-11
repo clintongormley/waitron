@@ -304,7 +304,7 @@ it("selects an entire fire group across courses and unfolded rows, without chang
 });
 
 it.each([390, 1280])(
-  "at %i px, the course title keeps its resting inset and the boxes line up while selecting",
+  "at %i px, the course title rests at its own inset, makes room for its box while selecting, and the boxes line up",
   async (width) => {
     await page.viewport(width, 844);
     const { el } = await open(`${width}px`);
@@ -325,12 +325,12 @@ it.each([390, 1280])(
       title.getBoundingClientRect().left -
       courseHeading.parentElement!.getBoundingClientRect().left;
     const before = titleFromHeader();
-    // The grip's column, then the heading's own inset.
-    const restingFromHeader = ["--wt-space-6", "--wt-space-1", "--wt-space-4"].reduce(
+    // The box's column, then the heading's own inset.
+    const selectingFromHeader = ["--wt-space-6", "--wt-space-1", "--wt-space-4"].reduce(
       (total, token) => total + parseFloat(getComputedStyle(courseHeading).getPropertyValue(token)),
       0,
     );
-    expect.soft(before).toBe(restingFromHeader);
+    expect.soft(before).toBe(restingInset);
     expect.soft(gripVisible()).toBe(true);
     expect.soft(titleInset()).toBe(restingInset);
 
@@ -344,7 +344,7 @@ it.each([390, 1280])(
     expect
       .soft(courseMark.getBoundingClientRect().left)
       .toBe(dishMark.getBoundingClientRect().left);
-    expect.soft(titleFromHeader()).toBe(before);
+    expect.soft(titleFromHeader()).toBe(selectingFromHeader);
 
     await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
     await el.updateComplete;

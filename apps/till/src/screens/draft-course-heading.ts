@@ -6,14 +6,17 @@ import { fill, t } from "../i18n/t.js";
 import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
 import {
   fireGroupNames,
+  partyGroupNames,
   type FireGroupName,
   type HeldGroupLabel,
+  type KnownCourses,
 } from "../state/fire-group-name.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
 import { draftSelectBox } from "../widgets/draft-row.js";
-import { GRIP_WIDTH } from "../widgets/row-text.js";
+import { headingName } from "../widgets/group-name.js";
+import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
 interface CourseSelection {
   selected: OrderSelection;
@@ -21,13 +24,28 @@ interface CourseSelection {
   toggle: (lines: readonly OrderLine[]) => void;
 }
 
+/** Each draft group's heading, by its key; `held` is the party's held groups in firing order. */
 export function draftNames(
   store: WorkingOrderStore,
   layout: readonly LayoutGroup[],
   held: readonly HeldGroupLabel[],
+  known: KnownCourses,
 ): Map<string, FireGroupName> {
-  const names = fireGroupNames(layout, store.lines, held);
+  const names = fireGroupNames(layout, store.lines, partyGroupNames(held, known));
   return new Map(layout.map((group, index) => [group.key, names[index]!]));
+}
+
+type MoveName = Pick<FireGroupName, "name" | "markLabel">;
+
+/** {@link draftNames} for Move to, with the held groups no new dish joins yet. */
+export function draftMoveNames(
+  ...[store, layout, held, known]: Parameters<typeof draftNames>
+): Map<string, MoveName> {
+  const names = new Map<string, MoveName>();
+  for (const [id, { name }] of partyGroupNames(held, known))
+    names.set(`join:${id}`, { name, markLabel: "" });
+  for (const [key, name] of draftNames(store, layout, held, known)) names.set(key, name);
+  return names;
 }
 
 export function draftCourseHeading(
@@ -105,7 +123,7 @@ export function draftCourseHeading(
       ?mark-disabled=${group.invalidTarget || !canEdit()}
       data-draft-group-name
       @wt-mark-action=${switchTiming}
-      ><span>${name}</span></wt-course-heading
+      ><span>${headingName(name)}</span></wt-course-heading
     >
   </div>`;
 }
@@ -159,7 +177,7 @@ export const draftCourseHeadingStyles = css`
 
   .draft-course-header {
     display: grid;
-    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     background: var(--wt-color-bg);
     /* Out to the order area's sides with the draft rows below it. */
@@ -172,8 +190,8 @@ export const draftCourseHeadingStyles = css`
     }
   }
 
-  .draft-course-header wt-course-heading {
-    grid-area: 1 / 2;
+  .draft-course-header > * {
+    grid-area: 1 / 1;
   }
 
   .draft-course-header[data-course-drag-source] {
@@ -186,15 +204,28 @@ export const draftCourseHeadingStyles = css`
     opacity: 0;
   }
 
+  /* Drawn in the heading's own side padding, so its words start where every other heading's do: the
+     tap area reaches out beside the order, as far as the wide order's pane shows, and over the
+     first letters. */
   button[data-draft-course-grip] {
+    --grip-reach: min(var(--draft-row-bleed, 0px), ${WIDE_ORDER_INLINE});
     position: relative;
     z-index: 1;
-    grid-area: 1 / 1;
-    justify-self: center;
-    min-inline-size: var(--wt-tap-min);
+    justify-items: start;
+    box-sizing: border-box;
+    inline-size: var(--wt-tap-min);
+    margin-inline-start: calc(-1 * var(--grip-reach));
     border: 0;
     padding: 0;
+    padding-inline-start: calc(var(--grip-reach) - var(--wt-space-1));
     background: transparent;
+  }
+  button[data-draft-course-grip]:focus-visible {
+    outline: none;
+  }
+  button[data-draft-course-grip]:focus-visible > wt-icon {
+    outline: var(--wt-focus-ring);
+    outline-offset: calc(-1 * var(--wt-field-line-width));
   }
 
   .draft-group[data-drop-position]::after {

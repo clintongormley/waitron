@@ -33,7 +33,7 @@ import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag } from "./set-menu-presentation.js";
 import { delayUntil, nextFireWarningChange, reminderDueAt } from "../state/release-reminder.js";
 import { optionNames } from "./option-snapshot.js";
-import { groupName } from "./group-name.js";
+import { courseNamesText, groupName, headingName } from "./group-name.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { sentCompanion, sentRow, sentRowDiscounts, sentStateWords } from "./sent-row.js";
@@ -49,6 +49,7 @@ import {
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
+import { RowQuantities } from "./row-quantities.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
 import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
@@ -114,6 +115,8 @@ export class TillSentOrders extends LitElement {
   @property() scope = "";
   @property() billId = "";
   @property({ attribute: false }) snapshot: SentOrdersSnapshot | null = null;
+  /** Each held group's heading, by its id; one not given is headed by its courses. */
+  @property({ attribute: false }) heldNames: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) billLabels: ReadonlyMap<string, string> = new Map();
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
@@ -197,6 +200,7 @@ export class TillSentOrders extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    new RowQuantities(this);
   }
   override connectedCallback(): void {
     this.#opening = "";
@@ -683,7 +687,15 @@ export class TillSentOrders extends LitElement {
       this.requestUpdate();
     }
     this.#releasePointer();
-    if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
+    if (!this.#open.is(this.#opening, row.id)) return;
+    this.#dispatch("sent-row-opened", null);
+    void this.revealOpen();
+  }
+  /** Closes the open row and folds the unfolded one, as opening another sent row does. */
+  closeOpen(): void {
+    this.#open.close();
+    this.#unfolded = undefined;
+    this.requestUpdate();
   }
   /** The open row's More while the open row is `lineId`'s. */
   openMore(lineId: string): WtRowActions | null {
@@ -728,10 +740,14 @@ export class TillSentOrders extends LitElement {
   }
   #courseNames(section: SentSection): string {
     const names = this.#model()?.courseNames;
-    return section.title.courseIds.map((id) => names?.get(id) ?? t("table.course_none")).join(", ");
+    return courseNamesText(section.title.courseIds.map((id) => names?.get(id)));
+  }
+  #sectionName(section: SentSection): string {
+    const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;
+    return held ?? this.#courseNames(section);
   }
   #title(section: SentSection): TemplateResult {
-    const names = this.#courseNames(section);
+    const names = headingName(this.#sectionName(section));
     const { state, firedAt } = section.title;
     const waiting = this.#waitingForPayment(section);
     return html`${names === "" ? nothing : `${names}\u00a0· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
@@ -783,7 +799,7 @@ export class TillSentOrders extends LitElement {
                 data-group-drag=${id}
                 @contextmenu=${preventTouchContextMenu}
                 @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
-                >${fireInReminder ? this.#courseNames(section) || groupName(section.group!) : this.#title(section)}</span
+                >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
               >`
             : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
         }
@@ -919,7 +935,7 @@ export class TillSentOrders extends LitElement {
       section.group,
       reminder,
       now,
-      () => this.#courseNames(section),
+      this.#sectionName(section),
       this.busy,
       (name, groupId) => this.#groupCommand(name, groupId),
     );

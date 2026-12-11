@@ -189,21 +189,21 @@ function headingStart(el: TillTableOrderScreen, group: string): number {
   return words.left - header.getBoundingClientRect().left;
 }
 
-it("a course heading with no grip keeps the grip's empty column, so its words line up with a gripped heading's, 52 px in", async () => {
+it("a course heading's words start 16 px in, with a grip or without", async () => {
   const { el } = await open();
   expect(q(el, '[data-draft-group="join:g3"] [data-draft-course-grip]')).toBeNull();
-  expect(headingStart(el, "join:g3")).toBeCloseTo(52, 0);
+  expect(headingStart(el, "join:g3")).toBeCloseTo(16, 0);
   expect(q(el, '[data-draft-group="new:1"] [data-draft-course-grip]')).not.toBeNull();
-  expect(headingStart(el, "new:1")).toBeCloseTo(52, 0);
+  expect(headingStart(el, "new:1")).toBeCloseTo(16, 0);
 });
 
-it("a gripped course heading's words stay put when selecting starts", async () => {
+it("every new course heading's words make room for its box, 52 px in, once selecting starts", async () => {
   const { el } = await open();
-  const atRest = headingStart(el, "new:1");
   box(el, 1).click();
   await el.updateComplete;
   await baskets(el);
   expect(header(el).open).toBe(true);
   expect(courseBox(el, "new:1")).not.toBeNull();
-  expect(headingStart(el, "new:1")).toBeCloseTo(atRest, 0);
+  for (const group of ["fire", "new:1", "new:2", "join:g3"])
+    expect(headingStart(el, group), group).toBeCloseTo(52, 0);
 });

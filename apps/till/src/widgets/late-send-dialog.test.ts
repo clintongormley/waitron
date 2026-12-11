@@ -134,7 +134,7 @@ describe("till-late-send-dialog", () => {
       periodNames: ["Lunch"],
       purpose: "send",
     });
-    expect(rows(el)).toEqual(["0.32 kg× Ham"]);
+    expect(rows(el)).toEqual(["0.32 kg Ham"]);
   });
 
   it("sends each button's event once, as a bubbling, composed event", async () => {

@@ -472,12 +472,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   screen. Mock-ups to the owner for the refusal's look.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
-- **A1980. A table's bill on the phone: menus, units, headings and one selection (owner,
-  2026-12-09).** A portion's short name keeps the till's language after Send and sits with the
-  quantity; course headings line up; a reopened dish names the group it joins; one dish selected at a
-  time.
-  [Detail](backlog/till.md#a1980-a-tables-bill-on-the-phone-menus-units-headings-and-one-selection).
-
 - **A1983. No PIN digit or dish tap is lost (owner, 2026-12-09).** PIN digits and dish taps go
   missing on the owner's phone. Not reproduced in a browser, apart from dishes tapped while the
   Counter's order is locked; one browser lead and the checks on that phone remain.
