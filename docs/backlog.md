@@ -489,8 +489,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   table's order have one.
   [Detail](backlog/till.md#windows-on-the-floor-the-counter-and-inside-pay-take-no-history-step-left-open-by-a1984-5707).
 
-- **A1988. The Counter on the new order column (owner, 2026-12-09).** Add the Counter's own alerts
-  and give counters a group in the zone list and a card on All zones. Add one check at Pay or Send
+- **A1988. The Counter on the new order column (owner, 2026-12-09).** Add the Counter's own alerts,
+  including a dot on each affected All zones card. Add one check at Pay or Send
   for orders that need preparation. Ask about allergies and ask the name where no number prints. Print the number and receipt as two joined tickets when numbers
   are used. The order screen and its Park action wait for A1984's shared column.
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and

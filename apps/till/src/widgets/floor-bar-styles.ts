@@ -3,8 +3,10 @@ import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
+import { floorZoneDotStyles } from "./floor-zone-dot.js";
 
 export const floorZoneMarkStyles = css`
+  ${floorZoneDotStyles}
   [data-mark="ready"] {
     --floor-mark-color: var(--wt-color-success);
     --floor-mark-text: var(--wt-color-on-success);
@@ -130,19 +132,8 @@ export const floorOtherZoneStyles = css`
     font-weight: var(--wt-font-weight-normal);
     text-align: start;
   }
-  [data-floor-other-zone] > span::before {
-    content: "";
-    display: inline-block;
-    inline-size: var(--wt-space-2);
-    block-size: var(--wt-space-2);
+  [data-floor-other-zone] [data-floor-alert-dot] {
     margin-inline-end: var(--wt-space-2);
-    border-radius: var(--wt-radius-full);
-    background: var(--floor-mark-color, var(--wt-color-warning));
-    outline: var(--floor-mark-outline, none);
-    vertical-align: middle;
-  }
-  [data-floor-other-zone][data-mark="clearing"] > span::before {
-    background: transparent;
   }
   [data-floor-other-zone] wt-icon {
     flex: none;
@@ -310,6 +301,10 @@ export const floorBarStyles = css`
     font-weight: var(--wt-font-weight-bold);
     text-align: start;
   }
+  [data-floor-zone-chooser] [data-floor-alert-dot] {
+    inline-size: var(--wt-space-3);
+    block-size: var(--wt-space-3);
+  }
   .floor-zone-trigger {
     display: inline-flex;
     align-items: center;
@@ -377,6 +372,12 @@ export const floorBarStyles = css`
   }
   .floor-bar [data-menu-heading] {
     ${menuSheetSectionHeadingStyles}
+  }
+  [data-floor-zone-group] > [data-menu-heading] {
+    padding-inline-start: var(--wt-tap-min);
+  }
+  .floor-counter-ready {
+    color: var(--wt-color-text-muted);
   }
   .floor-menu .logout {
     --wt-font-weight-normal: var(--wt-font-weight-bold);

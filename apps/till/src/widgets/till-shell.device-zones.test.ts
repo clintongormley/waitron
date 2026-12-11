@@ -40,6 +40,7 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
   expect(bar!.querySelector("[data-view-toggle]")).toBeNull();
   const menu = bar!.querySelector<HTMLElement>("[data-floor-zone-chooser]");
   expect(menu).not.toBeNull();
+  expect(menu!.querySelector("[data-menu-heading]")).toBeNull();
   await (menu as TillShell).updateComplete;
   expect(menu!.textContent).toContain("Bar");
   const arrow = menu!.querySelector(".floor-zone-trigger [aria-hidden]")!;
@@ -499,6 +500,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
       },
     });
     const floor = document.createElement("till-floor-screen");
+    floor.setAllZones = (all) => (floor.allZones = all);
     floor.zones = [
       {
         id: "room",
@@ -522,11 +524,18 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     const selected = vi.fn();
     el.addEventListener("counter-zone-selected", selected);
     await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
+    expect(
+      chooser.querySelector('[role="menu"] button')?.hasAttribute("data-floor-all-zones"),
+    ).toBe(true);
     const room = chooser.querySelector<HTMLButtonElement>('[data-floor-zone="room"]')!;
     const counterRows = Array.from(
       chooser.querySelectorAll("[data-floor-counter-zone] wt-menu-row"),
     );
     expect(counterRows.map((row) => row.getAttribute("label"))).toEqual(["Bar", "Shop"]);
+    expect(room.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Seating");
+    expect(
+      counterRows.map((row) => row.closest('[role="group"]')?.getAttribute("aria-label")),
+    ).toEqual(["Counters", "Counters"]);
     const roomLabel = room.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
     for (const row of counterRows) {
       const label = row.shadowRoot!.querySelector(".label")!;

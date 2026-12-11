@@ -16,12 +16,14 @@ import {
   kindWords,
   mapKinds,
   readyJobWarns,
+  readyText,
   topTabKind,
   type MapKind,
 } from "../state/floor-look.js";
 
 import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
+import { floorZoneDot } from "./floor-zone-dot.js";
 import { collectedMinutes, type FloorCollectionJob } from "../state/floor-jobs.js";
 
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -159,7 +161,7 @@ export interface FloorChooserActions {
   disabled?: boolean;
   choose: () => void;
   chooseLabel: string;
-  counters: readonly { id: string; name: string; words?: string }[];
+  counters: readonly { id: string; name: string; count?: number }[];
   openCounter: (zoneId: string) => void;
   kitchen: readonly FloorKitchenRow[];
   openKitchen: (stationId?: string) => void;
@@ -417,6 +419,7 @@ export function floorZoneControls(
       t("floor.zones"));
   const name = selectedStation?.name ?? zoneName;
   const plan = !selectedStation && !allZones && layout?.key === active ? layout : undefined;
+  const grouped = tabs.length > 0 && counters.length > 0;
   return html`<wt-row-actions
       data-floor-zone-chooser
       ?disabled=${disabled}
@@ -449,35 +452,43 @@ export function floorZoneControls(
                       <wt-menu-row label=${t("floor.all_zones")}></wt-menu-row>
                     </button>`
               }
-              ${tabs.map(({ key, name }) => {
-                const mark = marks.get(key);
-                return html`<button
-                  type="button"
-                  role="menuitemradio"
-                  data-row-choice
-                  data-floor-zone=${key}
-                  aria-checked=${String(!selectedStation && !allZones && key === active)}
-                  @click=${() => select(key)}
-                >
-                  <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                  <wt-menu-row label=${name}> ${mark ? zoneMark(mark) : nothing} </wt-menu-row>
-                </button>`;
-              })}
-              ${counters.map(
-                ({ id, name, words }) =>
-                  html`<button
+              ${floorZoneGroup(
+                grouped ? t("floor.seating_group") : undefined,
+                tabs.map(({ key, name }) => {
+                  const mark = marks.get(key);
+                  return html`<button
                     type="button"
-                    role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
+                    role="menuitemradio"
                     data-row-choice
-                    data-floor-counter-zone=${id}
-                    aria-checked=${activeCounter === undefined ? nothing : String(id === activeCounter)}
-                    @click=${() => openCounter(id)}
+                    data-floor-zone=${key}
+                    aria-checked=${String(!selectedStation && !allZones && key === active)}
+                    @click=${() => select(key)}
                   >
-                    ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
-                    <wt-menu-row label=${name}
-                      >${words === undefined ? nothing : zoneMark({ kind: "ready", words })}</wt-menu-row
+                    <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
+                    <wt-menu-row label=${name}>
+                      ${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.pill ?? mark.words)}
+                    </wt-menu-row>
+                  </button>`;
+                }),
+              )}
+              ${floorZoneGroup(
+                grouped ? t("floor.counters_group") : undefined,
+                counters.map(
+                  ({ id, name, count }) =>
+                    html`<button
+                      type="button"
+                      role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
+                      data-row-choice
+                      data-floor-counter-zone=${id}
+                      aria-checked=${activeCounter === undefined ? nothing : String(id === activeCounter)}
+                      @click=${() => openCounter(id)}
                     >
-                  </button>`,
+                      ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
+                      <wt-menu-row label=${name}
+                        >${count === undefined ? nothing : html`<span class="floor-counter-ready" data-mark="ready">${readyText(count)}</span>`}</wt-menu-row
+                      >
+                    </button>`,
+                ),
               )}
             </div>
             ${
@@ -559,6 +570,14 @@ export function floorZoneControls(
     }`;
 }
 
+function floorZoneGroup(label: string | undefined, rows: TemplateResult[]) {
+  if (label === undefined) return rows;
+  return html`<div data-floor-zone-group role="group" aria-label=${label}>
+    <div data-menu-heading aria-hidden="true">${label}</div>
+    ${rows}
+  </div>`;
+}
+
 export function zoneMark({
   kind,
   words,
@@ -605,6 +624,7 @@ function otherZoneJob(name: string, job: ZoneJob, open: () => void) {
     @click=${open}
   >
     <span class="floor-cue-label">
+      ${floorZoneDot(job.kind, job.warning)}
       <span class="floor-cue-text"><strong>${name}</strong> · ${job.cue?.text ?? job.words}</span
       >${job.cue?.time ? html` <span class="floor-cue-time">${job.cue.time}</span>` : nothing}
     </span>

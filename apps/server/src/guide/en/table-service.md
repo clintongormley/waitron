@@ -1305,6 +1305,10 @@ in. Double-tap empty space to see the whole room again.
 Tap **Key** at the top of the map, or above the room maps in **All zones**, to see what each table
 colour and border means.
 
+If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
+In **All zones**, each counter card shows the orders that are ready, preparing or parked. Tap the card
+to open that counter’s list.
+
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
 From there, check the table's other jobs, then choose **Open the order** or **Seat a party**.

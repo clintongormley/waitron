@@ -1386,6 +1386,10 @@ zona vacía para volver a ver toda la sala.
 Toca **Leyenda** en la parte superior del mapa, o encima de los mapas en **Todas las zonas**, para ver
 qué significa cada color y borde de las mesas.
 
+Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
+selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
+preparación y aparcados. Toca la tarjeta para abrir la lista de ese mostrador.
+
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
 para abrir su menú en el **Mapa** o la **Lista**. Consulta las demás tareas y elige
