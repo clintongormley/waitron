@@ -120,7 +120,7 @@ const originalHistoryState: unknown = history.state;
  * after its cleanup, at that test's address: the page goes back to its first address when the
  * last arrives, and the next test waits for that. */
 let movesUnderWay = 0;
-/** The entry the latest move under way lands on: Chromium starts each queued move from there. */
+/** The entry the latest move under way lands on; the next move is counted from there. */
 let landsAt = -1;
 let cleanedUp = false;
 let movesArrived: (() => void) | undefined;

@@ -42,6 +42,7 @@ import {
   showView,
   shownView,
 } from "./screens/till-table-order-screen.test-helpers.js";
+import type { TillApi } from "./api/client.js";
 import type { UnservedDish } from "./api/finish-table-types.js";
 import type { TillApp } from "./till-app.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
@@ -163,8 +164,8 @@ async function expectWindowSteps(count: number, base: number): Promise<void> {
 }
 
 /** Holds the history move that `close` starts while `act` runs, then lets it go: `act` happens
- * while a closed window's step is still being removed, and the till neither moves nor writes
- * history meanwhile. */
+ * while a closed window's step is still being removed, and checks the till calls no `history.go`,
+ * `pushState` or `replaceState` meanwhile. */
 async function whileStepRemoval(
   close: () => Promise<void>,
   act: () => Promise<void>,
@@ -1207,6 +1208,7 @@ describe("till-app: every window over a phone's order takes one history step", (
         await expect.poll(split).toBeTruthy();
         await userEvent.click(split()!);
         await flush(el, 6);
+        expect(payDialog(el)!.shadowRoot!.querySelector("till-split-equally")).toBeNull();
       },
     );
 
@@ -1214,6 +1216,65 @@ describe("till-app: every window over a phone's order takes one history step", (
     await expect.poll(() => pay.shadowRoot!.querySelector("till-split-equally")).not.toBeNull();
     await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/payment\/split$/);
     expect(guard().position.index).toBe(base + 2);
+  });
+
+  const acknowledgment = {
+    parent: "sale",
+    printQueued: false,
+    refund: {
+      id: "refund-1",
+      saleId: "sale-1",
+      tenderId: "tender-1",
+      state: "completed",
+      appliedAmount: "12.50",
+      tipAmount: "0.00",
+      createdAt: "2026-10-16T10:00:00Z",
+      completedAt: "2026-10-16T10:01:00Z",
+    },
+    invoiceNumber: "F/0012",
+    issuer: { venueName: "Bar Test", nif: "61000002T" },
+    customerName: null,
+    method: "card",
+    last4: "0091",
+  };
+  // Set by hand: during a removal only a replaced API leaves a found document at once, and only a
+  // refund's acknowledgment, whose `returnTo` is always "find-bill" (`HistoricalReceipt`).
+  it("a found document left for its origin on an API replaced while a closed window's step is still being removed adds no history entry", async () => {
+    const { el, order } = await orderOnPhone();
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname.replace("/table/", "/view/expo/table/"),
+    );
+    const base = guard().position.index;
+    await openSheet(el, order);
+    await expectWindowSteps(1, base);
+    const app = el as unknown as { drill?: { kind: string }; historicalReceipt: unknown };
+
+    await whileStepRemoval(
+      () => pressEscape(el),
+      async () => {
+        app.drill = { kind: "ticket" };
+        app.historicalReceipt = {
+          kind: "refund",
+          refundId: "refund-1",
+          saleId: "sale-1",
+          acknowledgment,
+          returnTo: "origin",
+        };
+        await flush(el);
+        el.api = { ...el.api } as TillApi;
+        await flush(el);
+        expect(app.drill?.kind).toBe("find-bill");
+      },
+    );
+    const pushed = vi.spyOn(history, "pushState");
+    onTestFinished(() => pushed.mockRestore());
+
+    await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+    await flush(el, 6);
+    expect(pushed.mock.calls).toEqual([]);
+    expect(guard().position.index).toBe(base);
   });
 
   it("Pay opened while a closed window's step is still being removed returns to the order's address when it closes", async () => {

@@ -393,7 +393,8 @@ export class TillNavigation {
       : undefined;
   }
 
-  /** The Pay step it compares with is read once any window-step removal under way has arrived. */
+  /** The Pay step it compares with is read once any window-step removal under way has arrived; a
+   * check made before then answers that the visit is still current. */
   payVisitGuard(): () => boolean {
     let pay: PayStep | undefined;
     this.#afterRemoval(() => (pay = this.#currentPay()));

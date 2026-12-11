@@ -5420,7 +5420,9 @@ export class TillApp extends LitElement {
     if (!retire)
       return void this.#navigation.backFromFoundDocument(false, () => this.#backToFindBill(true));
     this.#clearFoundDocument();
+    const drill = this.drill;
     const leave = () => {
+      this.drill = drill;
       if (!toOrigin) return this.#navigation.pushDrill({ kind: "find-bill" });
       this.#navigation.popDrill();
       this.#navigation.onHistory();
