@@ -241,11 +241,24 @@ describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
   });
 });
 
-it("prints the regional clash from the recorded codes", () => {
+it.each([
+  ["ca-ES", "CIVADA"],
+  ["ca-ES-valencia", "AVENA"],
+])("prints the regional clash from the recorded codes in %s", (locale, oats) => {
+  const withOats = {
+    ...allergy,
+    allergens: { ...allergy.allergens, gluten: { kinds: ["wheat", "oats"] } },
+  } satisfies KitchenAllergyBlock;
   const text = words(
-    printedLines(formatKitchenTicket(ticket("ca-ES"), layouts[0]!, TEST_TIME_ZONE)),
+    printedLines(
+      formatKitchenTicket(
+        { ...ticket(locale), items: [{ ...item, allergy: withOats }] },
+        layouts[0]!,
+        TEST_TIME_ZONE,
+      ),
+    ),
   );
-  expect(text).toContain("CEREALS AMB GLUTEN (BLAT), LLET");
+  expect(text).toContain(`CEREALS QUE CONTINGUIN GLUTEN (BLAT, ${oats}), LLET`);
   expect(text).toContain(KITCHEN_ALLERGY_WORDS.ca.clash.replace("{allergens}", "LLET"));
 });
 

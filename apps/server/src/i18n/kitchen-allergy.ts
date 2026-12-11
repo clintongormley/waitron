@@ -1,4 +1,4 @@
-import type { AllergenCode, Kind } from "@waitron/shared";
+import { allergenLabel, type AllergenCode, type Kind } from "@waitron/shared";
 import type { KitchenLanguage } from "./kitchen-ticket.js";
 
 const CATALAN_ALLERGY_WORDS = {
@@ -99,51 +99,9 @@ export const ALLERGEN_KIND_NAMES: Record<string, CapturedLabels> = {
 };
 
 type AllergenWords = Readonly<Record<AllergenCode | Kind, string>>;
-
-const CATALAN_ALLERGENS = {
-  gluten: "Cereals amb gluten",
-  crustaceans: "Crustacis",
-  eggs: "Ous",
-  fish: "Peix",
-  peanuts: "Cacauets",
-  soybeans: "Soja",
-  milk: "Llet",
-  nuts: "Fruita seca de clofolla",
-  celery: "Api",
-  mustard: "Mostassa",
-  sesame: "Grans de sèsam",
-  sulphites: "Diòxid de sofre i sulfits",
-  lupin: "Tramussos",
-  molluscs: "Mol·luscs",
-  wheat: "Blat",
-  rye: "Sègol",
-  barley: "Ordi",
-  oats: "Civada",
-  spelt: "Espelta",
-  kamut: "Blat khorasan",
-  almonds: "Ametlles",
-  hazelnuts: "Avellanes",
-  walnuts: "Nous",
-  cashews: "Anacards",
-  pecans: "Pacanes",
-  brazil_nuts: "Nous del Brasil",
-  pistachios: "Festucs",
-  macadamia: "Nous de macadàmia o d’Austràlia",
-} satisfies AllergenWords;
+type TicketOnlyLanguage = "gl" | "eu";
 
 const REGIONAL_ALLERGEN_NAMES = {
-  ca: CATALAN_ALLERGENS,
-  "ca-ES-valencia": {
-    ...CATALAN_ALLERGENS,
-    nuts: "Fruits de corfa",
-    molluscs: "Mol·luscos",
-    oats: "Avena",
-    almonds: "Ametles",
-    walnuts: "Anous",
-    brazil_nuts: "Anous del Brasil",
-    pistachios: "Pistatxos",
-    macadamia: "Anous de macadàmia o d’Austràlia",
-  },
   gl: {
     gluten: "Cereais con glute",
     crustaceans: "Crustáceos",
@@ -204,11 +162,11 @@ const REGIONAL_ALLERGEN_NAMES = {
     pistachios: "Pistatxoak",
     macadamia: "Makadamia edo Queenslandeko intxaurrak",
   },
-} satisfies Record<Exclude<KitchenLanguage, keyof CapturedLabels>, AllergenWords>;
+} satisfies Record<TicketOnlyLanguage, AllergenWords>;
 
 function allergenWord(
   key: string,
-  language: KitchenLanguage,
+  language: keyof CapturedLabels | TicketOnlyLanguage,
   captured: Readonly<Record<string, CapturedLabels>>,
 ): string {
   if (!Object.hasOwn(captured, key)) return key;
@@ -221,6 +179,9 @@ export function kitchenAllergenLabel(
   entry: { kinds?: readonly string[] },
   language: KitchenLanguage,
 ): string {
+  if (language === "ca" || language === "ca-ES-valencia") {
+    return allergenLabel(code, entry, language);
+  }
   const name = allergenWord(code, language, ALLERGEN_NAMES);
   return entry.kinds?.length
     ? `${name} (${entry.kinds.map((kind) => allergenWord(kind, language, ALLERGEN_KIND_NAMES)).join(", ")})`

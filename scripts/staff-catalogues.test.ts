@@ -43,6 +43,10 @@ import {
 } from "../apps/setup/src/screens/initial-setup-strings.js";
 import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
 import {
+  helpEn as tillHelpEnglish,
+  helpText as tillHelpText,
+} from "../apps/till/src/i18n/help-strings.js";
+import {
   catalogues as tillCatalogues,
   en as tillEnglish,
   es as tillSpanish,
@@ -107,6 +111,67 @@ function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
   );
 }
 
+const tillSharedTableKeys = new Set([
+  "action.back_to_floor",
+  "action.pay",
+  "counter.floor_ready",
+  "department_transfer.accept_from",
+  "department_transfer.incoming",
+  "department_transfer.incoming_notice",
+  "department_transfer.short",
+  "department_transfer.tab",
+  "expo.undo",
+  "find_page.retry",
+  "find_page.unpaid",
+  "first_read.failed",
+  "inherit.suffix",
+  "menu.zone_closed",
+  "table.action_guests",
+  "table.action_join",
+  "table.action_move_to_table",
+  "table.action_name",
+  "table.draft_read_failed",
+  "table.finish",
+  "table.flash_close",
+  "table.flash_forgotten",
+  "table.flash_ready",
+  "table.flash_ready_one",
+  "table.group_fire",
+  "table.guests_save",
+  "table.guests_title",
+  "table.held_by",
+  "table.menu_guest",
+  "table.menu_guests",
+  "table.name_label",
+  "table.name_too_long",
+  "table.no_other_tables",
+  "table.party_scope",
+  "table.this_party",
+  "table.to_counter",
+]);
+
+function tillTables(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) =>
+        tillSharedTableKeys.has(key) ||
+        /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones)\./.test(key),
+    ),
+  );
+}
+
+const tillTableCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(allergy|booking|table|floor_today|merge|service_zone|device_zones)\.|^tab\.already_open$|^party\.|^draft\.(out_of_date|taken_over)$|^management\.request_invalid$|^device\.forbidden_action$|^device_profile\.no_service_zone$/.test(
+      code,
+    ),
+  ),
+);
+
+const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
+  (key): key is keyof typeof tillHelpEnglish => key.startsWith("help.floor."),
+);
+
 const tillRecoveryCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(clock\.|box\.shutdown_in_progress$|handover\.stepping_down$|server\.waiting_sales$|sale\.charged_not_recorded$)/.test(
@@ -114,6 +179,12 @@ const tillRecoveryCodes = Object.fromEntries(
     ),
   ),
 );
+
+it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
+  for (const key of floorHelpKeys) {
+    expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
+  }
+});
 
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
@@ -217,6 +288,18 @@ const topics: {
     name: "Spanish till order counts",
     english: orderCounts(tillEnglish),
     base: orderCounts(tillSpanish),
+  },
+  {
+    name: "Catalan and Valencian till Tables",
+    english: tillTables(tillEnglish),
+    base: tillTables(tillCatalogues["ca-ES"]),
+    overrides: tillTables(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till table refusals",
+    english: localizedCodeText(tillTableCodes, "en"),
+    base: localizedCodeText(tillTableCodes, "ca-ES"),
+    overrides: localizedCodeText(tillTableCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till recovery and staff notices",

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   absenceKindName,
   absenceStatusName,
+  allergenKindName,
+  allergenLabel,
   allergenName,
   allergenStateName,
   breachKindName,
@@ -76,6 +78,17 @@ it("renders the three allergen states as DISTINCT text (never colour-only, a11y)
     allergenStateName("declared", "es"),
   ]);
   expect(states.size).toBe(3);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("shows the shared staff gluten label in %s", (locale) => {
+  expect(allergenLabel("gluten", { kinds: ["wheat"] }, locale)).toBe(
+    "Cereals que continguin gluten (Blat)",
+  );
+  expect(allergenName("gluten", locale)).toBe("Cereals que continguin gluten");
+});
+
+it("uses the Valencian kind in the allergen editor", () => {
+  expect(allergenKindName("almonds", "ca-ES-valencia")).toBe("Ametles");
 });
 
 it("resolves an allergen code to Spanish and English, unknown code raw", () => {
