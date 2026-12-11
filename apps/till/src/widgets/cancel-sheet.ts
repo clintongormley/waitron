@@ -25,7 +25,13 @@ import {
   type CancelItemChoice,
 } from "../state/cancel-answers.js";
 import { billGoes } from "../state/discount-answers.js";
-import { approvalStep, leaveApproval, panelTooShort, type ApprovalAsked } from "./approval-step.js";
+import {
+  approvalStep,
+  approvalStepStyles,
+  leaveApproval,
+  panelTooShort,
+  type ApprovalAsked,
+} from "./approval-step.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
 import { voidReasons } from "./reason-picker.js";
@@ -77,6 +83,7 @@ export class TillCancelSheet extends LitElement {
     cancelBelowPaidStyles,
     fewWordsStyles,
     goStyles,
+    approvalStepStyles,
     css`
       p {
         margin: 0;

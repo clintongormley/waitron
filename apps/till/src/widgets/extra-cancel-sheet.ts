@@ -8,7 +8,13 @@ import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
-import { approvalStep, leaveApproval, panelTooShort, type ApprovalAsked } from "./approval-step.js";
+import {
+  approvalStep,
+  approvalStepStyles,
+  leaveApproval,
+  panelTooShort,
+  type ApprovalAsked,
+} from "./approval-step.js";
 import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { voidReasons } from "./reason-picker.js";
@@ -28,6 +34,7 @@ export class TillExtraCancelSheet extends LitElement {
     baseStyles,
     fewWordsStyles,
     goStyles,
+    approvalStepStyles,
     css`
       p {
         margin: 0;

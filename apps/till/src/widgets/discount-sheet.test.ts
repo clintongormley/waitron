@@ -19,6 +19,7 @@ import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.
 import "./discount-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+import { expectApprovalStepFits } from "./approval-step.test-helpers.js";
 
 usePressClock();
 beforeEach(() => setLocale("en"));
@@ -1165,6 +1166,19 @@ describe("the approval step", () => {
     el.approval = null;
     await settle(el);
   }
+
+  it("on a sideways phone keeps the buttons at the sheet's foot with every key above them, what is approved muted", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      await askApproval(el);
+      await expectApprovalStepFits(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
 
   it.each(["en", "es"] as const)(
     "draws Approval needed, the button's words and amount and why in place of How much (%s)",

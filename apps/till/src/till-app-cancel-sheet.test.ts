@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { WtRowActions, WtStepSheet } from "@waitron/ui";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import {
   api,
   banner,
@@ -1614,6 +1615,156 @@ describe("a table's dish cancel the box says would close the bill", () => {
     });
     expect(listApprovers).toHaveBeenCalledOnce();
   });
+
+  /** Chooses Marta and types `pin` with taps, then taps Authorise; the box refuses `refusal` a
+   * moment later, as over a network. */
+  async function tappedRefusal(refusal: Record<string, unknown>) {
+    const cancelItem = vi.fn(
+      () => new Promise((_, reject) => setTimeout(() => reject(refusal), 30)),
+    );
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem,
+    });
+    await askedForPin(el);
+    const step = approval(el)!;
+    await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+    await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+    for (const digit of "19")
+      await userEvent.click(
+        step
+          .shadowRoot!.querySelector("till-numeric-pad")!
+          .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
+      );
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+    await expect.poll(() => step.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull();
+    // The browser drops focus from a control disabled under it only when it next draws.
+    for (let frame = 0; frame < 3; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    return { el, step };
+  }
+
+  it("keeps focus on the pad after a wrong PIN sent by tapping Authorise, so Escape still closes the sheet", async () => {
+    const { el, step } = await tappedRefusal({ code: "pin.invalid" });
+    expect(
+      composedContains(step.shadowRoot!.querySelector("till-numeric-pad")!, deepActiveElement()),
+    ).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+  });
+
+  it("puts focus on Who approves after a tapped Authorise makes the approver wait, so Escape still closes the sheet", async () => {
+    const { el, step } = await tappedRefusal({ code: "pin.throttled", retryAfterSeconds: 30 });
+    expect(
+      composedContains(step.shadowRoot!.querySelector("wt-combobox")!, deepActiveElement()),
+    ).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+  });
+
+  /** The step's parts, where they are drawn now. */
+  function stepBoxes(el: TillApp) {
+    const sheetRoot = stepSheet(el).shadowRoot!;
+    const root = approval(el)!.shadowRoot!;
+    const pad = root.querySelector("till-numeric-pad")!.shadowRoot!;
+    return {
+      sheet: sheetRoot.querySelector(".sheet")!.getBoundingClientRect(),
+      heading: sheetRoot.querySelector("h2")!.getBoundingClientRect(),
+      actions: root.querySelector(".step-actions")!.getBoundingClientRect(),
+      bar: root.querySelector("wt-foot-button-bar")!.getBoundingClientRect(),
+      who: root.querySelector("wt-combobox")!.getBoundingClientRect(),
+      pad: pad.querySelector<HTMLElement>(".pad")!,
+      keys: [...pad.querySelectorAll("[data-key]")].map((key) => key.getBoundingClientRect()),
+    };
+  }
+  const frames = async (count = 2) => {
+    for (let frame = 0; frame < count; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+
+  it("draws what is being approved in the muted colour of the sheets' other muted lines", async () => {
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+    });
+    await askedForPin(el);
+    const what = cancelSheet(el)!.shadowRoot!.querySelector("[data-approval-what]")!;
+    const muted = document.createElement("span");
+    muted.style.color = "var(--wt-color-text-muted)";
+    cancelSheet(el)!.shadowRoot!.append(muted);
+    try {
+      expect(getComputedStyle(what).color).toBe(getComputedStyle(muted).color);
+      expect(getComputedStyle(what).color).not.toBe(getComputedStyle(stepSheet(el)).color);
+    } finally {
+      muted.remove();
+    }
+  });
+
+  it("on a sideways phone keeps the buttons at the sheet's foot with nothing below them, Who approves clear of the heading", async () => {
+    await page.viewport(844, 390);
+    try {
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+      });
+      await askedForPin(el);
+      const step = approval(el)!;
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+      await typeApproverPin(step, "19");
+      await frames();
+      const shown = stepBoxes(el);
+      const at = JSON.stringify(shown);
+      expect(Math.abs(shown.actions.bottom - shown.sheet.bottom), at).toBeLessThanOrEqual(1);
+      expect(shown.who.top, at).toBeGreaterThanOrEqual(shown.heading.bottom);
+
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      expect(rows.scrollHeight, "the step scrolls").toBeGreaterThan(rows.clientHeight);
+      rows.scrollTop = rows.scrollHeight;
+      await frames();
+      const end = stepBoxes(el);
+      const atEnd = JSON.stringify(end);
+      expect(Math.abs(end.actions.bottom - end.sheet.bottom), atEnd).toBeLessThanOrEqual(1);
+      for (const key of end.keys) expect(key.bottom, atEnd).toBeLessThanOrEqual(end.actions.top);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 800],
+  ] as const)
+    it(`draws the whole of the pad's focus ring above the button row at ${width} × ${height}`, async () => {
+      await page.viewport(width, height);
+      try {
+        const el = await tableWithSentWine({
+          previewAdjustment: needsPin(),
+          listApprovers: martaOnly(),
+        });
+        await askedForPin(el);
+        await expect.poll(() => approval(el)!.matches(":focus-within")).toBe(true);
+        await userEvent.keyboard("{ArrowDown}");
+        await expect.element(page.getByRole("option", { name: "Marta" })).toBeVisible();
+        await userEvent.keyboard("{Enter}");
+        await frames();
+        const { pad, bar, keys } = stepBoxes(el);
+        expect(pad.matches(":focus-visible")).toBe(true);
+        const ring = getComputedStyle(pad);
+        expect(parseFloat(ring.outlineWidth)).toBeGreaterThan(0);
+        const ringBottom =
+          pad.getBoundingClientRect().bottom +
+          parseFloat(ring.outlineOffset) +
+          parseFloat(ring.outlineWidth);
+        expect(ringBottom).toBeLessThanOrEqual(bar.top);
+        for (const key of keys) expect(key.height).toBeCloseTo(52, 0);
+        expect(keys[3]!.top - keys[0]!.bottom).toBeCloseTo(8, 0);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
 
   it("closes the sheet on Escape at the PIN step with nothing typed, sending nothing, focus back on the order", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });

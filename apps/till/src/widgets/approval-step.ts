@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type { WtStepSheet } from "@waitron/ui";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { LeaveReason } from "@waitron/ui";
@@ -23,7 +23,7 @@ const PANEL_ROWS_MIN_PX = 240;
 /** What is being approved, as one muted line, then Who approves, the PIN and the buttons. The host
  * listens for `override-confirm` and `override-cancel`. */
 export function approvalStep(approval: ApprovalAsked, what: string, busy: boolean): TemplateResult {
-  return html`${what === "" ? nothing : html`<p data-sheet-message data-approval-what>${what}</p>`}
+  return html`${what === "" ? nothing : html`<p data-sheet-message class="fact" data-approval-what>${what}</p>`}
     <till-supervisor-override-dialog
       step
       data-sheet-start
@@ -34,6 +34,14 @@ export function approvalStep(approval: ApprovalAsked, what: string, busy: boolea
       .busy=${busy}
     ></till-supervisor-override-dialog>`;
 }
+
+/** For the sheets drawing `approvalStep`: the step's buttons stick to the foot of the sheet's rows,
+ * so the rows' own end padding would leave the keys showing below them. */
+export const approvalStepStyles = css`
+  wt-step-sheet:has(> till-supervisor-override-dialog[step])::part(rows) {
+    padding-block-end: 0;
+  }
+`;
 
 /** Asks about typed digits on the step drawn in `root`, if any, before `proceed`. */
 export function leaveApproval(root: ParentNode, reason: LeaveReason, proceed: () => void): void {

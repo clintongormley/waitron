@@ -214,6 +214,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
       .step-content {
         padding-inline: var(--wt-space-5);
+        padding-block-end: var(--wt-space-4);
       }
 
       .step-content wt-combobox {
@@ -319,17 +320,25 @@ export class TillSupervisorOverrideDialog extends LitElement {
     const combobox = this.renderRoot.querySelector("wt-combobox");
     const focus = document.activeElement;
     if (focus !== null && focus !== document.body && !combobox?.matches(":focus-within")) return;
-    this.renderRoot.querySelector<HTMLElement>("till-numeric-pad")?.focus();
+    // Scrolled to, the pad would push Who approves under the heading of a short sheet.
+    this.renderRoot.querySelector<HTMLElement>("till-numeric-pad")?.focus({ preventScroll: true });
   }
 
   /** A refusal disables Authorise or locks the pad, which drops the focus they held to the page,
-   * where the sheet around the step no longer hears Escape. */
+   * where the sheet around the step no longer hears Escape. The browser drops it only when it next
+   * draws, so focus still on either of them now is about to be lost. */
   async #refocusAfterRefusal(): Promise<void> {
     const controls = [
       ...this.renderRoot.querySelectorAll<LitElement>("wt-button, till-numeric-pad"),
     ];
     await Promise.all(controls.map((control) => control.updateComplete));
-    if (!this.isConnected || this.matches(":focus-within")) return;
+    if (!this.isConnected) return;
+    const unusable = this.renderRoot.querySelectorAll(".authorize[disabled], .pad-wrap[inert]");
+    if (
+      this.matches(":focus-within") &&
+      ![...unusable].some((control) => control.matches(":focus-within"))
+    )
+      return;
     this.#focusEntry();
   }
 

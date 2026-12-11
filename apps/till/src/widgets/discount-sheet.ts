@@ -33,7 +33,13 @@ import {
   type DiscountState,
 } from "../state/discount-answers.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
-import { approvalStep, leaveApproval, panelTooShort, type ApprovalAsked } from "./approval-step.js";
+import {
+  approvalStep,
+  approvalStepStyles,
+  leaveApproval,
+  panelTooShort,
+  type ApprovalAsked,
+} from "./approval-step.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";
@@ -64,6 +70,7 @@ export class TillDiscountSheet extends LitElement {
     baseStyles,
     fewWordsStyles,
     goStyles,
+    approvalStepStyles,
     css`
       p {
         margin: 0;

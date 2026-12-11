@@ -1,3 +1,5 @@
+import { expect } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 
 const SHEETS = "till-cancel-sheet, till-discount-sheet, till-extra-cancel-sheet";
@@ -47,4 +49,58 @@ export async function typeApproverPin(
       .click();
     await override.updateComplete;
   }
+}
+
+/** Checks the step drawn in `host`'s sheet on a short screen, choosing its first approver: what is approved in the muted colour,
+ * Who approves below the heading, and, with the rows scrolled to their end, the button row at the
+ * sheet's foot, every key above it and the pad's focus ring clear of its line. */
+export async function expectApprovalStepFits(host: Element): Promise<void> {
+  const shadow = host.shadowRoot!;
+  const stepSheet = shadow.querySelector("wt-step-sheet")!.shadowRoot!;
+  const step = shadow.querySelector<TillSupervisorOverrideDialog>(ELEMENT)!;
+  const muted = document.createElement("span");
+  muted.style.color = "var(--wt-color-text-muted)";
+  shadow.append(muted);
+  const whatColour = getComputedStyle(shadow.querySelector("[data-approval-what]")!).color;
+  const mutedColour = getComputedStyle(muted).color;
+  muted.remove();
+  expect(whatColour).toBe(mutedColour);
+
+  await chooseApprover(step, step.authorizers[0]!.personId);
+  const padHost = step.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!;
+  const heading = stepSheet.querySelector("h2")!.getBoundingClientRect();
+  expect(
+    step.shadowRoot!.querySelector("wt-combobox")!.getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(heading.bottom);
+
+  const rows = stepSheet.querySelector<HTMLElement>(".rows")!;
+  expect(rows.scrollHeight, "the step scrolls").toBeGreaterThan(rows.clientHeight);
+  rows.scrollTop = rows.scrollHeight;
+  for (let frame = 0; frame < 2; frame++)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  await userEvent.keyboard("{Shift}");
+  padHost.focus({ preventScroll: true });
+  const sheet = stepSheet.querySelector(".sheet")!.getBoundingClientRect();
+  const bar = step.shadowRoot!.querySelector("wt-foot-button-bar")!.getBoundingClientRect();
+  const pad = padHost.shadowRoot!.querySelector<HTMLElement>(".pad")!;
+  const at = JSON.stringify({ sheet, bar, pad: pad.getBoundingClientRect() });
+  expect(Math.abs(bar.bottom - sheet.bottom), at).toBeLessThanOrEqual(1);
+  for (const key of pad.querySelectorAll("[data-key]"))
+    expect(key.getBoundingClientRect().bottom, at).toBeLessThanOrEqual(bar.top);
+  expect(pad.matches(":focus-visible"), `focus on ${String(deepFocus())}`).toBe(true);
+  const ring = getComputedStyle(pad);
+  expect(parseFloat(ring.outlineWidth)).toBeGreaterThan(0);
+  expect(
+    pad.getBoundingClientRect().bottom +
+      parseFloat(ring.outlineOffset) +
+      parseFloat(ring.outlineWidth),
+    at,
+  ).toBeLessThanOrEqual(bar.top);
+}
+
+function deepFocus(): string {
+  const chain: string[] = [];
+  for (let at = document.activeElement; at !== null; at = at.shadowRoot?.activeElement ?? null)
+    chain.push(at.localName);
+  return chain.join(" > ");
 }
