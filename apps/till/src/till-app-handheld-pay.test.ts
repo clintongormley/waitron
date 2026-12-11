@@ -2874,7 +2874,7 @@ describe("a presented bill on a handheld", () => {
     await expect.poll(() => getPartyBills.mock.calls.length).toBe(reads + 1);
   });
 
-  it("after a reader timeout the presented Pay takes only Charge, Cash and Other card machine greyed, until a resend of that submission is declined", async () => {
+  it("after a reader timeout the presented Pay takes only Check again, Cash and Other card machine greyed, until a resend of that submission is declined", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });
     expect(tenders(el)).toEqual(["on", "on", "on"]);
