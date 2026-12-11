@@ -20,8 +20,8 @@ In **Top sellers**, sort **Qty** from highest to lowest to rank products by quan
 ## Read takings by department {#takings-by-department}
 
 Open **By department** on **Overview** for today or on **Sales & takings** for the selected business
-day. Read the whole bill under the department on its invoice. If a Restaurant bill includes food
-and drinks, the full bill counts under Restaurant.
+day. The whole bill counts under the department on its invoice. If a Restaurant bill includes
+food and drinks, the full bill counts under Restaurant.
 
 Look under **Unallocated** for payments without an invoice. When you issue the invoice, reports
 that are still open update. **Cash** and **Card** include tips. **Bills closed** shows how many
