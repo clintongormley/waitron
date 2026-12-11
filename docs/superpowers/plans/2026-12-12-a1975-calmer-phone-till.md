@@ -4,16 +4,16 @@
 "too much text, too many things going on", "more whitespace would make it feel calmer"): less text, smaller
 type and more space on the phone till. Menus and sheets are solid white over a frosted screen and slide in
 and out. The ☰ menu's rows say what they hold. The band of table shortcuts goes, and a table with an order
-not sent carries a pencil on its corner instead, except while somebody is taking that order. Choosing a name,
-typing a PIN, choosing a device and the greeting lose everything that does not need to be there. Pay, Cash
-and Paid keep their approved layout.
+not sent carries a pencil on its corner instead, except while somebody else is taking that order. Choosing a
+name, typing a PIN, choosing a device and the greeting lose everything that does not need to be there. Pay,
+Cash and Paid keep their approved layout.
 
 Drawings: `~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone-till/` (frames `m1a`–`m3f`, `f1`–`f5`,
 `p0`–`p3`, `t1`; `NOTES.md` and one NOTES file per group). Mock-ups are never committed. The owner approved
 them on 10 Dec 15:59: "Build it as drawn (Recommended)".
 
-Code read on `origin/main` at 90b5ca46d6 and on the open PRs' branches on 12 Dec; read, not run, except where a
-command or a probe is named.
+Code read on `origin/main` at 90b5ca46d6, and the open pull requests' file lists and branches, on 12 Dec; read,
+not run, except where a command or a probe is named.
 
 ## Later answers that win
 
@@ -24,6 +24,7 @@ command or a probe is named.
 | Backlog: the pencil marks a table "where you have unsent dishes" | Owner, 9 Dec 21:50: "any unsent order, but not while somebody has that order open" |
 | Frames f1, f1b, f3 and m3d: zone arrows at the map's sides | Owner, 10 Dec 13:49: beside the dots on every phone floor view. Already built (#5682) |
 | A1984 `b2`: the bill's ⋮ rows at 16 px | Owner, 9 Dec 22:00, "B: money kept (Recommended)": every till menu row at 14 px |
+| Frame p3: the greeting always offers Not now | Owner, 10 Dec: "i think "not now" will probably result in the "used a till" entry. but "i'm not working" should prevent that"; drawn as A1979's `h8`, approved 11 Dec. Someone Waitron knows is clocked out is offered **I'm not working** in its place; **Not now** stays for End break and when the clock state is unknown. A1979 builds it (lane O, its P6); PR 5 gives both the same look |
 
 ## Who builds which part of the drawings
 
@@ -35,36 +36,62 @@ command or a probe is named.
 | Every other till ☰ from one builder (DESIGN.md "The till's ☰ menu") | `till-shell-menus.ts` | A1913, lane E | PR 5 uses the same This device rows; lane E's builder takes PR 2's order |
 | No Demo, Preparation or Live strip | `apps/till/src/till-app.ts:13119-13125`, `till-app-styles.ts` | Not built | PR 2 |
 | No shortcut band, corner pencil, the way back (f1, f3), Find a bill's bar with only ☰ and its title (f2) | `till-shell.ts` `#tableShortcuts`, `floor-bar.ts` `floorBarTable` and `drillControls`, `state/bar-tables.ts`, `packages/ui/src/components/wt-floor-map.ts` | Not built. Find a bill's red "Refund" and grey "Full invoice" badges already are (`apps/till/src/screens/find-bill-row.ts:107`) | PR 3 |
-| No pencil, blue or Not sent row while somebody has the order open (f1b) | nothing: no signal exists | Not built | PR 4 |
+| No pencil, blue or Not sent row while somebody has the order open (f1b) | `apps/till/src/state/table-precedence.ts:47` counts every unsent order | Not built | PR 4 |
+| Spanish floor jobs as infinitives, "Recoger la mesa" (NOTES-floor) | `apps/till/src/i18n/strings.ts:4472-4494` | Not built; A1974's plan does not name them | PR 3 |
+| Spanish "desde las 15:17" (m2e) | `floor.menu_seated_at`, `strings.ts:4559` | Not built, nor on #5794, which draws the row | PR 2 |
 | One row per table, its grey pencil, short lines, 14 and 16 px (f4, f5) | `apps/till/src/screens/floor-job-list.ts` | A1974 PR 2 and PR 3 ([plan](2026-12-11-a1974-one-alert-per-table.md)) | Only "Other jobs" with nothing above it: PR 3 |
 | Zone arrows beside the dots on every phone view, zone lists and All zones included (f5) | `apps/till/src/screens/floor-zone-paging.ts:211`, grey at `packages/ui/src/components/floor-map-paging.ts:100` | Built: #5664 and #5682 | Nothing |
 | The map's Key (f1) | `apps/till/src/widgets/floor-key.ts` | Built: #5688 | Keep its button clear of the new pencil: PR 3 |
 | Order screen: the empty-basket line, footer, title, no bill box, ⋮, course words, "sends now", "+ No course", "€14.30", alerts, allergy answers | `till-table-order-screen.ts` and around it | A1984, lane K ([plan](2026-12-11-k-a1984-quieter-order.md)): #5766 landed, #5794 open, PRs 3 to 7 to come | Sizes left over only: PR 6 |
 | Split (the critique's points) | `bill-pay-dialog.ts` | A1997, #5767 landed | Nothing |
 | The red refusal box; windows' refusals | `apps/till/src/widgets/refusal-box.ts` on #5709 | A1976: #5709 with the owner; PR 2a ready on `feat/b-a1976-window-refusals` | Nothing. A refusal inside a sheet sits on the white sheet, so PR 1 does not touch it |
-| Names, PIN, device chooser, greeting (p0–p3) | `till-lock-screen.ts`, `till-device-chooser.ts`, `till-clock-in-screen.ts` | Not built | PR 5 |
+| Names, PIN, device chooser, greeting (p0–p3), with ☰ at the top right of the names and the device chooser | `till-lock-screen.ts`, `till-device-chooser.ts`, `till-clock-in-screen.ts` | Not built | PR 5 |
+| I'm not working on the greeting (A1979 `h8`) | `till-clock-in-screen.ts` | A1979 P6, lane O | Nothing; whoever lands second rebases |
 | One scale of text sizes (t1) | many files, listed under PR 6 | Not built | PR 2 for menu rows; PR 5 for its screens; PR 6 for the rest |
 
-## Where the shared sheet lives, and who uses it
+## Where the shared sheet lives, and every sheet
 
 The look is one file, `packages/ui/src/components/menu-sheet-styles.ts`. Three pieces draw it:
+`wt-row-actions bottom-sheet` (a button and its menu), `wt-step-sheet` (a sheet the page opens) and
+`wt-full-screen-panel rising`. A `wt-step-sheet modal` sits inside a `wt-dialog`, whose `::backdrop` is its dark
+layer (`packages/ui/src/components/wt-dialog.ts:114`); the phone's Menu has a dark layer of its own
+(`apps/till/src/screens/table-menu-sheet.ts:57-60`).
 
-- **`wt-row-actions bottom-sheet`**, a ⋮ or ☰ button and its menu. Used by the floor's ☰ and its zone menu
-  (`widgets/floor-bar.ts`), the table's and bill's ⋮ (`screens/table-party-menu.ts`,
-  `screens/table-bill-controls.ts`), an unsent dish's ⋮ (`widgets/unsent-row-more.ts`), a sent dish's sheet
-  (`widgets/sent-row-open.ts`), Table details (`widgets/table-details-sheet.ts`), the bill note
-  (`widgets/bill-note-menu.ts`), the device sheet (`widgets/device-sheet.ts`), Find a bill's filters and bill
-  sheets (`screens/find-bill-sheets.ts`, `screens/till-find-bill-screen.ts`, and the date filter through
-  `packages/ui/src/components/choice-chip.ts`) and Print again (`screens/print-again-sheet.ts`).
-- **`wt-step-sheet`**, a sheet opened by the page. Kept in the page while closed: the Key, moving a new dish
-  (`screens/draft-move.ts`), Seated today, Split joined tables, Refund a bill, the discounts check. Taken out
-  of the page as it closes: Cancel, Discount, Cancel an extra, Move to another station, Finish an overpaid
-  bill, Move a booking, Move a delivery, the copied-bill question.
-- **`wt-full-screen-panel rising`**: the phone's Menu (`screens/table-menu-sheet.ts`, which has its own dark
-  layer at lines 57–60), a manager's PIN, clocking out, a dish's options.
+How a sheet leaves depends on who holds it. A menu or a plain step sheet that **stays in the page** can slide away
+by itself. One its owner **takes out of the page** needs its owner to wait. A sheet that is a **dialog** cannot
+wait: until it closes, the page behind takes no taps. Every sheet slides in, except a step that takes its menu's
+place.
 
-`wt-dialog` is a fourth place: a `wt-step-sheet modal` sits in one, and its dark layer is the dialog's
-`::backdrop` (`packages/ui/src/components/wt-dialog.ts:114`).
+| Sheet | Who draws it | How it closes | On closing | Task |
+| --- | --- | --- | --- | --- |
+| ☰; the zone menu | `widgets/floor-bar.ts:69`; `:426` | Its own menu closes, stays in the page | Slides | 4 |
+| The table's menu | `screens/table-party-menu.ts:138` | Same | Slides | 4 |
+| The bill's ⋮; choosing a bill | `screens/table-bill-controls.ts:144`, `:274` | Same | Slides | 4 |
+| An unsent dish's ⋮ | `widgets/unsent-row-more.ts:57` | Same; its row may go with it | Slides; goes at once if its row goes | 4 |
+| A sent dish's sheet | `widgets/sent-row-open.ts:248` | Same | Slides | 4 |
+| The bill note | `widgets/bill-note-menu.ts:50` | Same | Slides | 4 |
+| The device sheet | `widgets/device-sheet.ts:531` | Same | Slides | 4 |
+| Find a bill's filters | `packages/ui/src/components/choice-chip.ts:55` | Same | Slides | 4 |
+| Find a bill's bill sheets | `screens/find-bill-sheets.ts:96`, `screens/till-find-bill-screen.ts:629` | Same | Slides | 4 |
+| Print again | `screens/print-again-sheet.ts:347` | Same | Slides | 4 |
+| The Key | `widgets/floor-key.ts:178` | `open` goes false, stays in the page | Slides | 4 |
+| Moving a new dish | `screens/draft-move.ts:164` | Same | Slides | 4 |
+| Cancel | `#renderCancelItem`, `till-app.ts:6439` | Taken out while still open | Slides, held by its owner | 6 |
+| Discount; Cancel an extra | `TillAdjustments.render`, `screens/till-adjustments.ts:127` | Same | Slides, held by its owner | 6 |
+| Move to another station | `renderMoveStation`, `screens/station-choices.ts:523` | Same | Slides, held by its owner | 6 |
+| Table details | `#detailsSheet`, `screens/till-floor-screen.ts:644` | Its menu closes, then it is taken out; an action takes it out while open | Slides, held by its owner | 6 |
+| Seated today; Split joined tables | `seatsPrompt()` and `splitJoined()`, `screens/till-floor-layout-edits.ts:819`, `:864` | Dialog closes, then taken out | Goes at once | 5 |
+| Refund an overpaid bill | `screens/till-bill-refund.ts:279`, drawn by `till-app.ts` | Same | Goes at once | 5 |
+| Finish an overpaid bill | `screens/finish-table.ts:328` | Taken out while open | Goes at once | 5 |
+| Move a booking; Move a delivery | `widgets/floor-move-booking.ts:210`, `widgets/floor-move-delivery.ts:97` | Taken out while open | Goes at once | 5 |
+| "Has this table paid?" | `widgets/copied-bill-dialog.ts:46`, added and removed by script | Dialog closes, then removed | Goes at once | 5 |
+| The discounts check; the changed-dish question | `widgets/discounts-check-dialog.ts:46`, `widgets/changed-dish-dialog.ts:17` | Dialog closes, then taken out | Goes at once | 5 |
+| Clocking out (rising window) | `widgets/till-clock-out-sheet.ts:232` | Taken out while open | Goes at once | 5 |
+| A manager's PIN (rising window) | `widgets/give-back-dialog.ts:968`, `widgets/give-back-under-way.ts:788`, `screens/till-counter-screen.ts:525`; every other use of the PIN window is an ordinary dialog | Taken out while open | Goes at once | 5 |
+| A dish's options beside the order column (rising window) | `widgets/dish-options-panel.ts:172` | Dialog closes | Goes at once | 5 |
+| The phone's Menu | `screens/table-menu-sheet.ts:193` | Hidden, stays in the page; not a pop-up, so nothing waits | Slides | 5 |
+
+Paths without a folder are under `apps/till/src`.
 
 ## Room in each file touched
 
@@ -73,32 +100,54 @@ translation files are not counted. `wc -l` at 90b5ca46d6.
 
 | File | Lines / cap | PR | Note |
 | --- | --- | --- | --- |
-| `packages/ui/src/components/wt-step-sheet.ts` | 990 / 1000 | 1 | **10 lines.** New rules go in `menu-sheet-styles.ts`. Open #5773 moves about 40 lines out to `step-sheet-measure.ts` |
+| `packages/ui/src/components/wt-step-sheet.ts` | 990 / 1000 | 1 | **10 lines.** New rules go in `menu-sheet-styles.ts`, the waiting in its own file. Open #5773 moves about 40 lines out to `step-sheet-measure.ts` |
 | `packages/ui/src/components/menu-sheet-styles.ts` | 153 / 1000 | 1 | |
-| `packages/ui/src/components/wt-row-actions.ts` | 767 / 1000 | 1 | #5794 also changes it |
+| `packages/ui/src/components/wt-row-actions.ts` | 767 / 1000 | 1 | |
 | `packages/ui/src/components/wt-dialog.ts` | 846 / 1000 | 1 | |
-| `apps/till/src/till-app.ts` | 13489 / 13493 | 2–5 | **4 lines**, and nine open PRs change it. PR 2 removes the strip (about 7 lines); PR 3 removes most of the band's code (7470–7590) |
-| `apps/till/src/screens/till-floor-screen.ts` | 1359 / 1364 | 3, 4 | **5 lines.** #5794, #5793 and #5792 change it too. Change in place or move code out |
+| `apps/till/src/till-app.ts` | 13489 / 13493 | 1–5 | **4 lines**, and ten open PRs change it. PR 2 removes the strip (about 7 lines); PR 3 removes most of the band's code (7470–7590) |
+| `apps/till/src/screens/till-floor-screen.ts` | 1359 / 1364 | 1, 3, 4 | **5 lines.** Change in place or move code out |
 | `packages/ui/src/components/wt-floor-map.ts` | 1228 / 1250 | 3 | 22 lines; the badge's style goes in `floor-map-styles.ts` (226) |
-| `apps/server/src/order-drafts.ts` | 1746 / 1750 | 4 | **4 lines.** The new memory goes in its own file |
 | `apps/till/src/widgets/bill-pay-dialog.ts` | 2499 / 2500 | – | Not touched |
 | `apps/till/src/screens/till-lock-screen.ts` | 877 / 1000 | 2, 5 | Shrinks in PR 5 |
 | `apps/till/src/widgets/draft-row.ts` | 949 / 1000 | 6 | Sizes change in place |
-| `till-shell.ts` 526, `till-shell-menus.ts` 236, `floor-bar.ts` 680, `floor-bar-styles.ts` 407, `floor-menu-layers.ts` 298, `floor-clock-controls.ts` 190, `bar-tables.ts` 197, `floor-job-list.ts` 711, `till-find-bill-screen.ts` 750, `till-device-chooser.ts` 222, `till-clock-in-screen.ts` 265, `floor-look.ts` 547, `floor-map-corner.ts` 117, `working-order-table-state.ts` 525 | / 1000 | 2–6 | Room enough |
+| `till-shell.ts` 526, `till-shell-menus.ts` 236, `floor-bar.ts` 680, `floor-bar-styles.ts` 407, `floor-menu-layers.ts` 298, `floor-clock-controls.ts` 190, `bar-tables.ts` 197, `floor-job-list.ts` 711, `till-find-bill-screen.ts` 750, `till-device-chooser.ts` 222, `till-clock-in-screen.ts` 265, `table-precedence.ts` 75, `find-bill-row.ts` 220, `floor-look.ts` 547, `floor-map-corner.ts` 117, `working-order-table-state.ts` 525 | / 1000 | 2–6 | Room enough |
+
+## Open pull requests on the same files
+
+`gh pr list`, 12 Dec. None is waited for: whichever lands second rebases.
+
+| File | Open pull requests |
+| --- | --- |
+| `till-app.ts` | #5670, #5709, #5763, #5773, #5780, #5788, #5792, #5793, #5794, #5795 |
+| `till-floor-screen.ts` | #5792, #5793, #5794 |
+| `wt-step-sheet.ts` | #5773, #5794 (one line) |
+| `wt-row-actions.ts`, `table-menu-sheet.ts`, `table-bill-controls.ts` | #5794 |
+| `table-party-menu.ts` | #5792, #5794 |
+| `cancel-sheet-view.ts`, `discount-sheet-view.ts`, `till-adjustments.ts` | #5773 |
+| `table-order-layout.ts` | #5709, #5794 |
+| `floor-job-list.ts` | #5787, #5792, #5793 |
+| `floor-look.ts`, `floor-bar.ts`, `till-shell.ts` | #5793 |
+| `floor-bar-styles.ts`, `till-app-styles.ts` | #5709 |
+| `floor-map-styles.ts` | #5787 |
+| `structure.css` | #5709, #5787 |
+| `till-find-bill-screen.ts` | #5670, #5803 |
+| `find-bill-row.ts` | #5803 |
+| `i18n/strings.ts` | most of them; #5799 moves Find a bill's words |
 
 ## The cut
 
-1. **PR 1 · Sheets: white over a frosted screen, sliding in and out** (~150 product lines). Detailed below.
-2. **PR 2 · ☰ says what it holds, and no mode strip** (~150).
-3. **PR 3 · No shortcut band; a pencil on the table** (~90 added, ~200 removed).
-4. **PR 4 · An order somebody has open is not "not sent"** (~130). Full review.
-5. **PR 5 · Your name, your PIN, the device and the greeting** (~170).
-6. **PR 6 · The rest of the text sizes** (~70).
+1. **PR 1 · Sheets: white over a frosted screen, sliding in and out** (~200 product lines, ~400 of tests, eleven
+   tasks). Detailed below.
+2. **PR 2 · ☰ says what it holds, and no mode strip** (~170).
+3. **PR 3 · No shortcut band; a pencil on the table** (~95 added, ~200 removed).
+4. **PR 4 · An order somebody is taking is not "not sent"** (~40). Light path.
+5. **PR 5 · Your name, your PIN, the device and the greeting** (~180).
+6. **PR 6 · The rest of the text sizes** (~80).
 
 PR 1 goes first: PR 2's ☰ and PR 5's new ☰ are drawn on its look. PR 3 goes before PR 4, which hides what
-PR 3 draws, and frees the lines PR 4 needs in `till-app.ts`. PR 5 follows PR 2 (it reuses the This device
-rows). PR 6 is last so it changes only what A1984 and A1974 have not already redrawn. None waits for an open
-PR: where one in the tables above is open, whichever lands second rebases. Each leaves main working.
+PR 3 draws, and frees the lines PR 4 needs in `till-app.ts`; if open question 8 is settled before PR 3 starts,
+the two can be one PR. PR 5 follows PR 2 (it reuses the This device rows). PR 6 is last so it changes only what
+A1984 and A1974 have not already redrawn. Each leaves main working.
 
 ---
 
@@ -106,9 +155,10 @@ PR: where one in the tables above is open, whichever lands second rebases. Each 
 
 Every till menu and sheet is solid white with a grey line over its top and down its sides. The screen behind
 is blurred and veiled in the page's own colour in place of the dark layer. The sheet slides up from the
-bottom edge, or from behind the bottom bar, and back down when it closes; the frost fades with it. With
-reduced motion both appear and go at once. With reduced transparency there is no blur and a denser veil. In
-the order column on a tablet or till, only that column is frosted; the menu beside it stays clear.
+bottom edge, or from behind the bottom bar, and back down when it closes, in Chromium and WebKit alike; the
+frost fades with it. A few closes cannot slide and go at once (listed below). With reduced motion both appear and go at once.
+With reduced transparency there is no blur and a denser veil. In the order column on a tablet or till, only that
+column is frosted; the menu beside it stays clear.
 
 **Current design**
 
@@ -128,28 +178,56 @@ the order column on a tablet or till, only that column is frosted; the menu besi
 | The frost | the till's menu box veil: `--wt-color-veil`, `--wt-blur-veil`, `--wt-color-veil-solid` (`packages/ui-core/src/tokens/structure.css:177-181`), as `apps/till/src/widgets/menu-cover.ts` uses them |
 | The frost behind a sheet that is a dialog | `wt-dialog`'s `::backdrop`, given a blur and side insets by the sheet |
 | The slide | `--wt-duration-move` (150 ms), already the sheet's duration |
-| Keeping a sheet in the page until it has slid away | **New**, a small Lit directive, `leavingSheet`. Search: `rg -n "extends AsyncDirective" apps packages` and `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`; `track-dialog.ts` records open dialogs and keeps nothing in the page |
+| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that both `wt-row-actions` and `wt-step-sheet` call. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up |
+| Keeping a sheet its owner takes out until it has slid away | **New**, a small Lit directive, `leavingSheet`, at four places. Search: `rg -n "extends AsyncDirective" apps packages`; `track-dialog.ts` records open dialogs and keeps nothing in the page |
 
-**How it is built**, from a probe in Playwright's Chromium 159 and WebKit 27.2 (12 Dec; a test page, not the
-till):
+**How it is built.** Probed on a test page, not the till, in Playwright's Chromium 159 and WebKit 27.2 (12 Dec):
+a pop-up whose closing waited for its slide, both kinds (`popover` and `popover="manual"`), kept sliding over page
+content at `z-index: 999`; halfway, focus was already back on its button and a tap reached the page button under it.
 
 - The veil is a `::before` of the sheet's full-window layer, placed inside
   `--wt-row-actions-sheet-inline-inset`. That is what frosts the order column alone. The layer itself has no
   background.
 - The sheet moves by its own full height (`translate: 0 100%`); the layer already clips at the bar's top
   edge, so ☰ comes out from behind the bar.
-- Closing is CSS only: the layer keeps its `display` and its place above the page until the slide ends
-  (`transition-behavior: allow-discrete` on `display` and `overlay`, each in its own declaration). Being
-  closed stays immediate: `open`, the events, focus and the toggles change at once, as today. The leaving
-  layer has `pointer-events: none`, so the next tap reaches the page.
-- **In Chromium the sheet slides out. In WebKit (every iPhone and iPad browser) it slides in but goes at once
-  on closing**, as today: WebKit has no `overlay`, and a closed popover's `display` was `none` 30 ms later
-  with or without it. Holding it open by script did slide, but the page's later content was then drawn over
-  it. See open question 1. The phone's Menu is not a popover and slides out in both.
-- Playwright's WebKit draws no backdrop blur at all, even for a plain box, so it says nothing about the frost
-  on an iPhone or iPad: look at a real one before landing.
+- **Closing marks the layer as leaving, slides it, then calls `hidePopover()`.** Being closed is immediate, as
+  today: `open`, the events, the button's expanded state and focus change at once. The leaving layer is `inert`
+  and has `pointer-events: none`. One way for both browsers: no `overlay` or `transition-behavior`.
+- **A leaving layer still matches `:popover-open`.** What must count it as closed:
+  - `wt-row-actions.ts`: opening, closing, the button, the keys, placing and the toggle event (lines 305, 327,
+    345, 392, 456–471, 626, 669), through one private getter;
+  - `wt-step-sheet.ts:491` (opening) and `:749` (closing). Line 438 also reads `open`, so it needs no change.
+    Lines 495 and 548, which take over from an open menu, keep counting a leaving menu as open: the step then
+    takes its place instead of rising beside a falling menu;
+  - `packages/ui/src/modal-layer.ts:93`: without it the keypad ignores keys while a sheet leaves
+    (`apps/till/src/state/pad-keys.ts:98`);
+  - `apps/till/src/screens/order-columns.ts:51`, or a menu on its way out opens again when the screen turns.
 
-### Task 1 · The white sheet and the frost
+  `apps/till/src/state/keyboard-inset.ts:71` needs no change: it looks around the field being typed in, and a
+  leaving sheet holds no focus.
+- **The frost on an iPhone or iPad is not checked**: Playwright's WebKit draws no backdrop blur at all, even for a
+  plain box, and there is no Apple device (`docs/backlog/till.md:2348-2349`). The sheet is solid white, so its text
+  reads the same whether or not the screen behind is blurred. The PR says this.
+
+**Closes that do not slide: the sheet goes at once, as today**
+
+- Closes the browser does itself, in both browsers probed: a tap on the bar below an open menu, and a window opening
+  over it. Android's Back is the same kind of close, not probed. A menu whose own row or screen leaves the page
+  goes with it.
+- In Chromium, a tap on the page while a menu is sliding away cuts the slide short. The tap still lands.
+- The sheets and rising windows that are dialogs (task 5 in the table above, the phone's Menu excepted). Probed: a
+  dialog held open for its slide swallows a tap on the page, so these close at once and the page answers.
+
+### Task 1 · Probe the real pieces
+
+On a throwaway edit of `wt-row-actions` and `wt-step-sheet`, in Chromium and in WebKit (Playwright's, on the
+`packages/ui` workbench), with the slide slowed to 600 ms: close a menu by its button, by a tap outside, by Escape
+and by a row; close a plain step sheet; tap the bar under a menu; open a window from a row; tap a page button
+mid-slide. Android's Back: say it was not tried if the tools cannot send it. For each: did it slide, was the page
+usable, where was focus. Put the answers in the PR's description and correct the two lists above if they differ.
+Commit only that correction.
+
+### Task 2 · The white sheet and the frost
 
 Failing tests first (`pnpm --filter @waitron/ui exec vitest run <files>`; read the `Tests` count).
 `packages/ui/src/components/wt-step-sheet.test.ts` and `wt-row-actions.test.ts`:
@@ -170,72 +248,104 @@ Then change `sheetLayerStyles` and `sheetSurfaceStyles`, the `data-over-menu` ru
 menu's background while the table's menu is open over it (`background-color: transparent`,
 `background-clip: content-box`) must act on the veil instead; its tests say whether they do.
 
-### Task 2 · The slide, in and out
+### Task 3 · The slide in
 
 Failing tests first, same files, with `commands.emulateReducedMotion("no-preference")`:
 
 1. Opening runs one `translate` from the sheet's full height to 0, `ease-out`, over `--wt-duration-move`;
    the veil's opacity runs 0 to 1 over the same time.
-2. Closing: straight after `hide()`, `open` is false, the toggle event has fired and focus is back on the
-   trigger, while the sheet is still drawn and moving (`ease-in`); a point under it answers
-   `elementFromPoint` with the page, not the sheet; once the animations finish, the layer is not displayed.
-3. Opened again halfway through closing, it ends fully open.
-4. Reduced motion: no animation either way, and the layer is not displayed straight after `hide()`.
-5. A step that takes over from an open menu (`#takeOver`) appears in place: no slide on the step, no slide
-   on the menu it replaces, and the veil never drops.
-6. A wide panel joined to the bar slides its full height; a wide panel beside its button (the Key, Table
+2. Reduced motion: no animation, and the sheet is in place at once.
+3. A step that takes over from an open menu (`#takeOver`) appears in place: no slide on the step, none on the
+   menu it replaces, and the veil never drops.
+4. A wide panel joined to the bar slides its full height; a wide panel beside its button (the Key, Table
    details) moves `--wt-space-4` from its button's side and fades (open question 2).
-7. ☰'s layer ends at the bar's top edge while the sheet is halfway.
 
-Pitfalls: anything that places the sheet (the grid, its alignment, the dialog's `flex-direction`,
-`data-centered`, which `#hide()` drops at once) must also hold while it is leaving, or the sheet jumps;
-`pointer-events` must not be animated; keep the `:is(:popover-open, .\:popover-open)` selector for the
-fallback, whose suite is `packages/ui/src/popover-fallback.test.ts`. A menu that resets itself on close
-(`till-floor-menu-layers` goes back to its first page, `floor-menu-layers.ts` `#onToggle`) must not change
-height while sliding away: reset it when it next opens.
+### Task 4 · The slide out, for menus and sheets that stay in the page
 
-### Task 3 · Sheets that are dialogs, rising panels and the phone's Menu
+`packages/ui/src/leaving-layer.ts` (~35 lines) with its own test file: mark the layer as leaving, wait for the
+sheet's own slide, then close it; finish at once when nothing is moving; say whether a layer is leaving. Failing
+tests first there and in the two components' files, motion on:
+
+1. Straight after `hide()`: `open` is false, the toggle event has fired once, the button says it is closed and
+   focus is back on it, while the sheet is still drawn and moving (`ease-in`) and the veil is fading; a point
+   under it answers `elementFromPoint` with the page. When the slide ends, the layer is closed.
+2. Opened again halfway through closing, it ends fully open, above anything opened since.
+3. Reduced motion: the layer is closed straight after `hide()`.
+4. A spinner turning inside the sheet does not hold it open.
+5. The button, Escape, a resize and a scroll during the slide neither reopen the menu nor move it.
+6. A step opened while its menu is leaving takes the menu's place, as from an open one.
+7. `surfaceOutside` and `openSurfaces` leave out a leaving sheet; `order-columns` does not reopen a leaving menu.
+8. ☰'s layer ends at the bar's top edge while the sheet is halfway.
+
+Pitfalls. Wait for the sheet's own slide, never for every animation inside it. For the second case, close the
+leaving layer and open it afresh: reusing it would leave it under anything opened since. Whatever places the sheet
+must hold while it leaves, or it jumps: the grid and its alignment; `[action-sheet][open]`, since `hideInMenu()`
+drops `open` first; `draft-move.ts:162-174`, which clears its place and insets as it closes. A menu that resets
+itself on close (`floor-menu-layers.ts` `#onToggle` goes back to its first page) must not change height while
+sliding away: reset it when it next opens. Keep the `:is(:popover-open, .\:popover-open)` selector for the
+fallback, whose suite is `packages/ui/src/popover-fallback.test.ts`.
+
+### Task 5 · Sheets that are dialogs, rising windows and the phone's Menu
 
 Failing tests first:
 
 1. `wt-dialog.test.ts`: an ordinary dialog's backdrop is still the dark layer, unblurred. `wt-step-sheet.test.ts`:
-   a `modal` sheet's backdrop is the veil with the blur, inside the inline inset, and its sheet slides in and
-   out; a centred one and a form at a wide width fade and do not slide.
+   a `modal` sheet's backdrop is the veil with the blur, inside the inline inset, and its sheet slides in; a
+   centred one and a form at a wide width fade in and do not slide; closing any of them closes it at once.
 2. `wt-full-screen-panel.test.ts`: the two cases that pin a rise from 23 px now pin the panel's full height.
 3. `apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts`: the phone's Menu layer is the veil;
-   closing it slides it down and then hides it.
+   closing it slides it down and then hides it, and a tap on the order reaches it meanwhile.
 
 Then: two variables on `wt-dialog`'s `::backdrop` (blur, default none; inline inset, default 0) set by
-`wt-step-sheet`; `sheetEnterStyles` and the new leaving rules in `wt-full-screen-panel`; and
-`.menu-sheet-scrim` in `table-menu-sheet.ts`. Look at the phone's Menu with the filter box open inside it:
+`wt-step-sheet`; `sheetEnterStyles` in `wt-full-screen-panel`; and `.menu-sheet-scrim` in `table-menu-sheet.ts`,
+whose `[hidden]` waits for the slide in CSS (it is not a pop-up, so nothing is drawn over it). The three rising
+windows keep their dark layer (open question 3). Look at the phone's Menu with the filter box open inside it:
 `menu-cover.ts` draws its own veil there, and it must still read as one.
 
-### Task 4 · Sheets that leave the page as they close
+### Task 6 · The four sheets their owner takes out
 
-`leavingSheet(template)` in `apps/till/src/widgets/leaving-sheet.ts` (~35 lines): when the view it wraps
-draws nothing any more, it sets the sheet's `open` to false, keeps it, inert, until its animations have
-finished, then removes it. With none running (reduced motion, WebKit) it goes at once. Shown again before
-that, it is drawn fresh, not from the old element.
+A wrapper is still needed here: a sheet taken out of the page cannot be drawn, however it closes. It is needed at
+four places only, so one small directive, `leavingSheet(view)` in `apps/till/src/widgets/leaving-sheet.ts` (~35
+lines), rather than a change to what each owner remembers: when its owner draws nothing, it closes the sheet, keeps
+it until `leaving-layer.ts` says it has gone, then takes it out. It goes where the owner returns, on both paths
+(nothing and the sheet): `#renderCancelItem`, `TillAdjustments.render`, `renderMoveStation` and `#detailsSheet`. A
+wrapper inside `cancelSheetView` and its like would go with the sheet, because the owner stops calling them.
 
-Failing tests first, `apps/till/src/widgets/leaving-sheet.test.ts`: kept while moving, inert, then gone; gone
-at once with reduced motion; shown again mid-way ends open and answers its own events; the page disconnected
-mid-way leaves nothing behind.
+Failing tests first, `apps/till/src/widgets/leaving-sheet.test.ts`: kept while moving, then gone; gone at once with
+reduced motion; opened again halfway it is drawn fresh and answers its own events; a manager's PIN window drawn
+beside the sheet goes at once, not with it; the page disconnected halfway leaves nothing behind. Then one case per
+owner, in `till-app-cancel-sheet.test.ts`, `till-app-adjustments.test.ts`, the station move's and the table details'
+files: the answer is acted on at once, the sheet leaves after it.
 
-Then wrap the eight views: `cancel-sheet-view.ts`, `discount-sheet-view.ts` (Discount and Cancel an extra),
-`move-station-sheet.ts`, `finish-overpaid-sheet.ts`, `floor-move-booking.ts`, `floor-move-delivery.ts`,
-`copied-bill-dialog.ts`. #5773 also changes the first three. Where a till file has no room, the wrap goes in
-the view, not its caller.
+#5773 asks for the PIN inside the Cancel and Discount sheets. If it has landed, the case of a PIN window beside the
+sheet goes.
 
-### Task 5 · The till's own suites, pictures and docs
+### Task 7 · The till's suites: screens
 
-1. Run every till test file that opens a sheet (`rg -l "wt-step-sheet|bottom-sheet|wt-row-actions" apps/till/src
-   -g '*.test.ts'`), then the dashboard's, `packages/workforce`'s and `packages/venue-service`'s focused
-   files for `wt-dialog` and `wt-row-actions`. A test that measures a sheet's position now measures it while
-   moving: wait for its animations, never turn motion off for the whole suite.
-2. `pnpm --filter @waitron/ui mutation` (floor 90).
-3. `docs/developers/design-system.md:200-206` (the two overlays) and `docs/developers/shared-pieces.md:84-91`.
-   Backlog A1975: record the later answers in the table above and drop the points built or superseded.
-4. Pictures, below.
+Run the 30 files of `apps/till/src/screens` that open a sheet (`rg -l "wt-step-sheet|bottom-sheet|wt-row-actions"
+apps/till/src/screens -g '*.test.ts'`) and fix what the slide changed. A test that measures a sheet's place waits
+for its slide; one that asks whether a menu is closed asks the button's `aria-expanded` or the menu's `open`, through
+one helper in `widgets/test-helpers.ts`. Never turn motion off for a whole suite.
+
+### Task 8 · The till's suites: widgets and the app
+
+The same for the 41 files of `widgets` and the 29 `till-app*` files. Commit between the two.
+
+### Task 9 · The other packages
+
+The whole of `packages/ui`, then `pnpm --filter @waitron/ui mutation` (floor 90); the `packages/workforce` and
+`packages/venue-service` files that use `wt-dialog` or `wt-row-actions` (25); the dashboard's that use
+`wt-row-actions`.
+
+### Task 10 · Docs
+
+`docs/developers/design-system.md:200-206` (the two overlays), `:350` and `:584` (the rising sheet);
+`docs/developers/shared-pieces.md:84-91`, with the two new pieces. Backlog A1975: record the later answers in the
+table above and drop the points built or superseded.
+
+### Task 11 · Pictures
+
+One script, so a retake costs one command. The list is below.
 
 **Test checks known to change, and why**
 
@@ -244,14 +354,18 @@ the view, not its caller.
 - `wt-full-screen-panel.test.ts`, "rises from below on first draw" and "rises again each time": 23 px becomes
   the panel's height.
 - `till-table-order-screen.menu-sheet.test.ts:187`: the Menu's layer colour.
-- Till tests that expect one of the eight sheets to be gone in the same update: the sheet is closed at once
-  but removed after its slide.
+- Tests that read `:popover-open` as false straight after closing: 55 lines in the two components' test files and
+  27 in fifteen till files (`rg -n "popover-open.*toBe\(false\)"`). A leaving sheet still matches it.
+- Till tests that expect Cancel, Discount, Cancel an extra, Move to another station or Table details to be gone in
+  the same update: the sheet is closed at once but taken out after its slide.
 
 **Pictures.** At 390: ☰ closed, halfway, open (m3d–m3f); the bill's ⋮ closed, halfway, open (m3a–m3c); a step
-opened from ⋮; Cancel; the phone's Menu. At 1024: ☰, the bill's ⋮ with only its column frosted, the Key,
+opened from ⋮; Cancel; the phone's Menu. At 1024: ☰, Cancel with only the order column frosted, the Key,
 Seated today. Both languages and both themes. ☰ and ⋮ with reduced motion, 30 ms after opening and after
-closing. One ⋮ with reduced transparency. A real iPhone or iPad: ☰ open, in light and dark. Halfway stills by
-pausing the sheet's animations at 75 ms.
+closing. One ⋮ with reduced transparency. Halfway stills by pausing the sheet's animations at 75 ms.
+
+The bill's ⋮ at 1024 with only its column frosted (m3b, m3c) is taken at whichever of PR 1 and #5794 lands second:
+that menu opens inside the order column only with #5794. PR 1 does not wait for it.
 
 **Design rule change:** lines (full words in NOTES-menus.md, "Design rule changes")
 
@@ -262,14 +376,19 @@ pausing the sheet's animations at 75 ms.
   page is frosted.`
 - `Design rule change: Motion — a sheet slides in from the bottom edge, or ☰'s out of the bar, over
   --wt-duration-move with ease-out, and back with ease-in; the frost fades with it; with reduced motion both
-  appear and go at once.` Plus what open questions 1 and 2 settle.
+  appear and go at once. A sheet that is a dialog slides in and goes at once.` The last sentence is open question 1's;
+  open question 2 adds the panels beside a button.
 
 **Review weight.** No risk trigger: light path. It changes a piece every till screen uses, so the run-it seat
 gets the list of sheets above and tries opening, closing, reopening mid-slide and tapping through.
 
+**Estimate.** About 200 product lines: the look and the slide ~75, closing after the slide in the shared pieces ~70,
+the four owners ~50. About 400 lines of tests, and up to a hundred till test files to run, of which about twenty
+need a change.
+
 ---
 
-## PR 2 · ☰ says what it holds, and no mode strip (~150 product lines)
+## PR 2 · ☰ says what it holds, and no mode strip (~170 product lines)
 
 **Scope.** The floor's ☰ on a phone and a till:
 
@@ -290,16 +409,42 @@ follows its row's name.
 ☰'s steps have no test file of their own): one per right (waiter, cashier, manager, neither cash nor clock), clocked out, on a break, transfers waiting,
 none, and to act on with none waiting (`floorTransferActionable`). Then `floorMoreLayers`, `floorTransferRow`
 (which today draws a greyed "None"), `floorOperatorLine`, the badge through `till-shell`, the strip, words,
-guides. Set `--wt-menu-row-label-size` and the 48 px row for the till only, at the till app's root: the
-dashboard's account menu and hours screens read the same token
-(`rg -n "menu-row-label-size" packages/workforce packages/ui/src`), and the type scale is the till's. Hold the
-floor list's table names at 16 (`floor-job-list.ts:583-588`) unless A1974 PR 3 already has.
+guides. Set `--wt-menu-row-label-size` to 14 and the 48 px row for the till only, at the till app's root: the
+dashboard reads the same setting, and the type scale is the till's.
+
+**That setting also sizes things that are not menu rows.** Every reader
+(`rg -n "menu-row-label-size" apps packages`), and its size on the till after this PR by the scale in NOTES-start.md:
+
+| Reader | What it draws | Size on the till |
+| --- | --- | --- |
+| `packages/ui/src/components/wt-menu-row.ts:45`; `floor-menu-layers.ts:33`, `:69`; `floor-key.ts:85` | Menu rows, the Key's rows | 14 |
+| `table-bill-controls.ts:294`, `:316` | The rows that choose a bill | 14 |
+| `packages/ui/src/components/wt-answer-row.ts:61`; `wt-choice-tile.ts:78` | A sheet's answers; a receipt's row choices | 14 |
+| `packages/ui/src/components/wt-step-sheet.ts:261` | A sheet's question | 14 |
+| `table-order-layout.ts:90` | The order screen's back word | 14 |
+| `find-bill-sheets.ts:72`; `bill-note-menu.ts:30`; `order-kitchen-note.ts:104`; `table-party-menu.ts:228` (#5794 moves it to `table-party-actions.ts:155`) | A centred row; the note shown at a row's end | 14 |
+| `floor-job-list.ts:503` | "8 tables free", a station's heading | 14 |
+| `floor-job-list.ts:583`, `:588` | A table's name heading its row, and the transfer icon beside it | **16, held**, unless A1974 PR 3 already has |
+| `till-clock-in-screen.ts:130` | The greeting's buttons (p3) | **16, held** |
+| `floor-table-menu.ts:213`, `:227` | The full-width buttons on a table's sheets | **16, held** |
+| `packages/workforce/src/hours-ui/correction-dialog-styles.ts:152` | Save in Fix my hours | **16, held** |
+| `packages/workforce/src/hours-ui/attendance-questions.ts:80`, `:90` | Check your times: its lines and its buttons | **16, held**; lane O's A1979 redraws them |
+| `guest-tip-steps.ts:57` | Bill and Tip on the screen the guest reads; no frame changes it | **16, held** |
+| `table-party-menu.ts:188` | The order screen's title | **18**, its own title size; gone once #5794 lands |
+
+The readers set to 14 follow the setting, since the ones that average it with 14 px come to 14 too. The held ones
+move to a size of their own in `packages/ui-core/src/tokens/structure.css`, beside line 51, so a later change to
+menu rows cannot reach them. Checks on the till: one per held reader (`till-clock-in-screen.test.ts:43`,
+`guest-bill.test.ts:1179` and `packages/workforce/src/hours-ui/attendance-questions.test.ts:82` pin 16 today; add
+the floor list's name, the table sheet's buttons and Fix my hours' Save), drawn inside the till app's root, where
+the new size applies.
 
 **Words.** "Find a bill or receipt" / "Buscar cuenta o ticket"; "Cash" / "Efectivo"; "Department transfers" /
 "Traspasos entre departamentos"; "Your time" / "Tu jornada". Catalan, Valencian and Galician for lane H
-(#5799 is open on the Find a bill words). Remove the keys left unused (the `floor.*_subtitle` group,
-`floor.menu_bills_cash`, `floor.menu_device_subtitle`, `floor.incoming_transfers`, `floor.no_transfers`,
-`mode.live`). Guides: "Bills and cash" at `apps/server/src/guide/en/table-service.md:307` and `:1367`, and
+(#5799 is open on the Find a bill words). Spanish `floor.menu_seated_at` becomes "desde las {time}" (m2e), and "desde
+la 1:17" at one o'clock, as `attendanceHourArticle` already makes the clock's lines; English and Catalan stay.
+Remove the keys left unused (the `floor.*_subtitle` group, `floor.menu_bills_cash`, `floor.menu_device_subtitle`,
+`floor.incoming_transfers`, `floor.no_transfers`, `mode.live`). Guides: "Bills and cash" at `apps/server/src/guide/en/table-service.md:307` and `:1367`, and
 their Spanish pair.
 
 **Current design.** `m1a`–`m1h`, `p1b`, `p1c`; NOTES-menus "The ☰ menu: what decides each row". Owner, 9 Dec
@@ -309,20 +454,21 @@ drawn". Sets aside the second lines and "Bills and cash" of the 1 Dec two-layer 
 **Pieces used.** `wt-menu-row`; `wt-initials`; `wt-button` through `floorShiftActions`; `wt-count-badge`;
 `wt-lozenge` for the badge; `till-floor-menu-layers` for the steps. No new piece.
 
-**Test checks known to change, and why.** `till-app-mode-strip.test.ts` and "keeps the Live label without a
-Demo bar" in `till-app.test.ts` (the owner's rule replaces them); the strip in
+**Test checks known to change, and why.** Till tests that pin 16 px on a menu row; `till-app-mode-strip.test.ts`
+and "keeps the Live label without a Demo bar" in `till-app.test.ts` (the owner's rule replaces them); the strip in
 `till-counter-screen.wide.test.ts`, `till-counter-screen.phone-edge.test.ts` and
 `till-app-counter-adjustments.test.ts`; `till-app.clock.test.ts`, `till-shell.device-zones.test.ts` and
 `till-shell.counter-cleanup.test.ts` (second lines and groups).
 
-**Pictures.** `m1a`–`m1h` and the PIN screen's badge at 390 and 1024; both languages and themes.
+**Pictures.** `m1a`–`m1h`, the PIN screen's badge, and one of each held reader (the greeting, Check your times, Fix
+my hours, a table's sheet, the guest's tip) at 390 and 1024; both languages and themes.
 
 **Design rule change:** the ☰ order; the Demo and Preparation badge and no mode strip (NOTES-menus, NOTES-start).
 **Review weight.** Light path.
 
 ---
 
-## PR 3 · No shortcut band; a pencil on the table (~90 added, ~200 removed)
+## PR 3 · No shortcut band; a pencil on the table (~95 added, ~200 removed)
 
 **Scope.**
 
@@ -340,6 +486,10 @@ Demo bar" in `till-app.test.ts` (the owner's rule replaces them); the strip in
 - "Other jobs" shows only under another section (`floor-job-list.ts:365`).
 - Find a bill: no line under the title while the **Today** chip is on (f2). See open question 6 for the line
   with other dates and searches.
+- Spanish floor jobs as infinitives (`strings.ts:4472-4494`): "Recoger la mesa", "Recoger los platos listos",
+  "Recoger en {station}", "Mover la mesa", "Agotado: avisar a la mesa", and the short forms on the map and the bar,
+  "Recoger" and "Avisar". A1974's plan and #5792 leave these words alone. "Pregunta en cocina" and its two fellows go
+  with A1974 PR 2; if it has not landed, they become "Preguntar…" here.
 
 **Order of work.** The pencil in `packages/ui` first (`wt-floor-map.test.ts`, its forced-colours and a11y
 files, `floor-map-corner.test.ts`); then the map's model (`floor-look.ts`, `state/floor-map.ts`); then the way
@@ -360,62 +510,77 @@ gives the search. Find a bill's bar: `drillControls`.
 `till-shell.test.ts`, `till-shell.handheld-bar.test.ts`, `till-shell.keyboard.test.ts`, `till-shell.a11y.test.ts`
 (the band); `till-app-drafts.test.ts`, `till-app-parties.test.ts`, `till-app-table-service.test.ts`,
 `till-app-device-zones.test.ts`, `till-app-allergy.test.ts`, `till-app-floor-empty.test.ts` (they go back
-through the band); `floor-look.test.ts` (Not sent's words inside a table).
+through the band); `floor-look.test.ts` (Not sent's words inside a table); till tests that read the Spanish jobs.
 
 **Pictures.** `f1`, `f2`, `f3` at 390 and 1024; a joined table, a small round table and an allergy table with a
 pencil; a table under the Key's corner; the wide handheld's bar. Both languages and themes.
 
 **Design rule change:** no shortcut band; the corner pencil; the Key clear of the pencil; "Other jobs" never
-alone; Find a bill's title.
+alone; Find a bill's title; Spanish floor jobs are infinitives.
 
 **Review weight.** Light path. The run-it seat tries every way back listed above on a handheld.
 
 ---
 
-## PR 4 · An order somebody has open is not "not sent" (~130 product lines)
+## PR 4 · An order somebody is taking is not "not sent" (~40 product lines)
 
-**Scope.** While somebody has an order open on their screen, its table shows no pencil, no blue and no Not sent
-row or icon: it shows its next state, "Seated, nothing needed" at least, never Free. With several bills the
-table counts as not sent while one unsent order is open to nobody. Left unsent, all of it comes back.
+**Scope.** While somebody else is taking an order, its table shows no pencil, no blue and no Not sent row or icon:
+it shows its next state, "Seated, nothing needed" at least, never Free. With several bills the table counts as not
+sent while one unsent order is being taken by nobody. Left unsent, all of it comes back.
 
-Nothing tells the box today that an order is open (NOTES-floor, "Does the till know that somebody has an order
-open?"). The smallest signal: while an order is on its screen, the till says so to the box and repeats it, and
-says "closed" on leaving, signing out or a hidden page. The box keeps this in memory only, forgets one not
-repeated, and adds one yes or no to each `UnsentDraft` in the floor read
-(`apps/server/src/working-order-table-state.ts`). A change wakes the floors through the existing unsent-order
-message. A locked phone or a lost connection needs no message: the repeats stop. Suggested: repeat every 15
-seconds, the till's present rhythm, and forget after 40.
+**How the till knows: the last save.** The box already sends when each unsent order was last saved
+(`UnsentDraft.savedAt`, `apps/server/src/order-drafts.ts:278`, read into the floor at
+`apps/till/src/api/floor-api.ts:117`), and a till saves 0.4 seconds after each change
+(`apps/till/src/state/draft-sync.ts:51`). So another person's order counts as being taken for a minute after its last
+save. Your own never does: if you are looking at the floor, you have left it. Nothing changes on the box: no route,
+no new field, no repeated message.
 
-**Order of work.** The box's memory as its own file with a fake clock, then the route beside
-`apps/server/src/till-draft-routes.ts:83` with the session right and zone check its neighbours have, and the
-lists of routes other tests hold (A1974's plan, Task 1, names them); the field in the floor read; the till's
-sender in its own file; then `table-precedence.ts:47` and the pencil. Failing cases worth naming: two devices
-on one order, and one leaves; a restart of the box (the pencil shows until the next repeat); the same person's
-order on two devices; nothing is written to the database.
+It is wrong in two ways, each for a short time: somebody who holds an order open without changing it for over a
+minute gets the pencil early; somebody who leaves an order unsent gets it up to a minute late. A till whose clock
+is wrong against the box's is out by that much more, as its "Late 12 min" already is.
 
-**Current design.** `f1b`. Owner, 9 Dec 21:50 (the pencil); the blue and the row were part of the question
-answered 10 Dec 15:59, "Build it as drawn (Recommended)". No mark says somebody is in an order.
+**The other way, not planned** (open question 8): the till tells the box while an order is on its screen and repeats
+it, and the box keeps that in memory and adds one yes or no to each unsent order. It would be right while somebody
+thinks, and right within seconds of them leaving. It costs a new route with its permission and zone checks, a message
+from every till every 15 seconds, a new field between box and till, about 130 lines and the full review.
+
+**Order of work.** `apps/till/src/state/table-precedence.test.ts` first: another person's order 59 and 61 seconds
+after its save; your own; one of two orders being taken; a table whose only job is Not sent. Then
+`table-precedence.ts:47`, with the signed-in person passed in, and the pencil from the same answer. The floor screen
+does not know who is signed in; it and `till-app.ts` are near their limits, so pass it in place. Then
+`#watchReminders` (`till-floor-screen.ts:469`) must wake when the minute ends: the floor's read every 15 seconds
+redraws nothing when the tables have not changed (`apps/till/src/state/floor-read.ts:285-290`), so without this the
+pencil would not come back on a quiet floor. A test with a fake clock and no new read proves it. The other readers
+of unsent orders (paying, joining, a table's own sheet) keep counting every one.
+
+**Current design.** `f1b`. Owner, 9 Dec 21:50: "any unsent order, but not while somebody has that order open (ie not
+while they are taking the order)"; the blue and the row were part of the question answered 10 Dec 15:59, "Build it
+as drawn (Recommended)". No mark says somebody is in an order.
 
 **Pieces used.** PR 3's pencil; nothing new is drawn.
 
-**Test checks known to change, and why.** Tests that pin a whole `UnsentDraft` (`order-drafts.db.test.ts` and any
-`toEqual` on the floor read): one more field.
+**Test checks known to change, and why.** None known: the fixtures give fixed, past dates for an order's last save,
+so those orders count as left. Run the files that set a clock and give a table an unsent order, since theirs may be
+within the minute.
 
-**Pictures.** `f1b` at 390 and 1024, before and after leaving the order.
+**Pictures.** `f1b` at 390 and 1024: while the order is being taken, and after the minute.
 
-**Design rule change:** the rule of an open order (NOTES-floor). **Review weight.** The box sends the till a new
-field and gains a route: full ceremony, two run-it reads.
+**Design rule change:** the rule of an open order (NOTES-floor), worded as a minute after the last change.
+**Review weight.** Light path: the till only, no contract, no right and no money.
 
 ---
 
-## PR 5 · Your name, your PIN, the device and the greeting (~170 product lines)
+## PR 5 · Your name, your PIN, the device and the greeting (~180 product lines)
 
 **Scope.** Names (p0): the device's name at 18, one ☰ at the top right, the names as 14 px rows edge to edge. That
 ☰ (p0b): Language, Theme, Report a problem, About Waitron and, only where the box allows it, Choose another
 device. PIN (p1a–p1c): ‹ at the top left named "Choose your name" in place of "Not {name}?", no ☰, no corner of
-buttons, Clear at 14. Device chooser (p2): one 18 px heading, rows grouped Point of Sale and Station screens, a
-tap uses the device, a quiet Pair another device. Greeting (p3): "Hello, Marta" at 18, today's shift, Clock in
-the only teal, Not now a plain 16 px button. Every notice these screens show today stays, as does the venue's
+buttons, Clear at 14. Device chooser (p2): one 18 px heading with the same ☰ at the top right (without Choose
+another device, which this screen is), rows grouped Point of Sale and Station screens, a tap uses the device, a
+quiet Pair another device. Greeting (p3): "Hello, Marta" at 18, today's shift, Clock in the only teal, and one plain
+16 px button under it: **Not now**, or **I'm not working** for someone Waitron knows is clocked out. That second
+answer is A1979's (lane O, its P6), which changes what the box records; PR 5 only draws whichever button is there.
+Whoever lands second rebases and keeps both. Every notice these screens show today stays, as does the venue's
 logo, which the frames do not draw.
 
 **Order of work.** `till-lock-screen.test.ts`, `till-device-chooser.test.ts` and `till-clock-in-screen.test.ts`
@@ -433,14 +598,15 @@ choices as ☰ has them, `wt-lozenge`, `till-numeric-pad`, `wt-button`, `wt-foot
 becomes ‹); `till-app` tests that press them or the corner's language and theme buttons.
 
 **Pictures.** Every p frame at 390 and 1024, both languages and themes; a list of 30 names; the PIN screen with a
-refusal and with each notice; no box answering.
+refusal and with each notice; no box answering; the greeting on a break (Not now) and, once A1979 P6 has landed,
+clocked out (I'm not working).
 
 **Design rule change:** ☰ before sign-in; the PIN screen's ‹; the device chooser. **Review weight.** These are
 sign-in screens: full ceremony, though no request changes.
 
 ---
 
-## PR 6 · The rest of the text sizes (~70 product lines)
+## PR 6 · The rest of the text sizes (~80 product lines)
 
 **Scope.** Only what A1984 and A1974 have not redrawn by then; NOTES-start "The type scale" is the list. At
 90b5ca46d6:
@@ -456,10 +622,13 @@ sign-in screens: full ceremony, though no request changes.
 | Dish names; new dishes' prices | `apps/till/src/widgets/row-text.ts:33-97`; `draft-row.ts:296` | 16; 14 |
 | Pay's and Paid's foot buttons | `packages/ui/src/components/wt-foot-button-bar.ts:15` | 16 |
 | Ways to pay, Cash's tiles | `packages/ui/src/components/wt-choice-tile.ts:39` | 16 |
+| Find a bill: the search's hint (15) | `apps/till/src/screens/till-find-bill-screen.ts:94` | 14 |
+| Find a bill: the table or name heading a row, and its amount (14; f2 draws 16) | `apps/till/src/screens/find-bill-row.ts`, `.place` and `.amount` | 16 |
+| Find a bill: the strip over the list, its title (15) and the line under it (13); no frame draws it | `apps/till/src/screens/find-bill-sheets.ts:53`, `:58` | 14; 14 |
 | "Change to give"; Paid's rows | `apps/till/src/widgets/cash-change-panel.ts:14`; `settlement-document-dialog.ts:44` | 14 |
 
-Pay's 42, Cash's "To pay" 42, its typed amount and € at 24, the change at 26 and Paid's 30 stay. `packages/ui`
-pieces here are also used by the dashboard and `packages/workforce`
+Find a bill's back word, filter buttons and receipt numbers are already on the scale. Pay's 42, Cash's "To pay"
+42, its typed amount and € at 24, the change at 26 and Paid's 30 stay. `packages/ui` pieces here are also used by the dashboard and `packages/workforce`
 (`rg -l "wt-foot-button-bar|wt-choice-tile|menu-tile-styles" apps/dashboard packages`): the till sets its size
 from its own root and the others keep theirs.
 
@@ -467,7 +636,7 @@ from its own root and the others keep theirs.
 differently, and at #5779's smallest map tables. **Current design.** `t1`, and `compare/pay-sizes-01.png` row B:
 owner, 9 Dec 22:00, "B: money kept (Recommended)". **Pieces used.** The ones in the table; no new one.
 **Test checks known to change.** Those that pin a size in px in the files above, and layout tests that count
-wrapped lines. **Pictures.** Floor, menu, order, seat sheet, Pay, Cash, Paid at 390 and 1024, both languages and
+wrapped lines. **Pictures.** Floor, menu, order, seat sheet, Find a bill, Pay, Cash, Paid at 390 and 1024, both languages and
 themes. **Design rule change:** the type scale (NOTES-start, replacing Typography's "four sizes").
 **Review weight.** Light path.
 
@@ -475,24 +644,34 @@ themes. **Design rule change:** the type scale (NOTES-start, replacing Typograph
 
 ## Open questions
 
-1. **iPhone and iPad: the sheet slides in but goes at once when closed.** The browser there cannot keep a closed
-   pop-up above the page. Recommend: accept it, as the owner's browser rule allows (a newer feature with a
-   fallback, 15 Nov), and tell the owner when PR 1's pictures go to him.
-2. **Wide panels beside their button have no drawing for motion** (the Key and Table details at 1024). Recommend:
-   a 16 px move from the button's side with a fade, shown to lane P with PR 1's pictures.
+1. **For the owner, with PR 1's pictures: some sheets slide in but go at once when closed.** Those that stop the page
+   until you answer (Seated today, Split joined tables, "Has this table paid?", the two discount questions, moving a
+   booking or a delivery, the two for an overpaid bill, clocking out, a manager's PIN, a dish's options beside the
+   order), and a menu closed by a tap on the bar below it, by Android's Back or by a window opening over it. Every menu and every step of a menu
+   slides out otherwise. Recommend: leave these. Sliding the first group out would make the page ignore taps for the
+   sixth of a second it takes.
+2. **For the owner, with PR 1's pictures: wide panels beside their button have no drawing for motion** (the Key and
+   Table details at 1024). Recommend: a 16 px move from the button's side with a fade, not a full slide.
 3. **Does every till sheet get the frost, or only menus?** The frames draw two menus; the approved rule says "a
    till sheet". Recommend: every `wt-step-sheet`, centred and form ones too, and the phone's Menu; ordinary
-   dialogs (`wt-dialog`, `wt-modal`) keep the dark layer.
+   windows and the three rising ones (clocking out, a manager's PIN, a dish's options) keep the dark layer.
 4. **Sizes on the order screen: lane K or here.** A1984's approved boards draw its ⋮ rows at 16 and new dishes'
    prices at 15; the later scale says 14. Recommend: lane K builds its remaining PRs at the new scale and PR 6
    changes only what is left. The watcher tells lane K.
 5. **"Other jobs" alone** is A1975's in A1974's plan, but A1974 PR 3 rewrites that list. Recommend: whichever
    lands first does it; it is one condition.
-6. **Find a bill's line under its title.** f2 drops "Paid today", which the Today chip already says. The same
-   line also says how many results a search found (`till-find-bill-screen.ts:613-622`), which no frame covers.
-   Recommend: drop the line for every date choice and keep the count while searching.
+6. **Find a bill's line under its title.** f2 drops "Paid today", which the Today chip already says. With other dates
+   the line only repeats the date button, which shows a chosen range in full
+   (`packages/ui/src/components/wt-date-range-filter.ts:75`). Its first word is "issued" in place of "paid" only when
+   the Kind filter is on "Correction or credit" (`till-find-bill-screen.ts:616`), and that button then says so; with
+   Kind on "Refund" it says "Paid", so it does not tell refunds apart today, and their red badge does. While searching,
+   the line says how many were found, which nothing else says and no frame covers. Recommend: drop the line for every
+   date and kind, and keep the count while searching.
 7. **The venue's Appearance setting sets four text sizes; the scale now has a fifth, 16.** Recommend: 16 follows
    the two sizes beside it, as today's code averages them, and gets no setting of its own.
+8. **For the watcher, before PR 4: how the floor knows an order is being taken.** A minute after its last save (as
+   planned: no change to the box, at most about a minute out), or a new message from each till (right within
+   seconds; about 130 lines, a new route and the full review). Recommend: the minute.
 
 ## Where the drawings or answers and the code disagree
 
@@ -501,8 +680,8 @@ themes. **Design rule change:** the type scale (NOTES-start, replacing Typograph
 - NOTES-menus says surface b "needs nothing new beyond moving the veil onto the sheet layer". Three more places
   have their own dark layer: `wt-dialog.ts:114`, `table-menu-sheet.ts:57-60` and a sheet over the order column,
   where today's layer covers the whole window (`menu-sheet-styles.ts:19`) until #5794 clips it.
-- The backlog says a change in the shared sheet reaches every menu. Opening does; closing does not for the
-  eight sheets taken out of the page as they close (Task 4).
+- The backlog says a change in the shared sheet reaches every menu. Opening does; closing does not for the four
+  sheets their owner takes out of the page while they are open (Task 6), nor for those that are dialogs.
 - `structure.css:177` and `design-system.md:200-206` say sheets keep the dark layer; the owner's choice replaces
   both.
 - NOTES-menus draws Clock in as a button; the code draws it as a row (`till-shell-menus.ts:138-141`).
