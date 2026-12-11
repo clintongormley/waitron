@@ -8,6 +8,7 @@ import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
+  chooseApprover,
   expectApprovalStepFollowsTheScreen,
   standInForFootBar,
   typeApproverPin,
@@ -864,6 +865,7 @@ describe("the approval step", () => {
       for (let frame = 0; frame < 3; frame++)
         await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(sheet(el).hasAttribute("data-sheet-panel")).toBe(false);
+      await chooseApprover(step(el)!, "m-1");
       await typeApproverPin(step(el)!, "3");
       await page.viewport(1280, 800);
       await expect.poll(() => sheet(el).hasAttribute("data-sheet-panel")).toBe(true);

@@ -30,8 +30,8 @@ discount limit, ask someone with **Approve discounts** to enter their PIN.
 Choose a reason in **Discount…** when you make an item free or take money off. With **Apply discounts**,
 you can apply it within the reason's limits and the bill's discount limit. If you need approval,
 the sheet then asks **Who approves** and their PIN: choose someone with **Approve discounts** and ask
-them to enter it. They can also apply their own discounts past those limits. **Cancel** there
-returns to the step before, and no discount is applied. By default, all staff can apply discounts within the limits, and
+them to enter it. They can also apply their own discounts past those limits. **Cancel** on the PIN
+step returns to the step before, and no discount is applied. By default, all staff can apply discounts within the limits, and
 supervisors, managers and administrators can approve them.
 
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.

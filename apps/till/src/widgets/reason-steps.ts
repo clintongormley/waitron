@@ -150,9 +150,9 @@ const PRESS_KEYS = new Set(["Enter", " "]);
 
 /** The button can be drawn where the previous step's button was, so a second tap or key meant for
  * that one would press it. A press that began early is ignored even when its click lands later, as
- * a held Space's does on release. A press that ends without its click (a touch that becomes a
- * scroll, a key let go after focus left) is forgotten, so a click with no press of its own before
- * it (a scripted click, or assistive technology that sends only a click) always counts. */
+ * a held Space's does on release. A press that ends without its click because the pointer was
+ * cancelled (a touch that becomes a scroll) or focus left the button (a key let go elsewhere) is
+ * forgotten, so a later click with no press of its own counts. */
 class IgnoreEarlyPress extends Directive {
   readonly #drawnAt = performance.now();
   #installed = false;

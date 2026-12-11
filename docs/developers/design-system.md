@@ -2755,7 +2755,8 @@ A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.
 
 The dish Cancel, Discount and extra's Cancel sheets use all four. Tests:
 `approval-step.unsaved.test.ts`, the "approval step" cases of `cancel-sheet.test.ts`,
-`discount-sheet.test.ts` and `extra-cancel-sheet.test.ts`, and `supervisor-override-dialog.test.ts`.
+`discount-sheet.test.ts` and `extra-cancel-sheet.test.ts`, `supervisor-override-dialog.test.ts`,
+and the `reachedShell` cases in `till-app-adjustments.test.ts`.
 
 ### Periods page
 
