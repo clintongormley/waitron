@@ -15,6 +15,7 @@ import {
   expectNoA11yViolations,
   type DraftServer,
   resizeTestWindow,
+  segmentedButton,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { DraftStore, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -348,6 +349,13 @@ const sheet = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
+const kindRadio = (el: TillApp, kind: string) =>
+  segmentedButton(sheet(el)!.shadowRoot!, "[data-how-much]", kind)!;
+async function tapKind(el: TillApp, kind: string): Promise<void> {
+  await userEvent.click(kindRadio(el, kind));
+  await flush(el);
+  await sheet(el)?.updateComplete;
+}
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
   await userEvent.click(inSheet(el, selector)!);
@@ -570,7 +578,7 @@ describe("till-app: giving away a dish", () => {
     await sheet(el)!.updateComplete;
     await expectNoA11yViolations(host);
     await tapSheet(el, '[data-reason="r-complaint"]');
-    await tapSheet(el, '[data-kind="percent"]');
+    await tapKind(el, "percent");
     await tapSheet(el, '[data-quick="10"]');
 
     const discount = {
@@ -629,7 +637,7 @@ describe("till-app: giving away a dish", () => {
           },
         ],
       ]);
-    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+    expect(kindRadio(el, "free").getAttribute("aria-checked")).toBe("true");
   });
 
   it.each([
@@ -1039,7 +1047,7 @@ describe("till-app: a refused adjustment", () => {
     const order = await openTable4(el);
     await requestComp(el, order, 1);
     await chooseReason(el, "Complaint");
-    await tapSheet(el, '[data-kind="percent"]');
+    await tapKind(el, "percent");
     await tapSheet(el, "[data-quick-more]");
     await typeSheet(el, "percent", "10");
     await press(el, confirmSheet(el));
@@ -1437,12 +1445,12 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     });
 
     // Pressed while the preview is out: it must change nothing that is confirmed.
-    await press(el, inSheet(el, '[data-kind="percent"]')!);
+    await press(el, kindRadio(el, "percent"));
     answer(preview({ reduction: "25.00" }));
     await flush(el);
     await sheet(el)!.updateComplete;
 
-    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+    expect(kindRadio(el, "free").getAttribute("aria-checked")).toBe("true");
     expect(confirmText(el)).toBe("Make 1 Steak free ·\u00a0−\u2060€25.00");
     await press(el, confirmSheet(el));
     expect(applied()).toEqual([
@@ -5422,7 +5430,7 @@ it("a Discount amount refusal returns to its amount field and permits correction
   };
   expect(corrected).not.toBeNull();
   expect(corrected.value).toBe("5");
-  expect(inSheet(el, "[data-kind]"), "an amount-only reason draws no kinds row").toBeNull();
+  expect(inSheet(el, "[data-how-much]"), "an amount-only reason draws no kinds row").toBeNull();
   expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 });
 
@@ -5674,7 +5682,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       await flush(el);
       await expect.poll(() => sheet(el)).not.toBeNull();
       await tap(el, '[data-reason="r-complaint"]');
-      await tap(el, '[data-kind="amount"]');
+      await tapKind(el, "amount");
       await expect.poll(() => inSheet(el, "till-numeric-pad")).not.toBeNull();
       const step = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
       const panel = step.querySelector(".sheet")!;

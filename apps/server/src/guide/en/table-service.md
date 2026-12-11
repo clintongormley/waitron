@@ -12,9 +12,9 @@ To discount a dish already sent, open its row among the sent dishes, press **Mor
 bill switcher; for a set menu, open its row in **Bill** and choose **Discount…**. At the Counter, once you open a parked order or a
 table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
-words, type them. Then choose how much, and the button says what comes off. On a
-dish with no extras, a reason that allows only Free, and asks for no words, applies as soon as you
-tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
+words, type them. When you see the choice bar, tap **Free**, **%** or **€**. The button says what comes
+off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
+as you tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
 On a parked **Counter** order, where a dish has no **Discount…** beside it, tap the dish to open its
 row, press **More** (⋮) at the end of its row and choose **Discount…**.

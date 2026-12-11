@@ -20,3 +20,5 @@ Staff choose Free, % or € from the shared pick-one bar on the Discount sheet. 
 - Compare before and after at 390 px and desktop in light and dark, English and Spanish. Check the shorter row and fit with all shipped labels at 390 px. Include a reason that leaves out Free and one that allows all three. Request Lane P’s review and the owner’s picture approval as required by the queue.
 
 This cut covers the Discount sheet’s kind row. Pay, other Discount sheet controls, discount rules, amounts and approval stay outside it. Estimate about 35 added product lines and 90 added test lines, mostly selector updates.
+
+PR description line cleared by the watcher on 11 Dec at 11:16: “Design rule change: none. DESIGN.md's Choosing one rule (owner, 8 Dec 14:37) already says to use the pick-one bar; the shorter 44 px row is the bar's own height.”

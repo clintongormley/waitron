@@ -3,7 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  segmentedButton,
+} from "./test-helpers.js";
 import type { TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
 
@@ -69,10 +74,13 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
         ),
     );
   }
-  async function tap(el: TillDiscountSheet, selector: string) {
+  const kindRadio = (el: TillDiscountSheet, kind: string) =>
+    segmentedButton(root(el), "[data-how-much]", kind)!;
+  async function tap(el: TillDiscountSheet, choice: string | HTMLElement) {
     await settle(el);
-    const control = root(el).querySelector<HTMLElement>(selector);
-    expect(control, selector).not.toBeNull();
+    const control =
+      typeof choice === "string" ? root(el).querySelector<HTMLElement>(choice) : choice;
+    expect(control).not.toBeNull();
     await userEvent.click(page.elementLocator(control!));
     await settle(el);
   }
@@ -107,7 +115,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
   it("has no violations with the quick percentages and the typed field", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Queja"]');
-    await tap(el, '[data-kind="percent"]');
+    await tap(el, kindRadio(el, "percent"));
     await tap(el, "[data-quick-more]");
     expect(root(el).querySelector('wt-price-input[name="percent"]')).not.toBeNull();
     await expectNoA11yViolations(el);
@@ -116,7 +124,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
   it("names the … tile by the typed field it opens", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Queja"]');
-    await tap(el, '[data-kind="percent"]');
+    await tap(el, kindRadio(el, "percent"));
     const button = root(el)
       .querySelector("[data-quick-more]")!
       .shadowRoot!.querySelector("button")!;
@@ -129,7 +137,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
   it("has no violations on the amount's typed field showing its own check as it is typed", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Regular customer"]');
-    await tap(el, '[data-kind="amount"]');
+    await tap(el, kindRadio(el, "amount"));
     const field = root(el).querySelector<HTMLElement & { error: string }>(
       'wt-price-input[name="amount"]',
     )!;
