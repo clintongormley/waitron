@@ -20,6 +20,7 @@ export type PhoneRowSummary<Row> = (
 type PhoneRowToggle = { expanded: boolean; toggle: () => void };
 
 const PHONE_WIDTH_REM = 48;
+export const PHONE_ROW_MAX_WIDTH = `${PHONE_WIDTH_REM}rem`;
 
 export function isPhoneRowWidth(width: number): boolean {
   return width <= PHONE_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);

@@ -875,8 +875,18 @@ it("lets a viewer expand a set to read its zone counts with no edit links or men
   phone.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!.click();
   await expect.poll(() => phone.querySelectorAll('tr[aria-level="2"]').length).toBe(2);
   const terrace = phone.querySelector('tr[aria-level="2"] + tr')!;
-  expect(text(terrace.querySelector('[part="phone-row-title"]')!)).toBe("Terrace");
-  expect(text(terrace.querySelector('[part="phone-row-detail"]')!)).toBe("8 on the plan · 8 spare");
+  const zoneName = terrace.querySelector('[part="phone-row-title"]')!;
+  const zoneCounts = terrace.querySelector('[part="phone-row-detail"]')!;
+  expect(text(zoneName)).toBe("Terrace");
+  expect(text(zoneCounts)).toBe("8 on the plan · 8 spare");
+  const setName = phone.querySelector('tr[data-row-key="dinner"] [part="phone-row-title"]')!;
+  const titleStart = (element: Element) => {
+    const range = document.createRange();
+    range.selectNode(document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!);
+    return range.getBoundingClientRect().left;
+  };
+  expect(titleStart(zoneName)).toBeGreaterThan(titleStart(setName));
+  expect(titleStart(zoneCounts)).toBe(titleStart(zoneName));
   expect(phone.querySelector("tbody a, wt-row-actions")).toBeNull();
 });
 

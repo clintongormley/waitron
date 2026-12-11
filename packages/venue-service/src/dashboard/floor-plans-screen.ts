@@ -11,6 +11,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import {
   isPhoneRowWidth,
+  PHONE_ROW_MAX_WIDTH,
   type PhoneRowSummary,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { navigationGuardFor } from "@waitron/ui/src/navigation-guard.js";
@@ -90,6 +91,15 @@ export class FloorPlansScreen extends LitElement {
       }
       .layout-probe {
         block-size: 0;
+      }
+      /* The phone table keeps its focusable controls until the screen swaps in the grid. */
+      wt-data-table {
+        max-inline-size: ${unsafeCSS(PHONE_ROW_MAX_WIDTH)};
+      }
+      wt-data-table::part(zone-detail) {
+        display: block;
+        padding-inline-start: var(--wt-space-3);
+        font-weight: var(--wt-font-weight-normal);
       }
       .title,
       .department-heading,
@@ -492,7 +502,10 @@ export class FloorPlansScreen extends LitElement {
     const phoneRow: PhoneRowSummary<SetRow> = ({ set, zone }) => {
       if (zone) {
         const { count, spareText } = this.zoneCounts(set, zone);
-        return { title: zone.name, detail: spareText ? `${count} ${spareText}` : count };
+        return {
+          title: html`<span part="zone-detail">${zone.name}</span>`,
+          detail: html`<span part="zone-detail">${count}${spareText ? ` ${spareText}` : ""}</span>`,
+        };
       }
       const periods = set.usedBy.map(({ name }) => name).join(", ") || t("floor_plans.not_used");
       const zoneSummary = zones.map(

@@ -1071,7 +1071,8 @@ Set `disclosure.label` to a short count such as “2 variants” to move a branc
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional
 `disclosure.detail` stays beside the count. Use `disclosure.description` to name the row while leaving the count as the button’s label. The table keeps the row’s own
 action and uses the same expand and collapse state. Use `isPhoneRowWidth` from
-`wt-data-table-phone-row.ts` when a screen switches between a phone table and another layout. When the whole row toggles or the row has no
+`wt-data-table-phone-row.ts` when a screen switches between a phone table and another layout.
+Limit that table to `PHONE_ROW_MAX_WIDTH` so it keeps its phone controls until the screen swaps it out. When the whole row toggles or the row has no
 children to show, the count is text.
 Headings remain accessible and appear when focused. Search,
 filters, sort and saved column choices still use the table’s regular columns. The column chooser
