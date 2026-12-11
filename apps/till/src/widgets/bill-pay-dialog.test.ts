@@ -4237,6 +4237,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
 
       separate.click();
       await el.updateComplete;
+      if (state === "busy") expect(separate.disabled).toBe(true);
       expect(selected(el)).toEqual(["false", "false"]);
       expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
     },
