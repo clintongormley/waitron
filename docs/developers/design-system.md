@@ -2538,6 +2538,8 @@ list shows while the preview is closed. Opening the preview shows the full list 
 Use `floorCounterCards(counters, select)` and `floorCounterCardStyles` in **All zones**. Pass the
 device's allowed counters with their Ready orders and Preparing and Parked counts. `select` opens
 that counter's list. Use `counterZoneSummaries` so the counts and the list use the same order rows.
+The cards keep each ready order number together and share row heights with neighbouring counter
+cards. On a phone they use the floor's side inset.
 
 Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room-card
 alerts. Pass `words` when the dot conveys the alert on its own. Omit them when nearby text already

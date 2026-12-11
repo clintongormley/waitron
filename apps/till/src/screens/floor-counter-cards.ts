@@ -21,7 +21,7 @@ export function floorCounterCards(
           </button>
           <dl>
             <div>
-              <dt>${t("floor.ready_title")}</dt>
+              <dt>${t("floor.counter_card_ready")}</dt>
               <dd ?data-empty=${ready.length === 0}>${ready.length}</dd>
               ${
                 ready.length === 0
@@ -55,16 +55,21 @@ export const floorCounterCardStyles = css`
   ${orderNumberStyles}
   .floor-counter-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12ch), 1fr));
-    align-content: start;
-    gap: var(--wt-space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: var(--wt-space-4);
     min-inline-size: 0;
+  }
+  :host(:not([data-wide-floor])) .floor-counter-cards {
+    margin: var(--wt-space-3) var(--wt-space-4) 0;
   }
   .floor-counter-card {
     ${cardFrameStyles}
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 0;
     position: relative;
     padding: 0;
-    overflow-wrap: anywhere;
   }
   .floor-counter-card button {
     display: flex;
@@ -73,14 +78,18 @@ export const floorCounterCardStyles = css`
     gap: var(--wt-space-2);
     inline-size: 100%;
     min-block-size: var(--wt-tap-min);
-    padding: var(--wt-space-2) var(--wt-space-3);
+    padding: var(--wt-space-2) var(--wt-space-4);
     border: 0;
     background: transparent;
     color: inherit;
     font: inherit;
-    font-weight: var(--wt-font-weight-bold);
     text-align: start;
     cursor: pointer;
+  }
+  .floor-counter-card button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .floor-counter-card button::after {
     content: "";
@@ -97,11 +106,18 @@ export const floorCounterCardStyles = css`
   .floor-counter-card :is(dl, dd) {
     margin: 0;
   }
+  .floor-counter-card dl {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    row-gap: 0;
+  }
   .floor-counter-card dl > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
     gap: var(--wt-space-1) var(--wt-space-2);
-    padding: var(--wt-space-2) var(--wt-space-3);
+    padding: var(--wt-space-2) var(--wt-space-4);
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
   }
   .floor-counter-card dd {
@@ -111,6 +127,7 @@ export const floorCounterCardStyles = css`
     grid-column: 1 / -1;
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
+    overflow-wrap: break-word;
   }
   .floor-counter-card :is([data-empty], .floor-counter-names) {
     color: var(--wt-color-text-muted);

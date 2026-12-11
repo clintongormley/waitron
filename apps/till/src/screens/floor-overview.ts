@@ -120,8 +120,18 @@ export const floorOverviewStyles = css`
   .overview-maps {
     display: grid;
     align-content: start;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: var(--wt-space-4);
+  }
+  .overview-maps > :is(.overview-room, .floor-counter-cards) {
+    grid-column: span 3;
+  }
+  /* Let two counters share the final row with a room without squeezing their labels. */
+  .overview-room:nth-child(odd):has(+ .floor-counter-cards > :nth-child(2)) {
+    grid-column: span 2;
+  }
+  .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) {
+    grid-column: span 4;
   }
   .overview-room,
   .floor-work {
@@ -137,6 +147,10 @@ export const floorOverviewStyles = css`
     position: relative;
     padding: var(--wt-space-3);
   }
+  :is(.overview-room, .floor-counter-card) > button {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    font-weight: var(--wt-font-weight-bold);
+  }
   .overview-room button {
     display: flex;
     flex-wrap: wrap;
@@ -147,9 +161,8 @@ export const floorOverviewStyles = css`
     border: 0;
     background: transparent;
     color: inherit;
-    font: inherit;
-    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-    font-weight: var(--wt-font-weight-bold);
+    font-family: inherit;
+    line-height: inherit;
     text-align: start;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -186,7 +199,6 @@ export const floorOverviewStyles = css`
   }
   .overview-maps > .floor-counter-cards:nth-child(odd) {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {

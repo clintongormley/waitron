@@ -60,6 +60,19 @@ function table(
 
 const zones = [zone("z1", "Dining room", 0), zone("z2", "Terrace", 1)];
 const tables = [table("t1", "z1", 2), table("t2", "z1", 6), table("t3", "z2", 2)];
+const counters = [
+  {
+    id: "bar",
+    name: "Downstairs bar",
+    ready: [
+      { orderNumber: 42, label: "Anna" },
+      { orderNumber: 40, label: null },
+    ],
+    preparing: 1,
+    parked: 2,
+  },
+  { id: "shop", name: "Upstairs bar", ready: [], preparing: 0, parked: 0 },
+];
 
 afterEach(async () => {
   cleanupWidgets();
@@ -187,6 +200,66 @@ describe("till-floor-screen: the map's Key", () => {
     await userEvent.click(page.elementLocator(bar!.querySelector("button")!));
     expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
   });
+
+  it("keeps the counter cards inside the phone floor's margins", async () => {
+    await pageAt(390, 844);
+    const el = await mount({ allZones: true, counterCards: counters });
+    const floor = el.getBoundingClientRect();
+    const cards = el.shadowRoot!.querySelector(".floor-counter-cards")!.getBoundingClientRect();
+    expect(cards.left - floor.left).toBeCloseTo(16);
+    expect(floor.right - cards.right).toBeCloseTo(16);
+    expect(cards.top).toBeGreaterThan(floor.top);
+  });
+
+  it.each(["en", "es"] as const)(
+    "fits and aligns counter cards beside the last room in %s at 1024 px",
+    async (locale) => {
+      setLocale(locale);
+      await pageAt(1024, 768);
+      const el = await mount({
+        zones: [...zones, zone("z3", "Bar seating", 2)],
+        tables: [...tables, table("t4", "z3", 4)],
+        allZones: true,
+        wideFloor: true,
+        counterCards: counters,
+      });
+      await document.fonts.ready;
+      const root = el.shadowRoot!;
+      const room = root.querySelector(".overview-room:last-of-type")!;
+      const roomTitle = getComputedStyle(room.querySelector("button")!);
+      const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
+      for (const card of [busy!, quiet!]) {
+        const title = card.querySelector<HTMLElement>("button span")!;
+        expect.soft(getComputedStyle(title).fontSize).toBe(roomTitle.fontSize);
+        expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitle.fontWeight);
+        expect
+          .soft(card.getBoundingClientRect().bottom)
+          .toBeCloseTo(room.getBoundingClientRect().bottom);
+        expect.soft(title.scrollWidth).toBe(title.clientWidth);
+        for (const text of [title, ...card.querySelectorAll("dt")]) {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          expect.soft(range.getClientRects().length, text.textContent!).toBe(1);
+        }
+      }
+      const rowTops = (card: Element) =>
+        [...card.querySelectorAll("dt")].map((row) => row.getBoundingClientRect().top);
+      expect.soft(rowTops(busy!)).toEqual(rowTops(quiet!));
+      const names = busy!.querySelector(".floor-counter-names")!;
+      const number = t("find_page.order_number").replace("{number}", "40");
+      const walker = document.createTreeWalker(names, NodeFilter.SHOW_TEXT);
+      let token = walker.nextNode();
+      while (token && token.textContent !== number) token = walker.nextNode();
+      expect(token).not.toBeNull();
+      const range = document.createRange();
+      range.selectNodeContents(token!);
+      expect.soft(range.getClientRects().length, number).toBe(1);
+      if (locale === "es")
+        expect
+          .soft(busy!.querySelector("dt")!.textContent)
+          .toBe(t("counter.floor_ready").split(" ")[0]);
+    },
+  );
 
   it("lines All zones' Key up with the room cards' end and off every card, even one with a long name and an alert dot", async () => {
     await pageAt(1280, 800);

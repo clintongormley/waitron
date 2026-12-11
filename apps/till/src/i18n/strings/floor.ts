@@ -95,6 +95,7 @@ export const catalanFloor = {
   "floor.no_transfers": "Cap",
   "floor.job_nothing_to_do": "No hi ha tasques pendents",
   "floor.counter_ready_count": "{n} a punt per lliurar",
+  "floor.counter_card_ready": "A punt",
   "floor.counter_ready_one": "1 a punt per lliurar",
   "floor.seating_group": "Taules",
   "floor.counters_group": "Taulells",
