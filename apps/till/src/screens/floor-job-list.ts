@@ -581,11 +581,17 @@ export const floorJobListStyles = css`
   }
   .floor-job-title:has(> .floor-job-heading) {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--wt-space-1);
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    column-gap: var(--wt-space-1);
   }
   .floor-job-heading {
+    flex: 1 1 min-content;
     min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .floor-job-heading + .floor-job-time {
     flex: none;

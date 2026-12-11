@@ -669,6 +669,44 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
   }
 });
 
+it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async () => {
+  const priorLocale = currentLocale();
+  const phoneFont = await loadPhoneFont();
+  try {
+    setLocale("es-ES");
+    await pageAt(320, 844);
+    const since = new Date(now - 133 * 60_000).toISOString();
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [seated({ signals: [noOrderWarning(since)] })],
+      zones: [zone],
+      handheld: true,
+      useFloorFooter: true,
+      canSnoozeWarnings: true,
+      now,
+    });
+    host.id = "app";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    await expect.element(page.getByRole("button", { name: /Posponer 5 min/ })).toBeVisible();
+    const title = el.shadowRoot!.querySelector('[data-job="table-warning"] .floor-job-title')!;
+    const age = title.querySelector(".floor-job-time")!;
+    expect(age.textContent).toBe("hace 2 h 13 min");
+    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+    expect(heading.textContent).toBe("Tomar nota");
+    const word = document.createRange();
+    word.setStart(heading, 0);
+    word.setEnd(heading, "Tomar".length);
+    expect(word.getClientRects()).toHaveLength(1);
+    expect(age.getBoundingClientRect().right).toBeLessThan(
+      title.closest("button")!.getBoundingClientRect().right,
+    );
+  } finally {
+    cleanupWidgets();
+    document.fonts.delete(phoneFont);
+    setLocale(priorLocale);
+    await resetPage();
+  }
+});
+
 it("names every ready dish with the same emphasis in the Floor jobs list", async () => {
   const station = (ready as Extract<TableSignal, { kind: "ready" }>).byStation[0]!;
   const dishes = [
