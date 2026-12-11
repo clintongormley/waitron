@@ -18,6 +18,7 @@ import {
   pageTitleStyles,
   draftScopeFor,
   focusFirstInvalid,
+  itemEditLink,
   saveActionState,
   type DataTableColumn,
   type DraftScope,
@@ -65,6 +66,7 @@ import {
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
 import { caseView, filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
 import { calendarDay, minute, storedDate } from "./dates.js";
+import { aeatWords, conflictLine, field } from "./filing-evidence-view.js";
 import { filingProgress, recordState } from "./filing-progress.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
@@ -89,20 +91,6 @@ const NEEDS_ADMIN: ReadonlySet<string> = new Set([
 ]);
 
 const count = (value: number): string => value.toLocaleString(currentLocale());
-
-function field(label: string, value: string | TemplateResult | null, test?: string) {
-  return value === null || value === ""
-    ? nothing
-    : html`<div data-test=${test ?? nothing}>
-        <dt>${label}</dt>
-        <dd>${value}</dd>
-      </div>`;
-}
-
-/** AEAT's own words, quoted and left in Spanish whatever the page's language. */
-function aeatWords(words: string | null): TemplateResult | null {
-  return words === null || words === "" ? null : html`<q lang="es">${words}</q>`;
-}
 
 function fingerprints(theirs: string | null, ours: string): TemplateResult {
   return html`${
@@ -240,61 +228,6 @@ function caseDetails(found: FilingCaseView, active: readonly ActiveConflictView[
       ${field(t("fiscal_filing.detail.now"), whatHappensNow(found, active), "now")}
     </dl>
     ${technicalDetails(found)}`;
-}
-
-const LOOKUP_STATES = ["Correcto", "AceptadoConErrores", "Anulado"] as const;
-
-function conflictLine(conflict: ActiveConflictView): TemplateResult {
-  const number = conflict.invoiceNumber;
-  const evidence = conflict.evidence;
-  let said: string;
-  let theirs: string | null = null;
-  let status: string | null = null;
-  let reply: string | null = null;
-  if (conflict.source === "series") {
-    said = t("fiscal_filing.conflict.series", { number });
-    theirs = evidence !== null && "fingerprint" in evidence ? evidence.fingerprint : null;
-  } else if (evidence === null) {
-    said =
-      conflict.cause === "fiscal.duplicado_anulado"
-        ? t("fiscal_filing.conflict.cancelled", { number })
-        : t("fiscal_filing.conflict.no_evidence", { number });
-  } else if ("line" in evidence) {
-    const line = evidence.line;
-    said = t(`fiscal_filing.conflict.reply.${conflict.cause}`, { number });
-    reply = [line.EstadoRegistro, line.CodigoErrorRegistro, line.DescripcionErrorRegistro]
-      .filter((part) => part !== null && part !== "")
-      .join(" ");
-    theirs = evidence.comparison.storedFingerprint;
-  } else {
-    const known = LOOKUP_STATES.find((state) => state === evidence.state);
-    said =
-      known === undefined
-        ? t("fiscal_filing.conflict.lookup_unknown", { number })
-        : t("fiscal_filing.conflict.lookup", {
-            number,
-            state: t(`fiscal_filing.conflict.state.${known}`),
-          });
-    status = evidence.state;
-    theirs = evidence.fingerprint;
-  }
-  return html`<li>
-    <span data-test="said">${said}</span>
-    <span class="muted" data-test="seen"
-      >${t("fiscal_filing.conflict.seen", { time: minute(conflict.observedAt) })}</span
-    >
-    <wt-disclosure data-test="technical" heading=${t("fiscal_filing.technical")}>
-      <dl>
-        ${field(t("fiscal_filing.conflict.status"), aeatWords(status))}
-        ${field(t("fiscal_filing.conflict.reply_words"), aeatWords(reply))}
-        ${field(
-          t("fiscal_filing.conflict.fingerprint"),
-          theirs === null ? null : html`<span class="fingerprint">${theirs}</span>`,
-        )}
-        ${field(t("fiscal_filing.detail.installation"), conflict.installationName)}
-      </dl>
-    </wt-disclosure>
-  </li>`;
 }
 
 function notIssuedLine(found: NotIssuedHereView): TemplateResult {
@@ -1226,7 +1159,7 @@ export class FiscalFilingScreen extends LitElement {
     await this.updateComplete;
     const table = this.shadowRoot?.querySelector<LitElement>("wt-data-table[data-test=case-table]");
     await table?.updateComplete;
-    if (this.viewing !== row) return;
+    if (this.viewing !== row || this.opener?.isConnected) return;
     this.opener =
       table?.shadowRoot?.querySelector<HTMLElement>(
         `tr[data-row-key="${CSS.escape(row.registroId)}"] .row-activate`,
@@ -1467,7 +1400,23 @@ export class FiscalFilingScreen extends LitElement {
                   <a href=${RECOVERY_PATH}>${t("fiscal_filing.conflict.open")}</a>
                 </p>
                 <ul>
-                  ${overview.activeConflicts.map(conflictLine)}
+                  ${overview.activeConflicts.map((conflict) => {
+                    const row = overview.cases.find(
+                      (row) => row.registroId === conflict.registroId,
+                    );
+                    return conflictLine(
+                      conflict,
+                      row === undefined
+                        ? conflict.invoiceNumber
+                        : itemEditLink({
+                            test: "conflict-case-link",
+                            href: filingCaseHref(row.registroId),
+                            disabled: false,
+                            content: html`${conflict.invoiceNumber}`,
+                            open: (link) => void this.#openSaved(row, link),
+                          }),
+                    );
+                  })}
                 </ul>
               </div>
             </wt-notice>`

@@ -14,10 +14,10 @@ read** before comparing the figures. It shows a day and time such as **Today 13:
 ## An identity conflict {#conflict}
 
 When this box has stopped issuing invoices because of an identity conflict, a red box at the top
-says so and lists each invoice involved with what AEAT holds for it. AEAT's own words, its
-fingerprint and the installation name are under **Technical details**. Choose **Open conflict
-recovery** and follow [Recover an invoice identity conflict](box-status.md#invoice-conflict). You
-need the master key.
+says so and lists each invoice involved with what AEAT holds for it. Select a linked invoice number
+to open its filing case. AEAT's own words, its fingerprint and the installation name are under
+**Technical details**. Choose **Open conflict recovery** and follow
+[Recover an invoice identity conflict](box-status.md#invoice-conflict). You need the master key.
 
 ## Sending progress {#progress}
 

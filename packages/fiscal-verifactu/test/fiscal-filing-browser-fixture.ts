@@ -196,6 +196,7 @@ export function overview(over: Partial<FilingOverviewAnswer> = {}): FilingOvervi
     activeConflicts: [
       {
         source: "record",
+        registroId: "rec-1",
         invoiceNumber: "T1/41",
         installationName: "BOX-01",
         cause: "fiscal.huella_divergente",

@@ -118,16 +118,16 @@ export interface FilingCaseView {
   madeFromReceipt: string | null;
 }
 
-export interface ActiveConflictView {
-  /** `record`: one of this box's own records. `series`: AEAT holds an invoice under one of this
-   * box's live series that this box did not issue. */
-  source: "record" | "series";
+/** A record this box issued, or an invoice AEAT holds under this box's live series. */
+export type ActiveConflictView = (
+  { source: "record"; registroId: string } | { source: "series"; registroId: null }
+) & {
   invoiceNumber: string;
   installationName: string;
   cause: ConflictCause;
   observedAt: string;
   evidence: ReplyEvidenceView | LookupEvidenceView | null;
-}
+};
 
 /** AEAT holds this invoice under a series this box has retired, and this box did not issue it. */
 export interface NotIssuedHereView extends LookupObservationView {

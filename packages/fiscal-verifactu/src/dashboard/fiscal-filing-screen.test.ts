@@ -1,7 +1,7 @@
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import {
@@ -239,7 +239,13 @@ describe("vf-fiscal-filing-screen", () => {
               ...lookup!,
               evidence: { ...lookup!.evidence!, state: "Correcto" } as typeof lookup.evidence,
             },
-            { ...lookup!, invoiceNumber: "T1/42", evidence: conflictCaseView.conflicts[0]! },
+            {
+              ...lookup!,
+              source: "record",
+              registroId: "unlisted",
+              invoiceNumber: "T1/42",
+              evidence: conflictCaseView.conflicts[0]!,
+            },
           ],
         }),
       );
@@ -263,6 +269,7 @@ describe("vf-fiscal-filing-screen", () => {
       expect(unfolded(items[0]!)).not.toContain(raw);
       expect(flat(fold)).toContain(raw);
     }
+    expect(items[1]!.querySelector("[data-test=said] a")).toBeNull();
     expect(flat(items[1]!.querySelector("wt-disclosure q[lang=es]"))).toBe(
       "Incorrecto 3000 Registro de facturación duplicado.",
     );
@@ -283,12 +290,17 @@ describe("vf-fiscal-filing-screen", () => {
     const [record] = overview().activeConflicts;
     const answer = (): Promise<FilingOverviewAnswer> =>
       Promise.resolve(
-        overview({ activeConflicts: [{ ...record!, source: "series", invoiceNumber: "T1/99" }] }),
+        overview({
+          activeConflicts: [
+            { ...record!, source: "series", registroId: null, invoiceNumber: "T1/99" },
+          ],
+        }),
       );
     const { screen } = await mount(vi.fn(answer));
     const line = text(screen, "[data-test=conflict] li");
     expect(line).toContain("AEAT holds invoice T1/99; this box did not issue it.");
     expect(line).not.toContain("Correcto");
+    expect(screen.shadowRoot!.querySelector("[data-test=conflict] li a")).toBeNull();
 
     setLocale("es");
     const spanish = await mount(vi.fn(answer));
@@ -726,6 +738,71 @@ describe("vf-fiscal-filing-screen", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
   });
 
+  it("opens the exact case from the conflict notice and returns focus to its invoice number", async () => {
+    history.replaceState(null, "", "/orders");
+    const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+    onTestFinished(() => guard.dispose());
+    await guard.write("/fiscal-filing");
+    const pushed = vi.spyOn(history, "pushState");
+    const cases = Array.from({ length: 50 }, (_, index) =>
+      conflictCase(`earlier-${index}`, "2026-11-03T11:02:00.000Z"),
+    );
+    cases.push(conflictCase("later/case", "2026-11-02T11:02:00.000Z"));
+    const [active] = overview().activeConflicts;
+    const { screen } = await mount(
+      vi.fn(async () =>
+        overview({
+          cases,
+          totalCases: cases.length,
+          activeConflicts: [{ ...active!, source: "record", registroId: "later/case" }],
+        }),
+      ),
+    );
+    const root = screen.shadowRoot!;
+    const link = root.querySelector<HTMLAnchorElement>("[data-test=conflict] [data-test=said] a");
+    const address = "/fiscal-filing/case/later%2Fcase";
+    expect(link?.getAttribute("href")).toBe(address);
+    expect(flat(link)).toBe("T1/41");
+    const table = root.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector('tr[data-row-key="later/case"]')).toBeNull();
+    // Let the dialog open before the address handler finishes waiting for the table redraw.
+    let finishRedraw!: (updated: boolean) => void;
+    const redraw = new Promise<boolean>((resolve) => (finishRedraw = resolve));
+    const delayedRedraw = vi.spyOn(table, "updateComplete", "get").mockReturnValue(redraw);
+    onTestFinished(() => finishRedraw(true));
+
+    const details = root.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
+    link!.click();
+    await vi.waitFor(() => expect(details.open).toBe(true));
+    expect(location.pathname).toBe(address);
+    expect(pushed).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(details.opener).toBe(link));
+    delayedRedraw.mockRestore();
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector('tr[data-row-key="later/case"]')).not.toBeNull();
+    finishRedraw(true);
+    await redraw;
+    await screen.updateComplete;
+    const closed = new Promise((resolve) =>
+      details.addEventListener("wt-close", resolve, { once: true }),
+    );
+    details.querySelector<HTMLElement>("[data-test=close]")!.click();
+    await closed;
+    await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
+    await vi.waitFor(() => expect(root.activeElement).toBe(link));
+
+    link!.click();
+    await vi.waitFor(() => expect(details.open).toBe(true));
+    history.back();
+    await vi.waitFor(() => expect(details.open).toBe(false));
+    expect(location.pathname).toBe("/fiscal-filing");
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe("/orders"));
+  });
+
   it("opens a pasted case on its page and Close replaces the pasted address", async () => {
     history.replaceState(null, "", "/fiscal-filing/case/later%2Fcase");
     const cases = Array.from({ length: 50 }, (_, index) =>
@@ -950,12 +1027,13 @@ describe("vf-fiscal-filing-screen", () => {
   it("says this box issues no invoices only when the case's conflict is one that stops it", async () => {
     const found = conflictCase("rec-1", "2026-11-03T11:02:00.000Z");
     const [active] = overview().activeConflicts;
-    for (const others of [
+    const otherConflicts: FilingOverviewAnswer["activeConflicts"][] = [
       [],
       [{ ...active!, installationName: "BOX-00" }],
       [{ ...active!, invoiceNumber: "T1/40" }],
-      [{ ...active!, source: "series" as const }],
-    ]) {
+      [{ ...active!, source: "series", registroId: null }],
+    ];
+    for (const others of otherConflicts) {
       const details = await openDetails(
         (await mount(vi.fn(async () => overview({ cases: [found], activeConflicts: others }))))
           .screen,

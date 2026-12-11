@@ -98,7 +98,9 @@ export async function readFilingOverview(
     totalCases: total,
     heldWithoutCase,
     activeConflicts: active.map((conflict) => ({
-      source: conflict.registroId === undefined ? "series" : "record",
+      ...(conflict.registroId === undefined
+        ? { source: "series", registroId: null }
+        : { source: "record", registroId: conflict.registroId }),
       invoiceNumber: conflict.invoiceIdentity,
       installationName: conflict.installationIdentity,
       cause: conflict.cause,
