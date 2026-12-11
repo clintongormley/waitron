@@ -86,7 +86,7 @@ import {
   portionNeedsOwnRow,
   splitDraftLine,
 } from "../widgets/draft-portions.js";
-import { heldRefusal } from "../state/held-refusal.js";
+import { editRefusal } from "../state/held-refusal.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -333,12 +333,12 @@ export class TillCounterScreen extends LitElement {
       return;
     }
     event.preventDefault();
-    this.customItemRefusal = this.store.editsHeld
-      ? t(heldRefusal(this.store))
-      : this.store.sending
+    const { editsHeld, editsLocked, sending } = this.store;
+    this.customItemRefusal =
+      sending && !editsHeld
         ? t("custom_item.order_sending")
-        : this.store.editsLocked
-          ? t("basket.edits_paused")
+        : editsLocked
+          ? t(editRefusal(this.store))
           : "";
   }
 

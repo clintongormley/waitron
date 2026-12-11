@@ -7,6 +7,7 @@ import { needsModifierPicker } from "../state/order-line.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { lineProductName, productUnit, soldByTheUnit, unitName } from "./product-name.js";
+import { sayEditRefused } from "./order-edit-refused.js";
 import "./modifier-picker.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
 import type { View, TillTenderPay } from "./tender-pay.js";
@@ -188,6 +189,7 @@ export function renderWeighedDishOptions(options: WeighedDishOptions) {
           options.setModifierDraft(undefined);
           // The detail IS the selection: it extends `LineSelection`, note included.
           host.store.addProduct(event.detail.product, quantity, event.detail);
+          sayEditRefused(host, host.store);
         }}
         @wt-modifier-cancel=${(event: Event) => {
           event.stopPropagation();

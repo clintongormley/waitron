@@ -7,6 +7,7 @@ import {
   overLimitRefusal,
   savesWithoutRaise,
   unlessWithinLimit,
+  withinLimit,
   withoutOverLimit,
 } from "./park-invoice-choice.js";
 import type { HeldInvoiceChoice } from "./park-invoice-choice.js";
@@ -461,6 +462,19 @@ describe("the over-limit refusal", () => {
     const refusal = { orderOverLimit: "20.00", fullInvoice: true as const, byBox: true as const };
     expect(unlessWithinLimit(refusal, decimal("15.00"), decimal("30.00"))).toBe(refusal);
     expect(unlessWithinLimit(refusal, decimal("25.00"), decimal("20.00"))).toBeUndefined();
+  });
+
+  it("says the refusal is within its limit only where it would be cleared", () => {
+    const refusal = { orderOverLimit: "20.00", fullInvoice: true as const };
+    const totals = (expected: string, total: string) => ({
+      expectedTotal: decimal(expected),
+      total: decimal(total),
+    });
+    expect(withinLimit(refusal, totals("20.00", "30.00"))).toBe(true);
+    expect(withinLimit(refusal, totals("20.01", "0.00"))).toBe(false);
+    expect(withinLimit({ ...refusal, byBox: true }, totals("30.00", "20.00"))).toBe(true);
+    expect(withinLimit("place.error", totals("0.00", "0.00"))).toBe(false);
+    expect(withinLimit(undefined, totals("0.00", "0.00"))).toBe(false);
   });
 
   it("is cleared by a chosen full invoice, whether Pay's or the box's; other messages are kept", () => {

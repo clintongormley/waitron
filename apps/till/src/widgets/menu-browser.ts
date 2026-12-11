@@ -477,7 +477,7 @@ export class TillMenuBrowser extends LitElement {
     this.pickerProduct = undefined;
     if (setMenu !== undefined) this.#pickSetMenu(setMenu, detail);
     else this.#addDish(detail.product, detail.quantity ?? "1", detail);
-    sayEditRefused(this, this.store);
+    if (setMenu === undefined || !this.openRoundFor) sayEditRefused(this, this.store);
   }
 
   #sectionName(section: SectionNode): string {
@@ -604,7 +604,7 @@ export class TillMenuBrowser extends LitElement {
     take();
     if (!locked || this.pickerProduct !== undefined) return;
     event.preventDefault();
-    sayEditRefused(this, this.store);
+    if (!this.openRoundFor) sayEditRefused(this, this.store);
   }
 
   #dishTile(product: TillProduct): TemplateResult {
@@ -952,7 +952,7 @@ export class TillMenuBrowser extends LitElement {
                 event.stopPropagation();
                 const current = this.#currentInfoOffer(event.detail);
                 this.infoProduct = undefined;
-                if (current) this.#pick(current);
+                if (current) this.#tap(event, () => this.#pick(current));
               }}
             ></till-product-info>`
           : nothing

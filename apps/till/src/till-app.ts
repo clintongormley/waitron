@@ -187,7 +187,7 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
 import type { MenuPick } from "./widgets/menu-browser.js";
-import { editRefusal, heldRefusal } from "./state/held-refusal.js";
+import { EditRefusalBand, heldRefusal } from "./state/held-refusal.js";
 import { basketLinesOf } from "./state/held-order.js";
 import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
 import {
@@ -1299,6 +1299,10 @@ export class TillApp extends LitElement {
 
   /** The one basket the whole flow shares. A stable reference (widgets subscribe to it directly). */
   readonly #store = new WorkingOrderStore();
+  readonly #editRefusal = new EditRefusalBand(this.#store, {
+    shown: () => this.errorKey,
+    show: (key) => (this.errorKey = key),
+  });
 
   readonly #basketOwner = {};
   #basketScope?: DraftScope<string>;
@@ -1459,11 +1463,8 @@ export class TillApp extends LitElement {
     // Subscribed before any widget, so the marks this sets inside the basket's own notification
     // reach every later listener in that same notification.
     this.#store.subscribe(() => {
-      this.errorKey = parkInvoice.unlessWithinLimit(
-        this.errorKey,
-        this.#store.expectedTotal,
-        this.#store.total,
-      );
+      if (parkInvoice.withinLimit(this.errorKey, this.#store)) this.errorKey = undefined;
+      this.#editRefusal.settle();
       this.#menuOffers.evaluateBasket(false);
       this.#syncBasketDraft();
       if (
@@ -2516,6 +2517,7 @@ export class TillApp extends LitElement {
   private set errorKey(value: CounterError | undefined) {
     if (value !== undefined && this.#lockedForRefusedPerson) return;
     this.#errorKey = value;
+    this.#editRefusal.written();
   }
   #errorKey?: CounterError;
   /** What a complete submission of a draft did, said once the till is back on the floor. */
@@ -12082,7 +12084,7 @@ export class TillApp extends LitElement {
         .customItem=${this.#deviceZoneAllows(this.counterServiceZoneId)}
         .customItemAsks=${!this.permissions.includes("order.custom_item")}
         @custom-item-error=${(event: CustomEvent<StringKey>) => (this.errorKey = event.detail)}
-        @order-edit-refused=${() => (this.errorKey ??= editRefusal(this.#store))}
+        @order-edit-refused=${() => this.#editRefusal.raise()}
         .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}

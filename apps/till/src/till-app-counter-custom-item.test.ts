@@ -364,6 +364,25 @@ describe("when the Counter may not take the custom item", () => {
     release();
   });
 
+  it.each([
+    ["held after a failed read", "held.reread_failed"],
+    ["locked", "custom_item.order_sending"],
+  ] as const)(
+    "an add refused while the basket is %s and being sent says %s",
+    async (state, key) => {
+      const { el, counter } = await counterApp();
+      const dialog = await openWindow(el, counter());
+      await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" }, false);
+      if (state === "locked") counter().store.lockEdits();
+      else counter().store.holdEditsUntilLoad();
+      counter().store.sending = true;
+      await pressAdd(el, dialog);
+
+      expect(counter().store.lines).toEqual([]);
+      expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t(key));
+    },
+  );
+
   it("over the simplified-invoice limit goes in, as Pay is where the limit is checked", async () => {
     const { el, counter } = await counterApp({
       api: {

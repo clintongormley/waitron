@@ -612,6 +612,14 @@ When a wide table's menu can start another round, give `till-menu-browser` an `o
 callback. It opens the editable bill and runs the supplied dish pick on the new bill's menu. The
 same picker takes care of quantities and modifiers there.
 
+When a dish tap, the options sheet's **Add** or the dish information's **Add** is refused because
+the order's edits are locked (`store.editsLocked`) and the pick does not go to a new round through
+`openRoundFor`, `till-menu-browser` dispatches `order-edit-refused`: bubbling, composed, with no
+detail. `till-tender-pay` dispatches it
+when a weighed dish's options sheet's **Add** is refused that way. A refusal while the order is only
+sending dispatches nothing. The till app listens only on the Counter: it shows the refusal in its
+band when the band is empty, and takes it down when the lock ends unless the band was written since.
+
 On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
 `SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query, and orders
 the buttons with `mainLast(sideways, main, ...others)` from the same file. Give `SidewaysFoot` the
