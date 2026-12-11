@@ -1922,7 +1922,7 @@ editor, below):
   **Exception: Cash and Other card machine on Pay while a card payment is unconfirmed** (owner,
   10 Dec 2026, A1945): on a presented bill's Pay and on the Pay Find a bill's window opens, they are drawn
   `unavailable`; the tap sends nothing and explains (`deferred_close.payment_unconfirmed`), in place of
-  a refusal that says only that the reader or the box did not answer, and after any other refusal
+  a `card_timeout` or `sale.unconfirmed` refusal, and after any other refusal
   shown (this branch's choice, not the owner's).
   Guards: in `apps/till/src/`, `widgets/presented-pay-dialog.test.ts` ("while a card payment is
   unconfirmed"), `widgets/presented-pay-dialog.a11y.test.ts` (both themes),
