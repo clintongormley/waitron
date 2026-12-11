@@ -828,9 +828,9 @@ los platos sin enviar antes de cobrar de nuevo.
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
 En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
-volver a tus platos sin enviar. Si están en mesas unidas, busca un acceso directo como
-**✎ T4 + T5**. Busca **✎** en la barra superior de Mesas si la sala no está a la vista,
-si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
+volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la
+vista, si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
+Para las mesas unidas, el acceso directo junta sus nombres cortos con **+**, como en **✎ T4 + T5**.
 En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
 
 ## Abrir Mesas o la carta cuando el servidor tarda {#floor-first-read}

@@ -778,10 +778,10 @@ Send or remove the unsent dishes before taking the next payment.
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
 On a narrow Tables screen, tap a table on **Map** or its **Not sent** row in **List** to reopen your
-unsent dishes. If the dishes are for tables pushed together, look for a shortcut such as
-**✎ T4 + T5**. Look for **✎** at the top of Tables when the room is off screen, when the dishes are saved
-only on this device or when Tables could not refresh. On a wide handheld Tables screen, use **✎** to
-return to any table where you have unsent dishes.
+unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes
+are saved only on this device, or when Tables could not refresh. For tables pushed together, the
+shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
+use **✎** to return to any table where you have unsent dishes.
 
 ## Open Tables or the menu when the box is slow {#floor-first-read}
 
