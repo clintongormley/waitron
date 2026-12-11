@@ -13,6 +13,23 @@ export function readSetupCloudReturn(storage: Storage, allowDemo: boolean, allow
   }
   if (!data) return;
   const { mode, locale, admin } = data;
-  if (mode === "prepare" || (mode === "demo" && allowDemo) || (mode === "live" && allowLive))
-    return { outcome, mode, locale, admin } as const;
+  if (mode !== "prepare" && !(mode === "demo" && allowDemo) && !(mode === "live" && allowLive))
+    return;
+  const tab = storage.getItem("waitron-setup-cloud-tab");
+  const heldAdmin =
+    tab &&
+    typeof admin?.firstNames === "string" &&
+    typeof admin.lastNames === "string" &&
+    typeof admin.displayName === "string" &&
+    typeof admin.email === "string"
+      ? {
+          firstNames: admin.firstNames,
+          lastNames: admin.lastNames,
+          displayName: admin.displayName,
+          email: admin.email,
+          password: "",
+          pin: "",
+        }
+      : undefined;
+  return { outcome, mode, locale, tab, heldAdmin } as const;
 }

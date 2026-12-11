@@ -117,9 +117,12 @@ async function installedSignInFixture(setup = false, provisional = false) {
     client: (configured = true) => createCloudConnection(configured ? options : f.options),
     binding: { tab: randomUUID(), session: randomUUID() },
     nodeId,
-    restartAsPublished: () => {
+    restartAsPublished: (demo = false) => {
       published = true;
-      return createCloudConnection({ ...options, signIn: { ...options.signIn, setup: false } });
+      return createCloudConnection({
+        ...options,
+        signIn: { ...options.signIn, setup: false, demo },
+      });
     },
     authorize: async () => {},
     code,
@@ -224,11 +227,12 @@ it("keeps an expired Demo on its saved sign-in when Cloud has no completed regis
       f.authorize,
     );
     await setup.publishSetupSignIn(binding, f.nodeId);
-    const dashboard = f.restartAsPublished();
+    const dashboard = f.restartAsPublished(true);
     f.refuseComplete();
     await expect(dashboard.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     vi.setSystemTime(Date.now() + 600_001);
 
+    expect(await dashboard.status()).toMatchObject({ sameTabSignIn: true });
     await expect(dashboard.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
       code: "cloud.request_unavailable",
     });
@@ -241,6 +245,20 @@ it("keeps an expired Demo on its saved sign-in when Cloud has no completed regis
     ]);
   } finally {
     vi.useRealTimers();
+    await f.close();
+  }
+});
+
+it("keeps the Dashboard sign-in unavailable when Demo setup was skipped", async () => {
+  const f = await installedSignInFixture(true);
+  try {
+    const dashboard = f.restartAsPublished(true);
+    expect(await dashboard.status()).toMatchObject({ configured: false });
+    await expect(dashboard.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
+      code: "cloud.request_unavailable",
+    });
+    expect(f.requests).toHaveLength(0);
+  } finally {
     await f.close();
   }
 });
@@ -275,6 +293,63 @@ it("replaces a Prepare attempt with a Demo attempt only in its original browser 
       code: "cloud.binding_conflict",
     });
   } finally {
+    await f.close();
+  }
+});
+
+it("lets another browser choose Demo after an abandoned Prepare sign-in expires", async () => {
+  const f = await installedSignInFixture(true);
+  try {
+    const setup = f.client();
+    await setup.startSignIn({ ...f.binding, kind: "setup" }, f.authorize);
+    vi.setSystemTime(Date.now() + 600_001);
+    await expect(
+      setup.startSignIn(
+        {
+          kind: "setup",
+          setupIntent: "demo",
+          tab: randomUUID(),
+          session: randomUUID(),
+        },
+        f.authorize,
+      ),
+    ).resolves.toHaveProperty("authorizationUrl");
+  } finally {
+    vi.useRealTimers();
+    await f.close();
+  }
+});
+
+it("refuses an expired Cloud choice before provisioning, while Skip can still use the held administrator", async () => {
+  const f = await installedSignInFixture(true);
+  const hash = `scrypt$${"0".repeat(32)}$${"0".repeat(64)}`;
+  const admin = {
+    displayName: "Sam",
+    firstNames: null,
+    lastNames: null,
+    email: "admin@example.test",
+    passwordHash: hash,
+    pinHash: hash,
+  };
+  try {
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+    const query = new URL(
+      (await setup.startSignIn(binding, f.authorize, () => admin)).authorizationUrl!,
+    ).searchParams;
+    await setup.returnSignIn(
+      binding,
+      { requestId: query.get("request_id")!, state: query.get("state")!, code: f.code },
+      f.authorize,
+    );
+    await expect(setup.readSetupAdmin(binding, false, true)).resolves.toEqual(admin);
+    vi.setSystemTime(Date.now() + 600_001);
+    await expect(setup.readSetupAdmin(binding, false, true)).rejects.toMatchObject({
+      code: "cloud.request_unavailable",
+    });
+    await expect(setup.readSetupAdmin(binding, false)).resolves.toEqual(admin);
+  } finally {
+    vi.useRealTimers();
     await f.close();
   }
 });

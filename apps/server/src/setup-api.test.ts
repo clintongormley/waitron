@@ -633,7 +633,11 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
         ).status,
       ).toBe(200);
       const binding = { kind: "setup", setupIntent: "demo", tab, session };
-      expect(readSetupAdmin).toHaveBeenCalledExactlyOnceWith(binding, false);
+      expect(readSetupAdmin).toHaveBeenCalledExactlyOnceWith(
+        binding,
+        false,
+        ...(selected ? [true] : []),
+      );
       expect(provisionRequests[0]?.venue.admin).toMatchObject({
         passwordHash: "saved-password",
         pinHash: "saved-pin",

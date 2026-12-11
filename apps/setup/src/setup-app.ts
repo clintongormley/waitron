@@ -968,36 +968,13 @@ export class SetupApp extends LitElement {
       this.developmentMode,
     );
     if (!saved) return false;
-    const { outcome, mode, locale, admin } = saved;
+    const { outcome, mode, locale, tab, heldAdmin } = saved;
     if (typeof locale === "string") {
       this.#localeChosen = true;
       setLocale(locale);
     }
-    this.draft = { mode };
-    const tab = sessionStorage.getItem("waitron-setup-cloud-tab");
-    if (
-      tab &&
-      admin &&
-      typeof admin.firstNames === "string" &&
-      typeof admin.lastNames === "string" &&
-      typeof admin.displayName === "string" &&
-      typeof admin.email === "string"
-    ) {
-      this.#cloudAdminTab = tab;
-      this.draft = {
-        mode,
-        venue: {
-          admin: {
-            firstNames: admin.firstNames,
-            lastNames: admin.lastNames,
-            displayName: admin.displayName,
-            email: admin.email,
-            password: "",
-            pin: "",
-          },
-        },
-      };
-    }
+    this.draft = { mode, ...(heldAdmin && { venue: { admin: heldAdmin } }) };
+    if (heldAdmin && tab) this.#cloudAdminTab = tab;
     if (outcome === "signed-in") {
       if (tab) sessionStorage.setItem("waitron-setup-cloud-signed-in", tab);
       this.#cloudOfferedAfterAdmin = this.#cloudAdminTab !== undefined;
@@ -2326,6 +2303,11 @@ export class SetupApp extends LitElement {
         return;
       }
       case "cloud.request_unavailable":
+        if (this.draft.mode === "demo" && this.#cloudSignInTab) {
+          this.#goto("cloud-sign-in");
+          this.cloudSignInError = true;
+          return;
+        }
         if (this.#cloudAdminTab) {
           this.#reenterCloudAdmin();
           return;

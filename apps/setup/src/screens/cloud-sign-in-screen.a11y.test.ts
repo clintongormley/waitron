@@ -33,7 +33,9 @@ for (const theme of ["light", "dark"] as const)
               path: `__screenshots__/setup-cloud-sign-in/${locale}-${theme}-${width}.png`,
             });
           await userEvent.click(action("sign-in"));
-          await expect.poll(() => el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull();
+          await expect
+            .poll(() => el.shadowRoot!.querySelector("[role=alert][data-error]"))
+            .not.toBeNull();
           expect(action("sign-in").disabled).toBe(false);
           expect(action("skip").disabled).toBe(false);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);

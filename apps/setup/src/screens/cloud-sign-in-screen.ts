@@ -1,6 +1,6 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { dispatchSetupGoto } from "../events.js";
@@ -9,7 +9,7 @@ import { t } from "../i18n/t.js";
 
 @customElement("setup-cloud-sign-in-screen")
 export class SetupCloudSignInScreen extends LitElement {
-  static override styles = [baseStyles, pageTitleStyles];
+  static override styles = [baseStyles, pageTitleStyles, formMessageStyles];
 
   @property({ attribute: false }) start!: (isCurrent: () => boolean) => Promise<void>;
   @property({ type: Boolean }) returnFailed = false;
@@ -36,7 +36,7 @@ export class SetupCloudSignInScreen extends LitElement {
     return html`
       <h1>${t("cloud_sign_in.heading")}</h1>
       <p>${t("cloud_sign_in.copy")}</p>
-      ${this.returnFailed ? html`<p role="alert">${t("cloud_sign_in.error")}</p>` : nothing}
+      ${formMessage(this.returnFailed ? t("cloud_sign_in.error") : "")}
       <wt-form-actions>
         <wt-button
           data-test="skip"

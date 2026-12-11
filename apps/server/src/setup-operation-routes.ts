@@ -455,7 +455,7 @@ export function mountSetupOperationRoutes(
           setupCloudMode && deps.environment === "preproduction"
             ? setupCloudBinding(c, cloudSignIn, demo)
             : undefined;
-        const binding = usesHeldAdmin ? setupBinding : undefined;
+        const binding = usesHeldAdmin || demoCloudSignIn ? setupBinding : undefined;
         if (
           !setupBinding &&
           (demoCloudSignIn ||
@@ -483,7 +483,11 @@ export function mountSetupOperationRoutes(
           return c.json(existing.data as { provisioned: true; restarting: true });
         }
         const heldAdmin = binding
-          ? await cloudSignIn!.connection.readSetupAdmin(binding, existing?.requestHash === hash)
+          ? await cloudSignIn!.connection.readSetupAdmin(
+              binding,
+              existing?.requestHash === hash,
+              ...(demoCloudSignIn ? ([true] as const) : []),
+            )
           : undefined;
         const payload = await parseProvisionPayload(
           parsed,

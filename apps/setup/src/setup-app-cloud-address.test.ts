@@ -36,15 +36,20 @@ it("keeps the Demo draft and administrator when Cloud returns to the setup tab",
   );
   sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
   const { api, requests } = wizardApi({
-    intercept: (path) =>
-      path === "/setup-api/status"
-        ? Response.json({
-            provisioned: false,
-            environment: "preproduction",
-            needs: ["venue"],
-            cloudSignInAvailable: true,
-          })
-        : undefined,
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+        });
+      if (path === "/setup-api/provision")
+        return Response.json(
+          { error: { code: "cloud.request_unavailable", params: {} } },
+          { status: 409 },
+        );
+    },
   });
   app = new SetupApp();
   app.api = api;
@@ -60,6 +65,19 @@ it("keeps the Demo draft and administrator when Cloud returns to the setup tab",
     screen("admin")!.shadowRoot!.querySelector<{ value: string } & Element>("[data-test=email]")
       ?.value,
   ).toBe(adminDisplay.email);
+  dispatchSetupPatch(screen("admin")!, {
+    venue: { ...venue, admin: { ...venue.admin, password: "", pin: "" } },
+  });
+  dispatchSetupGoto(screen("admin")!, "review");
+  await expect.poll(() => screen("review")).not.toBeNull();
+  dispatchProvisionRequested(screen("review")!);
+  await expect
+    .poll(() => screen("cloud-sign-in")?.shadowRoot?.querySelector("[role=alert]"))
+    .toBeTruthy();
+  expect(requests.find(({ path }) => path === "/setup-api/provision")?.body).toMatchObject({
+    mode: "demo",
+    demoCloudSignIn: true,
+  });
 });
 
 it("starts Demo sign-in on the same tab after leaving Prepare and shows Cloud's refusal", async () => {

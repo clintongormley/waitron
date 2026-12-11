@@ -757,13 +757,20 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     },
     async status(): Promise<CloudConnectionStatus> {
       const state = await readState();
-      return state?.version === 4
-        ? {
-            state: "not_connected" as const,
-            code: "",
-            ...(options.signIn ? { sameTabSignIn: true as const } : { configured: false as const }),
-          }
-        : project(state);
+      if (state?.version !== 4) return project(state);
+      const attempt = state.attempt;
+      const canSignIn =
+        options.signIn &&
+        (!options.signIn.demo ||
+          (attempt?.setupIntent === "demo" &&
+            attempt.publishedNodeId &&
+            attempt.publishedNodeId === options.signIn.currentNodeId?.() &&
+            (attempt.profile || Date.parse(attempt.expiresAt) > Date.now())));
+      return {
+        state: "not_connected",
+        code: "",
+        ...(canSignIn ? { sameTabSignIn: true } : { configured: false }),
+      };
     },
     async syncTunnel() {
       return run(async () => {

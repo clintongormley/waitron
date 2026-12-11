@@ -38,6 +38,7 @@ import {
 import {
   DEMO_STARTER_STAFF_LANGUAGES,
   STARTER_STAFF_LANGUAGES,
+  formatZoneName,
   isDemoStarterStaffLanguage,
   isStarterStaffLanguage,
   resolveContentText,
@@ -1248,8 +1249,10 @@ export class SetupVenueScreen extends LitElement {
       jurisdiction === undefined
         ? undefined
         : format("venue.fiscal_territory", { territory: jurisdiction.id });
+    const zone = area?.timeZone ?? pack?.defaultTimeZone;
     const timeZone = format("venue.time_zone", {
-      zone: area?.timeZone ?? pack?.defaultTimeZone ?? "—",
+      zone:
+        zone === undefined ? "—" : formatZoneName(Date.now(), currentLocale(), zone, "longGeneric"),
     });
     const receipt = this.#receiptRules(pack, area);
     const receiptLanguages = this.#receiptLanguages(receipt);

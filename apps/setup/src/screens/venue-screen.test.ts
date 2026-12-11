@@ -441,7 +441,7 @@ describe("setup-venue-screen", () => {
     await chooseOption(province!, "08");
     await el.updateComplete;
     expect(province!.value).toBe("08");
-    expect(q(el, "[data-test=timeZone]")!.textContent).toBe("Time zone: Europe/Madrid");
+    expect(q(el, "[data-test=timeZone]")!.textContent).toBe("Time zone: Central European Time");
     expect(ticked(el)).toEqual(["ca-ES"]);
   });
 
@@ -553,7 +553,7 @@ describe("setup-venue-screen", () => {
     expect(val("addressLine2")).toBe("Local B");
     expect(val("city")).toBe("Barcelona");
     expect(val("seriesCode")).toBe("AA");
-    expect(q(el, "[data-test=timeZone]")!.textContent).toContain("Europe/Madrid");
+    expect(q(el, "[data-test=timeZone]")!.textContent).toContain("Central European Time");
     expect((q(el, "[data-test=locale-ca-ES]") as HTMLInputElement).checked).toBe(true);
     expect((q(el, "[data-test=locale-es-ES]") as HTMLInputElement).checked).toBe(false);
   });
@@ -2098,7 +2098,7 @@ describe("setup-venue-screen in Spanish", () => {
     expect(q(el, "[data-test=seriesCode] wt-help-tooltip")!.getAttribute("aria-label")).toBe(
       "Ayuda sobre el código de la serie de facturas simplificadas (tickets)",
     );
-    expect(q(el, "[data-test=timeZone]")!.textContent).toBe("Zona horaria: Europe/Madrid");
+    expect(q(el, "[data-test=timeZone]")!.textContent).toBe("Zona horaria: hora de Europa central");
     expect(q(el, "[data-test=back]")!.textContent).toBe("Volver");
   });
 
@@ -2334,11 +2334,11 @@ describe("setup-venue-screen layout", () => {
     host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
     const facts = q(el, "[data-test=facts]")!;
     expect(getComputedStyle(facts).color).toBe("rgb(7, 8, 9)");
-    expect(facts.textContent!.replace(/\s+/g, " ").trim()).toBe("Time zone: Europe/Madrid");
+    expect(facts.textContent!.replace(/\s+/g, " ").trim()).toBe("Time zone: Central European Time");
     expect(q(el, "[data-test=fiscalTerritory]")).toBeNull();
     await type(el, "province", "28");
     expect(q(el, "[data-test=facts]")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Fiscal territory: ES-common · Time zone: Europe/Madrid",
+      "Fiscal territory: ES-common · Time zone: Central European Time",
     );
   });
 

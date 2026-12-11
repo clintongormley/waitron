@@ -115,17 +115,24 @@ export function createCloudClientSignIn({
     return provisionalSetupAttempt(state, binding);
   }
   function provisionalSetupAttempt(state: CloudSignInState, binding: CloudSignInBinding) {
+    const attempt = activeSetupAttempt(state, binding);
+    if (
+      attempt?.setupIntent !== "demo" &&
+      attempt?.provisionalRegistration &&
+      !attempt.publishedNodeId
+    )
+      return { state, attempt, registration: attempt.provisionalRegistration };
+  }
+  function activeSetupAttempt(state: CloudSignInState, binding: CloudSignInBinding) {
     const attempt = state.attempt;
     if (
       attempt?.kind === "setup" &&
-      attempt.setupIntent !== "demo" &&
       attempt.phase === "account_bound" &&
-      attempt.provisionalRegistration &&
-      !attempt.publishedNodeId &&
+      attempt.setupIntent === binding.setupIntent &&
       sameBinding(attempt, binding) &&
       Date.parse(attempt.expiresAt) > Date.now()
     )
-      return { state, attempt, registration: attempt.provisionalRegistration };
+      return attempt;
   }
   // An address lookup never holds the connection turn used by Provision.
   const setupAddressTurn = Symbol();
@@ -282,15 +289,8 @@ export function createCloudClientSignIn({
       return run(async () => {
         const state = await readState();
         if (state?.version !== 4 || options.signIn?.setup !== true) return;
-        const attempt = state.attempt;
-        if (
-          attempt?.kind !== "setup" ||
-          attempt.phase !== "account_bound" ||
-          !sameBinding(attempt, binding) ||
-          attempt.setupIntent !== binding.setupIntent ||
-          Date.parse(attempt.expiresAt) <= Date.now()
-        )
-          return;
+        const attempt = activeSetupAttempt(state, binding);
+        if (!attempt) return;
         if (!attempt.publishedNodeId && staffEmail) {
           const held = provisionalSetupAttempt(state, binding);
           if (held) {
@@ -317,11 +317,17 @@ export function createCloudClientSignIn({
         return staffEmail ? attempt.emailRelayEnabled === true : undefined;
       });
     },
-    async readSetupAdmin(binding: CloudSignInBinding, saveInProgress: boolean) {
+    async readSetupAdmin(
+      binding: CloudSignInBinding,
+      saveInProgress: boolean,
+      requireBoundDemo = false,
+    ) {
       return run(async () => {
         const state = await signInState();
         const held = await liveSetupAdmin(state, saveInProgress);
         if (!held || !sameBinding(held, binding) || held.setupIntent !== binding.setupIntent)
+          throw new AppError("cloud.request_unavailable", {});
+        if (requireBoundDemo && !saveInProgress && !activeSetupAttempt(state, binding))
           throw new AppError("cloud.request_unavailable", {});
         return held.admin;
       });
@@ -349,7 +355,10 @@ export function createCloudClientSignIn({
         if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
           throw new AppError("cloud.request_unavailable", {});
         if (setup && attempt && attempt.setupIntent !== binding.setupIntent) {
-          if (attempt.publishedNodeId || !sameBinding(attempt, binding))
+          if (
+            attempt.publishedNodeId ||
+            (!sameBinding(attempt, binding) && Date.parse(attempt.expiresAt) > Date.now())
+          )
             throw new AppError("cloud.binding_conflict", {});
           delete state.attempt;
           attempt = undefined;
