@@ -1881,6 +1881,12 @@ describe("payment choices on an issued table bill", () => {
       await type(el, "amount", "30");
       await reviewAmount(el);
       const invoiceLine = inDialog(el, "[data-pay-invoice]");
+      expect(text(invoiceLine?.shadowRoot?.querySelector("[data-pay-invoice-text]"))).toContain(
+        "Example Trading SL",
+      );
+      expect(text(invoiceLine?.shadowRoot?.querySelector("[data-pay-receipt-language]"))).toContain(
+        "Invoice in Spanish",
+      );
       expect(invoiceLine?.shadowRoot?.querySelector("[data-change-invoice]") != null).toBe(
         takesOrders,
       );

@@ -6627,13 +6627,14 @@ export class TillApp extends LitElement {
         .deferredOffered=${this.#deferredClose.offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
+        .invoiceReadOnly=${!takesOrders}
         .invoice=${choice.invoice}
         .savedInvoice=${choice.saved}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
-        .receiptLanguage=${takesOrders ? this.#receiptLanguage.payLanguage(open) : null}
+        .receiptLanguage=${this.#receiptLanguage.payLanguage(open)}
         @pay-choose-receipt-language=${() => this.#receiptLanguage.chooseFromPay(open)}
         @pay-receipt-instead=${() => void this.#invoiceRecipient.receiptInstead(open)}
-        .itemsInvoice=${takesOrders ? this.#payItems.lineFor(open) : null}
+        .itemsInvoice=${this.#payItems.lineFor(takesOrders ? open : withoutItemsInvoice(open))}
         .printedCustomer=${this.#payItems.printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
         @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}

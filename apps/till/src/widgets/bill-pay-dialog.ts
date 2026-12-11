@@ -211,6 +211,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) ownReceiptOffered = false;
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
+  @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
   /** The full invoice the bill holds, offered or not: what a payer's own one is and how it goes. */
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;

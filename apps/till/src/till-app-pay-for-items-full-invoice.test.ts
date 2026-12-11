@@ -225,7 +225,12 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
       "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
     );
-    expect(payInvoiceLine(el)).toBeNull();
+    const invoice = payInvoiceLine(el);
+    expect(invoice).not.toBeNull();
+    expect(lineText(el)).toContain("Full invoice · Example Trading SL");
+    expect(
+      invoice!.shadowRoot!.querySelector("[data-change-invoice], [data-receipt-instead]"),
+    ).toBeNull();
     await payCash(el);
     expect(api.payForItems).toHaveBeenCalledOnce();
     const [previewBill, preview] = vi.mocked(api.previewItemPayment).mock.calls.at(-1)!;
