@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { applyTokens, setHelpMode } from "@waitron/ui";
+import { applyTokens, NavigationGuard, setHelpMode } from "@waitron/ui";
 import { frames } from "@waitron/ui/src/test-helpers.js";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import { casaMarina } from "./floor-plans-fixture.js";
@@ -867,6 +867,25 @@ it.each(["en", "es"] as const)(
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 );
+
+it("opens a zone’s existing plan when a manager taps the expanded row", async () => {
+  await page.viewport(390, 844);
+  const { root } = await mountScreen();
+  const phone = await phoneTable(root, "Restaurant");
+  const originalHref = location.href;
+  const originalState: unknown = history.state;
+  const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+  onTestFinished(() => {
+    guard.dispose();
+    history.replaceState(originalState, "", originalHref);
+  });
+  await userEvent.click(phone.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!);
+  await expect.poll(() => phone.querySelector("tbody a.row-activate")).not.toBeNull();
+  await userEvent.click(phone.querySelector<HTMLAnchorElement>("tbody a.row-activate")!);
+  expect(location.pathname + location.search).toBe(
+    "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
+  );
+});
 
 it("lets a viewer expand a set to read its zone counts with no edit links or menus", async () => {
   await page.viewport(390, 844);

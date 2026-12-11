@@ -1491,7 +1491,7 @@ Para quitar una mesa de la lista y del plano, confirma **Eliminar** y pulsa **Gu
 Elige **Añadir conjunto** junto al departamento. Si ya tiene conjuntos, elige uno para copiarlo y
 abre cada zona que quieras organizar. Cada periodo usa el conjunto predeterminado de su
 departamento, salvo que elijas otro en **Periodos**.
-En la tabla comparativa, selecciona el nombre de un periodo para abrirlo.
+En una pantalla más ancha, selecciona el nombre de un periodo para abrirlo.
 Si hay periodos que siguen el conjunto predeterminado, **Hacer predeterminado…** te muestra cuáles
 pasarán al nuevo conjunto y cuáles conservarán el que tienen elegido. Confirma cuando quieras
 aplicar el cambio.
