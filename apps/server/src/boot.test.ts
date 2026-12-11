@@ -44,7 +44,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   afterEach,
   afterAll,
@@ -59,6 +59,7 @@ import {
 import { Agent } from "undici";
 import {
   captureError,
+  deviceProfiles,
   kitchenStations,
   printJobs,
   products,
@@ -1938,6 +1939,18 @@ describe("startServer, against a migrated venue directory", () => {
           expect(response.status).toBe(200);
           const json = (await response.json()) as { provisioned: boolean };
           expect(json.provisioned).toBe(true);
+
+          const [defaultStation] = await check
+            .select({ id: kitchenStations.id })
+            .from(kitchenStations)
+            .where(and(eq(kitchenStations.isDefault, true), eq(kitchenStations.active, true)));
+          const profiles = await check
+            .select({ kitchenViews: deviceProfiles.kitchenViews })
+            .from(deviceProfiles)
+            .where(eq(deviceProfiles.formFactor, "kds"));
+          expect(profiles).toEqual([
+            { kitchenViews: { station: { stationIds: [defaultStation!.id], zoneIds: null } } },
+          ]);
 
           // Parsed, not substring-matched, so a missing key really fails.
           const trading = parseEnvLines(await readFile(join(stateDir, "trading.env"), "utf8"));

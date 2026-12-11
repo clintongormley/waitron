@@ -6,7 +6,7 @@ import {
 import { createStarterStaffRole } from "@waitron/staffing";
 import { requireCountryTimeZone } from "@waitron/country-packs";
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   BUSINESS_DAY_SETTINGS,
   personStaffRoles,
@@ -194,6 +194,7 @@ export async function applyVenue(
     let reusingVenue = false;
     let createdAdministrator: string | undefined;
     let starterJob: { id: string; name: string } | undefined;
+    let kitchenProfileIds: string[] = [];
     const seeded: SeedReport[] = [];
     const seriesIds: string[] = [];
 
@@ -261,7 +262,7 @@ export async function applyVenue(
         }
         case "seed-device-profiles":
           if ((await readSettings(tx, VENUE_SETTINGS)).revision === 0)
-            await seedDeviceProfiles(tx, action.profiles);
+            kitchenProfileIds = await seedDeviceProfiles(tx, action.profiles);
           break;
         case "create-venue": {
           const existing = await readSettings(tx, VENUE_SETTINGS);
@@ -321,12 +322,21 @@ export async function applyVenue(
           });
           // A line with no more specific route fires to the default station; with no active
           // default, firing fails with `station.no_default`. So a fresh venue ships one.
-          await tx.insert(kitchenStations).values({
-            name: action.stationName,
-            colour: await nextStationColour(tx),
-            isDefault: true,
-            active: true,
-          });
+          const [station] = await tx
+            .insert(kitchenStations)
+            .values({
+              name: action.stationName,
+              colour: await nextStationColour(tx),
+              isDefault: true,
+              active: true,
+            })
+            .returning({ id: kitchenStations.id });
+          if (kitchenProfileIds.length > 0) {
+            await tx
+              .update(deviceProfiles)
+              .set({ kitchenViews: { station: { stationIds: [station!.id], zoneIds: null } } })
+              .where(inArray(deviceProfiles.id, kitchenProfileIds));
+          }
           break;
         }
         case "create-node":
@@ -550,10 +560,10 @@ export async function applyVenue(
 async function seedDeviceProfiles(
   tx: Transaction,
   profiles: Extract<VenueAction, { kind: "seed-device-profiles" }>["profiles"],
-): Promise<void> {
+): Promise<string[]> {
   const existing = new Set((await listDeviceProfiles(tx)).map((p) => p.name));
   const toCreate = profiles.filter((p) => !existing.has(p.name));
-  if (toCreate.length === 0) return;
+  if (toCreate.length === 0) return [];
 
   const admin = await listAdminHolders(tx);
   const personId = admin[0]?.id;
@@ -561,6 +571,7 @@ async function seedDeviceProfiles(
     throw new Error("applyVenue: seed-device-profiles before seed-admin");
   }
   const session = await startManagementSession(tx, { personId, method: "setup" });
+  const kitchenProfileIds: string[] = [];
   for (const profile of toCreate) {
     const created = await createDeviceProfile(tx, {
       managementSessionId: session.token,
@@ -569,6 +580,7 @@ async function seedDeviceProfiles(
       capabilities: profile.capabilities,
       inactivityTimeoutSeconds: profile.inactivityTimeoutSeconds,
     });
+    if (profile.formFactor === "kds") kitchenProfileIds.push(created.id);
     if (profile.starter !== null)
       await tx
         .update(deviceProfiles)
@@ -576,4 +588,5 @@ async function seedDeviceProfiles(
         .where(eq(deviceProfiles.id, created.id));
   }
   await endManagementSession(tx, session.token, "operation_finished");
+  return kitchenProfileIds;
 }

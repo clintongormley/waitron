@@ -580,9 +580,7 @@ describe("served by quantity (§12 item 5)", () => {
       .where(eq(ticketItems.workingOrderLineId, s.croq.id));
     expect(ticket!.firedAt).not.toBeNull();
     expect(ticket!.stationId).not.toBeNull();
-    expect(suite.db.all(sql`select id from device_profiles where kitchen_views <> '{}'`)).toEqual(
-      [],
-    );
+    expect(await withTransaction(suite.db, VENUE_SERVICE.readStationScreens)).toEqual([]);
 
     await serve(v, s.partyId, [{ lineId: s.croq.id, quantity: "4" }]);
 

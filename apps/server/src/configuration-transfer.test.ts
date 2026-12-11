@@ -5656,6 +5656,10 @@ it("transfers a profile's kitchen screens, leaving a retired profile's behind", 
     await VENUE_SERVICE.setProfileKitchenScreens(tx, retired!.id, {
       station: { stationIds: [grill!.id], zoneIds: null },
     });
+    const [defaultStation] = await tx
+      .select({ name: kitchenStations.name })
+      .from(kitchenStations)
+      .where(eq(kitchenStations.isDefault, true));
     return {
       till: till!.id,
       wall: wall!.id,
@@ -5663,6 +5667,7 @@ it("transfers a profile's kitchen screens, leaving a retired profile's behind", 
       retired: retired!.id,
       grill: grill!.id,
       terrace: terrace.id,
+      defaultStationName: defaultStation!.name,
     };
   });
   await retireProfile(original.retired);
@@ -5718,6 +5723,10 @@ it("transfers a profile's kitchen screens, leaving a retired profile's behind", 
       .sort((a, b) => String(a.profile).localeCompare(String(b.profile)));
   });
   expect(imported).toEqual([
+    {
+      profile: STARTER_PROFILE_NAMES.Kitchen.es,
+      screens: { station: { stations: [original.defaultStationName], zones: null } },
+    },
     {
       profile: "Pass till",
       screens: {
@@ -8207,7 +8216,11 @@ it("round-trips kitchen configuration without deleted rows and keeps empty profi
   expect(imported.courses[0]!.id).not.toBe(ids.live);
   expect(imported.stations.some((row) => row.name === "Retired pastry")).toBe(false);
   expect(imported.products).toEqual([]);
-  const [bound] = imported.screens;
+  const [boundProfile] = await targetSuite.db
+    .select({ id: deviceProfiles.id })
+    .from(deviceProfiles)
+    .where(eq(deviceProfiles.name, "Bound till"));
+  const bound = imported.screens.find(({ profileId }) => profileId === boundProfile!.id);
   expect(bound).toBeDefined();
   expect(bound!.profileId).not.toBe(ids.profile);
   expect(bound!.screens).toEqual({ station: { stationIds: [], zoneIds: null } });
