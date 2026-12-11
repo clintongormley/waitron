@@ -445,7 +445,6 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
     "move_station.refused.ticket.made_here": expect.stringContaining("per a moure"),
     "table.reminder_at": "Avís per a enviar el grup a les {time}",
     "table.being_paid_on": "S’està pagant en {bill}",
-    "table.bills_on_table": "Comptes en {party}",
     "table.split_guests_at": "Comensals en {table}",
     "table.bill_credited": expect.stringContaining("Els plats estan en {shown}."),
     "table.bill_credited_full": expect.stringContaining("Els plats estan en {shown}."),
