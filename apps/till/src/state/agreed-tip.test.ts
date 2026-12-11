@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDecimal, decimal, sumDecimals } from "@waitron/shared";
 import type { BillPaymentView } from "../api/payments-api.js";
-import { agreedShareTip, type AgreedTip } from "./agreed-tip.js";
+import { agreedItemsTip, agreedShareTip, type AgreedTip } from "./agreed-tip.js";
 
 type Paid = Pick<BillPaymentView, "state" | "tip"> & Partial<BillPaymentView>;
 
@@ -129,4 +129,71 @@ describe("an agreed percentage", () => {
 
 it("gives no part when nothing was agreed", () => {
   expect(part(null, [], 3)).toBeNull();
+});
+
+describe("the agreed tip on the dishes one guest pays for", () => {
+  const items = (
+    agreed: AgreedTip | null,
+    over: Partial<Parameters<typeof agreedItemsTip>[1]> = {},
+  ) =>
+    agreedItemsTip(agreed, {
+      dishes: "17.70",
+      outstanding: "73.20",
+      payments: [],
+      itemsTips: "0.00",
+      ...over,
+    });
+
+  it("gives a typed total's unpaid tip in proportion to the dishes' price, to the nearest cent", () => {
+    expect(items(typed)).toEqual({ tip: "1.62" });
+  });
+
+  it("gives all that is unpaid when the dishes are all that is left to pay", () => {
+    expect(items(typed, { dishes: "35.50", outstanding: "35.50", itemsTips: "3.45" })).toEqual({
+      tip: "3.25",
+    });
+  });
+
+  it("leaves out tips already taken on dishes paid for since, and those on the bill's payments", () => {
+    expect(items(typed, { itemsTips: "1.62" })).toEqual({ tip: "1.23" });
+    expect(items(typed, { payments: [received("2.24")] })).toEqual({ tip: "1.08" });
+  });
+
+  it("counts a tip given back on the bill as unpaid again", () => {
+    const paid = received("2.24", { refunds: [refund("2.24")] });
+    expect(items(typed, { payments: [paid] })).toEqual({ tip: "1.62" });
+  });
+
+  it("parts a run of dishes paid for so that they sum to the agreed tip", () => {
+    const run = [
+      { dishes: "17.70", outstanding: "73.20" },
+      { dishes: "20.00", outstanding: "55.50" },
+      { dishes: "35.50", outstanding: "35.50" },
+    ];
+    const parts: string[] = [];
+    for (const { dishes, outstanding } of run) {
+      const opens = items(typed, { dishes, outstanding, itemsTips: sumDecimals(parts.map(decimal)) });
+      parts.push(opens !== null && "tip" in opens ? opens.tip : "0.00");
+    }
+    expect(parts).toEqual(["1.62", "1.83", "3.25"]);
+    expect(sumDecimals(parts.map(decimal))).toBe("6.70");
+  });
+
+  it("gives no part of a typed total once it is all paid, or while a price is unknown", () => {
+    expect(items(typed, { itemsTips: "6.70" })).toBeNull();
+    expect(items(typed, { itemsTips: "5.00", payments: [received("2.00")] })).toBeNull();
+    expect(items(typed, { dishes: null })).toBeNull();
+    expect(items(typed, { outstanding: null })).toBeNull();
+  });
+
+  it("gives an agreed percentage of the dishes' price, unless it comes to no tip on it", () => {
+    const percent: AgreedTip = { kind: "percent", percent: 10 };
+    expect(items(percent)).toEqual({ percent: 10 });
+    expect(items(percent, { dishes: null })).toEqual({ percent: 10 });
+    expect(items(percent, { dishes: "0.04" })).toBeNull();
+  });
+
+  it("gives no part when nothing was agreed", () => {
+    expect(items(null)).toBeNull();
+  });
 });

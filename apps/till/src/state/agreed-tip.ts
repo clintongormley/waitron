@@ -1,7 +1,10 @@
 import {
   compareDecimal,
   decimal,
+  divideDecimal,
   equalShare,
+  MONEY_SCALE,
+  multiplyDecimal,
   subtractDecimal,
   sumDecimals,
   type Decimal,
@@ -36,8 +39,46 @@ export function agreedShareTip(
     const { percent } = agreed;
     return on.share !== null && chosenGuestTip(on.share, percent) === null ? null : { percent };
   }
-  const since = on.payments.filter(({ id }) => !agreed.before.includes(id));
-  const unpaid = subtractDecimal(decimal(agreed.tip), tipsOn(since));
-  if (on.guestsLeft < 1 || compareDecimal(unpaid, decimal("0")) <= 0) return null;
+  const unpaid = unpaidOf(agreed, on.payments, decimal("0"));
+  if (on.guestsLeft < 1 || unpaid === null) return null;
   return { tip: equalShare(unpaid, on.guestsLeft) };
+}
+
+/** What is left of a typed total once the tips of the bill's payments since, and `elsewhere`, are
+ * taken off it; null where nothing is. */
+function unpaidOf(
+  agreed: Extract<AgreedTip, { kind: "total" }>,
+  payments: readonly BillPaymentView[],
+  elsewhere: Decimal,
+): Decimal | null {
+  const since = payments.filter(({ id }) => !agreed.before.includes(id));
+  const unpaid = subtractDecimal(subtractDecimal(decimal(agreed.tip), tipsOn(since)), elsewhere);
+  return compareDecimal(unpaid, decimal("0")) <= 0 ? null : unpaid;
+}
+
+/** The part of the agreed tip on the dishes one guest pays for, priced `dishes`, null where there is
+ * none. A typed total's is what is unpaid of it in proportion to the bill's price still to pay,
+ * `outstanding`. Dishes paid for leave with their tip on a bill of their own, so this bill's
+ * `payments` never show it: `itemsTips` is the sum of those tips since the agreement. */
+export function agreedItemsTip(
+  agreed: AgreedTip | null,
+  on: {
+    dishes: string | null;
+    outstanding: string | null;
+    payments: readonly BillPaymentView[];
+    itemsTips: string;
+  },
+): GuestTipPart | null {
+  if (agreed === null) return null;
+  if (agreed.kind === "percent") {
+    const { percent } = agreed;
+    return on.dishes !== null && chosenGuestTip(on.dishes, percent) === null ? null : { percent };
+  }
+  if (on.dishes === null || on.outstanding === null) return null;
+  const unpaid = unpaidOf(agreed, on.payments, decimal(on.itemsTips));
+  if (unpaid === null) return null;
+  const dishes = decimal(on.dishes);
+  const outstanding = decimal(on.outstanding);
+  if (compareDecimal(dishes, outstanding) >= 0) return { tip: unpaid };
+  return { tip: divideDecimal(multiplyDecimal(unpaid, dishes), outstanding, MONEY_SCALE) };
 }
