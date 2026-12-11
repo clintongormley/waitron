@@ -29,6 +29,7 @@ export interface FloorDetailsOptions {
   primary: FloorMenuPrimary | undefined;
   actions: boolean;
   canAnswerWarnings: boolean;
+  answeringWarnings: ReadonlySet<string>;
   tables: readonly TableState[];
   offersJoinWith: boolean;
   api: TillApi | undefined;
@@ -52,6 +53,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .now=${options.now}
     .actions=${options.actions}
     .canAnswerWarnings=${options.canAnswerWarnings}
+    .answeringWarnings=${options.answeringWarnings}
     .tables=${options.tables}
     .offersJoinWith=${options.offersJoinWith}
     .api=${options.api}
@@ -137,6 +139,7 @@ export function floorTableHeader(
   jobs: TemplateResult | typeof nothing,
   outstanding?: string | null,
   canAnswerWarnings = false,
+  answeringWarnings: ReadonlySet<string> = new Set(),
 ): TemplateResult {
   return html`<header class="table-menu-header">
       <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
@@ -148,7 +151,7 @@ export function floorTableHeader(
         ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
       </div>
     </header>
-    ${table.party === null ? nothing : tableWarningBand([table], now, canAnswerWarnings)}`;
+    ${table.party === null ? nothing : tableWarningBand([table], now, canAnswerWarnings, answeringWarnings)}`;
 }
 
 export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {

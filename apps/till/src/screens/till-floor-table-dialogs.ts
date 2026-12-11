@@ -248,6 +248,7 @@ export class FloorTableDialogs {
       primary: this.#detailsPrimary(table, details.draft),
       actions: host.canChangeToday,
       canAnswerWarnings: host.canAnswerWarnings,
+      answeringWarnings: host.answeringWarnings,
       tables: host.tables,
       offersJoinWith: layoutEdits.offersJoinWith(table),
       api: host.api,

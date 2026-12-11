@@ -12174,6 +12174,7 @@ export class TillApp extends LitElement {
       .sendPending=${this.#tableAllergy.sendPending(draft)}
       .allergyAsking=${this.#tableAllergy.open}
       .canAnswerWarnings=${this.capabilities.includes("take-orders")}
+      .answeringWarnings=${this.#warningAnswers.pending}
       .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#menuOffers.tableProductSelectable}
@@ -12416,6 +12417,7 @@ export class TillApp extends LitElement {
           .sendPending=${this.#tableAllergy.sendPending(draft)}
           .allergyAsking=${this.#tableAllergy.open}
           .canAnswerWarnings=${this.capabilities.includes("take-orders")}
+          .answeringWarnings=${this.#warningAnswers.pending}
           .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#menuOffers.tableProductSelectable}

@@ -5,6 +5,7 @@ import { setLocale } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import { CLOSED_NOTICE_GUARD_MS } from "./table-status.js";
 import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
+import { warningAnswerKey } from "./step-chip.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { WtToast } from "@waitron/ui";
 
@@ -133,6 +134,27 @@ it("keeps the answers on their own line under the words in a wide band", async (
   expect(answers).toHaveLength(2);
   for (const answer of answers)
     expect(answer.getBoundingClientRect().top).toBeGreaterThanOrEqual(text.bottom - 1);
+});
+
+it("disables both answers while an answer to the party's shown deadline is pending", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
+  const p = party();
+  const dueAt = "2026-10-10T11:00:00Z";
+  const { el } = await mountBand({
+    party: p,
+    tables: [row(p, { signals: [{ kind: "quiet_table", dueAt }] })],
+    canAnswerWarnings: true,
+    answeringWarnings: new Set([
+      warningAnswerKey({ partyId: "p1", dueAt: "2026-10-10T10:55:00Z" }),
+    ]),
+  });
+  const disabled = () =>
+    [...band(el)!.querySelectorAll<HTMLButtonElement>("wt-button")].map((each) => each.disabled);
+  expect(disabled()).toEqual([false, false]);
+  el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p1", dueAt })]);
+  await el.updateComplete;
+  expect(disabled()).toEqual([true, true]);
 });
 
 it("updates the warning’s elapsed minutes while the order stays open", async () => {

@@ -202,6 +202,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) offersJoinWith = true;
   /** The device's profile allows `take-orders`, so a warning can be answered. */
   @property({ attribute: false }) canAnswerWarnings = false;
+  @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
   @property({ attribute: false }) primary?: FloorMenuPrimary;
   @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
 
@@ -428,7 +429,15 @@ export class TillTableDetailsSheet extends LitElement {
         if (!event.detail.open && this.isConnected) this.#emit("details-close");
       }}
     >
-      ${floorTableHeader(table, heading, now, details, this.#outstanding, this.canAnswerWarnings)}
+      ${floorTableHeader(
+        table,
+        heading,
+        now,
+        details,
+        this.#outstanding,
+        this.canAnswerWarnings,
+        this.answeringWarnings,
+      )}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
       ${
         this.moveDelivery && table.movableDeliveries?.length

@@ -12,6 +12,7 @@ import {
 } from "../widgets/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
+import { warningAnswerKey } from "../widgets/step-chip.js";
 import "./till-table-order-screen.js";
 import "../widgets/table-details-sheet.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -456,6 +457,35 @@ describe("Table and bill actions", () => {
       }
     },
   );
+
+  it("disables a quiet table's answers on the screen while one is pending", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const el = await mountScreen({ party: namedParty, activeTableId: "t5" });
+      el.canAnswerWarnings = true;
+      el.tables = el.tables.map((row) => ({ ...row, signals: [quietWarning(openedAt)] }));
+      el.answeringWarnings = new Set([warningAnswerKey({ partyId: namedParty.id, dueAt: "x" })]);
+      await resized(el);
+      const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+      await band.updateComplete;
+      const disabled = () =>
+        [
+          ...band.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+            "[data-table-warning-band] wt-button",
+          ),
+        ].map((each) => each.disabled);
+      expect(disabled()).toEqual([false, false]);
+      el.answeringWarnings = new Set([
+        warningAnswerKey({ partyId: namedParty.id, dueAt: openedAt }),
+      ]);
+      await el.updateComplete;
+      await band.updateComplete;
+      expect(disabled()).toEqual([true, true]);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
 
   it("opens table choices from the table row in a sheet at the bottom of a phone", async () => {
     await page.viewport(390, 844);

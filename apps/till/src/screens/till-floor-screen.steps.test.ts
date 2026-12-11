@@ -493,6 +493,23 @@ describe("till-floor-screen: a table's order warning", () => {
     },
   );
 
+  it("hands the table's details the answers still pending", async () => {
+    const el = await mount([seated({ today: today(), signals: [quietWarning(inMinutes(0))] })], {
+      map: true,
+    });
+    el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p9", dueAt: inMinutes(0) })]);
+    el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
+      new CustomEvent("wt-table-details", {
+        detail: { tableId: "t9" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector("till-table-details-sheet")!;
+    expect(sheet.answeringWarnings).toBe(el.answeringWarnings);
+  });
+
   it("keeps a button card for a table with no warning", async () => {
     const el = await mount([seated()]);
     expect(cardOf(el).tagName).toBe("BUTTON");

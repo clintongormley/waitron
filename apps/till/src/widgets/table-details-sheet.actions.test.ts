@@ -4,6 +4,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-details-sheet.js";
 import type { TillTableDetailsSheet } from "./table-details-sheet.js";
+import { warningAnswerKey } from "./step-chip.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 
 afterEach(() => {
@@ -120,6 +121,26 @@ it.each([
     expect(heard).toEqual([{ tableId: "t1", partyId: "p1", kind, dueAt, answer: "snooze" }]);
   },
 );
+
+it("disables both answers while an answer to the party's shown deadline is pending", async () => {
+  const dueAt = "2026-11-28T20:05:00.000Z";
+  const el = await mount({
+    canAnswerWarnings: true,
+    answeringWarnings: new Set([
+      warningAnswerKey({ partyId: "p1", dueAt: "2026-11-28T20:00:00.000Z" }),
+    ]),
+    now: Date.parse("2026-11-28T20:07:00.000Z"),
+    table: table({ party, signals: [{ kind: "quiet_table", dueAt }] }),
+  });
+  const disabled = () =>
+    [
+      ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-table-warning-band] wt-button"),
+    ].map((each) => each.disabled);
+  expect(disabled()).toEqual([false, false]);
+  el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p1", dueAt })]);
+  await el.updateComplete;
+  expect(disabled()).toEqual([true, true]);
+});
 
 it("offers Checked after Snooze 5 min only for the Check the table warning", async () => {
   const dueAt = "2026-11-28T20:05:00.000Z";

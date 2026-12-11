@@ -368,3 +368,27 @@ it("snoozes from the order and removes its warning after the Floor refresh", asy
   expect(snooze).toHaveBeenCalledExactlyOnceWith("t4", "quiet_table", "v1", warning.dueAt);
   await expect.poll(() => band()?.querySelector("[data-table-warning-band]")).toBeNull();
 });
+
+it("shows the order's warning answers disabled while its Snooze is pending", async () => {
+  resetAllergyFixture();
+  await pageAt(390, 844);
+  const warning = { ...noOrderWarning(), kind: "quiet_table" as const };
+  const snoozed = deferred<undefined>();
+  const snooze = vi.fn(() => snoozed.promise);
+  const { el } = await mountApp({
+    getTill: vi.fn().mockResolvedValue({ ...till("pos"), capabilities: ["take-orders"] }),
+    snoozeTableWarning: snooze,
+    getTablesState: vi.fn(async () => [
+      { ...table4, signals: snooze.mock.calls.length === 0 ? [warning] : [] },
+    ]),
+  });
+  const order = await openTable(el);
+  await showView(order, "order");
+  const band = () => order.shadowRoot?.querySelector("till-table-warning-band")?.shadowRoot;
+  const answers = () => [...(band()?.querySelectorAll<HTMLButtonElement>("wt-button") ?? [])];
+  await expect.poll(() => answers().map((button) => button.disabled)).toEqual([false, false]);
+  await userEvent.click(answers()[0]!);
+  await expect.poll(() => answers().map((button) => button.disabled)).toEqual([true, true]);
+  snoozed.resolve(undefined);
+  await expect.poll(() => band()?.querySelector("[data-table-warning-band]")).toBeNull();
+});
