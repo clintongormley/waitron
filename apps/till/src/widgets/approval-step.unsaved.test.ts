@@ -84,6 +84,11 @@ async function back(app: ApprovalLeaveApp, sheet: ApprovalLeaveApp["sheet"]) {
   const host = app.shadowRoot!.querySelector(sheet)!;
   await host.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
 }
+/** What the sheet sends when it is swiped down by its grip. */
+async function swipe(app: ApprovalLeaveApp, sheet: ApprovalLeaveApp["sheet"]) {
+  const host = app.shadowRoot!.querySelector(sheet)!;
+  await host.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("swipe");
+}
 async function escape(form: TillSupervisorOverrideDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!.focus();
   await userEvent.keyboard("{Escape}");
@@ -148,5 +153,22 @@ it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
     await back(app, sheet);
     expect((await question(app)).open).toBe(false);
     expect(app.closed).toBe(0);
+  },
+);
+
+it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
+  "%s: a swipe down with digits typed asks first, and closes the sheet only on Discard",
+  async (sheet) => {
+    const { app, form } = await mountStep(sheet);
+    await typeApproverPin(form, "12");
+    await swipe(app, sheet);
+    expect((await question(app)).open).toBe(true);
+    expect(app.closed).toBe(0);
+    await answer(app, "keep");
+    expect(app.closed).toBe(0);
+    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(2);
+    await swipe(app, sheet);
+    await answer(app, "discard");
+    await expect.poll(() => app.closed).toBe(1);
   },
 );

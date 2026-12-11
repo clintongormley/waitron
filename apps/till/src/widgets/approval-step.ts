@@ -66,7 +66,7 @@ export function leaveApproval(
   if (step === null) proceed();
   else
     step.requestLeave(
-      reason === "escape" || reason === "backdrop" || reason === "navigation" ? reason : "cancel",
+      reason === "swipe" ? "backdrop" : reason === "close" ? "cancel" : reason,
       proceed,
     );
 }
