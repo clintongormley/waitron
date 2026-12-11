@@ -1056,9 +1056,12 @@ describe("A1976 the box floats above the foot in every case, and moves no button
         ".confirm",
       )!;
       const kept = [foot, confirm];
+      const raised = (el as unknown as { errorKey: CounterError }).errorKey;
       await still(el, foot);
+      await userEvent.click(close(boxes(el)[0]!)!);
+      await expect.poll(() => boxes(el)).toEqual([]);
       const before = await settled(kept);
-      if (error !== undefined) await refuse(el, error);
+      await refuse(el, error ?? raised);
       await expectFloats(el, foot, kept, before);
     },
   );
