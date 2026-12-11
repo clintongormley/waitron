@@ -1215,6 +1215,7 @@ export class TillBillPayDialog extends LitElement {
     const items = this.#itemsChild() === "items-review";
     const on = this.chosenWay === "whole" ? "rest" : items ? "items" : "share";
     if (!this.#splitsOnScreen || (on === "share" && this.chosenWay !== "share")) return;
+    if (on === "rest" && !this.tableTip.restAsked(this.balance?.workingOrderId)) return;
     if (this.guestFacts === null || !this.#tipByCard) return;
     [this.cardTip, this.quietTip] = ["", false];
     this.#guests.ask(on);

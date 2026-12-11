@@ -2153,6 +2153,21 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(box.sent()).toHaveLength(1);
   });
 
+  it("asks nobody after An amount's Next when nothing was agreed and no dishes were paid for", async () => {
+    const box = boxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "20");
+    await reviewAmount(el);
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    await next(el);
+
+    await expect.poll(() => quietPay(el)).not.toBeNull();
+    expect(guest(el)).toBeNull();
+  });
+
 });
 
 /** Presses Continue under the dishes chosen, as `reviewItems` does, but leaves the guest's screen
