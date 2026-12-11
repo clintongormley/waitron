@@ -244,12 +244,19 @@ describe("till-floor-screen: the map's Key", () => {
           ),
         )
         .toEqual(["7", "8", "9"]);
-      const roomTitle = getComputedStyle(room.querySelector("button")!);
+      const roomTitle = room.querySelector("button span")!;
+      const roomTitleStyle = getComputedStyle(roomTitle);
+      const firstLineTop = (title: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        return range.getBoundingClientRect().top;
+      };
       const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
       for (const card of [busy!, quiet!]) {
         const title = card.querySelector<HTMLElement>("button span")!;
-        expect.soft(getComputedStyle(title).fontSize).toBe(roomTitle.fontSize);
-        expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitle.fontWeight);
+        expect.soft(getComputedStyle(title).fontSize).toBe(roomTitleStyle.fontSize);
+        expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitleStyle.fontWeight);
+        expect.soft(Math.abs(firstLineTop(title) - firstLineTop(roomTitle))).toBeLessThanOrEqual(2);
         expect
           .soft(card.getBoundingClientRect().bottom)
           .toBeCloseTo(room.getBoundingClientRect().bottom);

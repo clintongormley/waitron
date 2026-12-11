@@ -55,7 +55,10 @@ export const floorCounterCardStyles = css`
   ${orderNumberStyles}
   .floor-counter-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, var(--wt-till-table-card-min-width) + var(--wt-space-2)), 1fr)
+    );
     gap: var(--wt-space-4);
     min-inline-size: 0;
   }
@@ -88,6 +91,10 @@ export const floorCounterCardStyles = css`
     font: inherit;
     text-align: start;
     cursor: pointer;
+  }
+  :host([data-wide-floor]) .floor-counter-card button {
+    align-items: start;
+    padding-block: var(--counter-card-inset) 0;
   }
   .floor-counter-card button span {
     overflow: hidden;
