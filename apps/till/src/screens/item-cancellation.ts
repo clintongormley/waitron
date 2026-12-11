@@ -39,6 +39,7 @@ import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
+import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
 /** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it.
  * `amountsKnown`: the screen found every dish of the row on an open bill whose summary is at its
