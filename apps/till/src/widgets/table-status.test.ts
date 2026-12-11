@@ -116,6 +116,25 @@ it.each([true, false])(
   },
 );
 
+it("keeps the answers on their own line under the words in a wide band", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
+  const p = party();
+  const { el, host } = await mountBand({
+    party: p,
+    tables: [row(p, { signals: [{ kind: "quiet_table", dueAt: "2026-10-10T11:00:00Z" }] })],
+    canSnoozeWarnings: true,
+  });
+  host.style.width = "900px";
+  await el.updateComplete;
+  const strip = band(el)!;
+  const text = strip.firstElementChild!.getBoundingClientRect();
+  const answers = [...strip.querySelectorAll("wt-button")];
+  expect(answers).toHaveLength(2);
+  for (const answer of answers)
+    expect(answer.getBoundingClientRect().top).toBeGreaterThanOrEqual(text.bottom - 1);
+});
+
 it("updates the warning’s elapsed minutes while the order stays open", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(new Date("2026-10-10T11:04:59Z"));
