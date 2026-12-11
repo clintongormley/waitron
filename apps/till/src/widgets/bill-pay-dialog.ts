@@ -1569,7 +1569,7 @@ export class TillBillPayDialog extends LitElement {
 
   showSplit(open: boolean): void {
     this.#stopAsking();
-    if (this.#guests.tippedOn !== null) this.#dropTip();
+    if (this.#guests.tippedOn !== null) this.#dropTip(false);
     if (!open) this.shareWays = this.chosenWay === "share";
     this.splitShown = open
       ? new SplitOpening(

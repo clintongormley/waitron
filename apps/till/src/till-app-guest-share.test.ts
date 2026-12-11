@@ -1957,6 +1957,23 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(share(el)?.share?.opens).toEqual({ tip: "2.54" });
   });
 
+  it("keeps the agreement when the guest paying the rest took their tip and the rest is then split", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    expect(share(el)?.share?.opens).toEqual({ tip: "5.08" });
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("60.58"));
+    await split(el, 2);
+
+    await guestAsked(el, 1, 2);
+    expect(share(el)?.share?.opens).toEqual({ tip: "2.54" });
+    expect(box.tips()).toEqual(["1.62"]);
+    expect(moneyPlus(box.tips()[0]!, moneyPlus("2.54", "2.54"))).toBe("6.70");
+  });
+
   it("carries the agreement to the bill the box reopens a printed bill as", async () => {
     const box = itemsBoxOf();
     const pay = box.api.payForItems.getMockImplementation()!;
