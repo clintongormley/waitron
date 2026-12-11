@@ -766,7 +766,7 @@ describe("drawn as a step inside a sheet", () => {
     setLocale("es-ES");
     el.requestUpdate();
     await el.updateComplete;
-    await userEvent.click(page.getByRole("combobox", { name: /Quién aprueba/ }));
+    await userEvent.click(page.getByRole("combobox", { name: t("override.who_approves") }));
     await userEvent.click(page.getByRole("option", { name: "Responsable", exact: true }));
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
