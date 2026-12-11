@@ -57,7 +57,7 @@ type ReaderRequest = Parameters<TillApi["pay"]>[0];
 /** Cash or a hand-keyed card, from the window or from Pay (`payId`); or Pay's reader card. */
 type FoundWay =
   | { payId?: number; tender: Tender }
-  | { payId: number; reader: { readerId?: string }; owed: string };
+  | { payId: number; reader: Pick<ReaderRequest, "readerId" | "simulationOutcome">; owed: string };
 
 export interface FoundBillPayHost {
   submitting(): boolean;
@@ -123,7 +123,12 @@ export class FoundBillPay {
       detail.method === "card"
         ? {
             payId,
-            reader: detail.readerId === undefined ? {} : { readerId: detail.readerId },
+            reader: {
+              ...(detail.readerId === undefined ? {} : { readerId: detail.readerId }),
+              ...(detail.simulationOutcome === undefined
+                ? {}
+                : { simulationOutcome: detail.simulationOutcome }),
+            },
             owed: bill.stillOwed,
           }
         : { payId, tender: wholeTender(detail, bill.stillOwed) },
