@@ -74,6 +74,8 @@ export interface ReopenedBill extends Omit<SplitAfterPrint, "invoice"> {
   party: { id: string; revision: number };
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
   lineCopies: Map<string, string>;
+  /** When the printed bill's meal had ended by ({@link mealEndOf}). */
+  mealEndedBy: string;
 }
 
 /**
@@ -165,7 +167,27 @@ export async function reopenToSplitIn(
     correctiveNumber: await readInvoiceNumber(tx, correctiveId),
     party: { id: partyId, revision },
     lineCopies: opened.lineCopies,
+    mealEndedBy: await mealEndOf(tx, invoice.id),
   };
+}
+
+/** When the meal of the bill that issued `saleId` ended: the sale's operation date when it has one,
+ * otherwise the moment it was issued. */
+async function mealEndOf(tx: Transaction, saleId: SaleId): Promise<string> {
+  const [sale] = await tx
+    .select({
+      issuedAt: sales.issuedAt,
+      offsetMinutes: sales.issuedOffsetMinutes,
+      supplyDay: sales.supplyDay,
+    })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  if (sale!.supplyDay === null) return sale!.issuedAt;
+  // Noon of that day at the issue's offset: a change of clocks since moves it by an hour at most,
+  // still inside the day.
+  return new Date(
+    Date.parse(`${sale!.supplyDay}T12:00:00.000Z`) - sale!.offsetMinutes * 60_000,
+  ).toISOString();
 }
 
 /** Where a reopened bill moves to, a table or the counter of a zone, with the party and the bills
@@ -220,12 +242,13 @@ async function reopenedAnswer(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
-  { billId, correctiveNumber }: ReopenedBill,
+  { billId, correctiveNumber, mealEndedBy }: ReopenedBill,
   personId: string,
 ): Promise<SplitAfterPrint> {
   const invoice = await issueIfFullyPaid(tx, deps, cfg, billId, personId, {
     moneyMoved: true,
     datedByLatestAcceptance: true,
+    mealEndedBy,
   });
   return { billId, correctiveNumber, ...(invoice === null ? {} : { invoice }) };
 }

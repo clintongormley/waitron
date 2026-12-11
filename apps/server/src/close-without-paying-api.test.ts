@@ -34,7 +34,7 @@ import {
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { civilDateOf, currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import {
   AppError,
   centsToDecimal,
@@ -623,34 +623,19 @@ describe("closing it", () => {
         .orderBy(sql`${invoiceRecords}.rowid`)
     ).map((record) => record.saleId!);
 
-  /** Moves the bill's payments back a day when `earlier`, past the guard that keeps a payment's
-   * time fixed; answers the venue's calendar day they were taken on, as a record writes it. */
-  async function paidOn(bill: CloseBill, earlier: boolean): Promise<string> {
-    const guard = "bill_payments_guard_update";
-    const [{ ddl }] = venue.db.all<{ ddl: string }>(
-      sql`select sql as ddl from sqlite_master where name = ${guard}`,
-    ) as [{ ddl: string }];
-    if (earlier) {
-      venue.db.run(sql.raw(`drop trigger ${guard}`));
-      try {
-        venue.db.run(sql`update bill_payments
-          set created_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '-1 day')
-          where working_order_id = ${bill.tabId}`);
-      } finally {
-        venue.db.run(sql.raw(ddl));
-      }
-    }
-    const [{ createdAt }] = venue.db.all<{ createdAt: string }>(
-      sql`select created_at as createdAt from bill_payments where working_order_id = ${bill.tabId}`,
-    ) as [{ createdAt: string }];
-    const { timeZone } = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
-    return civilDateOf(new Date(createdAt), timeZone).split("-").reverse().join("-");
+  /** Every clock the venue reads, its fiscal one included, reads `Date`: this fixes them all at
+   * `time` of November 2026 (Europe/Madrid, UTC+1) until the test ends. */
+  function clockAt(time: string) {
+    vi.setSystemTime(new Date(`2026-11-${time}:00.000+01:00`));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
   }
 
-  /** The record's sale date and issue date, compared with `paid`, the day of its payments. */
-  const datedAgainst = (paid: string, { operationDate, issuedOn }: FiledInvoiceRecord) => ({
+  /** The record's sale date and issue date. */
+  const datesOf = ({ operationDate, issuedOn }: FiledInvoiceRecord) => ({
     operationDate,
-    issuedOnPaymentDay: issuedOn === paid,
+    issuedOn,
   });
 
   /** Closes the bill, checking that a receipt prints exactly when the window says so; answers what
@@ -1375,21 +1360,59 @@ describe("closing it", () => {
       });
     });
 
-    it.each([
-      ["the day before: files the day it was paid as the sale date", true],
-      ["the same day: files no sale date", false],
-    ])("6.00 paid %s", async (_, earlier) => {
-      const bill = await refusedPartPaid("6.00", false, "bill.served_dishes_paid");
-      const paid = await paidOn(bill, earlier);
+    // Each step at "day hour" of November, the bill opened at the first; the meal ends at the
+    // earliest of its printing, its last payment and the end of its business day.
+    it.each<[string, [string, "pay" | "print" | "reopen"][], object]>([
+      [
+        "paid on the 9th, printed and reopened on the 10th: the day it was paid",
+        [
+          ["09T13:00", "pay"],
+          ["10T13:00", "print"],
+          ["10T14:00", "reopen"],
+        ],
+        { operationDate: "09-11-2026", issuedOn: "10-11-2026" },
+      ],
+      [
+        "printed on the 9th, paid on the 10th, reopened on the 11th: the day it was printed",
+        [
+          ["09T13:00", "print"],
+          ["10T13:00", "pay"],
+          ["11T13:00", "reopen"],
+        ],
+        { operationDate: "09-11-2026", issuedOn: "11-11-2026" },
+      ],
+      [
+        "printed on the 11th, its business day of the 9th long over, paid and reopened then: the day that business day ended",
+        [
+          ["11T13:00", "print"],
+          ["11T14:00", "pay"],
+          ["11T15:00", "reopen"],
+        ],
+        { operationDate: "10-11-2026", issuedOn: "11-11-2026" },
+      ],
+      [
+        "paid, printed and reopened on the 9th: no sale date",
+        [
+          ["09T13:00", "pay"],
+          ["09T14:00", "print"],
+          ["09T15:00", "reopen"],
+        ],
+        { operationDate: undefined, issuedOn: "09-11-2026" },
+      ],
+    ])("6.00 paid, opened on the 9th at 12:00, %s", async (_, steps, dates) => {
+      clockAt("09T12:00");
+      const bill = await soupServed();
+      let again: Awaited<ReturnType<typeof reopened>> | undefined;
+      for (const [time, step] of steps) {
+        clockAt(time);
+        if (step === "pay") await payCash(bill, "6.00");
+        else if (step === "print") await print(bill);
+        else again = await reopened(bill, true);
+      }
 
-      const again = await reopened(bill, true);
-      const receipt = again.credit[1]!;
+      const receipt = again!.credit[1]!;
       expect(receipt).toMatchObject({ kind: "F2", total: "6.00" });
-      expect(datedAgainst(paid, receipt)).toEqual(
-        earlier
-          ? { operationDate: paid, issuedOnPaymentDay: false }
-          : { operationDate: undefined, issuedOnPaymentDay: true },
-      );
+      expect(datesOf(receipt)).toEqual(dates);
     });
 
     it("10.00 paid on account, more than the soup: refused, writing nothing", async () => {
@@ -2032,21 +2055,52 @@ describe("closing it", () => {
       expect(await departureOf(bill)).toMatchObject([{ amount: 1300 }]);
     });
 
-    it.each([
-      ["the day before: files the day it was paid as the sale date", true],
-      ["the same day: files no sale date", false],
-    ])("5.00 paid %s", async (_, earlier) => {
+    // Each payment at "day hour" of November, the bill opened on the 9th at 12:00; an advance with
+    // its own receipt is not the bill's payment, so it never dates the rest's receipt.
+    it.each<[string, [string, string, boolean][], string, string, object]>([
+      [
+        "5.00 paid on the 9th, closed on the 10th: the day it was paid",
+        [["09T13:00", "5.00", false]],
+        "10T13:00",
+        "6.00",
+        { operationDate: "09-11-2026", issuedOn: "10-11-2026" },
+      ],
+      [
+        "5.00 paid and closed on the 9th: no sale date",
+        [["09T13:00", "5.00", false]],
+        "09T14:00",
+        "6.00",
+        { operationDate: undefined, issuedOn: "09-11-2026" },
+      ],
+      [
+        "2.00 paid on the 9th, 2.00 on account on the 10th, closed on the 10th: the day of the 2.00",
+        [
+          ["09T13:00", "2.00", false],
+          ["10T13:00", "2.00", true],
+        ],
+        "10T14:00",
+        "4.00",
+        { operationDate: "09-11-2026", issuedOn: "10-11-2026" },
+      ],
+      [
+        "2.00 on account on the 9th, closed on the 10th: no sale date",
+        [["09T13:00", "2.00", true]],
+        "10T13:00",
+        "4.00",
+        { operationDate: undefined, issuedOn: "10-11-2026" },
+      ],
+    ])("%s", async (_, payments, closedAt, total, dates) => {
+      clockAt("09T12:00");
       const bill = await soupServed();
-      await payCash(bill, "5.00");
-      const paid = await paidOn(bill, earlier);
+      for (const [time, amount, onAccount] of payments) {
+        clockAt(time);
+        await payCash(bill, amount, onAccount);
+      }
+      clockAt(closedAt);
 
       const { filed } = await closed(bill);
-      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
-      expect(datedAgainst(paid, filed[0]!)).toEqual(
-        earlier
-          ? { operationDate: paid, issuedOnPaymentDay: false }
-          : { operationDate: undefined, issuedOnPaymentDay: true },
-      );
+      expect(filed).toMatchObject([{ kind: "F2", total }]);
+      expect(datesOf(filed[0]!)).toEqual(dates);
     });
 
     it("takes nothing off a bill handed over whole", async () => {
