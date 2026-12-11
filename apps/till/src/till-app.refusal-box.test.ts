@@ -1257,6 +1257,42 @@ describe("A1976 the box says a payment's outcome once, and never covers the next
     await expectClear(el, confirmOf(order));
   });
 
+  /** The box's top stands one `--wt-space-4` below `button`'s bottom, within a pixel. */
+  async function expectGapAbove(el: TillApp, button: HTMLElement): Promise<void> {
+    const gap = parseFloat(getComputedStyle(button).getPropertyValue("--wt-space-4"));
+    await expect
+      .poll(() => {
+        const top = Math.min(...boxes(el).map((box) => bar(box).getBoundingClientRect().top));
+        return Math.round((top - button.getBoundingClientRect().bottom) * 10) / 10;
+      })
+      .toSatisfy((drawn: number) => Math.abs(drawn - gap) <= 1);
+  }
+
+  it.each(
+    [
+      [390, 844] as const,
+      [390, 667] as const,
+      [844, 390] as const,
+      WIDE,
+      [1280, 800] as const,
+    ].flatMap((size) => [14, 16].map((font) => [size[0], size[1], font] as const)),
+  )(
+    "at %i×%i in %i px text, Confirm payment stops one gap above the box, clear of its shadow",
+    async (w, h, font) => {
+      const { el, order } = await unanswered([w, h], "cash", font);
+      await expectGapAbove(el, confirmOf(order));
+    },
+  );
+
+  it.each([PHONE, [1280, 800] as const])(
+    "at %i×%i, a card payment that got no answer leaves its Confirm payment clear of the box",
+    async (w, h) => {
+      const { el, order } = await unanswered([w, h], "card");
+      await expectClear(el, confirmOf(order));
+      await expectGapAbove(el, confirmOf(order));
+    },
+  );
+
   it.each(both)(
     "at %i×%i, the box raised over Confirm payment again leaves it clear",
     async (w, h) => {

@@ -162,26 +162,40 @@ export class RefusalBox implements ReactiveController {
     }
     if (stack === null || foot === undefined) {
       style.removeProperty("--till-refusal-top");
-      style.removeProperty("--till-refusal-room");
+      this.#leaveRoom(style, foot !== undefined);
       this.#revealed = "";
       return;
     }
     const dragging = foot.querySelector("till-drag-bin") !== null;
     stack.style.visibility = dragging ? "hidden" : "";
     const height = stack.offsetHeight;
-    const gap = parseFloat(getComputedStyle(foot).getPropertyValue("--wt-space-2"));
+    const tokens = getComputedStyle(foot);
+    const gap = parseFloat(tokens.getPropertyValue("--wt-space-2"));
+    // The box's shadow (`--wt-shadow-2`: 0 8px 24px) reaches at most 16 px above it.
+    const clear = parseFloat(tokens.getPropertyValue("--wt-space-4"));
     const bottom = innerHeight - foot.getBoundingClientRect().top + gap;
     stack.style.bottom = `${bottom}px`;
     style.setProperty("--till-refusal-top", `${bottom + height}px`);
-    style.setProperty("--till-refusal-room", `${height + 2 * gap}px`);
+    style.setProperty("--till-refusal-room", `${height + gap + clear}px`);
     const shown = `${height} ${stack.textContent}`;
     if (dragging || shown === this.#revealed) return;
     this.#revealed = shown;
     const step = this.#from?.nextStep();
     const over =
-      step && step.getBoundingClientRect().bottom - (innerHeight - bottom - height - gap);
+      step && step.getBoundingClientRect().bottom - (innerHeight - bottom - height - clear);
     if (over !== undefined && over > 0) scrollAreaOf(step!).scrollBy({ top: over });
   };
+
+  /** Takes away the room under the next step but for the part the page is scrolled into, so the
+   * box going moves nothing. */
+  #leaveRoom(style: CSSStyleDeclaration, footShown: boolean): void {
+    const room = parseFloat(style.getPropertyValue("--till-refusal-room"));
+    const step = footShown && room > 0 ? this.#from?.nextStep() : undefined;
+    const area = step && scrollAreaOf(step);
+    const used = area ? area.scrollTop + area.clientHeight - (area.scrollHeight - room) : 0;
+    if (used > 0) style.setProperty("--till-refusal-room", `${used}px`);
+    else style.removeProperty("--till-refusal-room");
+  }
 
   /** The person changed a dish, their next action: what was refused before it goes, except what
    * became of a payment, which a dish does nothing about. */
