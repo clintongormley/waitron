@@ -1,0 +1,598 @@
+import { count, eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "../client.js";
+import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
+import { CORE_MIGRATIONS } from "../migrations.js";
+import { UNIQUE_VIOLATION } from "../sql-state.js";
+import { withTransaction } from "../tenancy.js";
+import { captureError } from "../testing/errors.js";
+import { seedNode, seedPerson, seedVenue, seedWorkingOrder } from "../testing/seed.js";
+import { useVenueDb } from "../testing/venue-db.js";
+import {
+  REOPENED_BILL_CLOSE_REFUSAL,
+  REOPENED_BILL_DOCUMENT_REFUSAL,
+  REOPENED_BILL_PAYMENT_REFUSAL,
+  REOPENED_BILL_RETURN_REFUSAL,
+  REOPENING_CHANGE_REFUSAL,
+  REOPENING_DELETE_REFUSAL,
+  REOPENING_INSERT_REFUSAL,
+  TRANSITION_REFUSAL,
+} from "../trigger-refusals.js";
+import { billReopenings } from "./bill-reopenings.js";
+import { workingOrders } from "./orders.js";
+import { parties } from "./parties.js";
+import { saleSettlements, sales, tenders } from "./sales.js";
+import { invoiceSeries } from "./series.js";
+
+const PERSON = "cccccccc-0000-4000-8000-000000000001";
+const AT = "2026-12-08T12:00:00.000Z";
+const LATER = "2026-12-08T13:00:00.000Z";
+/** Earlier than every other time here, as after a clock stepped back. */
+const EARLIER = "2026-12-08T11:00:00.000Z";
+
+describe("bill_reopenings and the triggers that hold a reopened bill", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+  let db: Database;
+  let nodeId: string;
+  let seriesId: string;
+  let nextInvoice = 0;
+
+  beforeEach(async () => {
+    db = suite.db;
+    nextInvoice = 0;
+    await seedPerson(db, { id: PERSON, displayName: "Cashier" });
+    await seedVenue(db, { name: "Reopenings", invoiceLocales: ["es"] });
+    nodeId = await seedNode(db);
+    const [series] = await db
+      .insert(invoiceSeries)
+      .values({ nodeId, code: "RB", purpose: "standard" })
+      .returning({ id: invoiceSeries.id });
+    seriesId = series!.id;
+  });
+
+  /** A closed bill and the receipt issued for it. */
+  async function closedBill(
+    status: "placed" | "settled",
+    extra: { partyId?: string; billNumber?: number } = {},
+  ): Promise<{ billId: string; saleId: string }> {
+    const bill = await seedWorkingOrder(db, {
+      deviceId: null,
+      nodeId,
+      status,
+      openedAt: AT,
+      ...(status === "settled" ? { settledAt: AT } : {}),
+      ...extra,
+    });
+    return { billId: bill.id, saleId: await issue({ workingOrderId: bill.id }) };
+  }
+
+  async function issue(of: Partial<typeof sales.$inferInsert>): Promise<string> {
+    nextInvoice += 1;
+    const [sale] = await db
+      .insert(sales)
+      .values({
+        source: "operator_script",
+        nodeId,
+        seriesId,
+        invoiceNumber: nextInvoice,
+        issuedAt: AT,
+        issuedOffsetMinutes: 0,
+        total: 1000,
+        vatBreakdown: [],
+        locale: "es",
+        invoiceLocales: ["es"],
+        fiscalBackend: "none",
+        fiscalState: "not_applicable",
+        ...of,
+      })
+      .returning({ id: sales.id });
+    return sale!.id;
+  }
+
+  async function reopen(
+    billId: string,
+    saleId: string,
+    statusBefore: "placed" | "settled",
+    other: Partial<typeof billReopenings.$inferInsert> = {},
+  ): Promise<string> {
+    const [row] = await db
+      .insert(billReopenings)
+      .values({
+        workingOrderId: billId,
+        reopenedAt: LATER,
+        reopenedBy: PERSON,
+        statusBefore,
+        settledAtBefore: statusBefore === "settled" ? AT : null,
+        reopenedVersionId: saleId,
+        ...other,
+      })
+      .returning({ id: billReopenings.id });
+    return row!.id;
+  }
+
+  function closeReopening(id: string, how: "unchanged" | "printed" = "unchanged") {
+    return withTransaction(db, async (tx) =>
+      tx
+        .update(billReopenings)
+        .set({ closedAt: LATER, closedBy: PERSON, closedHow: how })
+        .where(eq(billReopenings.id, id)),
+    );
+  }
+
+  function update(billId: string, set: string): Promise<unknown> {
+    return withTransaction(db, async (tx) =>
+      tx.run(sql`update working_orders set ${sql.raw(set)} where id = ${billId}`),
+    );
+  }
+
+  async function bill(billId: string) {
+    const [row] = await db.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    return row!;
+  }
+
+  async function salesCount(): Promise<number> {
+    const [row] = await db.select({ n: count() }).from(sales);
+    return row!.n;
+  }
+
+  /** A bill reopened and back to `open`, as Reopen leaves it. */
+  async function reopenedBill(
+    status: "placed" | "settled",
+    extra: { partyId?: string; billNumber?: number } = {},
+  ) {
+    const closed = await closedBill(status, extra);
+    const reopeningId = await reopen(closed.billId, closed.saleId, status);
+    await update(
+      closed.billId,
+      `status = 'open'${status === "settled" ? ", settled_at = null" : ""}`,
+    );
+    return { ...closed, reopeningId };
+  }
+
+  describe("a closed bill going back to open", () => {
+    it.each(["placed", "settled"] as const)(
+      "a %s bill with a sale goes back to open while its reopening is open, and files nothing",
+      async (status) => {
+        const { billId, saleId } = await closedBill(status);
+        await reopen(billId, saleId, status);
+        const before = await salesCount();
+        await update(billId, `status = 'open'${status === "settled" ? ", settled_at = null" : ""}`);
+        const row = await bill(billId);
+        expect(row.status).toBe("open");
+        expect(row.settledAt).toBeNull();
+        expect(await salesCount()).toBe(before);
+      },
+    );
+
+    it.each(["placed", "settled"] as const)(
+      "a %s bill with a sale and no reopening does not go back to open",
+      async (status) => {
+        const { billId } = await closedBill(status);
+        const error = await captureError(() =>
+          update(billId, `status = 'open'${status === "settled" ? ", settled_at = null" : ""}`),
+        );
+        expect(triggerRaised(error, TRANSITION_REFUSAL)).toBe(true);
+        expect((await bill(billId)).status).toBe(status);
+      },
+    );
+
+    it.each(["placed", "settled"] as const)(
+      "a %s bill whose only reopening is closed does not go back to open",
+      async (status) => {
+        const { billId, saleId } = await closedBill(status);
+        await closeReopening(await reopen(billId, saleId, status));
+        const error = await captureError(() =>
+          update(billId, `status = 'open'${status === "settled" ? ", settled_at = null" : ""}`),
+        );
+        expect(triggerRaised(error, TRANSITION_REFUSAL)).toBe(true);
+      },
+    );
+
+    it("a settled bill does not go back to open keeping its settled time", async () => {
+      const { billId, saleId } = await closedBill("settled");
+      await reopen(billId, saleId, "settled");
+      const error = await captureError(() => update(billId, `status = 'open'`));
+      expect(triggerRaised(error, TRANSITION_REFUSAL)).toBe(true);
+      expect((await bill(billId)).status).toBe("settled");
+    });
+
+    it("a reopened bill does not change its label on the way back to open", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      await reopen(billId, saleId, "placed");
+      const error = await captureError(() => update(billId, `status = 'open', label = 'Window'`));
+      expect(triggerRaised(error, TRANSITION_REFUSAL)).toBe(true);
+    });
+
+    it("a bill settled since its reopening was written does not go back to open", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      await reopen(billId, saleId, "placed");
+      await update(billId, `status = 'settled', settled_at = '${AT}'`);
+      const error = await captureError(() => update(billId, `status = 'open', settled_at = null`));
+      expect(triggerRaised(error, TRANSITION_REFUSAL)).toBe(true);
+    });
+  });
+
+  describe("one open reopening per bill", () => {
+    it("refuses a second open reopening of the same bill", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      await reopen(billId, saleId, "placed");
+      const error = await captureError(() => reopen(billId, saleId, "placed"));
+      expect(
+        refusalOn(error, UNIQUE_VIOLATION, {
+          table: "bill_reopenings",
+          columns: ["working_order_id"],
+        }),
+      ).toBe(true);
+    });
+
+    it("accepts a new reopening once the last one is closed", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      await closeReopening(await reopen(billId, saleId, "placed"));
+      await reopen(billId, saleId, "placed");
+      const rows = await db
+        .select()
+        .from(billReopenings)
+        .where(eq(billReopenings.workingOrderId, billId));
+      expect(rows).toHaveLength(2);
+    });
+  });
+
+  describe("a reopened bill closes only once its reopening is closed", () => {
+    it.each([
+      ["placed", "status = 'placed'"],
+      ["settled", `status = 'settled', settled_at = '${LATER}'`],
+      ["abandoned", "status = 'abandoned'"],
+    ])("refuses going to %s while the reopening is open", async (_to, set) => {
+      const { billId } = await reopenedBill("placed");
+      const error = await captureError(() => update(billId, set));
+      expect(triggerRaised(error, REOPENED_BILL_CLOSE_REFUSAL)).toBe(true);
+      expect((await bill(billId)).status).toBe("open");
+    });
+
+    it.each([
+      ["placed", "status = 'placed'", null],
+      ["settled", `status = 'settled', settled_at = '${AT}'`, AT],
+    ] as const)(
+      "accepts a bill reopened from %s going back to it once the reopening is closed",
+      async (before, set, settledAt) => {
+        const { billId, reopeningId } = await reopenedBill(before);
+        // Another bill's later reopening, from the other status, decides nothing here.
+        await reopenedBill(before === "placed" ? "settled" : "placed");
+        await closeReopening(reopeningId);
+        await update(billId, set);
+        expect(await bill(billId)).toMatchObject({ status: before, settledAt });
+      },
+    );
+
+    it.each([
+      ["placed", "settled", `status = 'settled', settled_at = '${AT}'`],
+      ["placed", "abandoned", "status = 'abandoned'"],
+      ["settled", "placed", "status = 'placed'"],
+      ["settled", "settled at another time", `status = 'settled', settled_at = '${LATER}'`],
+      ["settled", "abandoned", "status = 'abandoned'"],
+    ] as const)(
+      "refuses a bill reopened from %s going to %s once the reopening is closed",
+      async (before, _to, set) => {
+        const { billId, reopeningId } = await reopenedBill(before);
+        await closeReopening(reopeningId);
+        const error = await captureError(() => update(billId, set));
+        expect(triggerRaised(error, REOPENED_BILL_RETURN_REFUSAL)).toBe(true);
+        expect((await bill(billId)).status).toBe("open");
+      },
+    );
+
+    it("goes back to what the latest reopening recorded, even one dated before the first", async () => {
+      const { billId, saleId, reopeningId } = await reopenedBill("placed");
+      await closeReopening(reopeningId);
+      await update(billId, "status = 'placed'");
+      await update(billId, `status = 'settled', settled_at = '${AT}'`);
+      const second = await reopen(billId, saleId, "settled", { reopenedAt: EARLIER });
+      await update(billId, "status = 'open', settled_at = null");
+      await withTransaction(db, async (tx) =>
+        tx
+          .update(billReopenings)
+          .set({ closedAt: EARLIER, closedHow: "day_close" })
+          .where(eq(billReopenings.id, second)),
+      );
+      const error = await captureError(() => update(billId, "status = 'placed'"));
+      expect(triggerRaised(error, REOPENED_BILL_RETURN_REFUSAL)).toBe(true);
+      await update(billId, `status = 'settled', settled_at = '${AT}'`);
+      expect(await bill(billId)).toMatchObject({ status: "settled", settledAt: AT });
+    });
+
+    it.each([
+      ["settled", `status = 'settled', settled_at = '${LATER}'`],
+      ["abandoned", "status = 'abandoned'"],
+    ])("accepts a bill back at placed going on to %s", async (to, set) => {
+      const { billId, reopeningId } = await reopenedBill("placed");
+      await closeReopening(reopeningId);
+      await update(billId, "status = 'placed'");
+      await update(billId, set);
+      expect((await bill(billId)).status).toBe(to);
+    });
+
+    it.each([
+      ["placed", "status = 'placed'"],
+      ["settled", `status = 'settled', settled_at = '${LATER}'`],
+      ["abandoned", "status = 'abandoned'"],
+    ])("accepts an open bill never reopened going to %s", async (to, set) => {
+      const row = await seedWorkingOrder(db, {
+        deviceId: null,
+        nodeId,
+        status: "open",
+        openedAt: AT,
+      });
+      await update(row.id, set);
+      expect((await bill(row.id)).status).toBe(to);
+    });
+
+    it("accepts other changes to a reopened bill, such as its label", async () => {
+      const { billId } = await reopenedBill("placed");
+      await update(billId, `label = 'Window'`);
+      expect((await bill(billId)).label).toBe("Window");
+    });
+  });
+
+  describe("a reopened bill keeps its document, customer, party and bill number", () => {
+    async function party(): Promise<string> {
+      const [row] = await db.insert(parties).values({ openedBy: PERSON }).returning();
+      return row!.id;
+    }
+
+    const changes = [
+      ["invoice_type", "invoice_type = 'F1'"],
+      ["recipient_tax_id", "recipient_tax_id = 'B12345678'"],
+      ["recipient_legal_name", "recipient_legal_name = 'Acme'"],
+      ["recipient_address", "recipient_address = 'Calle 1'"],
+      ["recipient_country_code", "recipient_country_code = 'ES'"],
+      ["recipient_identifier_type", "recipient_identifier_type = '02'"],
+      ["recipient_identifier_country_code", "recipient_identifier_country_code = 'FR'"],
+      ["bill_number", "bill_number = 2"],
+    ] as const;
+
+    it.each(changes)("refuses a change of %s while the reopening is open", async (_c, set) => {
+      const { billId } = await reopenedBill("placed", { partyId: await party(), billNumber: 1 });
+      const error = await captureError(() => update(billId, set));
+      expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+    });
+
+    it.each(["", "status = 'placed', "])(
+      "refuses a change of bill number once the reopening is closed and the bill is still open (%s)",
+      async (back) => {
+        const { billId, reopeningId } = await reopenedBill("placed", {
+          partyId: await party(),
+          billNumber: 1,
+        });
+        await closeReopening(reopeningId);
+        const error = await captureError(() => update(billId, `${back}bill_number = 2`));
+        expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+      },
+    );
+
+    it("refuses a change of party while the reopening is open", async () => {
+      const { billId } = await reopenedBill("placed", { partyId: await party() });
+      const other = await party();
+      const error = await captureError(() => update(billId, `party_id = '${other}'`));
+      expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+    });
+
+    it("accepts a change of party and bill number once the bill is back at placed", async () => {
+      const { billId, reopeningId } = await reopenedBill("placed", {
+        partyId: await party(),
+        billNumber: 1,
+      });
+      await closeReopening(reopeningId);
+      await update(billId, "status = 'placed'");
+      const other = await party();
+      await update(billId, `party_id = '${other}', bill_number = 3`);
+      const row = await bill(billId);
+      expect(row.partyId).toBe(other);
+      expect(row.billNumber).toBe(3);
+    });
+
+    it("accepts a change of invoice type on an open bill never reopened", async () => {
+      const row = await seedWorkingOrder(db, {
+        deviceId: null,
+        nodeId,
+        status: "open",
+        openedAt: AT,
+      });
+      await update(row.id, `invoice_type = 'F2', party_id = '${await party()}'`);
+      expect((await bill(row.id)).invoiceType).toBe("F2");
+    });
+  });
+
+  describe("a reopened bill's sale takes no tender or settlement", () => {
+    function tender(saleId: string) {
+      return withTransaction(db, async (tx) =>
+        tx.insert(tenders).values({ saleId, method: "cash", amount: 1000, settledAt: LATER }),
+      );
+    }
+
+    function settle(saleId: string) {
+      return withTransaction(db, async (tx) =>
+        tx.insert(saleSettlements).values({ saleId, settledAt: LATER }),
+      );
+    }
+
+    it("refuses a tender while the reopening is open", async () => {
+      const { saleId } = await reopenedBill("placed");
+      const error = await captureError(() => tender(saleId));
+      expect(triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)).toBe(true);
+    });
+
+    it("refuses a settlement while the reopening is open", async () => {
+      const { saleId } = await closedBill("placed");
+      await tender(saleId);
+      const { billId } = await bill_of(saleId);
+      await reopen(billId, saleId, "placed");
+      const error = await captureError(() => settle(saleId));
+      expect(triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)).toBe(true);
+    });
+
+    it("accepts a tender and a settlement once the reopening is closed", async () => {
+      const { saleId, reopeningId } = await reopenedBill("placed");
+      await closeReopening(reopeningId);
+      await tender(saleId);
+      await settle(saleId);
+      const rows = await db
+        .select()
+        .from(saleSettlements)
+        .where(eq(saleSettlements.saleId, saleId));
+      expect(rows).toHaveLength(1);
+    });
+
+    it("accepts a tender and a settlement on a bill never reopened", async () => {
+      const { saleId } = await closedBill("placed");
+      await tender(saleId);
+      await settle(saleId);
+      const rows = await db
+        .select()
+        .from(saleSettlements)
+        .where(eq(saleSettlements.saleId, saleId));
+      expect(rows).toHaveLength(1);
+    });
+
+    async function bill_of(saleId: string) {
+      const [row] = await db
+        .select({ billId: sales.workingOrderId })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      return { billId: row!.billId! };
+    }
+  });
+
+  describe("the reopening row", () => {
+    async function reopening(id: string) {
+      const [row] = await db.select().from(billReopenings).where(eq(billReopenings.id, id));
+      return row!;
+    }
+
+    it("is closed once, by the day close with no person", async () => {
+      const { reopeningId } = await reopenedBill("placed");
+      await withTransaction(db, async (tx) =>
+        tx
+          .update(billReopenings)
+          .set({ closedAt: LATER, closedHow: "day_close" })
+          .where(eq(billReopenings.id, reopeningId)),
+      );
+      const row = await reopening(reopeningId);
+      expect(row.closedHow).toBe("day_close");
+      expect(row.closedBy).toBeNull();
+    });
+
+    it("records the close and the corrective once, and refuses a second close", async () => {
+      const { saleId, reopeningId } = await reopenedBill("placed");
+      await closeReopening(reopeningId, "printed");
+      expect((await reopening(reopeningId)).closedHow).toBe("printed");
+      const second = await captureError(() => closeReopening(reopeningId, "printed"));
+      expect(triggerRaised(second, REOPENING_CHANGE_REFUSAL)).toBe(true);
+      const corrective = await captureError(() =>
+        withTransaction(db, async (tx) =>
+          tx
+            .update(billReopenings)
+            .set({ correctiveSaleId: saleId })
+            .where(eq(billReopenings.id, reopeningId)),
+        ),
+      );
+      expect(triggerRaised(corrective, REOPENING_CHANGE_REFUSAL)).toBe(true);
+    });
+
+    it.each([
+      ["reopened_by", `reopened_by = '${PERSON}x'`],
+      ["reopened_at", `reopened_at = '${AT}'`],
+      ["status_before", `status_before = 'settled', settled_at_before = '${AT}'`],
+      ["reopened_version_id", "reopened_version_id = 'other'"],
+      ["working_order_id", "working_order_id = 'other'"],
+      ["authorized_by", `authorized_by = '${PERSON}'`],
+    ])("refuses a change of %s on an open reopening", async (_c, set) => {
+      const { reopeningId } = await reopenedBill("placed");
+      const error = await captureError(() =>
+        withTransaction(db, async (tx) =>
+          tx.run(sql`update bill_reopenings set ${sql.raw(set)} where id = ${reopeningId}`),
+        ),
+      );
+      expect(triggerRaised(error, REOPENING_CHANGE_REFUSAL)).toBe(true);
+    });
+
+    it.each([false, true])("refuses a delete (closed: %s)", async (closed) => {
+      const { reopeningId } = await reopenedBill("placed");
+      if (closed) await closeReopening(reopeningId);
+      const error = await captureError(() =>
+        withTransaction(db, async (tx) =>
+          tx.delete(billReopenings).where(eq(billReopenings.id, reopeningId)),
+        ),
+      );
+      expect(triggerRaised(error, REOPENING_DELETE_REFUSAL)).toBe(true);
+    });
+
+    it("refuses a close with no way of closing", async () => {
+      const { reopeningId } = await reopenedBill("placed");
+      const error = await captureError(() =>
+        withTransaction(db, async (tx) =>
+          tx
+            .update(billReopenings)
+            .set({ closedAt: LATER })
+            .where(eq(billReopenings.id, reopeningId)),
+        ),
+      );
+      expect(checkFailed(error, "bill_reopenings_closed_ck")).toBe(true);
+    });
+
+    it("refuses a close that changed nothing naming a corrective", async () => {
+      const { saleId, reopeningId } = await reopenedBill("placed");
+      const correctiveSaleId = await issue({
+        correctsSaleId: saleId,
+        correctionReason: "other",
+        total: -100,
+      });
+      const close = (closedHow: "unchanged" | "printed") =>
+        withTransaction(db, async (tx) =>
+          tx
+            .update(billReopenings)
+            .set({ closedAt: LATER, closedHow, correctiveSaleId })
+            .where(eq(billReopenings.id, reopeningId)),
+        );
+      const error = await captureError(() => close("unchanged"));
+      expect(checkFailed(error, "bill_reopenings_unchanged_ck")).toBe(true);
+      await close("printed");
+      expect((await reopening(reopeningId)).correctiveSaleId).toBe(correctiveSaleId);
+    });
+
+    it.each([
+      ["placed, from settled", "placed", { statusBefore: "settled", settledAtBefore: AT }],
+      ["settled, from placed", "settled", { statusBefore: "placed", settledAtBefore: null }],
+      ["settled, with another settled time", "settled", { settledAtBefore: LATER }],
+      ["settled, with no settled time", "settled", { settledAtBefore: null }],
+    ] as const)("refuses a reopening of a bill %s", async (_name, status, wrong) => {
+      const { billId, saleId } = await closedBill(status);
+      const error = await captureError(() => reopen(billId, saleId, status, wrong));
+      expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
+    });
+
+    it("refuses a reopening naming another bill's receipt, or a corrective of it", async () => {
+      const { billId } = await closedBill("placed");
+      const { saleId: other } = await closedBill("placed");
+      const corrective = await issue({
+        correctsSaleId: other,
+        correctionReason: "other",
+        total: -100,
+      });
+      for (const version of [other, corrective]) {
+        const error = await captureError(() => reopen(billId, version, "placed"));
+        expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
+      }
+    });
+
+    it("accepts a reopening naming a corrective of the bill's own receipt", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      const corrective = await issue({
+        correctsSaleId: saleId,
+        correctionReason: "other",
+        total: -100,
+      });
+      const id = await reopen(billId, corrective, "placed");
+      expect((await reopening(id)).reopenedVersionId).toBe(corrective);
+    });
+  });
+});

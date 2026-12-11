@@ -157,3 +157,44 @@ export const CORRECTS_A_RESTATEMENT_REFUSAL = "a corrective corrects an invoice,
  */
 export const CORRECTS_A_CORRECTION_REFUSAL =
   "a corrective corrects an invoice or its replacement, not a correction";
+
+/**
+ * `bill_reopenings_check_insert`: a reopening whose `status_before` or `settled_at_before` is not
+ * what its bill holds, or whose `reopened_version_id` is neither the bill's own receipt nor a
+ * corrective of it.
+ */
+export const REOPENING_INSERT_REFUSAL =
+  "a bill reopening records the closed bill as it stands and its own receipt";
+
+/** `bill_reopenings_guard_update`: a column other than the close's changed, or a close set twice. */
+export const REOPENING_CHANGE_REFUSAL = "a bill reopening cannot make that change";
+
+/** `bill_reopenings_no_delete`. */
+export const REOPENING_DELETE_REFUSAL = "a bill reopening is never deleted";
+
+/**
+ * `working_orders_reopened_bill_held`: a bill with an open reopening left `open` before that
+ * reopening was closed.
+ */
+export const REOPENED_BILL_CLOSE_REFUSAL =
+  "a reopened bill closes only once its reopening is closed";
+
+/**
+ * `working_orders_reopened_bill_held`: a bill whose reopening is closed left `open` for anything but
+ * the status and settled time its latest reopening recorded.
+ */
+export const REOPENED_BILL_RETURN_REFUSAL =
+  "a reopened bill goes back to the status and settled time it had";
+
+/**
+ * `working_orders_reopened_bill_held`: a reopened bill, still `open`, changed its invoice type, a
+ * `recipient_*` column, its party or its bill number.
+ */
+export const REOPENED_BILL_DOCUMENT_REFUSAL =
+  "a reopened bill keeps its invoice type, customer, party and bill number";
+
+/**
+ * `tenders_reject_reopened_bill` and `sale_settlements_reject_reopened_bill`: a tender or a
+ * settlement for the sale of a bill with an open reopening.
+ */
+export const REOPENED_BILL_PAYMENT_REFUSAL = "a reopened bill's sale takes no tender or settlement";

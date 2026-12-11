@@ -39,10 +39,11 @@ export const workingOrderStatus = enumType([
   // placed: finalized — composition FROZEN (what a line may still change once the order leaves
   // open: `OPEN_PARENT_REFUSAL`'s comment, packages/db/src/trigger-refusals.ts)
   // and the fiscal issuance basis fixed. Not terminal: it still ends settled or abandoned. It may
-  // go back to open by a status-only update (`working_orders_enforce_transition`) in two cases: a
-  // Counter order in a pay-after-sending zone with no sale, for Pay for items' move; and an order
+  // go back to open by a status-only update (`working_orders_enforce_transition`) in three cases: a
+  // Counter order in a pay-after-sending zone with no sale, for Pay for items' move; an order
   // with no sale holding a held discount, to write it at the invoice or to work its set menus out
-  // again when a dish's held discount is removed or replaced.
+  // again when a dish's held discount is removed or replaced; and, as from settled, a bill with an
+  // open `bill_reopenings` row.
   "placed",
   "settled",
   "abandoned",

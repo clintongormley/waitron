@@ -1464,6 +1464,36 @@ CREATE TABLE `bill_advances` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `bill_advances_bill_payment_key` ON `bill_advances` (`bill_payment_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_advances_advance_sale_key` ON `bill_advances` (`advance_sale_id`);--> statement-breakpoint
+CREATE TABLE `bill_reopenings` (
+	`id` text PRIMARY KEY NOT NULL,
+	`working_order_id` text NOT NULL,
+	`reopened_at` text NOT NULL,
+	`reopened_by` text NOT NULL,
+	`authorized_by` text,
+	`status_before` text NOT NULL,
+	`settled_at_before` text,
+	`reopened_version_id` text NOT NULL,
+	`closed_at` text,
+	`closed_by` text,
+	`closed_how` text,
+	`corrective_sale_id` text,
+	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`reopened_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`closed_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`reopened_version_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`corrective_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "bill_reopenings_status_before_ck" CHECK("bill_reopenings"."status_before" in ('placed', 'settled')),
+	CONSTRAINT "bill_reopenings_closed_how_ck" CHECK("bill_reopenings"."closed_how" in ('unchanged', 'printed', 'emailed', 'day_close', 'split')),
+	CONSTRAINT "bill_reopenings_closed_ck" CHECK(("bill_reopenings"."closed_at" is null and "bill_reopenings"."closed_by" is null and "bill_reopenings"."closed_how" is null
+          and "bill_reopenings"."corrective_sale_id" is null)
+        or ("bill_reopenings"."closed_at" is not null and "bill_reopenings"."closed_how" is not null)),
+	CONSTRAINT "bill_reopenings_unchanged_ck" CHECK("bill_reopenings"."closed_how" <> 'unchanged' or "bill_reopenings"."corrective_sale_id" is null)
+);
+--> statement-breakpoint
+CREATE INDEX `bill_reopenings_working_order_idx` ON `bill_reopenings` (`working_order_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `bill_reopenings_open_bill_key` ON `bill_reopenings` (`working_order_id`) WHERE "bill_reopenings"."closed_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `bill_reopenings_corrective_sale_key` ON `bill_reopenings` (`corrective_sale_id`);--> statement-breakpoint
 CREATE TABLE `copied_bill_answers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
@@ -4120,6 +4150,47 @@ BEGIN
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from)
+    OR (old.status IN ('placed', 'settled') AND new.status = 'open'
+        AND EXISTS (SELECT 1 FROM bill_reopenings
+                    WHERE working_order_id = old.id AND closed_at IS NULL
+                      AND status_before = old.status)
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
+        AND new.settled_at IS NULL
+        AND new.id IS old.id
+        AND new.source IS old.source
+        AND new.device_id IS old.device_id
+        AND new.node_id IS old.node_id
+        AND new.order_number IS old.order_number
+        AND new.label IS old.label
+        AND new.opened_at IS old.opened_at
+        AND new.trusted_opened_at IS old.trusted_opened_at
+        AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
+        AND new.delivery_table_id IS old.delivery_table_id
+        AND new.delivery_table_label IS old.delivery_table_label
+        AND new.collected_at IS old.collected_at
+        AND new.revision IS old.revision
+        AND new.invoice_type IS old.invoice_type
+        AND new.recipient_tax_id IS old.recipient_tax_id
+        AND new.recipient_legal_name IS old.recipient_legal_name
+        AND new.recipient_address IS old.recipient_address
+        AND new.recipient_country_code IS old.recipient_country_code
+        AND new.recipient_identifier_type IS old.recipient_identifier_type
+        AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
+        AND new.invoice_delivery IS old.invoice_delivery
+        AND new.receipt_locale IS old.receipt_locale
+        AND new.party_id IS old.party_id
+        AND new.bill_number IS old.bill_number
+        AND new.bill_name IS old.bill_name
+        AND new.editor_id IS old.editor_id
+        AND new.editor_version IS old.editor_version
+        AND new.dining IS old.dining
+        AND new.zone_id IS old.zone_id
+        AND new.department_id IS old.department_id
+        AND new.service_mode IS old.service_mode
+        AND new.items_paid_from IS old.items_paid_from
+        AND new.set_menus_exact IS old.set_menus_exact
+        AND new.reopened_from IS old.reopened_from)
     OR (new.status IS old.status
         AND ((old.status IN ('placed', 'settled')
              AND old.collected_at IS NULL AND new.collected_at IS NOT NULL
@@ -4640,4 +4711,101 @@ BEGIN
   DELETE FROM bill_discounts
   WHERE working_order_id = new.id
      OR line_id IN (SELECT id FROM working_order_lines WHERE working_order_id = new.id);
+END;
+--> statement-breakpoint
+-- Closing a reopening writes its row first, then the bill's status. The latest reopening is the last
+-- one written, not the latest dated: the box's clock can step back between two.
+CREATE TRIGGER working_orders_reopened_bill_held
+BEFORE UPDATE ON working_orders
+FOR EACH ROW
+WHEN old.status = 'open'
+  AND exists (SELECT 1 FROM bill_reopenings WHERE working_order_id = old.id)
+BEGIN
+  SELECT raise(abort, 'a reopened bill closes only once its reopening is closed')
+  WHERE new.status IS NOT old.status
+    AND exists (SELECT 1 FROM bill_reopenings WHERE working_order_id = old.id AND closed_at IS NULL);
+  SELECT raise(abort, 'a reopened bill goes back to the status and settled time it had')
+  WHERE new.status IS NOT old.status
+    AND NOT exists (
+      SELECT 1 FROM (
+        SELECT status_before, settled_at_before FROM bill_reopenings
+        WHERE working_order_id = old.id ORDER BY rowid DESC LIMIT 1
+      )
+      WHERE status_before = new.status AND settled_at_before IS new.settled_at
+    );
+  SELECT raise(abort, 'a reopened bill keeps its invoice type, customer, party and bill number')
+  WHERE new.invoice_type IS NOT old.invoice_type
+    OR new.recipient_tax_id IS NOT old.recipient_tax_id
+    OR new.recipient_legal_name IS NOT old.recipient_legal_name
+    OR new.recipient_address IS NOT old.recipient_address
+    OR new.recipient_country_code IS NOT old.recipient_country_code
+    OR new.recipient_identifier_type IS NOT old.recipient_identifier_type
+    OR new.recipient_identifier_country_code IS NOT old.recipient_identifier_country_code
+    OR new.party_id IS NOT old.party_id
+    OR new.bill_number IS NOT old.bill_number;
+END;
+--> statement-breakpoint
+CREATE TRIGGER tenders_reject_reopened_bill
+BEFORE INSERT ON tenders
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a reopened bill''s sale takes no tender or settlement')
+  WHERE exists (
+    SELECT 1 FROM sales
+    JOIN bill_reopenings ON bill_reopenings.working_order_id = sales.working_order_id
+    WHERE sales.id = new.sale_id AND bill_reopenings.closed_at IS NULL
+  );
+END;
+--> statement-breakpoint
+CREATE TRIGGER sale_settlements_reject_reopened_bill
+BEFORE INSERT ON sale_settlements
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a reopened bill''s sale takes no tender or settlement')
+  WHERE exists (
+    SELECT 1 FROM sales
+    JOIN bill_reopenings ON bill_reopenings.working_order_id = sales.working_order_id
+    WHERE sales.id = new.sale_id AND bill_reopenings.closed_at IS NULL
+  );
+END;
+--> statement-breakpoint
+-- A reopening row is never corrected, so it is checked when written, before the bill goes to open.
+CREATE TRIGGER bill_reopenings_check_insert
+BEFORE INSERT ON bill_reopenings
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a bill reopening records the closed bill as it stands and its own receipt')
+  WHERE NOT exists (
+    SELECT 1 FROM working_orders
+    JOIN sales AS receipt ON receipt.working_order_id = working_orders.id
+    JOIN sales AS version
+      ON version.id = receipt.id OR version.corrects_sale_id = receipt.id
+    WHERE working_orders.id = new.working_order_id
+      AND working_orders.status = new.status_before
+      AND working_orders.settled_at IS new.settled_at_before
+      AND version.id = new.reopened_version_id
+  );
+END;
+--> statement-breakpoint
+CREATE TRIGGER bill_reopenings_guard_update
+BEFORE UPDATE ON bill_reopenings
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a bill reopening cannot make that change')
+  WHERE old.closed_at IS NOT NULL
+    OR new.id IS NOT old.id
+    OR new.working_order_id IS NOT old.working_order_id
+    OR new.reopened_at IS NOT old.reopened_at
+    OR new.reopened_by IS NOT old.reopened_by
+    OR new.authorized_by IS NOT old.authorized_by
+    OR new.status_before IS NOT old.status_before
+    OR new.settled_at_before IS NOT old.settled_at_before
+    OR new.reopened_version_id IS NOT old.reopened_version_id;
+END;
+--> statement-breakpoint
+CREATE TRIGGER bill_reopenings_no_delete
+BEFORE DELETE ON bill_reopenings
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a bill reopening is never deleted');
 END;
