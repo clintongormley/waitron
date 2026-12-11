@@ -3963,7 +3963,7 @@ export const es: Record<StringKey, string> = {
   "find_page.full-correction": "Corrección de factura",
   "find_page.replacement": "Corrección de ticket por sustitución",
   "find_page.full-replacement": "Corrección de factura por sustitución",
-  "find_page.receipt-credit": "Abono de factura simplificada",
+  "find_page.receipt-credit": "Abono de un ticket",
   "find_page.any_staff": "Cualquier persona",
   "find_page.any_kind": "Cualquier tipo",
   "find_page.any_staff_chip": "Personal",

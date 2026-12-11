@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fill, t } from "./t.js";
 import { CODE_TABLES, codeMessage } from "./codes.js";
-import { helpEs } from "./help-strings.js";
+import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
@@ -785,9 +785,19 @@ describe("Give money back's words", () => {
 });
 
 describe("invoice and receipt corrections", () => {
-  const correctionJargon =
-    /(?<!\p{L})(?:corrective|rectificati\p{L}*|rectific(?:ar|ad[oa]s?|aci[oó]n|aciones))(?!\p{L})/iu;
+  const correctionJargon = /(?<!\p{L})(?:corrective|rectific\p{L}*)(?!\p{L})/iu;
   const prose = (text: string) => text.replace(/\{[^}]*\}/g, "");
+
+  it.each([
+    ["Ticket rectificativo", false],
+    ["No s'ha registrat la rectificació", false],
+    ["Se rectificó", false],
+    ["Corrective receipt", false],
+    ["Corrección de ticket", true],
+    ["Receipt correction", true],
+  ])("judges %j as allowed: %s", (text, allowed) => {
+    expect(correctionJargon.test(prose(text))).toBe(!allowed);
+  });
 
   it.each(Object.keys(catalogues))("%s uses plain words for invoice changes", (locale) => {
     const jargon = Object.entries(catalogues[locale]!).filter(([, label]) =>
@@ -803,6 +813,16 @@ describe("invoice and receipt corrections", () => {
         correctionJargon.test(prose(text)),
       );
       expect(jargon.map(([key]) => key)).toEqual([]);
+    },
+  );
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
+    "%s help uses plain words for invoice changes",
+    (locale) => {
+      const jargon = (Object.keys(helpEn) as HelpKey[]).filter((key) =>
+        correctionJargon.test(prose(helpText(key, locale))),
+      );
+      expect(jargon).toEqual([]);
     },
   );
 
