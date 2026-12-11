@@ -457,6 +457,7 @@ describe("wt-language-chooser", () => {
   it.each([
     ["ca-ES", "Català", "CA"],
     ["ca-ES-valencia", "Valencià", "VA"],
+    ["gl-ES", "Galego", "GL"],
   ])(
     "names a staged %s on the trigger while keeping the offered choices",
     async (active, label, short) => {

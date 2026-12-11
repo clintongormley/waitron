@@ -699,25 +699,28 @@ describe("till-lock-screen", () => {
     },
   );
 
-  it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("PIN refusal in %s", async (locale) => {
+  it.each(["en-GB", "ca-ES", "ca-ES-valencia", "gl-ES"])("PIN refusal in %s", async (locale) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
     setLocale(locale);
-    const words = { ...catalogues["ca-ES"], ...catalogues[locale] };
+    const words =
+      locale === "ca-ES-valencia"
+        ? { ...catalogues["ca-ES"], ...catalogues[locale] }
+        : catalogues[locale];
     const login = vi.fn().mockRejectedValue({ code: "pin.invalid" });
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("logged-in", () => spy());
-    expect(query(el, "h1")?.textContent?.trim()).toBe(words["login.pick_operator"]);
+    expect(query(el, "h1")?.textContent?.trim()).toBe(words?.["login.pick_operator"]);
     click(el, 'wt-button.operator-button[data-person="p1"]');
     await el.updateComplete;
-    expect(query(el, ".pin-status")?.textContent?.trim()).toBe(words["login.enter_pin"]);
+    expect(query(el, ".pin-status")?.textContent?.trim()).toBe(words?.["login.enter_pin"]);
     await type(el, "9999");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent?.trim()).toBe(words["pin.invalid"]);
+    expect(query(el, ".error")!.textContent?.trim()).toBe(words?.["pin.invalid"]);
     expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(true); // PIN cleared → empty again
     expect(spy).not.toHaveBeenCalled();
     expect(query(el, "till-numeric-pad")).not.toBeNull(); // still on the PIN screen to retry

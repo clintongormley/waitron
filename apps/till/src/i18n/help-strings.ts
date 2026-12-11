@@ -175,6 +175,13 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.floor.needs_moving":
       "No es pot fer seure ningú en esta taula fins que s’haja resolt. Deixa-la ací manté la taula al seu lloc fins que es torne a preparar la sala i permet fer-la servir de seguida.",
   },
+  "gl-ES": {
+    "help.label": "Axuda",
+    "help.badge_label": "Axuda: {part}",
+    "help.guide_link": "Máis información na guía",
+    "help.guide_title": "Guía",
+    "help.guide_close": "Pecha",
+  },
 };
 
 export function helpText(key: HelpKey, locale: string = currentLocale()): string {
