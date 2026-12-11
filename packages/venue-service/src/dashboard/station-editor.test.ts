@@ -205,8 +205,8 @@ it("offers every active printer, and keeps a chosen disabled one", async () => {
 });
 
 it.each([
-  ["ca-ES", "Desa", "Afegeix una estació"],
-  ["ca-ES-valencia", "Guarda", "Afig una estació"],
+  ["ca-ES", "Desa", VENUE_SERVICE_STRINGS["ca-ES"]["prep.new_station"]],
+  ["ca-ES-valencia", "Guarda", VENUE_SERVICE_STRINGS["ca-ES-valencia"]["prep.new_station"]],
 ] as const)("words the station editor in %s", async (locale, save, addHeading) => {
   const el = await mount(GRILL, { locale });
   const words = () => ({

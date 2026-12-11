@@ -911,7 +911,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
       await field.updateComplete;
       await document.fonts.ready;
       const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
-      expect(label.textContent).toBe("Altres hores i després d’últimes comandes");
+      expect(label.textContent).toBe(VENUE_SERVICE_STRINGS["ca-ES"]["routing.any_other_time"]);
       expect(label.clientWidth).toBeGreaterThan(0);
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
     } finally {
