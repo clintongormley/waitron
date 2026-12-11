@@ -746,7 +746,9 @@ describe("vf-fiscal-filing-screen", () => {
     expect(location.pathname).toBe(address);
 
     button(screen, "refresh").click();
-    const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+    const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "wt-modal[data-test=case-details]",
+    )!;
     await vi.waitFor(() => expect(details.open).toBe(true));
   });
 
