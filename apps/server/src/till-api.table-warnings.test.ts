@@ -81,7 +81,7 @@ it.each([
   },
 );
 
-it("Checked clears the quiet warning and refuses a deadline it cannot read", async () => {
+it("Checked clears the quiet warning, ignores another party's or a repeated tap, and refuses a deadline it cannot read", async () => {
   const v = await provisionBillVenue(suite.db);
   const { partyId, tableId } = await seatedWith(v);
   await inTx(v, async (tx) => {
@@ -117,12 +117,17 @@ it("Checked clears the quiet warning and refuses a deadline it cannot read", asy
       status: 400,
       json: { code: "management.request_invalid", params: { field: "body" } },
     });
+    const checked = (shownPartyId: string) =>
+      send(v.app, v.cookie, "POST", route, { partyId: shownPartyId, ...warning });
     expect((await floorRow(v, tableId)).signals).toContainEqual(warning);
-    expect((await send(v.app, v.cookie, "POST", route, { partyId, ...warning })).status).toBe(204);
+    expect((await checked(randomUUID())).status).toBe(204);
+    expect((await floorRow(v, tableId)).signals).toContainEqual(warning);
+    expect((await checked(partyId)).status).toBe(204);
     const quiet = async () =>
       (await floorRow(v, tableId)).signals.find(({ kind }) => kind === "quiet_table");
     expect(await quiet()).toBeUndefined();
     now.mockReturnValue(Date.parse("2026-11-28T20:30:00.000Z"));
+    expect((await checked(partyId)).status).toBe(204);
     expect(await quiet()).toBeUndefined();
     now.mockReturnValue(Date.parse("2026-11-28T20:44:59.999Z"));
     expect(await quiet()).toBeUndefined();
