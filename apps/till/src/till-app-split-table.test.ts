@@ -10,6 +10,7 @@ import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import { partyBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { billTwoAmount } from "./till-app-split-table.snapshot.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import { panelBackButton, cleanupWidgets, quantityButton } from "./widgets/test-helpers.js";
 import {
@@ -4267,9 +4268,6 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
     describe("what the rows were read against, across the closed panel", () => {
       const lost = () => new TypeError("Failed to fetch");
-      const billTwoAmount = (el: TillApp) =>
-        picker(el)?.shadowRoot?.querySelector('[data-split-bill="b2"] [data-split-total]')
-          ?.textContent ?? "";
       const movedSources = (): SplitSources => ({
         partyRevision: 7,
         bills: [

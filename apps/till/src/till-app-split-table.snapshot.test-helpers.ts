@@ -117,14 +117,19 @@ export const q = <T extends HTMLElement = HTMLElement>(el: TillApp, selector: st
 export const picker = (el: TillApp) => q<TillSplitPicker>(el, "till-split-picker");
 export const splitButton = (el: TillApp) =>
   q<HTMLElementTagNameMap["wt-button"]>(el, "[data-split-confirm]");
-export const billTwoAmount = (el: TillApp) =>
-  picker(el)?.shadowRoot?.querySelector('[data-split-bill="b2"] [data-split-total]')?.textContent ??
-  "";
 export const said = (el: TillApp) => q(el, "[data-split-refusal]")?.textContent?.trim() ?? null;
 export const panelOpen = (el: TillApp) => q(el, "[data-split-pick]") !== null;
 export const sent = (call: number) => api.splitTable!.mock.calls[call]![3];
 export const tickBox = (el: TillApp, billId: string) =>
   picker(el)!.shadowRoot!.querySelector<HTMLInputElement>(`[data-split-tick="${billId}"]`);
+
+export function billTwoAmount(el: TillApp): string {
+  expect(tickBox(el, "b2")?.checked).toBe(true);
+  return (
+    picker(el)?.shadowRoot?.querySelector('[data-split-bill="b2"] [data-split-total]')
+      ?.textContent ?? ""
+  );
+}
 
 export async function press(el: TillApp, selector: string): Promise<void> {
   panelBackButton(q(el, selector)!).click();
@@ -213,5 +218,6 @@ export async function expectPressCarriesTheRows(
   await press(el, "[data-split-confirm]");
   await flush(el);
   expect(api.splitTable!.mock.calls.length).toBe(before + 1);
+  expect(api.splitTable!.mock.calls[before]![2]).toEqual({ wholeBillIds: ["b2"], loose: [] });
   expect(sent(before)).toBe(revisionOfAmount[shown!]);
 }
