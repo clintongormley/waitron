@@ -951,8 +951,8 @@ it("outlines a name running over its ring in the table's own colour, and no othe
   const shape = button(map, "C104").querySelector('[part="shape"]')!;
   const { width, colour } = stroke("C104");
   expect(colour).toBe(getComputedStyle(shape).backgroundColor);
-  expect(width).toBeGreaterThanOrEqual(1);
-  expect(width).toBeLessThanOrEqual(2);
+  expect(getComputedStyle(part("C104")).getPropertyValue("--wt-space-1").trim()).toBe("4px");
+  expect(width).toBe(3);
   expect(stroke("B10").width).toBe(0);
   expect(stroke("A").width).toBe(0);
 });

@@ -54,7 +54,7 @@ export const captionStyles = css`
 
   /* Keeps each letter apart from the ring it runs over. */
   [part="table"]:has(> [part="shape"][data-outline]) > [part="name"][data-spill] {
-    -webkit-text-stroke: calc(var(--wt-space-1) / 2) var(--floor-fill);
+    -webkit-text-stroke: calc(var(--wt-space-1) * 0.75) var(--floor-fill);
     paint-order: stroke fill;
   }
 
