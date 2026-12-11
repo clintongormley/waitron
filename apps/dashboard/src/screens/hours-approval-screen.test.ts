@@ -843,7 +843,7 @@ it("starts one stream despite failed lookups, hiding self-actions and the choose
 it("a failed lookup can be retried from the queue's Try again", async () => {
   const m = await mount({ lookupFailure: true });
   await expect.poll(() => m.queue.readError).not.toBe("");
-  expect(m.view.textContent).not.toContain("Reading the hours to approve");
+  expect(m.view.querySelector(".read-list-shapes")).toBeNull();
   m.allowLookups();
   await press(m.view, "Try again");
   await expect.poll(() => m.view.textContent).toContain("Ana Worker");

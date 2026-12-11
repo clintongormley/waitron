@@ -883,6 +883,24 @@ it.each([
   },
 );
 
+it("keeps the loading status visible until Hours approvals answers", async () => {
+  const queue = { items: [], finishedDays: [] };
+  const f = await manager(queue);
+  const held = deferred<AttendanceManagerQueue>();
+  f.getAttendanceManagerQueue.mockReturnValue(held.promise);
+  await enterApproval(f.el);
+  try {
+    await expect
+      .poll(() => screen(f.el)?.shadowRoot?.querySelector(".list [role=status]")?.textContent ?? "")
+      .toBe("Reading the hours to approve…");
+  } finally {
+    held.resolve(queue);
+  }
+  await expect
+    .poll(() => screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] p")?.textContent)
+    .toBe("No hours are waiting for your approval.");
+});
+
 it("refuses a queue whose lookups belong to another operator", async () => {
   const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
   f.getAttendanceManagerLookups.mockResolvedValue({

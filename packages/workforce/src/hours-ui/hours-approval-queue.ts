@@ -27,6 +27,7 @@ import type {
 import { hoursText, type hoursViewEnglish } from "./strings.js";
 import { shortAttendanceLabel, storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
 type StringKey = keyof typeof hoursViewEnglish;
@@ -426,7 +427,7 @@ export class HoursApprovalQueue extends LitElement {
   }
 
   protected override willUpdate(): void {
-    if (this.isConnected && this.reading && !this.queue && !this.readError) {
+    if (this.isConnected && this.dashboard && this.reading && !this.queue && !this.readError) {
       this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
     } else this.#clearFirstRead();
   }
@@ -662,6 +663,7 @@ export class HoursApprovalQueue extends LitElement {
       canApproveDay(this.personId, this.lookups, day.personId),
     );
     const blocked = this.busy || this.reading || this.recovery !== null;
+    const empty = asked.length + disputed.length + finishedDays.length === 0;
     return html`<div class="list" aria-busy=${this.reading}>
       ${
         this.firstRead === "quiet"
@@ -670,6 +672,7 @@ export class HoursApprovalQueue extends LitElement {
               ${listReadShapes()} ${firstReadNotice(this.firstRead, readStateCopy(this.locale))}
             </div>`
       }
+      ${!this.dashboard && this.reading && !this.queue ? html`<p role="status">${this.#t("hours.approvals_reading")}</p>` : nothing}
       ${
         this.readError
           ? firstReadNotice(
@@ -706,10 +709,20 @@ export class HoursApprovalQueue extends LitElement {
                 <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
                 ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
-              ${asked.length + disputed.length + finishedDays.length === 0 ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
-              <ul class="finished" role="list">
-                ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
-              </ul>
+              ${
+                !empty
+                  ? nothing
+                  : this.dashboard
+                    ? html`<wt-card>${emptyReadMessage(this.#t("hours.no_approvals"))}</wt-card>`
+                    : html`<p>${this.#t("hours.no_approvals")}</p>`
+              }
+              ${
+                !this.dashboard || finishedDays.length > 0
+                  ? html`<ul class="finished" role="list">
+                      ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
+                    </ul>`
+                  : nothing
+              }
             </section>`
           : nothing
       }

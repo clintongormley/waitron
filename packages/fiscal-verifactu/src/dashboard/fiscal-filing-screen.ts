@@ -22,6 +22,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -392,7 +393,7 @@ function historyList<T>(
     <h3>${heading}</h3>
     ${
       rows.length === 0
-        ? html`<div data-test="empty">${emptyReadMessage(none)}</div>`
+        ? html`<wt-card data-test="empty">${emptyReadMessage(none)}</wt-card>`
         : html`<ul>
             ${rows.map(line)}
           </ul>`

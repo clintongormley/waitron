@@ -373,7 +373,9 @@ describe("vf-fiscal-filing-screen", () => {
     const { screen } = await mount(vi.fn(answer));
     expect(screen.shadowRoot!.querySelectorAll("[data-test=missing-history] li")).toHaveLength(0);
     expect(
-      screen.shadowRoot!.querySelectorAll("[data-test=missing-history] [data-test=empty]"),
+      screen.shadowRoot!.querySelectorAll(
+        "[data-test=missing-history] wt-card .empty-read-message",
+      ),
     ).toHaveLength(2);
     expect(text(screen, "[data-test=not-issued-here]")).toBe(
       "Invoices AEAT holds that this box did not issue None found.",

@@ -194,7 +194,9 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
         });
       }
     } else if (state === "loading")
-      await vi.waitFor(() => expect(el.shadowRoot?.textContent).toContain("Loading rota"));
+      await vi.waitFor(() =>
+        expect(el.shadowRoot?.querySelector(".read-list-shapes")).toBeTruthy(),
+      );
     else if (state === "error")
       await vi.waitFor(() => expect(el.shadowRoot?.querySelector("[role=alert]")).toBeTruthy());
     else if (state === "empty")
