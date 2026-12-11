@@ -545,6 +545,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have
   their own file. Tables reads and the open table’s draft now have separate files. The Table Order’s
   Not served and Fire confirmations share a file, and Take over draft has its own.
+  New order’s draft dishes, routing warnings, Send and Undo share a file.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
