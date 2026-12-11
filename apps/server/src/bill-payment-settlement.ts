@@ -346,8 +346,8 @@ export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
 
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
- * after its payments were taken: the moment the last of those still holding money was accepted is
- * handed to {@link issueOrderMoment} as the moment the meal ended. */
+ * after its payments were taken: the meal ended by the moment the last of those still holding
+ * money was accepted, or by `mealEndedBy` if earlier. */
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,

@@ -1108,8 +1108,9 @@ the box adds by itself, and how the record reaches the tax office.
 ## Receipts issued a day after the meal ended that still carry only the issue date
 
 LATER-SALE-DATE (below) says the meal ends at the first of printing the bill, the last payment or
-the close of the business day, and its plan's worked example 3 (a dish removed on Wednesday from a
-bill paid on Monday) files Monday as the sale date. These paths still file the issue date alone:
+the close of the business day. Among the paths that issue a receipt on a later day, these still file
+the issue date alone; whether each should carry the payments' or the print's day is open (lane L's
+review of #5763):
 
 - **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
   (`line-cancel-api.ts`) passes no payment moment, unchanged since #5662. Tried on #5763's branch,
@@ -1121,6 +1122,9 @@ bill paid on Monday) files Monday as the sale date. These paths still file the i
   earlier (read, not run).
 - **A reopened bill its payments do not cover exactly**, printed or paid on a later day, takes no
   meal end from the original printing (read, not run).
+- **Other issues that pass no meal end** (read, not run): moving dishes off a bill
+  (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`),
+  the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
 
 ## Decisions and deliberate limits
 
@@ -1546,7 +1550,7 @@ that moment too, leaving out payments that paid an advance with their own receip
 of #5763). The receipt Reopen bill issues when the payments cover the reopened bill exactly, and the
 rest's receipt Pay for items issues on a printed bill when it is paid in cash or by a hand-keyed
 card, take the earlier of that moment and when the printed bill's meal ended (its receipt's sale
-date, else its issue), since printing came first (#5763's review)._
+date, else its issue), whichever came first (#5763's review)._
 _2026-11-21: since the corrections report's PR 1, such an invoice counts in that day's period on
 the VAT return only when issued within that period; otherwise it is on the corrections list of the
 period it was issued in

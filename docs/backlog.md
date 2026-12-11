@@ -238,8 +238,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Detail](backlog/fiscal.md#an-incident-record-the-venue-can-show-the-tax-office-hardware-faults-a-break-in-lost-data)
 
 - **Receipts issued a day after the meal ended that still carry only the issue date** (fiscal; the
-  owner lands it): cancelling a dish on a bill paid the day before, and three Pay for items and
-  Reopen paths, file no sale date where LATER-SALE-DATE gives one.
+  owner lands it): cancelling a dish on a bill paid the day before, and other paths issuing a
+  receipt on a later day, file no sale date; whether each should is open.
   [Detail](backlog/fiscal.md#receipts-issued-a-day-after-the-meal-ended-that-still-carry-only-the-issue-date)
 
 - **Allocated standby adoption still needs the primary's venue copy and fresh establishment

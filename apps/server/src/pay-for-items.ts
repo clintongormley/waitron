@@ -248,7 +248,7 @@ async function namingDiscountsAsBefore<T>(
  * served, and the kitchen screen lists every order not yet collected, so the new bill takes the
  * source's hand-over. `sentOrder` is whether the source is a sent Counter order with no receipt,
  * when the caller has read it in this transaction. `mealEndedBy`, for a source reopened from a
- * printed bill, is when that bill's meal had ended by, which dates the source's invoice.
+ * printed bill, is when that bill's meal had ended by, so the source's invoice is dated no later.
  */
 export async function moveItemsToNewBill(
   tx: Transaction,
