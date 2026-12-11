@@ -139,9 +139,12 @@ export function padTableScrollForHeading(root: ParentNode): void {
     scroll && bounds && !sticky
       ? bounds.bottom - scroll.getBoundingClientRect().top + scroll.scrollTop
       : headingHeight + (scroll?.clientTop ?? 0);
-  root
-    .querySelector<HTMLElement>(".table-rows")
-    ?.style.setProperty("--wt-refusal-heading-size", `${offset}px`);
+  const rows = root.querySelector<HTMLElement>(".table-rows");
+  rows?.style.setProperty("--wt-refusal-heading-size", `${offset}px`);
+  // Tall enough to cover the first child row's two lines, so no strip of them shows below the box.
+  if (head?.matches('[part="phone-row-disclosure"]'))
+    rows?.style.setProperty("--wt-floating-refusal-min-size", "54px");
+  else rows?.style.removeProperty("--wt-floating-refusal-min-size");
 }
 
 export function placeRowRefusal(event: Event): void {

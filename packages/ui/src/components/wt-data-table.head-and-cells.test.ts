@@ -1670,6 +1670,49 @@ test("on a phone, a refusal stands 4 px under the count line of a tree's one top
   }
 });
 
+test("on a phone, a refusal under a tree's count line is at least 54 px tall and covers the first child row's text", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const panel = await tableWithRefusal(1, 390);
+    panel.setAttribute("message", "Request unsuccessful, please try again.");
+    const table = panel.closest("wt-data-table") as WtDataTable<Row>;
+    table.rowKey = (row) => row.id;
+    table.rowParent = (row) => row.parent;
+    table.phoneRow = (row) => ({
+      title: row.name,
+      disclosure: { label: row.parent === null ? "1 category, 2 products" : "0 products" },
+    });
+    table.rows = [
+      { id: "all", parent: null, name: "All products", status: "active" },
+      { id: "food", parent: "all", name: "Food", status: "active" },
+      { id: "drinks", parent: "all", name: "Drinks", status: "active" },
+    ];
+    await table.updateComplete;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const box = () => panel.shadowRoot!.querySelector("[part=bar]")!.getBoundingClientRect();
+    const textBottom = (words: string) => {
+      const walker = document.createTreeWalker(
+        table.shadowRoot!.querySelector('tr[data-row-key="food"]')!,
+        NodeFilter.SHOW_TEXT,
+      );
+      while (walker.nextNode()) {
+        if (walker.currentNode.textContent!.trim() !== words) continue;
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        return range.getBoundingClientRect().bottom;
+      }
+      throw new Error(`no "${words}" in the first child row`);
+    };
+    await expect.poll(() => box().height).toBeGreaterThanOrEqual(54);
+    expect(box().bottom).toBeGreaterThan(textBottom("Food"));
+    expect(box().bottom).toBeGreaterThan(textBottom("0 products"));
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
   const panel = await tableWithRefusal(35, 390);
   host.style.height = "340px";

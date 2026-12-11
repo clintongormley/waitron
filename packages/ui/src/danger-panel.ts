@@ -142,6 +142,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex-wrap: nowrap;
       padding-block: 0;
       border: 1px solid var(--wt-color-danger-pulse-dim);
+      min-block-size: var(--wt-floating-refusal-min-size, auto);
       border-radius: var(--wt-radius-lg);
       font-size: var(--wt-floating-refusal-font-size);
       line-height: 1.35;
