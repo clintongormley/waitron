@@ -31,6 +31,23 @@ export async function handedOver(tx: Transaction, billId: string): Promise<boole
 }
 
 /**
+ * The latest time a row of the bill was served in full, or undefined when none was. A set menu's
+ * price row is written served when it is grouped, so it never counts: its dishes do.
+ */
+export async function lastServedAt(tx: Transaction, billId: string): Promise<string | undefined> {
+  const rows = await tx
+    .select({ servedAt: workingOrderLines.servedAt, role: workingOrderLines.setMenuRole })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, billId));
+  return rows
+    .flatMap(({ servedAt, role }) => (servedAt === null || role === "set_menu" ? [] : [servedAt]))
+    .reduce<string | undefined>(
+      (latest, at) => (latest === undefined || Date.parse(at) > Date.parse(latest) ? at : latest),
+      undefined,
+    );
+}
+
+/**
  * Every row of the bill served, and every dish (not its extras) taken off service with its charge
  * kept; every row of a bill {@link handedOver}. `leaveUnpaid` writes service cancellations for
  * the dishes it stops, at or after its `recorded_at`; those were never served nor charged here, so

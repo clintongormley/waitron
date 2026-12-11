@@ -69,7 +69,7 @@ import {
 } from "./partial-corrective.js";
 import { billOwes } from "./party-close.js";
 import { readIssuedSales } from "./sale-due.js";
-import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
+import { handedOver, lastServedAt, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
 import { readInvoiceNumbers, storedOrderTotal } from "./stored-order-lines.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
@@ -256,6 +256,9 @@ interface CloseOnReceipt {
 interface CloseWithNoReceipt {
   saleId: null;
   dishes: (DishComingOff & DishTakenOff)[];
+  /** {@link lastServedAt} before the dishes came off: taking the unserved part off a row served in
+   * part marks the row served at the close's own time. */
+  lastServedAt: string | undefined;
 }
 
 /** One kind of bill's part of {@link prepareCloseWithoutPaying}. */
@@ -444,6 +447,7 @@ async function workOutWithNoReceipt(
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
   if (status !== "open" && unserved.length > 0)
     throw new AppError("working_order.not_open", { workingOrderId: billId });
+  const servedUntil = await lastServedAt(tx, billId);
   const rows = await readRows(tx, billId);
   const before = new Set(rows.map(({ id }) => id));
   const work = await dishKitchenItems(
@@ -469,7 +473,7 @@ async function workOutWithNoReceipt(
         };
   const served = servedGroup(left, total);
   return {
-    close: { saleId: null, dishes },
+    close: { saleId: null, dishes, lastServedAt: servedUntil },
     figures: {
       ending,
       receipt: null,
@@ -695,7 +699,7 @@ export async function closeWithoutPaying(
               bill,
               reading,
               operatorId,
-              await latestHeldAcceptance(tx, billId),
+              later(await latestHeldAcceptance(tx, billId), prepared.lastServedAt),
             )
           : (await readIssuedSales(tx, [billId])).get(billId)!;
       const edit = await discardBillDraft(tx, billId, operatorId, deps.attendance);
@@ -715,6 +719,14 @@ export async function closeWithoutPaying(
       });
     },
   );
+}
+
+/** When the meal ended, for a receipt issued after it: a meal cannot have ended before its last
+ * dish was served, nor before its last payment was accepted. */
+function later(a: string | undefined, b: string | undefined): string | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return Date.parse(b) > Date.parse(a) ? b : a;
 }
 
 /** Files and sends the corrective; refuses `invoice_correction.chain_unsound` while the chain has
