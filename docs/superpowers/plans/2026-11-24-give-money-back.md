@@ -547,8 +547,8 @@ stored rows, so it may need more than its first send (`resendRights`, `apps/serv
   (`fileCorrectionIn`'s `print`, `invoice-corrections.ts:416-484`); a card one does not, and the
   outcome says it can be printed from Find a bill. The mock's uniform **Print** (note 12) is not built.
   _2026-12-11: D14 is reversed (owner, 2026-12-11 18:01): a card correction's corrective receipt
-  now prints by itself as a cash one does, and the outcome no longer says the corrective receipt can
-  be printed from Find a bill (A2011,
+  now prints by itself as a cash one does, and the outcome no longer says the receipt correction is
+  in Find a bill (A2011,
   branch `fix/a2011-card-refund-prints`)._
 - **D17, Find a bill:** "Corrections under way" → **Money back under way** / **Devoluciones en curso**;
   the type "Corrective" → **Money back receipt** / **Ticket de devolución**; "Replacement corrective"

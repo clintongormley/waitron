@@ -2614,7 +2614,7 @@ describe("the end screen says how the corrective full invoice went", () => {
   });
 });
 
-describe("the end screen says when this device cannot print a receipt's corrective", () => {
+describe("the end screen says when this device cannot print a receipt correction", () => {
   const BAR = equipmentItem("p1", "Bar printer");
   const READY = roleOf("receipt", BAR, [BAR]);
   const UNASSIGNED = roleOf("receipt", null, [BAR]);
@@ -2699,7 +2699,7 @@ describe("the end screen says when this device cannot print a receipt's correcti
     expect(outcome(el)).toBe(finishedWords());
   });
 
-  it("says nothing of a receipt printer for a full invoice's corrective", async () => {
+  it("says nothing of a receipt printer for a full invoice's invoice correction", async () => {
     const window = await finished(UNASSIGNED, {}, true);
     expect(outcome(window)).toBe(finishedWords());
     cleanupWidgets();

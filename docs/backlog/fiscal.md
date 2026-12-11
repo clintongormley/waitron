@@ -1423,8 +1423,7 @@ cash correction prints its receipt and a card one does not
 _2026-12-11 (A2011): reversed by the owner ("any time we issue any type of receipt or invoice we
 must either print it or email it, by law"): an automatic filing now prints a receipt's corrective
 as a person's filing does, on the device that opened the correction when it may print receipts and
-its receipt printer resolves; a replayed request still prints nothing more. The done screen's "Its
-corrective receipt can be printed from Find a bill." is gone._
+its receipt printer resolves; a replayed request still prints nothing more._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-11-29 (CORRECT-FULL-INVOICE, its corrective's way): The corrective goes out once, when it is filed, and the give-back form's
