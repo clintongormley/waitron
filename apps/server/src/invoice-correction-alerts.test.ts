@@ -1,7 +1,7 @@
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   incidents,
   invoiceCorrections,
@@ -10,7 +10,9 @@ import {
   tenders,
   withFoldedPersonChanges,
 } from "@waitron/db";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { departments } from "@waitron/venue-service";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { markIncidentHandled, previewCorrectionAmounts } from "@waitron/core";
@@ -24,9 +26,11 @@ import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import { fileInvoiceCorrectionNow, openInvoiceCorrection } from "./invoice-corrections.js";
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import type { TenderRefundDeps } from "./tender-refunds.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
 import { refundSettledTender } from "./tender-refunds.js";
 import { inTx } from "./testing/bill-venue.js";
@@ -326,10 +330,11 @@ function cardLeg(
   amount: string,
   backend = v.backend,
   log?: Logger,
+  deps: TenderRefundDeps = v.deps,
 ) {
   const submissionId = randomUUID();
   return refundSettledTender(
-    { ...v.deps, backend, ...(log === undefined ? {} : { log }) },
+    { ...deps, backend, ...(log === undefined ? {} : { log }) },
     v.cfg,
     t.saleId,
     {
@@ -377,6 +382,36 @@ async function receiptJobsOf(correctionId: string) {
   expect(correctiveSaleId).not.toBeNull();
   return v.db.all(
     sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${correctiveSaleId}`,
+  );
+}
+/** The invoice deliveries of the corrective that filed `correctionId`: medium and address. */
+async function deliveriesOf(correctionId: string) {
+  const { correctiveSaleId } = await correctionOf(correctionId);
+  expect(correctiveSaleId).not.toBeNull();
+  return v.db.all(
+    sql`select medium, recipient from invoice_deliveries where sale_id = ${correctiveSaleId}`,
+  );
+}
+/** Gives every department a contact address until the case ends; the deps of a box that can send
+ * invoice email now. */
+async function letTheBoxEmail(): Promise<TenderRefundDeps> {
+  const rows = await v.db.select({ id: departments.id }).from(departments);
+  const seed = async (receipt: Parameters<typeof seedDepartmentReceipt>[2]) => {
+    for (const { id } of rows) await seedDepartmentReceipt(v.db, id, receipt);
+  };
+  onTestFinished(() => seed({ operationDescription: "Restaurante" }));
+  await seed({ operationDescription: "Restaurante", email: "venue@example.test" });
+  return { ...v.deps, invoiceEmailAvailable: () => Promise.resolve(true) };
+}
+/** Records that the sale `saleId` was emailed to `recipient`. */
+async function emailTheSale(saleId: SaleId, recipient: string) {
+  await inTx(v, (tx) =>
+    reserveInvoiceDelivery(tx, saleId, {
+      requestKey: randomUUID(),
+      personId: v.adminId,
+      medium: "email",
+      recipient,
+    }),
   );
 }
 /** The drawer jobs of the original and corrective sales of `correctionId`. */
@@ -619,6 +654,63 @@ describe("automatic filing of a correction whose money is all back", () => {
     await recoverTenderRefunds(v.deps);
     expect(await receiptJobsOf(correctionId)).toEqual(printed);
     expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
+  });
+
+  it("emails the receipt once, printing nothing, when the background check files a correction of a sale emailed to a guest", async () => {
+    await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await emailTheSale(t.saleId, "guest@example.test");
+    const correctionId = await open(t.saleId, "10.00");
+    expect(await cardLeg(t, correctionId, "10.00", standIn(true).backend)).toMatchObject({
+      state: "completed",
+    });
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "open" });
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    const emailed = [{ medium: "email", recipient: "guest@example.test" }];
+    expect(await deliveriesOf(correctionId)).toEqual(emailed);
+    expect(await receiptJobsOf(correctionId)).toEqual([]);
+
+    at(2);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    await recoverTenderRefunds(mailing);
+    expect(await deliveriesOf(correctionId)).toEqual(emailed);
+    expect(await receiptJobsOf(correctionId)).toEqual([]);
+    expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
+  });
+
+  it("prints the receipt, emailing nothing, when the box cannot email a correction the background check files of an emailed sale", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await emailTheSale(t.saleId, "guest@example.test");
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+
+    at(1);
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("prints the receipt, emailing nothing, when a person's card leg files a correction of a sale emailed to a guest", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await emailTheSale(t.saleId, "guest@example.test");
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", v.backend, undefined, mailing);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
   });
 
   it("files nothing while refunds are paused, and files on the first pass after", async () => {

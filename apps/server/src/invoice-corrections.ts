@@ -603,9 +603,9 @@ export async function listWaitingCardRefunds(
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when `cfg`'s
- * device may print receipts, queues its original on that device's receipt printer when one
- * resolves.
+ * `sendFiledCorrective`, whoever files it, the way the correction holds. An R5 goes out as
+ * `deliverPartialCorrective` sends it for `personAsked`: printed on `cfg`'s device for a person,
+ * emailed where its sale was emailed when filed by a background pass.
  */
 export async function fileCorrectionIn(
   tx: Transaction,
@@ -613,8 +613,10 @@ export async function fileCorrectionIn(
   cfg: DeviceRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
-  /** Null when filed automatically, with nobody asking. */
+  /** Null when filed automatically, on the correction's opening approval. */
   endedBy: string | null,
+  /** A person at a till is waiting on this filing, rather than a background pass. */
+  personAsked: boolean,
   expectedSplit?: readonly SplitLine[],
 ): Promise<SaleId> {
   const correction = await openCorrection(tx, correctionId);
@@ -675,7 +677,7 @@ export async function fileCorrectionIn(
     deps,
     cfg,
     { saleId: correctiveSaleId, fullInvoice },
-    correction,
+    { ...correction, personAsked },
   );
   return correctiveSaleId;
 }
@@ -699,6 +701,7 @@ export async function fileInvoiceCorrectionNow(
     correctionId,
     actor.authz,
     actor.personId,
+    true,
     request.expectedSplit,
   );
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);

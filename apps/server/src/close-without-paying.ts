@@ -523,7 +523,7 @@ async function fileDishesOff(
     deps,
     cfg,
     { saleId: corrective.saleId, fullInvoice: preview.fullInvoice === true },
-    { id: corrective.saleId, requestedBy: operatorId, delivery },
+    { id: corrective.saleId, requestedBy: operatorId, delivery, personAsked: true },
   );
 }
 

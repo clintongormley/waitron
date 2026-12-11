@@ -1421,9 +1421,14 @@ the print-receipt condition follows the card slip's and came from this branch's 
 cash correction prints its receipt and a card one does not
 ([plan](../superpowers/plans/2026-11-24-give-money-back.md), D14).
 _2026-12-11 (A2011): reversed by the owner ("any time we issue any type of receipt or invoice we
-must either print it or email it, by law"): an automatic filing now prints a receipt's corrective
-as a person's filing does, on the device that opened the correction when it may print receipts and
-its receipt printer resolves; a replayed request still prints nothing more._
+must either print it or email it, by law"): a receipt's corrective filed while a person waits at the
+till (File now, Give cash, Finish, or Give money back answered at once) prints on the device that
+opened the correction when it may print receipts and its receipt printer resolves. One a background
+pass files (a card refund the card company confirms later, or the check that files a correction
+left open) is emailed instead, to the address the corrected sale was emailed to, when the box can
+send email; otherwise it prints the same way (owner, 2026-12-11 21:25: "print or email, if there was
+an email address recorded then use that, otherwise print it"). Never both; a replayed request
+sends nothing more._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-11-29 (CORRECT-FULL-INVOICE, its corrective's way): The corrective goes out once, when it is filed, and the give-back form's

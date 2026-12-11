@@ -162,7 +162,7 @@ export function mountGiveBackApi(
       if ("onReader" in result) return c.json(await result.onReader(filingDeps));
       const { outcome, fileAfter } = result;
       if (fileAfter === null) return c.json(outcome);
-      await fileCorrectionAutomatically(filingDeps, fileAfter).catch((error: unknown) => {
+      await fileCorrectionAutomatically(filingDeps, fileAfter, true).catch((error: unknown) => {
         log("error", "invoice_correction.automatic_filing_failed", {
           correctionId: fileAfter,
           errorCode: codeOf(error),

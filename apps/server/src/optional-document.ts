@@ -5,6 +5,7 @@ type SaleDocument =
   | "enqueueSaleReceipt"
   | "enqueueAdvanceReceipt"
   | "enqueueCorrectiveReceipt"
+  | "emailCorrectiveReceipt"
   | "sendFiledCorrective"
   | "readSentCorrective"
   | "sendFiledReplacement"
