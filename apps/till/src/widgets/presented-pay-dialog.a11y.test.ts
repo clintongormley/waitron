@@ -112,6 +112,28 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     await expectNoA11yViolations(host);
   });
 
+  it("has no violations while a card payment is unconfirmed, and after a tap on greyed Cash", async () => {
+    const { el, host } = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+    const shown = el.shadowRoot!;
+    expect(shown.querySelector("[data-quiet-pay-card]")!.textContent!.trim()).toBe(
+      t("bill_pay.check_again"),
+    );
+    for (const way of ["cash", "manual"])
+      expect(
+        shown.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-quiet-pay-${way}]`)!
+          .unavailable,
+      ).toBe(true);
+    expect(shown.querySelector("[data-recovery]")?.getAttribute("href")).toBe(
+      "/check-card-payments",
+    );
+    await expectNoA11yViolations(host);
+    await pressed(el, "[data-quiet-pay-cash]");
+    expect(shown.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
+      t("deferred_close.payment_unconfirmed"),
+    );
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations with no method offered", async () => {
     const { host } = await mount({
       takesCash: false,
