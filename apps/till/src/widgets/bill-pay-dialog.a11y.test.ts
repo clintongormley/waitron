@@ -678,7 +678,17 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
   it("has no violations choosing the practice simulator's result", async () => {
     const { el, host } = await mount({ way: "contribution", cardReader: "simulator" });
+    await typed(el, "amount", "40");
     await pressed(el, 'input[name="method"][value="card"]');
+    await previewed(el, {
+      kind: "allocated",
+      applied: "40.00",
+      tip: "0.00",
+      change: null,
+      charged: "40.00",
+    });
+    await pressed(el, "[data-pay-confirm]");
+    expect(el.shadowRoot!.querySelector("[data-demo-reader-captured]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

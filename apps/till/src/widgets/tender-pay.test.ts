@@ -272,6 +272,10 @@ describe("till-tender-pay", () => {
     click(el, ".pay-card");
     expect(order).toEqual(["question"]);
     answer!(true);
+    await page
+      .elementLocator(el)
+      .getByRole("button", { name: t("card.simulation_captured") })
+      .click();
     await vi.waitFor(() => expect(order).toEqual(["question", "collect"]));
   });
   it("registers as a custom element", () => {
@@ -1207,17 +1211,19 @@ describe("till-tender-pay", () => {
       const collect = vi.fn();
       el.addEventListener("collect-card", (event) => collect((event as CustomEvent).detail));
 
-      expect(el.shadowRoot!.textContent).toContain("No card will be charged");
-      const choices = page
-        .elementLocator(el)
-        .getByRole("radiogroup", { name: t("card.simulation_result") });
-      await choices.getByRole("radio", { name: t("card.simulation_declined") }).click();
-      await el.updateComplete;
       click(el, ".pay-card");
+      await el.updateComplete;
+      expect(collect).not.toHaveBeenCalled();
+      const screen = page.elementLocator(el);
+      await screen.getByRole("button", { name: t("bill_pay.cancel_reader") }).click();
+      expect(collect).not.toHaveBeenCalled();
+      click(el, ".pay-card");
+      await el.updateComplete;
+      await screen.getByRole("button", { name: t("card.simulation_declined") }).click();
       expect(collect).toHaveBeenCalledWith({ simulationOutcome: "declined" });
     });
 
-    it("sends a no-answer practice result when Card is pressed", async () => {
+    it("sends a no-answer practice result when staff choose it at the reader", async () => {
       const store = new WorkingOrderStore();
       store.addProduct(coffee, "1");
       const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
@@ -1226,12 +1232,11 @@ describe("till-tender-pay", () => {
       });
       const collect = vi.fn();
       el.addEventListener("collect-card", (event) => collect((event as CustomEvent).detail));
+      click(el, ".pay-card");
       await page
         .elementLocator(el)
-        .getByRole("radio", { name: t("card.simulation_attempting") })
+        .getByRole("button", { name: t("card.simulation_attempting") })
         .click();
-      await el.updateComplete;
-      click(el, ".pay-card");
       expect(collect).toHaveBeenCalledWith({ simulationOutcome: "attempting" });
     });
 
@@ -2475,6 +2480,11 @@ describe("A803 table pay", () => {
     el.addEventListener("collect-card", collected);
     await userEvent.click(query(el, ".retry")!);
     await el.updateComplete;
+    expect(collected).not.toHaveBeenCalled();
+    await page
+      .elementLocator(el)
+      .getByRole("button", { name: t("card.simulation_captured") })
+      .click();
     expect(collected).toHaveBeenCalledOnce();
     expect(query(el, ".collecting")).not.toBeNull();
     expect(quiet).toHaveBeenCalledOnce();

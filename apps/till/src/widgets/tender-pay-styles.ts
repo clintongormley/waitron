@@ -127,10 +127,6 @@ export const tenderPayStyles = css`
     margin-bottom: var(--wt-space-3);
   }
 
-  .simulation-options p {
-    margin: 0 0 var(--wt-space-2);
-  }
-
   .reader-control {
     display: flex;
     align-items: center;

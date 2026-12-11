@@ -2,7 +2,7 @@ import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { focusIn } from "./focus-in.js";
 import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
-import type { ReaderStopControl } from "./card-waiting.js";
+import { cardWaitingStyles, type ReaderStopControl } from "./card-waiting.js";
 import { outsideCardValues, outsideCardStyles } from "./outside-card.js";
 import { renderTenderConfirmation } from "./tender-confirmation.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
@@ -30,11 +30,7 @@ import {
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
-import {
-  TenderPayCard,
-  typedAmountEntryStyles,
-  type SimulationOutcome,
-} from "./tender-pay-card.js";
+import { TenderPayCard, typedAmountEntryStyles } from "./tender-pay-card.js";
 import { tipEntryStyles } from "./tender-pay-tip.js";
 import { TenderPayHold } from "./tender-pay-hold.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
@@ -110,7 +106,6 @@ type EntryDraft = {
 };
 type CardDraft = {
   tip: string;
-  simulation: SimulationOutcome;
 };
 
 export type View =
@@ -140,6 +135,7 @@ export class TillTenderPay extends LitElement {
     helpAnchorStyles,
     tenderPayStyles,
     tenderCashStyles,
+    cardWaitingStyles,
   ];
 
   /** The order this widget settles. Set before the widget connects (its lifecycle subscribes). */
@@ -180,7 +176,7 @@ export class TillTenderPay extends LitElement {
    * kitchen-station question an attempt asks, whether or not it produced a {@link cardOutcome}. */
   @property({ attribute: false }) cardAttemptsOver = 0;
   @property({ attribute: false }) activeReaders: TillActiveReader[] = [];
-  /** Only NAMES the default on screen — never sent; an unset {@link chosenReaderId} already means
+  /** Only names the default on screen — never sent; no chosen reader already means
    * "use the device default". */
   @property() defaultReaderId?: string;
   /** The receipt languages staff may choose from; the button shows only when there are several. */
@@ -223,9 +219,6 @@ export class TillTenderPay extends LitElement {
   #tipOrderId?: string;
   @property({ type: Boolean }) sumUpConnected = false;
 
-  @state() private simulationOutcome: CardDraft["simulation"] = "captured";
-  /** Stays chosen for later sales on this widget instance, until the operator picks again. */
-  @state() private chosenReaderId?: string;
   @state() private pickingReader = false;
   #checkingTender = false;
   readonly #entryOwner = {};
@@ -291,7 +284,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #cardDraft(): CardDraft {
-    return { tip: this.tipEntry, simulation: this.simulationOutcome };
+    return { tip: this.tipEntry };
   }
 
   #sameNumber(a: string, b: string): boolean {
@@ -358,15 +351,10 @@ export class TillTenderPay extends LitElement {
           parent: this,
           current: () => this.#cardDraft(),
           snapshot: (value) => ({ ...value }),
-          equal: (a, b) =>
-            (!this.tipsEnabled || this.#sameNumber(a.tip, b.tip)) &&
-            (this.cardProvider !== "simulator" ||
-              this.chosenReaderId !== undefined ||
-              a.simulation === b.simulation),
+          equal: (a, b) => !this.tipsEnabled || this.#sameNumber(a.tip, b.tip),
           restore: (value) => {
             this.tipEntry = value.tip;
             this.#tipTyped = false;
-            this.simulationOutcome = value.simulation;
           },
         });
         this.#extrasScope?.commit(this.#extrasBaseline);
@@ -458,18 +446,6 @@ export class TillTenderPay extends LitElement {
       },
       getTipTyped: () => this.#tipTyped,
       setTipTyped: (value) => (this.#tipTyped = value),
-      get simulationOutcome() {
-        return this.host.simulationOutcome;
-      },
-      set simulationOutcome(value) {
-        this.host.simulationOutcome = value;
-      },
-      get chosenReaderId() {
-        return this.host.chosenReaderId;
-      },
-      set chosenReaderId(value) {
-        this.host.chosenReaderId = value;
-      },
       getPickingReader: () => this.pickingReader,
       setPickingReader: (value) => (this.pickingReader = value),
       get reading() {
@@ -636,6 +612,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #resetTip(): void {
+    this.#card.clearDemoReader();
     this.#finishExtras();
     this.tipEntry = "";
     this.#tipTyped = false;
@@ -715,7 +692,7 @@ export class TillTenderPay extends LitElement {
   }
 
   override render() {
-    return html`${this.#renderView()}${this.#hold.renderHolding()}${this.#card.renderReaderPicker()}${renderWeighedDishOptions(this.#weighing)}`;
+    return html`${this.#renderView()}${this.#hold.renderHolding()}${this.#card.renderReaderPicker()}${this.#card.renderDemoReader()}${renderWeighedDishOptions(this.#weighing)}`;
   }
 
   #renderView() {

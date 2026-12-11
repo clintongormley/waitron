@@ -30,7 +30,7 @@ const click = (el: TillTenderPay, selector: string) =>
 
 afterEach(cleanupWidgets);
 
-it("sends the captured simulator outcome once the operator switches back from declined", async () => {
+it("sends Approve from the demo reader on the idle Counter", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(coffee, "1");
   const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
@@ -39,23 +39,12 @@ it("sends the captured simulator outcome once the operator switches back from de
   });
   const collected = vi.fn();
   el.addEventListener("collect-card", (e) => collected((e as CustomEvent).detail));
-  const picker = page
-    .elementLocator(el)
-    .getByRole("radiogroup", { name: t("card.simulation_result") });
-  const declined = picker.getByRole("radio", { name: t("card.simulation_declined") });
-  const captured = picker.getByRole("radio", { name: t("card.simulation_captured") });
-  const group = picker.element().getBoundingClientRect();
-  const help = query(el, ".simulation-options p")!.getBoundingClientRect();
-  expect([group.left, group.right]).toEqual([help.left, help.right]);
-  expect(captured.element().getBoundingClientRect().width).toBeCloseTo(
-    declined.element().getBoundingClientRect().width,
-    0,
-  );
-  await declined.click();
-  await captured.click();
-  await expect.element(captured).toBeChecked();
-  await expect.element(declined).not.toBeChecked();
   click(el, ".pay-card");
+  expect(collected).not.toHaveBeenCalled();
+  await page
+    .elementLocator(el)
+    .getByRole("button", { name: t("card.simulation_captured") })
+    .click();
   expect(collected).toHaveBeenCalledWith({ simulationOutcome: "captured" });
 });
 

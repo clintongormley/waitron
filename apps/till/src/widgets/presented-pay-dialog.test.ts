@@ -164,6 +164,19 @@ describe("till-presented-pay-dialog: what it shows", () => {
 });
 
 describe("till-presented-pay-dialog: by card on the reader", () => {
+  it("waits for the demo reader's No answer choice before sending the whole payment", async () => {
+    const el = await mount({ fixedReader: { name: t("card.instant_simulator") } });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+
+    await take(el);
+    expect(paid).toEqual([]);
+    await page
+      .elementLocator(el)
+      .getByRole("button", { name: t("card.simulation_attempting") })
+      .click();
+    expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
+  });
+
   it("Charge sends the outstanding amount to the chosen reader", async () => {
     const el = await mount();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
@@ -303,7 +316,11 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(charge(el).disabled).toBe(false);
     expect(text(charge(el))).toBe(`Cobrar ${money("62.40")}`);
     await take(el);
-    expect(paid).toStrictEqual([{ method: "card" }]);
+    await page
+      .elementLocator(el)
+      .getByRole("button", { name: t("card.simulation_captured") })
+      .click();
+    expect(paid).toStrictEqual([{ method: "card", simulationOutcome: "captured" }]);
   });
 
   it("holds the charge and the Cash submission while an equipment change is out", async () => {

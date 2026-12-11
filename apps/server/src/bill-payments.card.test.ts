@@ -317,7 +317,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["declined", "declined", "failed", "0.00"],
     ["attempting", "timeout", "pending", "1.00"],
   ] as const)(
-    "answers a practice %s contribution and reserves only uncertain money",
+    "answers a practice %s contribution without charging the till's assigned reader",
     async (simulationOutcome, outcome, state, reserved) => {
       const billId = await tabWithDishes("Seafood rice");
       const app = new Hono();
@@ -332,6 +332,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           secureCookies: false,
           venueLocale: "es-ES",
           cardProvider: new SimulatorPaymentProvider(venue.db),
+          pool: venue.pool,
         },
         () => {},
       );
@@ -346,11 +347,13 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         applied: "1.00",
         tip: "0.00",
       });
+      const readerCalls = venue.card.collectCalls.length;
       const paid = await send(app, venue.cookie, "POST", path, body);
       expect(paid).toMatchObject({
         status: 200,
         json: { outcome, payment: { state }, balance: { reserved } },
       });
+      expect(venue.card.collectCalls).toHaveLength(readerCalls);
     },
   );
 

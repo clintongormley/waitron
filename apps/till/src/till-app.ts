@@ -9857,7 +9857,7 @@ export class TillApp extends LitElement {
   async #payPresentedOnReader(
     id: number,
     bill: PartyBill,
-    readerId: string | undefined,
+    { readerId, simulationOutcome }: Extract<PresentedPayDetail, { method: "card" }>,
   ): Promise<void> {
     if (this.submitting) return;
     this.submitting = true;
@@ -9898,6 +9898,7 @@ export class TillApp extends LitElement {
               dining: this.#tableBillDining(billId),
               shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), billId),
               ...(readerId === undefined ? {} : { readerId }),
+              ...(simulationOutcome === undefined ? {} : { simulationOutcome }),
             },
             () => !left() && this.#presentedNow(id) !== null,
             id,
@@ -10924,7 +10925,7 @@ export class TillApp extends LitElement {
   async #onBillPayConfirm(event: Event): Promise<void> {
     let open = this.billPaying!;
     if (open.busy) return;
-    const { readerId, quote, manualCard, ...detail }: BillPayConfirmDetail =
+    const { readerId, quote, manualCard, simulationOutcome, ...detail }: BillPayConfirmDetail =
       (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
     if (quote !== undefined) {
       if (open.quote !== quote || quote.request.context !== this.#billPayQuoteContext(open)) return;
@@ -10939,8 +10940,12 @@ export class TillApp extends LitElement {
       confirmationOf(
         paymentAsk(asked.choice, asked.pay, open.expectedEdit),
         open.preview!,
-        asked.card?.entry === "reader" && readerId !== undefined
-          ? { ...asked.card, readerId }
+        asked.card?.entry === "reader"
+          ? {
+              ...asked.card,
+              ...(readerId === undefined ? {} : { readerId }),
+              ...(simulationOutcome === undefined ? {} : { simulationOutcome }),
+            }
           : asked.card,
       ),
       asked,

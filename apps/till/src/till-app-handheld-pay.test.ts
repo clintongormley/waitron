@@ -1486,7 +1486,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(sent()[0]).toMatchObject({ kind: "share", shareOf: 1, applied: "70.00" });
   });
 
-  it("a practice phone pays through the instant simulator without seeded hardware", async () => {
+  it("a practice phone sends the chosen result at the demo reader without seeded hardware", async () => {
     const payment = paymentOf({
       method: "card",
       entry: "reader",
@@ -1523,6 +1523,8 @@ describe("till-app: paying a table from a handheld", () => {
     await choosePayMethod(el, "card");
     await takeBillPaymentFromDialog(el);
 
+    expect(sent()).toEqual([]);
+    await press(el, "[data-demo-reader-captured]");
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({
       method: "card",
@@ -2338,6 +2340,9 @@ describe("a presented bill on a handheld", () => {
     });
     expect(inPresented(el, "[data-quiet-pay-card]")).toHaveProperty("disabled", false);
     await takeOnReader(el);
+    expect(api.pay).not.toHaveBeenCalled();
+    await userEvent.click(inPresented(el, "[data-demo-reader-captured]")!);
+    await flush(el);
     expect(vi.mocked(api.pay)).toHaveBeenCalledOnce();
     expect(vi.mocked(api.pay).mock.calls[0]![0]).toEqual({
       dining: "eat_in",
@@ -2345,6 +2350,7 @@ describe("a presented bill on a handheld", () => {
       id: "wo-4",
       lines: [],
       shownInvoice: null,
+      simulationOutcome: "captured",
     });
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
@@ -3613,8 +3619,9 @@ describe("till-app: a counter till's simulated card outcome", () => {
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
     await choosePayMethod(el, "card");
-    await press(el, 'input[name="simulation"][value="declined"]');
     await takeBillPaymentFromDialog(el);
+    expect(sent()).toEqual([]);
+    await press(el, "[data-demo-reader-declined]");
 
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ entry: "reader", simulationOutcome: "declined" });
