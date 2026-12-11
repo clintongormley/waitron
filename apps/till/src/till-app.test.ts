@@ -6841,6 +6841,15 @@ describe("till-app", () => {
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it("an approval PIN meant for something else never opens the drawer, which asked for none", async () => {
+    const openDrawer = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountApp({ openDrawer });
+    await toTicket(el);
+    emit(ticket(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
+    await flush(el);
+    expect(openDrawer).not.toHaveBeenCalled();
+  });
+
   describe("manual drawer across idle sign-outs", () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] }));
     afterEach(() => vi.useRealTimers());

@@ -207,6 +207,51 @@ export class TillSupervisorOverrideDialog extends LitElement {
         min-inline-size: 0;
         --wt-action-font-size: var(--wt-text-control-font-size);
       }
+
+      :host([step]) {
+        display: block;
+      }
+
+      .step-content {
+        padding-inline: var(--wt-space-5);
+      }
+
+      .step-content wt-combobox {
+        display: block;
+        --wt-field-height: var(--wt-dropdown-row-height);
+      }
+
+      .step-content .pad-wrap {
+        inline-size: 100%;
+        max-inline-size: none;
+        margin-inline: 0;
+        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+        --wt-till-keypad-gap: var(--wt-space-2);
+        --wt-till-keypad-font-size: var(--wt-font-size-lg);
+      }
+
+      .step-actions {
+        position: sticky;
+        inset-block-end: 0;
+        background: var(--wt-color-surface);
+      }
+
+      .step-actions .form-message {
+        padding-inline: var(--wt-space-5);
+      }
+
+      .step-actions wt-foot-button-bar {
+        --wt-foot-padding-inline: var(--wt-space-5);
+        --wt-foot-padding-bottom: max(
+          calc(var(--wt-space-5) - var(--wt-space-1) / 4),
+          env(safe-area-inset-bottom)
+        );
+      }
+
+      .step-actions wt-button {
+        flex: 1 1 0;
+        min-inline-size: 0;
+      }
     `,
   ];
 
@@ -214,6 +259,10 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   @property({ attribute: false }) error: ApproverRefusal | null = null;
   @property({ attribute: false }) sheet?: { heading: string; prompt: string };
+  /** Drawn as a step inside a sheet the host owns: no window, and Cancel leaves the closing to it. */
+  @property({ type: Boolean, reflect: true }) step = false;
+  /** The host is checking the sent PIN: Authorise shows it, and nothing more is sent meanwhile. */
+  @property({ attribute: false }) busy = false;
   /** Where the order's column starts, when the sheet opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
   /** Why the approval is asked for, above the picker and the PIN pad. */
@@ -245,8 +294,58 @@ export class TillSupervisorOverrideDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  override updated(): void {
+  override updated(changed: PropertyValues): void {
     this.coverUnderlay?.(this.active);
+    if (!this.step) return;
+    this.#watchListClosing();
+    if (changed.has("error") && this.error !== null) void this.#refocusAfterRefusal();
+  }
+
+  #watchedList?: ShadowRoot;
+
+  /** Focus left on Who approves would take the next Enter to reopen the list instead of to the pad
+   * (`state/pad-keys.ts`), so the pad takes it whenever the list closes with an approver chosen.
+   * The list's `toggle` neither bubbles nor leaves the combobox's shadow root. */
+  #watchListClosing(): void {
+    const list = this.renderRoot.querySelector("wt-combobox")?.shadowRoot ?? undefined;
+    if (list === undefined || list === this.#watchedList) return;
+    this.#watchedList = list;
+    list.addEventListener("toggle", (event) => this.#listToggled(event as ToggleEvent), true);
+  }
+
+  #listToggled(event: ToggleEvent): void {
+    if (event.newState !== "closed" || this.selected === undefined || this.#wait.remaining > 0)
+      return;
+    const combobox = this.renderRoot.querySelector("wt-combobox");
+    const focus = document.activeElement;
+    if (focus !== null && focus !== document.body && !combobox?.matches(":focus-within")) return;
+    this.renderRoot.querySelector<HTMLElement>("till-numeric-pad")?.focus();
+  }
+
+  /** A refusal disables Authorise or locks the pad, which drops the focus they held to the page,
+   * where the sheet around the step no longer hears Escape. */
+  async #refocusAfterRefusal(): Promise<void> {
+    const controls = [
+      ...this.renderRoot.querySelectorAll<LitElement>("wt-button, till-numeric-pad"),
+    ];
+    await Promise.all(controls.map((control) => control.updateComplete));
+    if (!this.isConnected || this.matches(":focus-within")) return;
+    this.#focusEntry();
+  }
+
+  #focusEntry(): void {
+    const target =
+      this.#wait.remaining > 0
+        ? this.renderRoot.querySelector<HTMLElement>("wt-combobox")
+        : this.renderRoot.querySelector<HTMLElement>("till-numeric-pad");
+    target?.focus();
+  }
+
+  /** Asks about typed digits, if there are any, before `proceed`; the host decides what leaving
+   * means. */
+  requestLeave(reason: LeaveReason, proceed: () => void): void {
+    if (this.#scope) void this.#leave!.request({ scopes: [this], reason, proceed });
+    else proceed();
   }
 
   /** A freshly-delivered refusal for the chosen approver (the parent nulls then re-sets it per
@@ -308,14 +407,14 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   #onPadChange(event: Event): void {
     event.stopPropagation();
-    if (!this.isConnected || !this.active) return;
+    if (!this.isConnected || !this.active || this.busy) return;
     this.pin = (event as CustomEvent<{ value: string }>).detail.value;
     this.#scope?.changed();
     this.dismissed = true;
   }
 
   #confirm(): void {
-    if (!this.isConnected || !this.active) return;
+    if (!this.isConnected || !this.active || this.busy) return;
     const person = this.selected;
     if (person === undefined || this.pin === "" || this.#wait.remaining > 0) return;
     const pin = this.pin;
@@ -355,6 +454,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   override render() {
+    if (this.step) return this.#renderStep();
     if (this.sheet) return this.#renderSheet(this.sheet);
     return html`<wt-dialog
       ${trackDialog()}
@@ -407,8 +507,14 @@ export class TillSupervisorOverrideDialog extends LitElement {
       return t("override.throttled").replace("{n}", String(this.#wait.remaining));
     const refusal = this.#refusalFor(this.selected);
     return refusal !== null && (refusal.retryAfterSeconds ?? 0) === 0 && !this.dismissed
-      ? (refusal.message ?? overrideErrorText(refusal.code))
+      ? (refusal.message ?? this.#refusalText(refusal.code))
       : "";
+  }
+
+  #refusalText(code: string): string {
+    if (this.step && code === "pin.invalid") return t("box_time.admin_refused.pin_invalid");
+    if (this.step && code === "pin.throttled") return t("box_time.admin_refused.pin_throttled");
+    return overrideErrorText(code);
   }
 
   #renderPad(locked: boolean) {
@@ -424,15 +530,17 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   #renderAuthorize(locked: boolean) {
-    const disabled = this.pin === "" || locked;
+    // While busy the button is loading, not disabled, so the focus it holds stays on it.
+    const disabled = !this.busy && (this.pin === "" || locked);
     return html`<wt-button
       class="authorize"
       data-buzz-on-click
-      variant=${this.sheet && disabled ? "secondary" : "primary"}
+      variant=${this.sheet && !this.step && disabled ? "secondary" : "primary"}
       ?disabled=${disabled}
+      ?loading=${this.busy}
       @click=${() => this.#confirm()}
     >
-      ${t(this.sheet ? "override.sheet_authorise" : "action.authorize")}
+      ${t(this.sheet || this.step ? "override.sheet_authorise" : "action.authorize")}
     </wt-button>`;
   }
 
@@ -450,6 +558,64 @@ export class TillSupervisorOverrideDialog extends LitElement {
         ${this.#renderAuthorize(waiting)}
       </wt-form-actions>
     `;
+  }
+
+  #renderEntry(locked: boolean) {
+    if (this.authorizers.length === 0) return html`<p class="prompt">${this.#text("none")}</p>`;
+    return html`<wt-combobox
+        name="approver"
+        variant="boxed"
+        label-above
+        label=${t("override.who_approves")}
+        placeholder=${this.#text("pick")}
+        search="never"
+        required
+        .value=${this.selected?.personId ?? ""}
+        .options=${this.authorizers.map(({ personId, displayName }) => ({
+          value: personId,
+          label: displayName,
+        }))}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          const person = this.authorizers.find(({ personId }) => personId === event.detail.value);
+          if (person) this.#select(person);
+        }}
+      ></wt-combobox>
+      <div class="pin-dots" aria-hidden="true">
+        ${Array.from(
+          { length: Math.max(4, this.pin.length) },
+          (_, index) => html`<span data-pin-dot ?data-filled=${index < this.pin.length}></span>`,
+        )}
+      </div>
+      ${this.#renderPad(locked)}`;
+  }
+
+  #renderStep() {
+    const locked = this.selected === undefined || this.#wait.remaining > 0;
+    return html`<div class="approval-step" ${trackDialog()} .open=${this.active}>
+      <div class="step-content">
+        ${
+          this.reason === undefined
+            ? nothing
+            : html`<p class="prompt" data-override-reason>${this.reason}</p>`
+        }
+        ${this.#renderEntry(locked)}
+      </div>
+      <div class="step-actions">
+        ${formMessage(this.#errorText())}
+        <wt-foot-button-bar layout="row">
+          <wt-button class="cancel" variant="secondary" @click=${() => this.#stepCancel()}>
+            ${t("action.cancel")}
+          </wt-button>
+          ${this.authorizers.length > 0 ? this.#renderAuthorize(locked) : nothing}
+        </wt-foot-button-bar>
+      </div>
+    </div>`;
+  }
+
+  #stepCancel(): void {
+    if (!this.isConnected || this.busy) return;
+    this.requestLeave("navigation", () => this.#reportClose());
   }
 
   #renderSheet({ heading, prompt }: NonNullable<TillSupervisorOverrideDialog["sheet"]>) {
@@ -470,41 +636,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
           <h2>${heading}</h2>
           <p class="prompt">${prompt}</p>
         </div>
-        <div class="sheet-content">
-          ${
-            hasAuthorizers
-              ? html`<wt-combobox
-                    name="approver"
-                    variant="boxed"
-                    label-above
-                    label=${t("override.who_approves")}
-                    placeholder=${this.#text("pick")}
-                    search="never"
-                    required
-                    .value=${this.selected?.personId ?? ""}
-                    .options=${this.authorizers.map(({ personId, displayName }) => ({
-                      value: personId,
-                      label: displayName,
-                    }))}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                      event.stopPropagation();
-                      const person = this.authorizers.find(
-                        ({ personId }) => personId === event.detail.value,
-                      );
-                      if (person) this.#select(person);
-                    }}
-                  ></wt-combobox>
-                  <div class="pin-dots" aria-hidden="true">
-                    ${Array.from(
-                      { length: Math.max(4, this.pin.length) },
-                      (_, index) =>
-                        html`<span data-pin-dot ?data-filled=${index < this.pin.length}></span>`,
-                    )}
-                  </div>
-                  ${this.#renderPad(locked)}`
-              : html`<p class="prompt">${this.#text("none")}</p>`
-          }
-        </div>
+        <div class="sheet-content">${this.#renderEntry(locked)}</div>
         <div slot="footer" class="sheet-actions">
           ${formMessage(this.#errorText())}
           <wt-foot-button-bar layout="row">

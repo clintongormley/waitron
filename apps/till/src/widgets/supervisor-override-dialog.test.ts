@@ -18,6 +18,7 @@ import {
   type OverrideConfirmDetail,
 } from "./supervisor-override-dialog.js";
 import type { StaffMember } from "../api/device-session-api.js";
+import { dialogOpenUnder } from "./track-dialog.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -662,5 +663,201 @@ describe("approverRefusal", () => {
       code: "server.internal",
       personId: "sup-1",
     });
+  });
+});
+
+describe("drawn as a step inside a sheet", () => {
+  const picker = () => page.getByRole("combobox", { name: /Who approves/ });
+  const authorise = () => page.getByRole("button", { name: "Authorise" });
+  const key = (digit: string) => page.getByRole("button", { name: digit, exact: true });
+  const alert = () => page.getByRole("alert");
+  const filledDots = (el: TillSupervisorOverrideDialog) =>
+    root(el).querySelectorAll("[data-pin-dot][data-filled]").length;
+  const padWrap = (el: TillSupervisorOverrideDialog) =>
+    root(el).querySelector<HTMLElement>(".pad-wrap")!;
+  const padHasFocus = (el: TillSupervisorOverrideDialog) => root(el).activeElement === pad(el);
+
+  async function choose(name: string): Promise<void> {
+    await userEvent.click(picker());
+    await userEvent.click(page.getByRole("option", { name, exact: true }));
+  }
+
+  async function stepFor(props: Partial<TillSupervisorOverrideDialog> = {}) {
+    const { el } = await mount({ step: true, ...props });
+    const confirmed = vi.fn();
+    const cancelled = vi.fn();
+    el.addEventListener("override-confirm", (e) =>
+      confirmed((e as CustomEvent<OverrideConfirmDetail>).detail),
+    );
+    el.addEventListener("override-cancel", cancelled);
+    return { el, confirmed, cancelled };
+  }
+
+  async function sent(el: TillSupervisorOverrideDialog, digits: string): Promise<void> {
+    for (const digit of digits) await userEvent.click(key(digit));
+    await userEvent.click(authorise());
+    await el.updateComplete;
+  }
+
+  it("draws no window, and sends the chosen approver's PIN once from Authorise", async () => {
+    const { el, confirmed } = await stepFor();
+    expect(root(el).querySelector("wt-dialog")).toBeNull();
+    expect(el.hasAttribute("step")).toBe(true);
+    await choose("Responsable");
+    await sent(el, "0123");
+    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ personId: "sup-1", pin: "0123" });
+  });
+
+  it("is used with a keyboard alone: choose, type, Enter", async () => {
+    const { el, confirmed } = await stepFor();
+    root(el).querySelector<HTMLElement>("wt-combobox")!.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("option", { name: "Administradora" })).toBeVisible();
+    await userEvent.keyboard("{Home}{Enter}");
+    await expect.poll(() => padHasFocus(el)).toBe(true);
+
+    root(el).querySelector<HTMLElement>("wt-combobox")!.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("option", { name: "Administradora" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => padHasFocus(el)).toBe(true);
+
+    await userEvent.keyboard("0123");
+    await el.updateComplete;
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ personId: "adm-1", pin: "0123" });
+  });
+
+  it("says only Wrong PIN. after a wrong PIN, and empties the dots", async () => {
+    const { el } = await stepFor();
+    await choose("Responsable");
+    await sent(el, "1111");
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    await expect.element(alert()).toHaveTextContent("Wrong PIN.");
+    expect(t("box_time.admin_refused.pin_invalid")).toBe("Wrong PIN.");
+    expect(filledDots(el)).toBe(0);
+
+    el.error = { code: "pin.throttled", personId: "sup-1" };
+    await el.updateComplete;
+    await expect.element(alert()).toHaveTextContent(/^Too many wrong PINs\.$/);
+  });
+
+  it("keeps the window's own wrong-PIN words (control)", async () => {
+    const { el } = await mount();
+    await pick(el, "sup-1");
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    expect((await shownError(el))!.textContent).toContain("Wrong PIN, try again");
+  });
+
+  it("says Wrong PIN. in Spanish", async () => {
+    const { el } = await stepFor();
+    setLocale("es-ES");
+    el.requestUpdate();
+    await el.updateComplete;
+    await userEvent.click(page.getByRole("combobox", { name: /Quién aprueba/ }));
+    await userEvent.click(page.getByRole("option", { name: "Responsable", exact: true }));
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    await expect.element(alert()).toHaveTextContent("PIN incorrecto.");
+  });
+
+  it("locks the pad for the throttled approver only, and ignores a late refusal for another", async () => {
+    const { el } = await stepFor();
+    await choose("Responsable");
+    el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 5 };
+    await el.updateComplete;
+    expect(padWrap(el).hasAttribute("inert")).toBe(true);
+    await expect
+      .element(alert())
+      .toHaveTextContent("Too many wrong PINs. PIN entry is locked for 5 s.");
+
+    await choose("Administradora");
+    await expect.element(alert()).not.toBeInTheDocument();
+    expect(padWrap(el).hasAttribute("inert")).toBe(false);
+    await userEvent.click(key("4"));
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    await expect.element(alert()).not.toBeInTheDocument();
+    expect(pad(el)!.value).toBe("4");
+  });
+
+  it("shows Authorise checking and sends nothing from a key or Authorise while busy", async () => {
+    const { el, confirmed } = await stepFor();
+    await choose("Responsable");
+    await userEvent.click(key("1"));
+    el.busy = true;
+    await el.updateComplete;
+    const button = root(el).querySelector<HTMLElement & { loading: boolean }>(".authorize")!;
+    expect(button.loading).toBe(true);
+    await userEvent.click(key("2"));
+    expect(pad(el)!.value).toBe("1");
+    button.click();
+    await el.updateComplete;
+    expect(confirmed).not.toHaveBeenCalled();
+
+    el.busy = false;
+    await el.updateComplete;
+    expect(button.loading).toBe(false);
+    await userEvent.click(key("2"));
+    expect(pad(el)!.value).toBe("12");
+    await userEvent.click(authorise());
+    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ personId: "sup-1", pin: "12" });
+  });
+
+  it("keeps focus inside the step after a wrong PIN sent from Authorise", async () => {
+    const { el } = await stepFor();
+    await choose("Responsable");
+    for (const digit of "11") await userEvent.click(key(digit));
+    root(el).querySelector<HTMLElement>(".authorize")!.focus();
+    await userEvent.keyboard("{Enter}");
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    await expect.poll(() => padHasFocus(el)).toBe(true);
+  });
+
+  it("puts focus on Who approves when a refusal makes the approver wait", async () => {
+    const { el } = await stepFor();
+    await choose("Responsable");
+    await userEvent.click(key("1"));
+    root(el).querySelector<HTMLElement>(".authorize")!.focus();
+    await userEvent.keyboard("{Enter}");
+    el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 5 };
+    await el.updateComplete;
+    await expect.poll(() => root(el).activeElement).toBe(root(el).querySelector("wt-combobox"));
+  });
+
+  it("offers only Cancel, with the words, when nobody can approve", async () => {
+    const { el, cancelled } = await stepFor({ authorizers: [] });
+    await expect.element(page.getByText("Nobody here can approve this")).toBeVisible();
+    expect(pad(el)).toBeNull();
+    expect(root(el).querySelector(".authorize")).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
+    expect(cancelled).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts as an open window while it is drawn", async () => {
+    const { el, host } = await mountWidget<TillSupervisorOverrideDialog>(
+      "till-supervisor-override-dialog",
+      { authorizers, step: true },
+    );
+    expect(dialogOpenUnder(host)).toBe(true);
+    el.remove();
+    expect(dialogOpenUnder(host)).toBe(false);
+  });
+
+  it("Cancel with nothing typed sends one override-cancel and stays drawn", async () => {
+    const { el, cancelled } = await stepFor();
+    await choose("Responsable");
+    await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    expect(el.isConnected).toBe(true);
+    expect(pad(el)).not.toBeNull();
+    expect(page.getByRole("button", { name: "Back", exact: true }).query()).toBeNull();
   });
 });
