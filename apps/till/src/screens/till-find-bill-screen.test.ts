@@ -3321,6 +3321,7 @@ it("readAgain failing on the second page of bills shows the first, with Try agai
 /** Bills in pages of 50; `hold` keeps a page's answer back until released, `fail` refuses it. */
 const heldBills = (total: number) => {
   const control = {
+    total,
     hold: new Set<number>(),
     fail: new Set<number>(),
     held: [] as (() => void)[],
@@ -3333,10 +3334,10 @@ const heldBills = (total: number) => {
     if (control.hold.has(page)) await new Promise<void>((release) => control.held.push(release));
     if (control.fail.has(page)) throw new TypeError("Failed to fetch");
     const from = page * 50 + 1;
-    const rows = Array.from({ length: Math.min(50, total - from + 1) }, (_, index) =>
+    const rows = Array.from({ length: Math.min(50, control.total - from + 1) }, (_, index) =>
       counterOrder(from + index),
     );
-    return json(listPage(rows, total, page));
+    return json(listPage(rows, control.total, page));
   });
   return { api, control };
 };
@@ -3361,6 +3362,49 @@ it("Show more pressed while readAgain is reading the bills adds its page once th
     "0",
     "1",
   ]);
+});
+it("readAgain bringing in the page Show more asked for from the keyboard focuses its first new bill", async () => {
+  const { api, control } = heldBills(51);
+  const { el } = await mount(api);
+  await ready(el);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
+  const strip = await openSheet(el, "owed-strip");
+  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
+  await userEvent.keyboard("{End}");
+  expect(focused()?.hasAttribute("data-owed-more")).toBe(true);
+  control.hold.add(1);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(control.held).toHaveLength(1));
+
+  el.readAgain();
+  await vi.waitFor(() => expect(control.held).toHaveLength(2));
+  control.held.forEach((release) => release());
+
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(isOpen(strip)).toBe(true);
+});
+it("readAgain reading only the bills shown leaves focus on Show more", async () => {
+  const { api, control } = heldBills(101);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
+  const strip = await openSheet(el, "owed-strip");
+  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
+  await userEvent.keyboard("{End}");
+  const more = focused();
+  expect(more?.hasAttribute("data-owed-more")).toBe(true);
+  control.total = 102;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(words(strip.querySelector("[data-strip-title]"))).toMatch(/^102 /));
+  expect(requests(fetcher, "/api/bills")).toHaveLength(2);
+  await el.updateComplete;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(focused()).toBe(more);
 });
 
 it("offers no Show more when every unpaid bill and counter order is shown", async () => {
