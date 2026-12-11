@@ -104,19 +104,35 @@ export function dishLine(
     : `${withUnit(line.quantity, unit)} ${name}`;
 }
 
-/** A measured extra shows its amount and unit, before its name; a counted one shows its count. */
+export function kitchenExtraLabel(extra: {
+  name: string;
+  perDish?: number;
+  amount?: string;
+  unitName?: Record<string, string>;
+}): string {
+  if (extra.amount !== undefined && extra.unitName !== undefined)
+    return formatQuantityName(quantityText(extra.amount, extra.unitName), extra.name);
+  return extra.perDish !== undefined && extra.perDish > 1
+    ? formatQuantityName(String(extra.perDish), extra.name)
+    : extra.name;
+}
+
 export function extraLine(extra: {
   name: string;
   amountPerDish?: string;
-  unitName?: Record<string, string> | null;
-  soldInEach?: boolean;
+  unitName: Record<string, string> | null;
+  soldInEach: boolean;
   perDish: number;
 }): string {
-  if (extra.unitName != null && !extra.soldInEach)
-    return extra.amountPerDish === undefined
-      ? extra.name
-      : formatQuantityName(quantityText(extra.amountPerDish, extra.unitName), extra.name);
-  return extra.perDish > 1 ? formatQuantityName(String(extra.perDish), extra.name) : extra.name;
+  if (extra.unitName === null || extra.soldInEach)
+    return kitchenExtraLabel({ name: extra.name, perDish: extra.perDish });
+  return extra.amountPerDish === undefined
+    ? extra.name
+    : kitchenExtraLabel({
+        name: extra.name,
+        amount: extra.amountPerDish,
+        unitName: extra.unitName,
+      });
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

@@ -1,23 +1,9 @@
 import { html, nothing } from "lit";
 import type { TemplateResult } from "lit";
-import { formatQuantityName } from "@waitron/shared";
 import type { QueueCrossRef } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import { extraNutrition } from "./diet-badges.js";
-import { quantityText } from "./dish-format.js";
-
-export function queueExtraLabel(extra: {
-  name: string;
-  perDish?: number;
-  amount?: string;
-  unitName?: Record<string, string>;
-}): string {
-  if (extra.amount !== undefined && extra.unitName !== undefined)
-    return formatQuantityName(quantityText(extra.amount, extra.unitName), extra.name);
-  return extra.perDish !== undefined && extra.perDish > 1
-    ? formatQuantityName(String(extra.perDish), extra.name)
-    : extra.name;
-}
+import { kitchenExtraLabel } from "./dish-format.js";
 
 export function queueCrossRefs(
   item: { id: string; crossRefs?: QueueCrossRef[] },
@@ -26,7 +12,7 @@ export function queueCrossRefs(
   if (!item.crossRefs?.length) return nothing;
   return html`<span class=${`${surface}-crossrefs`}
     >${item.crossRefs.map((ref, i) => {
-      const name = queueExtraLabel(ref);
+      const name = kitchenExtraLabel(ref);
       const key =
         ref.kind === "with"
           ? "station.crossref_with"

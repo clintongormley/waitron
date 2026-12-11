@@ -1648,6 +1648,10 @@ from `@waitron/shared`. For a kitchen screen, `quantityText` gives you the scree
 mark, removes trailing zeros and includes the saved unit where applicable. For example,
 `formatQuantityName("0,25 kg", "Queso")` gives `0,25 kg × Queso`.
 
+For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
+Pass `amount` and `unitName` for an extra measured per dish, or `perDish` for a counted extra.
+The label leaves the count off when there is one.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes

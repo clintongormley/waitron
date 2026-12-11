@@ -1733,7 +1733,7 @@ describe("till-app session activity", () => {
     );
   });
 
-  it("drops a stored item whose extras are written out rather than data", async () => {
+  it("restores stored extras with usable amounts and drops malformed extras", async () => {
     const stored = {
       name: "Lager",
       quantity: "2.000",
