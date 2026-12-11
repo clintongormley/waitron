@@ -542,7 +542,7 @@ export function renderCaption({
         ? Math.min(width, s.band((metrics.lineHeight.name * least) / metrics.nameSize))
         : width) -
       2 * fillInset;
-    const spill = !wrap && tooWide && fitsAtLeast(limit);
+    const spill = !wrap && tooWide && fitsAtLeast(limit - inset / 2);
     return {
       name,
       content: html`<span

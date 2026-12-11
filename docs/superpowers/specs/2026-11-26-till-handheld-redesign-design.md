@@ -1115,9 +1115,9 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   still too wide is drawn smaller, down to 0.6 of its size. The dashboard's floor plan editor also
   draws a room in one name form. **2026-12-11 (A2012), the watcher's call, narrowed in the build,
   not the owner's:** a name drawn alone that is still too wide at 0.6 runs wider than its usual
-  space, centred, where it then fits whole inside the table's box, less a joined party's padding,
-  and on a turned table inside the turned shape across the name's line; wider than that, or beside a
-  cue or job, it is still cut.
+  space, centred, where it then fits whole, with the spare room its usual space keeps, inside the
+  table's box, less a joined party's padding, and on a turned table inside the turned shape across
+  the name's line; wider than that, or beside a cue or job, it is still cut.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".

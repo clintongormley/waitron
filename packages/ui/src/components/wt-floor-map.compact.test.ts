@@ -884,38 +884,40 @@ describe.each([390, 1024])("at a %i px wide screen", (viewport) => {
       const t = table(id, x, 7, 6, 3);
       return { ...t, placement: { ...t.placement, rotation: 45 } };
     };
-    const map = await smallTables(viewport, [turned("C1042", 11), turned("B12345678", 15.4)]);
+    const map = await smallTables(viewport, [turned("C104", 11), turned("B12345678", 15.4)]);
     const shapeOf = (id: string) => button(map, id).querySelector<HTMLElement>('[part="shape"]')!;
-    const [left, right] = ["C1042", "B12345678"].map((id) => shapeOf(id).getBoundingClientRect());
+    const [left, right] = ["C104", "B12345678"].map((id) => shapeOf(id).getBoundingClientRect());
     // Centres level and at least 30 px apart at right angles to their long sides, so the shapes do not overlap.
     expect(left!.top).toBe(right!.top);
     expect((right!.left - left!.left) * Math.SQRT1_2).toBeGreaterThanOrEqual(30);
     for (const [id, other] of [
-      ["C1042", "B12345678"],
-      ["B12345678", "C1042"],
+      ["C104", "B12345678"],
+      ["B12345678", "C104"],
     ] as const) {
       expect(overlapsShape(visibleText(map, id), shapeOf(other), 45), id).toBe(false);
       expect(drawnName(map, id).size, id).toBe(10);
     }
-    const { text } = drawnName(map, "C1042");
-    const box = button(map, "C1042").getBoundingClientRect();
-    expect(clipOf(map, "C1042")).toBeNull();
+    const { text } = drawnName(map, "C104");
+    const box = button(map, "C104").getBoundingClientRect();
+    expect(clipOf(map, "C104")).toBeNull();
     expect(Math.abs(text.left + text.right - box.left - box.right) / 2).toBeLessThan(1);
   });
 
-  // "T10 + T11" is 45.36 px wide at 10 px; the fill's padding leaves a joined table's name 8 px
-  // less than the table's width.
+  // "T10 + T11" is 45.36 px wide at 10 px. A ringed joined table's name has 18 px less than the
+  // table's width, and may run past that up to its fill's padding, 8 px less, where it fits with
+  // 2 px to spare.
   it.each([
     { across: 50, spilled: false, clip: "name" },
-    { across: 54, spilled: true, clip: null },
+    { across: 60, spilled: true, clip: null },
   ])(
-    "draws a $across px joined table's name past its space only where it is then whole",
+    "draws a $across px ringed joined table's name past its space only where it is then whole",
     async ({ across, spilled, clip }) => {
       const width = across / 20;
       const joined = (id: string, x: number): FloorMapTable => ({
         ...table(id, x, 7, width, 3),
         joinId: "j",
         groupName: "T10 + T11",
+        outline: "overdue",
       });
       const map = await smallTables(viewport, [joined("T10", 12), joined("T11", 12 + width)]);
       const name = button(map, "T10").querySelector<HTMLElement>('[part="name"]')!;
