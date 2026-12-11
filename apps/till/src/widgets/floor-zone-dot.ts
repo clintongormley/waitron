@@ -2,6 +2,17 @@ import { css, html, nothing } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 import type { MapKind } from "../state/floor-look.js";
 
+import {
+  counterPreparationAlertText,
+  type CounterPreparationAlert,
+} from "../state/counter-ready.js";
+
+export function counterZoneAlertDot(alert: CounterPreparationAlert | undefined) {
+  return alert === undefined
+    ? nothing
+    : floorZoneDot(alert, false, counterPreparationAlertText(alert));
+}
+
 export function floorZoneDot(kind: MapKind, warning: boolean | undefined, words?: string) {
   return html`<span
     data-floor-alert-dot

@@ -6,7 +6,13 @@ import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
-import type { CounterReadyZone } from "../state/counter-ready.js";
+import {
+  counterReadyZones,
+  counterZoneAlert,
+  type CounterPreparationAlert,
+  type CounterReadyZone,
+} from "../state/counter-ready.js";
+import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { BarTable } from "../state/bar-tables.js";
@@ -23,7 +29,7 @@ import {
 
 import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
-import { floorZoneDot } from "./floor-zone-dot.js";
+import { counterZoneAlertDot, floorZoneDot } from "./floor-zone-dot.js";
 import { collectedMinutes, type FloorCollectionJob } from "../state/floor-jobs.js";
 
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -166,7 +172,12 @@ export interface FloorChooserActions {
   disabled?: boolean;
   choose: () => void;
   chooseLabel: string;
-  counters: readonly { id: string; name: string; count?: number }[];
+  counters: readonly {
+    id: string;
+    name: string;
+    count?: number;
+    alert?: CounterPreparationAlert;
+  }[];
   openCounter: (zoneId: string) => void;
   kitchen: readonly FloorKitchenRow[];
   openKitchen: (stationId?: string) => void;
@@ -187,6 +198,7 @@ export interface CounterFloorContext {
   zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
+  counters?: readonly CounterZoneSummary[];
 }
 
 export function counterFloorContext(
@@ -194,7 +206,7 @@ export function counterFloorContext(
   floorZoneIds: readonly string[] | undefined,
   liveZones: readonly FloorZone[],
   tables: readonly TableState[],
-  ready: readonly CounterReadyZone[],
+  counters: readonly CounterZoneSummary[],
 ): CounterFloorContext {
   return {
     zones: configuredZones
@@ -206,7 +218,8 @@ export function counterFloorContext(
         closed: liveZones.some((zone) => zone.id === id && zone.closed),
       })),
     tables,
-    ready,
+    ready: counterReadyZones(counters),
+    counters,
   };
 }
 
@@ -221,12 +234,20 @@ export function floorControls(
   const openCounter = shell.openFloorCounter;
   const context = shell.counterFloorContext;
   const ready = floor?.counterReady ?? context?.ready ?? [];
+  const counters = floor?.counterCards ?? context?.counters ?? [];
+  const alertNow = floor?.now ?? Date.now();
   const actions: FloorChooserActions = {
     disabled: shell.starting || shell.openingZones,
     choose: () => emit("open-device-zones"),
     chooseLabel: t("floor.choose_device_zones"),
     counters: shell.showCounter
-      ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
+      ? shell.counterZones.map((zone) => ({
+          ...(ready.find(({ id }) => id === zone.id) ?? zone),
+          alert: counterZoneAlert(
+            counters.find(({ id }) => id === zone.id)?.preparationTimings,
+            alertNow,
+          ),
+        }))
       : [],
     openCounter,
     kitchen: shell.floorKitchenRows,
@@ -479,7 +500,7 @@ export function floorZoneControls(
               ${floorZoneGroup(
                 grouped ? t("floor.counters_group") : undefined,
                 counters.map(
-                  ({ id, name, count }) =>
+                  ({ id, name, count, alert }) =>
                     html`<button
                       type="button"
                       role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
@@ -490,7 +511,7 @@ export function floorZoneControls(
                     >
                       ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
                       <wt-menu-row label=${name}
-                        >${count === undefined ? nothing : html`<span class="floor-counter-ready" data-mark="ready">${readyText(count)}</span>`}</wt-menu-row
+                        >${counterZoneAlertDot(alert)}${count === undefined ? nothing : html`<span class="floor-counter-ready" data-mark="ready">${readyText(count)}</span>`}</wt-menu-row
                       >
                     </button>`,
                 ),

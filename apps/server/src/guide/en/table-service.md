@@ -1305,8 +1305,8 @@ On a phone or a till, with a window open on **Tables**, or on **Counter** before
 Back closes the window and keeps you on the same screen.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
-In **All zones**, each counter card shows the orders that are ready, preparing or parked. Tap the card
-to open that counter’s list.
+In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured dot in either place means an order is late. Open that counter and
+look for amber or red minutes beside the affected order under **Preparing**.
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.

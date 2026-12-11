@@ -1,6 +1,8 @@
 import { css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { cardFrameStyles } from "@waitron/ui";
+import { counterZoneAlert } from "../state/counter-ready.js";
+import { counterZoneAlertDot } from "../widgets/floor-zone-dot.js";
 import { t } from "../i18n/t.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import { namedOrderNumber, orderNumberStyles } from "../widgets/order-number.js";
@@ -8,16 +10,21 @@ import { namedOrderNumber, orderNumberStyles } from "../widgets/order-number.js"
 export function floorCounterCards(
   counters: readonly CounterZoneSummary[],
   select: (id: string) => void,
+  now: number,
 ) {
   if (counters.length === 0) return nothing;
   return html`<div class="floor-counter-cards">
     ${repeat(
       counters,
       ({ id }) => id,
-      ({ id, name, ready, preparing, parked }) => html`
+      ({ id, name, ready, preparing, parked, preparationTimings }) => html`
         <article data-floor-overview-counter=${id} class="floor-counter-card">
           <button type="button" @click=${() => select(id)}>
-            <span>${name}</span><wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+            <span class="floor-counter-title">${name}</span
+            >${counterZoneAlertDot(counterZoneAlert(preparationTimings, now))}<wt-icon
+              name="chevron-right"
+              aria-hidden="true"
+            ></wt-icon>
           </button>
           <dl>
             <div>
@@ -96,7 +103,8 @@ export const floorCounterCardStyles = css`
     align-items: start;
     padding-block: var(--counter-card-inset) 0;
   }
-  .floor-counter-card button span {
+  .floor-counter-title {
+    flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

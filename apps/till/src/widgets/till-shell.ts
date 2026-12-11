@@ -171,9 +171,11 @@ export class TillShell extends LitElement {
     undefined,
     () =>
       this.#floorControls !== undefined &&
-      this.clockAvailable &&
-      this.clockState !== null &&
-      this.clockState.state !== "out",
+      ((this.clockAvailable && this.clockState !== null && this.clockState.state !== "out") ||
+        (this.counterFloorContext?.counters?.some(
+          ({ preparationTimings }) => preparationTimings?.length,
+        ) ??
+          false)),
   );
 
   @property({ attribute: false }) clockState: TillClockState | null = null;

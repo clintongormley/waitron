@@ -307,6 +307,32 @@ function kitchenSignals(
   return signals;
 }
 
+export interface CounterPreparationTiming {
+  overdueAt: number;
+  forgottenAt: number;
+}
+
+export async function readCounterPreparationTiming(tx: Transaction, billIds: readonly string[]) {
+  const timing = new Map<string, CounterPreparationTiming>();
+  for (const line of await readKitchenLines(tx, billIds)) {
+    if (line.state === "ready") continue;
+    const queuedAt = Date.parse(line.queuedAt);
+    if (!Number.isFinite(queuedAt)) continue;
+    const previous = timing.get(line.billId);
+    timing.set(line.billId, {
+      overdueAt: Math.min(
+        previous?.overdueAt ?? Infinity,
+        queuedAt + line.overdueAfterMinutes * 60_000,
+      ),
+      forgottenAt: Math.min(
+        previous?.forgottenAt ?? Infinity,
+        queuedAt + line.forgottenAfterMinutes * 60_000,
+      ),
+    });
+  }
+  return timing;
+}
+
 /** Each bill's `ready` and `long_wait` signals, keyed by bill; the counter's tab list draws only `long_wait`. */
 export async function readBillSignals(
   tx: Transaction,

@@ -143,6 +143,7 @@ export class TillHeldOrders extends LitElement {
             amount: order.total,
             ...(paidInPart(order) ? { amountDue: amountToPay(order.outstanding) } : {}),
           }),
+      preparationTiming: this.ready ? undefined : order.preparationTiming,
       minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
       unpaid: !parked && !this.ready,
     });

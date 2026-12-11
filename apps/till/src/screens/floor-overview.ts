@@ -39,8 +39,9 @@ export function floorOverview(
   jobs: TemplateResult | typeof nothing,
   counters: readonly CounterZoneSummary[],
   selectCounter: (id: string) => void,
+  now: number,
 ): TemplateResult | typeof nothing {
-  const cards = floorCounterCards(counters, selectCounter);
+  const cards = floorCounterCards(counters, selectCounter, now);
   if (rooms === undefined) return cards === nothing ? jobs : html`${cards}${jobs}`;
   return floorColumns(
     html`<div class="overview-maps-area">

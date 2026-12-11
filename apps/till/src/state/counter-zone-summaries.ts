@@ -1,4 +1,8 @@
-import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import type {
+  CounterPreparationTiming,
+  CounterWaitingOrder,
+  HeldOrderSummary,
+} from "../api/orders-api.js";
 import { readyToHandOver } from "./counter-ready.js";
 
 export type CounterFloorOrder = CounterWaitingOrder | HeldOrderSummary;
@@ -50,6 +54,7 @@ export interface CounterZoneSummary {
   name: string;
   ready: readonly Pick<CounterFloorOrder, "orderNumber" | "label" | "formerNumbers">[];
   preparing: number;
+  preparationTimings?: readonly CounterPreparationTiming[];
   parked: number;
 }
 
@@ -64,7 +69,9 @@ export function counterZoneSummaries(
     const rows = counterFloorRows(id, waiting, otherHeld);
     const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
     const parked = rows.filter(({ kind }) => kind === "parked").length;
+    const preparing = rows.filter(({ kind }) => kind === "preparing");
+    const preparationTimings = preparing.flatMap(({ order }) => order.preparationTiming ?? []);
     sortCounterSection(ready, "ready");
-    return { id, name, ready, preparing: rows.length - ready.length - parked, parked };
+    return { id, name, ready, preparing: preparing.length, preparationTimings, parked };
   });
 }

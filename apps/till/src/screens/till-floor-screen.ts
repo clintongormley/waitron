@@ -11,7 +11,11 @@ import {
 import { floorScreenLayoutStyles } from "../widgets/floor-bar-styles.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "../state/live-gate.js";
-import { watchCounterOrders, type CounterReadyZone } from "../state/counter-ready.js";
+import {
+  counterAlertAt,
+  watchCounterOrders,
+  type CounterReadyZone,
+} from "../state/counter-ready.js";
 import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
@@ -422,11 +426,11 @@ export class TillFloorScreen extends LitElement {
   #fireDue(table: TableState): boolean {
     return reminderDueAt(table.party?.reminder) <= this.#drawnAt;
   }
-
   #watchReminders(): void {
     clearTimeout(this.#reminderTimer);
     if (this.now !== undefined || !this.isConnected) return;
     let next = nextTransferJobMinute(this.incomingTransfers, this.#drawnAt, this.#jobChange);
+    next = Math.min(next, counterAlertAt(this.counterCards, this.#drawnAt));
     const zone = this.#zone;
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
@@ -779,6 +783,7 @@ export class TillFloorScreen extends LitElement {
                       jobList,
                       this.#showAllZones ? this.counterCards : [],
                       this.openCounterFromCue ?? this.#openCounterFloor,
+                      this.#drawnAt,
                     )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }

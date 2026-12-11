@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillShell } from "./till-shell.js";
@@ -119,4 +119,39 @@ it.each([
   const bar = await counterBar(options);
   expect(bar.querySelector("[data-floor-zone-chooser]")).not.toBeNull();
   expect(bar.querySelector("[data-floor-zone-name]")).toBeNull();
+});
+
+it("updates the alert on the affected Counter's chooser row as its clock advances", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  const now = Date.parse("2026-12-05T10:00:00Z");
+  vi.setSystemTime(now);
+  try {
+    const shop = { id: "shop", name: "Shop" };
+    const bar = await counterBar({
+      counterZones: [deli, shop],
+      allowedZoneCount: 2,
+      counterFloorContext: {
+        zones: [],
+        tables: [],
+        ready: [],
+        counters: [
+          {
+            ...shop,
+            ready: [],
+            preparing: 1,
+            parked: 0,
+            preparationTimings: [{ overdueAt: now - 1_000, forgottenAt: now + 20_000 }],
+          },
+        ],
+      },
+    });
+    const dot = (id: string) =>
+      bar.querySelector(`[data-floor-counter-zone="${id}"] [data-floor-alert-dot]`);
+    expect(dot("shop")?.getAttribute("data-mark")).toBe("overdue");
+    expect(dot("deli")).toBeNull();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(dot("shop")?.getAttribute("data-mark")).toBe("forgotten");
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -74,6 +74,7 @@ import {
 } from "./working-order-kitchen-fire.js";
 import { lateUnsentDishes } from "./working-order-late-send.js";
 import { optional } from "./working-order-station-queue.js";
+import { readCounterPreparationTiming, type CounterPreparationTiming } from "./table-signals.js";
 import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 
 export interface PlaceOrderResult {
@@ -533,6 +534,7 @@ export interface CounterWaitingOrder {
   settledAt: string | null;
   readyAt: string | null;
   sentAt: string | null;
+  preparationTiming?: CounterPreparationTiming;
   collectedAt: string | null;
   /** What collecting a placed order charges: the sale already issued for it, net of its credit
    * notes and 0.00 once voided (`readIssuedSales`), else its lines less its pending discounts. A settled order's is
@@ -601,6 +603,10 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       rows.map((row) => row.id),
     );
     const placedIds = rows.filter((row) => row.status === "placed").map((row) => row.id);
+    const preparation = await readCounterPreparationTiming(
+      tx,
+      rows.map((row) => row.id),
+    );
     const modes = await VENUE_SERVICE.findOrderModes(tx, placedIds);
     const issued = await readIssuedSales(tx, placedIds);
     const numbers = await readInvoiceNumbers(
@@ -674,6 +680,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         settledAt: row.settledAt,
         readyAt: row.readyAt,
         sentAt,
+        ...optional("preparationTiming", preparation.get(row.id)),
         collectedAt: row.collectedAt,
         total: sale?.amountDue ?? rawCentsToDecimal(row.total),
         canHandOver: eligible,

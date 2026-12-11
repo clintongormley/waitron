@@ -1,7 +1,12 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { TillLiveConnection } from "../api/live-connection.js";
-import type { CounterWaitingOrder, HeldOrderSummary, OrderStateCounts } from "../api/orders-api.js";
-import { countText } from "../i18n/t.js";
+import type {
+  CounterPreparationTiming,
+  CounterWaitingOrder,
+  HeldOrderSummary,
+  OrderStateCounts,
+} from "../api/orders-api.js";
+import { countText, t } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
 import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 
@@ -20,6 +25,46 @@ export function readyToHandOver(order: CounterWaitingOrder | HeldOrderSummary): 
     return prepared || chargeKept;
   }
   return prepared && order.collectedAt === null && (order.status === "placed" || order.canHandOver);
+}
+
+export type CounterPreparationAlert = "overdue" | "forgotten";
+
+export function counterPreparationAlert(
+  timing: CounterPreparationTiming | undefined,
+  now: number,
+): CounterPreparationAlert | undefined {
+  if (timing === undefined) return undefined;
+  if (now >= timing.forgottenAt) return "forgotten";
+  if (now >= timing.overdueAt) return "overdue";
+  return undefined;
+}
+
+export function counterPreparationAlertText(alert: CounterPreparationAlert) {
+  return t(alert === "forgotten" ? "signal.wait_forgotten" : "signal.wait_overdue");
+}
+
+export function counterZoneAlert(
+  timings: readonly CounterPreparationTiming[] | undefined,
+  now: number,
+) {
+  let alert: CounterPreparationAlert | undefined;
+  for (const timing of timings ?? []) {
+    const band = counterPreparationAlert(timing, now);
+    if (band === "forgotten") return band;
+    alert ??= band;
+  }
+  return alert;
+}
+
+export function counterAlertAt(zones: readonly CounterZoneSummary[], now: number): number {
+  let next = Infinity;
+  for (const zone of zones) {
+    for (const { overdueAt, forgottenAt } of zone.preparationTimings ?? []) {
+      if (overdueAt > now) next = Math.min(next, overdueAt);
+      if (forgottenAt > now) next = Math.min(next, forgottenAt);
+    }
+  }
+  return next;
 }
 
 export interface CounterReadyZone {

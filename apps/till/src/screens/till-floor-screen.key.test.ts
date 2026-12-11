@@ -165,6 +165,7 @@ describe("till-floor-screen: the map's Key", () => {
     const el = await mount({
       wideFloor: true,
       allZones: true,
+      now: 2_000,
       counterCards: [
         {
           id: "bar",
@@ -172,6 +173,10 @@ describe("till-floor-screen: the map's Key", () => {
           ready: [{ orderNumber: 42, label: "Anna" }],
           preparing: 1,
           parked: 2,
+          preparationTimings: [
+            { overdueAt: 500, forgottenAt: 1_500 },
+            { overdueAt: 1_500, forgottenAt: 3_000 },
+          ],
         },
         { id: "shop", name: "Upstairs bar", ready: [], preparing: 0, parked: 0 },
       ],
@@ -189,6 +194,10 @@ describe("till-floor-screen: the map's Key", () => {
     ).toEqual(["z1", "z2", "bar", "shop"]);
     const [bar, shop] = root.querySelectorAll("[data-floor-overview-counter]");
     expect(bar!.textContent).toContain("Anna");
+    const dot = bar!.querySelector("[data-floor-alert-dot]");
+    expect(dot?.getAttribute("data-mark")).toBe("forgotten");
+    expect(dot?.textContent?.trim()).toBe("Forgotten");
+    expect(shop!.querySelector("[data-floor-alert-dot]")).toBeNull();
     const counts = (card: Element) =>
       [...card.querySelectorAll("dl > div > dd:first-of-type")].map((count) => count.textContent);
     expect(counts(bar!)).toEqual(["1", "1", "2"]);

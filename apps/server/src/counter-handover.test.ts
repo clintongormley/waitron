@@ -899,6 +899,7 @@ describe("GET /api/orders/counter-waiting", () => {
       zoneId: zones.ticket_then_pay,
       readyAt: null,
       sentAt: expect.any(String),
+      preparationTiming: { overdueAt: expect.any(Number), forgottenAt: expect.any(Number) },
       items: [
         { lineId: expect.any(String), name: "Cake", quantity: "1.000", note: null, extras: [] },
       ],
@@ -1027,7 +1028,13 @@ describe("GET /api/orders/counter-waiting", () => {
       await advanceTicketItem(tx, items[0]!.id, "ready");
     });
 
-    expect(await waitingRow(id)).toMatchObject({ sentAt: earlier });
+    expect(await waitingRow(id)).toMatchObject({
+      sentAt: earlier,
+      preparationTiming: {
+        overdueAt: Date.parse("2026-12-09T12:15:00Z"),
+        forgottenAt: Date.parse("2026-12-09T12:20:00Z"),
+      },
+    });
   });
 
   it("reads every order's counts in the same statements for more orders as for fewer", async () => {
