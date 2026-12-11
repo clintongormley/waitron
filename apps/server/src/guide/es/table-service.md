@@ -999,8 +999,8 @@ Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y aba
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
 Escape cierra la lista.
 
-Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Mesas** en la
-parte superior del pedido para ir a las mesas. Si lo abriste desde el mostrador, toca **Mostrador**.
+Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca el icono de la casa
+arriba del pedido para volver a Mesas o a Mostrador, si abriste el pedido desde allí.
 En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro pedido.
 
 Pulsa **⋮** y luego el nombre de la mesa en la primera fila para abrir el menú de la mesa. El

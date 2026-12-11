@@ -939,8 +939,8 @@ You can name a paid bill and print a copy if it has a receipt. Put new dishes on
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
-If the menu is open on a handheld, tap **Order** first. Tap **Tables** at the top of the order to go
-to the tables. If you opened it from Counter, tap **Counter**.
+If the menu is open on a handheld, tap **Order** first. Tap the home icon at the top of the order to
+return to Tables, or to Counter if you opened the order there.
 On Tables, use **Not sent** or a table shortcut to pick up another draft.
 
 Tap **⋮**, then the table name in the first row to open the table menu. The heading shows the table

@@ -710,13 +710,10 @@ The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
-- **One line on top:** ⌂, the table (and the bill, with two or more), ⋮. No guests line, no bill
-  box, no Forgotten band, no Courses/Bill switch; Pay opens the bill.
 - **Done, to attend to, new order:** served dishes grey with a tick; a fully served course moves into
   a collapsed Done after 10 seconds; while a new order is built everything above folds to its heading.
-  Lateness sits on its course heading.
-- **Menus:** ⋮ is the bill's menu, whose first row opens the table's menu; the title's arrow only
-  picks a bill; icons on every row, side margins, no repeated header facts.
+- **Alerts:** lateness sits on its course heading in place of the Forgotten band.
+- **Courses/Bill:** remove the switch once Pay opens the guest's bill.
 - **A tap on a dish opens its sheet**, new or sent, with – n +, Serve buttons for sent dishes and
   Options without a course field. Nothing opens inside the list.
 - **One check at Send** in place of two dialogs.

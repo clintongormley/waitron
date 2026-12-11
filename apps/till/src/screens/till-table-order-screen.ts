@@ -1514,9 +1514,15 @@ export class TillTableOrderScreen extends LitElement {
       this.renderRoot.querySelector<HTMLElement>("[data-bill-switcher]") ??
       this.renderRoot.querySelector<HTMLElement>("[data-party-menu]");
     const tableRow = trigger?.querySelector<HTMLElement>(":scope > [data-open-table-menu]");
-    if (tableRow?.checkVisibility()) tableRow.focus();
-    else if (tableRow) this.renderRoot.querySelector<HTMLElement>("[data-table-menu]")?.focus();
-    else trigger?.focus();
+    const control =
+      tableRow && !tableRow.checkVisibility()
+        ? this.renderRoot.querySelector<HTMLElement>("[data-table-menu]")
+        : (tableRow ?? trigger);
+    if (control instanceof LitElement && !control.hasUpdated) {
+      void control.updateComplete.then(() => {
+        if (control.isConnected) control.focus();
+      });
+    } else control?.focus();
   }
 
   /** The step's buttons draw after the screen does, and only then does the panel have its height. */

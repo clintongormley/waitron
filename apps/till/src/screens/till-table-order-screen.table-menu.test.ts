@@ -226,6 +226,8 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   await userEvent.click(table.querySelector<HTMLElement>("[data-back-to-bill-menu]")!);
   expect(table.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   expect(bill.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+  expect(bill.hasAttribute("data-open")).toBe(true);
+  expect(el.shadowRoot!.activeElement).toBe(bill.querySelector("[data-open-table-menu]"));
 });
 
 it("keeps the bill picker on the title and switches to the chosen order", async () => {
@@ -914,7 +916,7 @@ describe("Table and bill actions", () => {
       const insideOrder = () => {
         const [left, right, bottom] = bounds();
         expect(left).toBeGreaterThanOrEqual(orderLeft());
-        expect(right).toBeLessThanOrEqual(1920);
+        expect(right).toBeLessThanOrEqual(innerWidth);
         expect(bottom).toBe(innerHeight);
       };
       await vi.waitFor(insideOrder);
@@ -926,6 +928,17 @@ describe("Table and bill actions", () => {
       await expect.poll(bounds).toEqual([0, 390, 844]);
       await page.viewport(1920, 1080);
       await expect.poll(orderLeft).toBeGreaterThan(0);
+      await vi.waitFor(insideOrder);
+
+      const table = await openTableActions(el);
+      const tableBounds = () => actionSheetPart(table.shadowRoot!).getBoundingClientRect();
+      await expect.poll(() => Math.round(tableBounds().left)).toBe(orderLeft());
+      expect(Math.round(tableBounds().bottom)).toBe(innerHeight);
+      await page.viewport(1180, 900);
+      await resized(el);
+      await expect.poll(() => Math.round(tableBounds().left)).toBe(orderLeft());
+      expect(Math.round(tableBounds().bottom)).toBe(innerHeight);
+      await userEvent.click(table.querySelector<HTMLElement>("[data-back-to-bill-menu]")!);
       await vi.waitFor(insideOrder);
 
       await userEvent.keyboard("{Escape}");
@@ -1750,20 +1763,29 @@ describe("Table and bill actions", () => {
   });
 
   describe("A1234: focus returns to the menu that opened a window", () => {
-    it("focuses the bill picker when the open naming window loses its bill", async () => {
-      const el = await mountScreen();
-      await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
-      await userEvent.click(item(el, '[data-action="name-bill"]')!);
-      expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).not.toBeNull();
+    it.each([
+      {
+        control: "[data-bill-switcher]",
+        remaining: [partyBill("wo-1", 1, "10.00"), partyBill("wo-3", 3, "0.00")],
+      },
+      { control: "[data-party-menu]", remaining: [] },
+    ])(
+      "focuses $control when the open naming window loses its bill",
+      async ({ control, remaining }) => {
+        const el = await mountScreen();
+        await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+        await userEvent.click(item(el, '[data-action="name-bill"]')!);
+        expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).not.toBeNull();
 
-      el.orderId = undefined;
-      el.bills = [partyBill("wo-1", 1, "10.00"), partyBill("wo-3", 3, "0.00")];
-      await el.updateComplete;
+        el.orderId = undefined;
+        el.bills = remaining;
+        await el.updateComplete;
 
-      expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).toBeNull();
-      expect(menu(el)).toBeNull();
-      expect(focusOnMenu(el, el.shadowRoot!.querySelector("[data-bill-switcher]")!)).toBe(true);
-    });
+        expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).toBeNull();
+        expect(menu(el)).toBeNull();
+        await expect.poll(() => focusOnMenu(el, el.shadowRoot!.querySelector(control)!)).toBe(true);
+      },
+    );
 
     it("Name the party: Back, Escape and Save", async () => {
       const el = await mountScreen();

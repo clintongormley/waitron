@@ -124,6 +124,10 @@ it.each([
     [],
   );
   await openFloorMenu(el, draft);
+  if (draft)
+    await expect
+      .element(page.getByText("Bill 2 · Your unsent order: 2 items", { exact: true }))
+      .toBeVisible();
   await page.getByRole("button", { name: draft ? "Guests 3" : name, exact: true }).click();
   await vi.waitFor(() => expect(tableOrder(el)?.party?.id).toBe("v1"));
   const root = name === "Allergies" ? el.shadowRoot! : tableOrder(el)!.shadowRoot!;
