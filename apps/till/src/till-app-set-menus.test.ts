@@ -12,6 +12,7 @@ import {
 } from "../test/allergy-app-fixture.js";
 import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
 import { t } from "./i18n/t.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { setMenuCopyOf } from "@waitron/shared";
 import {
   answerOwnReceipt,
@@ -1630,6 +1631,7 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
 });
 
 describe("a set menu's one-tap Free, weighed against what the table's bill has already taken", () => {
+  usePressClock();
   const freeOnTheMenu = () =>
     vi.fn().mockResolvedValue({
       reduction: "14.00",
@@ -1646,6 +1648,7 @@ describe("a set menu's one-tap Free, weighed against what the table's bill has a
     });
   const tapIn = async (el: TillApp, sheet: () => HTMLElement | null, selector: string) => {
     await expect.poll(() => sheet()?.shadowRoot!.querySelector(selector) ?? null).not.toBeNull();
+    pastEarlyPress();
     await userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>(selector)!);
     await flush(el);
   };
