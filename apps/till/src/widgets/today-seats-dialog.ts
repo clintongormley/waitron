@@ -143,7 +143,7 @@ export class TillTodaySeatsDialog extends LitElement {
       .open=${this.active}
       aria-label=${this.heading}
       @wt-step-sheet-dismiss=${(
-        event: CustomEvent<{ reason: "escape" | "backdrop" | "swipe" }>,
+        event: CustomEvent<{ reason: "escape" | "backdrop" | "swipe" | "navigation" }>,
       ) => {
         event.stopPropagation();
         void this.#cancel(event.detail.reason === "swipe" ? "cancel" : event.detail.reason);

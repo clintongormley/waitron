@@ -283,8 +283,6 @@ export class WtRowActions extends LitElement {
     });
   });
   override disconnectedCallback(): void {
-    // A popover removed while open closes without a toggle event.
-    if (this.expanded) windowToggled();
     this.#setExpanded(false);
     this.stepSheet?.hideInMenu();
     this.removeAttribute("data-fallback-popover-open");
@@ -296,6 +294,7 @@ export class WtRowActions extends LitElement {
   #setExpanded(open: boolean): void {
     if (this.expanded === open) return;
     this.expanded = open;
+    windowToggled(this, open);
     this.dispatchEvent(
       new CustomEvent("wt-row-actions-toggle", { bubbles: true, composed: true, detail: { open } }),
     );
@@ -303,7 +302,6 @@ export class WtRowActions extends LitElement {
 
   private onToggle(event: Event): void {
     event.stopPropagation();
-    windowToggled();
     this.#setExpanded(this.popup.matches(":popover-open"));
     this.toggleAttribute(
       "data-fallback-popover-open",

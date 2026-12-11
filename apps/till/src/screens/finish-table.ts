@@ -44,7 +44,7 @@ import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import type { GiveBackFill } from "../widgets/give-back-dialog.js";
-import { approverRefusal, overrideErrorText } from "../widgets/supervisor-override-dialog.js";
+import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
@@ -720,21 +720,14 @@ export class FinishTable {
         APPROVER_REFUSALS.has(code) &&
         open.approval !== undefined
       ) {
-        // Closed while its PIN was being checked, the PIN window stays closed and the sheet says it.
-        this.host.finishingTable =
-          this.host.finishingTable.approval === undefined
-            ? {
-                ...open,
-                busy: false,
-                approval: undefined,
-                command: open.unconfirmed ? open.command : undefined,
-                refusal: overrideErrorText(code),
-              }
-            : {
-                ...open,
-                busy: false,
-                approval: { ...open.approval, error: approverRefusal(error, approver.personId) },
-              };
+        this.host.finishingTable = afterApproverRefused(
+          open,
+          this.host.finishingTable.approval !== undefined,
+          code,
+          error,
+          approver.personId,
+          { command: open.unconfirmed ? open.command : undefined },
+        );
       } else {
         const field = refusalField(code, "cancel", false);
         this.host.finishingTable = {

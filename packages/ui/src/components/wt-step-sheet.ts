@@ -63,7 +63,7 @@ function padBy(scroller: HTMLElement, room: Room): void {
   }
 }
 
-export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe" | "close";
+export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe" | "close" | "navigation";
 
 /** Its page owns `open`, so a dismiss request can ask about unsaved changes before closing. */
 @customElement("wt-step-sheet")
@@ -388,8 +388,7 @@ export class WtStepSheet extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    // A popover removed while open closes without a toggle event.
-    if (this.open) windowToggled();
+    windowToggled(this, false);
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.#rowsWatch.disconnect();
@@ -497,6 +496,7 @@ export class WtStepSheet extends LitElement {
       this.toggleAttribute("data-over-menu", this.#menu !== null);
       this.layer.showPopover();
       surfaceShown(this.layer);
+      windowToggled(this, true);
     }
     this.#panelPlace = undefined;
     const anchor = actions?.host ?? this.anchor;
@@ -747,13 +747,19 @@ export class WtStepSheet extends LitElement {
     this.#giveRoomBack();
     const focusInside = this.#holdsFocus();
     if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
+    windowToggled(this, false);
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
     this.#opener = null;
   }
 
-  /** Asks the page to close an open sheet, as Escape does. */
-  requestClose(): void {
-    if (this.open) this.#dismiss("escape");
+  /** Asks the page to close an open sheet for `reason`, as Escape does for `"escape"`. Answers
+   * whether the page had closed it by the time that was drawn, so false from a page that asks
+   * about unsaved changes first. */
+  async requestClose(reason: WtStepSheetDismissReason): Promise<boolean> {
+    if (!this.open) return false;
+    this.#dismiss(reason);
+    await this.updateComplete;
+    return !this.open;
   }
 
   #dismiss(reason: WtStepSheetDismissReason): void {
@@ -908,7 +914,6 @@ export class WtStepSheet extends LitElement {
       : html`<div
           part="layer"
           popover="manual"
-          @toggle=${windowToggled}
           @click=${this.onLayerClick}
           @keydown=${this.onKeydown}
         >

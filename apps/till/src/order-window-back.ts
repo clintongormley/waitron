@@ -1,7 +1,7 @@
 import {
+  drawnInside,
   navigationGuardFor,
-  openSurfaces,
-  renderedParent,
+  openWindows,
   underModal,
   WtDialog,
   WtRowActions,
@@ -11,45 +11,43 @@ import {
 
 type OrderWindow = WtDialog | WtRowActions | WtStepSheet;
 
-/** The component that closes `surface`: a modal step sheet's own dialog leaves that to the sheet. */
-function windowOf(surface: Element): Element {
-  const { host } = surface.getRootNode() as ShadowRoot;
-  const outer = host instanceof WtDialog && (host.getRootNode() as ShadowRoot).host;
-  return outer instanceof WtStepSheet ? outer : host;
+function hostOf(each: Element): Element | undefined {
+  const root = each.getRootNode();
+  return root instanceof ShadowRoot ? root.host : undefined;
+}
+
+/** The component that closes `each`: a modal step sheet's own dialog leaves that to the sheet. */
+function closerOf(each: Element): Element {
+  const host = hostOf(each);
+  return each instanceof WtDialog && host instanceof WtStepSheet ? host : each;
 }
 
 function isOrderWindow(each: Element): each is OrderWindow {
   return each instanceof WtDialog || each instanceof WtRowActions || each instanceof WtStepSheet;
 }
 
-/** The latest open window, sheet or action menu: the walk reaches what is drawn inside a window
- * after that window, and what the latest window covers is left out. */
+/** The open windows, the earliest opened first, leaving out Pay and what it draws. */
+function openOutsidePay(): Element[] {
+  const open = openWindows();
+  const pay = open
+    .map(hostOf)
+    .filter((host): host is Element => host?.localName === "till-bill-pay-dialog");
+  return open.filter((each) => !pay.some((host) => drawnInside(each, host)));
+}
+
+/** The windows, sheets and action menus open over the order, the earliest opened first, leaving
+ * out Pay and what it draws. */
+export function orderWindows(): OrderWindow[] {
+  return openOutsidePay().map(closerOf).filter(isOrderWindow);
+}
+
+/** The latest open window, sheet or action menu that the latest modal window does not cover. */
 function latestWindow(): OrderWindow | undefined {
-  return [...openSurfaces(document)]
-    .filter((surface) => !underModal(surface))
-    .map(windowOf)
-    .filter(isOrderWindow)
+  const latest = openOutsidePay()
+    .filter((each) => !underModal(each))
     .at(-1);
-}
-
-function insidePay(node: Node): boolean {
-  for (let at: Node | null = node; at; at = renderedParent(at))
-    if (at instanceof Element && at.localName === "till-bill-pay-dialog") return true;
-  return false;
-}
-
-/** How many windows, sheets and action menus are open, leaving out Pay and what it draws. An
- * action menu drawn as a bottom sheet is one window. */
-export function openOrderWindows(): number {
-  const open = new Set<OrderWindow>();
-  for (const surface of openSurfaces(document)) {
-    const each = windowOf(surface);
-    if (!isOrderWindow(each) || insidePay(each)) continue;
-    const { host } = each.getRootNode() as ShadowRoot;
-    if (each instanceof WtStepSheet && host instanceof WtRowActions) continue;
-    open.add(each);
-  }
-  return open.size;
+  const closer = latest && closerOf(latest);
+  return closer && isOrderWindow(closer) ? closer : undefined;
 }
 
 const windowStep = /\/window\/\d+$/;
@@ -111,7 +109,6 @@ export class OrderWindowBack {
           const asked = this.#asked;
           if (!asked) return await leave.request(...move);
           if (asked instanceof WtRowActions) asked.hide({ restoreFocus: true });
-          else if (asked instanceof WtStepSheet) asked.requestClose();
           // Not awaited: the window may ask about unsaved changes, and Back then closes that question.
           else void asked.requestClose("navigation");
           return "kept";

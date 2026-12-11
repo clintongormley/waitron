@@ -1,6 +1,6 @@
 import { navigationGuardFor, onWindowToggle } from "@waitron/ui";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import { openOrderWindows } from "./order-window-back.js";
+import { orderWindows } from "./order-window-back.js";
 
 export interface WindowStepsHost {
   /** Whether a table's order is the page shown, with no payment step over it. */
@@ -71,7 +71,7 @@ export class OrderWindowSteps implements ReactiveController {
     // The end of a pending move or own move schedules this again.
     if (!guard || guard.hasPendingNavigation || this.removing || this.steps.moving()) return;
     if (!this.steps.overOrder()) return;
-    const open = openOrderWindows();
+    const open = orderWindows().length;
     const shown = this.steps.shown();
     for (let count = shown + 1; count <= open; count++) this.steps.push(count);
     if (open >= shown) return;
@@ -92,8 +92,10 @@ export class OrderWindowSteps implements ReactiveController {
   /** On Back or Forward reaching a table's order: steps whose windows are not open are rewritten,
    * never reopened. */
   traversed(): void {
-    if (this.steps.overOrder() && openOrderWindows() < this.steps.shown())
-      this.steps.replace(openOrderWindows());
+    if (this.steps.overOrder()) {
+      const open = orderWindows().length;
+      if (open < this.steps.shown()) this.steps.replace(open);
+    }
     this.schedule();
   }
 }

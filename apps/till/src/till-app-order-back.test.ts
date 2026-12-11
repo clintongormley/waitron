@@ -1048,6 +1048,33 @@ describe("till-app: every window over a phone's order takes one history step", (
     expect(lineNoteBox(picker(order)!).value).toBe("No onions");
   });
 
+  it("Back closes the window opened last, not the one later on the page", async () => {
+    const { el } = await orderOnPhone();
+    const base = guard().position.index;
+    const [earlierOnPage, laterOnPage] = ["Earlier on the page", "Later on the page"].map(
+      (heading) => {
+        const sheet = document.createElement("wt-step-sheet");
+        sheet.heading = heading;
+        sheet.addEventListener("wt-step-sheet-dismiss", () => (sheet.open = false));
+        return sheet;
+      },
+    );
+    document.body.append(earlierOnPage!, laterOnPage!);
+    onTestFinished(() => {
+      earlierOnPage!.remove();
+      laterOnPage!.remove();
+    });
+    laterOnPage!.open = true;
+    await expectWindowSteps(1, base);
+    earlierOnPage!.open = true;
+    await expectWindowSteps(2, base);
+
+    await pressBack(el);
+
+    await expectWindowSteps(1, base);
+    expect([earlierOnPage!.open, laterOnPage!.open]).toEqual([false, true]);
+  });
+
   it("moving the guests from the move window stays at the new table, and Back lands on no window step", async () => {
     let moved = false;
     const shown = await orderOnPhone({

@@ -262,7 +262,7 @@ export class TillSplitJoinedDialog extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("[slot=heading]")?.focus();
   }
 
-  async #cancel(reason: "cancel" | "escape" | "backdrop" | "swipe"): Promise<void> {
+  async #cancel(reason: "cancel" | "escape" | "backdrop" | "swipe" | "navigation"): Promise<void> {
     if (!this.isConnected || !this.active || this.busy) return;
     const leaveReason = reason === "swipe" ? "cancel" : reason;
     if (
@@ -355,7 +355,7 @@ export class TillSplitJoinedDialog extends LitElement {
       aria-label=${heading}
       @wt-step-sheet-back=${() => void this.#showSeats(false)}
       @wt-step-sheet-dismiss=${(
-        event: CustomEvent<{ reason: "escape" | "backdrop" | "swipe" }>,
+        event: CustomEvent<{ reason: "escape" | "backdrop" | "swipe" | "navigation" }>,
       ) => {
         event.stopPropagation();
         void this.#cancel(event.detail.reason);
