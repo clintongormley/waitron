@@ -75,13 +75,26 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe("approvals-screen", () => {
-  it("shows the offered shift whole and both actions in view on a phone", async ({
+  it("keeps shift details readable beside actions and the pause explanation on a phone", async ({
     onTestFinished,
   }) => {
     const { innerWidth, innerHeight } = window;
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(390, 844);
-    const api = stubApi();
+    const paused = {
+      ...swap,
+      id: "sw2",
+      paused: true,
+      fromShift: {
+        ...swap.fromShift,
+        startsAt: "2026-12-11T09:00:00Z",
+        endsAt: "2026-12-11T14:00:00Z",
+        endsOffsetMinutes: 60,
+      },
+    };
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValue([swap, paused]),
+    });
     const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     host.style.paddingInline = "var(--wt-space-4)";
     await flush(el);
@@ -96,6 +109,10 @@ describe("approvals-screen", () => {
     expect(row.textContent).not.toContain("Turno a cambio");
     const parts = [...row.querySelectorAll(".shift-part")];
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
+    const [pausedDate, pausedHours] = el.shadowRoot!.querySelectorAll(
+      "[data-test=swap-sw2] .shift-part",
+    );
+    expect(pausedDate!.getBoundingClientRect().top).toBe(pausedHours!.getBoundingClientRect().top);
     const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
     const gutter = parseFloat(getComputedStyle(host).paddingInlineEnd);
     for (const width of [390, 320]) {

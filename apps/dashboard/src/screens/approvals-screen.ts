@@ -75,6 +75,9 @@ export class ApprovalsScreen extends LitElement {
       .swap .muted {
         font-size: var(--wt-font-size-sm);
       }
+      .swap-pause {
+        max-inline-size: 45%;
+      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
@@ -213,7 +216,7 @@ export class ApprovalsScreen extends LitElement {
                         </span>
                         ${
                           s.paused
-                            ? html`<span class="muted"
+                            ? html`<span class="muted swap-pause"
                                 >${codeMessage("swap.shift_unavailable")}</span
                               >`
                             : html`<span class="actions">
