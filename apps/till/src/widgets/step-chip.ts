@@ -167,6 +167,34 @@ export const warningCardStyles = css`
     container: step-card / inline-size;
   }
 
+  /* A chip with two answers stacks on every card: on one line it outgrows cards up to about 290 px. */
+  .step-card .badges:has([data-warning-checked]) {
+    align-self: stretch;
+  }
+
+  .step-card .step-chip:has([data-warning-checked]) {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .step-card .step-chip:has([data-warning-checked]) .step-name {
+    border-radius: inherit;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .step-card .step-chip:has([data-warning-checked]) .step-done {
+    border-left: none;
+    border-top: 1px solid var(--wt-color-warning);
+    border-radius: inherit;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .step-card .step-chip .step-done:has(+ .step-done) {
+    border-radius: 0;
+  }
+
   /* Narrow cards stack the warning and its action. */
   @container step-card (width < 180px) {
     .step-card .badges {

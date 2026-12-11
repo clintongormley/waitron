@@ -176,7 +176,7 @@ it.each([
       zones: [{ ...zone, name: "Dining room", hasPlan: true }],
       tables: [
         seated({ nextReservation: { time: "21:30", due: true } }),
-        seated({ id: "t5", label: "5", signals: [noOrderWarning()] }, { id: "p5" }),
+        seated({ id: "t5", label: "5", signals: [noOrderWarning()] }),
       ],
       tablesAnswered: true,
       handheld: width === 390,
@@ -910,6 +910,9 @@ describe.each([
         expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
       }
       expect.soft(buttons[0]!.getBoundingClientRect().left).toBeCloseTo(wordsLeft, 0);
+      expect
+        .soft(row.querySelector(".floor-job-open")!.getBoundingClientRect().right)
+        .toBeCloseTo(row.querySelector(".floor-job-answers")!.getBoundingClientRect().right, 0);
       expect
         .soft(buttons[1]!.getBoundingClientRect().left)
         .toBeGreaterThan(buttons[0]!.getBoundingClientRect().right);

@@ -194,6 +194,16 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(opened).toEqual([]);
   });
 
+  it("disables a quiet chip's Checked with Snooze while the box is offline", async () => {
+    const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
+    const checked = () => cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
+    expect(checked().disabled).toBe(false);
+    el.offlineAt = now;
+    await el.updateComplete;
+    expect(checked().disabled).toBe(true);
+    expect(doneOf(el)!.disabled).toBe(true);
+  });
+
   it("keeps Take the order's chip to Snooze alone", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
     expect(doneOf(el)).not.toBeNull();
@@ -323,6 +333,35 @@ describe("till-floor-screen: a table's order warning", () => {
         expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
           label.getBoundingClientRect().bottom - 1,
         );
+      },
+    );
+
+    it.each([
+      ["en", 430],
+      ["es", 430],
+      ["en", 600],
+      ["es", 600],
+    ] as const)(
+      "fits a quiet card's Snooze and Checked inside a card wider than 180 px (%s, %i px)",
+      async (locale, width) => {
+        setLocale(locale);
+        await page.viewport(width, 720);
+        const el = await mount([
+          seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
+          seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
+          seated({ id: "t3", label: "T3" }),
+        ]);
+        const card = cardOf(el, "t1").getBoundingClientRect();
+        expect(card.width).toBeGreaterThan(180);
+        const name = stepChipOf(el, "t1")!.querySelector(".step-name")!.getBoundingClientRect();
+        for (const button of stepChipOf(el, "t1")!.querySelectorAll("button")) {
+          const bounds = button.getBoundingClientRect();
+          expect.soft(bounds.left).toBeGreaterThanOrEqual(card.left);
+          expect.soft(bounds.right).toBeLessThanOrEqual(card.right);
+          expect.soft(bounds.top).toBeGreaterThanOrEqual(name.bottom - 1);
+          expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
+        }
+        expect(stepChipOf(el, "t2")!.querySelectorAll("button")).toHaveLength(1);
       },
     );
 

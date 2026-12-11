@@ -596,8 +596,10 @@ export const floorJobListStyles = css`
   .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
     --wt-button-padding-inline: var(--wt-space-2);
   }
+  .floor-job:has(> .floor-job-answers) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .floor-job-answers {
-    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-2);
