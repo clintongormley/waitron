@@ -34,7 +34,7 @@ import {
 } from "./floor-map-labels.js";
 import { type Fit, FloorMapCorner } from "../floor-map-corner.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
-import { askToPage, type PageArrowCopy, renderSwipePreview } from "./floor-map-paging.js";
+import { askToPage, renderSwipePreview } from "./floor-map-paging.js";
 import { PageSlide } from "./floor-map-slide.js";
 import { wheelMove } from "./floor-map-wheel.js";
 import {
@@ -85,7 +85,7 @@ export interface FloorMapTable {
   allergy?: boolean;
 }
 
-export interface FloorMapCopy extends PageArrowCopy {
+export interface FloorMapCopy {
   /** The tables' group name. */
   label: string;
   allergy: string;

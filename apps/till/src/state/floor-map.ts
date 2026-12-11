@@ -20,8 +20,6 @@ export function floorMapCopy(): FloorMapCopy {
         label: t("floor.map_label"),
         allergy: t("floor.allergy"),
         pan: t("floor.map_pan"),
-        pagePrevious: t("floor.zone_previous"),
-        pageNext: t("floor.zone_next"),
         joinSeparator: FLOOR_JOIN_SEPARATOR,
       },
     };

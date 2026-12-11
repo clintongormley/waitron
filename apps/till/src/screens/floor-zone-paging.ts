@@ -18,7 +18,7 @@ import { t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { seatsGuests } from "../state/floor-today.js";
-import { floorMapCopy, mapTables } from "../state/floor-map.js";
+import { mapTables } from "../state/floor-map.js";
 import type { FloorView } from "../state/floor-view-memory.js";
 
 export const floorZonePagingStyles = css`
@@ -200,7 +200,7 @@ export function floorZoneDots(
   const at = rooms.findIndex(({ key }) => key === current);
   const [previous, next] = renderPageArrows(
     at < 0 ? null : { previous: wrappedRoom(rooms, at, -1), next: wrappedRoom(rooms, at, 1) },
-    floorMapCopy(),
+    { pagePrevious: t("floor.zone_previous"), pageNext: t("floor.zone_next") },
     page,
   );
   return html`<span class="floor-zone-announcement" aria-live="polite" aria-atomic="true"

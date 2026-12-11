@@ -936,8 +936,8 @@ sliding map holds it where it shows, and a drag moves it on from there: let go p
 it pages towards a room it is bringing in, or else slides back to rest. A touch let go without such a
 drag lets the slide carry on where it was going, so a held `slideAway` still runs `done`; one dragged
 back to rest never does. A hold on a table also lets the slide carry on, and the table moves only
-once the map has stopped. A page the map did not start itself, whether on a newly drawn map or by a
-key, calls `slideIn(direction)` before the map renders its new `fitKey`, so the room slides in from
+once the map has stopped. A page the map did not start itself, whether on a newly drawn map, by a key or by an arrow the page
+draws, calls `slideIn(direction)` before the map renders its new `fitKey`, so the room slides in from
 that side. A `slideAway` made while a slide runs, or while a touch holds one, starts from where the
 map shows; a `slideIn` made then brings the next room in a whole width from there, or two widths
 during a `slideAway` the same way, so the room or name it follows leaves from where it showed.
