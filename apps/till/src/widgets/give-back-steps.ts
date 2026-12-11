@@ -327,20 +327,32 @@ function outcomeLines(
   // An answer carries `corrective` only for a filed full invoice's corrective (`SentCorrective`),
   // which a receipt made a full invoice gets although staff opened the receipt.
   const filedInvoice = fullInvoice || corrected.some((part) => part.corrective !== undefined);
+  const cancelled = corrected.every((part) => part.cancellation === true);
   if (corrected.length > 0)
     lines.push(
-      ...corrected.flatMap(({ corrective }) =>
+      ...corrected.flatMap(({ corrective, cancellation }) =>
         corrective === undefined
           ? []
-          : [fill(t("give_back.corrective_number"), { number: corrective.invoiceNumber })],
+          : [
+              fill(
+                t(cancellation ? "give_back.cancellation_number" : "give_back.corrective_number"),
+                {
+                  number: corrective.invoiceNumber,
+                },
+              ),
+            ],
       ),
       ...correctiveLines(
         corrected.map((part) => part.corrective),
         filedInvoice
-          ? "give_back.print_later_invoice"
+          ? cancelled
+            ? "give_back.print_later_cancellation_invoice"
+            : "give_back.print_later_invoice"
           : wayId === "cash"
             ? null
-            : "give_back.print_later",
+            : cancelled
+              ? "give_back.print_later_cancellation"
+              : "give_back.print_later",
       ),
     );
   if (positive(pending))

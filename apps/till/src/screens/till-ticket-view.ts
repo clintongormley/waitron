@@ -804,7 +804,7 @@ export class TillTicketView extends LitElement {
                 deliversAsFullInvoice(this.result) && !lineSaysIt
                   ? html`<p role="status">
                       <strong
-                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${isCorrectiveFullInvoice(this.result) ? "corrective_" : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
+                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${isCorrectiveFullInvoice(this.result) ? (this.result!.cancellation ? "cancellation_" : "corrective_") : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
                       >
                     </p>`
                   : nothing

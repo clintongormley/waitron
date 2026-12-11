@@ -249,6 +249,9 @@ export const en = {
   "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
   "give_back.print_later": "Receipt correction: available in Find a bill. It was not printed.",
   "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
+  "give_back.print_later_cancellation":
+    "Cancellation receipt: available in Find a bill. It was not printed.",
+  "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
     "The refund invoice is printing on the receipt printer, instead of A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -280,6 +283,7 @@ export const en = {
   "give_back.result_partial": "Partly refunded",
   "give_back.back_receipt": "Back to the receipt",
   "give_back.corrective_number": "Refund invoice {number}",
+  "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_left": "{amount} left to refund.",
   "give_back.uw_cash": "Refund {amount} in cash",
@@ -672,6 +676,9 @@ export const en = {
   "invoice.corrective_not_delivered": "Invoice correction not delivered",
   "invoice.corrective_may_not_be_delivered": "Invoice correction may not have been delivered",
   "invoice.corrective_delivered": "Invoice correction delivered",
+  "invoice.cancellation_not_delivered": "Cancellation invoice not delivered",
+  "invoice.cancellation_may_not_be_delivered": "Cancellation invoice may not have been delivered",
+  "invoice.cancellation_delivered": "Cancellation invoice delivered",
   "invoice.confirm_handover": "I handed the original to the customer",
   "invoice.handover_confirmed": "Customer handover confirmed",
   "invoice.print_completed": "Printing completed.",
@@ -3297,6 +3304,9 @@ export const es: Record<StringKey, string> = {
   "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
   "give_back.print_later": "Corrección de ticket: está en Buscar cuenta. No se ha impreso.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
+  "give_back.print_later_cancellation":
+    "Ticket de anulación: está en Buscar cuenta. No se ha impreso.",
+  "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
     "La factura de la devolución se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -3330,6 +3340,7 @@ export const es: Record<StringKey, string> = {
   "give_back.result_partial": "Devuelto en parte",
   "give_back.back_receipt": "Volver al ticket",
   "give_back.corrective_number": "Factura de la devolución {number}",
+  "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_cash": "Devolver {amount} en efectivo",
@@ -3729,6 +3740,10 @@ export const es: Record<StringKey, string> = {
   "invoice.corrective_may_not_be_delivered":
     "Puede que la corrección de la factura no se haya entregado",
   "invoice.corrective_delivered": "Corrección de factura entregada",
+  "invoice.cancellation_not_delivered": "Factura de anulación no entregada",
+  "invoice.cancellation_may_not_be_delivered":
+    "Puede que la factura de anulación no se haya entregado",
+  "invoice.cancellation_delivered": "Factura de anulación entregada",
   "invoice.confirm_handover": "He entregado el original al cliente",
   "invoice.handover_confirmed": "Entrega al cliente confirmada",
   "invoice.print_completed": "Impresión completada.",

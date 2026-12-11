@@ -46,6 +46,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { creditToZero } from "./cancel-credit.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import {
   collect,
   credit,
@@ -1307,6 +1308,47 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
       customerName: "Cliente SL",
     });
     expect(await typeOf(partial)).toBe("full-correction");
+  });
+
+  it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, on every kind of sale", async () => {
+    const receipt = await invoice();
+    const cancel = await invoice({ correctsSaleId: receipt, total: -1210 });
+    const partial = await invoice({ correctsSaleId: await invoice(), total: -1209 });
+    const fullCancel = await invoice({
+      ...customer,
+      correctsSaleId: await invoice(customer),
+      total: -1210,
+    });
+    const free = await invoice({ total: 0 });
+    const replacement = await invoice({ correctsSaleId: free, replacesOriginal: true, total: 0 });
+    const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
+    const creditReplacement = await invoice({
+      correctsSaleId: swap.credit.saleId,
+      replacesOriginal: true,
+      total: 0,
+    });
+    const ids = [
+      receipt,
+      cancel,
+      partial,
+      fullCancel,
+      free,
+      replacement,
+      swap.credit.saleId,
+      creditReplacement,
+    ];
+    const rows = (await list()).rows;
+    const named = ids.map((id) => {
+      const type = rows.find((r) => r.saleId === id)!.type;
+      return [type, type === "cancellation" || type === "full-cancellation"];
+    });
+    const read = await inTx(venue, async (tx) => {
+      const marks: boolean[] = [];
+      for (const id of ids) marks.push(await cancelsWhatItCorrects(tx, id));
+      return marks;
+    });
+    expect(ids.map((_id, index) => [named[index]![0], read[index]])).toEqual(named);
+    expect(named.filter(([, cancels]) => cancels)).toHaveLength(2);
   });
 
   it("asks for both cancellations with corrective, and each by its own type", async () => {

@@ -176,6 +176,9 @@ export interface GiveBackOutcome {
     refundId?: string;
     correctionId?: string;
     corrective?: SentCorrective;
+    /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
+     * it as a cancellation receipt or invoice. */
+    cancellation?: true;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: Record<string, unknown> } | null;

@@ -1807,6 +1807,40 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     );
 
     it.each([
+      [
+        "en-GB",
+        "Cancellation invoice not delivered",
+        "Cancellation invoice may not have been delivered",
+        "Cancellation invoice delivered",
+      ],
+      [
+        "es-ES",
+        es["invoice.cancellation_not_delivered"],
+        es["invoice.cancellation_may_not_be_delivered"],
+        es["invoice.cancellation_delivered"],
+      ],
+    ] as const)(
+      "a past corrective invoice that cancelled its invoice is titled a cancellation invoice in %s",
+      async (locale, notDelivered, uncertain, delivered) => {
+        setLocale(locale);
+        const late = attempt({ id: "d1", medium: "a4", status: "unknown", lateSuccess: true });
+        const { el } = await mountF1(
+          { historical: true, historicalDelivery: true, deliveries: statusOf(null) },
+          { invoiceType: "R1", invoiceNumber: "R/1", cancellation: true },
+        );
+        const title = () =>
+          button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
+        expect(title()).toBe(notDelivered);
+        el.deliveries = { ...statusOf(late), history: [late] };
+        await el.updateComplete;
+        expect(title()).toBe(uncertain);
+        el.deliveries = statusOf(attempt({ status: "sent" }));
+        await el.updateComplete;
+        expect(title()).toBe(delivered);
+      },
+    );
+
+    it.each([
       ["F1", "Full invoice may not have been delivered"],
       ["R1", "Invoice correction may not have been delivered"],
     ] as const)(

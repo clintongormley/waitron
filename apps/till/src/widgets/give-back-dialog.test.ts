@@ -15,6 +15,7 @@ import type {
   GiveBackRight,
   GiveBackView,
   GiveBackWrite,
+  SentCorrective,
 } from "../api/give-back-types.js";
 import { GiveBackSession } from "../state/give-back.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
@@ -2180,6 +2181,62 @@ describe("sending", () => {
     await el.updateComplete;
     expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+  });
+
+  /** A card correction of €5.00 whose answer marks it a cancellation, with `corrective` filed. */
+  async function cancelled(corrective?: SentCorrective) {
+    const api = fakeGiveBackApi();
+    answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
+    api.giveBack.mockImplementation(async (_saleId: string, body: GiveBackWrite) => {
+      const outcome = completedFor(body);
+      return {
+        ...outcome,
+        parts: outcome.parts.map((part) => ({
+          ...part,
+          cancellation: true as const,
+          ...(corrective === undefined ? {} : { corrective }),
+        })),
+      };
+    });
+    const el = await press(api, "card-1");
+    await vi.waitFor(() => expect(outcomeText(el)).toContain("··4242"));
+    return el;
+  }
+
+  it("names a card correction that cancels the whole receipt a cancellation receipt in Find a bill", async () => {
+    const el = await cancelled();
+    expect(outcomeText(el)).toContain(
+      "Cancellation receipt: available in Find a bill. It was not printed.",
+    );
+    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+  });
+
+  it("in Spanish, names a correction that cancels the whole receipt as a cancellation receipt", async () => {
+    setLocale("es-ES");
+    const el = await cancelled();
+    expect(outcomeText(el)).toContain(es["give_back.print_later_cancellation"]);
+    expect(outcomeText(el)).not.toContain(es["give_back.print_later"]);
+  });
+
+  it("names a full invoice's correction that cancels it a cancellation invoice, with its number", async () => {
+    const el = await cancelled(sentCorrective(null));
+    expect(outcomeText(el)).toContain("Cancellation invoice R/7");
+    expect(outcomeText(el)).toContain("Cancellation invoice: available in Find a bill.");
+    expect(outcomeText(el)).not.toContain(t("give_back.print_later_invoice"));
+    expect(outcomeText(el)).not.toContain("Refund invoice R/7");
+  });
+
+  it("in Spanish, names a full invoice's correction that cancels it as a cancellation invoice", async () => {
+    setLocale("es-ES");
+    const el = await cancelled(sentCorrective(null));
+    expect(outcomeText(el)).toContain(
+      es["give_back.cancellation_number"].replace("{number}", "R/7"),
+    );
+    expect(outcomeText(el)).toContain(es["give_back.print_later_cancellation_invoice"]);
+    expect(outcomeText(el)).not.toContain(
+      es["give_back.corrective_number"].replace("{number}", "R/7"),
+    );
+    expect(outcomeText(el)).not.toContain(es["give_back.print_later_invoice"]);
   });
 
   it.each([

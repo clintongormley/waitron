@@ -20,6 +20,7 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import type { SentCorrective } from "./corrective-delivery.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { invalid } from "./bill-allocation.js";
 import {
   parseDishAllocation,
@@ -66,6 +67,9 @@ export interface GiveBackOutcome {
     correctionId?: string;
     /** A filed corrective full invoice: what it is and how it is being sent. */
     corrective?: SentCorrective;
+    /** The corrective this correction filed is one Find a bill lists as a cancellation
+     * (`cancelsWhatItCorrects`). */
+    cancellation?: true;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: object } | null;
@@ -294,6 +298,9 @@ export async function outcomeOf(
         state: row.state === "filed" ? "completed" : row.state === "open" ? "pending" : "failed",
         correctionId: row.id,
         ...(corrective == null ? {} : { corrective }),
+        ...(row.correctiveSaleId !== null && (await cancelsWhatItCorrects(tx, row.correctiveSaleId))
+          ? { cancellation: true as const }
+          : {}),
       });
       continue;
     }

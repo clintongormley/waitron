@@ -154,6 +154,45 @@ describe("Give money back on a full invoice", () => {
     expect(drawerCents()).toBe(drawer - 1000);
   });
 
+  it("marks the corrective of the whole invoice as a cancellation in the answer, and one of part of it not", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
+    const part = await give(saleId, await giveBody(saleId, ask("goodwill", "10.00")));
+    expect(part.status, JSON.stringify(part.json)).toBe(200);
+    expect((part.json as { parts: object[] }).parts[0]).not.toHaveProperty("cancellation");
+    const rest = await give(saleId, await giveBody(saleId, ask("goodwill", "27.00")));
+    expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+    expect(rest.json).toMatchObject({
+      parts: [
+        {
+          kind: "correction",
+          state: "completed",
+          corrective: { amount: "27.00" },
+          cancellation: true,
+        },
+      ],
+    });
+    const correctiveOf = (answer: typeof part) =>
+      (answer.json as { parts: { corrective: { saleId: string } }[] }).parts[0]!.corrective.saleId;
+    const ticket = (answer: typeof part) =>
+      send(venue.app, adminCookie, "GET", `/api/transactions/${correctiveOf(answer)}/receipt`);
+    const partTicket = await ticket(part);
+    expect(partTicket.status, JSON.stringify(partTicket.json)).toBe(200);
+    expect(partTicket.json).toMatchObject({ invoiceType: "R1" });
+    expect(partTicket.json).not.toHaveProperty("cancellation");
+    expect(await ticket(rest)).toMatchObject({
+      status: 200,
+      json: { invoiceType: "R1", cancellation: true },
+    });
+    const original = await send(
+      venue.app,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/receipt`,
+    );
+    expect(original.status).toBe(200);
+    expect(original.json).not.toHaveProperty("cancellation");
+  });
+
   it("files goodwill refunded on a separate terminal as one R1", async () => {
     const { saleId } = await fullInvoice({ card: "37.00" });
     const card = await tenderOf(saleId, "card");
