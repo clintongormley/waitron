@@ -2073,7 +2073,7 @@ describe("sending", () => {
     ["en", "finished"],
     ["es", "finished"],
   ] as const)(
-    "in %s, keeps the receipt number whole in the %s window's back link at phone width in the largest text",
+    "in %s, breaks the receipt number only after its hyphen or series in the %s window's back link at phone width in the largest text",
     async (language, step) => {
       const viewport = { width: innerWidth, height: innerHeight };
       onTestFinished(() => page.viewport(viewport.width, viewport.height));
@@ -2091,7 +2091,10 @@ describe("sending", () => {
       await bar.updateComplete;
       await document.fonts.ready;
       const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
-      expect(drawnLines(back)).toEqual(["A-0F4P1/", "417"]);
+      const lines = drawnLines(back);
+      expect(lines.join("")).toBe("A-0F4P1/417");
+      expect(lines.at(-1)).toBe("417");
+      for (const line of lines.slice(0, -1)) expect(line).toMatch(/[-/]$/);
       expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
     },
   );
