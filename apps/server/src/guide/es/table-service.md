@@ -1639,13 +1639,14 @@ mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves prime
 **Dividir a partes iguales**, y desde **Dejar propina**, a la cuenta del cliente.
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
-Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
-Los artículos cobrados aparte con **Artículos** llevan un ticket propio, salvo que Cobrar muestre
-**Factura completa** y el cliente, como en una factura completa impresa: entonces llevan una factura
-completa para ese cliente. Elige **Cambiar** para indicar otro cliente o **Ticket en su lugar** para
-un ticket; cualquiera de las dos opciones vale solo para este cobro, y la cuenta conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo de nuevo.
-Si hay más de un idioma del ticket, Cobrar indica en cuál se imprimirá el ticket o la factura; elige
-**Cambiar** a su lado para usar otro.
+En un punto de venta que toma pedidos, elige **Factura completa en su lugar** debajo de las opciones de cobro ([Emitir una factura completa](table-service.md#full-invoice)).
+Cuando cobras algunos platos con **Artículos**, llevan una factura completa para el cliente de
+la cuenta si ya se imprimió una factura completa o si la cuenta reabierta tiene factura completa.
+En las demás cuentas, los platos llevan un ticket propio. En un punto de venta que toma pedidos, elige **Cambiar** para indicar
+otro cliente o **Ticket en su lugar** para un ticket. La elección vale para este cobro y la cuenta
+conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo
+de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket
+si el local ofrece más de uno. En un punto de venta que solo cobra, los datos guardados son de solo lectura.
 
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos
@@ -1657,6 +1658,9 @@ para toda la cuenta, la parte de ese comensal aparece elegida para que la deje o
 pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
+En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** te piden que
+confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas solo algunos platos
+en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
 En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
 **Quedará por pagar**. Si el comensal quiere un documento por separado, elige **Ticket propio** en
@@ -1687,8 +1691,8 @@ y el número de su cuenta; no vuelvas a cobrar esos platos.
 
 En una cuenta impresa, elige **Toda la cuenta** para cobrar el importe tal como se imprimió. Para
 **Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**. Con **Artículos**,
-la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o se emite una
-factura rectificativa para la factura completa. Para convertir el ticket impreso en una factura
+la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o la factura
+anterior. Para convertir el ticket impreso en una factura
 completa, elige **Factura completa en su lugar**.
 
 En un pedido de mostrador ya enviado a cocina y aún sin

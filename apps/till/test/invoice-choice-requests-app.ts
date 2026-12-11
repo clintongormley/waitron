@@ -20,7 +20,7 @@ import {
   openDialog,
   openTable,
   stubApi,
-  till,
+  orderTakingTill,
 } from "./bill-pay-app.js";
 import { chooseInvoiceDelivery, invoiceScreen, type InvoiceScreen } from "./invoice-screen.js";
 
@@ -56,9 +56,11 @@ export const form = invoiceScreen;
 
 async function mount(overrides: Record<string, unknown>, orderFlow?: "ticket_then_pay") {
   const api = stubApi({
-    getTill: vi
-      .fn()
-      .mockResolvedValue({ ...till, fullInvoices: true, ...(orderFlow ? { orderFlow } : {}) }),
+    getTill: vi.fn().mockResolvedValue({
+      ...orderTakingTill,
+      fullInvoices: true,
+      ...(orderFlow ? { orderFlow } : {}),
+    }),
     setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
     ...overrides,
   });
@@ -159,10 +161,10 @@ function parkedWalkUp() {
 export function readerTill(): Record<string, unknown> {
   return {
     getTill: vi.fn().mockResolvedValue({
-      ...till,
+      ...orderTakingTill,
       fullInvoices: true,
       cardProvider: "simulator",
-      capabilities: [...till.capabilities, "integrated-card-payment"],
+      capabilities: [...orderTakingTill.capabilities, "integrated-card-payment"],
     }),
   };
 }

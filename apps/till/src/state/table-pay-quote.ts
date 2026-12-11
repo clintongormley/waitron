@@ -1,11 +1,12 @@
 import type { TillApi } from "../api/client.js";
-import type { BillRevisions } from "../api/floor-api.js";
+import type { BillRevisions, MealEndUnservedDish } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
 import { t } from "../i18n/t.js";
+import { reopenUnservedText } from "../widgets/dish-format.js";
 import { cashShort, refusalOf } from "./bill-payment.js";
 import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
 import type { BillNotice } from "./reopened-bill.js";
@@ -185,6 +186,10 @@ function quoteReader(
       };
     } catch (error) {
       const refusal = itemsRefusal(refusalOf(error), asked.choice);
+      const { dishes } = (error ?? {}) as { dishes?: MealEndUnservedDish[] };
+      if (refusal.code === "bill.unserved_dishes" && Array.isArray(dishes) && dishes.length > 0) {
+        refusal.text = reopenUnservedText(dishes);
+      }
       const unread = refusal.code === "network" || refusal.code === "server.internal";
       return { preview: null, refusal: unread ? { code: "unread" } : refusal, error };
     }

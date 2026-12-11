@@ -35,12 +35,14 @@ export function renderPayInvoiceLine(
   busy: boolean,
   invoice: PayInvoice | null,
   receiptLanguage: string | null,
+  readOnly = false,
 ) {
-  if (!offered && receiptLanguage === null) return nothing;
+  if (receiptLanguage === null && !(readOnly ? invoice !== null : offered)) return nothing;
   return html`<till-pay-invoice-line
     data-pay-invoice
     ?hidden=${busy}
     .invoiceOffered=${offered}
+    .readOnly=${readOnly}
     .invoice=${invoice}
     .receiptLanguage=${receiptLanguage}
   ></till-pay-invoice-line>`;
@@ -145,6 +147,7 @@ export class TillPayInvoiceLine extends LitElement {
 
   @property({ attribute: false }) invoice: PayInvoice | null = null;
   @property({ type: Boolean }) invoiceOffered = true;
+  @property({ type: Boolean }) readOnly = false;
   /** The language the receipt or invoice prints in; null hides its choice. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
 
@@ -165,6 +168,7 @@ export class TillPayInvoiceLine extends LitElement {
     const language = this.receiptLanguage;
     if (language === null) return nothing;
     const words = fill(t(key), { language: receiptLanguageName(language, false) });
+    if (this.readOnly) return html`<p class="language" data-pay-receipt-language>${words}</p>`;
     return html`<p class="language" data-pay-receipt-language>
       <span>${words}</span>
       <span>·</span>
@@ -184,7 +188,7 @@ export class TillPayInvoiceLine extends LitElement {
     const invoice = this.invoice;
     if (invoice === null)
       return html`${
-        this.invoiceOffered
+        this.invoiceOffered && !this.readOnly
           ? html`<wt-button
               class="link"
               data-full-invoice-instead
@@ -206,18 +210,22 @@ export class TillPayInvoiceLine extends LitElement {
                     >`
             }
           </p>
-          <wt-button
-            class="change"
-            data-change-invoice
-            variant="ghost"
-            @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
-            >${t("invoice.pay_change")}</wt-button
-          >
+          ${
+            this.readOnly
+              ? nothing
+              : html`<wt-button
+                  class="change"
+                  data-change-invoice
+                  variant="ghost"
+                  @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
+                  >${t("invoice.pay_change")}</wt-button
+                >`
+          }
         </div>
         ${this.#language("invoice.pay_invoice_language")}
       </div>
       ${
-        invoice.receiptAllowed
+        invoice.receiptAllowed && !this.readOnly
           ? html`<wt-button
               class="link"
               data-receipt-instead

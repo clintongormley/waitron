@@ -333,7 +333,7 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
             receiptPreview: [
               {
                 kind: "text",
-                text: locale === "es-ES" ? "Factura rectificativa" : "Corrective invoice",
+                text: locale === "es-ES" ? "Corrección de factura" : "Invoice correction",
                 indent: 0,
               },
               {

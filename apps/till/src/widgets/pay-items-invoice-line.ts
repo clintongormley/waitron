@@ -26,6 +26,7 @@ export function ownChoiceLine<K extends "items" | "own">(
 
 export interface PayInvoiceChoiceView {
   invoiceChoiceOffered: boolean;
+  invoiceReadOnly: boolean;
   busy: boolean;
   invoice: PayInvoice | null;
   receiptLanguage: string | null;
@@ -43,12 +44,19 @@ export function renderPayInvoiceChoice(
   warning: TemplateResult | typeof nothing,
   raise: (name: "pay-items-choose-invoice" | "pay-items-receipt-instead") => void,
 ) {
-  const { busy, receiptLanguage } = view;
+  const { busy, receiptLanguage, invoiceReadOnly } = view;
   if (!items)
-    return renderPayInvoiceLine(view.invoiceChoiceOffered, busy, view.invoice, receiptLanguage);
+    return renderPayInvoiceLine(
+      view.invoiceChoiceOffered,
+      busy,
+      view.invoice,
+      receiptLanguage,
+      invoiceReadOnly,
+    );
   const own = view.itemsInvoice;
   if (own !== null)
     return html`${warning}
-    ${ownChoiceLine("items", raise, renderPayInvoiceLine(true, busy, own.line, receiptLanguage))}`;
-  return html`${warning} ${renderPayInvoiceLine(false, busy, null, receiptLanguage)}`;
+    ${ownChoiceLine("items", raise, renderPayInvoiceLine(true, busy, own.line, receiptLanguage, invoiceReadOnly))}`;
+  return html`${warning}
+  ${renderPayInvoiceLine(false, busy, null, receiptLanguage, invoiceReadOnly)}`;
 }

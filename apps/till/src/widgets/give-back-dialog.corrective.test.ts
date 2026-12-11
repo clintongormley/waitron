@@ -202,26 +202,26 @@ describe("what a press sends for the corrective invoice's way", () => {
 describe("the corrective invoice's way on the form", () => {
   it("says it is printed on the A4 printer it goes to", async () => {
     const { el } = await mount();
-    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(line(el)).toBe("Invoice correction: printed on A4 · Office");
   });
 
   it("says it is printed on the receipt printer it goes to, by name", async () => {
     const { el } = await mount(
       answering({ ...A4, default: { medium: "receipt", printerId: "bar", printerName: "Bar" } }),
     );
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer · Bar");
   });
 
   it("says only the receipt printer when the box does not name it", async () => {
     const { el } = await mount(
       answering({ ...A4, default: { medium: "receipt", printerId: "bar", printerName: "" } }),
     );
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer");
   });
 
   it("says it is emailed to the address it goes to", async () => {
     const { el } = await mount(answering(EMAILED));
-    expect(line(el)).toBe("Corrective invoice: emailed to ana@example.com");
+    expect(line(el)).toBe("Invoice correction: emailed to ana@example.com");
   });
 
   it("says it is emailed to the customer, with no Change, on a device that may not print", async () => {
@@ -233,13 +233,13 @@ describe("the corrective invoice's way on the form", () => {
         emailNeedsReceiptContact: false,
       }),
     );
-    expect(line(el)).toBe("Corrective invoice: emailed to the customer");
+    expect(line(el)).toBe("Invoice correction: emailed to the customer");
     expect(choiceRoot(el)!.querySelector("[data-corrective-change]")).toBeNull();
   });
 
   it("says where to find it when it is not sent", async () => {
     const { el } = await mount(answering({ ...A4, default: null }));
-    expect(line(el)).toBe("Corrective invoice: not sent; find it in Find a bill");
+    expect(line(el)).toBe("Invoice correction: available in Find a bill. It was not sent.");
   });
 
   it("is not there when the give-back files no corrective full invoice", async () => {
@@ -283,7 +283,7 @@ describe("Change", () => {
     await chooseWay(el, "print:bar");
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer · Bar");
     await press(el, api);
     expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "bar" });
     expect(
@@ -300,7 +300,7 @@ describe("Change", () => {
     await typeEmail(el, "luis@example.com");
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: emailed to luis@example.com");
+    expect(line(el)).toBe("Invoice correction: emailed to luis@example.com");
     await press(el, api);
     expect(asked(api)[0]!.correctiveDelivery).toEqual({
       medium: "email",
@@ -320,12 +320,12 @@ describe("Change", () => {
         emailNeedsReceiptContact: false,
       }),
     );
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer · Bar");
     await openSheet(el);
     await chooseWay(el, "print:terrace");
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Terrace");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer · Terrace");
     await press(el, api);
     expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "terrace" });
   });
@@ -379,7 +379,7 @@ describe("Change", () => {
     expect(done(el).disabled).toBe(false);
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: emailed to ana@example.com");
+    expect(line(el)).toBe("Invoice correction: emailed to ana@example.com");
   });
 
   it("Done with no address marks the field and keeps the sheet open", async () => {
@@ -411,7 +411,7 @@ describe("Change", () => {
     await typeEmail(el, "luis@example.com");
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: emailed to luis@example.com");
+    expect(line(el)).toBe("Invoice correction: emailed to luis@example.com");
   });
 
   it("opens on the first printer shown when the invoice would not be sent", async () => {
@@ -585,7 +585,7 @@ describe("Change", () => {
     await chooseWay(el, "print:bar");
     inSheet(el, "[data-corrective-cancel]")!.click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(line(el)).toBe("Invoice correction: printed on A4 · Office");
     await press(el, api);
     expect(asked(api)[0]!.correctiveDelivery).toEqual(KEPT_OFFICE);
   });
@@ -675,7 +675,7 @@ describe("the sheet", () => {
     expect(done(el).disabled).toBe(false);
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(line(el)).toBe("Invoice correction: printed on A4 · Office");
     await press(el, api);
     expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "office" });
   });
@@ -740,7 +740,7 @@ describe("a refusal of the chosen way", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
     await vi.waitFor(() =>
-      expect(lineError(el)).toBe("The corrective invoice cannot be sent this way."),
+      expect(lineError(el)).toBe("The invoice correction cannot be sent this way."),
     );
     const submit = root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!;
     expect(submit.disabled).toBe(false);
@@ -768,7 +768,7 @@ describe("a refused address, then another way", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
     await vi.waitFor(() =>
-      expect(lineError(el)).toBe("The corrective invoice cannot be sent this way."),
+      expect(lineError(el)).toBe("The invoice correction cannot be sent this way."),
     );
     await openSheet(el);
     await chooseWay(el, "print:bar");
@@ -791,7 +791,7 @@ describe("a chosen printer a later preview no longer offers", () => {
     await chooseWay(el, "print:bar");
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer · Bar");
     expect(lineError(el)).toBe("");
     api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
       ...previewFor(request),
@@ -809,7 +809,7 @@ describe("a chosen printer a later preview no longer offers", () => {
       ),
     );
     await vi.waitFor(() => expect(lineError(el)).toBe("That printer is no longer available."));
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
+    expect(line(el)).toBe("Invoice correction: printed on the receipt printer · Bar");
     expect(bottom(el)).toBe("");
     expect(
       root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!.disabled,
@@ -835,7 +835,7 @@ describe("a chosen printer a later preview no longer offers", () => {
     await userEvent.fill(page.elementLocator(amount.shadowRoot!.querySelector("input")!), "4");
     await openRefundMethod(el);
     await vi.waitFor(() => expect(lineError(el)).toBe("Email cannot be sent now."));
-    expect(line(el)).toBe("Corrective invoice: emailed to luis@example.com");
+    expect(line(el)).toBe("Invoice correction: emailed to luis@example.com");
   });
 
   it("opens the sheet on the way the invoice goes anyway, and choosing it clears the message", async () => {
@@ -863,7 +863,7 @@ describe("a chosen printer a later preview no longer offers", () => {
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     expect(lineError(el)).toBe("");
-    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(line(el)).toBe("Invoice correction: printed on A4 · Office");
     await press(el, api);
     expect(asked(api)[0]!.correctiveDelivery).toEqual(KEPT_OFFICE);
   });
@@ -923,28 +923,28 @@ describe("the end screen", () => {
     ["on the receipt printer", { medium: "receipt" as const, id: null }],
   ])("says it is printing %s, for whom and its own amount", async (_case, delivery) => {
     const el = await ended(filed(delivery));
-    expect(outcome(el)).toContain("Corrective invoice R/7");
-    expect(outcome(el)).toContain("A corrective invoice for Acme SL (−\u2060€4.50) is printing.");
+    expect(outcome(el)).toContain("Refund invoice R/7");
+    expect(outcome(el)).toContain("The refund invoice for Acme SL (−\u2060€4.50) is printing.");
   });
 
   it("says it is being emailed, to which address", async () => {
     const el = await ended(filed({ invoiceRecipientEmail: "ana@example.com" }));
     expect(outcome(el)).toContain(
-      "A corrective invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
     );
   });
 
   it("says it is being emailed while it is sending", async () => {
     const el = await ended(filed({ status: "sending", invoiceRecipientEmail: "ana@example.com" }));
     expect(outcome(el)).toContain(
-      "A corrective invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
     );
   });
 
   it("says it has been emailed once it was sent", async () => {
     const el = await ended(filed({ status: "sent", invoiceRecipientEmail: "ana@example.com" }));
     expect(outcome(el)).toContain(
-      "A corrective invoice for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
+      "The refund invoice for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
     );
   });
 
@@ -971,7 +971,7 @@ describe("the end screen", () => {
 
   it("says nothing of the way when nothing was sent, and that it can be printed from Find a bill", async () => {
     const el = await ended(filed(null));
-    expect(outcome(el).some((shown) => shown.startsWith("A corrective invoice for"))).toBe(false);
+    expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
     expect(outcome(el)).toContain(en["give_back.print_later_invoice"]);
   });
 
@@ -987,21 +987,21 @@ describe("the end screen", () => {
     "says nothing of the way when its send %s, and that it can be printed from Find a bill",
     async (status) => {
       const el = await ended(filed({ status, invoiceRecipientEmail: "ana@example.com" }));
-      expect(outcome(el).some((shown) => shown.startsWith("A corrective invoice for"))).toBe(false);
+      expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
       expect(outcome(el)).toContain(en["give_back.print_later_invoice"]);
     },
   );
 
   it("says nothing of an email whose address the box does not show this device", async () => {
     const el = await ended(filed({}));
-    expect(outcome(el).some((shown) => shown.startsWith("A corrective invoice for"))).toBe(false);
+    expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
   });
 
   it("says it is printing, and on the receipt printer instead of A4, without contradiction", async () => {
     const el = await ended({ ...filed({ medium: "receipt" }), printedOnReceiptNotA4: true });
     expect(outcome(el)).toEqual(
       expect.arrayContaining([
-        "A corrective invoice for Acme SL (−\u2060€4.50) is printing.",
+        "The refund invoice for Acme SL (−\u2060€4.50) is printing.",
         en["give_back.printing_on_receipt_not_a4"],
       ]),
     );
@@ -1011,7 +1011,7 @@ describe("the end screen", () => {
     "says it is printing while its %s print is in progress",
     async (medium) => {
       const el = await ended(filed({ medium, status: "sending" }));
-      expect(outcome(el)).toContain("A corrective invoice for Acme SL (−\u2060€4.50) is printing.");
+      expect(outcome(el)).toContain("The refund invoice for Acme SL (−\u2060€4.50) is printing.");
     },
   );
 
@@ -1020,7 +1020,7 @@ describe("the end screen", () => {
     async (medium) => {
       const el = await ended(filed({ medium, status: "sent" }));
       expect(outcome(el)).toContain(
-        "A corrective invoice for Acme SL (−\u2060€4.50) has been printed.",
+        "The refund invoice for Acme SL (−\u2060€4.50) has been printed.",
       );
       expect(outcome(el).some((shown) => shown.includes("is printing"))).toBe(false);
       expect(outcome(el)).not.toContain(en["give_back.print_later_invoice"]);
@@ -1042,8 +1042,8 @@ describe("the end screen", () => {
     });
     expect(outcome(el)).toEqual(
       expect.arrayContaining([
-        "A corrective invoice for Acme SL (−\u2060€4.50) has been printed.",
-        "Its corrective invoice was printed on the receipt printer, not on A4.",
+        "The refund invoice for Acme SL (−\u2060€4.50) has been printed.",
+        "The refund invoice was printed on the receipt printer, instead of A4.",
       ]),
     );
     expect(outcome(el).some((shown) => shown.includes("is printing"))).toBe(false);
@@ -1064,7 +1064,7 @@ describe("the end screen", () => {
 
   it("says nothing of the receipt printer once a later print went to A4", async () => {
     const el = await ended({ ...filed({ medium: "a4" }), printedOnReceiptNotA4: true });
-    expect(outcome(el)).toContain("A corrective invoice for Acme SL (−\u2060€4.50) is printing.");
+    expect(outcome(el)).toContain("The refund invoice for Acme SL (−\u2060€4.50) is printing.");
     expect(outcome(el).some((shown) => shown.includes("receipt printer"))).toBe(false);
   });
 

@@ -36,6 +36,7 @@ import {
   takenOf,
   cash,
   invoiceOf,
+  orderTakingTill,
   till,
   offers,
   drafts,
@@ -143,7 +144,7 @@ async function openBillLanguage(el: TillApp): Promise<void> {
 }
 
 const fullInvoicesOn = () => ({
-  getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+  getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: true }),
 });
 
 async function mountApp(overrides: Record<string, unknown> = {}, theme?: "light" | "dark") {
@@ -371,9 +372,11 @@ describe("A773 bill document choices retain their editing observation", () => {
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const setOrderReceiptLanguage = vi.fn().mockResolvedValue({ revision: 8 });
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, fullInvoices: true, receiptLanguages: ["es-ES", "en-GB"] }),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        receiptLanguages: ["es-ES", "en-GB"],
+      }),
       getPartyBills: vi
         .fn()
         .mockResolvedValue([
@@ -9957,7 +9960,7 @@ describe("till-app: giving back a bill payment", () => {
 describe("till-app: a party bill's receipt language", () => {
   const offered = ["es-ES", "ca-ES", "gl-ES"];
   const withLanguages = () => ({
-    getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: offered }),
+    getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, receiptLanguages: offered }),
   });
   const languageDialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<HTMLElement & { purpose: string }>("till-reprint-language-dialog");
@@ -10040,7 +10043,9 @@ describe("till-app: a party bill's receipt language", () => {
       .mockRejectedValueOnce({ code: "server.internal" })
       .mockResolvedValueOnce({ revision: 8 });
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, locale: "es-ES", receiptLanguages: offered }),
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...orderTakingTill, locale: "es-ES", receiptLanguages: offered }),
       getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 7 })]),
       setOrderReceiptLanguage,
     });

@@ -84,7 +84,7 @@ describe("Change customer's refusals", () => {
     await fill(screen, "legalName", "Other Catering SL");
     const way = () =>
       screen.shadowRoot!.querySelector("till-corrective-choice")?.shadowRoot?.textContent ?? "";
-    expect(changeLine(screen)).toContain("a new invoice is issued");
+    expect(changeLine(screen)).toContain("issues a new invoice to this customer");
     expect(way()).toContain("New invoice: printed on A4");
     await press(screen, api);
     expect(invoiceMessage(screen)).toBe(t("customer_change.already_moved"));
@@ -92,7 +92,7 @@ describe("Change customer's refusals", () => {
     expect(way()).toBe("");
     await fill(screen, "taxId", ACME.taxId);
     expect(changeLine(screen)).toBe(t("customer_change.same"));
-    expect(way()).toContain("Corrective invoice: printed on A4");
+    expect(way()).toContain("Invoice correction: printed on A4");
   });
 
   it("keeps the move unpromised, and the refusal standing, when the details are edited to another new customer", async () => {

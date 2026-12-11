@@ -75,7 +75,7 @@ describe("creditedNotice and billNoticeText", () => {
     [
       "en",
       () =>
-        "Invoice to Example Trading SL cancelled with a corrective invoice and the bill reopened. The dishes are on Bill 2.",
+        "The invoice to Example Trading SL is cancelled and the bill reopened. The dishes are on Bill 2.",
     ],
     ["es", () => fill(t("table.bill_credited_full"), { customer, shown: "Cuenta 2" })],
   ])(

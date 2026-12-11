@@ -513,9 +513,10 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(asked).toEqual([{ items: [{ lineId: "l-1", quantity: "1" }] }]);
   });
 
-  it("offers no Mark served when every dish is held", async () => {
+  it.each([false, true])("names the hold when every dish is held (Pay: %s)", async (forPayment) => {
     const el = await mount({
       mode: "split",
+      forPayment,
       refusal: { code: "bill.unserved_dishes", dishes: [held] },
       canMarkServed: true,
     });
@@ -785,37 +786,39 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     const el = await mount({ customer: "Acme SL" });
 
     expect(scope(el)).toBe(
-      "Only when nothing was served. Acme SL gets a corrective invoice that cancels this invoice.",
+      "Only when nothing was served. This cancels the invoice and sends Acme SL an invoice confirming the cancellation.",
     );
     expect(next(el)).toBe(
-      "If you cannot issue corrective invoices yourself, someone who can approves it with their PIN next.",
+      "If you cannot cancel invoices yourself, someone who can approves it with their PIN next.",
     );
     expect(reason(el)).not.toBeNull();
 
     el.done = { filed: "corrective", corrective: "FR/4" };
     await el.updateComplete;
-    expect(done(el)).toBe("Corrective invoice FR/4 for Acme SL issued. The bill is cancelled.");
+    expect(done(el)).toBe("The bill is cancelled. Cancellation invoice FR/4 for Acme SL issued.");
 
     el.done = { filed: "corrective", corrective: null };
     await el.updateComplete;
-    expect(done(el)).toBe("A corrective invoice for Acme SL was issued. The bill is cancelled.");
+    expect(done(el)).toBe("The bill is cancelled. A cancellation invoice for Acme SL was issued.");
   });
 
   it("Reopen bill says the reopened bill and the bills its dishes move to start as full invoices to the customer", async () => {
     const el = await mount({ mode: "split", customer: "Acme SL" });
 
     expect(scope(el)).toBe(
-      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
+      "This cancels the invoice to Acme SL and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
     );
     expect(root(el).querySelector("[data-cancel-credit-next]")).toBeNull();
 
     el.done = { filed: "corrective", corrective: "FR/4" };
     await el.updateComplete;
-    expect(done(el)).toBe("Corrective invoice FR/4 for Acme SL issued. The bill is reopened.");
+    expect(done(el)).toBe(
+      "The invoice to Acme SL is cancelled and the bill reopened. Cancellation invoice FR/4.",
+    );
 
     el.done = { filed: "corrective", corrective: null };
     await el.updateComplete;
-    expect(done(el)).toBe("A corrective invoice for Acme SL was issued. The bill is reopened.");
+    expect(done(el)).toBe("The invoice to Acme SL is cancelled and the bill reopened.");
 
     el.done = { filed: "corrective", corrective: "FR/4", creditedElsewhere: true };
     await el.updateComplete;
@@ -827,36 +830,34 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     const el = await mount({ customer: "Acme SL" });
 
     expect(scope(el)).toBe(
-      "Solo si no se sirvió nada. Acme SL recibe una factura rectificativa que anula esta factura.",
+      "Solo si no se sirvió nada. Esto anula la factura y envía a Acme SL una factura que confirma la anulación.",
     );
     expect(next(el)).toBe(
-      "Si no puedes emitir facturas rectificativas, alguien que pueda lo aprueba después con su PIN.",
+      "Si no puedes anular facturas, alguien que pueda lo aprueba después con su PIN.",
     );
     el.done = { filed: "corrective", corrective: "FR/4" };
     await el.updateComplete;
     expect(done(el)).toBe(
-      "Factura rectificativa FR/4 para Acme SL emitida. La cuenta está anulada.",
+      "La cuenta está anulada. Se ha emitido la factura de anulación FR/4 para Acme SL.",
     );
     el.done = { filed: "corrective", corrective: null };
     await el.updateComplete;
     expect(done(el)).toBe(
-      "Se emitió una factura rectificativa para Acme SL. La cuenta está anulada.",
+      "La cuenta está anulada. Se ha emitido una factura de anulación para Acme SL.",
     );
 
     const split = await mount({ mode: "split", customer: "Acme SL" });
     expect(scope(split)).toBe(
-      "Esto anula la factura a Acme SL con una factura rectificativa y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a Acme SL.",
+      "Esto anula la factura a Acme SL y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a Acme SL.",
     );
     split.done = { filed: "corrective", corrective: "FR/4" };
     await split.updateComplete;
     expect(done(split)).toBe(
-      "Factura rectificativa FR/4 para Acme SL emitida. La cuenta está reabierta.",
+      "Se ha anulado la factura a Acme SL y se ha reabierto la cuenta. Factura de anulación FR/4.",
     );
     split.done = { filed: "corrective", corrective: null };
     await split.updateComplete;
-    expect(done(split)).toBe(
-      "Se emitió una factura rectificativa para Acme SL. La cuenta está reabierta.",
-    );
+    expect(done(split)).toBe("Se ha anulado la factura a Acme SL y se ha reabierto la cuenta.");
     split.done = { filed: "corrective", corrective: "FR/4", creditedElsewhere: true };
     await split.updateComplete;
     expect(done(split)).toBe("La factura de esta cuenta ya se anuló en otro dispositivo.");
@@ -904,7 +905,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
       done: { filed: "corrective", corrective: "FR/4" },
     });
 
-    expect(done(el)).toBe("Corrective invoice FR/4 for A$&B SL issued. The bill is cancelled.");
+    expect(done(el)).toBe("The bill is cancelled. Cancellation invoice FR/4 for A$&B SL issued.");
   });
 
   it("a receipt, naming no customer, keeps its own words", async () => {

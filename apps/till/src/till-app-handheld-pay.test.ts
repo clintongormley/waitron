@@ -1578,14 +1578,33 @@ describe("till-app: paying a table from a handheld", () => {
 describe("payment choices on an issued table bill", () => {
   const printed = billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/7" });
   const successor = billOf({ workingOrderId: "wo-5", reopenedFrom: "wo-4" });
+  const fullInvoice = {
+    invoiceType: "F1" as const,
+    recipient: {
+      taxId: "B12345674",
+      legalName: "Example Trading SL",
+      address: "1 Main Street, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    },
+  };
   const cancelled = { ...printed, status: "abandoned" as const, outstanding: "0.00" };
   const orderCapabilities = [...phoneCapabilities, "take-orders"];
   const reopenDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
 
-  async function openPrintedPay(lostReply = false, takesOrders = true, tipsEnabled = false) {
-    let bills = [printed];
+  async function openPrintedPay(
+    lostReply = false,
+    takesOrders = true,
+    tipsEnabled = false,
+    printedFull = false,
+  ) {
+    const invoice = printedFull ? fullInvoice : {};
+    let bills = [{ ...printed, ...invoice }];
     const splitAfterPrint = vi.fn(async () => {
-      bills = [cancelled, billOf({ workingOrderId: "unrelated", billNumber: 2 }), successor];
+      bills = [
+        { ...cancelled, ...invoice },
+        billOf({ workingOrderId: "unrelated", billNumber: 2 }),
+        { ...successor, ...invoice },
+      ];
       if (lostReply) throw new TypeError("Failed to fetch");
       return { billId: "wo-5", correctiveNumber: "R/3" };
     });
@@ -1621,6 +1640,7 @@ describe("payment choices on an issued table bill", () => {
         },
         {
           capabilities: takesOrders ? orderCapabilities : phoneCapabilities,
+          receiptLanguages: ["es-ES", "ca-ES"],
           fullInvoices: true,
           tipsEnabled,
         },
@@ -1669,11 +1689,24 @@ describe("payment choices on an issued table bill", () => {
     expect(splitAfterPrint).not.toHaveBeenCalled();
   });
 
-  it("keeps the whole-bill controls on a device that cannot take orders", async () => {
+  it("offers four ways to pay and charges Whole bill as printed on a payments-only till", async () => {
     const { el, splitAfterPrint } = await openPrintedPay(false, false);
-    expect(inDialog(el, "[data-pay-way]")).toBeNull();
+    expect(
+      Array.from(dialog(el)!.shadowRoot!.querySelectorAll("[data-quiet-pay-way]"), (choice) =>
+        choice.getAttribute("data-quiet-pay-way"),
+      ),
+    ).toEqual(["whole", "share", "items", "contribution"]);
     expect(inDialog(el, "[data-pay-invoice]")).toBeNull();
-    await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+    const charge = () => inDialog(el, "[data-quiet-pay-card]");
+    await expect.poll(() => charge()?.disabled).toBe(false);
+    await userEvent.click(charge()!);
+    await expect
+      .poll(() => api.takeBillPayment)
+      .toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        expect.objectContaining({ kind: "share", shareOf: 1, applied: "120.00" }),
+        expect.anything(),
+      );
     expect(splitAfterPrint).not.toHaveBeenCalled();
   });
 
@@ -1695,14 +1728,14 @@ describe("payment choices on an issued table bill", () => {
     expect(sent()).toEqual([]);
   });
 
-  it("confirms reopening from Split equally, and Back sends nothing", async () => {
-    const { el, splitAfterPrint } = await openPrintedPay();
+  it.each([true, false])("Back cancels and Split reopens (orders: %s)", async (takesOrders) => {
+    const { el, splitAfterPrint } = await openPrintedPay(false, takesOrders);
     await choosePayWay(el, "share");
     const reopen = reopenDialog(el);
     expect(reopen?.invoiceNumber).toBe("A/7");
     await reopen!.updateComplete;
     expect(text(reopen!.shadowRoot!.querySelector("[data-cancel-credit-scope]"))).toBe(
-      "This cancels receipt A/7 with a corrective invoice and reopens the bill.",
+      "This cancels receipt A/7 and reopens the bill.",
     );
     const back = reopen!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!;
     expect(text(back)).toBe(t("action.back"));
@@ -1824,10 +1857,14 @@ describe("payment choices on an issued table bill", () => {
     expect(sent()).toEqual([]);
   });
 
-  it.each([false, true])(
-    "takes An amount on the reopened bill with Part payment selected (lost reply: %s)",
-    async (lostReply) => {
-      const { el, splitAfterPrint } = await openPrintedPay(lostReply);
+  it.each([
+    [false, true],
+    [true, true],
+    [false, false],
+  ])(
+    "takes An amount on the reopened bill (lost reply: %s, takes orders: %s)",
+    async (lostReply, takesOrders) => {
+      const { el, splitAfterPrint } = await openPrintedPay(lostReply, takesOrders, false, true);
       await choosePayWay(el, "contribution");
       await expect.poll(() => reopenDialog(el)).not.toBeNull();
       await reopenDialog(el)!.updateComplete;
@@ -1843,6 +1880,19 @@ describe("payment choices on an issued table bill", () => {
 
       await type(el, "amount", "30");
       await reviewAmount(el);
+      const invoiceLine = inDialog(el, "[data-pay-invoice]");
+      expect(text(invoiceLine?.shadowRoot?.querySelector("[data-pay-invoice-text]"))).toContain(
+        "Example Trading SL",
+      );
+      expect(text(invoiceLine?.shadowRoot?.querySelector("[data-pay-receipt-language]"))).toContain(
+        "Invoice in Spanish",
+      );
+      expect(invoiceLine?.shadowRoot?.querySelector("[data-change-invoice]") != null).toBe(
+        takesOrders,
+      );
+      expect(invoiceLine?.shadowRoot?.querySelector("[data-change-receipt-language]") != null).toBe(
+        takesOrders,
+      );
       await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
       await userEvent.click(inDialog(el, "[data-quiet-pay-card]")!);
       await expect
@@ -1857,6 +1907,38 @@ describe("payment choices on an issued table bill", () => {
       expect(sent()[0]).not.toHaveProperty("ownReceipt");
     },
   );
+
+  it("keeps the printed bill when the reopen is refused for unserved dishes on a payments-only till", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay(false, false);
+    splitAfterPrint.mockRejectedValueOnce({
+      code: "bill.unserved_dishes",
+      status: 409,
+      dishes: [{ lineId: "l-1", dishName: "Steak", quantity: "1", released: true }],
+      canStop: false,
+    });
+    await choosePayWay(el, "share");
+    const root = reopenDialog(el)!.shadowRoot!;
+    await reopenDialog(el)!.updateComplete;
+    await userEvent.click(root.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!);
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe("This bill cannot be reopened because this dish is not marked served: Steak.");
+    expect(root.querySelector("[data-split-unserved]")).toBeNull();
+    expect(root.querySelector("[data-split-stop-unserved]")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-cancel-credit-confirm]")
+        ?.disabled,
+    ).toBe(true);
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-cancel-credit-close]")
+        ?.disabled,
+    ).toBe(false);
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    expect(splitAfterPrint).toHaveBeenCalledExactlyOnceWith("wo-4", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(sent()).toEqual([]);
+  });
 });
 
 describe("a presented bill on a handheld", () => {

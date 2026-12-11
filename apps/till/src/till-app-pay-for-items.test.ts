@@ -1253,7 +1253,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     await expect.poll(() => formError(el)).not.toBe("");
 
-    expect(formError(el)).toBe(codeMessage("bill.unserved_dishes"));
+    expect(formError(el)).toBe(
+      "This bill cannot be reopened because this dish is not marked served: Steak.",
+    );
     expect(formError(el)).not.toContain(t("split.unserved_stop"));
     expect(inDialog(el, "[data-split-stop-unserved]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).toBeNull();

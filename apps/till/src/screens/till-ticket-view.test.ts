@@ -1716,7 +1716,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
           { invoiceType, invoiceNumber: "R/1" },
         );
         const title = button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
-        expect(title).toBe(delivered ? "Corrective invoice not delivered" : undefined);
+        expect(title).toBe(delivered ? "Invoice correction not delivered" : undefined);
         if (delivered) expect(label(el, "email-invoice")).toBe("Send by email");
         await userEvent.click(button(el, "reprint")!);
         const printers = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=printerId]");
@@ -1774,16 +1774,16 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       [
         "R1",
         "en-GB",
-        "Corrective invoice not delivered",
-        "Corrective invoice may not have been delivered",
-        "Corrective invoice delivered",
+        "Invoice correction not delivered",
+        "Invoice correction may not have been delivered",
+        "Invoice correction delivered",
       ],
       [
         "R1",
         "es-ES",
-        "Factura rectificativa no entregada",
-        "Puede que la factura rectificativa no se haya entregado",
-        "Factura rectificativa entregada",
+        "Corrección de factura no entregada",
+        "Puede que la corrección de la factura no se haya entregado",
+        "Corrección de factura entregada",
       ],
     ] as const)(
       "a past %s's delivery title names its kind of invoice in %s",
@@ -1808,7 +1808,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
 
     it.each([
       ["F1", "Full invoice may not have been delivered"],
-      ["R1", "Corrective invoice may not have been delivered"],
+      ["R1", "Invoice correction may not have been delivered"],
     ] as const)(
       "a past orderless %s whose original's outcome is unknown is titled as perhaps not delivered",
       async (invoiceType, uncertain) => {

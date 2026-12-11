@@ -15,7 +15,12 @@ import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { CancelFiled } from "../api/orders-api.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import { servableDishes, serveListed, unservedDishText } from "./dish-format.js";
+import {
+  reopenUnservedText,
+  servableDishes,
+  serveListed,
+  unservedDishText,
+} from "./dish-format.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 
@@ -147,6 +152,11 @@ export class TillCancelCreditDialog extends LitElement {
 
       p {
         margin: 0;
+      }
+
+      [data-cancel-credit-scope] {
+        overflow-wrap: anywhere;
+        text-wrap: balance;
       }
 
       .muted {
@@ -478,10 +488,16 @@ export class TillCancelCreditDialog extends LitElement {
     const fieldError = this.#reasonError(own);
     const unserved = this.#unservedShown();
     const served = this.shownRefusal?.served;
+    const unservedInFooter =
+      unserved !== null &&
+      this.forPayment &&
+      !this.canMarkServed &&
+      this.shownRefusal?.canStop !== true;
+    const error = unservedInFooter ? reopenUnservedText(unserved) : this.#bottomMessage();
     return html`<div class="body">
       <p data-cancel-credit-scope>${this.#scopeText()}</p>
       ${this.mode === "split" ? nothing : this.#reasonField(fieldError)}
-      ${unserved === null ? nothing : this.#unservedBody(unserved)}
+      ${unserved === null || unservedInFooter ? nothing : this.#unservedBody(unserved)}
       ${served === undefined ? nothing : this.#servedBody(served)}
       ${
         this.mode === "split"
@@ -490,7 +506,7 @@ export class TillCancelCreditDialog extends LitElement {
               ${t(this.customer === null ? "cancel_credit.approval_next" : "cancel_credit.approval_full")}
             </p>`
       }
-      <wt-form-actions ?stacked=${this.#phone.matches} .error=${this.#bottomMessage()}
+      <wt-form-actions ?stacked=${this.#phone.matches} .error=${error}
         >${recoveryLink(this.shownRefusal)}
         <wt-button
           slot="cancel"

@@ -3761,7 +3761,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
     await flush(el);
 
     expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "Only when nothing was served. Acme SL gets a corrective invoice that cancels this invoice.",
+      "Only when nothing was served. This cancels the invoice and sends Acme SL an invoice confirming the cancellation.",
     );
     expect(said(el, "[data-cancel-credit-next]")).toBe(t("cancel_credit.approval_full"));
     const input = dialog(el)!
@@ -3775,7 +3775,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
 
     await expect
       .poll(() => said(el, "[data-cancel-credit-done]"))
-      .toBe("Corrective invoice FR/4 for Acme SL issued. The bill is cancelled.");
+      .toBe("The bill is cancelled. Cancellation invoice FR/4 for Acme SL issued.");
   });
 
   it("Reopen bill names the customer, and when done the corrective invoice's number it was answered", async () => {
@@ -3784,13 +3784,13 @@ describe("till-app: a printed full invoice naming a customer", () => {
     await flush(el);
 
     expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
+      "This cancels the invoice to Acme SL and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
     );
     dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
     await flush(el, 8);
 
     expect(said(el, "[data-cancel-credit-done]")).toBe(
-      "Corrective invoice FR/4 for Acme SL issued. The bill is reopened.",
+      "The invoice to Acme SL is cancelled and the bill reopened. Cancellation invoice FR/4.",
     );
   });
 
@@ -3800,7 +3800,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
     await flush(el);
 
     expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "This cancels the invoice to Lighthouse Supplies SA with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Lighthouse Supplies SA.",
+      "This cancels the invoice to Lighthouse Supplies SA and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Lighthouse Supplies SA.",
     );
   });
 });

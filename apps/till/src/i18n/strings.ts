@@ -198,18 +198,18 @@ export const en = {
   "give_back.method_terminal": "Separate card terminal",
   "give_back.method_limit": "up to {amount}",
   "give_back.change_amount": "This amount cannot be refunded this way.",
-  "give_back.corrective_printed_a4": "Corrective invoice: printed on A4 · {printer}",
-  "give_back.corrective_printed_receipt": "Corrective invoice: printed on the receipt printer",
+  "give_back.corrective_printed_a4": "Invoice correction: printed on A4 · {printer}",
+  "give_back.corrective_printed_receipt": "Invoice correction: printed on the receipt printer",
   "give_back.corrective_printed_receipt_on":
-    "Corrective invoice: printed on the receipt printer · {printer}",
-  "give_back.corrective_emailed": "Corrective invoice: emailed to {address}",
-  "give_back.corrective_emailed_customer": "Corrective invoice: emailed to the customer",
-  "give_back.corrective_not_sent": "Corrective invoice: not sent; find it in Find a bill",
+    "Invoice correction: printed on the receipt printer · {printer}",
+  "give_back.corrective_emailed": "Invoice correction: emailed to {address}",
+  "give_back.corrective_emailed_customer": "Invoice correction: emailed to the customer",
+  "give_back.corrective_not_sent": "Invoice correction: available in Find a bill. It was not sent.",
   "give_back.corrective_change": "Change",
-  "give_back.corrective_heading": "Corrective invoice",
+  "give_back.corrective_heading": "Invoice correction",
   "give_back.corrective_printer_invalid": "That printer is no longer available.",
   "give_back.corrective_email_unavailable": "Email cannot be sent now.",
-  "give_back.corrective_invalid": "The corrective invoice cannot be sent this way.",
+  "give_back.corrective_invalid": "The invoice correction cannot be sent this way.",
   "give_back.submit": "Refund {amount}",
   "give_back.submit_any": "Refund",
   "give_back.preview_failed":
@@ -243,21 +243,20 @@ export const en = {
   "give_back.refunded_card": "{amount} refunded on card {card}",
   "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
   "give_back.print_later": "Its corrective receipt can be printed from Find a bill.",
-  "give_back.print_later_invoice": "Its corrective invoice can be printed from Find a bill.",
+  "give_back.print_later_invoice": "You can print the refund invoice from Find a bill.",
   "give_back.printing_on_receipt_not_a4":
-    "Its corrective invoice is printing on the receipt printer, not on A4.",
+    "The refund invoice is printing on the receipt printer, instead of A4.",
   "give_back.printed_on_receipt_not_a4":
-    "Its corrective invoice was printed on the receipt printer, not on A4.",
-  "give_back.corrective_done_printing":
-    "A corrective invoice for {customer} ({amount}) is printing.",
+    "The refund invoice was printed on the receipt printer, instead of A4.",
+  "give_back.corrective_done_printing": "The refund invoice for {customer} ({amount}) is printing.",
   "give_back.corrective_done_printed":
-    "A corrective invoice for {customer} ({amount}) has been printed.",
+    "The refund invoice for {customer} ({amount}) has been printed.",
   "give_back.corrective_done_held":
-    "A corrective invoice for {customer} ({amount}) is waiting at the office printer.",
+    "The refund invoice for {customer} ({amount}) is waiting at the office printer.",
   "give_back.corrective_done_emailing":
-    "A corrective invoice for {customer} ({amount}) is being emailed to {email}.",
+    "The refund invoice for {customer} ({amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
-    "A corrective invoice for {customer} ({amount}) has been emailed to {email}.",
+    "The refund invoice for {customer} ({amount}) has been emailed to {email}.",
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
@@ -275,7 +274,7 @@ export const en = {
   "give_back.result_failed": "Refund failed",
   "give_back.result_partial": "Partly refunded",
   "give_back.back_receipt": "Back to the receipt",
-  "give_back.corrective_number": "Corrective invoice {number}",
+  "give_back.corrective_number": "Refund invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_left": "{amount} left to refund.",
   "give_back.uw_cash": "Refund {amount} in cash",
@@ -320,14 +319,14 @@ export const en = {
   "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
   "customer_change.title": "Change customer",
   "customer_change.same":
-    "The customer gets a corrective invoice with these details. The amounts stay the same.",
+    "The customer gets an updated invoice with these details. The amounts stay the same.",
   "customer_change.other":
-    "Another customer: the invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued to this customer.",
-  "customer_change.confirm_same": "Issue corrective invoice",
+    "Another customer: this cancels the invoice to {old} and issues a new invoice to this customer.",
+  "customer_change.confirm_same": "Issue updated invoice",
   "customer_change.confirm_other": "Issue new invoice",
-  "customer_change.done_same": "Corrective invoice {number} for {customer} {sent}.",
+  "customer_change.done_same": "Updated invoice {number} for {customer} {sent}.",
   "customer_change.done_moved": "Invoice {number} for {customer} {sent}.",
-  "customer_change.done_cancels": "Corrective invoice {corrective} cancels {old}.",
+  "customer_change.done_cancels": "Invoice {corrective} cancels {old}.",
   "customer_change.sent_printing": "is printing",
   "customer_change.sent_printed": "has been printed",
   "customer_change.sent_held": "is waiting at the office printer",
@@ -372,7 +371,7 @@ export const en = {
   "customer_change.already_moved":
     "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
   "customer_change.reissue":
-    "The invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued with these details.",
+    "This cancels the invoice to {old} and issues a new invoice with these details.",
   "customer_change.invoice_heading": "New invoice",
   "customer_change.invoice_printed_a4": "New invoice: printed on A4 · {printer}",
   "customer_change.invoice_printed_receipt": "New invoice: printed on the receipt printer",
@@ -665,9 +664,9 @@ export const en = {
   "invoice.not_delivered": "Full invoice not delivered",
   "invoice.may_not_be_delivered": "Full invoice may not have been delivered",
   "invoice.delivered": "Full invoice delivered",
-  "invoice.corrective_not_delivered": "Corrective invoice not delivered",
-  "invoice.corrective_may_not_be_delivered": "Corrective invoice may not have been delivered",
-  "invoice.corrective_delivered": "Corrective invoice delivered",
+  "invoice.corrective_not_delivered": "Invoice correction not delivered",
+  "invoice.corrective_may_not_be_delivered": "Invoice correction may not have been delivered",
+  "invoice.corrective_delivered": "Invoice correction delivered",
   "invoice.confirm_handover": "I handed the original to the customer",
   "invoice.handover_confirmed": "Customer handover confirmed",
   "invoice.print_completed": "Printing completed.",
@@ -913,9 +912,9 @@ export const en = {
   "find_page.other": "Other",
   "find_page.full-invoice": "Full invoice",
   "find_page.correction": "Corrective receipt",
-  "find_page.full-correction": "Corrective invoice",
+  "find_page.full-correction": "Invoice correction",
   "find_page.replacement": "Replacement corrective receipt",
-  "find_page.full-replacement": "Replacement corrective invoice",
+  "find_page.full-replacement": "Replacement invoice correction",
   "find_page.receipt-credit": "Credit of a receipt",
   "find_page.any_staff": "Any staff",
   "find_page.any_kind": "Any kind",
@@ -2088,7 +2087,7 @@ export const en = {
     "That bill was paid on the old box and is closed. Now showing {shown}.",
   "table.bill_credited": "Receipt cancelled and the bill reopened. The dishes are on {shown}.",
   "table.bill_credited_full":
-    "Invoice to {customer} cancelled with a corrective invoice and the bill reopened. The dishes are on {shown}.",
+    "The invoice to {customer} is cancelled and the bill reopened. The dishes are on {shown}.",
   "table.bill_position": "{position} of {count}",
   "table.unsent_bill": "{bill} unsent",
   "table.unsent_bills": "{n} bills unsent",
@@ -2386,7 +2385,7 @@ export const en = {
   "meal_end.cannot_file":
     "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
   "meal_end.unserved_full_invoice":
-    "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues a corrective invoice.",
+    "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues an invoice for the refund.",
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Defer payment",
   "deferred_close.bill": "Bill",
@@ -2612,7 +2611,7 @@ export const en = {
     "{dishName}’s discount means it can only be paid for with its set menu.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
-    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
+    "This cancels the invoice to {customer} and reopens the bill.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
   "bill_pay.card_declined": "The card was declined.",
@@ -2742,13 +2741,13 @@ export const en = {
   "cancel_credit.voided_unnumbered": "The receipt is cancelled.",
   "cancel_credit.done_action": "Done",
   "cancel_credit.scope_full":
-    "Only when nothing was served. {customer} gets a corrective invoice that cancels this invoice.",
+    "Only when nothing was served. This cancels the invoice and sends {customer} an invoice confirming the cancellation.",
   "cancel_credit.approval_full":
-    "If you cannot issue corrective invoices yourself, someone who can approves it with their PIN next.",
+    "If you cannot cancel invoices yourself, someone who can approves it with their PIN next.",
   "cancel_credit.done_full":
-    "Corrective invoice {number} for {customer} issued. The bill is cancelled.",
+    "The bill is cancelled. Cancellation invoice {number} for {customer} issued.",
   "cancel_credit.done_full_unnumbered":
-    "A corrective invoice for {customer} was issued. The bill is cancelled.",
+    "The bill is cancelled. A cancellation invoice for {customer} was issued.",
   "cancel_credit.refused_payments_full":
     "This bill holds a payment, so its invoice cannot be cancelled.",
   "cancel_credit.served_full":
@@ -2758,15 +2757,17 @@ export const en = {
   "split.title_named": "Reopen bill at {place}",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
   "split.scope_full":
-    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to {customer}.",
-  "split.done_full": "Corrective invoice {number} for {customer} issued. The bill is reopened.",
-  "split.done_full_unnumbered":
-    "A corrective invoice for {customer} was issued. The bill is reopened.",
-  "split.payment_scope":
-    "This cancels receipt {number} with a corrective invoice and reopens the bill.",
-  "split.payment_scope_full":
-    "This cancels invoice {number} to {customer} with a corrective invoice and reopens the bill.",
+    "This cancels the invoice to {customer} and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to {customer}.",
+  "split.done_full":
+    "The invoice to {customer} is cancelled and the bill reopened. Cancellation invoice {number}.",
+  "split.done_full_unnumbered": "The invoice to {customer} is cancelled and the bill reopened.",
+  "split.payment_scope": "This cancels receipt {number} and reopens the bill.",
+  "split.payment_scope_full": "This cancels invoice {number} to {customer} and reopens the bill.",
   "split.confirm": "Reopen bill",
+  "split.payment_unserved":
+    "This bill cannot be reopened because these dishes are not marked served: {dishes}.",
+  "split.payment_unserved_one":
+    "This bill cannot be reopened because this dish is not marked served: {dishes}.",
   "split.unserved": "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
   "split.unserved_held":
     "Some dishes on this bill are still on hold, so the bill cannot be reopened yet.",
@@ -3232,19 +3233,20 @@ export const es: Record<StringKey, string> = {
   "give_back.method_terminal": "Datáfono aparte",
   "give_back.method_limit": "hasta {amount}",
   "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
-  "give_back.corrective_printed_a4": "Factura rectificativa: se imprime en A4 · {printer}",
+  "give_back.corrective_printed_a4": "Corrección de factura: se imprime en A4 · {printer}",
   "give_back.corrective_printed_receipt":
-    "Factura rectificativa: se imprime en la impresora de tickets",
+    "Corrección de factura: se imprime en la impresora de tickets",
   "give_back.corrective_printed_receipt_on":
-    "Factura rectificativa: se imprime en la impresora de tickets · {printer}",
-  "give_back.corrective_emailed": "Factura rectificativa: se envía por correo a {address}",
-  "give_back.corrective_emailed_customer": "Factura rectificativa: se envía por correo al cliente",
-  "give_back.corrective_not_sent": "Factura rectificativa: no se envía; está en Buscar cuenta",
+    "Corrección de factura: se imprime en la impresora de tickets · {printer}",
+  "give_back.corrective_emailed": "Corrección de factura: se envía por correo a {address}",
+  "give_back.corrective_emailed_customer": "Corrección de factura: se envía por correo al cliente",
+  "give_back.corrective_not_sent":
+    "Corrección de factura: está en Buscar cuenta. No se ha enviado.",
   "give_back.corrective_change": "Cambiar",
-  "give_back.corrective_heading": "Factura rectificativa",
+  "give_back.corrective_heading": "Corrección de factura",
   "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible.",
   "give_back.corrective_email_unavailable": "Ahora no se puede enviar por correo.",
-  "give_back.corrective_invalid": "La factura rectificativa no se puede enviar de esta forma.",
+  "give_back.corrective_invalid": "La corrección de la factura no se puede enviar de esta forma.",
   "give_back.submit": "Devolver {amount}",
   "give_back.submit_any": "Devolver",
   "give_back.preview_failed":
@@ -3278,21 +3280,21 @@ export const es: Record<StringKey, string> = {
   "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
   "give_back.print_later": "Su ticket rectificativo se puede imprimir desde Buscar cuenta.",
   "give_back.print_later_invoice":
-    "Su factura rectificativa se puede imprimir desde Buscar cuenta.",
+    "Puedes imprimir la factura de la devolución desde Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
-    "Su factura rectificativa se está imprimiendo en la impresora de tickets, no en A4.",
+    "La factura de la devolución se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.printed_on_receipt_not_a4":
-    "Su factura rectificativa se ha impreso en la impresora de tickets, no en A4.",
+    "La factura de la devolución se ha impreso en la impresora de tickets en lugar de A4.",
   "give_back.corrective_done_printing":
-    "Se está imprimiendo una factura rectificativa para {customer} ({amount}).",
+    "Se está imprimiendo la factura de la devolución para {customer} ({amount}).",
   "give_back.corrective_done_printed":
-    "Se ha impreso una factura rectificativa para {customer} ({amount}).",
+    "Se ha impreso la factura de la devolución para {customer} ({amount}).",
   "give_back.corrective_done_held":
-    "Una factura rectificativa para {customer} ({amount}) está esperando en la impresora de oficina.",
+    "La factura de la devolución para {customer} ({amount}) está esperando en la impresora de oficina.",
   "give_back.corrective_done_emailing":
-    "Se está enviando por correo a {email} una factura rectificativa para {customer} ({amount}).",
+    "Se está enviando por correo a {email} la factura de la devolución para {customer} ({amount}).",
   "give_back.corrective_done_emailed":
-    "Se ha enviado por correo a {email} una factura rectificativa para {customer} ({amount}).",
+    "Se ha enviado por correo a {email} la factura de la devolución para {customer} ({amount}).",
   "give_back.pending": "{amount} esperan la respuesta de la compañía de la tarjeta.",
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
@@ -3311,7 +3313,7 @@ export const es: Record<StringKey, string> = {
   "give_back.result_failed": "No se pudo devolver",
   "give_back.result_partial": "Devuelto en parte",
   "give_back.back_receipt": "Volver al ticket",
-  "give_back.corrective_number": "Factura rectificativa {number}",
+  "give_back.corrective_number": "Factura de la devolución {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_cash": "Devolver {amount} en efectivo",
@@ -3353,14 +3355,14 @@ export const es: Record<StringKey, string> = {
   "full_invoice.make_hint": "para una empresa",
   "customer_change.title": "Cambiar cliente",
   "customer_change.same":
-    "El cliente recibe una factura rectificativa con estos datos. Los importes no cambian.",
+    "El cliente recibe una factura actualizada con estos datos. Los importes no cambian.",
   "customer_change.other":
-    "Otro cliente: la factura a {old} se anula con una factura rectificativa y se emite una factura nueva a este cliente.",
-  "customer_change.confirm_same": "Emitir factura rectificativa",
+    "Otro cliente: esto anula la factura a {old} y emite una factura nueva a este cliente.",
+  "customer_change.confirm_same": "Emitir factura actualizada",
   "customer_change.confirm_other": "Emitir factura nueva",
-  "customer_change.done_same": "Factura rectificativa {number} para {customer}: {sent}.",
+  "customer_change.done_same": "Factura actualizada {number} para {customer}: {sent}.",
   "customer_change.done_moved": "Factura {number} para {customer}: {sent}.",
-  "customer_change.done_cancels": "La factura rectificativa {corrective} anula {old}.",
+  "customer_change.done_cancels": "La factura {corrective} anula {old}.",
   "customer_change.sent_printing": "se está imprimiendo",
   "customer_change.sent_printed": "se ha impreso",
   "customer_change.sent_held": "está esperando en la impresora de oficina",
@@ -3405,7 +3407,7 @@ export const es: Record<StringKey, string> = {
   "customer_change.already_moved":
     "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
   "customer_change.reissue":
-    "La factura a {old} se anula con una factura rectificativa y se emite una factura nueva con estos datos.",
+    "Esto anula la factura a {old} y emite una factura nueva con estos datos.",
   "customer_change.invoice_heading": "Factura nueva",
   "customer_change.invoice_printed_a4": "Factura nueva: se imprime en A4 · {printer}",
   "customer_change.invoice_printed_receipt": "Factura nueva: se imprime en la impresora de tickets",
@@ -3707,10 +3709,10 @@ export const es: Record<StringKey, string> = {
   "invoice.not_delivered": "Factura completa no entregada",
   "invoice.may_not_be_delivered": "Puede que la factura completa no se haya entregado",
   "invoice.delivered": "Factura completa entregada",
-  "invoice.corrective_not_delivered": "Factura rectificativa no entregada",
+  "invoice.corrective_not_delivered": "Corrección de factura no entregada",
   "invoice.corrective_may_not_be_delivered":
-    "Puede que la factura rectificativa no se haya entregado",
-  "invoice.corrective_delivered": "Factura rectificativa entregada",
+    "Puede que la corrección de la factura no se haya entregado",
+  "invoice.corrective_delivered": "Corrección de factura entregada",
   "invoice.confirm_handover": "He entregado el original al cliente",
   "invoice.handover_confirmed": "Entrega al cliente confirmada",
   "invoice.print_completed": "Impresión completada.",
@@ -3952,9 +3954,9 @@ export const es: Record<StringKey, string> = {
   "find_page.other": "Otro",
   "find_page.full-invoice": "Factura completa",
   "find_page.correction": "Ticket rectificativo",
-  "find_page.full-correction": "Factura rectificativa",
+  "find_page.full-correction": "Corrección de factura",
   "find_page.replacement": "Ticket rectificativo por sustitución",
-  "find_page.full-replacement": "Factura rectificativa por sustitución",
+  "find_page.full-replacement": "Corrección de factura por sustitución",
   "find_page.receipt-credit": "Abono de factura simplificada",
   "find_page.any_staff": "Cualquier persona",
   "find_page.any_kind": "Cualquier tipo",
@@ -5115,7 +5117,7 @@ export const es: Record<StringKey, string> = {
     "Esa cuenta se pagó en el servidor anterior y está cerrada. Ahora se muestra {shown}.",
   "table.bill_credited": "Ticket anulado y cuenta reabierta. Los platos están en {shown}.",
   "table.bill_credited_full":
-    "Factura a {customer} anulada con una factura rectificativa y cuenta reabierta. Los platos están en {shown}.",
+    "Se ha anulado la factura a {customer} y se ha reabierto la cuenta. Los platos están en {shown}.",
   "table.bill_position": "{position} de {count}",
   "table.unsent_bill": "{bill} sin enviar",
   "table.unsent_bills": "{n} cuentas sin enviar",
@@ -5415,7 +5417,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.cannot_file":
     "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
   "meal_end.unserved_full_invoice":
-    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa.",
+    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Si devuelves el importe de un plato de una factura completa a nombre de un cliente, se emite una factura por la devolución.",
   "deferred_close.title": "Aplazar el pago",
   "deferred_close.bill": "Cuenta",
   "deferred_close.invoice": "Factura",
@@ -5640,8 +5642,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_set_menu_dish":
     "Por su descuento, {dishName} solo se puede pagar junto con su menú.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
-  "bill_pay.items_own_bill_printed_full":
-    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
+  "bill_pay.items_own_bill_printed_full": "Esto anula la factura a {customer} y reabre la cuenta.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
     "Los datos del cliente para esta factura completa no son válidos.",
@@ -5773,13 +5774,13 @@ export const es: Record<StringKey, string> = {
   "cancel_credit.voided_unnumbered": "El ticket queda anulado.",
   "cancel_credit.done_action": "Hecho",
   "cancel_credit.scope_full":
-    "Solo si no se sirvió nada. {customer} recibe una factura rectificativa que anula esta factura.",
+    "Solo si no se sirvió nada. Esto anula la factura y envía a {customer} una factura que confirma la anulación.",
   "cancel_credit.approval_full":
-    "Si no puedes emitir facturas rectificativas, alguien que pueda lo aprueba después con su PIN.",
+    "Si no puedes anular facturas, alguien que pueda lo aprueba después con su PIN.",
   "cancel_credit.done_full":
-    "Factura rectificativa {number} para {customer} emitida. La cuenta está anulada.",
+    "La cuenta está anulada. Se ha emitido la factura de anulación {number} para {customer}.",
   "cancel_credit.done_full_unnumbered":
-    "Se emitió una factura rectificativa para {customer}. La cuenta está anulada.",
+    "La cuenta está anulada. Se ha emitido una factura de anulación para {customer}.",
   "cancel_credit.refused_payments_full":
     "Esta cuenta tiene un pago, así que no se puede anular su factura.",
   "cancel_credit.served_full":
@@ -5789,16 +5790,18 @@ export const es: Record<StringKey, string> = {
   "split.title_named": "Reabrir cuenta en {place}",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
   "split.scope_full":
-    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a {customer}.",
+    "Esto anula la factura a {customer} y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a {customer}.",
   "split.done_full":
-    "Factura rectificativa {number} para {customer} emitida. La cuenta está reabierta.",
+    "Se ha anulado la factura a {customer} y se ha reabierto la cuenta. Factura de anulación {number}.",
   "split.done_full_unnumbered":
-    "Se emitió una factura rectificativa para {customer}. La cuenta está reabierta.",
-  "split.payment_scope":
-    "Esto anula el ticket {number} con una factura rectificativa y reabre la cuenta.",
-  "split.payment_scope_full":
-    "Esto anula la factura {number} de {customer} con una factura rectificativa y reabre la cuenta.",
+    "Se ha anulado la factura a {customer} y se ha reabierto la cuenta.",
+  "split.payment_scope": "Esto anula el ticket {number} y reabre la cuenta.",
+  "split.payment_scope_full": "Esto anula la factura {number} de {customer} y reabre la cuenta.",
   "split.confirm": "Reabrir cuenta",
+  "split.payment_unserved":
+    "La cuenta no se puede reabrir porque estos platos no están marcados como servidos: {dishes}.",
+  "split.payment_unserved_one":
+    "La cuenta no se puede reabrir porque este plato no está marcado como servido: {dishes}.",
   "split.unserved":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",
   "split.unserved_held":

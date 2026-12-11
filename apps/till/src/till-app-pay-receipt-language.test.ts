@@ -10,7 +10,7 @@ import {
   resetBillPayDrafts,
   takenOf,
   text,
-  till,
+  orderTakingTill,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
 import {
@@ -31,7 +31,9 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 const offered = (languages: string[]) => ({
-  getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true, receiptLanguages: languages }),
+  getTill: vi
+    .fn()
+    .mockResolvedValue({ ...orderTakingTill, fullInvoices: true, receiptLanguages: languages }),
 });
 
 const languageLink = (el: TillApp) =>
@@ -229,7 +231,7 @@ describe("Pay's receipt language on a bill that can no longer change it", () => 
   it("is still offered, alone, where full invoices are off", async () => {
     const { el } = await openTablePay({
       getTill: vi.fn().mockResolvedValue({
-        ...till,
+        ...orderTakingTill,
         fullInvoices: false,
         receiptLanguages: ["es-ES", "ca-ES"],
       }),

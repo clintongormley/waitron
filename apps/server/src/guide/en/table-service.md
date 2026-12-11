@@ -1544,14 +1544,14 @@ order or the table’s bill. From a guest’s share, Back takes you to **Split e
 the guest’s **Leave a tip**, back to their bill. If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
-For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
-Items paid on their own with **Items** get a receipt of their own, unless Pay shows **Full invoice**
-and the customer, as it does on a printed full invoice: then they get a full invoice for that
-customer. Choose **Change** to name another customer, or **Receipt instead** for a receipt; either
-choice is for this payment only, and the bill keeps its own. If the card is declined or no payment
-is taken, choose again before you try the card again.
-When there is more than one receipt language, Pay names the one the receipt or invoice will print
-in; choose **Change** beside it to pick another.
+On a till that takes orders, choose **Full invoice instead** below the payment choices ([Issue a full invoice](table-service.md#full-invoice)).
+When you pay for some dishes with **Items**, they get a full invoice for the bill’s customer
+if the bill is a printed full invoice or a reopened bill set to use a full invoice. For other
+bills, the dishes get a receipt of their own. On a till that takes orders, choose **Change** to name another customer or **Receipt
+instead** for a receipt. The choice applies to this payment and the bill keeps its own. If the card
+is declined or no payment is taken, choose again before you try the card again.
+On a till that takes orders, choose **Change** beside the receipt language if the venue offers
+more than one. On a till that only takes payments, the saved details are read-only.
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
@@ -1562,6 +1562,9 @@ already chose a tip on the whole bill, that guest's part is chosen for them to k
 Their Pay screen lists every guest and shows who has paid.
 To pay another way or refund a payment, go back to **Split equally**, then back to **Pay**. At the
 Counter, enter how many people are still to pay, including this guest.
+On a printed table bill, **Split equally** and **An amount** ask you to confirm reopening the bill
+before they take you to the payment. When you select only some dishes in **Items**, the review
+warns that the payment cancels the printed receipt or full invoice.
 
 On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
 after this**. If the guest wants a separate document, choose **Separate receipt** in place of
@@ -1591,8 +1594,8 @@ While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
 On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
 or **An amount**, confirm **Reopen bill** first. When you pay with **Items**, the bill reopens as you
-collect for the selected dishes. Reopening cancels the existing receipt or issues a corrective
-for the full invoice. To make the printed receipt a full invoice, choose **Full invoice instead**.
+collect for the selected dishes. Reopening cancels the old receipt or invoice. To make the printed
+receipt a full invoice, choose **Full invoice instead**.
 
 On a Counter order
 already sent to the kitchen with no receipt yet, **Items** puts the chosen dishes on a bill of their

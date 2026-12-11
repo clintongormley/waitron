@@ -496,11 +496,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
   [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
 
-- **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
-  A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,
-  but the till's Pay window on a printed bill still offers it only the whole bill
-  (`apps/till/src/widgets/bill-pay-dialog.ts`, `wholeAsPrinted`). Lane E (watcher, 2026-12-06).
-
 - **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Finish the
   shared style changes and retire the unused `act-as-kds` profile flag. Lane D;
   [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).

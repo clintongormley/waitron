@@ -20,9 +20,9 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 const sameLine =
-  "The customer gets a corrective invoice with these details. The amounts stay the same.";
+  "The customer gets an updated invoice with these details. The amounts stay the same.";
 const otherLine =
-  "Another customer: the invoice to Acme SL is cancelled with a corrective invoice, and a new invoice is issued to this customer.";
+  "Another customer: this cancels the invoice to Acme SL and issues a new invoice to this customer.";
 
 const wayLine = (screen: TillCustomerChangeScreen) =>
   screen
@@ -59,7 +59,7 @@ describe("Change customer screen", () => {
         },
       }),
     );
-    expect(wayLine(screen)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(wayLine(screen)).toBe("Invoice correction: printed on A4 · Office");
     const way = screen
       .shadowRoot!.querySelector("till-corrective-choice")!
       .shadowRoot!.querySelector("[data-corrective-way]")!;
@@ -102,13 +102,13 @@ describe("Change customer screen", () => {
   it("switches the line and the button with the tax number as typed", async () => {
     const { screen } = await mount();
     expect(changeLine(screen)).toBe(sameLine);
-    expect(confirmButton(screen).textContent!.trim()).toBe("Issue corrective invoice");
+    expect(confirmButton(screen).textContent!.trim()).toBe("Issue updated invoice");
     await fill(screen, "taxId", OTHER_TAX_ID);
     expect(changeLine(screen)).toBe(otherLine);
     expect(confirmButton(screen).textContent!.trim()).toBe("Issue new invoice");
     await fill(screen, "taxId", "b12345674");
     expect(changeLine(screen)).toBe(sameLine);
-    expect(confirmButton(screen).textContent!.trim()).toBe("Issue corrective invoice");
+    expect(confirmButton(screen).textContent!.trim()).toBe("Issue updated invoice");
   });
 
   it("keeps the button quiet and disabled until a field changes", async () => {
@@ -210,7 +210,7 @@ describe("Change customer screen", () => {
         },
       }),
     );
-    expect(wayLine(screen)).toBe("Corrective invoice: emailed to accounts@acme.test");
+    expect(wayLine(screen)).toBe("Invoice correction: emailed to accounts@acme.test");
     await fill(screen, "taxId", OTHER_TAX_ID);
     expect(wayLine(screen)).toBe("New invoice: printed on the receipt printer · Bar");
     await fill(screen, "legalName", "Other SL");
@@ -235,7 +235,7 @@ describe("Change customer screen", () => {
     const { screen } = await mount(changeView({ alwaysMoves: true }));
     await fill(screen, "legalName", "Acme Catering SL");
     expect(changeLine(screen)).toBe(
-      "The invoice to Acme SL is cancelled with a corrective invoice, and a new invoice is issued with these details.",
+      "This cancels the invoice to Acme SL and issues a new invoice with these details.",
     );
     expect(confirmButton(screen).textContent!.trim()).toBe("Issue new invoice");
     expect(wayLine(screen)).toBe("New invoice: not sent; find it in Find a bill");
