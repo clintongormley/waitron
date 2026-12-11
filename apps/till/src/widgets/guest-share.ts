@@ -132,10 +132,10 @@ export const guestShareStyles = css`
     line-height: 1.2;
   }
   /* Upright, the share fills the body. Of any height to spare, a little stays under the last tile and
-     the rest is halved above the amount and above the tips. A long table name scrolls inside two
-     lines. */
+     the rest is halved above the amount and above the tips. Where the tips still do not fit (tight),
+     the table's line scrolls inside two lines. */
   @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
-    [data-guest-share-step][data-crowded] .when {
+    [data-guest-share-step][data-tight] .when {
       max-block-size: 2lh;
       overflow-y: auto;
       overscroll-behavior: contain;

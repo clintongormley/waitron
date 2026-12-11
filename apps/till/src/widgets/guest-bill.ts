@@ -519,6 +519,7 @@ export class TillGuestBill extends LitElement {
       ?data-guest-share-step=${step === "share"}
       ?data-compact=${step === "share" && this.#shareFit.compactKeys}
       ?data-crowded=${(step === "custom" && this.#fit.crowded) || (step === "share" && this.#shareFit.crowded)}
+      ?data-tight=${step === "share" && this.#shareFit.tight}
     >
       <header slot="header">
         <div class="top">

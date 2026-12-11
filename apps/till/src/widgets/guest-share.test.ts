@@ -451,9 +451,9 @@ describe("a guest's share on a phone", () => {
     [...root(el).querySelectorAll("[data-guest-tip]")].map(
       (tile) => tile.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
     );
-  /** Waits for the first measurement and both of `PanelKeysFit`'s steps. */
+  /** Waits for the first measurement and each of `PanelKeysFit`'s three steps. */
   async function fitted() {
-    for (let step = 0; step < 3; step++) await measured();
+    for (let step = 0; step < 4; step++) await measured();
   }
 
   for (const [tile, ...size] of [
@@ -615,12 +615,12 @@ describe("a guest's share on a phone", () => {
       });
 
   it.each([
-    [360, 760, 130, typed],
-    [360, 640, 115, largest],
-    [360, 640, 130, largest],
+    [360, 760, 130, "whole", typed],
+    [360, 640, 115, "whole", largest],
+    [360, 640, 130, "scrolling", largest],
   ] as const)(
-    "keeps every tip above the foot at %i×%i with text at %i% and a long table name, which scrolls into view",
-    async (width, height, scale, share) => {
+    "keeps every tip above the foot at %i×%i with text at %i% and a long table name, its line %s",
+    async (width, height, scale, line, share) => {
       await usePhoneFont();
       const table =
         "Terrace beside the old fountain, under the vine, by the garden gate and the well";
@@ -630,6 +630,12 @@ describe("a guest's share on a phone", () => {
       expect(panel(el).hasAttribute("data-crowded")).toBe(true);
       expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
       const when = root(el).querySelector<HTMLElement>("[data-guest-when]")!;
+      expect(when.textContent).toContain(table);
+      if (line === "whole") {
+        expect(when.scrollHeight).toBe(when.clientHeight);
+        return;
+      }
+      expect(when.scrollHeight).toBeGreaterThan(when.clientHeight);
       expect(["auto", "scroll"]).toContain(getComputedStyle(when).overflowY);
       const words = document.createRange();
       words.selectNodeContents(when);
@@ -637,7 +643,6 @@ describe("a guest's share on a phone", () => {
       expect(words.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         when.getBoundingClientRect().bottom + 0.5,
       );
-      expect(when.textContent).toContain(table);
     },
   );
 

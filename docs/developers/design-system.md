@@ -1644,9 +1644,9 @@ compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
 `apps/till/src/widgets/compact-keys.ts`). A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
 amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
 only the keys must end above the foot, the keys: compact keys first, then `crowded`, which each
-screen draws with its own `[data-crowded]` styles. A guest's share, which has no keypad, uses
-`PanelKeysFit` to fit its tip tiles, and draws the first step too, with its own `[data-compact]`
-styles. Neither step goes back while the panel stays shown at the same screen size. Pass
+screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. A guest's
+share, which has no keypad, uses `PanelKeysFit` to fit its tip tiles, and draws the first step too,
+with its own `[data-compact]` styles, and `tight` with `[data-tight]`. No step goes back while the panel stays shown at the same screen size. Pass
 `locale` to write the amount and the keypad's decimal
 key in another language, such as the guest's; it defaults to the staff's. Cash and the guest's custom
 amount, which mark the field the keys type into rather than the keypad, add
