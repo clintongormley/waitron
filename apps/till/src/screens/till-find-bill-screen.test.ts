@@ -38,11 +38,11 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-async function mount(source = findBillApi()) {
+async function mount(source = findBillApi(), language = "en-GB") {
   const load = modules["./till-find-bill-screen.ts"];
   expect(load, "Find a bill screen").toBeTypeOf("function");
   await load!();
-  setLocale("en-GB");
+  setLocale(language);
   const mounted = await mountWidget<Screen>("till-find-bill-screen", {
     api: source.api,
     active: true,
@@ -133,6 +133,23 @@ const answering = (rows: TransactionRow[], total = rows.length) =>
           : { ...listPage(rows, total), dates: resolvedDates },
     ),
   );
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "shows Find a bill and its date choices in %s",
+  async (language) => {
+    const { el } = await mount(answering([transactionRow()]), language);
+    await ready(el);
+    expect(topBar(el).heading).toBe(t("find_bill.open", language));
+    expect(topBar(el).subtitle).toBe(t("find_page.paid_today", language));
+    expect(topBar(el).subtitle).not.toBe(t("find_page.paid_today", "en-GB"));
+    const dates = await openSheet(el, "days");
+    const todayRow = dates.querySelector('[data-choice="today"]')!;
+    expect(rowLabel(todayRow)).toBe(t("find_page.today", language));
+    await userEvent.click(todayRow);
+    await pick(el, "kind", "corrective");
+    expect(topBar(el).subtitle).toBe(t("find_page.issued_today", language));
+  },
+);
 
 it("formats both lists in the venue time zone even when the browser uses another day", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -671,6 +688,8 @@ it("removing the screen aborts options and a late options response cannot start 
 it.each([
   ["en-GB", "Number, table, name, card digits or amount"],
   ["es-ES", "Número, mesa, nombre, tarjeta o importe"],
+  ["ca-ES", t("find_page.transaction_search", "ca-ES")],
+  ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {

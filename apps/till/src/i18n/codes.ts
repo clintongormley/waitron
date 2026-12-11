@@ -758,6 +758,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.paid": {
     en: "This bill is closed",
     es: "Esta cuenta ya está cerrada",
+    "ca-ES": "El compte ja està tancat",
   },
   "bill.other_party": {
     en: "That bill belongs to other guests",
