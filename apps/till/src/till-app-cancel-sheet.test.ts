@@ -1684,6 +1684,31 @@ describe("a table's dish cancel the box says would close the bill", () => {
     }
   });
 
+  it.each([
+    [1280, 800],
+    [1280, 720],
+    [390, 844],
+    [844, 390],
+  ])(
+    "at %i × %i cuts no key row with the buttons while the approver waits out too many wrong PINs",
+    async (width, height) => {
+      await page.viewport(width, height);
+      try {
+        const { el, step } = await tappedRefusal({ code: "pin.throttled", retryAfterSeconds: 30 });
+        await frames();
+        const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+        const { actions, keys } = stepBoxes(el);
+        const at = JSON.stringify({ actions, keys, scrollTop: rows.scrollTop });
+        if (width === 1280) expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+        expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent, at).toMatch(/30/);
+        for (const key of keys)
+          expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
   it("on a 390 × 844 phone leaves room under what is approved, the dish row whole above the step", async () => {
     await page.viewport(390, 844);
     try {

@@ -333,7 +333,23 @@ export class TillSupervisorOverrideDialog extends LitElement {
       [...unusable].some((control) => control.matches(":focus-within"))
     )
       this.#focusEntry();
-    if (this.#refusalFor(this.selected) !== null && this.#wait.remaining === 0) this.#showDots();
+    if (this.#refusalFor(this.selected) === null) return;
+    if (this.#wait.remaining === 0) this.#showDots();
+    else this.#uncutKeys();
+  }
+
+  /** The countdown makes the buttons taller; scrolls the rows just enough that no key row is cut
+   * by them, leaving Who approves, where the focus is, in view. */
+  #uncutKeys(): void {
+    const pad = this.renderRoot.querySelector("till-numeric-pad");
+    const rows = pad === null ? undefined : scrollersOf(pad).at(-1);
+    const actions = this.renderRoot.querySelector(".step-actions");
+    if (pad === null || rows == null || actions === null) return;
+    const line = actions.getBoundingClientRect().top;
+    const cut = [...(pad.shadowRoot?.querySelectorAll("[data-key]") ?? [])]
+      .map((key) => key.getBoundingClientRect())
+      .find(({ top, bottom }) => top < line && bottom > line);
+    if (cut !== undefined) rows.scrollTop += cut.bottom - line;
   }
 
   /** Scrolls the rows around a short step so the emptied dots start them: Who approves just above,
