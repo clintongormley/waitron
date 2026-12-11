@@ -580,11 +580,27 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   through `quantityText` (till and receipts).
 - **Owner decision:** 2 Dec 2026, "a portion reads 0.5 or 1, never 0.500 or 1.000", a round 8 call
   the owner left unchanged.
-- **Rule, a quantity with its name:** the number, a space, the `×` sign, a space, then the name:
-  `2 × Croqueta`. One shared piece draws it everywhere; it does not exist yet (lane E's A1913 builds
-  it), and today's `2× Croqueta`, `Beer ×2` and `×2` go.
+- **Rule, a quantity with its name:** a counted quantity is the number, a space, the `×` sign, a
+  space, then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a weighed extra,
+  the amount and its unit come before the name with no `×`: `0,5 kg Pulpo`. Drawn by
+  `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
+  `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
+  Pass, Make now, the late-send window), the Counter's list and the floor's job list use it; other
+  screens and paper still write their own forms, such as an extra's `Sauce ×2` on the order
+  screen, and move to it.
+- **Rule, extras under a dish on the kitchen boards:** each extra is its own smaller, muted,
+  indented line starting with `+`, with the amount for one dish, counted or weighed alike:
+  `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
+  Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
+  Make now and the Counter's order preview.
 - **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared
-  component used everywhere" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-quantity-times.md`); the watcher reads the plain x as the `×` sign.
+  component used everywhere" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-quantity-times.md`); the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen: 11 Dec 2026, 11:07,
+  "Always the amount for each one, on every kitchen screen"
+  (`~/waitron-campaign-shared/desk/answered/20261211-0012-e-a1913-extra-amounts.md`); the `+` lines,
+  11 Dec 2026, 15:39 (`~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`); no
+  `×` with a weight: the watcher's 16:44 ruling for dishes and the owner's 17:58 "No × with a
+  weight (Recommended)" for extras
+  (`~/waitron-campaign-shared/desk/done/20261211-1754-e-a1913-weighed-extra.md`); A1913 (#5736).
 
 ### Counts
 
@@ -950,7 +966,10 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
     heading and stays blank; stacked on a phone, where an empty one is not shown. A row is the
     number and name, then muted dishes and minutes (no minutes on a parked row), the amount at the
     right unless it has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
-    which also hands it over. No ⋮ on a row. New order is the main button at the foot, where Pay
+    which also hands it over. The muted dishes are one line, `2 × Croqueta, Caña`, cut with `…`;
+    a row opened to its full dish list shows the list instead (owner, 11 Dec 2026, 15:39, "Hide
+    summary when open (Recommended)", `~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`;
+    `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`). No ⋮ on a row. New order is the main button at the foot, where Pay
     sits on the order screen. The bottom bar stays on the list at every width.
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11): ⌂ goes back to the list, the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
