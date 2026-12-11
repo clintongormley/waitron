@@ -427,7 +427,9 @@ describe("Deleting a card reader", () => {
     const el = await mount(client({ getReaderDeleteImpact }));
     await openDelete(el, "counter");
     expect(headingOf(el)).toBe("Counter is taking a payment");
-    const retry = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!;
+    const retry = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=delete-refused-retry]",
+    )!;
     expect(retry.getAttribute("variant")).toBe("primary");
     expect(retry.textContent!.trim()).toBe("Try again");
 

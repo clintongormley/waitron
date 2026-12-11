@@ -3,6 +3,7 @@
  * This guard reads literal button markup, retry labels and keys, and nearby load-failure markers.
  * Outside those screens and their UI packages, a retry still needs a nearby load-failure marker
  * to match. It misses generated or split markup, computed labels and failures described in other words.
+ * An allowed marker exempts any button carrying it in that file.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ const otherRetries = new Map([
   ["apps/till/src/widgets/finish-table-dialog.ts", "data-retry"],
   ["apps/till/src/widgets/main-server-strip.ts", "data-try-now"],
   ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 'data-test="try-again"'],
-  ["packages/ui/src/components/wt-delete-dialog.ts", 'data-test="delete-retry"'],
+  ["packages/ui/src/components/wt-delete-dialog.ts", 'data-test="delete-refused-retry"'],
   ["packages/workforce/src/hours-ui/attendance-correction-dialog.ts", "data-retry-read"],
   ["packages/workforce/src/hours-ui/attendance-questions.ts", "data-retry"],
   ["packages/workforce/src/hours-ui/hours-approval-queue.ts", "data-retry-read"],

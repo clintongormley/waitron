@@ -905,7 +905,7 @@ test.each([false, true])(
     el.actionError = "The photo could not be deleted.";
     await settle(el);
     expect(deepActiveElement()).toBe(link);
-    expect(button(el, "retry")).toBeNull();
+    expect(button(el, "refused-retry")).toBeNull();
     const actions = el.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
     expect(await formMessageOf(actions)).toBeNull();
     const closed = record(el, "wt-close");
@@ -997,16 +997,16 @@ test("a refused copy shows its own heading and lines, with Cancel and a primary 
   expect(root.querySelector("[data-group], [data-target], [data-irreversible]")).toBeNull();
   expect(button(el, "confirm")).toBeNull();
   expect(button(el, "cancel").slot).toBe("cancel");
-  expect(button(el, "retry").variant).toBe("primary");
-  expect(button(el, "retry").textContent!.trim()).toBe("Try again");
-  expect(inner(el, "retry").disabled).toBe(false);
+  expect(button(el, "refused-retry").variant).toBe("primary");
+  expect(button(el, "refused-retry").textContent!.trim()).toBe("Try again");
+  expect(inner(el, "refused-retry").disabled).toBe(false);
 
   const retries: CustomEvent[] = [];
   const listener = (event: Event) => retries.push(event as CustomEvent);
   document.addEventListener("wt-delete-retry", listener);
   const clicks = record(el, "click");
   try {
-    await userEvent.click(inner(el, "retry"));
+    await userEvent.click(inner(el, "refused-retry"));
   } finally {
     document.removeEventListener("wt-delete-retry", listener);
   }
@@ -1038,19 +1038,19 @@ test("a refused copy that does not answer keeps the refusal list and a disabled 
   expect(root.querySelector('[data-group="refusals"] li')!.textContent).toBe("printer.in_use: ");
   expect(button(el, "confirm").variant).toBe("secondary");
   expect(inner(el, "confirm").disabled).toBe(true);
-  expect(button(el, "retry")).toBeNull();
+  expect(button(el, "refused-retry")).toBeNull();
 });
 
 test("focus on Try again moves to Cancel, not Delete, when the impact stops being refused", async () => {
   const el = await openDialog({ impact: refusedImpact() });
   el.copy = refusedCopy;
   await settle(el);
-  inner(el, "retry").focus();
-  expect(deepActiveElement()).toBe(inner(el, "retry"));
+  inner(el, "refused-retry").focus();
+  expect(deepActiveElement()).toBe(inner(el, "refused-retry"));
 
   el.impact = readyImpact();
   await settle(el);
-  expect(button(el, "retry")).toBeNull();
+  expect(button(el, "refused-retry")).toBeNull();
   expect(inner(el, "confirm").disabled).toBe(false);
   await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
 });

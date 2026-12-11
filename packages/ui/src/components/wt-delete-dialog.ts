@@ -406,7 +406,7 @@ export class WtDeleteDialog extends LitElement {
           ${
             refused
               ? html`<wt-button
-                  data-test="delete-retry"
+                  data-test="delete-refused-retry"
                   variant="primary"
                   ?disabled=${this.busy}
                   ?loading=${this.loading}

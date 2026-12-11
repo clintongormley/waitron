@@ -12861,7 +12861,7 @@ describe("Deleting a printer", () => {
       Object.assign(new Error("x"), { code: "server.unavailable" }),
     );
     liveData.invalidate([{ type: "print_jobs", id: "j9" }]);
-    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(codeMessage("server.unavailable")));
+    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(t("action.delete_preview_error")));
     expect(dialogOf(el)!.actionError).toBe(codeMessage("connection.failed"));
 
     liveData.invalidate([{ type: "print_jobs", id: "j9" }]);

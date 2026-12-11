@@ -1818,6 +1818,16 @@ describe("the staff chooser and the PIN screen share one frame", () => {
     expect(label.bottom).toBeLessThanOrEqual(button.bottom);
   });
 
+  it("shows one connection panel when Kitchen startup also has a boot error", async () => {
+    const el = await mountInShell([ana, ben], {
+      kitchenUnavailable: true,
+      noBoxAnswering: true,
+      bootFailed: true,
+    });
+    expect(el.shadowRoot!.querySelectorAll('[data-stage="unreachable"]')).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("wt-banner[data-server-notice]")).toBeNull();
+  });
+
   it("keeps kitchen Retry inside the failed-load panel on a phone", async () => {
     await page.viewport(390, 600);
     await frame();

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
 import { clockApp, clockState, deferred, signIn, shellAction, working } from "../test/clock-app.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
@@ -174,6 +175,23 @@ it("a failed hours read can retry and the next period uses its own read", async 
   );
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
 });
+it("shows a clock action refusal in My hours without using the failed-load panel", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  f.api.startBreak.mockRejectedValueOnce({ code: "attendance.state_changed" });
+  await signIn(f.el);
+  await working(f.el);
+  await shellAction(f.el, '[data-clock-action="break-start"]');
+  await open(f.el);
+  const root = screen(f.el)!.shadowRoot!;
+  await vi.waitFor(() => {
+    expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      codeMessage("attendance.state_changed"),
+    );
+    expect(root.querySelector("[data-check-hours-response]")).not.toBeNull();
+  });
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
 it.each(["device.forbidden_action", "attendance.not_permitted", "session.required"])(
   "a new hours %s refusal retires the private view",
   async (code) => {
