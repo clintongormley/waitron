@@ -233,7 +233,7 @@ export interface TillSaleResult extends ReceiptPresentation {
   /** The day of the sale (`YYYY-MM-DD`) when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement corrective. */
   saleDay?: string;
   /** On a corrective Find a bill lists as a cancellation, as the ticket read
-   * (`GET /api/transactions/:saleId/receipt`) says; absent from every other answer. Shown on
+   * (`GET /api/transactions/:saleId/receipt`) says. Shown on
    * screen only. */
   cancellation?: true;
   /** On a corrective invoice (R1, R4, R5), the version it corrects; `inFull` when it replaces it

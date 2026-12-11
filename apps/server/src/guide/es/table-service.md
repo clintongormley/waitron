@@ -676,7 +676,7 @@ nunca devuelven el mismo dinero dos veces. Una corrección de factura sale sola 
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
 elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Entrega al cliente lo que se
-imprima. Una corrección de ticket o de
+imprima. Una corrección o anulación de ticket o de
 factura que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 
 Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
@@ -1185,7 +1185,7 @@ ofrece en una cuenta impresa que no ha recibido ningún pago.
 Recupera el ticket en papel, indica el motivo y confirma. Waitron anula el ticket y avisa a cocina
 para que pare los platos de la cuenta. Necesitas **Anular ventas**; si no lo tienes, elige a alguien
 que lo tenga y pídele que introduzca su PIN. En una factura completa, el cliente se queda el papel:
-una corrección de factura a su nombre la anula, y necesitas **Emitir tickets y facturas
+una factura de anulación a su nombre la anula, y necesitas **Emitir tickets y facturas
 rectificativos** en lugar de **Anular ventas**. Si algo de la cuenta se ha servido, la caja muestra esos
 platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
 

@@ -638,7 +638,7 @@ supervisor or manager approves asking with their PIN. If the window says the box
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. An
 invoice correction goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction or invoice correction that does not print by itself can be printed
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt or invoice correction or cancellation that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
@@ -1117,7 +1117,7 @@ offered on a printed bill that has taken no payment. Get the paper receipt
 back from the guests, give a reason and confirm. Waitron cancels the receipt, and the kitchen is told
 to stop the bill's dishes. You need **Void sales** for this; if you do not have it, choose someone
 who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: an
-invoice correction to them cancels it, and you need **Issue corrective receipts and invoices**
+cancellation invoice to them cancels it, and you need **Issue corrective receipts and invoices**
 instead. If anything on the bill was served, the till lists those
 dishes instead: take payment, or use **Reopen bill** where it is offered.
 
