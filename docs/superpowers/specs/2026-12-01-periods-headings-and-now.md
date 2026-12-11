@@ -80,7 +80,8 @@ Phone (`phone-390-2130.png`, except where "Now" sits):
 
 - "Now" at the end of the period's row, where the shared phone row puts every list's status, the
   same label as on desktop (owner, 11 December 2026 17:40, "Row's end, as built (Recommended)",
-  desk `done/20261211-1740-d-a1920-now-position.md`; it replaces the frame's place after the name).
+  desk `done/20261211-1740-d-a1920-now-position.md`; it replaces the frame's place after the name),
+  and the same 4 px bar on the row's leading edge.
 - "Closed now" after the department's heading, muted and normal weight, as on desktop.
 
 Wording: **Now** / **Ahora**, **Closed now** / **Cerrado ahora**.
