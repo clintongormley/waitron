@@ -175,7 +175,9 @@ export function shareByMenuPrice(
 
 /**
  * The base, at one rate, of a correction taking `gross` after earlier corrections took `prior`:
- * all amounts positive. Shared by the calculator and the correction writer's check.
+ * all amounts positive. Shared by the calculator and the correction writer's check. Refused with
+ * `sale.correction_history_unusable` when `prior` already holds more base, or more VAT, than
+ * `original`.
  */
 export function correctionBaseAtRate(
   rate: Decimal,

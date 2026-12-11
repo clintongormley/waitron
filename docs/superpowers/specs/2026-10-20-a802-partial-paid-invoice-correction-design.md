@@ -182,6 +182,8 @@ take its exact remaining stored base and VAT instead. This retains the original 
 rounding cents. Allocate that rate's base over its affected lines deterministically, keeping the
 filed rate total authoritative. Validate remaining gross, base and VAT budgets together; reject
 an inconsistent history instead of changing a rate or inventing a balancing taxable line.
+_2026-12-11 (A1970): each correction's own base and VAT are also kept between zero and its gross
+(`correctionBaseAtRate`), since an advance's deduction the invoice re-split need not follow the rate._
 These arithmetic examples are design calculations, not a probe of the current writer.
 
 **A concrete build decision remains:** today's partial writer multiplies the rounded base by the

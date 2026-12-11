@@ -609,7 +609,7 @@ _2026-12-08, PR 2a-i's review: the sentence above on rounding does not describe 
 bill is issued with. `rateLines` (`packages/menu/src/pricing.ts:225-267`) takes each rate's tax as its
 lines' gross less their base, so at each rate fresh minus last equals the change lines' gross: the
 €10.05 + €3.05 case holds with a €3.35 dish (base €3.05, tax €0.30), and core checks a supplied split's
-base and gross against the lines at every rate. (Corrected 2026-12-09, A1970: `rateLines` no longer
+base and gross against the lines at every rate. (Corrected 2026-12-09, A1970: `rateLines`, now at `:211-239`, no longer
 moves a cent of base to VAT, so Task 2a.4a needs no test of a close that takes one off a row already
 on the receipt.) `checkPartialCorrectionHistory` skips only the
 base check at a rate holding a line naming no receipt row; the cap on what corrections take off, less

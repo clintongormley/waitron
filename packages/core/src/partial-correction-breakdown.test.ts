@@ -820,7 +820,7 @@ describe("an invoice that takes an advance off (example 8)", () => {
   });
 });
 
-describe("an invoice whose payment on account's deduction was re-split", () => {
+describe("an invoice whose advance's deduction was re-split", () => {
   type Stored =
     PartialCorrectionHistory["invoiceLines"] extends ReadonlyMap<string, infer Line> ? Line : never;
   const plate: Stored = {
@@ -832,7 +832,7 @@ describe("an invoice whose payment on account's deduction was re-split", () => {
     advanceRole: null,
     deductsSaleId: null,
   };
-  // Twelve €5.00 plates at 10% less a €59.50 payment on account: the invoice files 0.45/0.05, so
+  // Twelve €5.00 plates at 10% less a €59.50 advance: the invoice files 0.45/0.05, so
   // its deduction takes 54.15/5.35 off the meal's 54.60/5.40.
   const history: PartialCorrectionHistory = {
     invoiceBreakdown: [{ rate: "10.00", base: "0.45", tax: "0.05" }],

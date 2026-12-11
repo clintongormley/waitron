@@ -1022,8 +1022,8 @@ describe("a tip on the deposit's payment", () => {
   });
 });
 
-describe("a small first give-back on a ticket whose payment on account the invoice re-split", () => {
-  // Twelve €5.00 plates at 10% (54.60 and 5.40) less a €59.50 payment on account (54.09 and 5.41)
+describe("a small first give-back on a ticket whose deposit the invoice re-split", () => {
+  // Twelve €5.00 plates at 10% (54.60 and 5.40) less a €59.50 deposit (54.09 and 5.41)
   // would leave 0.51 and −0.01, so the ticket files the €0.50 left as 0.45 and 0.05, and its
   // deduction takes 54.15 and 5.35 off the meal.
   async function smallRest() {

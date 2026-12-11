@@ -314,6 +314,8 @@ Records that are new or change, against `main` today:
      passed `validate` in all three. It is how example 6 is filed (the subtraction gives 0.05 and
      0.00, refused; filed 0.04 and 0.01), and how a bill whose advances equal its meal files 0.00
      when the subtraction would leave a base and VAT of opposite signs.
+     _2026-12-09 (A1970): 0.3.0's rule refuses only a base and VAT of opposite nonzero signs, so
+     example 6 now files 0.05 + 0.00 by subtraction (see D11)._
    - **Under piece 4's agreed price**, the advance is taken off only up to the meal (example 3).
      The part taken off has no filed base of its own, so the capped rate is worked out from its
      gross alone, as in the bullet above.
@@ -463,7 +465,7 @@ bill is set, like any bill).
   read found that a base and VAT printed there would differ from A/12's own by a few cents in most
   bills. On a ticket the line carries its VAT-rate letter, like every line; on a full invoice its
   base column shows the line's stored base, which is A/12's own base (−27.27), except at a rate
-  worked out from its gross (example 6: −27.28). The adviser's answer 1.8 as recorded has the
+  worked out from its gross (example 6: −27.28; −27.27 since D11's 2026-12-09 note). The adviser's answer 1.8 as recorded has the
   final ticket show "the deposit's amount before VAT and its VAT"; Q4 asks whether the number,
   date and amount are enough. Under the agreed price (piece 4) the line names the advance's full
   amount and takes off only the meal's part: «Pago a cuenta n.º F/3, 05/12/2026 (1000,00 €)»
@@ -766,6 +768,8 @@ prints it (21:00).
    carries 10% base 0.04, VAT 0.01, total 0.05, and the deduction line's stored base is −27.28
    (0.04 − 27.32), a cent off A/12's own. Printed: the dishes (30.05), the advance −30.00, TOTAL
    0.05, VAT table 0.04 / 0.01 / 0.05.
+   _2026-12-09 (A1970): now filed 0.05 + 0.00 by subtraction, the deduction line at −27.27 (see
+   D11)._
 7. **A full-invoice advance (piece 1b).** Table 9, set for a ticket; Luis pays €300 and asks for a
    full invoice to Acme SL: F1 to Acme, 272.73 + 27.27. The rest's invoice is a ticket for what is
    left.
@@ -1081,7 +1085,8 @@ today are refused: STOP for the owner at once.
     advance's base and tax are its `AdvanceCredit.groups` (its record plus its correctives). Each
     advance's deduction line at `r` has `lineGross` −(its gross at r) and `lineTotal` −(its base
     at r).
-  - **Fall back where AEAT's sign rule would refuse it:** when `left_tax[r]` is 0.00 and
+  - **Fall back where AEAT's sign rule would refuse it** (since D11's 2026-12-09 note, only a base
+    and VAT of opposite nonzero signs): when `left_tax[r]` is 0.00 and
     `left_base[r] × r` does not round to 0.00, or `left_base[r]` is 0.00 and `left_tax[r]` is not,
     or the two are non-zero with opposite signs (the rule at `@waitron/verifactu`
     `dist/validate.js:955-959`, written as one exported predicate beside `splitGross` with its own

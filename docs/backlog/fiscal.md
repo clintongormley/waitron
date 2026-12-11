@@ -333,8 +333,8 @@ full invoice; one that takes it to zero stays by differences. Receipts are corre
 PR 3, and full invoices since A1642 PR 4, with an R1 on `full_corrective` naming the stored customer. A
 correction also files by differences after a correction by differences, after a correction of the invoice a
 replacement replaced, when it would state a rate the invoice was never sold at, when a restated rate
-would be one the record check refuses (below zero, VAT on no base, no VAT on a base whose VAT rounds to a
-cent, VAT 10.00 or more from base × rate, where the check refuses more than 10.00; watcher, 5 Dec 08:18 and 11:17), when the restated total
+would be below zero, would leave VAT on no base or no VAT on a base whose VAT rounds to a cent (which the record
+check accepts since 0.3.0; owner, 11 Dec: "land without substitution"), or would have VAT 10.00 or more from base × rate, where the check refuses more than 10.00 (watcher, 5 Dec 08:18 and 11:17), when the restated total
 reaches 100,000,000.00, or when its lines would take a line past its price or put back more than was taken. The receipt printer's paper,
 the A4 page, the emailed copy and the PDF download with no ticket drawing print the corrected bill and
 the amount of the correction (0.00 on a Q37 replacement)._
