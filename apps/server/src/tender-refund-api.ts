@@ -1,12 +1,6 @@
 import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
-import {
-  invoiceCorrectionRefunds,
-  refunds,
-  receiptReprints,
-  withTransaction,
-  type Transaction,
-} from "@waitron/db";
+import { refunds, receiptReprints, withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle, Override } from "@waitron/identity";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, centsToDecimal, isUuid, saleId as brandSaleId } from "@waitron/shared";
@@ -21,7 +15,7 @@ import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
-import { authorizeStoredTenderRefund } from "./tender-refund-reservation.js";
+import { authorizeStoredTenderRefund, correctionOfLeg } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
 import {
   claimTenderRefund,
@@ -48,15 +42,6 @@ export function pathId(value: string, kind: "sale" | "refund"): string {
       ? new AppError("sale.not_found", { saleId: value })
       : new AppError("tender.refund_not_found", { refundId: value });
   return value.toLowerCase();
-}
-
-/** The correction the refund `refundId` is a leg of, if any. */
-async function correctionOfLeg(tx: Transaction, refundId: string): Promise<string | undefined> {
-  const [leg] = await tx
-    .select({ id: invoiceCorrectionRefunds.invoiceCorrectionId })
-    .from(invoiceCorrectionRefunds)
-    .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundId));
-  return leg?.id;
 }
 
 async function readRefund(tx: Transaction, id: string) {
