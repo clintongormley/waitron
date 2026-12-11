@@ -113,6 +113,13 @@ export class TillFootRefusal extends LitElement {
 
   #shown?: Shown;
   readonly #words = new MutationObserver(() => this.requestUpdate());
+  #moves?: AbortController;
+  readonly #resized = new ResizeObserver(() => this.#placeLater());
+
+  /** Scrolling the window's content or turning the screen can move a field's error under the box. */
+  readonly #placeLater = (): void => {
+    requestAnimationFrame(() => this.place());
+  };
 
   get #said(): string {
     return (this.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -124,11 +131,21 @@ export class TillFootRefusal extends LitElement {
     this.#shown = shownIn(windowOf(this));
     this.#shown.boxes.add(this);
     this.#words.observe(this, { childList: true, subtree: true, characterData: true });
+    const window = windowOf(this);
+    this.#moves = new AbortController();
+    const listening = { capture: true, passive: true, signal: this.#moves.signal };
+    // A scroll event leaves no shadow root, so the window's own is listened to as well.
+    for (const target of [window, window.shadowRoot])
+      target?.addEventListener("scroll", this.#placeLater, listening);
+    globalThis.addEventListener("resize", this.#placeLater, listening);
+    this.#resized.observe(window);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#words.disconnect();
+    this.#moves?.abort();
+    this.#resized.disconnect();
     const shown = this.#shown!;
     shown.boxes.delete(this);
     // The window's next step draws its own box a little later; the words are gone only if no box
