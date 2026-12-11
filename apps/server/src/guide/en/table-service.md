@@ -694,7 +694,8 @@ In the dashboard, open **Tables** for a department that takes orders at tables. 
 
 Look for **Check the table** on **Tables** when a seated party has been quiet. Open the table to
 check on the guests. Tap **Snooze 5 min** next to **Check the table**, on its card on Tables, in the
-table menu or at the top of the order to come back later.
+table menu or at the top of the order to come back later. Tap **Checked** in the same places once you
+have seen the guests; the warning comes back only after the full quiet time.
 
 To change how long the table can go quiet, set **Quiet table** on the department's **Tables** tab in
 the dashboard. Choose **Off** to turn the warning off there, then select **Save**.
