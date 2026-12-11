@@ -159,6 +159,40 @@ async function expectAbove(el: TillApp, foot: HTMLElement): Promise<void> {
     .toEqual({ above: 8, start: boxes(el).map(() => 12), end: boxes(el).map(() => 12) });
 }
 
+/** What is drawn at `x`, `y`, through every shadow root above it. */
+function drawnAt(x: number, y: number): Element | null {
+  let at = document.elementFromPoint(x, y);
+  while (at?.shadowRoot) {
+    const inner = at.shadowRoot.elementFromPoint(x, y);
+    if (inner === null || inner === at) break;
+    at = inner;
+  }
+  return at;
+}
+
+/** `button` is wholly clear of every box, and a tap at its centre reaches it. */
+async function expectClear(el: TillApp, button: HTMLElement): Promise<void> {
+  await expect
+    .poll(() => {
+      const at = button.getBoundingClientRect();
+      const covered = boxes(el).some((box) => {
+        const drawn = bar(box).getBoundingClientRect();
+        return (
+          at.left < drawn.right &&
+          drawn.left < at.right &&
+          at.top < drawn.bottom &&
+          drawn.top < at.bottom
+        );
+      });
+      const hit = drawnAt(at.left + at.width / 2, at.top + at.height / 2);
+      return {
+        covered,
+        tapped: hit !== null && (button === hit || button.shadowRoot!.contains(hit)),
+      };
+    })
+    .toEqual({ covered: false, tapped: true });
+}
+
 const oldWidth = innerWidth,
   oldHeight = innerHeight;
 afterEach(async () => {
@@ -1048,7 +1082,7 @@ describe("A1976 the box floats above the foot in every case, and moves no button
     ["the box", undefined],
     ["a box with Refund", { excess: "5.00" }],
   ])(
-    "on a phone, %s floats above Confirm payment, and ✕ leaves it where it was",
+    "on a phone, %s floats above the foot clear of Confirm payment, and ✕ moves neither",
     async (_, error) => {
       const { el, order } = await unansweredPayment();
       const foot = inOrder(order, ".order-dock");
@@ -1060,9 +1094,17 @@ describe("A1976 the box floats above the foot in every case, and moves no button
       await still(el, foot);
       await userEvent.click(close(boxes(el)[0]!)!);
       await expect.poll(() => boxes(el)).toEqual([]);
-      const before = await settled(kept);
+      await settled(kept);
+      const footBefore = where([foot]);
       await refuse(el, error ?? raised);
-      await expectFloats(el, foot, kept, before);
+      await still(el, foot);
+      await expectAbove(el, foot);
+      expect(where([foot])).toBe(footBefore);
+      await expectClear(el, confirm);
+      const shown = await settled(kept);
+      for (const box of boxes(el).reverse()) await userEvent.click(close(box)!);
+      await expect.poll(() => boxes(el)).toEqual([]);
+      expect(await settled(kept)).toBe(shown);
     },
   );
 });
@@ -1158,4 +1200,72 @@ describe.each(["light", "dark"] as const)("A1976 what a refusal carries, %s them
     expect(pressed).toHaveBeenCalledOnce();
     await expectAbove(el, inOrder(tableOrder(el)!, ".order-dock"));
   });
+});
+
+describe("A1976 the box says a payment's outcome once, and never covers the next step", () => {
+  const confirmOf = (order: TillTableOrderScreen) =>
+    inOrder(order, "till-tender-pay").shadowRoot!.querySelector<HTMLElement>(".confirm")!;
+  const saidInFlow = (order: TillTableOrderScreen) =>
+    [
+      ...inOrder(order, "till-tender-pay").shadowRoot!.querySelectorAll<HTMLElement>(
+        "[role=status]",
+      ),
+    ].map(words);
+
+  async function unanswered(
+    size: readonly [number, number],
+    method: "cash" | "card" = "cash",
+    fontSize?: number,
+  ) {
+    const shown = await atOrder(size, undefined, {
+      ...sentDishes,
+      recordSale: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    if (fontSize !== undefined) shown.host.style.setProperty("--wt-font-size-md", `${fontSize}px`);
+    await showView(shown.order, "order", { ifShown: true });
+    emit(shown.order, "pay-tab", { method, amount: "150.00" });
+    await expect.poll(() => boxes(shown.el).map(words)).toEqual([t("sale.unconfirmed")]);
+    await still(shown.el, inOrder(shown.order, ".order-dock"));
+    return shown;
+  }
+
+  it.each(["cash", "card"] as const)(
+    "a %s payment that got no answer says so in the box only, and ✕ does not bring it back",
+    async (method) => {
+      const { el, order } = await unanswered(PHONE, method);
+      expect(confirmOf(order).checkVisibility()).toBe(true);
+      expect(saidInFlow(order)).not.toContain(t("sale.unconfirmed"));
+      await userEvent.click(close(boxes(el)[0]!)!);
+      await expect.poll(() => boxes(el)).toEqual([]);
+      await order.updateComplete;
+      expect(saidInFlow(order)).not.toContain(t("sale.unconfirmed"));
+    },
+  );
+
+  it("the payment's own line stays while the box says something else", async () => {
+    const { el, order } = await unanswered(PHONE);
+    await refuse(el, "held.stale");
+    await expect.poll(() => saidInFlow(order)).toContain(t("sale.unconfirmed"));
+  });
+
+  it.each(
+    [[390, 844] as const, [390, 667] as const, [844, 390] as const, WIDE].flatMap((size) =>
+      [14, 16].map((font) => [size[0], size[1], font] as const),
+    ),
+  )("at %i×%i in %i px text, Confirm payment stays clear of the box", async (w, h, font) => {
+    const { el, order } = await unanswered([w, h], "cash", font);
+    await expectClear(el, confirmOf(order));
+  });
+
+  it.each(both)(
+    "at %i×%i, the box raised over Confirm payment again leaves it clear",
+    async (w, h) => {
+      const { el, order } = await unanswered([w, h]);
+      await userEvent.click(close(boxes(el)[0]!)!);
+      await expect.poll(() => boxes(el)).toEqual([]);
+      await refuse(el, { excess: "5.00" });
+      await still(el, inOrder(order, ".order-dock"));
+      await expectClear(el, confirmOf(order));
+    },
+  );
 });

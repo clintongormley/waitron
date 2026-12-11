@@ -385,6 +385,7 @@ export class TableOrderPaySummary {
           .payQuiet=${this.#payQuiet("tender")}
           .confirmation=${this.screen.paymentConfirmation}
           .resends=${this.screen.canSettle}
+          .unconfirmedSaid=${this.options.refusals.says("sale.unconfirmed")}
         ></till-tender-pay>
       </section>`;
     if (partlyPaid === undefined || (totalsShown && sheet)) return nothing;

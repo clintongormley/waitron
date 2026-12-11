@@ -23,6 +23,7 @@ import { orderFootStyles } from "../widgets/order-foot.js";
 import { tablePartyMenuStyles } from "./table-party-menu.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { orderColumnStyles } from "./order-column-styles.js";
+import { refusalRoomStyles } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tableOrderDetailStyles = css`
@@ -534,4 +535,5 @@ export const tableOrderStyleSheets = [
   tableOrderScreenStyles,
   orderColumnStyles,
   draftSelectingStyles,
+  refusalRoomStyles,
 ];

@@ -4,11 +4,17 @@ import { listedCardSummary } from "./outside-card.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { RetainedTender } from "./tender-pay.js";
 
-/** A payment that got no answer, drawn in the tender's styles, and the warning that it may have
- * gone through. Confirm payment, which sends it again, is drawn only with `onConfirm`. */
+/** A payment that got no answer, drawn in the tender's styles, and, unless already `said`, the
+ * warning that it may have gone through. Confirm payment, which sends it again, is drawn only with
+ * `onConfirm`. */
 export function renderTenderConfirmation(
   { tender, outstanding, machineName }: RetainedTender,
-  { busy, held, onConfirm }: { busy: boolean; held: boolean; onConfirm?: () => void },
+  {
+    busy,
+    held,
+    said = false,
+    onConfirm,
+  }: { busy: boolean; held: boolean; said?: boolean; onConfirm?: () => void },
 ): TemplateResult {
   const total =
     tender.method === "card"
@@ -42,7 +48,7 @@ export function renderTenderConfirmation(
             ></wt-input>`
       }
     </div>
-    ${busy ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
+    ${busy || said ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
     ${
       onConfirm === undefined
         ? nothing

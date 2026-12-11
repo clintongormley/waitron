@@ -7,10 +7,10 @@ import { RefusalBox, refusalBoxStyles } from "./refusal-box.js";
  * page beside whichever screen last asked. */
 class TestRefusalBox extends LitElement {
   static override styles = [refusalBoxStyles, baseStyles];
-  readonly refusals = new RefusalBox(this);
+  readonly refusals = new RefusalBox(this, () => {});
 
   override render() {
-    return this.refusals.render(String, undefined, undefined, () => {});
+    return this.refusals.render(String, undefined, undefined);
   }
 }
 customElements.define("test-refusal-box", TestRefusalBox);

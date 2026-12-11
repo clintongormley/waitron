@@ -16,6 +16,7 @@ import { billUnsentText } from "../state/bill-unsent.js";
 import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
 import { saysPaymentOutcome } from "./disk-stop-screen.js";
 import { errorNotice } from "./page-notices.js";
+import { scrollAreaOf } from "./row-text.js";
 
 /** Asked up the page by a screen that draws a foot; the app's {@link RefusalBox} answers in it. */
 const ASK_EVENT = "refusal-box-ask";
@@ -58,6 +59,13 @@ export const refusalBoxStyles = css`
   }
 `;
 
+/** Room under a screen's next step for the box to float in, so the step can be scrolled clear of it. */
+export const refusalRoomStyles = css`
+  [data-bill-actions] {
+    margin-block-end: var(--till-refusal-room, 0px);
+  }
+`;
+
 /** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
  * the page while none is reported. */
 export class RefusalBox implements ReactiveController {
@@ -67,6 +75,8 @@ export class RefusalBox implements ReactiveController {
   /** The app's error closed with ✕, which the disk-full stop screen still words the payment from;
    * the app forgets it when its error is next set. */
   closed?: CounterError | undefined;
+  /** The app's error the person sees, or closed with ✕, while a foot is reported. */
+  saying?: CounterError | undefined;
   /** What each place in the stack shows as a box. */
   #boxed: (CounterError | undefined)[] = [];
   #stopWatchingModals?: () => void;
@@ -75,9 +85,15 @@ export class RefusalBox implements ReactiveController {
   readonly #placeNext = () => void requestAnimationFrame(this.place);
   readonly #resize = new ResizeObserver(this.#placeNext);
   #stack: HTMLElement | null = null;
+  /** The stack's height and words when its foot's next step was last scrolled clear of it. */
+  #revealed = "";
 
-  constructor(host: ReactiveElement) {
+  readonly #clear: () => void;
+
+  /** `clear` clears the app's own error. */
+  constructor(host: ReactiveElement, clear: () => void) {
     this.#host = host;
+    this.#clear = clear;
     host.addController(this);
   }
 
@@ -146,14 +162,25 @@ export class RefusalBox implements ReactiveController {
     }
     if (stack === null || foot === undefined) {
       style.removeProperty("--till-refusal-top");
+      style.removeProperty("--till-refusal-room");
+      this.#revealed = "";
       return;
     }
-    stack.style.visibility = foot.querySelector("till-drag-bin") === null ? "" : "hidden";
+    const dragging = foot.querySelector("till-drag-bin") !== null;
+    stack.style.visibility = dragging ? "hidden" : "";
     const height = stack.offsetHeight;
     const gap = parseFloat(getComputedStyle(foot).getPropertyValue("--wt-space-2"));
     const bottom = innerHeight - foot.getBoundingClientRect().top + gap;
     stack.style.bottom = `${bottom}px`;
     style.setProperty("--till-refusal-top", `${bottom + height}px`);
+    style.setProperty("--till-refusal-room", `${height + 2 * gap}px`);
+    const shown = `${height} ${stack.textContent}`;
+    if (dragging || shown === this.#revealed) return;
+    this.#revealed = shown;
+    const step = this.#from?.nextStep();
+    const over =
+      step && step.getBoundingClientRect().bottom - (innerHeight - bottom - height - gap);
+    if (over !== undefined && over > 0) scrollAreaOf(step!).scrollBy({ top: over });
   };
 
   /** The person changed a dish, their next action: what was refused before it goes, except what
@@ -161,26 +188,24 @@ export class RefusalBox implements ReactiveController {
   dishChanged(
     printBill: Pick<PrintBill, "errorShown" | "closeError">,
     error: CounterError | undefined,
-    clear: () => void,
   ): void {
     if (printBill.errorShown() !== undefined) printBill.closeError();
-    if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) clear();
+    if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) this.#clear();
   }
 
-  /** `wordsOf` words an error: Print bill's, and the app's own, which `clear` clears. With a
+  /** `wordsOf` words an error: Print bill's, and the app's own. With a
    * foot reported, one raised while a window is open is a band over the page's top until the window
    * closes. */
   render(
     wordsOf: (error: CounterError) => string | TemplateResult,
     printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
     error: CounterError | undefined,
-    clear: () => void,
   ) {
     const unsent = this.#from?.unsent === true ? billUnsentText() : undefined;
     const endUnsent = () => this.#from?.sayUnsent(false);
     const said = error && wordsOf(error);
     const closeError = () => {
-      clear();
+      this.#clear();
       this.closed = error;
       if (said === unsent) endUnsent();
     };
@@ -200,6 +225,11 @@ export class RefusalBox implements ReactiveController {
     ];
     if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
       shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });
+    const saying = this.#foot === undefined ? undefined : (error ?? this.closed);
+    if (saying !== this.saying) {
+      this.saying = saying;
+      this.#from?.changed();
+    }
     if (this.#foot === undefined)
       return html`${shown.map((refusal) => (refusal ? errorNotice(refusal.said) : nothing))}`;
     const covered = modalOpen();
@@ -244,13 +274,16 @@ const refusalBox = (refusal: Refusal) =>
 export class RefusalFoot implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #feet: string;
+  readonly #steps: string;
   #box?: RefusalBox | undefined;
   #foot?: HTMLElement | undefined;
   unsent = false;
 
-  constructor(host: ReactiveElement, feet: string) {
+  /** `steps` holds the screen's next step: the lowest primary button shown in it. */
+  constructor(host: ReactiveElement, feet: string, steps: string) {
     this.#host = host;
     this.#feet = feet;
+    this.#steps = steps;
     host.addController(this);
   }
 
@@ -282,9 +315,34 @@ export class RefusalFoot implements ReactiveController {
 
   readonly #moved = (): void => this.#box?.place();
 
+  /** Whether the app's refusal box says `error`, or did until the person closed it. */
+  says(error: CounterError): boolean {
+    return this.#box?.saying === error;
+  }
+
+  changed(): void {
+    this.#host.requestUpdate();
+  }
+
+  nextStep(): HTMLElement | undefined {
+    const steps = this.#shown(this.#steps);
+    const buttons = steps === undefined ? [] : [...primaryButtons(steps)];
+    return buttons
+      .filter((button) => button.checkVisibility())
+      .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+  }
+
   sayUnsent(unsent: boolean): void {
     if (unsent === this.unsent) return;
     this.unsent = unsent;
     this.#box?.report(this, this.#foot);
+  }
+}
+
+/** The primary buttons in `root`, through the shadow roots of what it holds. */
+function* primaryButtons(root: Element | ShadowRoot): Generator<HTMLElement> {
+  for (const node of root.querySelectorAll<HTMLElement>("*")) {
+    if (node.matches('wt-button[variant="primary"]')) yield node;
+    if (node.shadowRoot !== null) yield* primaryButtons(node.shadowRoot);
   }
 }

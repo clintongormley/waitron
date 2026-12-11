@@ -270,7 +270,6 @@ import { TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import "@waitron/ui/src/components/wt-banner.js";
 import { RefusalBox } from "./widgets/refusal-box.js";
 import { menuChangedNotice, pendingZonesNotice, updateBanner } from "./widgets/page-notices.js";
 import { pageToasts } from "./widgets/page-toasts.js";
@@ -1787,10 +1786,7 @@ export class TillApp extends LitElement {
   }
 
   #endingRefusals(tableOrder: WorkingOrderStore): WorkingOrderStore {
-    const clear = () => (this.errorKey = undefined);
-    tableOrder.on("edited", () => {
-      this.#refusals.dishChanged(this.#printBill, this.errorKey, clear);
-    });
+    tableOrder.on("edited", () => this.#refusals.dishChanged(this.#printBill, this.errorKey));
     return tableOrder;
   }
 
@@ -2526,7 +2522,7 @@ export class TillApp extends LitElement {
     this.#refusals.closed = undefined;
   }
   #errorKey?: CounterError;
-  readonly #refusals = new RefusalBox(this);
+  readonly #refusals = new RefusalBox(this, () => (this.errorKey = undefined));
   /** What a complete submission of a draft did, said once the till is back on the floor. */
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
@@ -13130,7 +13126,6 @@ export class TillApp extends LitElement {
           refusal,
           this.#printBill,
           this.errorKey === "boot.error" && this.#noBoxSpeaks() ? undefined : this.errorKey,
-          () => (this.errorKey = undefined),
         )}
         ${
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
