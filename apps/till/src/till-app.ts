@@ -12103,7 +12103,12 @@ export class TillApp extends LitElement {
         this.formFactor === "till"
           ? this.deviceZoneSelection?.startingZoneId
           : navigation?.startingZoneId;
-      const counterCards = counterZoneSummaries(counters, this.counterWaiting, this.heldOrders);
+      const counterCards = counterZoneSummaries(
+        counters,
+        this.counterWaiting,
+        this.heldOrders,
+        this.#store.id,
+      );
       return html`<till-floor-screen
         .counterCards=${counterCards}
         .counterReady=${counterReadyZones(counterCards)}
@@ -13342,7 +13347,7 @@ export class TillApp extends LitElement {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counterZoneSummaries(counters, this.counterWaiting, this.heldOrders))) : undefined}
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counterZoneSummaries(counters, this.counterWaiting, this.heldOrders, this.#store.id))) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

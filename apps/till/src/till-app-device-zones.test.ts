@@ -1024,7 +1024,9 @@ it.each([false, true])(
         sentAt: "2026-11-27T09:01:00.000Z",
         readyAt: ready.readyAt,
       };
-      const listWorkingOrders = vi.fn().mockResolvedValue([moved, parkedOrder]);
+      const listWorkingOrders = vi
+        .fn()
+        .mockResolvedValue([moved, parkedOrder, { ...moved, id: partial.id }]);
       const { el } = await mount(
         selection(["room", "bar"], "room"),
         { readLiveEvents: stream.read, listCounterWaiting, listWorkingOrders },
@@ -1050,6 +1052,11 @@ it.each([false, true])(
       await vi.waitFor(() => {
         expect(card()?.textContent ?? "").toContain("Pickup cake");
         expect(card()?.textContent ?? "").toContain("Moved coffee");
+        expect(
+          [...(card()?.querySelectorAll("dl > div > dd:first-of-type") ?? [])].map(
+            (count) => count.textContent,
+          ),
+        ).toEqual(["2", "0", "1"]);
       });
       expect(overview.querySelector('[data-floor-overview-counter="shop"]')).toBeNull();
       listWorkingOrders.mockResolvedValue([parkedOrder]);
@@ -1307,6 +1314,24 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
     expect(page.getByRole("button", { name: "Back to Counter" }).query()).not.toBeNull();
+  });
+
+  it("leaves a retrieved order off the Parked count on All zones", async () => {
+    const { el } = await mount(selection(["bar", "room"], "bar"), {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue([parkedOrder, { ...parkedOrder, id: heldOrder.id }]),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder),
+    });
+    const store = await retrieveFromParked(el);
+    expect(store.id).toBe(heldOrder.id);
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await vi.waitFor(() => expect(counter(el)).toBeNull());
+    await openZoneChooser(el);
+    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+    const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
+    const bar = floor.shadowRoot!.querySelector('[data-floor-overview-counter="bar"]');
+    expect(bar?.querySelector("dl > div:last-child > dd")?.textContent).toBe("1");
   });
 
   it("clears the basket refusal but leaves any other message", async () => {

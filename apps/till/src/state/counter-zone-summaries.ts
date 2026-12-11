@@ -53,9 +53,11 @@ export function counterZoneSummaries(
   zones: readonly Pick<CounterZoneSummary, "id" | "name">[],
   waiting: readonly CounterWaitingOrder[],
   held: readonly HeldOrderSummary[],
+  openOrderId: string,
 ): CounterZoneSummary[] {
+  const parkedOrders = held.filter(({ id }) => id !== openOrderId);
   return zones.map(({ id, name }) => {
-    const rows = counterFloorRows(id, waiting, held);
+    const rows = counterFloorRows(id, waiting, parkedOrders);
     const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
     const parked = rows.filter(({ kind }) => kind === "parked").length;
     sortCounterSection(ready, "ready");
