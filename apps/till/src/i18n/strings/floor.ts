@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanFloor = {
   "action.back_to_floor": "Torna a Taules",
-  "action.pay": "Paga",
+  "action.pay": "Cobra",
   "counter.floor_ready": "A punt per lliurar",
   "department_transfer.accept_from": "Accepta el traspàs · de {department}",
   "department_transfer.incoming": "Traspassos entrants pendents",

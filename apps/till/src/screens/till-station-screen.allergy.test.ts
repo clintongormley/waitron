@@ -3,7 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import type { StationQueue, TillApi } from "../api/client.js";
 import type { DeviceStationScreen } from "../api/kitchen-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { catalanKitchen } from "../i18n/strings/kitchen.js";
 import { cleanupWidgets, mountWidget, resetPage } from "../widgets/test-helpers.js";
 import type { TillStationQueue } from "../widgets/station-queue.js";
 import { TillStationScreen } from "./till-station-screen.js";
@@ -52,8 +53,12 @@ async function clickAck(el: TillStationScreen) {
   const button = queue(el).shadowRoot!.querySelector<HTMLElement>("[data-acknowledge]")!;
   await userEvent.click(button);
 }
-async function mount(deviceMode: boolean, overrides: Record<string, unknown> = {}) {
-  setLocale("en");
+async function mount(
+  deviceMode: boolean,
+  overrides: Record<string, unknown> = {},
+  language = "en",
+) {
+  setLocale(language);
   const api = {
     listStations: vi.fn(async () => [station]),
     getDeviceIdentity: vi.fn(async () => ({
@@ -83,6 +88,33 @@ async function mount(deviceMode: boolean, overrides: Record<string, unknown> = {
 }
 
 describe("A669 boards acknowledgement", () => {
+  it.each([
+    ["ca-ES", "Fruita seca de clofolla (Ametlles)"],
+    ["ca-ES-valencia", "Fruits de corfa (Ametles)"],
+  ])("shows the recorded allergen kind on the station in %s", async (language, nuts) => {
+    const snapshotWithNuts = snapshot();
+    snapshotWithNuts.items[0]!.items[0]!.allergy = {
+      ...allergyBlock,
+      allergens: { nuts: { kinds: ["almonds"] }, gluten: { kinds: ["wheat"] } },
+      clashes: { nuts: { kinds: ["almonds"] } },
+    };
+    const { el } = await mount(false, { getStationQueue: async () => snapshotWithNuts }, language);
+    const root = queue(el).shadowRoot!;
+    const warning = root.querySelector('[data-item="ticked"] [data-kitchen-allergy]')!;
+    expect(warning.firstElementChild!.textContent).toBe(
+      fill(catalanKitchen["kitchen_allergy.line"], {
+        who: allergyBlock.who,
+        allergens: `${nuts} i Cereals que continguin gluten (Blat)`,
+      }),
+    );
+    const clash = ".kitchen-allergy-clash";
+    expect(warning.querySelector(clash)!.textContent).toBe(
+      fill(catalanKitchen["kitchen_allergy.clash"], { allergens: nuts }),
+    );
+    const corrected = root.querySelector("[data-notice] [data-kitchen-allergy]")!;
+    expect(corrected.querySelector(clash)).toBeNull();
+  });
+
   for (const deviceMode of [false, true]) {
     it(`acknowledges the exact allergy notice through device=${deviceMode} and retains the original`, async () => {
       const { el, api } = await mount(deviceMode);

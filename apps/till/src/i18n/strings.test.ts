@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fill } from "./t.js";
+import { fill, t } from "./t.js";
 import { CODE_TABLES, codeMessage } from "./codes.js";
 import { helpEs } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
@@ -374,11 +374,17 @@ describe("the no-prep-station refusal that names its dishes", () => {
   it.each([
     ["en-GB", "No prep station can make Navajas, Almejas."],
     ["es-ES", "Ninguna estación de preparación puede preparar Navajas, Almejas."],
+    ["ca-ES", "Cap estació de preparació no pot fer Navajas, Almejas."],
+    ["ca-ES-valencia", "Cap estació de preparació no pot fer Navajas, Almejas."],
   ])("names the dishes in %s", (locale, message) => {
-    expect(
-      fill(catalogues[locale]!["station.no_default_named"]!, { dishes: "Navajas, Almejas" }),
-    ).toBe(message);
+    expect(fill(t("station.no_default_named", locale), { dishes: "Navajas, Almejas" })).toBe(
+      message,
+    );
   });
+});
+
+it("uses the Station notice's Valencian verb when clearing it fails", () => {
+  expect(t("station.acknowledge_error", "ca-ES-valencia")).toBe("No s’ha pogut llevar l’avís.");
 });
 
 describe("clock-stopped payment guidance", () => {

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { PassBoard } from "../api/kitchen-api.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { catalanKitchen, valencianKitchen } from "../i18n/strings/kitchen.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { TillPassBoard } from "../widgets/pass-board.js";
 import { allergyBlock, allergyBoard } from "../../test/kitchen-allergy-fixtures.js";
@@ -52,6 +53,17 @@ async function mount(mode: Mode, board: PassBoard, theme: "light" | "dark" = "li
 }
 
 describe("A669 boards pass", () => {
+  it.each([
+    ["ca-ES", catalanKitchen["kitchen_allergy.marker"]],
+    ["ca-ES-valencia", valencianKitchen["kitchen_allergy.marker"]],
+  ])("labels the allergy on a pass monitor in %s", async (language, marker) => {
+    setLocale(language);
+    const { root } = await mount("monitor", allergyBoard());
+    expect(root().querySelector("[data-allergy-marker]")!.getAttribute("aria-label")).toBe(marker);
+    expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
+      fill(catalanKitchen["kitchen_allergy.line"], { who: allergyBlock.who, allergens: "Llet" }),
+    );
+  });
   for (const kind of ["bill", "group"] as const)
     for (const mode of ["all", "pass", "monitor"] as const)
       it(`marks a ${kind} card's head once for its allergy, leaves a card without one unmarked and draws every dish on ${mode}`, async () => {

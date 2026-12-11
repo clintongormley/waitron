@@ -3,14 +3,18 @@ import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { heldTable } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import { catalanOrderEntry } from "../i18n/strings/order.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
 import type { TillHeldOrders } from "../widgets/held-orders.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import type { TillCounterFloor } from "./till-counter-floor.js";
 import "./till-counter-floor.js";
 
+const startingLocale = currentLocale();
 afterEach(async () => {
   cleanupWidgets();
+  setLocale(startingLocale);
   await resetPage();
 });
 
@@ -56,7 +60,9 @@ const movedReady: HeldOrderSummary = {
   hasPayments: true,
 };
 
-it("sorts Ready orders from both reads together and keeps unsent orders in Parked", async () => {
+it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("sorts Counter orders in %s", async (locale) => {
+  setLocale(locale);
+  const regional = locale !== "en-GB";
   const moved = movedReady;
   const parked = {
     ...moved,
@@ -74,21 +80,26 @@ it("sorts Ready orders from both reads together and keeps unsent orders in Parke
   const groups = el.shadowRoot!.querySelector("till-counter-sections")!;
   await groups.updateComplete;
   const sections = [...groups.shadowRoot!.querySelectorAll("section")];
-  expect(sections.map((section) => section.querySelector("h2")?.textContent?.trim())).toEqual([
-    "Ready to hand over 2",
-    "Preparing 1",
-    "Parked 1",
-  ]);
+  expect(sections.map((section) => section.querySelector("h2")?.textContent?.trim())).toEqual(
+    regional
+      ? ["A punt per lliurar 2", catalanOrderEntry["counter.floor_preparing"] + " 1", "Aparcades 1"]
+      : ["Ready to hand over 2", "Preparing 1", "Parked 1"],
+  );
   const ids = (section: HTMLElement) =>
     [...section.querySelectorAll("slot")].map((slot) => slot.assignedElements()[0]?.slot);
   expect(sections.map(ids)).toEqual([[moved.id, ready.id], [open.id], [parked.id]]);
 
+  const paidList = el.shadowRoot!.querySelector<TillCounterWaiting>("till-counter-waiting[ready]")!;
+  await paidList.updateComplete;
+  expect(paidList.shadowRoot!.querySelector("[data-waiting-hand-over]")!.textContent!.trim()).toBe(
+    regional ? "Lliurada" : "Handed over",
+  );
   const movedList = el.shadowRoot!.querySelector("till-held-orders")!;
   await movedList.updateComplete;
   const retrieved: unknown[] = [];
   el.addEventListener("retrieve-order", (event) => retrieved.push((event as CustomEvent).detail));
   const pay = movedList.shadowRoot!.querySelector<HTMLElement>("[data-waiting-pay]")!;
-  expect(pay.textContent).toContain("3.90");
+  expect(pay.textContent).toContain(regional ? "Cobra 3,90" : "Pay €3.90");
   await userEvent.click(pay);
   expect(retrieved).toEqual([{ id: moved.id, ready: true, pay: true }]);
   expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);

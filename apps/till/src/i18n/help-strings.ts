@@ -114,6 +114,19 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Toca un plat per afegir-lo. Mantén-lo premut o prem Maj+F10 per veure’n abans els al·lèrgens i les dietes. La cerca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":
       "Envia tramet tots els plats nous que poden sortir. Els plats en espera no es preparen fins que toques «Envia ara». Mantén premut un plat per seleccionar-lo i poder enviar, moure o treure només els plats seleccionats.",
+    "help.kitchen.card":
+      "Cada targeta és una comanda d’una taula o del taulell. Toca un plat per avançar-lo un pas o la capçalera per passar tota la targeta a la columna següent. Toca un plat marcat «A punt» per tornar-lo a «En preparació». A «Tota la comanda», els plats avancen junts. Una vora discontínua indica que la comanda és en espera: encara no s’ha enviat a preparar. Com més esperen els plats, més canvia el color de la targeta, primer a ambre i després a vermell.",
+    "help.kitchen.cards_part": "Targetes",
+    "help.kitchen.columns":
+      "Toca la capçalera d’una columna per plegar-la. A «Columnes» tries quines es mostren i en quin ordre.",
+    "help.kitchen.notices":
+      "Llegeix cada canvi, que indica la comanda, i toca «D’acord». Això treu l’avís de totes les pantalles d’aquesta estació sense canviar la targeta.",
+    "help.kitchen.merge":
+      "Canvia entre una vista per estació i una de sola per a totes, on cada plat indica l’estació. El dispositiu recorda la tria.",
+    "help.pass.card":
+      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Una vora discontínua indica que la comanda és en espera: el personal de sala encara no l’ha demanada. La vora esquerra canvia de color i acaba en vermell com més esperen els plats.",
+    "help.pass.ready":
+      "Marca els plats d’aquesta targeta com a preparats a totes les estacions, també els que no es mostren en aquesta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.label": "Ajuda",
     "help.badge_label": "Ajuda: {part}",
     "help.guide_link": "Més informació a la guia",
@@ -137,6 +150,16 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Toca un plat per a afegir-lo. Mantín-lo premut o prem Maj+F10 per a vore’n abans els al·lèrgens i les dietes. La busca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":
       "Envia tramet tots els plats nous que poden eixir. Els plats en espera no es preparen fins que toques «Envia ara». Mantín premut un plat per a seleccionar-lo i poder enviar, moure o traure només els plats seleccionats.",
+    "help.kitchen.card":
+      "Cada targeta és una comanda d’una taula o del taulell. Toca un plat per a avançar-lo un pas o la capçalera per a passar tota la targeta a la columna següent. Toca un plat marcat «A punt» per a tornar-lo a «En preparació». En «Tota la comanda», els plats avancen junts. Una vora discontínua indica que la comanda està en espera: encara no s’ha enviat a preparar. Com més esperen els plats, més canvia el color de la targeta, primer a ambre i després a roig.",
+    "help.kitchen.columns":
+      "Toca la capçalera d’una columna per a plegar-la. En «Columnes» tries quines es mostren i en quin orde.",
+    "help.kitchen.notices":
+      "Llig cada canvi, que indica la comanda, i toca «D’acord». Això lleva l’avís de totes les pantalles d’esta estació sense canviar la targeta.",
+    "help.pass.card":
+      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seues estacions perquè els preparen. Una vora discontínua indica que la comanda està en espera: el personal de sala encara no l’ha demanada. La vora esquerra canvia de color i acaba en roig com més esperen els plats.",
+    "help.pass.ready":
+      "Marca els plats d’esta targeta com a preparats en totes les estacions, també els que no es mostren en esta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.floor.tables_map":
       "Toca una taula lliure per a fer-hi seure els comensals o una d’ocupada per a tornar a la comanda. Mantín premuda una taula i amolla-la per a vore’n els detalls. Mantín-la premuda i arrossega-la per a moure-la només hui. Si hi diu Pren nota, toca Ajorna 5 min en els detalls per a tornar-hi més tard.",
     "help.floor.tables_map_view":

@@ -182,10 +182,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "station.destination_invalid": {
     en: "That station cannot take the work now.",
     es: "Esa estación no puede recibir el trabajo ahora.",
+    "ca-ES": "Aquesta estació no pot assumir els plats ara.",
+    "ca-ES-valencia": "Esta estació no pot assumir els plats ara.",
   },
   "station.always_open": {
     en: "The default station is always open.",
     es: "La estación predeterminada siempre está abierta.",
+    "ca-ES": "L’estació predeterminada sempre és oberta.",
+    "ca-ES-valencia": "L’estació predeterminada sempre està oberta.",
   },
   "time_zone.unreadable": {
     en: "The venue's clock cannot be read, so this cannot be changed now.",
@@ -1000,6 +1004,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "station.no_default": {
     en: "No prep station can make one of these dishes.",
     es: "Ninguna estación de preparación puede preparar uno de estos platos.",
+    "ca-ES": "Cap estació de preparació no pot fer un d’aquests plats.",
   },
   "ticket.already_started": {
     en: "This item has already been started, so it can no longer be changed.",
@@ -1019,10 +1024,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "route.station_inactive": {
     en: "That station has been disabled.",
     es: "Esa estación se ha deshabilitado.",
+    "ca-ES": "Aquesta estació s’ha desactivat.",
+    "ca-ES-valencia": "Esta estació s’ha desactivat.",
   },
   "station.not_found": {
     en: "That station no longer exists.",
     es: "Esa estación ya no existe.",
+    "ca-ES": "Aquesta estació ja no existeix.",
+    "ca-ES-valencia": "Esta estació ja no existix.",
   },
   "line_recall.discounted": {
     en: "This dish has a discount, so it can't go back to New order.",
@@ -1176,6 +1185,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.forbidden_station": {
     en: "This device cannot use that station: the dish may have moved to another station, or this device's stations have changed.",
     es: "Este dispositivo no puede usar esa estación: puede que el plato haya pasado a otra estación o que hayan cambiado las estaciones de este dispositivo.",
+    "ca-ES":
+      "Aquest dispositiu no pot fer servir aquesta estació: pot ser que el plat s’hagi traslladat o que hagin canviat les estacions del dispositiu.",
+    "ca-ES-valencia":
+      "Este dispositiu no pot fer servir esta estació: pot ser que el plat s’haja traslladat o que hagen canviat les estacions del dispositiu.",
   },
   "device.forbidden_action": {
     en: "This device's profile doesn't allow that.",
@@ -1186,10 +1199,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "kitchen_screen.zone_not_allowed": {
     en: "This order is in a zone this pass view doesn't show.",
     es: "Este pedido es de una zona que esta vista de pase no muestra.",
+    "ca-ES": "Aquesta comanda és d’una zona que no es mostra en aquest passe.",
+    "ca-ES-valencia": "Esta comanda és d’una zona que no es mostra en este passe.",
   },
   "kitchen_screen.not_allowed": {
     en: "This device no longer shows that screen.",
     es: "Este dispositivo ya no muestra esa pantalla.",
+    "ca-ES": "Aquest dispositiu ja no mostra aquesta pantalla.",
+    "ca-ES-valencia": "Este dispositiu ja no mostra esta pantalla.",
   },
   "device.pairing_closed": {
     en: "New devices aren't being accepted right now.",

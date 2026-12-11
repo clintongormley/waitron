@@ -250,16 +250,27 @@ describe("A773 pass board widget", () => {
     expect(fired).toEqual([{ key: toFireCard.key }]);
   });
 
-  it("turns Fire off beside a blocked dish's closed sentence, and leaves it on for an extra", async () => {
-    const el = await mountBoard({ board: passBoard({ toFire: [blockedCard, extraCard] }) });
-    expect(fireOf(el, blockedCard.key)!.disabled).toBe(true);
-    expect(itemOf(el, "blocked-1").textContent).toContain(
-      t("pass.station_closed_dish").replaceAll("{station}", "Fryer"),
-    );
-    expect(fireOf(el, extraCard.key)!.disabled).toBe(false);
-    expect(itemOf(el, "extra-1").textContent).toContain(
-      t("pass.station_closed_extra").replaceAll("{station}", "Bar"),
-    );
+  it.each([
+    ["en-GB", "Fryer is closed for today: this dish can't be sent"],
+    ["es-ES", "Fryer está cerrada por hoy: este plato no se puede marchar"],
+    ["ca-ES", "Fryer està tancada per avui: aquest plat no es pot enviar"],
+    ["ca-ES-valencia", "Fryer està tancada per hui: este plat no es pot enviar"],
+  ])("describes why Fire is disabled for a blocked dish in %s", async (locale, refusal) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const el = await mountBoard({ board: passBoard({ toFire: [blockedCard, extraCard] }) });
+      expect(fireOf(el, blockedCard.key)!.disabled).toBe(true);
+      expect(
+        itemOf(el, "blocked-1").querySelector("[data-station-closed]")?.textContent?.trim(),
+      ).toBe(refusal);
+      expect(fireOf(el, extraCard.key)!.disabled).toBe(false);
+      expect(itemOf(el, "extra-1").textContent).toContain(
+        t("pass.station_closed_extra").replaceAll("{station}", "Bar"),
+      );
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("turns a card's Fire off while its Fire is out", async () => {

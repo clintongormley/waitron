@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
-import { currentLocale, t } from "../i18n/t.js";
+import { allergenLabel, conjunctionList } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const kitchenAllergyStyles = css`
   .kitchen-allergy {
@@ -22,13 +23,19 @@ export const kitchenAllergyStyles = css`
   }
 `;
 
+function allergyLanguage() {
+  const locale = currentLocale();
+  if (locale === "ca-ES" || locale === "ca-ES-valencia") return locale;
+  return locale.split("-")[0] === "es" ? "es" : "en";
+}
+
 export function kitchenAllergyMarker(visible: boolean): TemplateResult | typeof nothing {
   return visible
     ? html`<span
         class="kitchen-allergy-marker"
         data-allergy-marker
         role="img"
-        aria-label=${t("kitchen_allergy.marker", currentLocale().split("-")[0] === "es" ? "es" : "en")}
+        aria-label=${t("kitchen_allergy.marker", allergyLanguage())}
         >!</span
       >`
     : nothing;
@@ -38,16 +45,34 @@ export function kitchenAllergyBlock(
   block: KitchenAllergyBlock | null,
 ): TemplateResult | typeof nothing {
   if (block === null) return nothing;
-  const language = currentLocale().split("-")[0] === "es" ? "es" : "en";
-  const labels = block.labels[language];
-  const values = { who: block.who, allergens: labels.avoids.join(", ") };
-  const heading = t("kitchen_allergy.line", language).replace(
-    /\{(who|allergens)\}/g,
-    (_whole, key: keyof typeof values) => values[key],
-  );
+  const language = allergyLanguage();
+  const regionalList = (allergens: KitchenAllergyBlock["allergens"]) =>
+    conjunctionList(
+      Object.entries(allergens).map(([code, entry]) => allergenLabel(code, entry, language)),
+      language,
+    );
+  // Keep the captured English and Spanish labels. The regional boards name the same recorded
+  // avoids and clashes using the staff catalogue.
+  const lists =
+    language === "en" || language === "es"
+      ? {
+          avoids: block.labels[language].avoids.join(", "),
+          clashes: block.labels[language].clashes.join(", "),
+        }
+      : { avoids: regionalList(block.allergens), clashes: regionalList(block.clashes) };
+  const heading = fill(t("kitchen_allergy.line", language), {
+    who: block.who,
+    allergens: lists.avoids,
+  });
   return html`<span class="kitchen-allergy" data-kitchen-allergy>
     <span>${heading}</span>
     ${block.note ? html`<span class="kitchen-allergy-note">${block.note}</span>` : nothing}
-    ${labels.clashes.length === 0 ? nothing : html`<span class="kitchen-allergy-clash">${t("kitchen_allergy.clash", language).replace("{allergens}", () => labels.clashes.join(", "))}</span>`}
+    ${
+      lists.clashes === ""
+        ? nothing
+        : html`<span class="kitchen-allergy-clash"
+            >${fill(t("kitchen_allergy.clash", language), { allergens: lists.clashes })}</span
+          >`
+    }
   </span>`;
 }
