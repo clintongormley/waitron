@@ -264,7 +264,6 @@ export class TillFloorScreen extends LitElement {
   @state() private refusedZoneId: string | null = null;
   /** The table tapped on the map that needs clearing. */
   @state() private clearing: TableState | null = null;
-  /** The table tapped that needs moving. */
   @state() private moving: TableState | null = null;
   /** The table whose details sheet is open, read afresh from `tables` on each render. */
   @state() private details: { tableId: string; restoreFocus: () => void; draft: boolean } | null =
