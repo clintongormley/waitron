@@ -531,9 +531,11 @@ export class TillBillPayDialog extends LitElement {
     this.shareGuests.showing(this.balance);
     this.#askAgain();
     if (this.shareGuests.asking) {
-      const on = this.shareGuests.askingItems
-        ? this.#itemsChild() === "items-review"
-        : this.#sharePay;
+      const on = {
+        share: this.#sharePay,
+        items: this.#itemsChild() === "items-review",
+        rest: this.#splitsOnScreen && this.chosenWay === "whole",
+      }[this.shareGuests.asking];
       if (!on || !this.#tipByCard || !guestTipLeavable(this.#shareAmount())) this.#stopAsking();
     } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard))
       this.#retireGuestTip();
@@ -567,6 +569,7 @@ export class TillBillPayDialog extends LitElement {
     )
       this.#retireSecondCard();
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
+    if (changed.has("shareGuests") && this.shareGuests.restAsked) this.#askGuest();
     if (this.handheld) {
       const offered = this.#methods();
       if (changed.has("handheld") || !offered.includes(this.method))
@@ -1185,7 +1188,7 @@ export class TillBillPayDialog extends LitElement {
           this.cardTip = tip;
           this.#changedDraft();
         }
-        if (share === null) return this.#emit("bill-pay-guest-done");
+        if (share === null || this.guestBill !== null) return this.#emit("bill-pay-guest-done");
         this.requestUpdate();
         void this.#focusButton("wt-top-bar");
       },
@@ -1197,10 +1200,11 @@ export class TillBillPayDialog extends LitElement {
    * by an earlier guest, is not theirs. */
   #askGuest(): void {
     const items = this.#itemsChild() === "items-review";
-    if (!this.#splitsOnScreen || (this.chosenWay !== "share" && !items)) return;
+    const on = this.chosenWay === "whole" ? "rest" : items ? "items" : "share";
+    if (!this.#splitsOnScreen || (on === "share" && this.chosenWay !== "share")) return;
     if (this.guestFacts === null || !this.#tipByCard) return;
     [this.cardTip, this.quietTip] = ["", false];
-    this.shareGuests.ask(items ? "items" : "share");
+    this.shareGuests.ask(on);
   }
 
   /** A tip a guest chose on their share goes once the box prices that share otherwise, and the guest
@@ -1220,7 +1224,7 @@ export class TillBillPayDialog extends LitElement {
 
   #guestShare(): GuestShare | null {
     if (!this.shareGuests.asking || !this.#opening || this.splitShown) return null;
-    if (this.shareGuests.askingItems)
+    if (this.shareGuests.asking !== "share")
       return this.shareGuests.items(this.#shareAmount(), this.balance);
     if (!this.#sharePay) return null;
     return this.shareGuests.share(this.#shareAmount(), this.#run, this.people, this.balance);

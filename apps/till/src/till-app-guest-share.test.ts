@@ -1525,15 +1525,15 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   });
 });
 
-/** A €73.20 table bill whose dishes a guest pays for on a bill of their own: Tarta and Vino, lines 3
+/** A €73.20 table bill whose dishes a guest pays for on a bill of their own: Cake and Wine, lines 3
  * and 4, come to €17.70. Each card ends as `outcomes` says in turn, and received once they run out.
  * The last dishes on the bill are paid for as the whole of it. */
 function itemsBoxOf(outcomes: ("received" | "declined")[] = []) {
   let lines = [
-    line({ lineNo: 1, name: "Paella", unitPriceGross: "30.00" }),
-    line({ lineNo: 2, name: "Chuletón", unitPriceGross: "25.50" }),
-    line({ lineNo: 3, name: "Tarta", unitPriceGross: "9.20" }),
-    line({ lineNo: 4, name: "Vino", unitPriceGross: "8.50" }),
+    line({ lineNo: 1, name: "Rice", unitPriceGross: "30.00" }),
+    line({ lineNo: 2, name: "Steak", unitPriceGross: "25.50" }),
+    line({ lineNo: 3, name: "Cake", unitPriceGross: "9.20" }),
+    line({ lineNo: 4, name: "Wine", unitPriceGross: "8.50" }),
   ];
   const sent: (ItemPaymentRequest | BillPaymentRequest)[] = [];
   const priceOf = (picked: readonly TabLine[]) =>
@@ -1852,6 +1852,36 @@ describe("each guest's tip on the dishes they pay for, the tip agreed on the who
     }
     expect(box.tips()).toEqual(["1.62", "2.33", "2.75"]);
   });
+
+  it.each([
+    ["10%", (el: TillApp) => wholeBillTip(el, 10), "10", ["1.77", "5.55"]],
+    ["a typed total", agreeTotal, "custom", ["1.62", "5.08"]],
+  ] as const)(
+    "opens Pay the rest on what is left of %s agreed",
+    async (_name, agree, tile, tips) => {
+      const box = itemsBoxOf();
+      const el = await openPay(box);
+      await agree(el);
+      await payForDishes(el, [3, 4]);
+      await itemsAsked(el, "17.70");
+      await tap(el, "[data-guest-tip-done]");
+      await charge(el);
+      await expect.poll(() => box.sent()).toHaveLength(1);
+      const rest = () =>
+        settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-rest]") ?? null;
+      await expect.poll(rest).not.toBeNull();
+      rest()!.click();
+      await flush(el);
+
+      await itemsAsked(el, "55.50");
+      expect(chosen(el)).toBe(tile);
+      await tap(el, "[data-guest-tip-done]");
+      await expect.poll(() => amount(el)).toBe(money(moneyPlus("55.50", tips[1])));
+      await charge(el);
+      await expect.poll(() => box.sent()).toHaveLength(2);
+      expect(box.tips()).toEqual(tips);
+    },
+  );
 
   it("counts no tip from a refused card in what is left of a typed total", async () => {
     const box = itemsBoxOf(["declined"]);

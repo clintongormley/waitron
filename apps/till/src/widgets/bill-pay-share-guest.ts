@@ -12,8 +12,10 @@ export class ShareGuests {
   #agreed: AgreedTip | null = null;
   /** The tips taken on dishes paid for since the agreement, which leave on bills of their own. */
   #itemsTips = "0.00";
+  /** Whether dishes were paid for since the agreement, so it carries to the rest of the bill. */
+  #dishesPaid = false;
   #billId?: string;
-  #asking: "share" | "items" | null = null;
+  #asking: "share" | "items" | "rest" | null = null;
   /** The share the tip on Pay was chosen on, null when no guest chose that tip on their share. */
   #tippedOn: string | null = null;
 
@@ -25,15 +27,17 @@ export class ShareGuests {
   set agreed(agreed: AgreedTip | null) {
     this.#agreed = agreed;
     this.#itemsTips = "0.00";
+    this.#dishesPaid = false;
   }
 
-  get asking(): boolean {
-    return this.#asking !== null;
+  /** What the guest being asked pays: a share, dishes or the rest of a bill some paid dishes of. */
+  get asking(): "share" | "items" | "rest" | null {
+    return this.#asking;
   }
 
-  /** Whether the guest being asked is paying for dishes rather than a share. */
-  get askingItems(): boolean {
-    return this.#asking === "items";
+  /** Whether the rest of the bill is asked about: dishes were paid for since a tip was agreed. */
+  get restAsked(): boolean {
+    return this.#dishesPaid && this.#agreed !== null;
   }
 
   /** Whether the card tip on Pay is the one a guest chose on their share, so no other payment may
@@ -81,8 +85,9 @@ export class ShareGuests {
   /** The box answered `asked` with a payment in `state`; a card still being taken counts, as its
    * tip does on the bill's own payments. */
   paid({ choice, pay }: Pick<PayRequest, "choice" | "pay">, state: BillPaymentView["state"]): void {
-    if (state !== "received" && state !== "pending") return;
-    if (choice.kind === "items" && pay.method === "card") this.itemsPaid(pay.addedTip ?? null);
+    if ((state !== "received" && state !== "pending") || choice.kind !== "items") return;
+    this.#dishesPaid = true;
+    if (pay.method === "card") this.itemsPaid(pay.addedTip ?? null);
   }
 
   /** A Pay opens: it asks nobody yet, and holds no guest's tip. */
@@ -91,7 +96,7 @@ export class ShareGuests {
     this.#tippedOn = null;
   }
 
-  ask(on: "share" | "items" = "share"): void {
+  ask(on: "share" | "items" | "rest" = "share"): void {
     this.#asking = on;
     this.#tippedOn = null;
   }
@@ -128,7 +133,7 @@ export class ShareGuests {
     };
   }
 
-  /** The dishes one guest pays for, priced `dishes`. */
+  /** The dishes one guest pays for, priced `dishes`, or the rest of the bill. */
   items(dishes: string | null, balance: BillBalance | null): GuestShare {
     return {
       amount: dishes,
