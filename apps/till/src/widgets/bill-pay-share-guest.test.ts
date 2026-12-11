@@ -33,13 +33,14 @@ describe("the tip agreed on the whole bill", () => {
     expect(opens(guests)).toBeNull();
   });
 
-  it("is kept after dishes were paid for as a percentage, not as a typed total", () => {
+  it("is kept after dishes were paid for, a typed total less the tip taken on them", () => {
     const [percent, total] = [agreed(10), agreed(null)];
-    percent.itemsPaid();
-    total.itemsPaid();
+    percent.itemsPaid("1.77");
+    total.itemsPaid("1.62");
+    total.itemsPaid(null);
 
     expect(opens(percent)).toEqual({ percent: 10 });
-    expect(opens(total)).toBeNull();
+    expect(opens(total)).toEqual({ tip: "1.70" });
   });
 
   it("goes when the waiter changes the tip on the whole bill, not on a share", () => {
@@ -55,6 +56,47 @@ describe("the tip agreed on the whole bill", () => {
     guests.agree(null, null, []);
 
     expect(opens(guests)).toBeNull();
+  });
+});
+
+describe("the dishes one guest pays for", () => {
+  const items = (guests: ShareGuests, dishes: string | null = "17.70") =>
+    guests.items(dishes, { ...bill, outstanding: "73.20" });
+
+  it("are the guest's share, with their part of the agreed tip", () => {
+    expect(items(agreed(null))).toEqual({ amount: "17.70", items: true, opens: { tip: "1.62" } });
+    expect(items(agreed(10))).toEqual({ amount: "17.70", items: true, opens: { percent: 10 } });
+    expect(items(new ShareGuests(), null)).toEqual({ amount: null, items: true, opens: null });
+  });
+
+  it("leave out of a typed total the tips taken on dishes paid for since", () => {
+    const guests = agreed(null);
+    guests.itemsPaid("1.62");
+    guests.itemsPaid("0.40");
+    expect(items(guests)?.opens).toEqual({ tip: "1.13" });
+  });
+
+  it.each([
+    ["the guest agrees again", (guests: ShareGuests) => guests.agree("6.70", null, [])],
+    [
+      "the agreement is dropped and made again",
+      (guests: ShareGuests) => {
+        guests.waiterTip(true);
+        guests.agree("6.70", null, []);
+      },
+    ],
+    [
+      "another bill is shown, then agreed on",
+      (guests: ShareGuests) => {
+        guests.showing({ ...bill, workingOrderId: "wo-9" });
+        guests.agree("6.70", null, []);
+      },
+    ],
+  ])("count those tips afresh once %s", (_, after) => {
+    const guests = agreed(null);
+    guests.itemsPaid("1.62");
+    after(guests);
+    expect(items(guests)?.opens).toEqual({ tip: "1.62" });
   });
 });
 

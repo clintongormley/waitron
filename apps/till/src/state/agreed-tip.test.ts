@@ -101,6 +101,12 @@ describe("a typed total's tip", () => {
     });
   });
 
+  it("leaves out the tips taken on dishes paid for since, which leave on bills of their own", () => {
+    const on = { share: "24.44", payments: [], guestsLeft: 3 };
+    expect(agreedShareTip(typed, { ...on, itemsTips: "1.62" })).toEqual({ tip: "1.70" });
+    expect(agreedShareTip(typed, { ...on, itemsTips: "6.70" })).toBeNull();
+  });
+
   it("leaves no part once it is all paid, more than it is paid, or no guest is left", () => {
     expect(part(typed, [received("6.70")], 2)).toBeNull();
     expect(part(typed, [received("10.00")], 2)).toBeNull();
@@ -172,7 +178,11 @@ describe("the agreed tip on the dishes one guest pays for", () => {
     ];
     const parts: string[] = [];
     for (const { dishes, outstanding } of run) {
-      const opens = items(typed, { dishes, outstanding, itemsTips: sumDecimals(parts.map(decimal)) });
+      const opens = items(typed, {
+        dishes,
+        outstanding,
+        itemsTips: sumDecimals(parts.map(decimal)),
+      });
       parts.push(opens !== null && "tip" in opens ? opens.tip : "0.00");
     }
     expect(parts).toEqual(["1.62", "1.83", "3.25"]);

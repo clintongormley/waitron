@@ -1,19 +1,30 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
-import { agreedShareTip, type AgreedTip } from "../state/agreed-tip.js";
+import { agreedItemsTip, agreedShareTip, type AgreedTip } from "../state/agreed-tip.js";
 import type { GuestTipPercent } from "../state/guest-tip.js";
 import type { ShareRun } from "../state/share-run.js";
 import type { GuestShare } from "./guest-share.js";
 
-/** What Pay keeps of its guests' tips when a table splits equally: the one agreed on the whole bill,
- * and whether the guest whose share it is has still to be asked. */
+/** What Pay keeps of its guests' tips when a table splits equally or by dishes: the one agreed on the
+ * whole bill, and whether the guest whose share it is has still to be asked. */
 export class ShareGuests {
-  /** The tip agreed on the whole bill; set where a printed bill is reopened as another. */
-  agreed: AgreedTip | null = null;
+  #agreed: AgreedTip | null = null;
+  /** The tips taken on dishes paid for since the agreement, which leave on bills of their own. */
+  #itemsTips = "0.00";
   #billId?: string;
   #asking = false;
   /** The share the tip on Pay was chosen on, null when no guest chose that tip on their share. */
   #tippedOn: string | null = null;
+
+  /** The tip agreed on the whole bill; set where a printed bill is reopened as another. */
+  get agreed(): AgreedTip | null {
+    return this.#agreed;
+  }
+
+  set agreed(agreed: AgreedTip | null) {
+    this.#agreed = agreed;
+    this.#itemsTips = "0.00";
+  }
 
   get asking(): boolean {
     return this.#asking;
@@ -56,10 +67,9 @@ export class ShareGuests {
     if (onWhole) this.agreed = null;
   }
 
-  /** Dishes paid for leave with their tip on a bill of their own, so what is left of an agreed total
-   * can no longer be read from this one. */
-  itemsPaid(): void {
-    if (this.agreed?.kind === "total") this.agreed = null;
+  /** Dishes were paid for with `tip`, which leaves with them on a bill of their own. */
+  itemsPaid(tip: string | null = null): void {
+    if (tip !== null) this.#itemsTips = addDecimal(decimal(this.#itemsTips), decimal(tip));
   }
 
   ask(): void {
@@ -90,7 +100,26 @@ export class ShareGuests {
       amount,
       guest: run.paidCount + 1,
       guests: run.paidCount + guestsLeft,
-      opens: agreedShareTip(this.agreed, { share: amount, payments, guestsLeft }),
+      opens: agreedShareTip(this.agreed, {
+        share: amount,
+        payments,
+        guestsLeft,
+        itemsTips: this.#itemsTips,
+      }),
+    };
+  }
+
+  /** The dishes one guest pays for, priced `dishes`. */
+  items(dishes: string | null, balance: BillBalance | null): GuestShare {
+    return {
+      amount: dishes,
+      items: true,
+      opens: agreedItemsTip(this.agreed, {
+        dishes,
+        outstanding: balance?.outstanding ?? null,
+        payments: balance?.payments ?? [],
+        itemsTips: this.#itemsTips,
+      }),
     };
   }
 }

@@ -29,17 +29,23 @@ function tipsOn(payments: readonly BillPaymentView[]): Decimal {
 }
 
 /** One guest's part of the agreed tip, null where there is none. A typed total's is an equal share
- * of what the tips of the bill's payments since have left of it; `guestsLeft` counts this guest. */
+ * of what the tips of the bill's payments since, and `itemsTips` (see `agreedItemsTip`), have left of
+ * it; `guestsLeft` counts this guest. */
 export function agreedShareTip(
   agreed: AgreedTip | null,
-  on: { share: string | null; payments: readonly BillPaymentView[]; guestsLeft: number },
+  on: {
+    share: string | null;
+    payments: readonly BillPaymentView[];
+    guestsLeft: number;
+    itemsTips?: string;
+  },
 ): GuestTipPart | null {
   if (agreed === null) return null;
   if (agreed.kind === "percent") {
     const { percent } = agreed;
     return on.share !== null && chosenGuestTip(on.share, percent) === null ? null : { percent };
   }
-  const unpaid = unpaidOf(agreed, on.payments, decimal("0"));
+  const unpaid = unpaidOf(agreed, on.payments, decimal(on.itemsTips ?? "0"));
   if (on.guestsLeft < 1 || unpaid === null) return null;
   return { tip: equalShare(unpaid, on.guestsLeft) };
 }
