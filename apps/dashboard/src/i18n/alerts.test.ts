@@ -70,10 +70,13 @@ it("explains station output failures in English and Spanish without promising re
   }
 });
 
-it("describes an open station in the Catalan printer alert", () => {
+it("describes an open or closed station in the Catalan kitchen alerts", () => {
   expect(
     alertMessage("station.printer_down", { station: "Grill", printer: "Epson" }, "ca-ES"),
   ).toContain("Si Grill està oberta");
+  expect(
+    alertMessage("route.dish_not_sent", { orderNumber: 42, dishes: "Salad" }, "ca-ES"),
+  ).toContain("si una estació està tancada");
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("words the station screen delay naturally in %s", (locale) => {

@@ -92,8 +92,21 @@ describe("dashboard-alerts-bell", () => {
     const panel = popup(el);
     const seeAll = q(el, "[data-test=alerts-see-all]")!;
     expect(panel.matches(":popover-open")).toBe(true);
+    expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
     expect(seeAll.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       panel.getBoundingClientRect().bottom,
+    );
+
+    const buttons = qa(el, "[data-test=alert-handle]");
+    const last = buttons.at(-1)!;
+    const seeAllTop = seeAll.getBoundingClientRect().top;
+    // Put the next Tab stop under the footer while it is still within the panel.
+    panel.scrollTop += last.getBoundingClientRect().bottom - seeAllTop - 8;
+    buttons.at(-2)!.focus({ preventScroll: true });
+    await userEvent.tab();
+    expect(el.shadowRoot!.activeElement).toBe(last);
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      seeAll.getBoundingClientRect().top,
     );
   });
 

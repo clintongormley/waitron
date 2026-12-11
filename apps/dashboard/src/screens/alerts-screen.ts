@@ -78,6 +78,7 @@ export class AlertsScreen extends LitElement {
           );
         }
         wt-data-table::part(alert-actions) {
+          flex-wrap: wrap;
           inline-size: max-content;
           max-inline-size: 40cqi;
         }

@@ -75,6 +75,7 @@ export class AlertsBell extends LitElement {
       @media (max-width: 48rem) {
         wt-row-actions::part(popup) {
           width: calc(100vw - 2 * var(--wt-space-2));
+          scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
         }
         .see-all {
           position: sticky;

@@ -104,39 +104,42 @@ describe("dashboard-alerts-screen", () => {
     );
   });
 
-  it("fits the Catalan Prep stations action on one line on desktop", async () => {
-    setLocale("ca-ES");
-    const alert: AlertView = {
-      ...open,
-      code: "route.dish_not_sent",
-      params: { orderNumber: 43, dishes: "Salad", allergyUnanswered: true },
-      area: "kitchen",
-      screen: "prep-stations",
-    };
-    const listAlerts = vi.fn().mockResolvedValue({
-      visible: true,
-      alerts: [alert],
-    });
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
-      api: stubApi({ listAlerts }),
-      canOpen: () => true,
-    });
-    el.style.inlineSize = "948px";
-    await flush(el);
-    await document.fonts.ready;
+  it.each([780, 948])(
+    "fits the Catalan Prep stations action on one line at %d px",
+    async (width) => {
+      setLocale("ca-ES");
+      const alert: AlertView = {
+        ...open,
+        code: "route.dish_not_sent",
+        params: { orderNumber: 43, dishes: "Salad", allergyUnanswered: true },
+        area: "kitchen",
+        screen: "prep-stations",
+      };
+      const listAlerts = vi.fn().mockResolvedValue({
+        visible: true,
+        alerts: [alert],
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts }),
+        canOpen: () => true,
+      });
+      el.style.inlineSize = `${width}px`;
+      await flush(el);
+      await document.fonts.ready;
 
-    const row = rows(el, "open-alerts-table")[0]!;
-    const button = row.querySelector('[data-test="alert-go-to"]')!;
-    expect(button.textContent).toBe("Ves a Estacions de preparació");
-    const text = document.createRange();
-    text.selectNodeContents(button);
-    expect(text.getClientRects()).toHaveLength(1);
-    const actions = row.lastElementChild!.getBoundingClientRect();
-    for (const cell of row.querySelectorAll('[part="alert-area"], [part="alert-since"]')) {
-      text.selectNodeContents(cell);
-      expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(actions.left);
-    }
-  });
+      const row = rows(el, "open-alerts-table")[0]!;
+      const button = row.querySelector('[data-test="alert-go-to"]')!;
+      expect(button.textContent).toBe("Ves a Estacions de preparació");
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      expect(text.getClientRects()).toHaveLength(1);
+      const actions = row.lastElementChild!.getBoundingClientRect();
+      for (const cell of row.querySelectorAll('[part="alert-area"], [part="alert-since"]')) {
+        text.selectNodeContents(cell);
+        expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(actions.left);
+      }
+    },
+  );
 
   it.each([
     ["ca-ES", "Cerca avisos oberts"],

@@ -690,7 +690,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
     es: "No se pudieron enviar a una estación de preparación estos platos del pedido pagado {orderNumber}: {dishes}. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
     "ca-ES":
-      "No s’han pogut enviar a cap estació de preparació aquests plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació és tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
+      "No s’han pogut enviar a cap estació de preparació aquests plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació està tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
     "ca-ES-valencia":
       "No s’han pogut enviar a cap estació de preparació estos plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació està tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
     variants: {
