@@ -3,9 +3,10 @@ import {
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
+  outgoingMail,
   readLiveSeriesIdTx,
   sales,
   type InvoiceCorrectionDelivery,
@@ -23,6 +24,7 @@ import {
 } from "@waitron/shared";
 import { correctiveRequestKey, readEmailNow, sendFiledCorrective } from "./corrective-delivery.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { invoiceDeliveryMailJoin } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
 import {
@@ -86,10 +88,9 @@ export async function correctiveReceiptPrints(
 
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
- * A receipt's corrective filed with no person asking (`personAsked` false) is emailed to the
- * address the sale it corrects was last emailed to, preferring one sent, when this box can email
- * it now ({@link emailCorrectiveReceipt}); otherwise, when `cfg`'s device may print receipts, its
- * original is queued on that device's receipt printer when one resolves. Never both.
+ * A receipt's corrective filed with no person asking (`personAsked` false) has an email queued
+ * where {@link emailCorrectiveReceipt} finds one can go; otherwise, when `cfg`'s device may print
+ * receipts, its original is queued on that device's receipt printer when one resolves. Never both.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -128,9 +129,10 @@ export async function deliverPartialCorrective(
 }
 
 /**
- * Emails the receipt corrective `saleId` under `request`'s key to the address the sale it corrects
- * was emailed to, the newest sent attempt's, else the newest attempt's. False, sending nothing, when
- * that sale was never emailed or this box cannot email `saleId` now.
+ * Queues an email of the receipt corrective `saleId`, under `request`'s key, to the address the
+ * sale it corrects was emailed to: the newest sent attempt's, else the newest attempt's. Any email
+ * attempt of that sale counts, not only its original's, except to an address the mailer refused.
+ * False, queuing nothing, when there is no such address or this box cannot email `saleId` now.
  */
 async function emailCorrectiveReceipt(
   tx: Transaction,
@@ -138,8 +140,8 @@ async function emailCorrectiveReceipt(
   saleId: SaleId,
   request: { id: string; requestedBy: string },
 ): Promise<boolean> {
-  const [emailed] = await tx
-    .select({ recipient: invoiceDeliveries.recipient })
+  const attempts = await tx
+    .select({ recipient: invoiceDeliveries.recipient, mailFailureCode: outgoingMail.failureCode })
     .from(sales)
     .innerJoin(
       invoiceDeliveries,
@@ -148,16 +150,23 @@ async function emailCorrectiveReceipt(
         eq(invoiceDeliveries.medium, "email"),
       ),
     )
+    .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
     .where(eq(sales.id, saleId))
-    .orderBy(sql`${invoiceDeliveries.status} = 'sent' desc`, sql`${invoiceDeliveries}.rowid desc`)
-    .limit(1);
-  if (emailed?.recipient == null || !(await readEmailNow(tx, deps, saleId)).emailAvailable)
-    return false;
+    .orderBy(sql`${invoiceDeliveries.status} = 'sent' desc`, desc(invoiceDeliveries.generation));
+  const refused = new Set(
+    attempts.flatMap((each) =>
+      each.mailFailureCode === "mail.address_refused" ? [each.recipient] : [],
+    ),
+  );
+  const recipient = attempts.find(
+    (each) => each.recipient !== null && !refused.has(each.recipient),
+  )?.recipient;
+  if (recipient == null || !(await readEmailNow(tx, deps, saleId)).emailAvailable) return false;
   await reserveInvoiceDelivery(tx, saleId, {
     requestKey: correctiveRequestKey(request.id),
     personId: request.requestedBy,
     medium: "email",
-    recipient: emailed.recipient,
+    recipient,
   });
   return true;
 }

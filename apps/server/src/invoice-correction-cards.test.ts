@@ -272,8 +272,6 @@ describe("a correction's connected card legs", () => {
         total: -2420,
         authorizedBy: v.adminId,
       });
-      // Filed with nobody asking at the till, its receipt still prints, once, on that till's
-      // receipt printer, and opens no drawer.
       expect(
         v.db.all(
           sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${corrective!.id}`,
