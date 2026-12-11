@@ -23,3 +23,5 @@ Expected size is 40–90 added product lines and 90–140 added test lines, with
 The watcher cleared this plan at 13:25 on 11 December. Include the standalone box forms by inlining the same import-free field focus helper. Check box pointer and keyboard focus in Chromium and keep the forced-colours editing cue. Cover dashboard module screens, leave selection rings alone, and reuse the CSS template scanner in the root guard.
 
 At 19:57 the watcher cleared extending the same handler to the shared focus ring after Chromium left it on a switch clicked after Tab. Keep the error, selection and refusal markers visible after a click. Check those markers, the switch, and keyboard return before taking the control pictures.
+
+At 21:40 the watcher kept the search field's keyboard border and asked for a typing check. A letter and a space brought the outer ring back on a clicked invalid field. Keep it off while editing and show it on keyboard navigation or control activation. Include the till keypad, Counter cards and Routing cells in the second picture review.

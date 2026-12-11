@@ -1083,7 +1083,7 @@ test.each([
   expect(focused.outlineOffset).toBe("4px");
 });
 
-test("clicking an invalid field keeps the danger line and shows a ring on keyboard return", async () => {
+test("typing in a clicked invalid field keeps its danger line and navigation restores the ring", async () => {
   const el = await mount('<wt-input label="Email" invalid></wt-input><button>Next</button>');
   const { field, input, label } = parts(el);
   const style = getComputedStyle(field);
@@ -1093,7 +1093,11 @@ test("clicking an invalid field keeps the danger line and shows a ring on keyboa
   expect(style.boxShadow).toBe(dangerLine);
   expect(style.outlineStyle).toBe("none");
 
-  await userEvent.keyboard("x");
+  await userEvent.keyboard("x ");
+  expect(input.value).toBe("x ");
+  expect(style.boxShadow).toBe(dangerLine);
+  expect(style.outlineStyle).toBe("none");
+  await userEvent.keyboard("{ArrowLeft}");
   expect(style.outlineStyle).toBe("solid");
   await userEvent.click(page.elementLocator(input));
   expect(style.outlineStyle).toBe("none");

@@ -108,6 +108,10 @@ test("clicking a switch already reached by Tab removes its ring", async () => {
   expect(shadowRoot!.activeElement).toBe(input);
   expect(track.outlineStyle).toBe("none");
 
+  await userEvent.keyboard(" ");
+  expect(input.checked).toBe(false);
+  expect(track.outlineStyle).toBe("solid");
+
   await userEvent.tab();
   await userEvent.tab({ shift: true });
   expect(shadowRoot!.activeElement).toBe(input);

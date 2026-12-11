@@ -1430,6 +1430,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     expect(el.shadowRoot!.activeElement).toBe(answer);
     expect(drawn.outlineStyle).toBe("none");
     answer.blur();
+    await userEvent.tab();
     answer.focus({ focusVisible: true } as FocusOptions);
     expect(drawn.outlineStyle).not.toBe("none");
   });

@@ -336,7 +336,6 @@ export class RoutingGrid extends LitElement {
           text-overflow: ellipsis;
         }
       }
-      .note,
       .warning,
       .repair {
         display: block;
