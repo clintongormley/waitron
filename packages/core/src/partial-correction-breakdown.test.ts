@@ -819,3 +819,113 @@ describe("an invoice that takes an advance off (example 8)", () => {
     );
   });
 });
+
+describe("an invoice whose payment on account's deduction was re-split", () => {
+  type Stored =
+    PartialCorrectionHistory["invoiceLines"] extends ReadonlyMap<string, infer Line> ? Line : never;
+  const plate: Stored = {
+    vatRate: 1000,
+    quantity: 1000,
+    unitPrice: 500,
+    lineTotal: 455,
+    lineGross: 500,
+    advanceRole: null,
+    deductsSaleId: null,
+  };
+  // Twelve €5.00 plates at 10% less a €59.50 payment on account: the invoice files 0.45/0.05, so
+  // its deduction takes 54.15/5.35 off the meal's 54.60/5.40.
+  const history: PartialCorrectionHistory = {
+    invoiceBreakdown: [{ rate: "10.00", base: "0.45", tax: "0.05" }],
+    invoiceLines: new Map<string, Stored>([
+      ...Array.from({ length: 12 }, (_, index): [string, Stored] => [`plate-${index}`, plate]),
+      [
+        "advance",
+        {
+          vatRate: 1000,
+          quantity: 1000,
+          unitPrice: -5950,
+          lineTotal: -5415,
+          lineGross: -5950,
+          advanceRole: "deduction",
+          deductsSaleId: "advance-sale",
+        },
+      ],
+    ]),
+    earlierBreakdowns: [],
+    earlierLines: [],
+  };
+  const cent = (base: string): RecordSaleLine[] => [
+    { ...line(1, undefined, "10.00", base, "-0.01"), correctsLineId: "plate-0" },
+  ];
+  const split = (base: string, tax: string): VatBreakdownLine[] => [
+    { rate: decimal("10.00"), base: decimal(base), tax: decimal(tax) },
+  ];
+
+  it("checks a cent given back as VAT, within what the deduction left of the meal's base and VAT", () => {
+    expect(() =>
+      checkPartialCorrectionHistory(cent("0.00"), split("0.00", "-0.01"), history),
+    ).not.toThrow();
+    expect(() =>
+      checkPartialCorrectionHistory(cent("-0.01"), split("-0.01", "0.00"), history),
+    ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
+  });
+});
+
+describe("an invoice an earlier correction took more base or VAT from than it holds", () => {
+  type Stored =
+    PartialCorrectionHistory["invoiceLines"] extends ReadonlyMap<string, infer Line> ? Line : never;
+  const dish: Stored = {
+    vatRate: 2100,
+    quantity: 1000,
+    unitPrice: 120,
+    lineTotal: 99,
+    lineGross: 120,
+    advanceRole: null,
+    deductsSaleId: null,
+  };
+  // Ten €1.20 dishes at 21%, filed as 9.90/2.10; an earlier correction took €11.99 of them.
+  const history = (base: string, tax: string): PartialCorrectionHistory => ({
+    invoiceBreakdown: [{ rate: "21.00", base: "9.90", tax: "2.10" }],
+    invoiceLines: new Map<string, Stored>(
+      Array.from({ length: 10 }, (_, index): [string, Stored] => [`dish-${index}`, dish]),
+    ),
+    earlierBreakdowns: [[{ rate: "21.00", base, tax }]],
+    earlierLines: Array.from({ length: 10 }, (_, index) => ({
+      correctsLineId: `dish-${index}`,
+      vatRate: 2100,
+      lineTotal: -99,
+      lineGross: index === 9 ? -119 : -120,
+    })),
+  });
+  const cent = (base: string): RecordSaleLine[] => [
+    { ...line(1, undefined, "21.00", base, "-0.01"), correctsLineId: "dish-9" },
+  ];
+  const split = (base: string, tax: string): VatBreakdownLine[] => [
+    { rate: decimal("21.00"), base: decimal(base), tax: decimal(tax) },
+  ];
+  const unusable = expect.objectContaining({ code: "sale.correction_history_unusable" });
+
+  it("cannot read a history that took 9.91 of base, whichever way the last cent is split", () => {
+    const tookBase = history("-9.91", "-2.08");
+    for (const [base, tax] of [
+      ["0.00", "-0.01"],
+      ["-0.01", "0.00"],
+      ["0.01", "-0.02"],
+    ] as const)
+      expect(() => checkPartialCorrectionHistory(cent(base), split(base, tax), tookBase)).toThrow(
+        unusable,
+      );
+  });
+
+  it("cannot read a history that took 2.19 of VAT, whichever way the last cent is split", () => {
+    const tookTax = history("-9.80", "-2.19");
+    for (const [base, tax] of [
+      ["-0.10", "0.09"],
+      ["0.00", "-0.01"],
+      ["-0.01", "0.00"],
+    ] as const)
+      expect(() => checkPartialCorrectionHistory(cent(base), split(base, tax), tookTax)).toThrow(
+        unusable,
+      );
+  });
+});
