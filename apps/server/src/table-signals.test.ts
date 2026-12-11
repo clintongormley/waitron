@@ -1265,7 +1265,14 @@ describe("the counter's tab list", () => {
         .set({ queuedAt: "2026-12-05T10:06:00.000Z" })
         .where(eq(ticketItems.workingOrderLineId, drink)),
     );
-    const preparing = (await listHeldOrders({ db: v.db })).find((row) => row.id === counterBill);
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    const { preparing, statements } = await listHeldOrders({ db: v.db })
+      .then((rows) => ({
+        preparing: rows.find((row) => row.id === counterBill),
+        statements: prepare.mock.calls.map(([statement]) => statement),
+      }))
+      .finally(() => prepare.mockRestore());
+    expect(statements.filter((statement) => statement.includes('"signal_dish"'))).toHaveLength(1);
     expect(preparing?.preparationTiming).toEqual({
       overdueAt: Date.parse("2026-12-05T10:16:00.000Z"),
       forgottenAt: Date.parse("2026-12-05T10:21:00.000Z"),

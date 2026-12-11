@@ -50,11 +50,7 @@ import {
 } from "./parties.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { soldProduct } from "./stored-order-lines.js";
-import {
-  readBillSignals,
-  readCounterPreparationTiming,
-  type CounterPreparationTiming,
-} from "./table-signals.js";
+import { readBillKitchen, type CounterPreparationTiming } from "./table-signals.js";
 import { paysAfterSending, type WorkingOrderDeps } from "./working-order-context.js";
 import { optional } from "./working-order-station-queue.js";
 import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
@@ -239,9 +235,10 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
     const ids = rows.map((row) => row.id);
     const places = await readOrderPlaces(tx, ids);
     const { received, holding } = await readPaymentsByBill(tx, ids);
-    const signals = await readBillSignals(tx, ids, Date.now());
-    const preparation = await readCounterPreparationTiming(
+    const { signals, preparation } = await readBillKitchen(
       tx,
+      ids,
+      Date.now(),
       rows.filter((row) => row.partyId === null).map((row) => row.id),
     );
     const former = await readFormerNumbers(tx, ids);
