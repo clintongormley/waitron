@@ -122,6 +122,46 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
 });
 
+it("keeps the elapsed time beside the first line of a long transfer invitation", async () => {
+  await pageAt(390, 844);
+  try {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tablesAnswered: true,
+      handheld: true,
+      useFloorFooter: true,
+      now,
+    });
+    el.incomingTransfers = [
+      {
+        ...pendingTransfer,
+        summary: {
+          orderNumber: 12,
+          tabLabel: null,
+          sourceDepartmentName: "Terrace by the garden and the private dining room",
+          destinationDepartmentName: "Restaurant",
+        },
+      },
+    ];
+    await el.updateComplete;
+    const title = el.shadowRoot!.querySelector("[data-transfer-job] .floor-job-title")!;
+    const age = title.querySelector(".floor-job-time")!;
+    expect(age.textContent).toBe("2 min ago");
+    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const lines = range.getClientRects();
+    expect(lines.length).toBeGreaterThan(1);
+    const firstLine = lines[0]!;
+    const ageBounds = age.getBoundingClientRect();
+    expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
+    expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+  } finally {
+    cleanupWidgets();
+    await resetPage();
+  }
+});
+
 it.each([
   [390, 844, "es-ES"],
   [1024, 768, "es-ES"],
@@ -630,7 +670,7 @@ it("keeps the collection colour when its minutes warn and shows clearing with a 
   headingText.selectNodeContents(heading);
   expect(
     minutes.getBoundingClientRect().left - headingText.getBoundingClientRect().right,
-  ).toBeCloseTo(4);
+  ).toBeCloseTo(8);
   const fresh = edge();
   expect(getComputedStyle(minutes).color).toBe(fresh);
   expect(getComputedStyle(collection).borderInlineStartWidth).toBe("6px");

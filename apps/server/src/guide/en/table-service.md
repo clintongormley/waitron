@@ -778,7 +778,8 @@ Send or remove the unsent dishes before taking the next payment.
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
 On a narrow Tables screen, tap a table on **Map** or its **Not sent** row in **List** to reopen your
-unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes are saved
+unsent dishes. If the dishes are for tables pushed together, look for a shortcut such as
+**✎ T4 + T5**. Look for **✎** at the top of Tables when the room is off screen, when the dishes are saved
 only on this device or when Tables could not refresh. On a wide handheld Tables screen, use **✎** to
 return to any table where you have unsent dishes.
 
@@ -1331,8 +1332,9 @@ dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment fo
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
-Tap an **Accept transfer** row to review the request. Find it under **Other jobs** or above the
-map if you are using **Map** on a narrow screen.
+Tap an **Accept transfer** row to review the request. The time beside its title shows how
+long the request has been waiting. Find the row under **Other jobs** or above the map if you are
+using **Map** on a narrow screen.
 
 If you cover several rooms, choose **All zones** in the zone menu. Collect jobs are grouped by
 prep station across rooms, starting with the station whose food has waited longest. On a wide

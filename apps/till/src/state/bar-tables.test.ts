@@ -105,7 +105,7 @@ describe("barTables", () => {
     expect(barTables(tables, "ana", none)).toEqual([]);
   });
 
-  it("names a party at two tables by both short names, opening the first listed", () => {
+  it("uses the floor join separator for pushed-together tables and opens the first listed", () => {
     const joined = party("p4", { unsentDrafts: [draft("b1", "ana")] });
     expect(
       barTables(
@@ -113,7 +113,7 @@ describe("barTables", () => {
         "ana",
         none,
       ),
-    ).toEqual([{ tableId: "t4", name: "T4 and T5", unsent: true, current: false, held: false }]);
+    ).toEqual([{ tableId: "t4", name: "T4 + T5", unsent: true, current: false, held: false }]);
     expect(barTables([table(4, joined), table(5, joined)], "ana", none)).toEqual([
       { tableId: "t4", name: "T4 and T5", unsent: true, current: false, held: false },
     ]);
@@ -313,7 +313,7 @@ describe("barTables", () => {
       released: [],
     };
     expect(barTables(tables, "ana", local)).toEqual([
-      { tableId: "t5", name: "T4 and T5", unsent: false, current: true, held: true },
+      { tableId: "t5", name: "T4 + T5", unsent: false, current: true, held: true },
     ]);
   });
 

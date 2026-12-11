@@ -828,7 +828,8 @@ los platos sin enviar antes de cobrar de nuevo.
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
 En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
-volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la vista,
+volver a tus platos sin enviar. Si están en mesas unidas, busca un acceso directo como
+**✎ T4 + T5**. Busca **✎** en la barra superior de Mesas si la sala no está a la vista,
 si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
 En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
 
@@ -1416,8 +1417,9 @@ el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
-Toca una fila de **Aceptar traspaso** para revisar la solicitud. Búscala en **Otras tareas** o
-encima de las mesas si usas **Mapa** en una pantalla estrecha.
+Toca una fila de **Aceptar traspaso** para revisar la solicitud. El tiempo junto al título
+indica cuánto lleva esperando. Busca la fila en **Otras tareas** o encima de las mesas si usas
+**Mapa** en una pantalla estrecha.
 
 Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Las tareas de recogida se
 agrupan por estación de preparación en todas las salas, empezando por la estación cuyos platos más

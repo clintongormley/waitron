@@ -1,5 +1,6 @@
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { DraftSync } from "./draft-sync.js";
+import { FLOOR_JOIN_SEPARATOR } from "./floor-today.js";
 import { groupTables } from "./table-signals.js";
 
 export interface BarTable {
@@ -133,16 +134,20 @@ export function barTables(
     return !(seated?.state === "open" && seated.id !== bill.partyId);
   };
 
-  return groupTables<{ party: TableParty | null; here: HeldBill | null }>(tables, (table) => {
-    if (unlisted?.tableId === table.id) {
-      return { key: `table:${table.id}`, value: { party: null, here: unlisted } };
-    }
-    const party = table.party;
-    if (party?.state === "open") {
-      return { key: party.id, value: { party, here: heldPartyId === party.id ? held : null } };
-    }
-    return null;
-  }).flatMap(({ value: { party, here }, table, name }) => {
+  return groupTables<{ party: TableParty | null; here: HeldBill | null }>(
+    tables,
+    (table) => {
+      if (unlisted?.tableId === table.id) {
+        return { key: `table:${table.id}`, value: { party: null, here: unlisted } };
+      }
+      const party = table.party;
+      if (party?.state === "open") {
+        return { key: party.id, value: { party, here: heldPartyId === party.id ? held : null } };
+      }
+      return null;
+    },
+    FLOOR_JOIN_SEPARATOR,
+  ).flatMap(({ value: { party, here }, table, name }) => {
     // A party seated at the held table since shares its place on screen, never its lines.
     const mine = party === null || here?.partyId === party.id ? here : null;
     const unsent = unsentOf(party, mine);
