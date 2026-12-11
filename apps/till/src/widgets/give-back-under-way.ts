@@ -14,6 +14,7 @@ import {
   APPROVER_OR_RIGHT_REFUSALS,
   NEEDS_APPROVER,
   askedAgainText,
+  correctiveReceiptNote,
   holdingReload,
   readApprovers,
   recoveryLinkOf,
@@ -27,7 +28,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
 import type { GiveBackRight, GiveBackWaitReason } from "../api/give-back-types.js";
 import type {
   CorrectionSplitLine,
@@ -124,6 +125,7 @@ export class TillGiveBackUnderWay extends LitElement {
   @property({ attribute: false }) api!: GiveBackUnderWayApi;
   @property() saleId = "";
   @property({ type: Boolean }) fullInvoice = false;
+  @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) correction!: InvoiceCorrectionView;
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
@@ -159,6 +161,9 @@ export class TillGiveBackUnderWay extends LitElement {
   #retry?: Retry;
   #approverRight?: GiveBackRight;
   #lastHeld = false;
+  /** The correction an answer to this window's own Finish or cash showed filed. */
+  #filedHere: string | null = null;
+  #printerAtFiling?: RoleEquipment;
   #focused = false;
 
   override connectedCallback(): void {
@@ -404,7 +409,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.#override,
       );
       this.cashGiven = amount;
-      this.current = given.correction;
+      this.#answered(given.correction);
       if (given.correction.state === "open") await this.#readTenders();
     };
   }
@@ -414,11 +419,19 @@ export class TillGiveBackUnderWay extends LitElement {
     return async () => {
       const { id } = this.current;
       const override = this.#override === undefined ? {} : { override: this.#override };
-      this.current =
+      this.#answered(
         split === null
           ? await this.api.closeInvoiceCorrection(id, override)
-          : await this.api.fileInvoiceCorrection(id, { expectedSplit: split, ...override });
+          : await this.api.fileInvoiceCorrection(id, { expectedSplit: split, ...override }),
+      );
     };
+  }
+  #answered(correction: InvoiceCorrectionView): void {
+    if (correction.state === "filed") {
+      this.#filedHere = correction.id;
+      this.#printerAtFiling = this.receiptPrinter;
+    }
+    this.current = correction;
   }
   /** The card's payment is read again first: it may have changed since the window read it. */
   async #card(row: RefundableTender): Promise<void> {
@@ -665,9 +678,13 @@ export class TillGiveBackUnderWay extends LitElement {
         : ` ${t("give_back.uw_cash_given").replace("{amount}", () => this.#money(this.cashGiven!))}`;
     const corrective =
       correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective);
+    const receiptsOwn =
+      this.#filedHere === correction.id && correction.corrective === undefined && !this.fullInvoice;
+    if (receiptsOwn) this.#printerAtFiling ??= this.receiptPrinter;
     return html`<div data-outcome role="status">
         <p>${said}${cash}</p>
         ${corrective.map((line) => html`<p>${line}</p>`)}
+        ${receiptsOwn ? correctiveReceiptNote(this.#printerAtFiling) : nothing}
       </div>
       <wt-form-actions
         ><wt-button variant="primary" data-done @click=${() => this.close()}
