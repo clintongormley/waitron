@@ -14,7 +14,9 @@ import {
 import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
+  divideDecimal,
   perDishOptionQuantity,
+  QUANTITY_SCALE,
   thousandthsToDecimal,
   type OptionSnapshot,
 } from "@waitron/shared";
@@ -33,6 +35,7 @@ declare module "hono" {
 export interface MadeHereExtra {
   name: string;
   quantity: string;
+  amountPerDish?: string;
   unitName: Record<string, string> | null;
   soldInEach: boolean;
   perDish: number;
@@ -132,16 +135,22 @@ export async function readMadeHereItems(
     optionSnapshots: row.optionSnapshots,
     extras: children
       .filter((child) => child.parentLineId === row.lineId)
-      .map((child) => ({
-        name: child.name,
-        quantity: thousandthsToDecimal(child.quantity),
-        unitName: unitNames.get(child.id) ?? child.unitName,
-        soldInEach: each.has(child.id),
-        perDish: perDishOptionQuantity(
-          thousandthsToDecimal(child.quantity),
-          thousandthsToDecimal(row.lineQuantity),
-        ),
-      })),
+      .map((child) => {
+        const quantity = thousandthsToDecimal(child.quantity);
+        const dishes = thousandthsToDecimal(row.lineQuantity);
+        const unitName = unitNames.get(child.id) ?? child.unitName;
+        const soldInEach = each.has(child.id);
+        return {
+          name: child.name,
+          quantity,
+          unitName,
+          soldInEach,
+          perDish: perDishOptionQuantity(quantity, dishes),
+          ...(unitName !== null && !soldInEach
+            ? { amountPerDish: divideDecimal(quantity, dishes, QUANTITY_SCALE) }
+            : {}),
+        };
+      }),
     note: row.note,
   }));
 }

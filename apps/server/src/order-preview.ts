@@ -9,7 +9,7 @@ export interface OrderPreviewItem {
   name: string;
   quantity: string;
   note: string | null;
-  extras: { lineId: string; name: string; quantity: string }[];
+  extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
 }
 
 export async function readOrderPreviewItems(
@@ -26,6 +26,8 @@ export async function readOrderPreviewItems(
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
+      unitName: workingOrderLines.unitName,
+      soldInEach: workingOrderLines.soldInEach,
       note: workingOrderLines.note,
     })
     .from(workingOrderLines)
@@ -39,6 +41,7 @@ export async function readOrderPreviewItems(
       lineId: row.id,
       name: staffPresentationName(row),
       quantity: thousandthsToDecimal(row.quantity),
+      ...(row.unitName !== null && !row.soldInEach ? { unitName: row.unitName } : {}),
     });
     children.set(row.parentLineId, extras);
   }

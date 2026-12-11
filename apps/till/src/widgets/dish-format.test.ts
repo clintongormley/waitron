@@ -46,17 +46,17 @@ it("falls back to the given name when a stored receipt name has no text in any l
 it("leaves the unit out of a dish line counted in Each", () => {
   expect(
     dishLine({ quantity: "2.000", unitName: { es: "ud" }, soldInEach: true }, "Croqueta"),
-  ).toBe("2× Croqueta");
+  ).toBe("2 × Croqueta");
 });
 
 it("shows no unit on a dish line with no unit snapshot", () => {
-  expect(dishLine({ quantity: "2.000", unitName: null }, "Croqueta")).toBe("2× Croqueta");
+  expect(dishLine({ quantity: "2.000", unitName: null }, "Croqueta")).toBe("2 × Croqueta");
 });
 
 it.each<Record<string, string>>([{}, { es: "" }, { en: " ", es: "" }])(
   "counts a dish whose unit has no word, %j, as one with no unit",
   (unitName) => {
-    expect(dishLine({ quantity: "1.000", unitName }, "Salad")).toBe("1× Salad");
+    expect(dishLine({ quantity: "1.000", unitName }, "Salad")).toBe("1 × Salad");
   },
 );
 

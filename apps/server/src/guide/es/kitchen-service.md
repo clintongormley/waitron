@@ -24,6 +24,10 @@ elige una estación de preparación o **Ningún sitio** para enviar su trabajo a
 Los artículos que envíes desde ese dispositivo a su estación se preparan aquí, sin comanda ni
 entrada en las pantallas de cocina. Configura cada dispositivo por separado, aunque compartan perfil.
 
+En las pantallas de cocina, lee por porción las cantidades de los extras que aparecen debajo de
+un plato. Esto incluye **Preparar ahora** y la vista previa del mostrador. Si ves **2 × Lima** y
+**0,25 kg Queso** debajo de **2 × Croqueta**, necesitas cuatro limas y medio kilo de queso en total.
+
 ## Reintenta un envío de mostrador si se pierde la respuesta {#counter-send-retry}
 
 Si la caja no puede confirmar un envío de mostrador, inténtalo de nuevo sin cambiar la cesta. Si el
@@ -381,8 +385,8 @@ junto** y **Por estación**; allí la ayuda se desactiva cuando la caja se bloqu
 
 ## Los platos iguales comparten fila {#identical-dishes}
 
-Un pedido de 2 × Hamburguesa llega a la estación como dos platos. Mientras sean iguales, la
-pantalla de estación y el pase los muestran como una fila de 2. Toca o mueve la fila en la estación
+Cuando llegan dos hamburguesas a la estación y siguen siendo iguales, ves una sola fila con
+**2 × Hamburguesa** en la pantalla de estación y en el pase. Toca o mueve la fila en la estación
 para actuar sobre ambos platos. Los platos con extras, notas o fases distintas aparecen en filas
 separadas.
 

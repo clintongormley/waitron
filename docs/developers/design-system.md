@@ -1650,6 +1650,19 @@ exported by `@waitron/ui`) share this conversion. Keep the conversion in the bro
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
 
+`formatQuantityName` from `@waitron/shared` joins a formatted quantity and its name. For example,
+`formatQuantityName("2", "Croquette")` gives `2 × Croquette`. On a kitchen screen, `quantityText`
+uses the screen’s decimal mark, removes trailing zeros and includes the unit where applicable.
+
+For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
+`0.5 kg Pulpo`, with the unit in the screen language.
+
+For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
+Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Cheese`, or
+`perDish` for a counted extra, as in `2 × Lime`. The label leaves the count off when there is one.
+Pass it to `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` with
+`class="dish-extras"` on the lines below the dish name.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes
@@ -2509,7 +2522,8 @@ and parked orders on the Counter. Pass the order's label and open action, its ac
 and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
 A tap on the row opens the order. The action and move menu handle their own taps.
-Pass an expanded preview for a paid order or one closed with payment deferred.
+Pass an expanded preview for a paid order or one closed with payment deferred. The shortened dish
+list shows while the preview is closed. Opening the preview shows the full list below the heading.
 
 ### The order's sent rows (till)
 

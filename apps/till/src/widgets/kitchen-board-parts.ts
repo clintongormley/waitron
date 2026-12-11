@@ -20,10 +20,10 @@ import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
 import { extraNutrition } from "./diet-badges.js";
 import { nutritionIcons } from "./nutrition-icons.js";
-import { quantityText } from "./dish-format.js";
+import { kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { extraAmount } from "./queue-crossrefs.js";
 
 registerIcons({
   "column-open": "M2 5.4 3.4 4 8 8.6 12.6 4 14 5.4 8 11.4Z",
@@ -71,6 +71,8 @@ export function ageAccentClasses(band: TimingBand, reducedMotion?: boolean): str
 }
 
 export const kitchenBoardStyles = css`
+  ${kitchenExtraStyles}
+
   .width-probe {
     height: 0;
   }
@@ -123,10 +125,8 @@ export const kitchenBoardStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .item-modifiers,
   .item-crossrefs,
   .item-customisation,
-  .line-modifiers,
   .line-crossrefs,
   .line-customisation {
     display: flex;
@@ -135,10 +135,8 @@ export const kitchenBoardStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  .item-modifiers,
   .item-crossrefs,
   .item-note,
-  .line-modifiers,
   .line-crossrefs,
   .line-note {
     color: var(--wt-color-text-muted);
@@ -414,18 +412,18 @@ export function dishModifiers(item: DishLines, prefix: string): TemplateResult |
   const modifiers = item.modifiers ?? [];
   const answers = optionAnswers(item.optionSnapshots, { reads: "kitchen" });
   if (modifiers.length === 0 && answers.length === 0) return nothing;
-  return html`<span class="${prefix}-modifiers">
+  return html`<span class="${prefix}-modifiers dish-extras">
     ${answers.map((answer) => html`<span class="modifier-answer">${answer}</span>`)}
-    ${modifiers.map(
-      (modifier, i) =>
-        html`<span class="modifier"
-          >${`+ ${modifier.name}${extraAmount(modifier)}`}${extraNutrition(
-            modifier,
-            `item-modifier-allergens-${item.id}-${i}`,
-            `item-modifier-diet-${item.id}-${i}`,
-            { icons: true },
-          )}</span
-        >`,
+    ${modifiers.map((modifier, i) =>
+      kitchenExtraLine(
+        kitchenExtraLabel(modifier),
+        extraNutrition(
+          modifier,
+          `item-modifier-allergens-${item.id}-${i}`,
+          `item-modifier-diet-${item.id}-${i}`,
+          { icons: true },
+        ),
+      ),
     )}
   </span>`;
 }

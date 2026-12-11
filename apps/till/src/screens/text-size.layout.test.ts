@@ -277,7 +277,7 @@ it.each(
     } else cards.push(...shown());
     expect(cards, "kitchen cards drawn").toHaveLength(DISHES.length);
     const seen = Object.fromEntries(cards);
-    expect(seen).toEqual(Object.fromEntries(DISHES.map((dish) => [`2× ${dish}`, "inside"])));
+    expect(seen).toEqual(Object.fromEntries(DISHES.map((dish) => [`2 × ${dish}`, "inside"])));
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   },
 );

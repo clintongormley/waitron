@@ -11,9 +11,16 @@ const items = [
   {
     lineId: "dish",
     name: "Roasted pumpkin soup (Large portion)",
-    quantity: "0.375",
+    quantity: "2.000",
     note: "No salt. Serve the cheese separately on a small plate, please.",
-    extras: [{ lineId: "extra", name: "Mature farmhouse sheep cheese", quantity: "0.750" }],
+    extras: [
+      {
+        lineId: "extra",
+        name: "Mature farmhouse sheep cheese",
+        quantity: "0.750",
+        unitName: { en: "kg", es: "kg" },
+      },
+    ],
   },
   { lineId: "plain", name: "Mineral water", quantity: "2.000", note: null, extras: [] },
   { lineId: "blank", name: "Pan", quantity: "1.000", note: "", extras: [] },
@@ -72,15 +79,22 @@ describe.each(["en-GB", "es-ES"])("A738 native previews %s", (locale) => {
         expect(preview.checkVisibility()).toBe(true);
         expect(preview.querySelectorAll(".preview-note")).toHaveLength(1);
         expect(preview.querySelectorAll("[data-preview-dish]")).toHaveLength(3);
-        expect(preview.querySelectorAll("[data-preview-extra]")).toHaveLength(1);
+        const extras = preview.querySelectorAll<HTMLElement>("[data-preview-extra]");
+        expect(extras).toHaveLength(1);
+        const extra = extras[0]!;
+        const dishName = preview.querySelector<HTMLElement>(".preview-quantity")!;
+        expect.soft(getComputedStyle(extra).listStyleType).toBe("none");
+        expect
+          .soft(parseFloat(getComputedStyle(extra).fontSize))
+          .toBeLessThan(parseFloat(getComputedStyle(dishName).fontSize));
+        expect.soft(getComputedStyle(extra).color).not.toBe(getComputedStyle(dishName).color);
         expect(
           [...preview.querySelectorAll(".preview-quantity")].map((quantity) =>
             quantity.textContent!.trim(),
           ),
-        ).toEqual(
-          locale === "es-ES"
-            ? ["0,375 ×", "0,75 ×", "2 ×", "1 ×"]
-            : ["0.375 ×", "0.75 ×", "2 ×", "1 ×"],
+        ).toEqual(["2 × Roasted pumpkin soup (Large portion)", "2 × Mineral water", "1 × Pan"]);
+        expect(extra.textContent?.trim()).toBe(
+          `+ ${locale === "es-ES" ? "0,375" : "0.375"} kg Mature farmhouse sheep cheese`,
         );
         expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(
           parseFloat(getComputedStyle(row).getPropertyValue("--wt-tap-min")),

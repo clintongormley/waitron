@@ -135,8 +135,6 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
   await list.updateComplete;
   const row = list.shadowRoot!.querySelector(".order")!;
   const summary = row.querySelector<HTMLButtonElement>(".summary")!;
-  await userEvent.click(summary);
-  await list.updateComplete;
   const dish = summary.querySelector(".dishes")!;
   expect(dish.scrollWidth).toBeGreaterThan(dish.clientWidth);
   const elapsed = summary.querySelector(".elapsed")!;
@@ -149,6 +147,11 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
   expect(amount.getBoundingClientRect().right).toBeLessThanOrEqual(
     el.getBoundingClientRect().right,
   );
+  await userEvent.click(summary);
+  await list.updateComplete;
+  expect(summary.querySelector(".dishes")).toBeNull();
+  expect(summary.querySelector(".elapsed")?.textContent).toBe("2 min");
+  expect(row.querySelector(".meta")?.textContent).toContain("€125.95");
 });
 
 it("keeps former order numbers away from the move and Pay controls in a till column", async () => {
@@ -253,7 +256,7 @@ it("on a 390 px phone, an opened Counter order's items start on its 16 px text c
 
   const item = opened!.querySelector<HTMLElement>(".order-preview li")!;
   const number = opened!.querySelector<HTMLElement>(".number")!;
-  expect(getComputedStyle(item.parentElement!).listStylePosition).toBe("inside");
+  expect(getComputedStyle(item).listStyleType).toBe("none");
   expect(item.getBoundingClientRect().left).toBeCloseTo(number.getBoundingClientRect().left, 0);
   expect(number.getBoundingClientRect().left - opened!.getBoundingClientRect().left).toBeCloseTo(
     16,

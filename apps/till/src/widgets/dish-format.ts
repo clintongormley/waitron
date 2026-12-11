@@ -1,6 +1,7 @@
 import {
   compareDecimal,
   decimal,
+  formatQuantityName,
   resolveEnabledContentText,
   resolveSnapshotText,
 } from "@waitron/shared";
@@ -58,7 +59,7 @@ export function countedNameText(n: string | null, name: string): string {
 }
 
 export function dishQuantityText(name: string, quantity: string): string {
-  return `${quantityText(quantity)} × ${name}`;
+  return formatQuantityName(quantityText(quantity), name);
 }
 
 export function countedExtraText(name: string, quantity: string): string {
@@ -89,8 +90,6 @@ export function serveListed(
   return dishes.map((dish) => ({ lineId: dish.lineId, quantity: trimQuantity(dish.quantity) }));
 }
 
-/** "0.5 kg Pulpo"; a line counted in Each, or whose unit has no word, shows no unit:
- * "2× Croqueta". */
 export function dishLine(
   line: {
     quantity: string;
@@ -100,20 +99,39 @@ export function dishLine(
   name: string,
 ): string {
   const unit = line.soldInEach ? "" : unitText(line.unitName);
-  return `${withUnit(line.quantity, unit)}${unit === "" ? "×" : ""} ${name}`;
+  const quantity = withUnit(line.quantity, unit);
+  return unit === "" ? formatQuantityName(quantity, name) : `${quantity} ${name}`;
 }
 
-/** A measured extra shows its amount and unit, as {@link dishLine} does; a counted one its count. */
+export function kitchenExtraLabel(extra: {
+  name: string;
+  perDish?: number;
+  amount?: string;
+  unitName?: Record<string, string>;
+}): string {
+  if (extra.amount !== undefined && extra.unitName !== undefined)
+    return dishLine({ quantity: extra.amount, unitName: extra.unitName }, extra.name);
+  return extra.perDish !== undefined && extra.perDish > 1
+    ? formatQuantityName(String(extra.perDish), extra.name)
+    : extra.name;
+}
+
 export function extraLine(extra: {
   name: string;
-  quantity: string;
+  amountPerDish?: string;
   unitName: Record<string, string> | null;
   soldInEach: boolean;
   perDish: number;
 }): string {
-  if (extra.unitName !== null && !extra.soldInEach)
-    return `${extra.name} ${quantityText(extra.quantity, extra.unitName)}`;
-  return extra.perDish > 1 ? `${extra.name} x${extra.perDish}` : extra.name;
+  if (extra.unitName === null || extra.soldInEach)
+    return kitchenExtraLabel({ name: extra.name, perDish: extra.perDish });
+  return extra.amountPerDish === undefined
+    ? extra.name
+    : kitchenExtraLabel({
+        name: extra.name,
+        amount: extra.amountPerDish,
+        unitName: extra.unitName,
+      });
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

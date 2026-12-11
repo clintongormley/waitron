@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as shared from "./index.js";
 import { perDishExtraPicks, perDishOptionQuantity } from "./quantity.js";
 
 describe("perDishOptionQuantity", () => {
@@ -36,4 +37,10 @@ describe("perDishExtraPicks", () => {
   it("rounds to a whole pick", () => {
     expect(perDishExtraPicks("5", "3", "1")).toBe(2);
   });
+});
+
+it("joins a formatted quantity and its name through the public formatter", () => {
+  expect(shared).toHaveProperty("formatQuantityName", expect.any(Function));
+  expect(shared.formatQuantityName("2", "Croquette")).toBe("2 × Croquette");
+  expect(shared.formatQuantityName("1 000", "Croquettes")).toBe("1 000 × Croquettes");
 });

@@ -5,6 +5,7 @@ import type { OrderLine } from "../state/working-order.js";
 import {
   askedPrompt,
   closedZonePrompt,
+  lateSendPrompt,
   showMarkedLateSend,
   withRest,
   type LateSendPrompt,
@@ -243,4 +244,16 @@ describe("withRest", () => {
     expect(withRest(prompt, [coffee], rest).rest).toBe(rest);
     expect(withRest(prompt, [], rest).rest).toBeUndefined();
   });
+});
+
+it("puts a repeated extra's count first and leaves a single extra bare", () => {
+  const dish = {
+    ...steak,
+    extras: [
+      { listId: "toppings", productId: "cheese", name: "Cheese", quantity: 2, price: "1.00" },
+      { listId: "toppings", productId: "bacon", name: "Bacon", quantity: 1, price: "1.00" },
+    ],
+  };
+  const prompt = lateSendPrompt([dish], [lunch], "extras", vi.fn(), vi.fn());
+  expect(prompt.dishes[0]?.extras).toEqual(["2 × Cheese", "Bacon"]);
 });

@@ -105,6 +105,7 @@ export class MakeNowController {
               typeof extra.name === "string" &&
               "quantity" in extra &&
               typeof extra.quantity === "string" &&
+              (!("amountPerDish" in extra) || typeof extra.amountPerDish === "string") &&
               "unitName" in extra &&
               (extra.unitName === null || textMap(extra.unitName)) &&
               "soldInEach" in extra &&

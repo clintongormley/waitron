@@ -1373,11 +1373,11 @@ describe("till-app session activity", () => {
       el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.querySelectorAll("li"),
     ).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent).toContain(
-      "2× Lager",
+      "2 × Lager",
     );
     await toCounter(el);
     expect(el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent).toContain(
-      "2× Lager",
+      "2 × Lager",
     );
     expect(localStorage.getItem("waitron.makeNow.till-dev")).toContain("lager-1");
     el.remove();
@@ -1385,7 +1385,7 @@ describe("till-app session activity", () => {
     await flush(reloaded.el);
     expect(
       reloaded.el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent,
-    ).toContain("2× Lager");
+    ).toContain("2 × Lager");
     reloaded.el
       .shadowRoot!.querySelector("till-make-now")!
       .shadowRoot!.querySelector("button")!
@@ -1394,7 +1394,7 @@ describe("till-app session activity", () => {
     expect(localStorage.getItem("waitron.makeNow.till-dev")).toBeNull();
     expect(
       reloaded.el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent,
-    ).not.toContain("2× Lager");
+    ).not.toContain("2 × Lager");
   });
 
   const oldDrink = {
@@ -1484,18 +1484,18 @@ describe("till-app session activity", () => {
     const { el } = await mountApp(overrides);
     await toCounter(el);
     const restoredReads = read.mock.calls.length;
-    expect(cards(el)).toEqual(["1× Hake", "1× Water"]);
+    expect(cards(el)).toEqual(["1 × Hake", "1 × Water"]);
 
     reply = () => Promise.resolve(Response.json({ cancelledLineIds: [voided.lineId] }));
     change("change", '[{"type":"ticket_items"}]');
-    await vi.waitFor(() => expect(cards(el)).toEqual(["1× Water"]));
+    await vi.waitFor(() => expect(cards(el)).toEqual(["1 × Water"]));
     expect(restoredReads).toBe(1);
     expect(JSON.parse(localStorage.getItem(storage)!)).toEqual([kept]);
     el.remove();
 
     const reloaded = (await mountApp(overrides)).el;
     await toCounter(reloaded);
-    expect(cards(reloaded)).toEqual(["1× Water"]);
+    expect(cards(reloaded)).toEqual(["1 × Water"]);
     let answer!: (value: Response) => void;
     const pending = new Promise<Response>((resolve) => (answer = resolve));
     reply = () => pending;
@@ -1510,7 +1510,7 @@ describe("till-app session activity", () => {
     expect(counter(reloaded)).not.toBeNull();
     answer(Response.json({ cancelledLineIds: [kept.lineId] }));
     await flush(reloaded);
-    expect(cards(reloaded)).toEqual(["1× Water"]);
+    expect(cards(reloaded)).toEqual(["1 × Water"]);
     expect(JSON.parse(localStorage.getItem(storage)!)).toEqual([kept]);
   });
 
@@ -1733,10 +1733,10 @@ describe("till-app session activity", () => {
     );
   });
 
-  it("drops a stored item whose extras are written out rather than data", async () => {
+  it("restores stored extras with usable amounts and drops malformed extras", async () => {
     const stored = {
       name: "Lager",
-      quantity: "1.000",
+      quantity: "2.000",
       unitName: null,
       soldInEach: true,
       optionSnapshots: [],
@@ -1750,7 +1750,22 @@ describe("till-app session activity", () => {
           ...stored,
           lineId: "good",
           extras: [
-            { name: "Lime", quantity: "2.000", unitName: null, soldInEach: true, perDish: 2 },
+            { name: "Lime", quantity: "4.000", unitName: null, soldInEach: true, perDish: 2 },
+            {
+              name: "Cheese",
+              quantity: "0.500",
+              amountPerDish: "0.250",
+              unitName: { en: "kg" },
+              soldInEach: false,
+              perDish: 1,
+            },
+            {
+              name: "Ham",
+              quantity: "0.500",
+              unitName: { en: "kg" },
+              soldInEach: false,
+              perDish: 1,
+            },
           ],
         },
       ]),
@@ -1759,7 +1774,11 @@ describe("till-app session activity", () => {
     await flush(el);
     const card = el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent;
     expect(card).not.toContain("Cider");
-    expect(card).toContain("+ Lime x2");
+    expect(card).toContain("2 × Lager");
+    expect(card).toContain("+ 2 × Lime");
+    expect(card).toMatch(/\+ 0[.,]25 kg Cheese/);
+    expect(card).toContain("+ Ham");
+    expect(card).not.toMatch(/0[.,]5 kg/);
   });
 
   it("keeps Done usable when site data methods throw", async () => {

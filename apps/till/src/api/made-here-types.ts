@@ -3,6 +3,7 @@ import type { OptionSnapshot } from "@waitron/shared";
 export interface MadeHereExtra {
   name: string;
   quantity: string;
+  amountPerDish?: string;
   unitName: Record<string, string> | null;
   soldInEach: boolean;
   perDish: number;
