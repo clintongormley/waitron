@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -426,7 +426,8 @@ export class HoursApprovalQueue extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
     if (this.isConnected && this.dashboard && this.reading && !this.queue && !this.readError) {
       this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
     } else this.#clearFirstRead();
