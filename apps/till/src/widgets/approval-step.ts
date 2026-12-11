@@ -16,8 +16,8 @@ export interface ApprovalAsked {
   reason?: string;
 }
 
-/** A side panel leaving its rows less than this cannot show Who approves above the stuck buttons,
- * so the step rises from the bottom instead. */
+/** A side panel whose height cap leaves its rows less than this cannot show Who approves above the
+ * stuck buttons, so the step rises from the bottom instead. */
 const PANEL_ROWS_MIN_PX = 240;
 
 /** What is being approved, as one muted line, then Who approves, the PIN and the buttons. The host
@@ -50,9 +50,13 @@ export function leaveApproval(root: ParentNode, reason: LeaveReason, proceed: ()
   else step.requestLeave(reason, proceed);
 }
 
-/** Whether `sheet`, drawn as a side panel, leaves the step too little room. */
+/** Whether `sheet`, drawn as a side panel, leaves the step too little room. The room is what the
+ * panel's height cap leaves its rows, not their height now, which a short step keeps low. */
 export function panelTooShort(sheet: WtStepSheet | null): boolean {
   if (sheet === null || !sheet.hasAttribute("data-sheet-panel")) return false;
-  const rows = sheet.shadowRoot?.querySelector<HTMLElement>(".rows");
-  return rows !== null && rows !== undefined && rows.clientHeight < PANEL_ROWS_MIN_PX;
+  const panel = sheet.shadowRoot?.querySelector<HTMLElement>(".sheet");
+  const rows = panel?.querySelector<HTMLElement>(".rows");
+  if (panel === null || panel === undefined || rows === null || rows === undefined) return false;
+  const cap = parseFloat(getComputedStyle(panel).maxHeight);
+  return cap - (panel.offsetHeight - rows.clientHeight) < PANEL_ROWS_MIN_PX;
 }

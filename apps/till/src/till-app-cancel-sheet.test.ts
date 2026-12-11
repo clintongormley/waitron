@@ -1684,6 +1684,29 @@ describe("a table's dish cancel the box says would close the bill", () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
   };
 
+  it("at 1280 × 800 keeps the step nobody can approve in the side panel, at the Why? step's left edge", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: vi.fn().mockResolvedValue([]),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await frames();
+    expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+    const sheetBox = () =>
+      stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+    const whyLeft = sheetBox().left;
+    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    await expect.poll(() => approval(el)).not.toBeNull();
+    await expect
+      .poll(() => approval(el)!.shadowRoot!.querySelector(".prompt")?.textContent?.trim())
+      .toBe(t("override.no_supervisors"));
+    await frames(4);
+    expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+    expect(sheetBox().left).toBe(whyLeft);
+  });
+
   it("draws what is being approved in the muted colour of the sheets' other muted lines", async () => {
     const el = await tableWithSentWine({
       previewAdjustment: needsPin(),
