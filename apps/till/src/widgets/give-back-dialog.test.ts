@@ -2151,7 +2151,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
-  it("no longer sends a card or a cash correction's receipt to Find a bill", async () => {
+  it("does not send a card or a cash correction's receipt to Find a bill", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2270,7 +2270,7 @@ describe("sending", () => {
       },
     );
 
-    it("says nothing of a receipt printer for a full invoice's corrective invoice", async () => {
+    it("says nothing of a receipt printer for a full invoice's invoice correction", async () => {
       const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
       el.fullInvoice = true;
       await el.updateComplete;
