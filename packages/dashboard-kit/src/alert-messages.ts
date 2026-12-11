@@ -56,7 +56,12 @@ export function hasAlertMessage(code: string): boolean {
 
 const DECIMAL = /^-?\d+(?:\.\d+)?$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DAY_LOCALES = { en: "en-GB", es: "es-ES" };
+const MINUTE_LOCALES = { en: "en-GB", es: "es-ES" };
+const DAY_LOCALES = {
+  ...MINUTE_LOCALES,
+  "ca-ES": "ca-ES",
+  "ca-ES-valencia": "ca-ES-valencia",
+};
 
 // `en` alone writes "Oct 25, 2026"; the alert's wording is written for "25 Oct 2026". The day is
 // read and written at UTC so the reader's own zone cannot move it.
@@ -74,7 +79,7 @@ function formatMinute(value: unknown, l: string): string {
   const at = new Date(value);
   if (Number.isNaN(at.getTime()) || at.toISOString() !== value) return "—";
   // This text also goes straight into toast messages, where a date and time must wrap together.
-  return formatRecentMinute(at, pickLocale(DAY_LOCALES, l)).replaceAll(" ", "\u00a0");
+  return formatRecentMinute(at, pickLocale(MINUTE_LOCALES, l)).replaceAll(" ", "\u00a0");
 }
 
 function formatParam(value: unknown): string {

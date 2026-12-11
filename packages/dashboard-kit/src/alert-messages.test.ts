@@ -199,6 +199,10 @@ describe("formatBytes", () => {
 registerAlertMessages({ "test.dated": { en: "On {when:date}.", es: "ES {when:date}." } });
 
 describe("a date placeholder", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])("localizes a date slot for %s", (locale) => {
+    expect(alertMessage("test.dated", { when: "2026-11-02" }, locale)).toBe("On 2 de nov. 2026.");
+  });
+
   it("writes a calendar day the way the alert's language writes it, whatever the region", () => {
     for (const l of ["en", "en-GB"]) {
       expect(alertMessage("test.dated", { when: "2026-10-25" }, l)).toBe("On 25 Oct 2026.");
@@ -270,6 +274,16 @@ describe("a minute placeholder", () => {
       expect(alertMessage("test.minute", { when }, "es")).toBe(
         `ES ${today[0]!.toUpperCase()}${today.slice(1)}\u00a009:12.`,
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"])("keeps English minute labels for %s", (locale) => {
+    vi.setSystemTime(new Date(2025, 2, 14, 12));
+    try {
+      const when = new Date(2025, 2, 14, 9, 12, 40).toISOString();
+      expect(alertMessage("test.minute", { when }, locale)).toBe("At Today\u00a009:12.");
     } finally {
       vi.useRealTimers();
     }

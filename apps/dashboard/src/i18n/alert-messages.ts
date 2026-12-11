@@ -23,10 +23,16 @@ type Words = {
 const COPY_NEWER_CLAIM: Words = {
   en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
   es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
+  "ca-ES":
+    "La destinació indica que un altre servidor pot haver pres el relleu de la còpia. La còpia continuarà aturada encara que reiniciïs el servidor.",
+  "ca-ES-valencia":
+    "La destinació indica que un altre servidor pot haver pres el relleu de la còpia. La còpia continuarà parada encara que reinicies el servidor.",
 };
 const COPY_REFUSED: Words = {
   en: "No new changes from this box are reaching it.",
   es: "No le llegan cambios nuevos de este servidor.",
+  "ca-ES": "No hi arriben canvis nous d’aquest servidor.",
+  "ca-ES-valencia": "No hi arriben canvis nous d’este servidor.",
 };
 
 const HOST_SILENT_AFTER_START: Words = {
@@ -91,166 +97,252 @@ export const ALERT_MESSAGES: Readonly<
   "backup.destination_overdue": {
     en: "Backups to “{destination}” are overdue, or the destination could not be checked.",
     es: "Las copias de seguridad en «{destination}» están atrasadas o no se ha podido comprobar el destino.",
+    "ca-ES":
+      "Les còpies de seguretat a «{destination}» van amb retard o no s’ha pogut comprovar la destinació.",
   },
   "backup.destination_failed": {
     en: "The last backup to “{destination}” failed.",
     es: "La última copia de seguridad en «{destination}» falló.",
+    "ca-ES": "Ha fallat l’última còpia de seguretat a «{destination}».",
   },
   "backup.run_stopped": {
     en: "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue. {errorCode:backup_stop}",
     es: "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan. {errorCode:backup_stop}",
+    "ca-ES":
+      "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació. No s’ha desat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
+    "ca-ES-valencia":
+      "L’última còpia de seguretat es va parar abans d’arribar a cap destinació. No s’ha guardat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
     variants: {
       spaceLow: {
         mode: "replace",
         en: "Backup not made: it needs {neededBytes:bytes} free and the disk has {availableBytes:bytes}.",
         es: "Copia no hecha: necesita {neededBytes:bytes} libres y el disco tiene {availableBytes:bytes}.",
+        "ca-ES":
+          "Còpia no feta: calen {neededBytes:bytes} lliures i el disc en té {availableBytes:bytes}.",
       },
     },
   },
   "start.shutdown_paused": {
     en: "The final backup check failed during shutdown.",
     es: "Falló la comprobación de la última copia durante el apagado.",
+    "ca-ES": "Ha fallat la comprovació de l’última còpia mentre s’apagava el servidor.",
   },
   "start.shutdown_upload_stalled": {
     en: "The final backup upload timed out.",
     es: "Se agotó el tiempo de espera al enviar la última copia de seguridad.",
+    "ca-ES": "S’ha esgotat el temps d’espera en enviar l’última còpia de seguretat.",
   },
   "start.unplanned_stop": {
     en: "The box stopped without warning.",
     es: "El servidor se detuvo sin aviso.",
+    "ca-ES": "El servidor es va aturar sense avís.",
+    "ca-ES-valencia": "El servidor es va parar sense avís.",
   },
   "start.selling_unconfirmed": {
     en: "The box started without confirming from its backup that it was still the main box.",
     es: "El servidor arrancó sin confirmar en su copia de seguridad que seguía siendo el principal.",
+    "ca-ES":
+      "El servidor s’ha engegat sense confirmar amb la còpia de seguretat que encara era el principal.",
+    "ca-ES-valencia":
+      "El servidor ha arrancat sense confirmar amb la còpia de seguretat que encara era el principal.",
   },
   "start.replaced": {
     en: "This box has been replaced. Leave it switched off.",
     es: "Este servidor se ha sustituido. Déjalo apagado.",
+    "ca-ES": "Aquest servidor s’ha substituït. Deixa’l apagat.",
+    "ca-ES-valencia": "Este servidor s’ha substituït. Deixa’l apagat.",
   },
   "backup.archives_deleted": {
     en: "Low disk space: the box deleted its {count} oldest backups ({date:date}).",
     es: "Poco espacio en disco: el servidor borró sus {count} copias más antiguas ({date:date}).",
+    "ca-ES":
+      "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues ({date:date}).",
     one: {
       param: "count",
       en: "Low disk space: the box deleted its oldest backup ({date:date}).",
       es: "Poco espacio en disco: el servidor borró su copia de seguridad más antigua ({date:date}).",
+      "ca-ES":
+        "Poc espai al disc: el servidor ha esborrat la còpia de seguretat més antiga ({date:date}).",
     },
     variants: {
       severalDays: {
         mode: "replace",
         en: "Low disk space: the box deleted its {count} oldest backups ({date:date} to {lastDate:date}).",
         es: "Poco espacio en disco: el servidor borró sus {count} copias más antiguas (del {date:date} al {lastDate:date}).",
+        "ca-ES":
+          "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues (entre {date:date} i {lastDate:date}).",
       },
     },
   },
   "backup.disabled": {
     en: "No copy of your data is being kept: there are no scheduled backups, and the continuous copy is off or not up to date.",
     es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia continua está desactivada o no está al día.",
+    "ca-ES":
+      "No es desa cap còpia de les teves dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
+    "ca-ES-valencia":
+      "No es guarda cap còpia de les teues dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
     variants: {
       toSpare: {
         mode: "replace",
         en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
         es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante.",
+        "ca-ES":
+          "No es desa cap còpia al dia de les teves dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
+        "ca-ES-valencia":
+          "No es guarda cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
       },
     },
   },
   "backup.archive_settings_unusable": {
     en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
     es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
+    "ca-ES":
+      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. Les vendes continuen.",
+    "ca-ES-valencia":
+      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
   },
   "backup.stream_behind": {
     en: "The continuous copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
     es: "La copia continua lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
+    "ca-ES":
+      "La còpia contínua porta {minutes} minuts de retard: encara no inclou les vendes més recents. Les vendes continuen.",
     variants: {
       toSpare: {
         mode: "replace",
         en: "The spare copy is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue.",
         es: "La copia de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan.",
+        "ca-ES":
+          "La còpia al servidor en espera porta {seconds} segons de retard mentre {phase:spare_copy_phase}. Les vendes continuen.",
       },
     },
   },
   "backup.stream_retention_blocked": {
     en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally.",
     es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+    "ca-ES":
+      "Es conserven les còpies antigues a la ubicació de la còpia de seguretat perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
     variants: {
       toSpare: {
         mode: "replace",
         en: "Old copies on the standby box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
         es: "No se están limpiando las copias antiguas del servidor en espera porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        "ca-ES":
+          "Es conserven les còpies antigues al servidor en espera perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
       },
     },
   },
   "backup.stream_paused": {
     en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
     es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+    "ca-ES":
+      "La còpia contínua està en pausa: ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
     variants: {
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
         es: "La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        "ca-ES":
+          "La còpia al servidor en espera està en pausa: ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+        "ca-ES-valencia":
+          "La còpia al servidor en espera està en pausa: ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
       },
     },
   },
   "backup.stream_refused": {
     en: "The continuous copy was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
     es: "Se ha rechazado la copia continua. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
+    "ca-ES":
+      "S’ha rebutjat la còpia contínua. {reason:bucket_copy_refusal} Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
+    "ca-ES-valencia":
+      "S’ha rebutjat la còpia contínua. {reason:bucket_copy_refusal} Si un altre servidor ha substituït este servidor, apaga este servidor.",
     variants: {
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box was refused. {reason:standby_copy_refusal}",
         es: "Se ha rechazado la copia en el servidor en espera. {reason:standby_copy_refusal}",
+        "ca-ES": "S’ha rebutjat la còpia al servidor en espera. {reason:standby_copy_refusal}",
       },
     },
   },
   "backup.stream_settings_unusable": {
     en: "{reason:bucket_copy_settings}",
     es: "{reason:bucket_copy_settings}",
+    "ca-ES": "{reason:bucket_copy_settings}",
     variants: {
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
         es: "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+        "ca-ES":
+          "La còpia al servidor en espera no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+        "ca-ES-valencia":
+          "La còpia al servidor en espera no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
       },
     },
   },
   "backup.stream_bucket_unusable": {
     en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
     es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
+    "ca-ES":
+      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no funcioni o que la ubicació ja no admeti la comprovació amb què Waitron evita que dos servidors sobreescriguin la còpia de l’altre.",
+    "ca-ES-valencia":
+      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no funcione o que la ubicació ja no admeta la comprovació amb què Waitron evita que dos servidors sobreescriguen la còpia de l’altre.",
     variants: {
       toSpare: {
         mode: "replace",
         en: "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
         es: "El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan.",
+        "ca-ES":
+          "El servidor en espera no rep les dades del restaurant: aquest servidor no hi pot contactar o el servidor en espera el rebutja. Les vendes continuen.",
+        "ca-ES-valencia":
+          "El servidor en espera no rep les dades del restaurant: este servidor no hi pot contactar o el servidor en espera el rebutja. Les vendes continuen.",
       },
     },
   },
   "backup.stream_stopped": {
     en: "The continuous copy is stopped. New changes are not reaching it. Sales continue.{reason:bucket_copy_stop}",
     es: "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.{reason:bucket_copy_stop}",
+    "ca-ES":
+      "La còpia contínua està aturada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+    "ca-ES-valencia":
+      "La còpia contínua està parada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
         en: "The continuous copy needs a new backup key.",
         es: "La copia continua necesita una nueva clave de las copias.",
+        "ca-ES": "La còpia contínua necessita una clau nova de les còpies.",
       },
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue.{reason:bucket_copy_stop}",
         es: "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan.{reason:bucket_copy_stop}",
+        "ca-ES":
+          "La còpia al servidor en espera no funciona i els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
       },
     },
   },
   "backup.sealed_state_failed": {
     en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
     es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
+    "ca-ES":
+      "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han desat mai. {errorCode:sealed_state}",
+    "ca-ES-valencia":
+      "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han guardat mai. {errorCode:sealed_state}",
   },
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
     es: "Al servidor le quedan {freeBytes:bytes} de espacio en disco. Todo sigue funcionando, pero si se llena no se podrá guardar nada. Mira qué ocupa espacio en Estado del servidor.",
+    "ca-ES":
+      "Al servidor li queden {freeBytes:bytes} d’espai al disc. Tot continua funcionant, però si el disc s’omple no es podrà desar res. Pots veure què ocupa espai a Estat del servidor.",
+    "ca-ES-valencia":
+      "Al servidor li queden {freeBytes:bytes} d’espai al disc. Tot continua funcionant, però si el disc s’omple no es podrà guardar res. Pots veure què ocupa espai a Estat del servidor.",
   },
   "storage.disk_full": {
     en: "The box is out of disk space: nothing can be saved.",
     es: "El servidor no tiene espacio en disco: no se puede guardar nada.",
+    "ca-ES": "El disc del servidor és ple: no es pot desar res.",
+    "ca-ES-valencia": "El disc del servidor està ple: no es pot guardar res.",
   },
   "append_only.triggers_restored": {
     en: "A record protection was missing at start and was put back.",
@@ -259,6 +351,10 @@ export const ALERT_MESSAGES: Readonly<
   "restore.first_start_failed": {
     en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
     es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+    "ca-ES":
+      "Aquest servidor no s’ha pogut acabar de configurar després de la restauració. Les vendes continuen, però el servidor no copiarà a la ubicació de la còpia de seguretat fins que no estigui configurat. Ho torna a provar cada cop que s’engega.",
+    "ca-ES-valencia":
+      "Este servidor no s’ha pogut acabar de configurar després de la restauració. Les vendes continuen, però el servidor no copiarà a la ubicació de la còpia de seguretat fins que no estiga configurat. Ho torna a provar cada vegada que arranca.",
   },
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
@@ -729,6 +825,10 @@ export const ALERT_WORDS: Readonly<
       pointer_changed: {
         en: "Another box may be writing this venue's copy to the same backup location. Use “Change backup location” in Backups only if you know this box is serving the venue.",
         es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local.",
+        "ca-ES":
+          "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que aquest servidor dona servei al local.",
+        "ca-ES-valencia":
+          "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que este servidor dona servei al local.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
@@ -739,6 +839,10 @@ export const ALERT_WORDS: Readonly<
       pointer_changed: {
         en: "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
         es: "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+        "ca-ES":
+          "Un altre servidor pot estar copiant les dades al servidor en espera. Si aquest servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+        "ca-ES-valencia":
+          "Un altre servidor pot estar copiant les dades al servidor en espera. Si este servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
@@ -749,11 +853,17 @@ export const ALERT_WORDS: Readonly<
       folder_in_use: {
         en: "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
         es: "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+        "ca-ES":
+          "La còpia contínua no s’ha iniciat perquè aquesta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+        "ca-ES-valencia":
+          "La còpia contínua no s’ha iniciat perquè esta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
       },
     },
     otherwise: {
       en: "The continuous copy has not started because its settings could not be used safely.",
       es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
+      "ca-ES":
+        "La còpia contínua no s’ha iniciat perquè no s’han pogut fer servir els seus ajustos amb seguretat.",
     },
   },
   // These sentences extend the stopped-copy message only for a recognised reason.
@@ -762,26 +872,33 @@ export const ALERT_WORDS: Readonly<
       supervisor_failed: {
         en: " The copy service failed.",
         es: " Ha fallado el servicio de copia.",
+        "ca-ES": " Ha fallat el servei de còpia.",
       },
       start_failed: {
         en: " The box could not start the copy.",
         es: " El servidor no ha podido iniciar la copia.",
+        "ca-ES": " El servidor no ha pogut iniciar la còpia.",
       },
       litestream_unavailable: {
         en: " The box could not run the copy program.",
         es: " El servidor no ha podido ejecutar el programa de copia.",
+        "ca-ES": " El servidor no ha pogut executar el programa de còpia.",
       },
       reseal_required: {
         en: " The box could not prepare the recovery data.",
         es: " El servidor no ha podido preparar los datos de recuperación.",
+        "ca-ES": " El servidor no ha pogut preparar les dades de recuperació.",
       },
       no_membership: {
         en: " The box has no record linking it to this venue.",
         es: " El servidor no tiene un registro que lo vincule a este local.",
+        "ca-ES": " El servidor no té cap registre que el vinculi amb aquest local.",
+        "ca-ES-valencia": " El servidor no té cap registre que el vincule amb este local.",
       },
       pointer_missing: {
         en: " The box could not find or create the copy marker.",
         es: " El servidor no ha podido encontrar ni crear el marcador de la copia.",
+        "ca-ES": " El servidor no ha pogut trobar ni crear el marcador de la còpia.",
       },
     },
     otherwise: { en: "", es: "" },
@@ -791,13 +908,19 @@ export const ALERT_WORDS: Readonly<
       upload: {
         en: "changes wait to be sent to the spare",
         es: "hay cambios pendientes de enviar al servidor de reserva",
+        "ca-ES": "hi ha canvis pendents d’enviar al servidor en espera",
       },
       apply: {
         en: "received changes wait to be applied",
         es: "hay cambios recibidos pendientes de aplicar",
+        "ca-ES": "hi ha canvis rebuts pendents d’aplicar",
       },
     },
-    otherwise: { en: "the copy is pending", es: "la copia está pendiente" },
+    otherwise: {
+      en: "the copy is pending",
+      es: "la copia está pendiente",
+      "ca-ES": "la còpia està pendent",
+    },
   },
   job_name: {
     words: {
@@ -942,11 +1065,19 @@ export const ALERT_WORDS: Readonly<
       "recovery.state_incomplete": {
         en: "Some of the box's own files that every backup must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
         es: "Faltan algunos archivos propios del servidor que toda copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        "ca-ES":
+          "Falten fitxers del servidor que tota còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
+        "ca-ES-valencia":
+          "Falten fitxers del servidor que tota còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
       },
     },
     otherwise: {
       en: "Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.",
       es: "Waitron lo vuelve a intentar en la próxima copia programada. Si el mensaje sigue, es un fallo de Waitron o de este servidor.",
+      "ca-ES":
+        "Waitron ho torna a provar amb la pròxima còpia programada. Si el missatge continua apareixent, és una fallada de Waitron o d’aquest servidor.",
+      "ca-ES-valencia":
+        "Waitron ho torna a provar amb la pròxima còpia programada. Si el missatge continua apareixent, és una fallada de Waitron o d’este servidor.",
     },
   },
   sealed_state: {
@@ -954,15 +1085,24 @@ export const ALERT_WORDS: Readonly<
       "storage.disk_full": {
         en: "The box's disk is full.",
         es: "El disco del servidor está lleno.",
+        "ca-ES": "El disc del servidor és ple.",
+        "ca-ES-valencia": "El disc del servidor està ple.",
       },
       "recovery.state_incomplete": {
         en: "Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
         es: "Las ventas continúan. Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        "ca-ES":
+          "Les vendes continuen. Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
+        "ca-ES-valencia":
+          "Les vendes continuen. Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
       },
     },
     otherwise: {
       en: "Sales continue. Each start tries again.",
       es: "Las ventas continúan. Cada arranque lo vuelve a intentar.",
+      "ca-ES": "Les vendes continuen. El servidor ho torna a provar cada cop que s’engega.",
+      "ca-ES-valencia":
+        "Les vendes continuen. El servidor ho torna a provar cada vegada que arranca.",
     },
   },
   // Why the box's time service is not keeping its clock right, by the `reason` param of
