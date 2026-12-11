@@ -581,7 +581,7 @@ const asRec = (v: unknown): Record<string, unknown> => v as Record<string, unkno
 
 describe("POST /setup-api/provision — orchestration, onboarding intent, cert gate, latch", () => {
   it.each([true, false])(
-    "saves the held Demo administrator with Cloud selected: %s",
+    "checks the Demo binding and saves the administrator with Cloud selected: %s",
     async (selected) => {
       const app = new Hono();
       const tab = randomUUID();
@@ -622,7 +622,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       const request = {
         ...body,
         ...(selected && { demoCloudSignIn: true }),
-        venue: { ...venue, admin: { ...admin, pin: "", password: "" } },
+        venue: { ...venue, admin: selected ? admin : { ...admin, pin: "", password: "" } },
       };
       const headers = { origin: "https://box.test", "x-waitron-setup-cloud-tab": tab };
       expect((await postProvision(app, request, headers)).status).toBe(409);
@@ -640,12 +640,15 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
         false,
         ...(selected ? [true] : []),
       );
-      expect(provisionRequests[0]?.venue.admin).toMatchObject({
-        passwordHash: "saved-password",
-        pinHash: "saved-pin",
-      });
-      if (selected) expect(publishSetupSignIn).toHaveBeenCalledExactlyOnceWith(binding, NODE_ID);
-      else expect(publishSetupSignIn).not.toHaveBeenCalled();
+      const saved = provisionRequests[0]!.venue.admin;
+      if (selected) {
+        expect(await verifyPassword("correct-horse-battery", saved.passwordHash)).toBe(true);
+        expect(await verifyPin("1357", saved.pinHash)).toBe(true);
+        expect(publishSetupSignIn).toHaveBeenCalledExactlyOnceWith(binding, NODE_ID);
+      } else {
+        expect(saved).toMatchObject({ passwordHash: "saved-password", pinHash: "saved-pin" });
+        expect(publishSetupSignIn).not.toHaveBeenCalled();
+      }
     },
   );
 
