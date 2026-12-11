@@ -506,6 +506,7 @@ export const valencianPay = {
   "bill_pay.waiting_prompt": "Acosta o inserix la targeta",
   "bill_pay.way_contribution_hint": "introduïx-lo",
   "bill_pay.way_share": "Dividix a parts iguals",
+  "bill_pay.zero_menu_confirm": "Confirmar el cobrament tanca la comanda i n’obri el tiquet.",
   "card.collecting": "Acosta o inserix la targeta…",
   "card.invalid_amount": "Targeta rebutjada: import no admés",
   "card.not_permitted": "Targeta rebutjada: pagament no permés",
@@ -515,6 +516,7 @@ export const valencianPay = {
   "other_card.tap": "Després prem el botó de baix.",
   "other_card.type_amount": "Introduïx {amount} en el datàfon.",
   "other_card.wait": "Espera que el datàfon confirme el cobrament.",
+  "paid.open_delivery": "Obri les opcions de lliurament",
   "paid.own_receipt_after_card":
     "El tiquet separat s’imprimix quan s’accepta el pagament amb targeta",
   "paid.receipt_printed": "Tiquet imprés a {printer}",

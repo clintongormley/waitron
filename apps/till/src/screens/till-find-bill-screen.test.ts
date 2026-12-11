@@ -508,7 +508,7 @@ it("a row opens on a click only while the screen is active and not busy", async 
   expect(row(el)?.disabled ?? true).toBe(true);
   expect(opened).not.toHaveBeenCalled();
 });
-it("custom dates mark each field and never query until a valid range is chosen", async () => {
+it("custom dates show one field error and never query until a valid range is chosen", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   await choose(el, "custom");
@@ -519,22 +519,28 @@ it("custom dates mark each field and never query until a valid range is chosen",
       .dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
       );
-  const from = dateFilter(el).shadowRoot!.querySelector('wt-input[name="from"]')!;
-  const to = dateFilter(el).shadowRoot!.querySelector('wt-input[name="to"]')!;
-  await (from as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-  expect(from.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-  expect(to.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-  expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe("The date range is invalid.");
+  const from = dateFilter(el).shadowRoot!.querySelector('wt-input[name="from"]')!.shadowRoot!;
+  const to = dateFilter(el).shadowRoot!.querySelector('wt-input[name="to"]')!.shadowRoot!;
+  const refusal = page.getByText("The date range is invalid.", { exact: true });
+  await vi.waitFor(() => expect(refusal.all()).toHaveLength(1));
+  await expect.element(refusal).toBeVisible();
+  expect(words(from.querySelector('[part="error"]'))).toBe("The date range is invalid.");
+  expect(from.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+  expect(to.querySelector('[part="error"]')).toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("From / To");
   change("from", "2026-10-25");
   change("to", "2026-10-01");
   await el.updateComplete;
   expect(requests(fetcher)).toHaveLength(1);
-  expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-    "The date range is invalid.",
-  );
+  await vi.waitFor(() => expect(to.querySelector('[part="error"]')).not.toBeNull());
+  expect(refusal.all()).toHaveLength(1);
+  await expect.element(refusal).toBeVisible();
+  expect(from.querySelector('[part="error"]')).toBeNull();
+  expect(words(to.querySelector('[part="error"]'))).toBe("The date range is invalid.");
+  expect(to.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   change("to", "2026-10-26");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await expect.element(refusal).not.toBeInTheDocument();
   expect(Object.fromEntries(requests(fetcher)[1]!.searchParams)).toMatchObject({
     preset: "custom",
     from: "2026-10-25",

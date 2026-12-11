@@ -163,7 +163,6 @@ export class TillFindBillScreen extends LitElement {
   @state() private dates: FindBillDates = { preset: "today" };
   @state() private dateFrom = "";
   @state() private dateTo = "";
-  @state() private dateInvalid = false;
   @state() private search = "";
   @state() private staffId?: string;
   @state() private kind: (typeof kinds)[number] = "any";
@@ -442,7 +441,7 @@ export class TillFindBillScreen extends LitElement {
     this.found = null;
     this.#page = 0;
     this.#opened = undefined;
-    if (!this.active || !this.options || this.dateInvalid) return;
+    if (!this.active || !this.options || this.#dateErrorField) return;
     this.listLoading = "list";
     if (debounce)
       this.#timer = setTimeout(() => {
@@ -452,7 +451,7 @@ export class TillFindBillScreen extends LitElement {
     else void this.#read();
   }
   async #read(more = false): Promise<void> {
-    if (!this.options || !this.active || !this.isConnected || this.dateInvalid) return;
+    if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     this.#cancel();
     const generation = this.#generation;
     const controller = (this.#controller = new AbortController());
@@ -481,7 +480,7 @@ export class TillFindBillScreen extends LitElement {
   }
   /** Reads every page shown before again, in turn, so a return to the screen keeps staff's place. */
   async #reread(): Promise<void> {
-    if (!this.options || !this.active || !this.isConnected || this.dateInvalid) return;
+    if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     this.#cancel();
     const generation = this.#generation;
     const controller = (this.#controller = new AbortController());
@@ -596,10 +595,13 @@ export class TillFindBillScreen extends LitElement {
       chipText: kindText,
     })}`;
   }
+  get #dateErrorField(): "from" | "to" | undefined {
+    if (this.dates.preset !== "custom") return undefined;
+    if (!validDate(this.dateFrom)) return "from";
+    if (!validDate(this.dateTo) || this.dateFrom > this.dateTo) return "to";
+    return undefined;
+  }
   #dateChanged(): void {
-    this.dateInvalid =
-      this.dates.preset === "custom" &&
-      (!validDate(this.dateFrom) || !validDate(this.dateTo) || this.dateFrom > this.dateTo);
     if (this.dates.preset === "custom")
       this.dates = { preset: "custom", from: this.dateFrom, to: this.dateTo };
     this.#schedule();
@@ -615,21 +617,33 @@ export class TillFindBillScreen extends LitElement {
       return countText(this.found, "find_page.found", "find_page.found_one");
     const period = this.kind === "corrective" ? "issued" : "paid";
     if (this.dates.preset !== "custom") return label(`${period}_${this.dates.preset}`);
-    if (this.dateInvalid) return label("custom");
+    if (this.#dateErrorField) return label("custom");
     return fill(label(`${period}_custom`), {
       range: formatDateRange(this.dateFrom, this.dateTo, currentLocale()),
     });
   }
   #dateFilter() {
-    const error = this.dateInvalid ? label("invalid_dates") : "";
+    const errorField = this.#dateErrorField;
     return html`<wt-date-range-filter
       heading=${label("dates")}
       locale=${currentLocale()}
       chosen=${this.dates.preset}
       bottom-sheet
       .choices=${presets.map((key) => ({ key, label: label(key) }))}
-      .from=${{ name: "from", label: label("from"), value: this.dateFrom, required: true, error }}
-      .to=${{ name: "to", label: label("to"), value: this.dateTo, required: true, error }}
+      .from=${{
+        name: "from",
+        label: label("from"),
+        value: this.dateFrom,
+        required: true,
+        error: errorField === "from" ? label("invalid_dates") : "",
+      }}
+      .to=${{
+        name: "to",
+        label: label("to"),
+        value: this.dateTo,
+        required: true,
+        error: errorField === "to" ? label("invalid_dates") : "",
+      }}
       @wt-date-preset=${(event: CustomEvent<{ key: FindBillDates["preset"] }>) =>
         this.#setDates(event.detail.key)}
       @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
@@ -640,7 +654,6 @@ export class TillFindBillScreen extends LitElement {
       }}
     >
       ${this.#filterChips()}
-      ${error ? html`<p slot="error" class="error" role="alert">${error}</p>` : nothing}
     </wt-date-range-filter>`;
   }
   #header() {
@@ -687,7 +700,7 @@ export class TillFindBillScreen extends LitElement {
     if (this.listLoading === "list")
       return html`<p class="state" role="status" data-list-loading>${label("loading")}</p>`;
     if (this.rows.length === 0)
-      return this.dateInvalid
+      return this.#dateErrorField
         ? nothing
         : html`<p class="state" data-list-empty>${label("none")}</p>`;
     const disabled = this.busy || !this.active;
