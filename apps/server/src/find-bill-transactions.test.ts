@@ -1321,6 +1321,13 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     });
     const free = await invoice({ total: 0 });
     const replacement = await invoice({ correctsSaleId: free, replacesOriginal: true, total: 0 });
+    const restated = await invoice({
+      correctsSaleId: await invoice(),
+      replacesOriginal: true,
+      total: 300,
+    });
+    const restatedPart = await invoice({ correctsSaleId: restated, total: -100 });
+    const restatedRest = await invoice({ correctsSaleId: restated, total: -200 });
     const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
     const creditReplacement = await invoice({
       correctsSaleId: swap.credit.saleId,
@@ -1334,6 +1341,9 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
       fullCancel,
       free,
       replacement,
+      restated,
+      restatedPart,
+      restatedRest,
       swap.credit.saleId,
       creditReplacement,
     ];
@@ -1348,7 +1358,7 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
       return marks;
     });
     expect(ids.map((_id, index) => [named[index]![0], read[index]])).toEqual(named);
-    expect(named.filter(([, cancels]) => cancels)).toHaveLength(2);
+    expect(named.filter(([, cancels]) => cancels)).toHaveLength(3);
   });
 
   it("asks for both cancellations with corrective, and each by its own type", async () => {

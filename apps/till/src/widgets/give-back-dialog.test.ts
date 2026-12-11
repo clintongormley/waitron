@@ -2239,6 +2239,44 @@ describe("sending", () => {
     expect(outcomeText(el)).not.toContain(es["give_back.print_later_invoice"]);
   });
 
+  it("names a sent corrective that cancelled the invoice a cancellation invoice in its delivery lines", async () => {
+    const el = await cancelled({
+      ...sentCorrective({ status: "sent", invoiceRecipientEmail: "a@b.es" }),
+      cancellation: true,
+    });
+    expect(outcomeText(el)).toContain(
+      "The cancellation invoice for Acme SL (−\u2060€4.50) has been emailed to a@b.es.",
+    );
+    expect(outcomeText(el)).not.toContain("refund invoice");
+    cleanupWidgets();
+    localStorage.clear();
+    const onReceipt = await cancelled({
+      ...sentCorrective({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+      cancellation: true,
+    });
+    expect(outcomeText(onReceipt)).toContain(
+      "The cancellation invoice was printed on the receipt printer, instead of A4.",
+    );
+    expect(outcomeText(onReceipt)).not.toContain("refund invoice");
+  });
+
+  it("in Spanish, names a sent corrective that cancelled the invoice a cancellation invoice in its delivery lines", async () => {
+    setLocale("es-ES");
+    const el = await cancelled({
+      ...sentCorrective({ medium: "receipt" }),
+      printedOnReceiptNotA4: true,
+      cancellation: true,
+    });
+    expect(outcomeText(el)).toContain(
+      es["give_back.cancellation_done_printing"]
+        .replace("{customer}", "Acme SL")
+        .replace("{amount}", "−4,50 €")
+        .replace(/\s+/g, " "),
+    );
+    expect(outcomeText(el)).toContain(es["give_back.cancellation_printing_on_receipt_not_a4"]);
+  });
+
   it.each([
     ["card", "card-1", "€5.00 refunded on card ··4242"],
     ["cash", "cash", "€5.00 refunded in cash. Give it to the customer."],

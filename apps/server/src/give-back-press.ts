@@ -292,15 +292,18 @@ export async function outcomeOf(
         continue;
       }
       const corrective = await readFiledCorrective(tx, cfg, row);
+      // A receipt's corrective, or one whose read failed, comes back null and is read here.
+      const cancellation =
+        corrective == null
+          ? row.correctiveSaleId !== null && (await cancelsWhatItCorrects(tx, row.correctiveSaleId))
+          : corrective.cancellation === true;
       answer.push({
         kind: "correction",
         amount,
         state: row.state === "filed" ? "completed" : row.state === "open" ? "pending" : "failed",
         correctionId: row.id,
         ...(corrective == null ? {} : { corrective }),
-        ...(row.correctiveSaleId !== null && (await cancelsWhatItCorrects(tx, row.correctiveSaleId))
-          ? { cancellation: true as const }
-          : {}),
+        ...(cancellation ? { cancellation: true as const } : {}),
       });
       continue;
     }

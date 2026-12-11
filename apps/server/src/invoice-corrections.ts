@@ -80,6 +80,7 @@ import {
   type PaymentSale,
 } from "./correction-payments.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import "./errors.js";
 
 export interface SplitLine {
@@ -419,8 +420,9 @@ export async function openInvoiceCorrection(
   };
 }
 
-/** The corrective `correction` filed, as an answer shows it; null when it filed none, or filed a
- * receipt's. Read inside the caller's transaction: a failed read leaves it out of the answer and never undoes the request. */
+/** The corrective `correction` filed, as an answer shows it, marked `cancellation` when Find a bill
+ * lists it as one; null when it filed none, or filed a receipt's. Read inside the caller's
+ * transaction: a failed read leaves it out of the answer and never undoes the request. */
 export async function readFiledCorrective(
   tx: Transaction,
   cfg: DeviceRequestConfig,
@@ -428,8 +430,16 @@ export async function readFiledCorrective(
 ): Promise<SentCorrective | null> {
   const correctiveSaleId = correction.correctiveSaleId;
   if (correctiveSaleId === null) return null;
-  const corrective = await optionalDocument(tx, "readSentCorrective", correctiveSaleId, () =>
-    readSentCorrective(tx, cfg, correction, correctiveSaleId),
+  const corrective = await optionalDocument(
+    tx,
+    "readSentCorrective",
+    correctiveSaleId,
+    async () => {
+      const sent = await readSentCorrective(tx, cfg, correction, correctiveSaleId);
+      return sent !== null && (await cancelsWhatItCorrects(tx, correctiveSaleId))
+        ? { ...sent, cancellation: true as const }
+        : sent;
+    },
   );
   return corrective ?? null;
 }

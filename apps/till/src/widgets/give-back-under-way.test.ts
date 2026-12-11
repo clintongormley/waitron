@@ -2499,6 +2499,59 @@ describe("the end screen says how the corrective full invoice went", () => {
     expect(lines(el)).toEqual([finishedWords(), en["give_back.print_later_invoice"]]);
   });
 
+  it("names a filed corrective that cancelled the invoice a cancellation invoice in every line", async () => {
+    const cancelled = (delivery: Parameters<typeof sentCorrective>[0]) => ({
+      ...sentCorrective(delivery),
+      cancellation: true as const,
+    });
+    const nothingSent = await finished(cancelled(null));
+    expect(lines(nothingSent)).toEqual([
+      finishedWords(),
+      "Cancellation invoice: available in Find a bill.",
+    ]);
+    cleanupWidgets();
+    localStorage.clear();
+    const printing = await finished({
+      ...cancelled({ medium: "receipt" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(printing)).toEqual([
+      finishedWords(),
+      "The cancellation invoice for Acme SL (−\u2060€4.50) is printing.",
+      "The cancellation invoice is printing on the receipt printer, instead of A4.",
+    ]);
+    cleanupWidgets();
+    localStorage.clear();
+    const emailed = await cashed(
+      cancelled({ status: "sent", invoiceRecipientEmail: "ana@example.com" }),
+    );
+    expect(lines(emailed)).toContain(
+      "The cancellation invoice for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
+    );
+    expect(lines(emailed).join(" ")).not.toContain("refund invoice");
+  });
+
+  it("in Spanish, names a filed corrective that cancelled the invoice a cancellation invoice", async () => {
+    setLocale("es-ES");
+    const said = (key: keyof typeof en) =>
+      es[key].replace("{customer}", "Acme SL").replace("{amount}", "−4,50 €").replace(/\s+/g, " ");
+    const nothingSent = await finished({ ...sentCorrective(null), cancellation: true });
+    expect(lines(nothingSent)).toContain(es["give_back.print_later_cancellation_invoice"]);
+    cleanupWidgets();
+    localStorage.clear();
+    const printed = await finished({
+      ...sentCorrective({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+      cancellation: true,
+    });
+    expect(lines(printed)).toEqual(
+      expect.arrayContaining([
+        said("give_back.cancellation_done_printed"),
+        said("give_back.cancellation_printed_on_receipt_not_a4"),
+      ]),
+    );
+  });
+
   it("says only what went back when the box names no corrective full invoice", async () => {
     const el = await finished();
     expect(lines(el)).toEqual([finishedWords()]);

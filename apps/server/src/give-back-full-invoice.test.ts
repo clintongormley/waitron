@@ -193,6 +193,31 @@ describe("Give money back on a full invoice", () => {
     expect(original.json).not.toHaveProperty("cancellation");
   });
 
+  it("marks the filed corrective a cancellation in the give-back answer and the correction's own view, and one of part of the invoice not", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
+    const view = (answer: { json: Record<string, unknown> }) =>
+      send(venue.app, adminCookie, "GET", `/api/invoice-corrections/${correctionIdOf(answer)}`);
+    const part = await give(saleId, await giveBody(saleId, ask("goodwill", "10.00")));
+    expect(part.status, JSON.stringify(part.json)).toBe(200);
+    expect(part.json).toMatchObject({ parts: [{ corrective: { amount: "10.00" } }] });
+    expect(
+      (part.json as { parts: { corrective: object }[] }).parts[0]!.corrective,
+    ).not.toHaveProperty("cancellation");
+    const partView = await view(part);
+    expect(partView).toMatchObject({ status: 200, json: { corrective: { amount: "10.00" } } });
+    expect((partView.json as { corrective: object }).corrective).not.toHaveProperty("cancellation");
+
+    const rest = await give(saleId, await giveBody(saleId, ask("goodwill", "27.00")));
+    expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+    expect(rest.json).toMatchObject({
+      parts: [{ corrective: { amount: "27.00", cancellation: true }, cancellation: true }],
+    });
+    expect(await view(rest)).toMatchObject({
+      status: 200,
+      json: { state: "filed", corrective: { amount: "27.00", cancellation: true } },
+    });
+  });
+
   it("files goodwill refunded on a separate terminal as one R1", async () => {
     const { saleId } = await fullInvoice({ card: "37.00" });
     const card = await tenderOf(saleId, "card");

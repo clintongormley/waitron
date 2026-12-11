@@ -265,6 +265,20 @@ export const en = {
     "The refund invoice for {customer} ({amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
     "The refund invoice for {customer} ({amount}) has been emailed to {email}.",
+  "give_back.cancellation_printing_on_receipt_not_a4":
+    "The cancellation invoice is printing on the receipt printer, instead of A4.",
+  "give_back.cancellation_printed_on_receipt_not_a4":
+    "The cancellation invoice was printed on the receipt printer, instead of A4.",
+  "give_back.cancellation_done_printing":
+    "The cancellation invoice for {customer} ({amount}) is printing.",
+  "give_back.cancellation_done_printed":
+    "The cancellation invoice for {customer} ({amount}) has been printed.",
+  "give_back.cancellation_done_held":
+    "The cancellation invoice for {customer} ({amount}) is waiting at the office printer.",
+  "give_back.cancellation_done_emailing":
+    "The cancellation invoice for {customer} ({amount}) is being emailed to {email}.",
+  "give_back.cancellation_done_emailed":
+    "The cancellation invoice for {customer} ({amount}) has been emailed to {email}.",
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
@@ -3321,6 +3335,20 @@ export const es: Record<StringKey, string> = {
     "Se está enviando por correo a {email} la factura de la devolución para {customer} ({amount}).",
   "give_back.corrective_done_emailed":
     "Se ha enviado por correo a {email} la factura de la devolución para {customer} ({amount}).",
+  "give_back.cancellation_printing_on_receipt_not_a4":
+    "La factura de anulación se está imprimiendo en la impresora de tickets en lugar de A4.",
+  "give_back.cancellation_printed_on_receipt_not_a4":
+    "La factura de anulación se ha impreso en la impresora de tickets en lugar de A4.",
+  "give_back.cancellation_done_printing":
+    "Se está imprimiendo la factura de anulación para {customer} ({amount}).",
+  "give_back.cancellation_done_printed":
+    "Se ha impreso la factura de anulación para {customer} ({amount}).",
+  "give_back.cancellation_done_held":
+    "La factura de anulación para {customer} ({amount}) está esperando en la impresora de oficina.",
+  "give_back.cancellation_done_emailing":
+    "Se está enviando por correo a {email} la factura de anulación para {customer} ({amount}).",
+  "give_back.cancellation_done_emailed":
+    "Se ha enviado por correo a {email} la factura de anulación para {customer} ({amount}).",
   "give_back.pending": "{amount} esperan la respuesta de la compañía de la tarjeta.",
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
