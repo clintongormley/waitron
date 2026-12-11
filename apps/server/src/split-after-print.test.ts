@@ -1795,7 +1795,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(given.json).toMatchObject({
       refund: { state: "completed", appliedAmount: "7.00" },
-      balance: { status: "settled" },
+      balance: { status: "settled", received: "3.00", overpaid: "0.00" },
     });
     const receipt = await invoiceOf(newBill);
     expect(await filedSales(venue.db, [receipt.id])).toEqual(

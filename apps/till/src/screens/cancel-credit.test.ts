@@ -271,39 +271,33 @@ describe("CancelCredit refusals", () => {
     expect(host.cancelCreditApprovers).toBeUndefined();
   });
 
-  it("opens no Pay after a lost reopen whose new bill the read lists as paid", async () => {
+  it("takes a lost reopen whose new bill the read lists as paid as paid, paying or not", async () => {
     const splitAfterPrint = vi.fn(async () => {
       throw new TypeError("network");
     });
-    const { host, credit, continuePayment, fire } = setUp({ splitAfterPrint } as Partial<TillApi>);
-    const paid = { ...reopened, status: "settled" } as PartyBill;
-    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills: [printed, paid] }));
-    credit.openForPayment("w1", "share");
-
-    fire("cancel-credit-continue", { reason: "" });
-
-    await vi.waitFor(() => expect(host.loadTabLines).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect([host.activeTabId, host.cancelCrediting]).toEqual(["w2", null]);
-    expect(continuePayment).not.toHaveBeenCalled();
-  });
-
-  it("says the bill is paid after a lost reopen whose new bill the read lists as paid", async () => {
-    const splitAfterPrint = vi.fn(async () => {
-      throw new TypeError("network");
-    });
-    const { host, credit, fire, result } = setUp({ splitAfterPrint } as Partial<TillApi>);
     const bills = [
       { ...printed, status: "abandoned" },
       { ...reopened, status: "settled" },
     ] as PartyBill[];
-    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills }));
-    opened(credit, "split");
+    const lost = () => {
+      const opening = setUp({ splitAfterPrint } as Partial<TillApi>);
+      opening.host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills }));
+      return opening;
+    };
 
-    fire("cancel-credit-continue", { reason: "" });
+    const paying = lost();
+    paying.credit.openForPayment("w1", "share");
+    paying.fire("cancel-credit-continue", { reason: "" });
+    await vi.waitFor(() => expect(paying.host.loadTabLines).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([paying.host.activeTabId, paying.host.cancelCrediting]).toEqual(["w2", null]);
+    expect(paying.continuePayment).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => expect(host.cancelCrediting?.done).toBeTruthy());
-    expect(await result()).toBe(t("split.done_paid"));
+    const splitting = lost();
+    opened(splitting.credit, "split");
+    splitting.fire("cancel-credit-continue", { reason: "" });
+    await vi.waitFor(() => expect(splitting.host.cancelCrediting?.done).toBeTruthy());
+    expect(await splitting.result()).toBe(t("split.done_paid"));
   });
 
   it("does not pay when the dialog is closed while a lost reopen is looked for", async () => {

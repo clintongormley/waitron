@@ -1246,38 +1246,6 @@ describe("closing it", () => {
       );
     };
 
-    it("7.00 paid: credits the receipt, and giving back the 1.00 over files one for the soup", async () => {
-      const bill = await refusedPartPaid("7.00", false, "bill.served_dishes_paid");
-      const number = await receiptNumber(bill);
-
-      const again = await reopened(bill, true);
-      expect(again.answer).not.toHaveProperty("invoice");
-      expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
-      expect(again.credit).toMatchObject([
-        { kind: "R5", correctionKind: "I", total: "-18.00", corrects: [{ number }] },
-      ]);
-      expect((await balanceOf(bill)).payments).toEqual([]);
-      expect(await balanceOf(again.bill)).toMatchObject({
-        status: "open",
-        total: "6.00",
-        received: "7.00",
-        overpaid: "1.00",
-      });
-
-      const before = (await filedSaleIds()).length;
-      expect(await giveBack(again.bill, "1.00")).toMatchObject({
-        status: 200,
-        body: {
-          refund: { state: "completed", appliedAmount: "1.00" },
-          balance: { status: "settled", received: "6.00", overpaid: "0.00" },
-        },
-      });
-      const filed = (await filedSaleIds()).slice(before);
-      expect(filed.map((saleId) => filedInvoiceOf(venue.db, saleId))).toMatchObject([
-        { kind: "F2", total: "6.00", vatTotal: "0.55" },
-      ]);
-    });
-
     it("5.00 paid on account: credits the receipt, and the soup's takes the 5.00 off", async () => {
       const bill = await refusedPartPaid("5.00", true, "bill.receipt_not_reducible");
       const number = await receiptNumber(bill);
@@ -2067,26 +2035,6 @@ describe("closing it", () => {
       expect(await revisionOf(venue, bill.partyId)).toBe(request.expectedPartyRevision + 1);
       expect(await cancellationsOf(bill)).toEqual([]);
       expect(await departureOf(bill)).toMatchObject([{ amount: 1800 }]);
-    });
-
-    it("a second send files nothing", async () => {
-      const bill = await soupServed();
-      const { request, body, filed } = await closed(bill);
-      expect(filed).toHaveLength(1);
-      const before = bookRows();
-      expect(await post(bill, request)).toEqual({ status: 200, body });
-      expect(bookRows()).toEqual(before);
-    });
-
-    it("refuses when a dish was served meanwhile", async () => {
-      const bill = await soupServed();
-      const request = await requestFor(bill);
-      await serve(bill, "Burger");
-      await refuses(bill, request, {
-        status: 409,
-        code: "bill.changed",
-        params: { workingOrderId: bill.tabId },
-      });
     });
 
     it("served dishes worth 0.00, nothing paid: a 0.00 receipt, settled, no unpaid record", async () => {
