@@ -223,6 +223,7 @@ it.each([
 ] as const)("names immediate sending without a kitchen destination in %s", (locale, group) => {
   const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
   expect(till).toMatchObject({
+    "floor.fire_named": "Envia ara: {course}",
     "table.group_fire": "Envia ara",
     "table.fire_group_title": `Vols enviar ${group} grup ara?`,
     "table.fire_group_body": "S’envia ara a l’estació: {summary}",
@@ -249,6 +250,9 @@ it("uses the established Valencian actions for saving, joining and dividing", ()
     "modifier.save_amount": "Guarda · {amount}",
     "move_station.save": "Guarda",
     "table.name_save": "Guarda",
+    "table.bill_name_not_open": expect.stringContaining("el nom no s’ha guardat"),
+    "table.bill_name_taken_over": expect.stringContaining("el nom no s’ha guardat"),
+    "table.bill_name_taken_over_unnamed": expect.stringContaining("el nom no s’ha guardat"),
     "table.action_merge_bills": "Unix comptes",
     "table.merge_into": "Unix un compte amb {bill}",
     "table.merge_invoice_action": "Unix i factura a nom de {name}",

@@ -660,6 +660,25 @@ describe("the release reminder in Sent", () => {
     }
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "names the course when sending it now in %s",
+    async (locale) => {
+      const previous = currentLocale();
+      setLocale(locale);
+      try {
+        const orders = current();
+        const { el } = await mountSent({
+          currentOrders: { ...orders, reminder: { ...orders.reminder!, courseName: "Desserts" } },
+        });
+        expect(text(reminder(el)!.querySelector("span")!)).toContain(
+          `${t("table.destination_fire_now")}: desserts ·`,
+        );
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
+
   it("says when a reminder not yet due will be, with nothing to press", async () => {
     const { el } = await mountSent({ now: now - 5 * 60_000 });
     const time = new Intl.DateTimeFormat(currentLocale(), {

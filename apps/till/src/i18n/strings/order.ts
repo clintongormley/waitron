@@ -696,10 +696,11 @@ export const valencianOrderEntry = {
     "S’ha anul·lat la factura de {customer} amb una factura rectificativa i s’ha reobert el compte. Els plats estan en {shown}.",
   "table.bill_gone": "{gone} ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no està en esta taula. Ara es mostra {shown}.",
+  "table.bill_name_not_open": "El compte ja no està obert i el nom no s’ha guardat.",
   "table.bill_name_taken_over":
-    "{name} té plats sense enviar en este compte i el nom no s’ha desat.",
+    "{name} té plats sense enviar en este compte i el nom no s’ha guardat.",
   "table.bill_name_taken_over_unnamed":
-    "Una altra persona té plats sense enviar en este compte i el nom no s’ha desat.",
+    "Una altra persona té plats sense enviar en este compte i el nom no s’ha guardat.",
   "table.bills_served_differently":
     "Estos comptes tenen modalitats de servici diferents i no s’hi poden traspassar plats",
   "table.bills_on_table": "Comptes en {party}",

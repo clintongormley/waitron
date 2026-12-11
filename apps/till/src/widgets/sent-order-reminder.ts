@@ -18,8 +18,9 @@ export function sentOrderReminder(
   const names = due ? "" : courseNames();
   const label = groupName(group);
   const warning = due
-    ? html`${fireWarningWords(reminder, "table.reminder_due")}
-        <span class="reminder-age">· ${fireWarningAge(dueAt, now)}</span>`
+    ? html`${fireWarningWords(reminder, "table.reminder_due")}&nbsp;<span class="reminder-age"
+          >· ${fireWarningAge(dueAt, now)}</span
+        >`
     : [label, names, t("table.reminder_at").replace("{time}", clockTime(dueAt))]
         .filter(Boolean)
         .join(" · ");

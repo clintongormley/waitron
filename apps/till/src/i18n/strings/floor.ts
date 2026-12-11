@@ -117,7 +117,7 @@ export const catalanFloor = {
     "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota o passa per la taula",
   "floor.key_clear_or_move": "Per recollir o moure",
   "floor.fire_due": "Hora d’enviar a la cuina",
-  "floor.fire_named": "Envia a la cuina: {course}",
+  "floor.fire_named": "Envia ara: {course}",
   "floor.cue_out": "Exhaurit",
   "floor.cue_fire": "Envia a la cuina",
   "floor.cue_bill": "Compte",
