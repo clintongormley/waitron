@@ -87,7 +87,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "ticket.pass_context_changed": {
     en: en["station.table_changed"],
     es: es["station.table_changed"],
-    "ca-ES": "La comanda ha canviat.",
+    "ca-ES": "No s’ha pogut fer l’acció. La pantalla s’ha actualitzat.",
   },
   "device_zones.invalid": {
     en: "Choose the zones this device shows and a starting zone from that list.",
@@ -123,7 +123,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "kitchen_note.out_of_date": {
     en: "This note changed on another device.",
     es: "Esta nota ha cambiado en otro dispositivo.",
-    "ca-ES": "La nota per a l’estació ha canviat.",
+    "ca-ES": "La nota per a l’estació ha canviat en un altre dispositiu.",
   },
   "attendance.read_failed": {
     en: "Your hours could not be read.",
@@ -1114,6 +1114,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "options.not_found": {
     en: "This choice is no longer offered here.",
     es: "Esta opción ya no se ofrece aquí.",
+    "ca-ES": "Aquesta opció ja no s’ofereix aquí.",
+    "ca-ES-valencia": "Esta opció ja no s’oferix ací.",
   },
   "product.not_found": {
     en: "This dish or size is no longer offered here.",

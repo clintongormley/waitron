@@ -3,6 +3,7 @@ import type { StringKey } from "../strings.js";
 export const catalanOrderEntry = {
   "action.add": "Afegeix",
   "action.decrease": "Redueix {label}",
+  "action.hold": "Aparca",
   "action.increase": "Augmenta {label}",
   "action.pay_and_send": "Cobra i envia",
   "action.remove": "Treu",
@@ -40,6 +41,31 @@ export const catalanOrderEntry = {
   "basket_refresh.unit_changed": "{name}: la quantitat ja no s’ajusta a la unitat",
   "counter.floor_back": "Torna al taulell",
   "counter.floor_not_paid": "sense pagar",
+  "counter.floor_parked_heading": "Aparcades",
+  "custom_item.approval_at_pay":
+    "La comanda inclou un plat fora de carta i cal autoritzar-lo amb un PIN.",
+  "custom_item.approval_off_screen": "No s’ha pogut obrir l’autorització del plat fora de carta.",
+  "custom_item.approval_prompt":
+    "El teu perfil no pot afegir plats fora de carta. Cal autoritzar l’acció amb un PIN.",
+  "custom_item.approval_refused": "S’ha rebutjat l’autorització del plat fora de carta.",
+  "custom_item.approvers_failed": "No s’ha pogut llegir qui pot autoritzar l’acció.",
+  "custom_item.name": "Nom",
+  "custom_item.name_invalid": "El nom no pot contenir tabulacions ni salts de línia",
+  "custom_item.name_required": "Introdueix un nom",
+  "custom_item.name_too_long": "El nom no pot superar els 60 caràcters",
+  "custom_item.no_takeaway_rates":
+    "No hi ha cap tipus d’IVA per emportar a la zona fiscal del local. El plat no es pot afegir a una comanda per emportar.",
+  "custom_item.nowhere": "Enlloc",
+  "custom_item.order_sending": "El plat no s’ha afegit perquè la comanda s’està enviant.",
+  "custom_item.price": "Preu",
+  "custom_item.price_invalid": "El preu ha de ser superior a zero i tenir dos decimals com a màxim",
+  "custom_item.rate": "IVA per emportar",
+  "custom_item.rate_required": "Tria l’IVA per emportar",
+  "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per emportar.",
+  "custom_item.rates_prompt": "La comanda és per emportar. Tria l’IVA de cada plat fora de carta.",
+  "custom_item.rates_title": "IVA per emportar",
+  "custom_item.send_to": "Envia a",
+  "custom_item.title": "Plat fora de carta",
   "dead_end.choose": "Tria on s’ha de preparar cada plat.",
   "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o treu-lo.",
   "dead_end.choose_station": "Tria una estació",
@@ -53,6 +79,7 @@ export const catalanOrderEntry = {
   "dining.label": "Per menjar aquí o per emportar",
   "dining.switch_failed": "No s’ha pogut canviar la modalitat de servei de la comanda.",
   "dining.takeaway": "Per emportar",
+  "equipment.none": "Cap",
   "find_page.order_number": "Núm. {number}",
   "form.combobox_no_results": "Cap resultat",
   "form.combobox_search": "Cerca",
@@ -91,6 +118,29 @@ export const catalanOrderEntry = {
   "held.sent_dish_started_named":
     "{name} ja ha començat a preparar un plat i no es pot canviar. S’ha tornat a carregar la comanda.",
   "held.stale": "Aquesta comanda ja no està disponible",
+  "inherit.value": "Hereta: {value}",
+  "kitchen_note.add": "+ Nota per a l’estació",
+  "kitchen_note.after": "Ara",
+  "kitchen_note.before": "Abans",
+  "kitchen_note.cancel": "Cancel·la",
+  "kitchen_note.changed": "S’ha canviat la nota per a l’estació",
+  "kitchen_note.clear": "Esborra",
+  "kitchen_note.counter_hint":
+    "La cuina veu aquesta nota als tiquets d’estació i a les pantalles de cuina.",
+  "kitchen_note.heading": "Per a l’estació",
+  "kitchen_note.placeholder": "Tots junts, tenen un tren a les 14:30",
+  "kitchen_note.removed": "S’ha tret la nota per a l’estació",
+  "kitchen_note.save": "Desa",
+  "kitchen_note.table_allergies": "Les al·lèrgies s’anoten a Al·lèrgies.",
+  "kitchen_note.table_hint":
+    "S’imprimeix a sobre dels plats de la taula en cada tiquet d’estació i es mostra a les pantalles de cuina.",
+  "kitchen_note.table_scope": "{table} · tots els comptes",
+  "kitchen_note.table_title": "Nota per a la cuina",
+  "kitchen_note.title": "Nota per a l’estació",
+  "kitchen_note.too_long": "La nota per a l’estació supera els 2.000 caràcters.",
+  "last_orders.closed": "{station}: no admet més comandes",
+  "last_orders.closed_many": "{station}: no admeten més comandes",
+  "last_orders.counting": "{station}: últimes comandes d’aquí a {n} min",
   "line.amount": "Import",
   "line.note.add": "+ Afegeix una nota",
   "line.note.button": "Nota",
@@ -560,7 +610,17 @@ export const valencianOrderEntry = {
   "basket_refresh.blocked": "Estos plats impedixen el pagament",
   "basket_refresh.blocked_send":
     "Ara no estan disponibles. Es queden en la comanda sense enviar-se.",
+  "basket_refresh.extra_removed": "{name} ja no s’oferix amb este plat",
   "basket_refresh.removed": "{name} ja no està en esta carta",
+  "custom_item.name_required": "Introduïx un nom",
+  "custom_item.no_takeaway_rates":
+    "No hi ha cap tipus d’IVA per a emportar en la zona fiscal del local. El plat no es pot afegir a una comanda per a emportar.",
+  "custom_item.rate": "IVA per a emportar",
+  "custom_item.rate_required": "Tria l’IVA per a emportar",
+  "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per a emportar.",
+  "custom_item.rates_prompt":
+    "La comanda és per a emportar. Tria l’IVA de cada plat fora de carta.",
+  "custom_item.rates_title": "IVA per a emportar",
   "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o trau-lo.",
   "dead_end.title": "On s’han de preparar estos plats?",
   "dining.eat_in": "Per a menjar ací",
@@ -568,10 +628,17 @@ export const valencianOrderEntry = {
   "dining.switch_failed": "No s’ha pogut canviar la modalitat de servici de la comanda.",
   "dining.takeaway": "Per a emportar",
   "form.combobox_search": "Busca",
+  "held.discard_editing": "Una altra persona està editant este compte.",
   "held.discard_unsent":
     "La comanda no es pot descartar mentre el compte tinga plats sense enviar.",
   "held.extra_not_offered":
     "Un extra d’esta comanda ja no està disponible. Continua en la comanda fins que es dese un canvi en la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continue en la comanda.",
+  "held.stale": "Esta comanda ja no està disponible",
+  "kitchen_note.counter_hint":
+    "La cuina veu esta nota en els tiquets d’estació i en les pantalles de cuina.",
+  "kitchen_note.table_hint":
+    "S’imprimix damunt dels plats de la taula en cada tiquet d’estació i es mostra en les pantalles de cuina.",
+  "last_orders.counting": "{station}: últimes comandes d’ací a {n} min",
   "line.note.add": "+ Afig una nota",
   "line.quantity_invalid": "Introduïx una quantitat positiva que s’ajuste a la unitat del plat.",
   "menu.breadcrumb": "On estàs en la carta",
@@ -589,9 +656,13 @@ export const valencianOrderEntry = {
   "modifier.remove_extras_dont_add": "No afiges {dish}",
   "modifier.remove_extras_question":
     "Estos extres no complixen el filtre d’al·lèrgens. Els vols traure?",
+  "modifier.unavailable_choices":
+    "Este producte no es pot afegir perquè no hi ha cap opció disponible.",
   "move_station.order_refused.tab.line_not_found":
     "Un plat ja no està en la comanda. No se n’ha mogut cap.",
   "move_station.refused.tab.line_not_found": "El plat ja no està en este compte",
+  "move_station.refused.working_order.already_collected": "Esta comanda ja s’ha lliurat",
+  "move_station.refused.working_order.not_open": "Esta comanda s’ha descartat",
   "move_station.rules": "On indiquen les regles",
   "set_menu.bill_not_cheapest":
     "Amb tants plats no s’han pogut comprovar totes les combinacions. Pot ser que n’hi haja una de més econòmica.",
@@ -603,6 +674,12 @@ export const valencianOrderEntry = {
   "table.at_the_pass": "Al passe",
   "table.bill_gone": "{gone} ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no està en esta taula. Ara es mostra {shown}.",
+  "table.bill_name_taken_over":
+    "{name} té plats sense enviar en este compte i el nom no s’ha desat.",
+  "table.bill_name_taken_over_unnamed":
+    "Una altra persona té plats sense enviar en este compte i el nom no s’ha desat.",
+  "table.bills_served_differently":
+    "Estos comptes tenen modalitats de servici diferents i no s’hi poden traspassar plats",
   "table.cancel_extra_told": "Es trau del compte i s’avisa l’estació.",
   "table.cancel_sent": "Es trau del compte.",
   "table.cancel_started": "L’estació ja l’ha començat a preparar. Vols cancel·lar-lo i tirar-lo?",
@@ -618,19 +695,25 @@ export const valencianOrderEntry = {
   "table.conflict_review_bill": "No et pots fer càrrec d’este compte.",
   "table.draft_changed_elsewhere":
     "La teua comanda d’esta taula ha canviat en un altre dispositiu.",
+  "table.draft_joins_group": "S’afig al grup {n}",
   "table.draft_recount": "La comanda d’esta taula ha canviat.",
+  "table.draft_replaced_groups":
+    "Han canviat estos grups: {groups}. Els plats afectats s’han reordenat.",
   "table.edit_conflicts": "Hi ha comandes sense enviar que impedixen este canvi.",
   "table.fire_group_title": "Vols enviar este grup a la cuina?",
   "table.flag_choices":
     "Trau elimina el plat de la comanda. Mantín el deixa en la comanda fins que es puga enviar.",
+  "table.flag_keep": "Mantín",
   "table.flag_kept": "Es queda en la comanda fins que es puga enviar",
   "table.flag_sold_out": "{dish} s’ha esgotat després d’afegir-lo.",
+  "table.group_change_timing": "Canvia quan s’envien estos plats",
   "table.group_later": "Retarda",
   "table.merge_invoice_cancel": "No els unisques",
   "table.move_dish_gone": "Un dels plats triats ja no està en este compte. No s’ha mogut cap plat.",
   "table.move_dishes_floor":
     "Els pagaments retenen {amount} en este compte i no es poden moure tants plats",
   "table.move_invoice_cancel": "No els mogues",
+  "table.no_other_bills": "No hi ha cap altre compte d’este grup per a triar",
   "table.reminder_due": "És hora d’enviar este grup a la cuina",
   "table.remove_selected": "Trau-ne {n}",
   "table.round_unconfirmed": "El servidor no ha respost. Pot ser que els plats s’hagen afegit.",

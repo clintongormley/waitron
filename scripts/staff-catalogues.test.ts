@@ -175,7 +175,7 @@ const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
 function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^refresh\.held(_after_move)?$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^dining\./.test(
+      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^refresh\.held(_after_move)?$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.hold|counter\.floor_parked_heading|equipment\.none|inherit\.value)$/.test(
         key,
       ),
     ),
@@ -184,7 +184,7 @@ function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings 
 
 const tillOrderCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(draft|ticket|product|set_menu|kitchen_note)\.|^(sale\.empty_basket|bill\.unsent_dishes|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^menu\.version_changed$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
+    /^(draft|ticket|product|set_menu|kitchen_note)\.|^(sale\.empty_basket|bill\.unsent_dishes|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^(menu\.version_changed|options\.not_found)$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
       code,
     ),
   ),
@@ -211,8 +211,13 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
   },
 );
 
+it("names the Valencian keep action in the sold-out dish explanation", () => {
+  const catalogue = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
+  expect(catalogue["table.flag_choices"]).toContain(catalogue["table.flag_keep"]!);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry help in %s", (locale) => {
-  for (const key of ["help.menu.dishes", "help.order.send"] as const) {
+  for (const key of ["help.counter.park", "help.menu.dishes", "help.order.send"] as const) {
     expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
   }
 });
