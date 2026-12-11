@@ -172,7 +172,7 @@ export const tillAppSheets = [
   serverConnectionNoticeStyles,
   firstReadNoticeStyles,
   floorToastStyles,
-  refusalBoxStyles,
+  ...refusalBoxStyles,
   baseStyles,
   tillAppStyles,
 ];

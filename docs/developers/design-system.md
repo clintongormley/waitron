@@ -731,7 +731,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
-  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it. Close uses a thin
+  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it, and
+  `till-foot-refusal` over a buttons row's or window's foot. Close uses a thin
   16 px mark and a 44 px target.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many
   sentences, with or without a link: the warning sign and Close are centred on the box, and the words
