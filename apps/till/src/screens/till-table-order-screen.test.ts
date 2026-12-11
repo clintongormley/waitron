@@ -1264,6 +1264,18 @@ describe("till-table-order-screen", () => {
     });
 
     describe("direct actions keep their scope", () => {
+      it.each(["ca-ES", "ca-ES-valencia"])("offers to send three dishes in %s", async (locale) => {
+        const previous = currentLocale();
+        setLocale(locale);
+        try {
+          const { el } = await mount({ courses: serviceCourses, products: menu });
+          await ring(el, [beer, "2"], [steak, "1"]);
+          expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Envia 3");
+        } finally {
+          setLocale(previous);
+        }
+      });
+
       it("offers Send N and hides Fire until a line is checked", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [steak, "1"]);

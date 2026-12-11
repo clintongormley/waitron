@@ -45,6 +45,23 @@ const unlabeledOrder: HeldOrderSummary = {
 afterEach(cleanupWidgets);
 
 describe("till-held-orders", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])("offers the parked order actions in %s", async (locale) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
+        orders: [labeledOrder],
+      });
+      const actions = [...el.shadowRoot!.querySelectorAll('[role="menuitem"]')];
+      expect(actions.map((action) => action.textContent!.trim())).toEqual([
+        "Passa a una taula",
+        "Descarta",
+      ]);
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("returns focus to the chosen parked order's row menu on the floor", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
       orders: [labeledOrder, unlabeledOrder],
@@ -68,6 +85,8 @@ describe("till-held-orders", () => {
     it.each([
       ["en-GB", "No. 41 (was 40)"],
       ["es-ES", "N.º 41 (antes 40)"],
+      ["ca-ES", "Núm. 41 (abans 40)"],
+      ["ca-ES-valencia", "Núm. 41 (abans 40)"],
     ])("follow the order's number (%s)", async (locale, text) => {
       const previousLocale = currentLocale();
       setLocale(locale);

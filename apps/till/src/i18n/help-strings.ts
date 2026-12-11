@@ -108,6 +108,10 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   es: helpEs,
   "es-ES": helpEs,
   "ca-ES": {
+    "help.menu.dishes":
+      "Toca un plat per afegir-lo. Mantén-lo premut o prem Maj+F10 per veure’n abans els al·lèrgens i les dietes. La cerca també troba plats en les altres cartes de les quals pots demanar.",
+    "help.order.send":
+      "Envia tramet tots els plats nous que poden sortir. Els plats en espera no es preparen fins que toques «Envia a la cuina». Mantén premut un plat per seleccionar-lo i poder enviar, moure o treure només els plats seleccionats.",
     "help.label": "Ajuda",
     "help.badge_label": "Ajuda: {part}",
     "help.guide_link": "Més informació a la guia",
@@ -125,6 +129,10 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "No es pot fer seure ningú en aquesta taula fins que s’hagi resolt. Deixa-la aquí manté la taula al seu lloc fins que es torni a preparar la sala i permet fer-la servir de seguida.",
   },
   "ca-ES-valencia": {
+    "help.menu.dishes":
+      "Toca un plat per a afegir-lo. Mantín-lo premut o prem Maj+F10 per a vore’n abans els al·lèrgens i les dietes. La busca també troba plats en les altres cartes de les quals pots demanar.",
+    "help.order.send":
+      "Envia tramet tots els plats nous que poden eixir. Els plats en espera no es preparen fins que toques «Envia a la cuina». Mantín premut un plat per a seleccionar-lo i poder enviar, moure o traure només els plats seleccionats.",
     "help.floor.tables_map":
       "Toca una taula lliure per a fer-hi seure els comensals o una d’ocupada per a tornar a la comanda. Mantín premuda una taula i amolla-la per a vore’n els detalls. Mantín-la premuda i arrossega-la per a moure-la només hui. Si hi diu Pren nota, toca Ajorna 5 min en els detalls per a tornar-hi més tard.",
     "help.floor.tables_map_view":

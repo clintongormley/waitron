@@ -27,18 +27,23 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "set_menu.moves_with_set_menu": {
     en: "{dishName} can only move together with its set menu.",
     es: "{dishName} solo puede moverse junto con su menú.",
+    "ca-ES": "{dishName} només es pot moure amb el seu menú tancat.",
   },
   "set_menu.dish_sold_by_measure": {
     en: "A dish sold by weight or measure cannot go in a set menu.",
     es: "Un plato vendido al peso o por medida no puede ir en un menú.",
+    "ca-ES": "Un plat venut al pes o per mesura no pot formar part d’un menú tancat.",
   },
   "set_menu.worked_out_by_bill": {
     en: "This is a set menu the bill works out by itself.",
     es: "Este es un menú que la cuenta calcula sola.",
+    "ca-ES": "El compte calcula automàticament aquest menú tancat.",
+    "ca-ES-valencia": "El compte calcula automàticament este menú tancat.",
   },
   "sale.empty_basket": {
     en: "This order has no items.",
     es: "Este pedido no tiene artículos.",
+    "ca-ES": "La comanda no té cap plat.",
   },
   "fiscal.fingerprint_mismatch": {
     en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
@@ -67,10 +72,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.unsent_dishes": {
     en: "This bill still has unsent dishes.",
     es: "Esta cuenta todavía tiene platos sin enviar.",
+    "ca-ES": "El compte encara té plats sense enviar.",
   },
   "tab.cancel_context_changed": {
     en: "The dish changed before it could be cancelled.",
     es: "El plato ha cambiado antes de que se pudiera cancelar.",
+    "ca-ES": "El plat ha canviat abans que es pogués cancel·lar.",
+    "ca-ES-valencia": "El plat ha canviat abans que es poguera cancel·lar.",
   },
   "tab.free_item_with_dish": {
     en: "A dish given free is refunded only together with the last paid dish on the bill.",
@@ -79,6 +87,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "ticket.pass_context_changed": {
     en: en["station.table_changed"],
     es: es["station.table_changed"],
+    "ca-ES": "La comanda ha canviat.",
   },
   "device_zones.invalid": {
     en: "Choose the zones this device shows and a starting zone from that list.",
@@ -94,6 +103,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "tab.portions_too_many": {
     en: `At most ${PORTIONS_AT_ONCE} of one dish can be added at a time.`,
     es: `Se pueden añadir como máximo ${PORTIONS_AT_ONCE} de un mismo plato a la vez.`,
+    "ca-ES": `Es poden afegir com a màxim ${PORTIONS_AT_ONCE} porcions d’un mateix plat alhora.`,
   },
   "party.not_found": {
     en: "The table order could not be found.",
@@ -103,14 +113,17 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "kitchen_note.invalid": {
     en: "The note for the station could not be accepted.",
     es: "No se pudo aceptar la nota para la estación.",
+    "ca-ES": "No s’ha pogut acceptar la nota per a l’estació.",
   },
   "kitchen_note.too_long": {
     en: "The note for the station exceeds 2,000 characters.",
     es: "La nota para la estación supera los 2000 caracteres.",
+    "ca-ES": "La nota per a l’estació supera els 2.000 caràcters.",
   },
   "kitchen_note.out_of_date": {
     en: "This note changed on another device.",
     es: "Esta nota ha cambiado en otro dispositivo.",
+    "ca-ES": "La nota per a l’estació ha canviat.",
   },
   "attendance.read_failed": {
     en: "Your hours could not be read.",
@@ -164,6 +177,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "ticket.extra_not_movable": {
     en: "Extras cannot be moved separately",
     es: "Los extras no se pueden pasar por separado",
+    "ca-ES": "Els extres no es poden moure per separat",
   },
   "station.destination_invalid": {
     en: "That station cannot take the work now.",
@@ -205,6 +219,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "working_order.out_of_date": {
     en: "Someone else changed this order.",
     es: "Otra persona ha cambiado este pedido.",
+    "ca-ES": "Una altra persona ha canviat aquesta comanda.",
+    "ca-ES-valencia": "Una altra persona ha canviat esta comanda.",
   },
   "party.out_of_date": {
     en: "Someone else changed this table.",
@@ -370,6 +386,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "tab.line_not_found": {
     en: "This item is no longer on this bill",
     es: "Este artículo ya no está en esta cuenta",
+    "ca-ES": "El plat ja no és en aquest compte",
+    "ca-ES-valencia": "El plat ja no està en este compte",
   },
   "service_zone.join_mismatch": {
     en: "Those tables are in different zones, so they cannot be joined",
@@ -456,6 +474,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "draft.already_submitted": {
     en: "This order has already been sent.",
     es: "Este pedido ya se ha enviado.",
+    "ca-ES": "La comanda ja s’ha enviat.",
   },
   "draft.out_of_date": {
     en: "This order has changed since you opened it.",
@@ -466,6 +485,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "draft.not_found": {
     en: "This unsent order is no longer on this table.",
     es: "Este pedido sin enviar ya no está en esta mesa.",
+    "ca-ES": "Aquesta comanda sense enviar ja no és en aquesta taula.",
+    "ca-ES-valencia": "Esta comanda sense enviar ja no està en esta taula.",
   },
   "bill.payments_received": {
     en: "This bill has taken payments, so it cannot be merged into another bill.",
@@ -698,10 +719,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "working_order.not_open": {
     en: "This bill is no longer open: it has been presented, paid or discarded",
     es: "Esta cuenta ya no está abierta: se ha presentado, pagado o descartado",
+    "ca-ES": "El compte ja no és obert: s’ha presentat, pagat o descartat",
   },
   "working_order.already_collected": {
     en: "This order has already been handed over",
     es: "Este pedido ya se ha entregado",
+    "ca-ES": "La comanda ja s’ha lliurat",
   },
   "working_order.not_settled": {
     en: "This order can no longer be handed over",
@@ -710,10 +733,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "ticket.not_fired": {
     en: "Nothing on this order has gone to the station, so there is nothing to hand over",
     es: "Nada de este pedido ha ido a la estación, así que no hay nada que entregar",
+    "ca-ES": "No s’ha enviat cap plat a l’estació i no hi ha res per lliurar",
   },
   "tab.not_open": {
     en: "That bill is no longer open.",
     es: "Esa cuenta ya no está abierta.",
+    "ca-ES": "El compte ja no és obert.",
   },
   "bill.paid": {
     en: "This bill is closed",
@@ -937,22 +962,39 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "order.payment_in_flight": {
     en: "This order already has a card payment in progress.",
     es: "Este pedido ya tiene un cobro con tarjeta en curso.",
+    "ca-ES": "La comanda ja té un pagament amb targeta en curs.",
   },
   "order.dining_fixed": {
     en: "This department sells every order one way, so eat here or take away cannot be chosen for this order",
     es: "Este departamento vende todos sus pedidos de una sola forma, así que no se puede elegir para tomar aquí o para llevar en este pedido",
+    "ca-ES":
+      "El departament només ofereix una modalitat de servei. No es pot triar entre menjar aquí i emportar-s’ho.",
+    "ca-ES-valencia":
+      "El departament només oferix una modalitat de servici. No es pot triar entre menjar ací i emportar-s’ho.",
   },
   "order.dining_locked": {
     en: "This order has already gone to the kitchen or been paid, so it can no longer switch between eat here and take away. The screen now shows the way it is sold",
     es: "Este pedido ya ha ido a cocina o ya tiene un cobro, así que ya no se puede cambiar entre para tomar aquí y para llevar. La pantalla muestra ahora cómo se vende",
+    "ca-ES":
+      "La comanda ja s’ha enviat a la cuina o s’ha pagat i no se’n pot canviar la modalitat de servei. Ara es mostra la modalitat de la comanda.",
+    "ca-ES-valencia":
+      "La comanda ja s’ha enviat a la cuina o s’ha pagat i no se’n pot canviar la modalitat de servici. Ara es mostra la modalitat de la comanda.",
   },
   "order.dining_differs": {
     en: "One of these bills is to eat here and the other to take away, so dishes cannot move between them.",
     es: "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra.",
+    "ca-ES":
+      "Un compte és per menjar aquí i l’altre és per emportar. No s’hi poden traspassar plats.",
+    "ca-ES-valencia":
+      "Un compte és per a menjar ací i l’altre és per a emportar. No s’hi poden traspassar plats.",
   },
   "order.custom_item_rate_required": {
     en: "This order cannot switch to takeaway while any custom item has no takeaway VAT rate.",
     es: "Este pedido no se puede cambiar a «Para llevar» mientras haya artículos libres sin un tipo de IVA para llevar.",
+    "ca-ES":
+      "La comanda no es pot canviar a Per emportar si hi ha cap plat fora de carta sense IVA per emportar.",
+    "ca-ES-valencia":
+      "La comanda no es pot canviar a Per a emportar si hi ha cap plat fora de carta sense IVA per a emportar.",
   },
 
   "station.no_default": {
@@ -962,14 +1004,17 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "ticket.already_started": {
     en: "This item has already been started, so it can no longer be changed.",
     es: "Este artículo ya se ha empezado, así que ya no se puede cambiar.",
+    "ca-ES": "Ja s’ha començat a preparar el plat i no es pot canviar.",
   },
   "ticket.not_sent": {
     en: "This item has not been sent yet.",
     es: "Este artículo aún no se ha enviado.",
+    "ca-ES": "El plat encara no s’ha enviat.",
   },
   "ticket.made_here": {
     en: "This item is made here at the till, so it cannot be moved to a station",
     es: "Este artículo se prepara aquí en la caja, así que no se puede pasar a una estación",
+    "ca-ES": "El plat es prepara al punt de venda i no es pot moure a una estació",
   },
   "route.station_inactive": {
     en: "That station has been disabled.",
@@ -998,18 +1043,23 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "ticket.already_fired": {
     en: "This item has already been sent and cannot be changed.",
     es: "Este artículo ya se ha enviado y no se puede cambiar.",
+    "ca-ES": "El plat ja s’ha enviat i no es pot canviar.",
   },
   "ticket.already_served": {
     en: "This item has already been served and cannot be changed.",
     es: "Este artículo ya se ha servido y no se puede cambiar.",
+    "ca-ES": "El plat ja s’ha servit i no es pot canviar.",
   },
   "ticket.already_sent": {
     en: "This item has already been sent and cannot be changed.",
     es: "Este artículo ya se ha enviado y no se puede cambiar.",
+    "ca-ES": "El plat ja s’ha enviat i no es pot canviar.",
   },
   "tab.serve_quantity_invalid": {
     en: "That quantity cannot be marked on this line.",
     es: "No se puede marcar esa cantidad en esta línea.",
+    "ca-ES": "Aquesta quantitat no es pot marcar en aquesta línia.",
+    "ca-ES-valencia": "Esta quantitat no es pot marcar en esta línia.",
   },
   "adjustment.action_not_allowed": {
     en: "That reason cannot be used for this.",
@@ -1058,6 +1108,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "product.deleted": {
     en: "This dish or size has been deleted.",
     es: "Este plato o tamaño se ha eliminado.",
+    "ca-ES": "Aquest plat o aquesta mida s’ha eliminat.",
+    "ca-ES-valencia": "Este plat o esta mida s’ha eliminat.",
   },
   "options.not_found": {
     en: "This choice is no longer offered here.",
@@ -1066,18 +1118,23 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "product.not_found": {
     en: "This dish or size is no longer offered here.",
     es: "Este plato o tamaño ya no se ofrece aquí.",
+    "ca-ES": "Aquest plat o aquesta mida ja no s’ofereix aquí.",
+    "ca-ES-valencia": "Este plat o esta mida ja no s’oferix ací.",
   },
   "product.unavailable": {
     en: "An item on this order is no longer available.",
     es: "Un artículo de este pedido ya no está disponible.",
+    "ca-ES": "Un plat de la comanda ja no està disponible.",
   },
   "product.variant_unavailable": {
     en: "A variant on this order is no longer available.",
     es: "Una variante de este pedido ya no está disponible.",
+    "ca-ES": "Una variant de la comanda ja no està disponible.",
   },
   "product.not_sold_separately": {
     en: "An item on this order can only be added as an extra to another dish.",
     es: "Un artículo de este pedido solo se puede añadir como extra de otro plato.",
+    "ca-ES": "Un plat de la comanda només es pot afegir com a extra d’un altre plat.",
   },
   "menu.reset_required": {
     en: "This venue has a menu in an unsupported format.",
@@ -1086,6 +1143,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "menu.version_changed": {
     en: "The menu has changed since this order was started.",
     es: "La carta ha cambiado desde que se empezó este pedido.",
+    "ca-ES": "La carta ha canviat des que s’ha començat la comanda.",
   },
   "swap.not_permitted": {
     en: "You can only offer your own shifts and accept swaps offered to you",
@@ -1481,14 +1539,22 @@ const TAKEN_OFF_NOT_FULLY_PAID = {
 };
 
 /** `order.dining_fixed` by the way the order is sold. */
-const DINING_FIXED: Record<string, { en: string; es: string }> = {
+const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffText> = {
   eat_in: {
     en: "This order is sold to eat here, and its department does not let the till switch it to take away",
     es: "Este pedido se vende para tomar aquí y su departamento no deja que la caja lo cambie a para llevar",
+    "ca-ES":
+      "Aquesta comanda és per menjar aquí i el departament no permet que es canviï a Per emportar",
+    "ca-ES-valencia":
+      "Esta comanda és per a menjar ací i el departament no permet que es canvie a Per a emportar",
   },
   takeaway: {
     en: "This order is sold to take away, and its department does not let the till switch it to eat here",
     es: "Este pedido se vende para llevar y su departamento no deja que la caja lo cambie a para tomar aquí",
+    "ca-ES":
+      "Aquesta comanda és per emportar i el departament no permet que es canviï a Per menjar aquí",
+    "ca-ES-valencia":
+      "Esta comanda és per a emportar i el departament no permet que es canvie a Per a menjar ací",
   },
 };
 
@@ -1506,10 +1572,12 @@ const NAMED_STATION_MESSAGES = {
   "ticket.already_started": {
     en: "{name} has already started this item, so it can no longer be changed.",
     es: "{name} ya ha empezado este artículo, así que ya no se puede cambiar.",
+    "ca-ES": "{name} ja ha començat a preparar el plat i no es pot canviar.",
   },
   "ticket.already_fired": {
     en: "This item has already been sent to {name} and cannot be changed.",
     es: "Este artículo ya se ha enviado a {name} y no se puede cambiar.",
+    "ca-ES": "El plat ja s’ha enviat a {name} i no es pot canviar.",
   },
 };
 
