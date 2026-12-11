@@ -3705,6 +3705,7 @@ for (const locale of ["en", "es"] as const) {
       expect(payload?.notnull, `${phase}/print_jobs/payload was required`).toBe(1);
       payload!.notnull = 0;
       for (const [anchor, names] of [
+        ["payload", ["reprint_document"]],
         [
           "receipt_copy",
           [
