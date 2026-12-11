@@ -145,11 +145,14 @@ export function goStep({ facts, mark, button }: GoStepView): TemplateResult {
 }
 
 export const EARLY_PRESS_MS = 500;
+/** The keys that press a button. */
+const PRESS_KEYS = new Set(["Enter", " "]);
 
 /** The button can be drawn where the previous step's button was, so a second tap or key meant for
  * that one would press it. A press that began early is ignored even when its click lands later, as
- * a held Space's does on release. A click with no pointer or key press before it (a scripted
- * click, or assistive technology that sends only a click) always counts. */
+ * a held Space's does on release. A press that ends without its click (a touch that becomes a
+ * scroll, a key let go after focus left) is forgotten, so a click with no press of its own before
+ * it (a scripted click, or assistive technology that sends only a click) always counts. */
 class IgnoreEarlyPress extends Directive {
   readonly #drawnAt = performance.now();
   #installed = false;
@@ -169,11 +172,20 @@ class IgnoreEarlyPress extends Directive {
     this.#installed = true;
     const early = () => performance.now() - this.#drawnAt < EARLY_PRESS_MS;
     const begin = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.repeat) return;
+      if (event instanceof KeyboardEvent && (event.repeat || !PRESS_KEYS.has(event.key))) return;
       this.#earlyPress = early();
     };
+    const forget = () => (this.#earlyPress = false);
     part.element.addEventListener("pointerdown", begin, true);
     part.element.addEventListener("keydown", begin, true);
+    part.element.addEventListener("pointercancel", forget, true);
+    part.element.addEventListener(
+      "focusout",
+      (event) => {
+        if (!part.element.contains((event as FocusEvent).relatedTarget as Node | null)) forget();
+      },
+      true,
+    );
     part.element.addEventListener(
       "click",
       (event) => {

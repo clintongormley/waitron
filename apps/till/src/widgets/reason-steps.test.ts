@@ -296,6 +296,36 @@ describe("the go step's button", () => {
     expect(presses()).toBe(2);
   });
 
+  it("is pressed by a later click when an early touch became a scroll", async () => {
+    holdPressClock();
+    const { presses, button } = await goButton({ fresh: true });
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+    button.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, composed: true }));
+    pastEarlyPress();
+    button.click();
+    expect(presses()).toBe(1);
+  });
+
+  it("is pressed by a later click when an early Space was let go elsewhere", async () => {
+    holdPressClock();
+    const { presses, button } = await goButton({ fresh: true });
+    await userEvent.keyboard("{ >1}");
+    button.blur();
+    await userEvent.keyboard("{/ }");
+    pastEarlyPress();
+    button.click();
+    expect(presses()).toBe(1);
+  });
+
+  it("is pressed by a later click after an early key that presses nothing", async () => {
+    holdPressClock();
+    const { presses, button } = await goButton({ fresh: true });
+    await userEvent.keyboard("a");
+    pastEarlyPress();
+    button.click();
+    expect(presses()).toBe(1);
+  });
+
   it("is pressed at once by a click with no press before it", async () => {
     const { presses, button } = await goButton({ fresh: true });
     button.click();
