@@ -6,7 +6,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { getBillBalance } from "./bill-balance.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import { issueOrderInvoice } from "./testing/issue-order.js";
+import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -272,6 +272,13 @@ function kitchenItems(billId: string): { items: number; fired: number } {
   return row!;
 }
 
+function collectionSlips() {
+  return venue.db
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(eq(printJobs.printoutKind, "collection_ticket"));
+}
+
 /** Moves the party's bill to the counter, in `zoneId`. */
 function toCounter(
   party: { partyId: string; tabId: string },
@@ -302,6 +309,42 @@ async function prepayOrder(...names: string[]): Promise<string> {
 }
 
 describe("a bill moved between service modes sends each dish to the kitchen once", () => {
+  it("moves a printed pay-first table bill and sends its waiting dish on payment", async () => {
+    const party = await seatedWith(venue);
+    const id = party.tabId;
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(floorZones)
+        .set({ tablePayFirst: true })
+        .where(eq(floorZones.id, venue.zoneId));
+      const round = await priceTabRound(tx, venue.cfg, id, [
+        { menuItemId: venue.offerFor("Croquettes"), quantity: "1" },
+      ]);
+      await insertTabRound(tx, venue.cfg, round, round.rows);
+    });
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        tx.update(floorZones).set({ tablePayFirst: false }).where(eq(floorZones.id, venue.zoneId)),
+      );
+    });
+
+    const printed = await post(`/api/parties/${party.partyId}/end-meal`, {
+      billId: id,
+      expectedPartyRevision: revisionOf(party.partyId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, id))],
+      submissionId: randomUUID(),
+      printAnyway: true,
+    });
+    expect(printed).toMatchObject({ status: 200, json: { owed: "10.00" } });
+    expect(await toCounter(party, prepayZone)).toMatchObject({ status: 200 });
+    expect(kitchenItems(id)).toEqual({ items: 0, fired: 0 });
+    expect(await cashContribution(id, "10.00")).toMatchObject({
+      status: 200,
+      json: { invoice: { invoiceNumber: printed.json.invoiceNumber } },
+    });
+    expect(kitchenItems(id)).toEqual({ items: 1, fired: 1 });
+  });
+
   it.each([
     { section: "Ready", ready: 2, waiting: 0, slips: 0 },
     { section: "Preparing", ready: 1, waiting: 1, slips: 1 },
@@ -385,11 +428,6 @@ describe("a bill moved between service modes sends each dish to the kitchen once
       });
       expect(await waitingRow(venue.cookie)).toBeUndefined();
 
-      const collectionSlips = () =>
-        venue.db
-          .select({ id: printJobs.id })
-          .from(printJobs)
-          .where(eq(printJobs.printoutKind, "collection_ticket"));
       const before = await collectionSlips();
       const payment: Body = {
         kind: "contribution",
@@ -424,6 +462,33 @@ describe("a bill moved between service modes sends each dish to the kitchen once
       }
     },
   );
+
+  it("prints one number slip when a guest pays an invoiced counter order with an unsent dish", async () => {
+    await inTx(venue, (tx) =>
+      setZoneSalePolicyOverride(tx, prepayZone, "collectionNumber", "numbered"),
+    );
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        setZoneSalePolicyOverride(tx, prepayZone, "collectionNumber", null),
+      );
+    });
+    const id = await prepayOrder("Octopus");
+    await printOrderForTest(
+      {
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+      },
+      venue.cfg,
+      id,
+      venue.operatorId,
+    );
+    expect(kitchenItems(id)).toEqual({ items: 0, fired: 0 });
+    const before = await collectionSlips();
+    expect(await cardContribution(id, "20.00")).toMatchObject({ status: 200 });
+    expect(await collectionSlips()).toHaveLength(before.length + 1);
+  });
 
   it("settles a table bill whose dish was sent, moved to a pay-first counter while its card is at the reader, with one invoice", async () => {
     const firstParty = await seatedWith(venue, "Octopus");

@@ -612,11 +612,12 @@ mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entre
 **Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
 el pedido en **Estaciones**.
 
-Cuando muevas una cuenta de mesa impresa a un mostrador, abre ese mostrador para cobrarla y
-entregar el pedido. Toca **Cobrar** en **Listos para entregar** para hacerlo en un solo paso. En un
+Una vez enviados los platos, abre el mostrador al que moviste la cuenta de mesa impresa. Toca
+**Cobrar** en **Listos para entregar** para cobrarla y entregar el pedido en un solo paso. En un
 mostrador que cobra primero y usa números de recogida, la caja imprime un resguardo con el número
 si el cliente paga todo lo que queda mientras se prepara la comida. Si paga desde **Listos para
-entregar**, conserva la factura que ya tiene.
+entregar**, conserva la factura que ya tiene. Si en una mesa de pago por adelantado quedan platos
+pendientes de enviar en la cuenta impresa, se envían al cobrarla.
 
 ## Devolución desde un ticket {#give-money-back}
 

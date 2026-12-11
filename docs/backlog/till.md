@@ -790,8 +790,10 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   “Leave it.” Staff collect the dish once its extra is ready too.
 
 - **A1031 pickup counter (watcher, 2026-11-25, and owner, 2026-12-11 16:00).** A printed table bill
-  moved by hand stays at the counter it was moved to for payment and hand-over. The owner agreed
-  that "it stays at the counter it was moved to" (Lane F questions, 11 December). A table bill
+  whose dishes have been sent stays at the counter it was moved to for payment and hand-over. The
+  owner agreed that "it stays at the counter it was moved to" (Lane F questions, 11 December).
+  A printed pay-first table bill with dishes still to send keeps table service so payment sends
+  them (watcher, 11 December 17:06). A table bill
   detached by finishing the table and still waiting for hand-over lists at the first active counter
   in the sale's department, or in its recorded zone if there is no active counter.
 

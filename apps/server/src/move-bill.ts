@@ -278,7 +278,8 @@ async function moveBillOnce(
         ...(open ? { label: await counterLabel(tx, source) } : {}),
       })
       .where(eq(workingOrders.id, billId));
-    if (destination.zoneId !== null)
+    // Payment still needs the table's service mode to send dishes waiting on a printed bill.
+    if (destination.zoneId !== null && (open || (await unsentDishLines(tx, billId)).length === 0))
       await adoptZone(tx, cfg, billId, destination.zoneId, {
         takesOrders: open,
         zoneConfirmation: options.zoneConfirmation,
