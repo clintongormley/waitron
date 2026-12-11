@@ -342,9 +342,6 @@ export class RoutingGrid extends LitElement {
         display: block;
         margin: var(--wt-space-1) 0 0;
         font-size: var(--wt-font-size-sm);
-      }
-      .warning,
-      .repair {
         color: var(--wt-color-warning);
       }
       wt-form-actions {
@@ -377,8 +374,10 @@ export class RoutingGrid extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: calc(var(--wt-focus-offset) * -1);
       }
-      .cell:hover {
-        outline: var(--wt-state-outline);
+      @media (hover: hover) {
+        .cell:hover {
+          outline: var(--wt-state-outline);
+        }
       }
       /* A painted cell keeps its fill: the tint can look like another station's. Untinted under a
          refusal: the danger colour falls under 4.5:1 on the tint in the dark theme. */
