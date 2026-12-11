@@ -1068,8 +1068,8 @@ lugar de **Cobrar**. Si queda dinero por pagar en más de una cuenta, consulta *
 la mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa. Cuando el pedido
 tiene botones, el importe sigue encima de ellos mientras te desplazas. Abre **Cobrar** para elegir
 el idioma del ticket o una factura completa. Para introducir los datos antes de cobrar, elige
-**Factura completa** en
-**⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y **Queda por pagar** debajo
+**Factura completa** en **⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y
+**Queda por pagar** debajo
 del pedido. El total incluye los platos de **Nuevo pedido**. Envíalos o quítalos antes de elegir
 **Devolver** o **Dejar de propina** en una cuenta pagada de más. Si se había pagado de más,
 **Cobrar** vuelve a aparecer cuando queda dinero por pagar. El pie no tiene **Aparcar**: la

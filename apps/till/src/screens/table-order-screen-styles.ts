@@ -242,8 +242,10 @@ export const tableOrderScreenStyles = css`
     padding-inline: var(--order-amount-inset);
   }
 
-  .draft-pane :is(.bill-order-totals, .total-row) {
-    padding-inline: max(0px, calc(var(--order-amount-inset) - var(--order-pane-inset)));
+  .draft-pane :is(.bill-order-totals:not([data-overpaid]), .total-row) {
+    --amount-inset-adjustment: calc(var(--order-amount-inset) - var(--order-pane-inset));
+    margin-inline: min(0px, var(--amount-inset-adjustment));
+    padding-inline: max(0px, var(--amount-inset-adjustment));
   }
 
   .total-row .label {
@@ -255,7 +257,7 @@ export const tableOrderScreenStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
-  .draft-pane .bill-order-totals [data-last] dd {
+  .draft-pane .bill-order-totals:not([data-overpaid]) [data-last] dd {
     font-size: inherit;
   }
 

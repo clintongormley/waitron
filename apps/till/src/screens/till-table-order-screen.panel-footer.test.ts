@@ -173,6 +173,7 @@ describe("the bill actions below Sent and New order", () => {
   it("leaves out the zero amount on an empty bill when this device cannot settle", async () => {
     const { el } = await mountFooter({
       canSettle: false,
+      revision: 7,
       bills: [{ ...footerBill, total: "0.00", outstanding: "0.00" }],
       lines: [],
     });
@@ -580,23 +581,33 @@ describe("A803 pay scope", () => {
     expect(getComputedStyle(remaining!).fontSize).toBe(getComputedStyle(whole!).fontSize);
   });
 
-  it.each([390, 1280])("at %i px, the bill and table amounts share 20 px insets", async (width) => {
-    await page.viewport(width, 844);
-    const { el, host } = await mountFooter(partPaid);
-    host.style.width = `${width}px`;
-    await resized(el);
-    await showView(el, "order", { ifShown: true });
-    const pane = q(el, "[data-draft-pane]")!;
-    const bounds = pane.getBoundingClientRect();
-    const contentLeft = bounds.left + parseFloat(getComputedStyle(pane).borderInlineStartWidth);
-    for (const [label, amount] of [
-      ["[data-bill-totals] dt", "[data-bill-totals] dd"],
-      ["[data-party-outstanding-row] .label", "[data-party-outstanding]"],
-    ] as const) {
-      expect(q(el, label)!.getBoundingClientRect().left - contentLeft).toBeCloseTo(20, 0);
-      expect(bounds.right - q(el, amount)!.getBoundingClientRect().right).toBeCloseTo(20, 0);
-    }
-  });
+  it.each([
+    [390, 8],
+    [720, 24],
+    [1280, 0],
+  ])(
+    "at %i px with a %i px page inset, the bill and table amounts line up 20 px in",
+    async (width, inset) => {
+      await page.viewport(width, 844);
+      const { el, host } = await mountFooter(partPaid);
+      host.style.width = `${width}px`;
+      host.style.boxSizing = "border-box";
+      host.style.paddingInline = `${inset}px`;
+      host.style.setProperty("--wt-screen-edge", `${inset}px`);
+      await resized(el);
+      await showView(el, "order", { ifShown: true });
+      const dock = q(el, "[data-order-dock]")!;
+      const bounds = dock.getBoundingClientRect();
+      const contentLeft = bounds.left + parseFloat(getComputedStyle(dock).borderInlineStartWidth);
+      for (const [label, amount] of [
+        ["[data-bill-totals] dt", "[data-bill-totals] dd"],
+        ["[data-party-outstanding-row] .label", "[data-party-outstanding]"],
+      ] as const) {
+        expect(q(el, label)!.getBoundingClientRect().left - contentLeft).toBeCloseTo(20, 0);
+        expect(bounds.right - q(el, amount)!.getBoundingClientRect().right).toBeCloseTo(20, 0);
+      }
+    },
+  );
 
   it("draws, on a handheld, what the table still owes and one Pay", async () => {
     const { el } = await mountFooter({ ...twoBills, handheld: true });
