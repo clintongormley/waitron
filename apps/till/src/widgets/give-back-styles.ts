@@ -142,6 +142,7 @@ export const giveBackDialogStyles = css`
   [data-outcome][data-completed] > p {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
+    text-wrap: balance;
   }
 
   wt-amount-block::part(amount) {
