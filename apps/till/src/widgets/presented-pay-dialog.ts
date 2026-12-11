@@ -8,7 +8,7 @@ import {
   openingMachine,
 } from "./other-card-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
-import { recoveryLink } from "./recovery-refusal.js";
+import { payRecoveryLink, recoveryLink } from "./recovery-refusal.js";
 import {
   CashPayHost,
   cashCheck,
@@ -599,8 +599,7 @@ export class TillPresentedPayDialog extends LitElement {
       this.readerOnly && this.shownRefusal?.recoveryUrl === undefined
         ? CHECK_CARD_PAYMENTS
         : this.shownRefusal;
-    /** Check again is this device's own look at the card payment, so the dashboard's is not offered beside it (owner, 2026-12-11). */
-    const checksHere = this.takesReaderCard && this.readerOnly && !retry;
+    const checksAgain = this.takesReaderCard && this.readerOnly && !retry;
     return quietPay({
       title: t("action.pay"),
       subtitle: this.billName,
@@ -628,11 +627,7 @@ export class TillPresentedPayDialog extends LitElement {
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
-          >${recoveryLink(
-            checksHere && recovery?.recoveryUrl === CHECK_CARD_PAYMENTS.recoveryUrl
-              ? null
-              : recovery,
-          )}</wt-form-actions
+          >${payRecoveryLink(recovery, checksAgain)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard

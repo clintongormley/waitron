@@ -1301,6 +1301,17 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
   });
 
+  it("keeps Open recovery beside Check again when a refusal names a recovery page", async () => {
+    const el = await mount({
+      readerOnly: true,
+      refusal: { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" },
+    });
+
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(recovery(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(text(recovery(el))).toBe(t("recovery.open"));
+  });
+
   it("keeps Check card payments / sign in where the till has no reader to Check again on", async () => {
     const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
 

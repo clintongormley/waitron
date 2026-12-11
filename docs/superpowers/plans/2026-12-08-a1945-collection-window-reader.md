@@ -19,7 +19,8 @@ not be confirmed), labels the reader button **Check again** (`bill_pay.recheck`)
 sign in** at once. The Counter's card outcome gains one new string, `card.payment_unconfirmed`, for
 a box's `pending` answer. Later on 11 Dec the owner had **Check card payments / sign in** removed
 wherever **Check again** shows ("the button below says \"check again\". that means we can delete the
-link"); a till with no reader to check again on keeps it.
+link"); a till with no reader to check again on keeps it. The watcher extended that the same night to
+the payment confirmation the Counter and the part-payment window show (12 Dec 00:45).
 
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built

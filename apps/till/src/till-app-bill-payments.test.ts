@@ -158,6 +158,12 @@ const sent = (): BillPaymentRequest[] =>
   vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
 
 /** Pay for items' preview of `applied` in cash, with `change`. */
+/** The confirmation offers Check again, and no link to the dashboard's Check card payments. */
+function expectCheckAgainWithoutLink(el: TillApp): void {
+  expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+  expect(inDialog(el, "[data-recovery]")).toBeNull();
+}
+
 const itemsPreview = (applied: string, change: string) => ({
   total: applied,
   applied,
@@ -6767,12 +6773,29 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(cancelBillReaderPayment).toHaveBeenCalledOnce();
     refuse({ code: "sale.charged_not_recorded", reason: "disk_full", status: 507 });
     await vi.waitFor(() =>
-      expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe("/check-card-payments"),
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full")),
     );
+    expectCheckAgainWithoutLink(el);
     expect(diskWindow()).toBeNull();
     await closeBillPay(el);
     await vi.waitFor(() =>
       expect(diskWindow()?.shadowRoot?.querySelector("dialog:modal")).toBeTruthy(),
+    );
+  });
+
+  it("keeps Open recovery beside Check again when a charged card's refusal names a recovery page", async () => {
+    const el = await takeOnReader(
+      vi.fn().mockRejectedValue({
+        code: "sale.charged_not_recorded",
+        reason: "issuance_refused",
+        recoveryUrl: "/recovery/fiscal-conflict",
+        status: 409,
+      }),
+    );
+
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+    expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe(
+      "/recovery/fiscal-conflict",
     );
   });
 
@@ -6791,7 +6814,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(sent()).toHaveLength(1);
-    expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe("/check-card-payments");
+    expectCheckAgainWithoutLink(el);
 
     await press(el, "[data-pay-confirm]");
     expect(sent()).toHaveLength(2);
@@ -6888,7 +6911,7 @@ describe("till-app: a bill payment on the card reader", () => {
     const el = await takeOnReader(takeBillPayment, { getBillBalance });
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
-    expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe("/check-card-payments");
+    expectCheckAgainWithoutLink(el);
     await press(el, "[data-pay-confirm]");
     expect(sent()[1]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(true);
@@ -6967,7 +6990,7 @@ describe("till-app: a bill payment on the card reader", () => {
       expect(sent()[1]).toEqual(sent()[0]);
       expect(dialog(el)!.confirmationLocked).toBe(true);
       expect(inDialog(el, "wt-form-actions")!.error).toBe(expected);
-      expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe("/check-card-payments");
+      expectCheckAgainWithoutLink(el);
     },
   );
 

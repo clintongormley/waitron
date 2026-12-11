@@ -52,7 +52,7 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { recoveryLink } from "./recovery-refusal.js";
+import { payRecoveryLink, recoveryLink } from "./recovery-refusal.js";
 import { PayMessages } from "./bill-pay-messages.js";
 import { showPayingGuest } from "./pay-paying-row.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
@@ -2459,7 +2459,7 @@ export class TillBillPayDialog extends LitElement {
       warning: itemsReceiptWarning(preview, this),
       equipment: this.#equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
-      recovery: recoveryLink(this.#shownRefusal),
+      recovery: payRecoveryLink(this.#shownRefusal, this.confirmationLocked),
       bottom,
       readerName: reader?.name,
       collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
