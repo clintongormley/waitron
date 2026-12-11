@@ -443,13 +443,15 @@ export class TenderPayCard {
     const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")
-      : host.cardOutcome?.outcome === "timeout" ||
-          host.cardOutcome?.outcome === "network_unavailable" ||
-          reason === "reader_unavailable"
-        ? t("card.no_answer")
-        : keepCard
-          ? t("card.keep_card")
-          : t(CARD_FAILURE_MESSAGES.get(reason ?? "") ?? "card.declined");
+      : host.cardOutcome?.outcome === "timeout" && host.cardOutcome.pending
+        ? t("deferred_close.payment_unconfirmed")
+        : host.cardOutcome?.outcome === "timeout" ||
+            host.cardOutcome?.outcome === "network_unavailable" ||
+            reason === "reader_unavailable"
+          ? t("card.no_answer")
+          : keepCard
+            ? t("card.keep_card")
+            : t(CARD_FAILURE_MESSAGES.get(reason ?? "") ?? "card.declined");
     return html`
       <div class="summary card-outcome">
         <p class="prompt" role="status">${message}</p>

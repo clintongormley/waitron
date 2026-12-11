@@ -1965,6 +1965,31 @@ describe("TillApi", () => {
     expect(submissions).toEqual([first.submissionId, first.submissionId]);
   });
 
+  it("answers a Counter sale's card sent again after no answer, under its first submission, as still pending when the box says so", async () => {
+    const balance = { status: "open", total: "4.00", outstanding: "4.00", payments: [] };
+    const answers = [
+      { outcome: "timeout", balance },
+      { outcome: "pending", balance },
+    ];
+    const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse(answers.shift()));
+    const api = new TillApi("", fetchStub);
+    const req: Parameters<TillApi["pay"]>[0] = {
+      id: "wo1",
+      lines: [{ menuItemId: "mi-cafe", quantity: "2" }],
+      expectedEdit: null,
+      dining: "eat_in",
+      readerId: "r2",
+      shownInvoice: null,
+    };
+
+    expect(await api.pay(req)).toEqual({ outcome: "timeout" });
+    expect(await api.pay(req)).toEqual({ outcome: "timeout", pending: true });
+
+    const [first, resent] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(fetchStub).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     [{ outcome: "pending" }, { outcome: "timeout", pending: true }],
     [{ outcome: "timeout" }, { outcome: "timeout" }],
