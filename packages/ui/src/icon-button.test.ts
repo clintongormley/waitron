@@ -95,3 +95,19 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("--wt-icon-tooltip-above opens the tooltip above its button, the bridge below it", async () => {
+  const { button, tooltip } = iconButton();
+  await userEvent.hover(button);
+  const pressed = button.getBoundingClientRect();
+  const below = tooltip.getBoundingClientRect();
+  const gap = below.top - pressed.bottom;
+  expect(gap).toBeGreaterThan(0);
+  button.parentElement!.style.setProperty("--wt-icon-tooltip-above", "1");
+  const shown = tooltip.getBoundingClientRect();
+  expect(pressed.top - shown.bottom).toBeCloseTo(gap, 1);
+  expect(shown.left).toBe(below.left);
+  const bridge = getComputedStyle(tooltip, "::before");
+  expect(parseFloat(bridge.top)).toBeCloseTo(shown.height, 0);
+  expect(parseFloat(bridge.height)).toBeCloseTo(4, 0);
+});
