@@ -15,8 +15,9 @@ Watcher cleared 22:47 with changes (a)–(f), folded here (lane L `questions.md`
 **11 Dec 2026, for the owner's answers of 10 Dec** (lane L `archive/questions-to-2026-12-10.md`,
 "OWNER ANSWER — #5670"): where this plan says Pay "offers only Charge" after an unanswered card,
 Pay now shows Cash and Other card machine greyed (a tap sends nothing and says the payment could
-not be confirmed), labels the reader button **Check again**, and shows **Check card payments /
-sign in** at once.
+not be confirmed), labels the reader button **Check again** (`bill_pay.recheck`), and shows **Check card payments /
+sign in** at once. The Counter's card outcome gains one new string, `card.payment_unconfirmed`, for
+a box's `pending` answer.
 
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built
