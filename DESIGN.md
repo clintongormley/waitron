@@ -680,7 +680,6 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message, and the Undo bar. Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
 - **Owner decision:** notice strip: 12 Oct 2026, "notices are a strip, never a dialog or a step" (`docs/superpowers/specs/2026-10-19-a798-degraded-trading-design.md` §6 item 4). Undo bar: 2 Dec 2026, one-of-each spec, Round 11. `wt-banner` itself: none recorded.
-- **UNDECIDED:** An item whose saved address no longer opens (lane P's OWNER-PICK of 8 Dec 2026): Access roles and Orders show a `wt-notice` that stays above the list ("This access role is no longer available."); Reasons and Staff roles show it in their action-error line with a second sentence guessing the cause ("That reason could not be found. It may have been removed").
 
 ### "Can't reach the box"
 
@@ -691,6 +690,19 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** `formMessage`, or `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`): the form's one red line above the buttons; a field's error under the field. It says what failed and never what to do next; the choices left stay on screen. Unknown cause: "Request unsuccessful, please try again."
 - **Owner decision:** 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); short and long forms, 6 Dec 2026 (`.claude/rules/ui.md`, Forms line).
+- **A Dashboard list's refusal:** a refused row action, and an item whose saved address can no longer
+  open, show one floating pale red panel with the warning icon, one factual sentence and a thin Close
+  mark: "This [item] is no longer available.", or the specific reason. It always floats, never sits
+  in the page: in a list just below the headings, where it may cover the first row; in an open
+  editor at the top of its scrolling body. Close, or the list's next action, clears it. Drawn by
+  `wt-banner variant="floating-dismissible"` with `ListRefusalActions`
+  (`packages/ui/src/list-refusal-actions.ts`).
+- **Owner decision:** 8 Dec 2026 10:05, "No to the banner: use the floating pale red panel"
+  (`~/waitron-campaign-shared/desk/done/20261208-0148-i-a1912-page-refusal-banner.md`); saved
+  addresses, 8 Dec 2026 10:41, "use the same answer"
+  (`~/waitron-campaign-shared/desk/done/20261208-0607-p-gone-item-notice.md`); always floating,
+  10 Dec 2026 12:44, "Always float it, as on Orders"
+  (`~/waitron-campaign-shared/desk/done/20261210-0418-i-a1912-in-page-panel.md`).
 
 ### Loading
 
@@ -700,8 +712,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### Couldn't load
 
 - **Use:** one shared failed-load panel in every app, for every failure to load: pale red, an icon, the words, and Try again. The no-WiFi icon when the box cannot be reached, the warning icon for any other failure ("[thing] could not be loaded."). Try again sits at the end of the line, and under the words when it does not fit. Over a screen already showing content the panel floats, with a shadow, and the content kept under it is greyed; in a table it floats below the sortable headings. Otherwise it sits in the page where the content would be, with a thin rose outline, and the page keeps its heading. `firstReadNotice` (`packages/ui/src/first-read-notice.ts`) and `wt-data-table`'s `readError` draw it with the danger panel of `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); the Dashboard's remaining reads are still to move onto it (backlog A1799).
+- **One per page:** when several reads on one page fail because the box cannot be reached, the page
+  shows one panel, and its Try again repeats every failed read; a list that fails for its own reason
+  keeps its own panel. A table that keeps its rows after a failed load keeps its page buttons under
+  the greyed rows, clear of the panel.
 - **Exception:** where a floating panel would cover an action on the content kept on screen (Schedule's shifts at 390 px), the panel sits in the page above that content.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`); the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41").
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`); the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41"); one panel per page, 10 Dec 2026 13:32, "Each page shows one notice, and Try again retries the affected sections." (`~/waitron-campaign-k/questions.md`, "OWNER ANSWER — #5693"), the page buttons as built in #5693 (landed 10 Dec 2026); "[thing] could not be loaded." for a failure with no known reason, 10 Dec 2026 12:45, option 1 (`~/waitron-campaign-shared/desk/done/20261209-2300-k-a1915-unknown-cause-wording.md`).
 
 ### Nothing here
 
@@ -711,12 +727,23 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers and Device profiles use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Printers and Devices use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **An item named inside text:** where a dashboard window or sentence names an item that has its own address, such as an invoice number in Order details, the name itself is the link: teal, underlined, normal weight, at the text's own height. It is plain text for a person who may not open that item. Invoice numbers in customer search and mentions of filing cases are not links yet (backlog A1844).
 - **Decision:** the link, the owner, 4 Dec 2026, "i agree" (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §2, D2 point 6); its look, the watcher, 10 Dec 2026 00:47 (`~/waitron-campaign-h/questions.md`).
 - **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with no line for each zone; a zone's plan opens through its set.
 - **Owner decision:** 7 Dec 2026 14:02, "Its ⋮ menu" ("1. yes") and "Yes, through the set" ("2- yes") (`~/waitron-campaign-shared/desk/done/20261207-1401-p-a1920-products-switch.md`, `…-a1920-floor-zones.md`).
+- **Printers and Devices on a phone:** a printer's status word and dot sit at the end of its row;
+  what it prints, the reason for a printer problem or an office test page's result sit under the name.
+  The Printers page keeps its own lighter green and amber dots (`--wt-color-success-printer-dot`,
+  `--wt-color-warning-printer-dot`), on the phone row and in the wide table alike. Devices shows Last
+  seen as Now, a time today, Yesterday or the date, at both widths, in grey on the phone row; a
+  battery reading uses the shared percentage, and an old one has its own "Battery updated" detail.
+  A device's details name its profile and its supported equipment, including "no printer" or "no
+  card reader" where one is supported and none is set.
+- **Owner decision:** 10 Dec 2026 21:03, "Land, keep printer dots"
+  (`~/waitron-campaign-shared/desk/done/20261210-2058-d-a1920-printers-devices.md`), on #5726's
+  pictures and its `Design rule change:` lines.
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
 - **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
@@ -1034,7 +1061,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Printers, print queue, Add a printer, printer window, calibration, print agents:**
   `mockups/2026-12-01-printers/` `p1`–`p9`, `c1`–`c8`. Spec: `2026-12-01-printers-page-design.md`.
   Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec (desk
-  `done/20261205-1017-e-a1776-5158-printers.md`).
+  `done/20261205-1017-e-a1776-5158-printers.md`); on a phone, the shared row of
+  "Dashboard lists on a phone" (above) replaces `p3`'s table (#5726, 10 Dec).
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
   `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`.
   Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov (desk
