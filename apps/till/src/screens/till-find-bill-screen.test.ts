@@ -1203,6 +1203,45 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(words(row(el, "receipt").querySelector("[data-way] .detail"))).toBe("Alex");
   },
 );
+it.each(["en-GB", "es-ES"] as const)(
+  "in %s, shows no Unpaid on a correction, whose money back is on its own refund row",
+  async (language) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "receipt",
+          type: "correction",
+          customerName: null,
+          methods: [],
+          amount: "-4.00",
+        }),
+        transactionRow({
+          transactionId: "invoice",
+          type: "full-correction",
+          customerName: "Acme SL",
+          methods: [],
+          amount: "-4.00",
+        }),
+        transactionRow({
+          transactionId: "placed",
+          type: "full-correction",
+          tableName: null,
+          orderNumber: null,
+          customerName: "Acme SL",
+          methods: [],
+          amount: "-4.00",
+        }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
+    expect(detail("receipt")).toBe("Alex");
+    expect(detail("invoice")).toBe("Acme SL");
+    expect(detail("placed")).toBe("Alex");
+  },
+);
 it.each([
   ["en-GB", "Credit of a receipt"],
   ["es-ES", t("find_page.receipt-credit", "es-ES")],
