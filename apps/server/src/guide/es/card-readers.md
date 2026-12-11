@@ -25,8 +25,16 @@ introduce tu **Clave de API**; si abarca más de un comercio, elige uno en **Com
 vuelves a **Lectores de tarjetas**. Más información en
 [Configurar un proveedor de tarjeta](modules.md#set-up).
 
-Cuando cobras con tarjeta en la caja de un servidor en modo Demostración o Preparación, el
-servidor simula el pago.
+## Practicar un cobro con tarjeta {#demo-card-reader}
+
+En un servidor en modo Demostración o Preparación, inicia un cobro con tarjeta en la caja. En el
+**Lector de tarjetas de demostración**, elige **Aprobar**, **Rechazar** o **Sin respuesta**. El
+servidor simula el cobro. Pulsa **Cancelar cobro** para volver a la pantalla de cobro antes de
+que se envíe nada.
+
+Para practicar la comprobación de un cobro sin respuesta, elige **Sin respuesta**. En **Pagos**
+del panel, elige **Consultar al proveedor** y confirma. Así termina el intento de práctica sin
+registrar un cobro.
 
 ## Añadir un lector {#add-reader}
 

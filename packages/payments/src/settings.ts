@@ -66,7 +66,7 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       return { ok: false, field: "doc" };
     const value = doc as Record<string, unknown>;
     const extra = Object.keys(value).find(
-      (key) => !["providers", "tipsEnabled", "testProviders", "otherCardMachines"].includes(key),
+      (key) => !["providers", "tipsEnabled", "otherCardMachines"].includes(key),
     );
     if (extra !== undefined) return { ok: false, field: extra };
     const { tipsEnabled = false } = value;

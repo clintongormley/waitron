@@ -1,9 +1,6 @@
 # Table service
 
-With the payment simulator, the counter payment controls and bill-payment window offer
-**Approve**, **Decline** or **No answer** before you press **Card**. No real card is charged. **No answer** keeps the payment
-blocked so you can practise recovery. In the dashboard's **Payments**, a manager chooses
-**Check with provider** and confirms. This ends the practice attempt without recording a charge.
+To practise a card payment on a Demo or Prepare box, use the [Demo card reader](card-readers.md#demo-card-reader).
 
 ## Apply a discount {#comps-and-discounts}
 

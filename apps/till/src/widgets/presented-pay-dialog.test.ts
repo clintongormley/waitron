@@ -177,6 +177,17 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
   });
 
+  it("retries an unanswered demo payment with its original choice", async () => {
+    const el = await mount({ fixedReader: { name: t("card.instant_simulator") } });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    Object.assign(el, { pendingSimulationOutcome: "declined" });
+
+    await take(el);
+
+    expect(paid).toEqual([{ method: "card", simulationOutcome: "declined" }]);
+    expect(root(el).querySelector("[data-demo-reader-captured]")).toBeNull();
+  });
+
   it("Charge sends the outstanding amount to the chosen reader", async () => {
     const el = await mount();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");

@@ -403,6 +403,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     recordSale: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     collectOrder: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     pay: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
+    pendingSimulationOutcome: () => undefined,
     getBillBalance: vi.fn().mockResolvedValue(balanceOf()),
     previewBillPayment: vi.fn().mockResolvedValue(cash("40.00", "10.00")),
     takeBillPayment: vi.fn(),

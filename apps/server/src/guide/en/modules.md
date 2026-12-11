@@ -19,8 +19,6 @@ to see all optional modules.
 Open **Venue settings → Venue** and find **Payments**. Turn on **Offer tips at the till** and
 choose **Save**. With tips on, **Pay** on a table's bill first shows the guest their bill.
 
-When you take a card payment at the till on a Demo or Prepare box, the box simulates the payment.
-
 ## Disconnect a card provider {#disconnect-provider}
 
 To remove a provider's saved credentials, choose **Disconnect** in its Modules row menu,

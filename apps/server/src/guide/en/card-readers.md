@@ -22,7 +22,14 @@ credentials and choose **Save**. For SumUp, enter your **API key**; if the key c
 merchant, choose one under **Merchant**. Saving takes you back to **Card readers**. More in
 [Set up a card provider](modules.md#set-up).
 
-When you take a card payment at the till on a Demo or Prepare box, the box simulates the payment.
+## Practise a card payment {#demo-card-reader}
+
+On a Demo or Prepare box, start a card payment at the till. On the **Demo card reader**, choose
+**Approve**, **Decline** or **No answer**. The box simulates the payment. Choose **Cancel payment**
+to return to Pay before sending anything.
+
+To practise checking an unanswered payment, choose **No answer**. In the Dashboard's **Payments**,
+choose **Check with provider** and confirm. This ends the practice attempt without recording a charge.
 
 ## Add a reader {#add-reader}
 

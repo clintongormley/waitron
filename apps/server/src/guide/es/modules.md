@@ -20,9 +20,6 @@ Abre **Ajustes del local → Local** y busca **Pagos**. Activa **Ofrecer propina
 pulsa **Guardar**. Con las propinas activadas, **Cobrar** en la cuenta de una mesa muestra primero
 al cliente su cuenta.
 
-Cuando cobras con tarjeta en la caja de un servidor en modo Demostración o Preparación, el
-servidor simula el pago.
-
 ## Desconectar un proveedor de tarjetas {#disconnect-provider}
 
 Para quitar las credenciales guardadas de un proveedor, elige **Desconectar** en el menú de su

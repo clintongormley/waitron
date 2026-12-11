@@ -362,6 +362,13 @@ export class TillApi extends FindBillApi {
     return result.invoice;
   }
 
+  pendingSimulationOutcome(id: string): BillPaymentRequest["simulationOutcome"] {
+    const pending = this.#unansweredWholeBills.get(id);
+    return pending?.person === (this.#personSource?.() ?? null)
+      ? pending.request.simulationOutcome
+      : undefined;
+  }
+
   /** Pay by reader. A placed order pays for the stored bill. A decline is an outcome. */
   pay(
     req: {

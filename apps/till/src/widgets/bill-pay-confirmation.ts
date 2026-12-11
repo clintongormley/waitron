@@ -1,11 +1,31 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { formatMoney } from "@waitron/shared";
 import type { AllocationPreview } from "../api/payments-api.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { currentLocale, t } from "../i18n/t.js";
+import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
+import type { TablePayQuote } from "../state/table-pay-quote.js";
 import { cashRows } from "./cash-pay.js";
+import type { SimulationOutcome } from "./card-waiting.js";
 import { readerButtonLabel, type SheetView } from "./pay-equipment.js";
 import { listedCardSummary } from "./outside-card.js";
-import type { PayRequest } from "./bill-pay-dialog.js";
+
+export type PayWay = PayChoice["kind"];
+
+export interface PayRequest {
+  choice: PayChoice;
+  pay: PayMethod;
+  card?: CardEntry;
+}
+
+export interface BillPayConfirmDetail {
+  readerId?: string;
+  simulationOutcome?: SimulationOutcome;
+  manualCard?: Extract<CardEntry, { entry: "manual" }>;
+  ownReceipt?: true;
+  invoice?: ItemsInvoice;
+  quote?: TablePayQuote;
+}
 
 const moneyOf = (value: string) => formatMoney(value, currentLocale());
 

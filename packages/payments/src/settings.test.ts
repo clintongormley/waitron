@@ -29,6 +29,7 @@ it.each(
     { providers: [] },
     { providers: { stripe: "false" } },
     { providers: {}, extra: true },
+    { providers: {}, testProviders: true },
   ].map((value) => [value]),
 )("refuses malformed provider settings %j", (value) => {
   expect(payments.PAYMENTS_SETTINGS).toBeDefined();

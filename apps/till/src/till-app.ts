@@ -6899,6 +6899,7 @@ export class TillApp extends LitElement {
       .equipmentErrors=${this.payEquipmentErrors}
       .busy=${this.submitting}
       .readerStop=${this.#directReaderControl(open.billId, open.id)}
+      .pendingSimulationOutcome=${this.cardProvider === "simulator" ? this.api.pendingSimulationOutcome(open.billId) : undefined}
       .refusal=${open.refusal}
       .confirmation=${this.#unansweredWholePayments.get(open.billId)}
       .canPayInParts=${canPayInParts}

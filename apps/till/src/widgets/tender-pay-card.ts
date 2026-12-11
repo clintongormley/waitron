@@ -24,6 +24,8 @@ interface TenderPayCardOptions {
   tipEntry: string;
   getTipTyped: () => boolean;
   setTipTyped: (value: boolean) => void;
+  getChosenReaderId: () => string | undefined;
+  setChosenReaderId: (value: string) => void;
   getPickingReader: () => boolean;
   setPickingReader: (value: boolean) => void;
   readonly reading: "cash" | "card" | undefined;
@@ -86,7 +88,6 @@ export class TenderPayCard {
   readonly #demoReader: DemoReaderStep;
   #lastCollectDetail: CollectCardDetail = {};
   #cardOutcomeOrderId?: string;
-  #chosenReaderId?: string;
 
   constructor(options: TenderPayCardOptions) {
     this.#options = options;
@@ -140,9 +141,10 @@ export class TenderPayCard {
         return;
       }
       const tip = typedAmount(this.#options.tipEntry);
+      const readerId = this.#options.getChosenReaderId();
       this.#offerCard({
         ...(host.tipsEnabled && tip !== null ? { tip } : {}),
-        ...(this.#chosenReaderId === undefined ? {} : { readerId: this.#chosenReaderId }),
+        ...(readerId === undefined ? {} : { readerId }),
       });
     });
   }
@@ -249,7 +251,7 @@ export class TenderPayCard {
 
   get #displayedReader(): TillActiveReader | undefined {
     const { host } = this.#options;
-    const id = this.#chosenReaderId ?? host.defaultReaderId;
+    const id = this.#options.getChosenReaderId() ?? host.defaultReaderId;
     return id === undefined ? undefined : host.activeReaders.find((reader) => reader.id === id);
   }
 
@@ -258,7 +260,7 @@ export class TenderPayCard {
   }
 
   #onReaderChosen(event: Event): void {
-    this.#chosenReaderId = (event as CustomEvent<{ readerId: string }>).detail.readerId;
+    this.#options.setChosenReaderId((event as CustomEvent<{ readerId: string }>).detail.readerId);
     this.#options.setPickingReader(false);
     this.#options.extrasChanged();
   }
@@ -310,7 +312,7 @@ export class TenderPayCard {
     if (!this.#options.getPickingReader()) return nothing;
     return html`<till-reader-picker
       .readers=${this.#pickableReaders}
-      .selectedReaderId=${this.#chosenReaderId ?? host.defaultReaderId}
+      .selectedReaderId=${this.#options.getChosenReaderId() ?? host.defaultReaderId}
       @reader-chosen=${(event: Event) => this.#onReaderChosen(event)}
       @reader-picker-cancel=${() => this.#onReaderPickerCancel()}
     ></till-reader-picker>`;

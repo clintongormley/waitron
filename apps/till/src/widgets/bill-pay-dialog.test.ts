@@ -163,6 +163,30 @@ it("keeps the order inset from opening Pay through the payment result", async ()
   expect(panel.panelInset).toBe(120);
 });
 
+it("returns from the demo reader if the checked amount changes", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    cardReader: "simulator",
+    fixedReader: { name: t("card.instant_simulator") },
+  });
+  const payments = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "117.00");
+  await click(el, "[data-quiet-pay-card]");
+  expect(root(el).querySelector("[data-demo-reader-captured]")).not.toBeNull();
+
+  const quote = el.checkedQuote!;
+  el.checkedQuote = {
+    ...quote,
+    preview: { ...quote.preview!, applied: "90.00", charged: "90.00" },
+  };
+  await el.updateComplete;
+
+  expect(root(el).querySelector("[data-demo-reader-captured]")).toBeNull();
+  expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe(`Charge ${money("90.00")}`);
+  expect(payments).toEqual([]);
+});
+
 it.each([false, true])("shows the sent card on wide Pay (Counter: %s)", async (counter) => {
   await page.viewport(1280, 800);
   onTestFinished(() => page.viewport(414, 896));
@@ -2904,7 +2928,7 @@ describe("till-bill-pay-dialog: the reader and printer on a handheld", () => {
     el.busy = true;
     el.readerPaymentInFlight = true;
     await el.updateComplete;
-    expect(root(el).querySelector("till-card-waiting")).toBeNull();
+    expect(root(el).querySelector("till-card-waiting, [data-pay-collecting]")).toBeNull();
     el.busy = false;
     el.readerPaymentInFlight = false;
 

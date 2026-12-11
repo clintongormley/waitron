@@ -53,6 +53,7 @@ export class WtSpinner extends LitElement {
         border-right-color: var(--wt-spinner-track, transparent);
         border-radius: 50%;
         animation: wt-spin 0.8s linear infinite;
+        animation-play-state: var(--wt-spinner-play-state, running);
       }
 
       @keyframes wt-spin {

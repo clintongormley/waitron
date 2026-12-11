@@ -4,10 +4,7 @@ When a guest needs special care, you need to know which dish is theirs and what 
 Record the guest and assign their dishes through the table's
 [allergy window](products.md#table-allergies). The station receives those instructions with its work.
 
-With the payment simulator, the counter payment controls and bill-payment window offer
-**Approve**, **Decline** or **No answer** before you press **Card**. No real card is charged. **No answer** keeps the payment
-blocked so you can practise recovery. In the dashboard's **Payments**, a manager chooses
-**Check with provider** and confirms. This ends the practice attempt without recording a charge.
+To practise a card payment on a Demo or Prepare box, use the [Demo card reader](card-readers.md#demo-card-reader).
 
 For whole or part payments at a table, open **Pay** and use the [payment window](table-service.md#pay-window).
 

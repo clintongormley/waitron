@@ -177,6 +177,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
+  @property({ attribute: false }) pendingSimulationOutcome?: SimulationOutcome;
   /** The phone is picking up a reader by itself; the row does not open for the missing reader
    * until that pick has answered. */
   @property({ type: Boolean }) autoPicking = false;
@@ -422,7 +423,8 @@ export class TillPresentedPayDialog extends LitElement {
     if (method === "cash" && !this.#cashCheck().ready) return;
     this.shownRefusal = null;
     const reader = method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
-    if (method === "card" && this.fixedReader !== null && simulationOutcome === undefined) {
+    const demoOutcome = simulationOutcome ?? this.pendingSimulationOutcome;
+    if (method === "card" && this.fixedReader !== null && demoOutcome === undefined) {
       this.#demoReader.show({
         heading: t("bill_pay.way_whole"),
         subtitle: this.billName,
@@ -435,13 +437,13 @@ export class TillPresentedPayDialog extends LitElement {
       return;
     }
     this.#sent =
-      reader === null || simulationOutcome !== undefined ? null : sentCard(reader, this.amount);
+      reader === null || demoOutcome !== undefined ? null : sentCard(reader, this.amount);
     const detail: PresentedPayDetail =
       reader !== null
         ? {
             method: "card",
             ...(reader.id === undefined ? {} : { readerId: reader.id }),
-            ...(simulationOutcome === undefined ? {} : { simulationOutcome }),
+            ...(demoOutcome === undefined ? {} : { simulationOutcome: demoOutcome }),
           }
         : method === "cash"
           ? { method: "cash", tendered: this.#cash.toSend(this.amount)! }
@@ -594,7 +596,9 @@ export class TillPresentedPayDialog extends LitElement {
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard
             ? {
-                retry: this.shownRefusal?.code === "declined",
+                retry:
+                  this.pendingSimulationOutcome !== undefined ||
+                  this.shownRefusal?.code === "declined",
                 disabled: this.#held("card"),
                 run: () => this.#take("card"),
               }

@@ -1114,7 +1114,7 @@ function dashboardSalesAndTax(strings: Strings): Strings {
 
 function dashboardCardReaders(strings: Strings): Strings {
   const section =
-    /^other_card_machines\.|^payments\.(readers?_|delete[._]|deleted$|discovery_|connect_provider|settings_|test_providers_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
+    /^other_card_machines\.|^payments\.(readers?_|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
   const sharedKeys =
     /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|edit|edit_dialog|remove|remove_dialog|save)|categories\.combobox_(search|no_results))$/;
   return Object.fromEntries(
@@ -1181,7 +1181,7 @@ function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"):
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
-        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown)|test_providers_prepare_only)$|^module\.disabled$/.test(
+        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown))$|^module\.disabled$/.test(
           code,
         ),
       ),

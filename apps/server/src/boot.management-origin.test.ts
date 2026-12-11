@@ -18,7 +18,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   menus,
   saveCloudVenueId,
-  settings,
   withTransaction,
   workingOrderLines,
   ticketItems,
@@ -185,30 +184,17 @@ const url = (path: string) => `http://127.0.0.1:${httpPort()}${path}`;
 const otherPort = () => `http://127.0.0.1:${httpPort() + 1}`;
 
 describe("the card-provider notice in the running server", () => {
-  it("starts a Prepare box with the simulator even when test accounts were saved", async () => {
-    await withServer(
-      { WAITRON_ONBOARDING_INTENT: "prepare" },
-      async ({ venue }) => {
-        const response = await fetch(url("/management-api/session/me"), {
-          headers: { cookie: venue.managerCookie },
-        });
-        expect(response.status).toBe(200);
-        expect(await response.json()).toMatchObject({ simulatedCardPayments: true });
-        const till = await fetch(url("/api/till"), { headers: { cookie: venue.managerCookie } });
-        expect(till.status).toBe(200);
-        expect(await till.json()).toMatchObject({ cardProvider: "simulator" });
-      },
-      async () => {
-        await withTransaction(suite.db, (tx) =>
-          tx.insert(settings).values({
-            module: "payments",
-            version: 1,
-            revision: 1,
-            doc: { providers: {}, testProviders: true },
-          }),
-        );
-      },
-    );
+  it("starts a Prepare box with the simulator", async () => {
+    await withServer({ WAITRON_ONBOARDING_INTENT: "prepare" }, async ({ venue }) => {
+      const response = await fetch(url("/management-api/session/me"), {
+        headers: { cookie: venue.managerCookie },
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ simulatedCardPayments: true });
+      const till = await fetch(url("/api/till"), { headers: { cookie: venue.managerCookie } });
+      expect(till.status).toBe(200);
+      expect(await till.json()).toMatchObject({ cardProvider: "simulator" });
+    });
   });
 
   it("opens a dashboard's live updates from the position its sign-in check was given", async () => {

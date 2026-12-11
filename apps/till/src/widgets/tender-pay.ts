@@ -219,6 +219,7 @@ export class TillTenderPay extends LitElement {
   #tipOrderId?: string;
   @property({ type: Boolean }) sumUpConnected = false;
 
+  @state() private chosenReaderId?: string;
   @state() private pickingReader = false;
   #checkingTender = false;
   readonly #entryOwner = {};
@@ -446,6 +447,8 @@ export class TillTenderPay extends LitElement {
       },
       getTipTyped: () => this.#tipTyped,
       setTipTyped: (value) => (this.#tipTyped = value),
+      getChosenReaderId: () => this.chosenReaderId,
+      setChosenReaderId: (value) => (this.chosenReaderId = value),
       getPickingReader: () => this.pickingReader,
       setPickingReader: (value) => (this.pickingReader = value),
       get reading() {

@@ -6,7 +6,12 @@ import {
   otherCardPayStyles,
   openingMachine,
 } from "./other-card-pay.js";
-import { billPayConfirmation } from "./bill-pay-confirmation.js";
+import {
+  billPayConfirmation,
+  type BillPayConfirmDetail,
+  type PayRequest,
+  type PayWay,
+} from "./bill-pay-confirmation.js";
 import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
@@ -19,7 +24,11 @@ import {
   reconcileItemPicks,
   type PayLine,
 } from "./items-pay.js";
-import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import {
+  quoteKeyOf,
+  type TablePayQuote,
+  type TablePayQuoteRequest,
+} from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
@@ -126,7 +135,6 @@ import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
-import type { ItemsInvoice } from "../api/item-payment-types.js";
 import {
   heldForEquipment,
   payNeedsReader,
@@ -151,26 +159,7 @@ import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";
-
-export type PayWay = PayChoice["kind"];
-export interface PayRequest {
-  choice: PayChoice;
-  pay: PayMethod;
-  card?: CardEntry;
-}
-
-export type BillPayConfirmDetail = {
-  readerId?: string;
-  simulationOutcome?: SimulationOutcome;
-  manualCard?: Extract<CardEntry, { entry: "manual" }>;
-  ownReceipt?: true;
-  invoice?: ItemsInvoice;
-  quote?: TablePayQuote;
-};
-
-function quoteKeyOf(request: TablePayQuoteRequest | null): string {
-  return request === null ? "" : JSON.stringify(request);
-}
+export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confirmation.js";
 
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
@@ -526,6 +515,7 @@ export class TillBillPayDialog extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (this.cardReader !== "simulator" || this.busy || this.confirmationLocked)
       this.#demoReader.clear();
+    if (changed.has("preview") || changed.has("checkedQuote")) this.#demoReader.cancel();
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
     this.#guests.showing(this.balance);
     this.#askAgain();
@@ -828,7 +818,7 @@ export class TillBillPayDialog extends LitElement {
       return { choice, pay: { method: "cash", tendered: typedAmount(this.tendered)! } };
     const tip = this.tipsEnabled ? typedAmount(this.cardTip) : null;
     const pay: PayMethod = tip === null ? { method: "card" } : { method: "card", addedTip: tip };
-    if (!this.#keyed(method)) return { choice, pay, card: this.#readerEntry() };
+    if (!this.#keyed(method)) return { choice, pay, card: { entry: "reader" } };
     const ref = this.externalRef.trim();
     return {
       choice,
@@ -911,11 +901,6 @@ export class TillBillPayDialog extends LitElement {
     if (!this.handheld || this.autoPicking) return false;
     if (this.#opening) return payNeedsReader(this);
     return payRowWantsOpen(this.equipment, this.fixedReader);
-  }
-
-  #readerEntry(): CardEntry {
-    // Pay with the device sheet names its reader when the payment is taken (`bill-pay-confirm`).
-    return { entry: "reader" };
   }
 
   #ownErrors(method = this.method): Map<Field, string> {
@@ -2487,6 +2472,7 @@ export class TillBillPayDialog extends LitElement {
     const bottom = this.#bottomMessage(errors);
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
+    const waitsForCard = onReader && this.cardReader !== "simulator";
     return billPayConfirmation({ ...asked, machineName: this.sentMachineName }, preview, cash, {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),
@@ -2495,7 +2481,7 @@ export class TillBillPayDialog extends LitElement {
       recovery: recoveryLink(this.#shownRefusal),
       bottom,
       readerName: reader?.name,
-      collecting: this.busy && onReader && !readerStopPending(this.readerStop),
+      collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
       showTip: this.tipsEnabled && cash === null,
       busy: this.busy,
       unanswered,

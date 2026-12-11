@@ -335,8 +335,7 @@ export class TillCardWaiting extends LitElement {
         grid-area: 1 / 1;
       }
 
-      wt-spinner,
-      .still-ring {
+      wt-spinner {
         inline-size: var(--wt-card-waiting-ring-size);
         block-size: var(--wt-card-waiting-ring-size);
         color: var(--wt-color-primary);
@@ -344,10 +343,8 @@ export class TillCardWaiting extends LitElement {
         --wt-spinner-track: var(--wt-color-surface-sunken);
       }
 
-      .still-ring {
-        border: var(--wt-spinner-edge-width) solid var(--wt-spinner-track);
-        border-block-start-color: currentColor;
-        border-radius: 50%;
+      wt-spinner.still {
+        --wt-spinner-play-state: paused;
       }
 
       wt-icon {
@@ -408,7 +405,7 @@ export class TillCardWaiting extends LitElement {
     const seconds = Math.max(0, Math.floor((Date.now() - this.since) / 1000));
     return html`<div class="panel" data-pay-waiting>
       <div class="indicator" aria-hidden="true">
-        ${this.demo ? html`<span class="still-ring"></span>` : html`<wt-spinner decorative></wt-spinner>`}
+        <wt-spinner decorative class=${this.demo ? "still" : nothing}></wt-spinner>
         <wt-icon name="reader-card"></wt-icon>
       </div>
       <div role="status">
