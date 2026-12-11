@@ -118,6 +118,8 @@ export interface TableBillActionsHost {
   reloadOrder(): Promise<void>;
   reloadTables(): Promise<void>;
   rememberOrderParty(): void;
+  /** Rewrites the current entry's address to the table and bill shown. */
+  writeTableAddress(): void;
   rereadAmounts(
     orderId: string,
     visit: number,
@@ -188,6 +190,8 @@ export class TableBillActions {
     this.host.activeTableId = toTableId;
     this.host.rememberOrderParty();
     await this.#followActionBills(result.billIds, sent);
+    if (!live()) return;
+    this.host.writeTableAddress();
   }
 
   /** After this till's Move guests or Join, the screen keeps its bill while the answer's `billIds`

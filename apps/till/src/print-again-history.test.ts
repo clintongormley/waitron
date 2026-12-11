@@ -5,7 +5,10 @@ import { printAgainHistory, printAgainToggled } from "./print-again-history.js";
 function navigation(url: Record<string, string | null>, backs = true) {
   return {
     read: (key: string) => url[key] ?? null,
-    back: vi.fn(() => backs),
+    back: vi.fn((_toOpening?: boolean, _toRoute?: string, otherwise?: () => void) => {
+      if (!backs) otherwise?.();
+      return backs;
+    }),
     openFoundDocument: vi.fn(),
     writeUrl: vi.fn(),
   };

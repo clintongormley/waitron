@@ -234,8 +234,8 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
       if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
     };
     const payHistory = {
-      enterSplit: () => false,
-      leaveSplit: () => false,
+      enterSplit: (otherwise?: () => void) => (otherwise?.(), false),
+      leaveSplit: (otherwise?: () => void) => (otherwise?.(), false),
       startShare: () => {},
       enterPayChild: (phase: string) => (log("enter", phase), true),
       backFromPayChild: (phase: string) => (log("back", phase), true),
@@ -291,8 +291,8 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
       if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
     };
     const payHistory = {
-      enterSplit: () => false,
-      leaveSplit: () => false,
+      enterSplit: (otherwise?: () => void) => (otherwise?.(), false),
+      leaveSplit: (otherwise?: () => void) => (otherwise?.(), false),
       startShare: () => {},
       enterPayChild: (phase: string) => (log("enter", phase), true),
       backFromPayChild: (phase: string) => (log("back", phase), true),
@@ -362,8 +362,8 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
       if (phase === "guest-tip") calls.push(`${call} ${phase}`);
     };
     const payHistory = {
-      enterSplit: () => false,
-      leaveSplit: () => false,
+      enterSplit: (otherwise?: () => void) => (otherwise?.(), false),
+      leaveSplit: (otherwise?: () => void) => (otherwise?.(), false),
       startShare: () => {},
       enterPayChild: (phase: string) => (log("enter", phase), true),
       backFromPayChild: (phase: string) => (log("back", phase), true),
@@ -402,8 +402,8 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
         if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
       };
       const payHistory = {
-        enterSplit: () => false,
-        leaveSplit: () => false,
+        enterSplit: (otherwise?: () => void) => (otherwise?.(), false),
+        leaveSplit: (otherwise?: () => void) => (otherwise?.(), false),
         startShare: () => {},
         enterPayChild: (phase: string) => (log("enter", phase), true),
         backFromPayChild: (phase: string) => (log("back", phase), true),

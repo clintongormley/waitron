@@ -82,7 +82,8 @@ see [Primitives](design-system.md#primitives).
 - `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.
 - `invoicePreviewPages` draws invoice page images in order. **Invoices** fits the pages inside its window and sizes receipt images by their print area. **Printers** keeps the print scale and lets you pan on a narrow screen. [Source](../../apps/dashboard/src/widgets/invoice-preview-pages.ts)
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
-- `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
+- `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss; its page
+  closes it, and `requestClose(reason)` asks the page to, as Escape does. The copied-bill
   question uses its modal mode. Beside an order column, its wide panel stays below the column's top.
   After you tap an answer, the next step takes focus without drawing a ring. Select **Step sheet** in
   the workbench to see **Why?**.

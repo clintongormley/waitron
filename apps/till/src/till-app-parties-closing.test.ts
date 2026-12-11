@@ -2569,6 +2569,52 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       }
   });
 
+  it("keeps an unanswered Finish locked when its next PIN, its window closed meanwhile, is refused", async () => {
+    const second = held();
+    let approved = 0;
+    const finish = vi.fn(async (...args: unknown[]) => {
+      if (args[3] === undefined) throw refusal();
+      const command = args[3] as { approver?: { personId: string; pin: string } };
+      if (command.approver === undefined) throw { code: "authorization.not_permitted" };
+      if (++approved <= 3) throw new TypeError("Failed to fetch");
+      return approved === 4 ? second.call() : { state: "closed" };
+    });
+    const { el } = await mountFinish({ finishTable: finish });
+    await openFinish(el);
+    await choose(el, true);
+    emit(approval(el)!, "override-confirm", { personId: "m1", pin: "7777" });
+    await expect
+      .poll(() => finishDialog(el)?.refusal, { timeout: 5000 })
+      .toBe(t("adjust.unconfirmed"));
+    const confirm = async () => {
+      await userEvent.click(
+        finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!,
+      );
+      await flush(el, 8);
+    };
+    await confirm();
+    emit(approval(el)!, "override-confirm", { personId: "m1", pin: "1111" });
+    await flush(el);
+    emit(approval(el)!, "override-cancel");
+    await flush(el);
+    expect(approval(el)).toBeNull();
+    second.answer.refuse({ code: "pin.invalid" });
+    await flush(el, 8);
+    expect(finishDialog(el)).toMatchObject({
+      busy: false,
+      confirmationLocked: true,
+      refusal: t("pin.invalid"),
+    });
+
+    await confirm();
+    emit(approval(el)!, "override-confirm", { personId: "m1", pin: "7777" });
+    await flush(el, 10);
+    const sent = finish.mock.calls.slice(1).map((call) => call[3] as { submissionId: string });
+    expect(new Set(sent.map((command) => command.submissionId)).size).toBe(1);
+    expect(approved).toBe(5);
+    expect(tableOrder(el)).toBeNull();
+  });
+
   it("ignores a late receipt after a new table is opened following Finish", async () => {
     const receipt = held();
     const { el } = await mountFinish({ getTransactionReceipt: receipt.call });

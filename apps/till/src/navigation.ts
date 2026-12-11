@@ -1,5 +1,10 @@
 import type { UrlPathConfig } from "@waitron/ui";
-import { foundDocumentKey, printAgainKey, printAgainSegment } from "./till-history-steps.js";
+import {
+  foundDocumentKey,
+  printAgainKey,
+  printAgainSegment,
+  windowKey,
+} from "./till-history-steps.js";
 
 export const tillPath: UrlPathConfig = {
   basePath: "/pos/tabs",
@@ -12,6 +17,7 @@ export const tillPath: UrlPathConfig = {
       "till-table": "table",
       "till-bill": "bill",
       "till-pane": "pane",
+      [windowKey]: "window",
       "till-collect": "collect",
       "till-payment": "payment",
       [foundDocumentKey]: "document",

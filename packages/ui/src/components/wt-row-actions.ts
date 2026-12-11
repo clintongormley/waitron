@@ -4,6 +4,7 @@ import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.j
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
+import { windowToggled } from "../modal-layer.js";
 import { tabbables } from "../tabbable.js";
 import {
   menuSheetHeadingStyles,
@@ -293,6 +294,7 @@ export class WtRowActions extends LitElement {
   #setExpanded(open: boolean): void {
     if (this.expanded === open) return;
     this.expanded = open;
+    windowToggled(this, open);
     this.dispatchEvent(
       new CustomEvent("wt-row-actions-toggle", { bubbles: true, composed: true, detail: { open } }),
     );

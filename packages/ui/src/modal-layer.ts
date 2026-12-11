@@ -5,19 +5,54 @@ import { renderedParent } from "./tabbable.js";
  * inside the latest one can be pressed. */
 const openModals = new Map<Element, number>();
 const listeners = new Set<() => void>();
+const windows = new Set<Element>();
+const windowListeners = new Set<() => void>();
 /** When each open window and each surface passed to {@link surfaceShown} last went on top. */
 const shownAt = new WeakMap<Element, number>();
 let showings = 0;
 
 export function modalOpened(modal: Element, order: number): void {
-  if (openModals.get(modal) !== order) shownAt.set(modal, ++showings);
+  const raised = openModals.get(modal) !== order;
+  if (raised) shownAt.set(modal, ++showings);
   openModals.set(modal, order);
   for (const listener of [...listeners]) listener();
+  if (raised) windows.delete(modal);
+  windowToggled(modal, true);
 }
 
 export function modalClosed(modal: Element): void {
   if (!openModals.delete(modal)) return;
   for (const listener of [...listeners]) listener();
+  windowToggled(modal, false);
+}
+
+/** Reports that `window`, a `wt-dialog`, `wt-step-sheet` or `wt-row-actions`, is open or closed;
+ * listeners hear only a change. */
+export function windowToggled(window: Element, open: boolean): void {
+  if (open === windows.has(window)) return;
+  if (open) windows.add(window);
+  else windows.delete(window);
+  for (const listener of [...windowListeners]) listener();
+}
+
+/** Calls `listener` whenever a `wt-dialog`, `wt-step-sheet` or `wt-row-actions` opens or closes,
+ * modal or not; returns what stops that. */
+export function onWindowToggle(listener: () => void): () => void {
+  windowListeners.add(listener);
+  return () => windowListeners.delete(listener);
+}
+
+/** The open `wt-dialog`s, `wt-step-sheet`s and `wt-row-actions`, the earliest opened first. A
+ * modal step sheet is listed as the `wt-dialog` it draws. */
+export function openWindows(): Element[] {
+  return [...windows];
+}
+
+/** Whether `node` is drawn inside `host`, across shadow roots and slots, not counting `host`
+ * itself. */
+export function drawnInside(node: Node, host: Node): boolean {
+  for (let at = renderedParent(node); at; at = renderedParent(at)) if (at === host) return true;
+  return false;
 }
 
 export function modalOpen(): boolean {
@@ -47,14 +82,10 @@ export function underModal(node: Node): boolean {
 
 /** The open modal windows drawn inside `host`, not counting `host` itself, the latest first. */
 export function openModalsInside(host: Node): Element[] {
-  const inside: [Element, number][] = [];
-  for (const [modal, order] of openModals)
-    for (let at = renderedParent(modal); at; at = renderedParent(at))
-      if (at === host) {
-        inside.push([modal, order]);
-        break;
-      }
-  return inside.sort((a, b) => b[1] - a[1]).map(([modal]) => modal);
+  return [...openModals]
+    .filter(([modal]) => drawnInside(modal, host))
+    .sort((a, b) => b[1] - a[1])
+    .map(([modal]) => modal);
 }
 
 /** Open popovers and modal dialogs in `root` and in every open shadow root inside it. */

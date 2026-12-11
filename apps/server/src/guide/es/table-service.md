@@ -723,6 +723,9 @@ En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta.
 usar el botón o el gesto Atrás del navegador. **Mesas** en el pedido te lleva siempre a las mesas,
 la abrieras desde donde la abrieras. **Mostrador** vuelve a la pantalla desde la que abriste la cuenta.
 
+En el móvil o en la caja, con una ventana abierta sobre el pedido, Atrás la cierra y te deja en el
+pedido.
+
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
 

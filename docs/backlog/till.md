@@ -751,10 +751,7 @@ think: less is more". Approved drawings and every decision are in the spec
   Options without a course field. Nothing opens inside the list.
 - **One check at Send** in place of two dialogs.
 - **Tips default to on, and Pay shows the guest's bill whether or not tips are on.**
-- **Faults:** on a phone, Back with a window open on the order screen should close that window and
-  stay on the order (spec §8.1, fix 1); today Back shows the menu and asks each window the menu
-  hides to close; one that will not close brings the order back. Also counts and totals that
-  disagree, and the other smaller faults in the spec, §8.3.
+- **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
 
 ## A1988. The Counter on the new order column
 
@@ -770,6 +767,13 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
+
+## Windows on the floor, the Counter and inside Pay take no history step (left open by A1984, #5707)
+
+Decision 7 of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog a
+history step. A1984 built it for windows over a table's order only
+(`apps/till/src/order-window-steps.ts`); a window on the floor, on the Counter or inside Pay adds
+no step of its own.
 
 ## Decisions and deliberate limits
 

@@ -367,6 +367,24 @@ describe("TableBillActions taking the party to an empty table", () => {
     expect(host.activeTableId).toBeUndefined();
   });
 
+  it("moves the guests but rewrites no address once the person left the party while its bills were read", async () => {
+    const { host, actions } = relocating("moveGuests");
+    let left = false;
+    Object.assign(host, {
+      hasLeftParty: () => left,
+      refreshBillDraft: vi.fn(async () => {}),
+      loadLinesAndBills: vi.fn(async () => {
+        left = true;
+      }),
+      writeTableAddress: vi.fn(),
+    });
+
+    await actions.onMoveGuests(new CustomEvent("move-guests", { detail: { toTableId: "t2" } }));
+
+    expect(host.loadLinesAndBills).toHaveBeenCalled();
+    expect(host.writeTableAddress).not.toHaveBeenCalled();
+  });
+
   it("joins the tables but reads no tables once the person left the party", async () => {
     const { host, answer, actions } = relocating("joinTables");
 

@@ -90,7 +90,8 @@ export function splitEquallyScreen(
     .paid=${now.paid}
     @split-equally-back=${(event: Event) => {
       event.stopPropagation();
-      if (!history?.leaveSplit()) back();
+      if (history) history.leaveSplit(back);
+      else back();
     }}
     @split-equally-start=${(event: CustomEvent<SplitEquallyStartDetail>) => {
       event.stopPropagation();

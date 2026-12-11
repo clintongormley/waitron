@@ -1,6 +1,8 @@
 import type { LitElement } from "lit";
 
 export const foundDocumentKey = "till-found-document";
+/** How many windows are open over a table's order, each with its own history step. */
+export const windowKey = "till-window";
 export const foundDocumentChanges = { [foundDocumentKey]: "open" };
 export const printAgainKey = "till-print-again";
 export const printAgainSegment = "print-again";
@@ -78,7 +80,8 @@ const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   "items-review": ["items"],
   "amount-review": ["amount"],
 };
-/** Whether Pay opens `phase` from `from`; `refundFromOtherPhase` once refund's own checks passed. */
+/** Whether Pay opens `phase` from `from`; `refundFromOtherPhase` once refund's own checks passed
+ * (`payChildAllowed` in `till-pay-history.ts` makes them and then asks this). */
 export function payChildOpensFrom(
   phase: PayChildStep,
   from: PayPhase,

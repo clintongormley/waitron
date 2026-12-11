@@ -116,6 +116,60 @@ const mounted: HTMLElement[] = [];
 const originalUrl = location.href;
 const originalHistoryState: unknown = history.state;
 
+/** History moves started and not yet arrived. A move a test's till starts as the test ends lands
+ * after its cleanup, at that test's address: the page goes back to its first address when the
+ * last arrives, and the next test waits for that. */
+let movesUnderWay = 0;
+/** The entry the latest move under way lands on; the next move is counted from there. */
+let landsAt = -1;
+let cleanedUp = false;
+let movesArrived: (() => void) | undefined;
+for (const name of ["go", "back", "forward"] as const) {
+  const move = History.prototype[name] as (this: History, delta?: number) => void;
+  History.prototype[name] = function (this: History, delta?: number) {
+    const by = name === "back" ? -1 : name === "forward" ? 1 : (delta ?? 0);
+    const from = movesUnderWay > 0 ? landsAt : (navigation.currentEntry?.index ?? -1);
+    // A move past either end of the session history, or a reload, fires no popstate.
+    if (by !== 0 && from + by >= 0 && from + by < navigation.entries().length) {
+      movesUnderWay++;
+      landsAt = from + by;
+    }
+    move.call(this, delta);
+  };
+}
+addEventListener("popstate", () => {
+  if (movesUnderWay === 0 || --movesUnderWay > 0) return;
+  if (cleanedUp) history.replaceState(originalHistoryState, "", originalUrl);
+  cleanedUp = false;
+  movesArrived?.();
+});
+
+beforeEach(async () => {
+  if (movesUnderWay === 0) return;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () =>
+          reject(
+            new Error(
+              `${movesUnderWay} history move(s) started by the previous test never arrived`,
+            ),
+          ),
+        2_000,
+      );
+      movesArrived = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  } finally {
+    movesUnderWay = 0;
+    cleanedUp = false;
+    movesArrived = undefined;
+    history.replaceState(originalHistoryState, "", originalUrl);
+  }
+});
+
 /** The element under test plus the themed host it was mounted into (pass the host to axe). */
 export interface Mounted<T extends HTMLElement> {
   el: T;
@@ -251,6 +305,7 @@ export async function staffNoticeIn(shell: Element): Promise<TillNoticeStrip> {
 
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
 export function cleanupWidgets(): void {
+  cleanedUp = movesUnderWay > 0;
   for (const host of mounted.splice(0)) host.remove();
   history.replaceState(originalHistoryState, "", originalUrl);
   document.body.style.background = "";

@@ -792,6 +792,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
   `wt-row-actions-toggle` — `{ open }`, also when it leaves the page while open, so listen on the menu
   itself.
+- `onWindowToggle(listener)` hears every `wt-dialog`, `wt-step-sheet` and `wt-row-actions` that
+  opens or closes, modal or not, also one that leaves the page while open. `openWindows()` lists
+  those open, the earliest opened first: a modal step sheet as the `wt-dialog` it draws, and an
+  action menu drawn as a bottom sheet once.
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
   in `row-refusal`; the table supplies the offset below its headings. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not
@@ -826,11 +830,14 @@ What each element sends, and what its code does not show at a glance:
   lockup's width from the height it wants.
 - `wt-sheet`: `heading` names the toggle, so it must be set; the app registers `chevron-down`.
   `wt-sheet-toggle` — `{ expanded }`.
-- `wt-step-sheet`: the sheet never changes `open` itself. A line marked `data-sheet-message` takes
+- `wt-step-sheet`: the sheet never changes `open` itself. `requestClose(reason)` on an open sheet
+  sends `wt-step-sheet-dismiss` with that reason, as Escape does, and answers whether the page had
+  closed it by the time that was drawn. A line marked `data-sheet-message` takes
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
   `data-sheet-start`, else the first enabled control. When a pointer action replaces the focused
   row, the sheet moves focus to the next step without a ring. `wt-step-sheet-dismiss` —
-  `{ reason: "escape" | "backdrop" | "swipe" | "close" }`; `wt-step-sheet-back` — `{}`; both bubble and
+  `{ reason: "escape" | "backdrop" | "swipe" | "close" | "navigation" }`, `"navigation"` only from
+  `requestClose`; `wt-step-sheet-back` — `{}`; both bubble and
   compose. `name-detail` is read after `heading` in the dialog's name, for a title the page draws in
   the rows.
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
@@ -1878,7 +1885,9 @@ for an aborted request emits no choice.
 Keep the original editor mounted until the coordinator approves leaving, so Keep restores focus
 and preserves the draft. Read-only and automatically saved forms need no draft scope.
 
-The dashboard, till and setup shells share this controller and the accepted-history adapter. The dashboard
+The dashboard, till and setup shells share this controller and the accepted-history adapter,
+`NavigationGuard`, whose `forward` says whether the entry being decided is later than the accepted
+one, as on Forward. The dashboard
 catches a link click before the link's own handler sees it, so a link that handles a plain click
 itself carries `data-own-click` to keep it, and a link with `aria-disabled="true"` is cancelled
 there and goes nowhere.

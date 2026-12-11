@@ -1589,7 +1589,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #openSplit(): void {
-    if (!this.payHistory?.enterSplit()) this.showSplit(true);
+    void (this.payHistory?.enterSplit(() => this.showSplit(true)) ?? this.showSplit(true));
   }
 
   showSplit(open: boolean): void {
@@ -1696,7 +1696,7 @@ export class TillBillPayDialog extends LitElement {
     const history = this.#separatePayHistory;
     if (!history || this.busy) return;
     if (this.nextOffered || this.#paidContribution !== undefined) {
-      this.#paidStep ||= history.enterPayChild("paid");
+      this.#paidStep ||= history.enterPayChild("paid", () => (this.#paidStep = false));
     } else if (this.#paidStep) {
       history.retirePayChild("paid");
       this.#paidStep = false;
@@ -1778,10 +1778,10 @@ export class TillBillPayDialog extends LitElement {
       phase === "qr" || phase === "refund-acknowledgment" || phase === "paid"
         ? this.#separatePayHistory
         : this.payHistory;
-    if (history?.backFromPayChild(phase)) return true;
-    if (phase !== "refund-acknowledgment")
+    const otherwise = () =>
+      phase !== "refund-acknowledgment" &&
       void this.requestPayChildBack(phase, () => this.leavePayChild(phase));
-    return false;
+    return history ? history.backFromPayChild(phase, otherwise) : !!otherwise();
   }
 
   #retireTender(next?: "split"): void {

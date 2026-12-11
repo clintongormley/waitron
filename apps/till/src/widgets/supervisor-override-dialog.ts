@@ -43,6 +43,28 @@ export function approverRefusal(error: unknown, personId: string): ApproverRefus
     : { code, personId };
 }
 
+/** A sheet's next state once its approver's PIN was refused with `code`: the PIN window shows the
+ * refusal, or, closed while the PIN was being checked, stays closed and the sheet says it, with
+ * `closed`'s fields as well. */
+export function afterApproverRefused<
+  S extends { busy: boolean; refusal: string; approval?: { error: ApproverRefusal | null } },
+>(
+  open: S,
+  pinWindowOpen: boolean,
+  code: string,
+  error: unknown,
+  personId: string,
+  closed: Partial<S> = {},
+): S {
+  return pinWindowOpen
+    ? {
+        ...open,
+        busy: false,
+        approval: { ...open.approval!, error: approverRefusal(error, personId) },
+      }
+    : { ...open, busy: false, approval: undefined, ...closed, refusal: overrideErrorText(code) };
+}
+
 /** It NEVER surfaces the raw code — a domain code is an internal contract, not UI copy. */
 export function overrideErrorText(code: string): string {
   if (code === "pin.invalid" || code === "pin.throttled") return t(code);

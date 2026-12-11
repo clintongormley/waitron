@@ -82,6 +82,13 @@ export class NavigationGuard {
     return this.pending !== undefined;
   }
 
+  /** Whether the entry the browser shows is later in this history than the accepted one, as it is
+   *  while a Forward is being decided. */
+  get forward(): boolean {
+    const entry = this.read();
+    return this.comparable(entry) && entry.position!.index > this.accepted.position!.index;
+  }
+
   /** The accepted entry's place in history: a new epoch after `reset()` or an unknown entry. */
   get position(): Readonly<Position> {
     return { ...this.accepted.position! };

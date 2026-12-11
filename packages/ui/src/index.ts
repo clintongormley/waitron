@@ -181,7 +181,14 @@ export {
 } from "./menu-tiles.js";
 export { menuPath, menuPathStyles } from "./menu-path.js";
 export { UndoHistory } from "./history.js";
-export { modalOpen, openModalsInside, surfaceOutside, underModal } from "./modal-layer.js";
+export {
+  modalOpen,
+  onWindowToggle,
+  openModalsInside,
+  openWindows,
+  surfaceOutside,
+  underModal,
+} from "./modal-layer.js";
 export { inInertTree, renderedParent } from "./tabbable.js";
 export { belongsToComposition, submitOnEnter } from "./submit-on-enter.js";
 export { autofillUsername, autofillUsernameStyles } from "./autofill-username.js";

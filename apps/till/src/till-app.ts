@@ -5417,14 +5417,17 @@ export class TillApp extends LitElement {
     if (this.#navigation.read("till-payment") === "receipt")
       return this.#navigation.closePayReceipt(null);
     const toOrigin = this.historicalReceipt.returnTo === "origin";
-    if (!retire && this.#navigation.backFromFoundDocument()) return;
+    if (!retire)
+      return void this.#navigation.backFromFoundDocument(false, () => this.#backToFindBill(true));
     this.#clearFoundDocument();
-    if (this.#navigation.retireFoundDocument()) this.drill = { kind: "find-bill" };
-    else if (!toOrigin) this.#navigation.pushDrill({ kind: "find-bill" });
-    else {
+    const drill = this.drill;
+    const leave = () => {
+      this.drill = drill;
+      if (!toOrigin) return this.#navigation.pushDrill({ kind: "find-bill" });
       this.#navigation.popDrill();
       this.#navigation.onHistory();
-    }
+    };
+    if (this.#navigation.retireFoundDocument(false, leave)) this.drill = { kind: "find-bill" };
   }
 
   #clearFoundDocument(): void {
@@ -6442,7 +6445,7 @@ export class TillApp extends LitElement {
       cancelApproval: (event) => {
         event.stopPropagation();
         const now = this.cancellingItem;
-        if (now?.id === open.id && now.approval === open.approval && !now.busy)
+        if (now?.id === open.id && now.approval === open.approval)
           this.cancellingItem = { ...now, approval: undefined };
       },
       showing: () => this.cancellingItem?.id === open.id,
@@ -6704,10 +6707,10 @@ export class TillApp extends LitElement {
                     const id = this.billRefundAcknowledgment?.refund.id;
                     if (id !== undefined) void this.#documentDelivery.sendRefundReprint(id);
                   }}
-                  @back-to-find-bill=${() => {
-                    if (!this.#navigation.backFromPayChild("refund-acknowledgment"))
+                  @back-to-find-bill=${() =>
+                    this.#navigation.backFromPayChild("refund-acknowledgment", () => {
                       void this.#closeBillRefundAcknowledgment(true);
-                  }}
+                    })}
                 ></till-refund-acknowledgment>
                 ${
                   this.errorKey === undefined
@@ -6959,18 +6962,20 @@ export class TillApp extends LitElement {
       },
       retryReasons: () => void this.#loadBillRefundReasons(open.id),
       ask: (event) => void this.#onRefundContinue(event),
-      close: () => {
-        if (!this.#navigation.backFromPayChild("refund")) this.#closeBillRefunding();
-      },
+      close: () =>
+        void this.#navigation.backFromPayChild("refund", () => this.#closeBillRefunding()),
       approve: (event) => void this.#onRefundApproverConfirm(event),
       cancelApproval: () => this.#navigation.dismissRefundApproval(),
     });
   }
 
-  #onNewSale(returnToCounter?: () => void): void {
+  #onNewSale(returnToCounter?: () => void, collected = false): void {
     if (!this.#inShell()) return;
     this.errorKey = undefined;
-    if (returnToCounter && this.#navigation.backFromCounterCollect()) return;
+    if (returnToCounter && !collected)
+      return void this.#navigation.backFromCounterCollect(() =>
+        this.#onNewSale(returnToCounter, true),
+      );
     this.#stationChoices.dismiss();
     this.#clearBasket();
     this.invoiceChoice = undefined;
@@ -8582,6 +8587,7 @@ export class TillApp extends LitElement {
       reloadOrder: (...args) => app.#reloadOrder(...args),
       reloadTables: (...args) => app.#reloadTables(...args),
       rememberOrderParty: (...args) => app.#rememberOrderParty(...args),
+      writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
       showTicket: (...args) => app.#showTicket(...args),
       get api() {
@@ -9302,22 +9308,19 @@ export class TillApp extends LitElement {
   #returnToFloor(fromButton = false): void {
     const addressed = this.#navigation.hasTableAddress();
     const floorRoute = this.#navigation.read("till-tab") === "floor" ? "" : undefined;
-    if (fromButton && addressed && this.#navigation.back(true, floorRoute)) return;
-    if (addressed) {
+    const leaveTable = () => {
       const tab = this.#resolveScreen(fromButton ? this.#navigation.read("till-tab") : "floor");
       this.#navigation.clearTable(tab);
       if (tab !== undefined) this.#onTabSelect(tab, true);
-      return;
-    }
+    };
+    if (fromButton && addressed) return void this.#navigation.back(true, floorRoute, leaveTable);
+    if (addressed) return leaveTable();
     const floorTab =
       this.formFactor !== undefined && builtInScreensFor(this.formFactor).includes("floor")
         ? "floor"
         : undefined;
-    if (this.drill?.kind === "table-order" || floorTab === undefined) {
-      this.#onBackToFloor();
-    } else {
-      this.#onTabSelect(floorTab);
-    }
+    if (this.drill?.kind === "table-order" || floorTab === undefined) this.#onBackToFloor();
+    else this.#onTabSelect(floorTab);
   }
 
   #paymentBillLabel(billId: string): string | undefined {
@@ -12529,10 +12532,7 @@ export class TillApp extends LitElement {
           .historicalDelivery=${this.historicalReceipt?.kind === "invoice" && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
           .autoRefreshBillDelivery=${this.#documentDelivery.billFullInvoice}
           .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
-          @back-to-find-bill=${() => {
-            if (!this.#navigation.backFromFoundDocument())
-              this.#requestLeave(() => this.#backToFindBill());
-          }}
+          @back-to-find-bill=${() => this.#navigation.backFromFoundDocument(false, () => this.#requestLeave(() => this.#backToFindBill()))}
           .backKey=${this.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
           slot="drill"
           .result=${this.result}

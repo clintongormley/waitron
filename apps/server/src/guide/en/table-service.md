@@ -685,6 +685,9 @@ On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. 
 your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,
 however you opened the bill. **Counter** returns to the screen that opened it.
 
+On a phone or a till, with a window open over the order, Back closes the window and keeps you on the
+order.
+
 In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
 **No order yet** or choose **Off** to turn off the warning. Select **Save**.
 

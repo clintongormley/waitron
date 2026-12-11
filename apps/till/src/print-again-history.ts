@@ -12,7 +12,7 @@ import {
 
 interface PrintAgainNavigation {
   read(key: string): string | null;
-  back(): boolean;
+  back(toOpening?: boolean, toRoute?: string, otherwise?: () => void): boolean;
   openFoundDocument(changes: Record<string, string>): void;
   writeUrl(changes: Record<string, string | null>, replace: boolean): void;
 }
@@ -47,7 +47,8 @@ export function printAgainToggled(
   if (event.detail.open) {
     if (!onStep && navigation.read(foundDocumentKey) !== null)
       navigation.openFoundDocument(printAgainChanges);
-  } else if (onStep && !navigation.back()) navigation.writeUrl(noPrintAgain, true);
+  } else if (onStep)
+    navigation.back(false, undefined, () => navigation.writeUrl(noPrintAgain, true));
 }
 
 /** Back off Print again's step closes the sheet and keeps the receipt; Forward onto it is undone,

@@ -58,6 +58,9 @@ What the till does today (read from the code on 2026-12-01, not run):
    attendance questions, the profile page, Equipment, the Counter's menu, custom item and floor
    basket) and small dialogs (dish details and choosing extras, pickers, confirm questions such as
    "Discard changes?").
+   (11 December 2026, A1984: built for every window over a table's order, one history step each, on
+   the owner's answer of 10 December; windows on the floor, the Counter and inside Pay have no step
+   yet, `docs/backlog/till.md`.)
 8. **Closing a dialog by any route removes its step**: Cancel, Escape, Back, and finishing it (Save,
    Done, a choice that closes it). Closing never leaves a step behind for Back to land on. A dialog
    that opens another dialog adds its own step on top, and closing the inner one returns to the
