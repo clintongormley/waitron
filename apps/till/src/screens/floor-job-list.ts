@@ -9,7 +9,7 @@ import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
-import type { CounterReadyZone } from "../state/counter-ready.js";
+import { counterPreparationAlertText, type CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
   type FloorJobActions,
@@ -25,6 +25,7 @@ import {
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
+import { namedOrderNumber } from "../widgets/order-number.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 
@@ -321,6 +322,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     jobs.stations.length === 0 &&
     jobs.other.length === 0 &&
     actions.counters.length === 0 &&
+    jobs.counterJobs.length === 0 &&
     actions.transfers.length === 0 &&
     collectedName === undefined;
   const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
@@ -362,10 +364,39 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
               )}
             </ul>`
     }
-    ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${jobs.other.length > 0 || actions.transfers.length > 0 || jobs.counterJobs.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${otherRows(jobs.other, actions)} ${tableCount(jobs.calm, seated, actions.card)}
-    ${tableCount(jobs.free, free, actions.card)}
+    ${otherRows(jobs.other, actions)}
+    ${
+      jobs.counterJobs.length === 0
+        ? nothing
+        : html`<ul>
+            ${repeat(
+              jobs.counterJobs,
+              ({ id }) => id,
+              (job) =>
+                html`<li class="floor-job" data-job=${job.alert}>
+                  <button
+                    class="floor-job-open"
+                    type="button"
+                    @click=${() => actions.openCounter(job.zoneId)}
+                  >
+                    ${jobTitle(
+                      html`<span class="floor-job-heading"
+                        >${namedOrderNumber(job.orderNumber, job.label, job)}</span
+                      >`,
+                      Number.isFinite(job.since) ? elapsedAgo(job.since, now) : undefined,
+                    )}
+                    <span class="floor-job-detail"
+                      >${counterPreparationAlertText(job.alert)} · ${job.name}</span
+                    >
+                  </button>
+                  <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+                </li>`,
+            )}
+          </ul>`
+    }
+    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 

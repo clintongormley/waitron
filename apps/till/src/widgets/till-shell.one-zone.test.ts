@@ -146,7 +146,15 @@ it.each(["counter", "floor"] as const)(
           ready: [],
           preparing: 1,
           parked: 0,
-          preparationTimings: [{ overdueAt: now + 5_000, forgottenAt: now + 35_000 }],
+          timedPreparing: [
+            {
+              id: "waiting-43",
+              orderNumber: 43,
+              label: null,
+              since: now,
+              preparationTiming: { overdueAt: now + 5_000, forgottenAt: now + 35_000 },
+            },
+          ],
         },
       ];
       const bar = await counterBar({

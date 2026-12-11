@@ -244,7 +244,7 @@ export function floorControls(
       ? shell.counterZones.map((zone) => ({
           ...(ready.find(({ id }) => id === zone.id) ?? zone),
           alert: counterZoneAlert(
-            counters.find(({ id }) => id === zone.id)?.preparationTimings,
+            counters.find(({ id }) => id === zone.id)?.timedPreparing,
             alertNow,
           ),
         }))

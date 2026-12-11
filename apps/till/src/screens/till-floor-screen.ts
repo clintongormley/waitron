@@ -77,7 +77,7 @@ import {
   transferJobs,
 } from "./floor-job-list.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { floorJobs, nextCollectionMinute, nextTransferJobMinute } from "../state/floor-jobs.js";
+import { floorJobs, nextJobMinute, nextTransferJobMinute } from "../state/floor-jobs.js";
 import {
   FloorJobActions,
   type FloorBillRequest,
@@ -643,7 +643,7 @@ export class TillFloorScreen extends LitElement {
       firstRead === undefined &&
       empty === nothing &&
       (!this.#showAllZones || this.tablesAnswered)
-        ? floorJobs(listed, this.#drawnAt)
+        ? floorJobs(listed, this.#drawnAt, this.#showAllZones ? this.counterCards : [])
         : null;
     const jobList =
       jobs === null
@@ -796,7 +796,7 @@ export class TillFloorScreen extends LitElement {
   #renderStation(station: FloorCollectionChoice) {
     const retry = () => this.#requestFloorRefresh({ zones: true });
     const rows = this.#zone.collection.find(([row]) => row!.station.stationId === station.id) ?? [];
-    this.#jobChange = nextCollectionMinute(rows, this.#drawnAt);
+    this.#jobChange = nextJobMinute(rows, this.#drawnAt);
     const content =
       this.firstRead !== undefined
         ? firstFloorRead(this.firstRead, retry)

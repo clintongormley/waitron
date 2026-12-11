@@ -3,9 +3,11 @@ import { page, userEvent } from "vitest/browser";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
+import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
 
 const zone = (id: string, name: string, displayOrder: number): FloorZone => ({
   id,
@@ -173,9 +175,21 @@ describe("till-floor-screen: the map's Key", () => {
           ready: [{ orderNumber: 42, label: "Anna" }],
           preparing: 1,
           parked: 2,
-          preparationTimings: [
-            { overdueAt: 500, forgottenAt: 1_500 },
-            { overdueAt: 1_500, forgottenAt: 3_000 },
+          timedPreparing: [
+            {
+              id: "waiting-43",
+              orderNumber: 43,
+              label: null,
+              since: 0,
+              preparationTiming: { overdueAt: 500, forgottenAt: 1_500 },
+            },
+            {
+              id: "waiting-44",
+              orderNumber: 44,
+              label: null,
+              since: 0,
+              preparationTiming: { overdueAt: 1_500, forgottenAt: 3_000 },
+            },
           ],
         },
         { id: "shop", name: "Upstairs bar", ready: [], preparing: 0, parked: 0 },
@@ -208,6 +222,67 @@ describe("till-floor-screen: the map's Key", () => {
     );
     await userEvent.click(page.elementLocator(bar!.querySelector("button")!));
     expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
+  });
+
+  it("puts late preparation in All zones' jobs and opens the affected counter", async () => {
+    await pageAt(390, 844);
+    const sentAt = "2026-12-11T12:00:00.000Z";
+    const overdueAt = Date.parse("2026-12-11T12:08:00.000Z");
+    const forgottenAt = Date.parse("2026-12-11T12:12:00.000Z");
+    const order: CounterWaitingOrder = {
+      id: "waiting-43",
+      orderNumber: 43,
+      label: "Anna",
+      status: "settled",
+      openedAt: "2026-12-11T11:58:00.000Z",
+      settledAt: sentAt,
+      sentAt,
+      readyAt: null,
+      collectedAt: null,
+      zoneId: "bar",
+      total: "7.80",
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+      canHandOver: true,
+      serviceMode: null,
+      movableDishes: [],
+      items: [],
+      preparationTiming: { overdueAt, forgottenAt },
+    };
+    const counterCards = counterZoneSummaries(
+      counters,
+      [order, { ...order, id: "waiting-44", orderNumber: 44, collectedAt: sentAt }],
+      [],
+      "",
+    );
+    const el = await mount({ allZones: true, now: overdueAt - 1, counterCards });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-floor-calm]")).not.toBeNull();
+    el.now = overdueAt;
+    await el.updateComplete;
+    const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["overdue"]);
+    await expect
+      .element(
+        page.getByRole("button", { name: /No\. 43 · Anna.*8 min.*Overdue.*Downstairs bar/ }),
+        { timeout: 2_000 },
+      )
+      .toBeVisible();
+    el.now = forgottenAt;
+    await el.updateComplete;
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
+    const button = page.getByRole("button", {
+      name: /No\. 43 · Anna.*12 min.*Forgotten.*Downstairs bar/,
+    });
+    await expect.element(button, { timeout: 2_000 }).toBeVisible();
+    const selected: unknown[] = [];
+    el.addEventListener("counter-zone-selected", (event) =>
+      selected.push((event as CustomEvent).detail),
+    );
+    await button.click({ timeout: 2_000 });
+    expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
+    el.allZones = false;
+    await el.updateComplete;
+    expect(jobs()).toEqual([]);
   });
 
   it("keeps the counter cards inside the phone floor's margins", async () => {

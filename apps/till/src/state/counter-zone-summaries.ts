@@ -54,9 +54,17 @@ export interface CounterZoneSummary {
   name: string;
   ready: readonly Pick<CounterFloorOrder, "orderNumber" | "label" | "formerNumbers">[];
   preparing: number;
-  preparationTimings?: readonly CounterPreparationTiming[];
+  timedPreparing?: readonly TimedCounterOrder[];
   parked: number;
 }
+
+type TimedCounterOrder = Pick<
+  CounterFloorOrder,
+  "id" | "orderNumber" | "label" | "formerNumbers"
+> & {
+  since: number;
+  preparationTiming: CounterPreparationTiming;
+};
 
 export function counterZoneSummaries(
   zones: readonly Pick<CounterZoneSummary, "id" | "name">[],
@@ -70,8 +78,23 @@ export function counterZoneSummaries(
     const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
     const parked = rows.filter(({ kind }) => kind === "parked").length;
     const preparing = rows.filter(({ kind }) => kind === "preparing");
-    const preparationTimings = preparing.flatMap(({ order }) => order.preparationTiming ?? []);
+    const timedPreparing = preparing.flatMap(({ order }) => {
+      const { id, orderNumber, label, formerNumbers, sentAt, preparationTiming } = order;
+      const sent = Date.parse(sentAt ?? "");
+      return preparationTiming === undefined
+        ? []
+        : [
+            {
+              id,
+              orderNumber,
+              label,
+              formerNumbers,
+              since: Number.isFinite(sent) ? sent : Infinity,
+              preparationTiming,
+            },
+          ];
+    });
     sortCounterSection(ready, "ready");
-    return { id, name, ready, preparing: preparing.length, preparationTimings, parked };
+    return { id, name, ready, preparing: preparing.length, timedPreparing, parked };
   });
 }

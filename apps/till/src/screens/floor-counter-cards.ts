@@ -17,12 +17,12 @@ export function floorCounterCards(
     ${repeat(
       counters,
       ({ id }) => id,
-      ({ id, name, ready, preparing, parked, preparationTimings }) => html`
+      ({ id, name, ready, preparing, parked, timedPreparing }) => html`
         <article data-floor-overview-counter=${id} class="floor-counter-card">
           <button type="button" @click=${() => select(id)}>
             <span class="floor-counter-heading">
               <span class="floor-counter-title">${name}</span>
-              ${counterZoneAlertDot(counterZoneAlert(preparationTimings, now))}
+              ${counterZoneAlertDot(counterZoneAlert(timedPreparing, now))}
             </span>
             <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
           </button>

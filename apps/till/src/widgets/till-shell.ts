@@ -173,7 +173,7 @@ export class TillShell extends LitElement {
     const counters =
       this.counterFloorContext?.counters ??
       this.querySelector<TillFloorScreen>(":scope > till-floor-screen")?.counterCards;
-    return counters?.some(({ preparationTimings }) => preparationTimings?.length) ?? false;
+    return counters?.some(({ timedPreparing }) => timedPreparing?.length) ?? false;
   });
 
   @property({ attribute: false }) clockState: TillClockState | null = null;

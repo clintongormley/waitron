@@ -43,13 +43,10 @@ export function counterPreparationAlertText(alert: CounterPreparationAlert) {
   return t(alert === "forgotten" ? "counter.preparation_forgotten" : "signal.wait_overdue");
 }
 
-export function counterZoneAlert(
-  timings: readonly CounterPreparationTiming[] | undefined,
-  now: number,
-) {
+export function counterZoneAlert(orders: CounterZoneSummary["timedPreparing"], now: number) {
   let alert: CounterPreparationAlert | undefined;
-  for (const timing of timings ?? []) {
-    const band = counterPreparationAlert(timing, now);
+  for (const { preparationTiming } of orders ?? []) {
+    const band = counterPreparationAlert(preparationTiming, now);
     if (band === "forgotten") return band;
     alert ??= band;
   }
@@ -59,7 +56,9 @@ export function counterZoneAlert(
 export function counterAlertAt(zones: readonly CounterZoneSummary[], now: number): number {
   let next = Infinity;
   for (const zone of zones) {
-    for (const { overdueAt, forgottenAt } of zone.preparationTimings ?? []) {
+    for (const {
+      preparationTiming: { overdueAt, forgottenAt },
+    } of zone.timedPreparing ?? []) {
       if (overdueAt > now) next = Math.min(next, overdueAt);
       if (forgottenAt > now) next = Math.min(next, forgottenAt);
     }
