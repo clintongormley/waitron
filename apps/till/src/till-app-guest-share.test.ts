@@ -26,6 +26,7 @@ import {
   press,
   readyBillCharge,
   resetBillPayDrafts,
+  drafts,
   reviewAmount,
   reviewItems,
   showBillFooter,
@@ -2118,6 +2119,60 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(table.on("wo-5")).toMatchObject({ kind: "total", tip: "6.70" });
     expect(table.on("wo-11")).toBeNull();
     expect(firstOfTwo(el)).toEqual({ tip: "3.35" });
+  });
+
+  it("counts a tip taken on the whole of the kept dishes' bill against what is left of the agreement", async () => {
+    // The box lists the kept bill's edit state, without which Pay's read of its amount is refused.
+    drafts.bills.add("wo-11");
+    const { box, el, kept, getBillBalance } = await keptOnOwnBill();
+    const settled = { ...kept, status: "settled" as const, received: "17.70", outstanding: "0.00" };
+    box.api.previewBillPayment.mockImplementation(async (id: string, ask: BillPaymentAsk) => {
+      const applied = id === "wo-11" ? "17.70" : "55.50";
+      const tip = ask.addedTip ?? "0.00";
+      return { kind: "allocated", applied, tip, change: null, charged: moneyPlus(applied, tip) };
+    });
+    box.api.takeBillPayment.mockImplementation(async (_id: string, request: BillPaymentRequest) => {
+      const payment = cardPaymentOf({ id: "pay-2", applied: "17.70", tip: request.addedTip! });
+      settled.payments = [...kept.payments, payment];
+      return takenOf(payment, settled, invoiceOf("17.70"));
+    });
+    const read = getBillBalance.getMockImplementation()!;
+    getBillBalance.mockImplementation(async (id: string) =>
+      id === "wo-5"
+        ? restBill
+        : id === "wo-11" && settled.payments.length > 1
+          ? settled
+          : await read(id),
+    );
+    const tab = await box.api.getTabLines();
+    box.api.getTabLines.mockImplementation(async (...[id]: unknown[]) => ({
+      ...tab,
+      lines: tab.lines.filter(({ lineNo }) => (id === "wo-11") === lineNo > 2),
+    }));
+    history.back();
+    await flush(el);
+    await choosePayWay(el, "whole");
+    await type(el, "cardTip", "2.30");
+    await expect.poll(() => amount(el)).toBe(money("20.00"));
+    await charge(el);
+    await expect.poll(() => settledShown(el)).not.toBeNull();
+    expect(box.api.takeBillPayment).toHaveBeenCalledOnce();
+    const [paidOn, taken] = box.api.takeBillPayment.mock.calls[0]!;
+    expect([paidOn, taken.addedTip]).toEqual(["wo-11", "2.30"]);
+    settledShown(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+    await flush(el);
+    await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+
+    expect(firstOfTwo(el)).toEqual({ tip: "2.20" });
+    await itemsAsked(el, "55.50");
+    expect(share(el)?.share?.opens).toEqual({ tip: "4.40" });
+    await tap(el, "[data-guest-done]");
+    await split(el, 2);
+    await guestAsked(el, 1, 2);
+    const opens = share(el)?.share?.opens;
+    expect(opens).toEqual({ tip: "2.20" });
+    const each = (opens as { tip: string }).tip;
+    expect(moneyPlus(taken.addedTip!, moneyPlus(each, each))).toBe("6.70");
   });
 
   it("carries the agreement to the bill the box reopens a printed bill as", async () => {
