@@ -1134,10 +1134,38 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
       expect(field(el, "externalRef")).toBeNull();
       expect(sent).toEqual([]);
-      expect(actions(el).error).toContain(refusalText({ code: "card_timeout" }));
-      expect(actions(el).error).toContain(said());
+      expect(actions(el).error).toBe(said());
+      expect(recovery(el)?.getAttribute("href")).toBe("/check-card-payments");
     },
   );
+
+  it("says only what failed once more when Check again gets no answer again after a tap", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+    await pick(el, "cash");
+
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = { code: "card_timeout" };
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(refusalText({ code: "card_timeout" }));
+  });
+
+  it("says once what failed after a tap, with Defer payment switched off for it", async () => {
+    const el = await mount({
+      readerOnly: true,
+      refusal: { code: "card_timeout" },
+      deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
+    });
+    expect(text(root(el).querySelector("[data-pay-deferred-reason]"))).toBe(said());
+
+    await pick(el, "manual");
+
+    expect(actions(el).error).toBe(said());
+    expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
+  });
 
   it("says why only once when the red line already says it", async () => {
     const el = await mount({ readerOnly: true });

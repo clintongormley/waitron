@@ -201,8 +201,6 @@ export class TillPresentedPayDialog extends LitElement {
   /** The refusal still shown: it goes at the next request, or when the cash handed over or the
    * card machine it names changes. */
   @state() private shownRefusal: PayRefusal | null = null;
-  /** A greyed-out Cash or Other card machine was tapped: the red line says why. */
-  @state() private barredTapped = false;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #demoReader = new DemoReaderStep(this);
@@ -280,9 +278,10 @@ export class TillPresentedPayDialog extends LitElement {
     this.#cash.open(this.#leave, "[data-quiet-pay-cash]");
   }
 
-  /** A tap on greyed-out Cash or Other card machine starts nothing and says why. */
+  /** A tap on greyed-out Cash or Other card machine starts nothing, and the red line says only
+   * that the payment could not be confirmed. */
   #unlessBarred(open: () => void): void {
-    if (this.readerOnly) this.barredTapped = true;
+    if (this.readerOnly) this.shownRefusal = null;
     else open();
   }
 
@@ -327,7 +326,6 @@ export class TillPresentedPayDialog extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (!this.open || this.busy || changed.has("amount") || this.fixedReader === null)
       this.#demoReader.clear();
-    if ((changed.has("open") && this.open) || !this.readerOnly) this.barredTapped = false;
     if (changed.has("open") && this.open) {
       this.#dropDraft();
       this.#cash.close();
@@ -403,7 +401,7 @@ export class TillPresentedPayDialog extends LitElement {
     if (fieldErrors.size > 0) parts.push(t("form.fix_fields"));
     if (this.shownRefusal !== null && this.#refusalField() === null)
       parts.push(refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }));
-    if (this.#saysUnconfirmed() || this.barredTapped) parts.push(t(UNCONFIRMED));
+    if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
     return parts.join(" ");
   }
 
