@@ -190,6 +190,35 @@ it("shows the running period and an empty department in shared phone rows", asyn
   expect(empty.querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe("No periods");
 });
 
+it.each([390, 732])("aligns the department band and period rows at %ipx", async (width) => {
+  await page.viewport(width, 844);
+  const el = await mount(answering(withWinterHours));
+  el.style.marginInline = "16px";
+  const grid = await loaded(el);
+  await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(true);
+
+  const introLink = el.shadowRoot!.querySelector(".intro a")!;
+  const department = cell(grid, "department:restaurant", "period")!;
+  const title = department.querySelector('[part="phone-row-title"]')!;
+  const lunch = cell(grid, "period:p1", "period")!;
+  const swatch = lunch.querySelector("[part~=swatch]")!;
+  const hours = lunch.querySelector("[part~=phone-hours]")!;
+  const left = title.getBoundingClientRect().left;
+
+  expect.soft(introLink.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect.soft(swatch.getBoundingClientRect().left).toBeCloseTo(left, 1);
+  expect.soft(hours.getBoundingClientRect().left).toBeCloseTo(left, 1);
+  expect.soft(getComputedStyle(title)).toMatchObject({
+    fontSize: "15px",
+    fontWeight: "600",
+    lineHeight: "21px",
+  });
+  expect.soft(getComputedStyle(department)).toMatchObject({
+    paddingBlockStart: "8px",
+    paddingBlockEnd: "8px",
+  });
+});
+
 it("moves the desktop and phone Now marks when the passive minute read returns", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   try {

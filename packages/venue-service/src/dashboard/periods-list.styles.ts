@@ -172,8 +172,12 @@ export const periodsListStyles = css`
   }
   ${chipTints}
   wt-data-table[phone-rows]::part(department-cell) {
-    font-size: var(--wt-font-size-md);
+    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+    line-height: 1.4;
     padding-block: var(--wt-space-2);
+  }
+  wt-data-table[phone-rows]::part(tree-cell) {
+    padding-inline-start: 0;
   }
   wt-data-table::part(phone-name) {
     display: inline-flex;
@@ -185,10 +189,5 @@ export const periodsListStyles = css`
   }
   wt-data-table[phone-rows]::part(chips) {
     margin-block-start: var(--wt-space-1);
-  }
-  @container (width < 600px) {
-    .intro {
-      display: none;
-    }
   }
 `;

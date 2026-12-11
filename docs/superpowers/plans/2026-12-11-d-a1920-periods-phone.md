@@ -20,3 +20,5 @@ Read one row per period, under its department, with hours, menus, calendar links
 - Open before and built Periods at 390 and 1440 px in English and Spanish, light and dark. Include a running period, an empty or closed department and an editor’s row menu. Also capture about 700 px of table width with the intro visible. Send the pictures to Lane P and the watcher. The PR’s Design rule change line names the move of Now to the end and Closed now beside the department name, and the 48 rem breakpoint. Lane P updates DESIGN.md after the owner’s look decision.
 
 Expected diff is +45–85 product lines and +45–95 test lines, plus the guide and catalogue edits. Count removals separately. No new table API or strings.
+
+Picture fixes cleared by the watcher at 17:39 on 11 December: show the existing Calendar intro on a phone, align the period swatches and details with their department title, and use 15 px bold text with a 21 px line box and 8 px above and below it. The owner chose “Row’s end, as built (Recommended)” for Now at 17:40. The Periods browser suite checks the updated layout at 390 px and at 700 px of table width.
