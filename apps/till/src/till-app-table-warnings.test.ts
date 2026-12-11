@@ -11,6 +11,7 @@ import type { FloorZone, TableState } from "./api/floor-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillApp } from "./till-app.js";
+import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import "./till-app.js";
 import {
   mountApp,
@@ -173,6 +174,23 @@ const warningRow = (floor: TillFloorScreen | null) =>
 const snoozeButton = (floor: TillFloorScreen | null) =>
   warningRow(floor)?.querySelector("wt-button") ?? null;
 
+/** Sends an answer as a pressed button would, whether or not one is on screen and enabled. */
+function answerDirectly(floor: TillFloorScreen, answer: "snooze" | "checked", tableId = "t9") {
+  floor.dispatchEvent(
+    new CustomEvent<TableWarningAnswer>("table-warning-answer", {
+      detail: {
+        tableId,
+        partyId: "p9",
+        dueAt: "2000-01-01T00:00:00.000Z",
+        kind: "quiet_table",
+        answer,
+      },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
 async function press(floor: TillFloorScreen, answer: "snooze" | "checked"): Promise<void> {
   if (answer === "snooze") return userEvent.click(snoozeButton(floor)!);
   const checked = [...warningRow(floor)!.querySelectorAll("wt-button")].find(
@@ -225,20 +243,7 @@ it("sends no second answer to a warning until the first answer's floor refresh h
   const checkQuietTable = vi.fn().mockResolvedValue(undefined);
   const { floor, api } = await mount(snoozeTableWarning, { kind: "quiet_table", checkQuietTable });
   const answers = () => [...warningRow(floor)!.querySelectorAll("wt-button")];
-  const checkedAgain = () =>
-    floor.dispatchEvent(
-      new CustomEvent("table-warning-answer", {
-        detail: {
-          tableId: "t9",
-          partyId: "p9",
-          dueAt: "2000-01-01T00:00:00.000Z",
-          kind: "quiet_table",
-          answer: "checked",
-        },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+  const checkedAgain = () => answerDirectly(floor, "checked");
 
   await press(floor, "snooze");
   await vi.waitFor(() => expect(answers().map((button) => button.disabled)).toEqual([true, true]));
@@ -262,6 +267,21 @@ it("sends no second answer to a warning until the first answer's floor refresh h
   checkedAgain();
   expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
   expect(snoozeTableWarning).toHaveBeenCalledOnce();
+});
+
+it("sends no second answer from another table of the same party while the first is pending", async () => {
+  const snoozed = deferred<undefined>();
+  const snoozeTableWarning = vi.fn(() => snoozed.promise);
+  const checkQuietTable = vi.fn().mockResolvedValue(undefined);
+  const { floor } = await mount(snoozeTableWarning, { kind: "quiet_table", checkQuietTable });
+
+  await press(floor, "snooze");
+  expect(snoozeTableWarning).toHaveBeenCalledOnce();
+  answerDirectly(floor, "checked", "t10");
+
+  expect(checkQuietTable).not.toHaveBeenCalled();
+  snoozed.resolve(undefined);
+  await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
 });
 
 describe.each(["snooze", "checked"] as const)("%s", (answer) => {

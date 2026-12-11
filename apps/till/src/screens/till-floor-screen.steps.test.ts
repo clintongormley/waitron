@@ -218,14 +218,10 @@ describe("till-floor-screen: a table's order warning", () => {
   it("disables a quiet chip's answers while an answer to that shown warning is pending", async () => {
     const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
     const checked = () => cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
-    el.answeringWarnings = new Set([
-      warningAnswerKey({ tableId: "t9", partyId: "p9", dueAt: inMinutes(-5) }),
-    ]);
+    el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p9", dueAt: inMinutes(-5) })]);
     await el.updateComplete;
     expect(checked().disabled).toBe(false);
-    el.answeringWarnings = new Set([
-      warningAnswerKey({ tableId: "t9", partyId: "p9", dueAt: inMinutes(0) }),
-    ]);
+    el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p9", dueAt: inMinutes(0) })]);
     await el.updateComplete;
     expect(checked().disabled).toBe(true);
     expect(doneOf(el)!.disabled).toBe(true);

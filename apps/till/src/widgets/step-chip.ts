@@ -23,8 +23,10 @@ export function warningReplyText(reply: WarningReply): string {
   return t(reply.answer === "snooze" ? "floor.snooze_warning" : "floor.checked_warning");
 }
 
-export function warningAnswerKey(at: Pick<TableWarningAnswer, "tableId" | "partyId" | "dueAt">) {
-  return `${at.tableId} ${at.partyId} ${at.dueAt}`;
+/** The box copies a party's warning onto every table the party sits at, so the table is not part
+ * of the key: answers from two joined tables' cards are answers to one warning. */
+export function warningAnswerKey(at: Pick<TableWarningAnswer, "partyId" | "dueAt">) {
+  return `${at.partyId} ${at.dueAt}`;
 }
 
 export function answeringWarning(
@@ -32,9 +34,7 @@ export function answeringWarning(
   table: TableState,
   warning: TableWarning,
 ): boolean {
-  return pending.has(
-    warningAnswerKey({ tableId: table.id, partyId: table.party!.id, dueAt: warning.dueAt }),
-  );
+  return pending.has(warningAnswerKey({ partyId: table.party!.id, dueAt: warning.dueAt }));
 }
 
 export function warningAnswerDetail(table: TableState, reply: WarningReply): TableWarningAnswer {
