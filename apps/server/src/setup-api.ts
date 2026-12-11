@@ -73,6 +73,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       },
       (input, held) => parseSetupAdmin(input, held, true),
       log,
+      deps.installationOrigin !== "usb",
     );
   }
   if (deps.firstSetup !== undefined) {

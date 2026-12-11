@@ -3,6 +3,7 @@ import * as verificationRuntime from "./backup-verification-target.js";
 import { backupVerificationTargetDigests } from "./backup-verification-protocol.js";
 import * as cloudWorkerModule from "./cloud-worker.js";
 import * as cloudClientModule from "./cloud-client.js";
+import { cloudFixture } from "../test/cloud-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { emergencyReply } from "../test/cloud-emergency-fixture.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
@@ -28,7 +29,7 @@ import {
 import { bookings } from "@waitron/bookings";
 import { absences } from "@waitron/workforce";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { randomUUID, X509Certificate } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import {
   chmod,
   lstat,
@@ -713,6 +714,96 @@ describe("startServer, against a migrated venue directory", () => {
       await rm(stateDir, { recursive: true, force: true });
     }
   });
+
+  it("files the saved Demo sign-in through the primary's startup worker", async () => {
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    const cloud = await cloudFixture(undefined, "test", async (proof, _saved, _req, res) => {
+      res.end(
+        JSON.stringify({
+          requestId: proof[3],
+          expiresAt,
+          ...(proof[2] === "status"
+            ? { state: "account_bound" }
+            : {
+                state: "complete",
+                registration: {
+                  venueId: cloud.venueId,
+                  installationId: cloud.installationId,
+                  organisationId: cloud.organisationId,
+                  legalBusinessId: cloud.legalBusinessId,
+                },
+              }),
+        }),
+      );
+    });
+    const venue = await freshVenue();
+    const statePath = join(cloud.stateDir, "cloud", "connection.json");
+    let server: StartedServer | undefined;
+    try {
+      await seedTradingVenue(venue.store.venue);
+      const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+      const requestId = randomUUID();
+      await mkdir(join(cloud.stateDir, "cloud"), { mode: 0o700 });
+      await writeFile(
+        statePath,
+        JSON.stringify({
+          version: 4,
+          origin: cloud.options.origin,
+          publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
+          privateKey: privateKey.export({ type: "pkcs8", format: "der" }).toString("base64url"),
+          attempt: {
+            kind: "setup",
+            setupIntent: "demo",
+            phase: "account_bound",
+            requestId,
+            expiresAt,
+            publishedNodeId: TILL_ENV.WAITRON_NODE_ID,
+            tab: randomUUID(),
+            session: "a".repeat(64),
+            state: randomBytes(32).toString("base64url"),
+            verifier: randomBytes(32).toString("base64url"),
+          },
+        }),
+        { mode: 0o600 },
+      );
+      server = await startServer({
+        ...KEY_ENV,
+        WAITRON_ENV: "dev",
+        WAITRON_VENUE_DIR: venue.directory,
+        WAITRON_STATE_DIR: cloud.stateDir,
+        WAITRON_MIGRATIONS_DIR: migrationsRoot,
+        WAITRON_HTTP_PORT: String(await freePort()),
+        WAITRON_ONBOARDING_INTENT: "demo",
+        WAITRON_CLOUD_ORIGIN: cloud.options.origin,
+        WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: `${KEY_ENV.WAITRON_MANAGEMENT_ORIGIN}/cloud/pairing/callback`,
+      });
+      await vi.waitFor(
+        async () => {
+          expect(JSON.parse(await readFile(statePath, "utf8"))).toMatchObject({
+            version: 2,
+            venueId: cloud.venueId,
+          });
+        },
+        { timeout: 10_000 },
+      );
+      expect(cloud.requests.map(([format, , action]) => [format, action])).toEqual([
+        ["waitron-cloud-pair-demo-v1", "status"],
+        ["waitron-cloud-pair-demo-v1", "complete"],
+      ]);
+      expect(cloud.requests[1]?.[7]).toEqual([
+        "ES",
+        "Barra",
+        ["", "", "", "", ""],
+        "Route Wiring SL",
+      ]);
+    } finally {
+      await server?.close();
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+      await cloud.close();
+    }
+  });
+
   it("boots, pins the tick-clamp mapping, folds settlementLagMs, threads environment, runs a pass, serves /health and shuts down cleanly", async () => {
     const makeDrainJob = vi.spyOn(fiscalJobs, "drainJob");
     onTestFinished(() => {

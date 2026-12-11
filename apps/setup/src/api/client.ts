@@ -127,6 +127,7 @@ export interface RegisteredAddressDraft extends RegisteredAddressParts {
 export type CloudStaffEmailStatus = "available" | "unavailable" | "expired";
 
 export interface ProvisionBody {
+  demoCloudSignIn?: true;
   demoVenueNameSource?: "automatic" | "custom";
   registeredAddress?: RegisteredAddressDraft;
   mode: "demo" | "prepare" | "live";
@@ -649,10 +650,11 @@ export class SetupApi {
   startCloudSignIn(
     tab: string,
     admin: Partial<AdminDraft>,
+    demo: boolean,
   ): Promise<{ authorizationUrl?: string }> {
     return this.#request("/setup-api/cloud/sign-in/start", "POST", {
       tab,
-      prepare: true,
+      ...(demo ? { setupIntent: "demo" } : { prepare: true }),
       admin,
     });
   }

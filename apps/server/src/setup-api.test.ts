@@ -142,29 +142,26 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
     const returnSignIn = vi.fn<NonNullable<SetupDeps["cloudSignIn"]>["connection"]["returnSignIn"]>(
       async () => {},
     );
-    mountSetup(
-      app,
-      {
-        environment: "preproduction",
-        devMode: true,
-        cloudSignIn: {
-          origin: "https://box.test",
-          connection: {
-            setupAddressLookup: async () => ({ available: false }),
-            setupStaffEmailStatus: async () => ({ status: "unavailable" }),
-            readSetupAdmin: async () => {
-              throw new Error("no held administrator");
-            },
-            clearSetupAdmin: async () => {},
-            setupSignInAvailable: async () => true,
-            startSignIn,
-            returnSignIn,
-            publishSetupSignIn: async () => {},
+    const deps: SetupDeps = {
+      environment: "preproduction",
+      devMode: true,
+      cloudSignIn: {
+        origin: "https://box.test",
+        connection: {
+          setupAddressLookup: async () => ({ available: false }),
+          setupStaffEmailStatus: async () => ({ status: "unavailable" }),
+          readSetupAdmin: async () => {
+            throw new Error("no held administrator");
           },
+          clearSetupAdmin: async () => {},
+          setupSignInAvailable: async () => true,
+          startSignIn,
+          returnSignIn,
+          publishSetupSignIn: async () => {},
         },
       },
-      noopLog,
-    );
+    };
+    mountSetup(app, deps, noopLog);
     const socket = new TLSSocket(new Socket());
     const tab = randomUUID();
     const input = {
@@ -173,8 +170,8 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       state: randomBytes(32).toString("base64url"),
       code: randomBytes(32).toString("base64url"),
     };
-    const post = (action: string, body: unknown, headers: Record<string, string>) =>
-      app.request(
+    const post = (action: string, body: unknown, headers: Record<string, string>, target = app) =>
+      target.request(
         "https://box.test/setup-api/cloud/sign-in/" + action,
         {
           method: "POST",
@@ -217,6 +214,25 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         (await post("return", input, { ...origin, cookie: setCookie.split(";")[0]! })).status,
       ).toBe(204);
       expect(returnSignIn.mock.calls[0]?.[0]).toEqual(startSignIn.mock.calls[0]?.[0]);
+      expect(
+        (
+          await post(
+            "start",
+            { tab, setupIntent: "demo", admin: asRec(demoBody().venue).admin },
+            origin,
+          )
+        ).status,
+      ).toBe(200);
+      expect(startSignIn.mock.lastCall?.[0]).toMatchObject({
+        kind: "setup",
+        tab,
+        setupIntent: "demo",
+      });
+      const usb = new Hono();
+      mountSetup(usb, { ...deps, installationOrigin: "usb" }, noopLog);
+      const refused = await post("start", { tab, setupIntent: "demo" }, origin, usb);
+      expect(await refused.json()).toMatchObject({ error: { code: "setup.mode_not_allowed" } });
+      expect(startSignIn).toHaveBeenCalledTimes(2);
     } finally {
       socket.destroy();
     }
@@ -564,6 +580,78 @@ const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0
 const asRec = (v: unknown): Record<string, unknown> => v as Record<string, unknown>;
 
 describe("POST /setup-api/provision — orchestration, onboarding intent, cert gate, latch", () => {
+  it.each([true, false])(
+    "checks the Demo binding and saves the administrator with Cloud selected: %s",
+    async (selected) => {
+      const app = new Hono();
+      const tab = randomUUID();
+      const session = randomBytes(32).toString("base64url");
+      const publishSetupSignIn = vi.fn(async () => undefined);
+      const { deps, provisionRequests } = makeDeps();
+      const body = demoBody();
+      const venue = asRec(body.venue);
+      const admin = asRec(venue.admin);
+      const readSetupAdmin = vi.fn(async () => ({
+        displayName: "Administrator",
+        firstNames: null,
+        lastNames: null,
+        email: "admin@waitron.dev",
+        passwordHash: "saved-password",
+        pinHash: "saved-pin",
+      }));
+      mountSetup(
+        app,
+        {
+          ...deps,
+          cloudSignIn: {
+            origin: "https://box.test",
+            connection: {
+              setupSignInAvailable: async () => true,
+              setupAddressLookup: async () => ({ available: false }),
+              setupStaffEmailStatus: async () => ({ status: "unavailable" }),
+              startSignIn: async () => ({}),
+              returnSignIn: async () => {},
+              readSetupAdmin,
+              clearSetupAdmin: async () => {},
+              publishSetupSignIn,
+            },
+          },
+        },
+        noopLog,
+      );
+      const request = {
+        ...body,
+        ...(selected && { demoCloudSignIn: true }),
+        venue: { ...venue, admin: selected ? admin : { ...admin, pin: "", password: "" } },
+      };
+      const headers = { origin: "https://box.test", "x-waitron-setup-cloud-tab": tab };
+      expect((await postProvision(app, request, headers)).status).toBe(409);
+      expect(
+        (
+          await postProvision(app, request, {
+            ...headers,
+            cookie: `__Host-waitron-setup-cloud=${session}`,
+          })
+        ).status,
+      ).toBe(200);
+      const binding = { kind: "setup", setupIntent: "demo", tab, session };
+      expect(readSetupAdmin).toHaveBeenCalledExactlyOnceWith(
+        binding,
+        false,
+        ...(selected ? [true] : []),
+      );
+      const saved = provisionRequests[0]!.venue.admin;
+      if (selected) {
+        expect(await verifyPassword("correct-horse-battery", saved.passwordHash)).toBe(true);
+        expect(await verifyPin("1357", saved.pinHash)).toBe(true);
+        expect(publishSetupSignIn).toHaveBeenCalledExactlyOnceWith(binding, NODE_ID);
+      } else {
+        expect(saved).toMatchObject({ passwordHash: "saved-password", pinHash: "saved-pin" });
+        expect(publishSetupSignIn).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it("checks and hashes the Prepare administrator before Cloud and saves it after cancellation", async () => {
     const f = await cloudFixture(undefined, "test", async (values, saved, _req, res) => {
       const [, origin, , requestId, , , , args] = values;

@@ -273,6 +273,7 @@ export function mountSetupOperationRoutes(
       payload: Awaited<ReturnType<typeof parseProvisionPayload>>,
       rawEmail: unknown,
       rawStaffEmail: unknown,
+      demoCloudSignIn: boolean,
       operation?: ActiveSetupOperation,
     ): Promise<Response> => {
       if (deps.environment === "production" && payload.mode !== "live") {
@@ -391,7 +392,7 @@ export function mountSetupOperationRoutes(
           onboardingIntent: mode,
         };
         await persistTrading(trading);
-        if (!request.configurationImport) {
+        if (!request.configurationImport && (mode !== "demo" || demoCloudSignIn)) {
           const enabled = await recordSetupCloudPublication(
             c,
             cloudSignIn,
@@ -442,22 +443,26 @@ export function mountSetupOperationRoutes(
         const parsed = await readRawJsonBody<unknown>(c);
         const raw = parsed as {
           mode?: unknown;
+          demoCloudSignIn?: unknown;
           venue?: { admin?: { password?: unknown; pin?: unknown } };
         };
         const admin = raw?.venue?.admin;
-        const usesHeldAdmin =
-          raw?.mode === "prepare" && (admin?.password === "" || admin?.pin === "");
-        const prepareBinding =
-          raw?.mode === "prepare" && deps.environment === "preproduction"
-            ? setupCloudBinding(c, cloudSignIn)
+        const demo = raw?.mode === "demo";
+        const demoCloudSignIn = demo && raw.demoCloudSignIn === true;
+        const setupCloudMode = demo || raw?.mode === "prepare";
+        const usesHeldAdmin = setupCloudMode && (admin?.password === "" || admin?.pin === "");
+        const setupBinding =
+          setupCloudMode && deps.environment === "preproduction"
+            ? setupCloudBinding(c, cloudSignIn, demo)
             : undefined;
-        const binding = usesHeldAdmin ? prepareBinding : undefined;
+        const binding = usesHeldAdmin || demoCloudSignIn ? setupBinding : undefined;
         if (
-          usesHeldAdmin &&
-          !binding &&
-          cloudSignIn &&
-          deps.environment === "preproduction" &&
-          c.req.header("X-Waitron-Setup-Cloud-Tab") !== undefined
+          !setupBinding &&
+          (demoCloudSignIn ||
+            (usesHeldAdmin &&
+              cloudSignIn &&
+              deps.environment === "preproduction" &&
+              c.req.header("X-Waitron-Setup-Cloud-Tab") !== undefined))
         )
           throw new AppError("cloud.request_unavailable", {});
         if (binding) requestHash.update(binding.tab).update(binding.session);
@@ -478,7 +483,11 @@ export function mountSetupOperationRoutes(
           return c.json(existing.data as { provisioned: true; restarting: true });
         }
         const heldAdmin = binding
-          ? await cloudSignIn!.connection.readSetupAdmin(binding, existing?.requestHash === hash)
+          ? await cloudSignIn!.connection.readSetupAdmin(
+              binding,
+              existing?.requestHash === hash,
+              ...(demoCloudSignIn ? ([true] as const) : []),
+            )
           : undefined;
         const payload = await parseProvisionPayload(
           parsed,
@@ -499,7 +508,13 @@ export function mountSetupOperationRoutes(
         const run = async (operation?: ActiveSetupOperation) => {
           if (operation?.phase === "complete")
             return c.json(operation.data as { provisioned: true; restarting: true });
-          const result = await execute(payload, rawEmail, cloudStaffEmail, operation);
+          const result = await execute(
+            payload,
+            rawEmail,
+            cloudStaffEmail,
+            demoCloudSignIn,
+            operation,
+          );
           await clearHeldAdmin();
           mustRestart();
           return result;

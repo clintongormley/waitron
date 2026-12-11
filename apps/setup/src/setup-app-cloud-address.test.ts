@@ -9,6 +9,7 @@ import { SetupApp } from "./setup-app.js";
 
 const route = "/setup-api/cloud/sign-in/address-lookup";
 const staffEmailRoute = "/setup-api/cloud/sign-in/staff-email";
+const startRoute = "/setup-api/cloud/sign-in/start";
 const tab = "bd185bdc-b7dd-4abb-991a-a9c3d613d38e";
 const suggestion = "Calle Mayor 1, Madrid";
 const placeId = "ChIJ_synthetic-1";
@@ -25,6 +26,108 @@ afterEach(() => {
   for (const key of ["tab", "return", "result", "signed-in"])
     sessionStorage.removeItem("waitron-setup-cloud-" + key);
   setLocale(locale);
+});
+
+it("keeps the Demo draft and administrator when Cloud returns to the setup tab", async () => {
+  sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+  sessionStorage.setItem(
+    "waitron-setup-cloud-return",
+    JSON.stringify({ mode: "demo", locale: "es", admin: adminDisplay }),
+  );
+  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+  const { api, requests } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+        });
+      if (path === "/setup-api/provision")
+        return Response.json(
+          { error: { code: "cloud.request_unavailable", params: {} } },
+          { status: 409 },
+        );
+    },
+  });
+  app = new SetupApp();
+  app.api = api;
+  document.body.append(app);
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  expect(currentLocale()).toBe("es");
+  expect(sessionStorage.getItem("waitron-setup-cloud-signed-in")).toBe(tab);
+  expect(requests.some(({ path }) => path === route || path === staffEmailRoute)).toBe(false);
+  dispatchSetupGoto(screen("venue")!, "admin");
+  await expect.poll(() => screen("admin")).not.toBeNull();
+  expect(
+    screen("admin")!.shadowRoot!.querySelector<{ value: string } & Element>("[data-test=email]")
+      ?.value,
+  ).toBe(adminDisplay.email);
+  dispatchSetupPatch(screen("admin")!, {
+    venue: { ...venue, admin: { ...venue.admin, password: "", pin: "" } },
+  });
+  dispatchSetupGoto(screen("admin")!, "review");
+  await expect.poll(() => screen("review")).not.toBeNull();
+  dispatchProvisionRequested(screen("review")!);
+  await expect
+    .poll(() => screen("cloud-sign-in")?.shadowRoot?.querySelector("[role=alert]"))
+    .toBeTruthy();
+  expect(requests.find(({ path }) => path === "/setup-api/provision")?.body).toMatchObject({
+    mode: "demo",
+    demoCloudSignIn: true,
+  });
+});
+
+it("starts Demo sign-in on the same tab after leaving Prepare and shows Cloud's refusal", async () => {
+  sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+  sessionStorage.setItem("waitron-setup-cloud-signed-in", tab);
+  sessionStorage.setItem(
+    "waitron-setup-cloud-return",
+    JSON.stringify({ mode: "prepare", locale: "en", admin: adminDisplay }),
+  );
+  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+  const { api, requests } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+        });
+      if (path === startRoute)
+        return Response.json(
+          { error: { code: "cloud.request_unavailable", params: {} } },
+          { status: 409 },
+        );
+    },
+  });
+  app = new SetupApp();
+  app.api = api;
+  document.body.append(app);
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  dispatchSetupGoto(screen("venue")!, "mode");
+  await expect.poll(() => screen("mode")).not.toBeNull();
+  await userEvent.click(screen("mode")!.shadowRoot!.querySelector('[data-test="choose-demo"]')!);
+  await expect.poll(() => screen("admin")).not.toBeNull();
+  dispatchSetupPatch(screen("admin")!, { venue: { admin: venue.admin } });
+  dispatchSetupGoto(screen("admin")!, "venue");
+  await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
+  const form = screen("cloud-sign-in")!.shadowRoot!;
+  await userEvent.click(form.querySelector('[data-test="sign-in"]')!);
+  await expect
+    .poll(() => form.querySelector('[role="alert"]')?.textContent)
+    .toBe("Cloud sign-in didn’t finish.");
+  expect(requests.find(({ path }) => path === startRoute)?.body).toMatchObject({
+    tab,
+    setupIntent: "demo",
+  });
+  expect(sessionStorage.getItem("waitron-setup-cloud-signed-in")).toBeNull();
+  await userEvent.click(form.querySelector('[data-test="skip"]')!);
+  await expect.poll(() => screen("venue")).not.toBeNull();
 });
 
 it.each(["missing", "partial"])(

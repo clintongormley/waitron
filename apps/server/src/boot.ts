@@ -996,6 +996,7 @@ async function bootServer(
   const cloudAccountSignIn: CloudConnectionOptions["signIn"] = cloudSignInCallback
     ? {
         callback: cloudSignInCallback,
+        demo: config.onboardingIntent === "demo",
         readProfile: () =>
           withTransaction(db, async (tx) => {
             const owner = await readTaxpayer(tx);

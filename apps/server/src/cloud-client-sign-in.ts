@@ -1,8 +1,8 @@
 import {
   isPairingV4Profile,
+  pairingDemoPayload,
   pairingV4Payload,
   pairingV5Payload,
-  type PairingV4Operation,
 } from "@waitron/contract";
 import { hashSessionToken } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
@@ -20,6 +20,7 @@ import {
   newCloudSignInAttempt,
   readCloudSignInReply,
   type CloudSignInBinding,
+  type CloudSignInOperation,
   type CloudSignInReturn,
   type CloudSignInState,
   type PreparedSetupAdmin,
@@ -55,17 +56,27 @@ export function createCloudClientSignIn({
   function exchangeSignIn(
     state: CloudSignInState,
     attempt: NonNullable<CloudSignInState["attempt"]>,
-    operation: PairingV4Operation,
+    operation: CloudSignInOperation,
   ) {
-    const encode =
-      attempt.kind === "setup" || attempt.resumeSetup ? pairingV5Payload : pairingV4Payload;
-    const bytes = encode({
-      ...operation,
+    const claims = {
       origin: state.origin,
       publicKey: state.publicKey,
       requestId: attempt.requestId,
       issuedAt: Date.now(),
-    });
+    };
+    const encode =
+      attempt.kind === "setup" || attempt.resumeSetup ? pairingV5Payload : pairingV4Payload;
+    let bytes: Buffer;
+    const demo = attempt.setupIntent === "demo";
+    if (operation.action !== "complete") {
+      bytes = (demo ? pairingDemoPayload : encode)({ ...claims, ...operation });
+    } else if (demo && operation.args.length === 4) {
+      bytes = pairingDemoPayload({ ...claims, action: "complete", args: operation.args });
+    } else if (!demo && operation.args.length === 5) {
+      bytes = encode({ ...claims, action: "complete", args: operation.args });
+    } else {
+      throw new AppError("cloud.request_invalid", {});
+    }
     return requestPairing(
       operation.action,
       bytes,
@@ -104,16 +115,24 @@ export function createCloudClientSignIn({
     return provisionalSetupAttempt(state, binding);
   }
   function provisionalSetupAttempt(state: CloudSignInState, binding: CloudSignInBinding) {
+    const attempt = activeSetupAttempt(state, binding);
+    if (
+      attempt?.setupIntent !== "demo" &&
+      attempt?.provisionalRegistration &&
+      !attempt.publishedNodeId
+    )
+      return { state, attempt, registration: attempt.provisionalRegistration };
+  }
+  function activeSetupAttempt(state: CloudSignInState, binding: CloudSignInBinding) {
     const attempt = state.attempt;
     if (
       attempt?.kind === "setup" &&
       attempt.phase === "account_bound" &&
-      attempt.provisionalRegistration &&
-      !attempt.publishedNodeId &&
+      attempt.setupIntent === binding.setupIntent &&
       sameBinding(attempt, binding) &&
       Date.parse(attempt.expiresAt) > Date.now()
     )
-      return { state, attempt, registration: attempt.provisionalRegistration };
+      return attempt;
   }
   // An address lookup never holds the connection turn used by Provision.
   const setupAddressTurn = Symbol();
@@ -190,9 +209,13 @@ export function createCloudClientSignIn({
     attempt.phase = "account_bound";
     attempt.expiresAt = bound.expiresAt;
     attempt.provisionalRegistration ??= bound.provisionalRegistration;
-    const profile = attempt.profile ?? (await options.signIn!.readProfile());
-    if (!isPairingV4Profile(profile)) throw new AppError("cloud.request_invalid", {});
-    attempt.profile = profile;
+    if (!attempt.profile) {
+      const profile = await options.signIn!.readProfile();
+      if (!isPairingV4Profile(profile)) throw new AppError("cloud.request_invalid", {});
+      const [country, name, address, , legalName] = profile;
+      attempt.profile =
+        attempt.setupIntent === "demo" ? [country, name, address, legalName] : profile;
+    }
     await writeState(state);
     await authorize();
     const reply = await exchangeSignIn(state, attempt, {
@@ -266,14 +289,8 @@ export function createCloudClientSignIn({
       return run(async () => {
         const state = await readState();
         if (state?.version !== 4 || options.signIn?.setup !== true) return;
-        const attempt = state.attempt;
-        if (
-          attempt?.kind !== "setup" ||
-          attempt.phase !== "account_bound" ||
-          !sameBinding(attempt, binding) ||
-          Date.parse(attempt.expiresAt) <= Date.now()
-        )
-          return;
+        const attempt = activeSetupAttempt(state, binding);
+        if (!attempt) return;
         if (!attempt.publishedNodeId && staffEmail) {
           const held = provisionalSetupAttempt(state, binding);
           if (held) {
@@ -300,11 +317,17 @@ export function createCloudClientSignIn({
         return staffEmail ? attempt.emailRelayEnabled === true : undefined;
       });
     },
-    async readSetupAdmin(binding: CloudSignInBinding, saveInProgress: boolean) {
+    async readSetupAdmin(
+      binding: CloudSignInBinding,
+      saveInProgress: boolean,
+      requireBoundDemo = false,
+    ) {
       return run(async () => {
         const state = await signInState();
         const held = await liveSetupAdmin(state, saveInProgress);
-        if (!held || !sameBinding(held, binding))
+        if (!held || !sameBinding(held, binding) || held.setupIntent !== binding.setupIntent)
+          throw new AppError("cloud.request_unavailable", {});
+        if (requireBoundDemo && !saveInProgress && !activeSetupAttempt(state, binding))
           throw new AppError("cloud.request_unavailable", {});
         return held.admin;
       });
@@ -329,6 +352,17 @@ export function createCloudClientSignIn({
         const setup = binding.kind === "setup";
         if (setup !== (options.signIn!.setup === true))
           throw new AppError("cloud.binding_conflict", {});
+        if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
+          throw new AppError("cloud.request_unavailable", {});
+        if (setup && attempt && attempt.setupIntent !== binding.setupIntent) {
+          if (
+            attempt.publishedNodeId ||
+            (!sameBinding(attempt, binding) && Date.parse(attempt.expiresAt) > Date.now())
+          )
+            throw new AppError("cloud.binding_conflict", {});
+          delete state.attempt;
+          attempt = undefined;
+        }
         if (setup && prepareAdmin) {
           const held = await liveSetupAdmin(state);
           if (
@@ -337,11 +371,15 @@ export function createCloudClientSignIn({
             !sameBinding(attempt, binding)
           )
             throw new AppError("cloud.binding_conflict", {});
-          const previous = held && sameBinding(held, binding) ? held.admin : undefined;
+          const previous =
+            held && sameBinding(held, binding) && held.setupIntent === binding.setupIntent
+              ? held.admin
+              : undefined;
           state.setupAdmin = {
             kind: "setup",
             tab: binding.tab,
             session: hashSessionToken(binding.session),
+            ...(binding.setupIntent && { setupIntent: binding.setupIntent }),
             expiresAt: Date.now() + 43_800_000,
             admin: prepareAdmin(previous),
           };
@@ -356,12 +394,13 @@ export function createCloudClientSignIn({
         const emailRelayEnabled = resumeSetup ? attempt?.emailRelayEnabled : undefined;
         if (attempt && attempt.kind !== binding.kind) {
           if (setup) throw new AppError("cloud.binding_conflict", {});
+          const publishedHere =
+            !!attempt.publishedNodeId &&
+            attempt.publishedNodeId === options.signIn?.currentNodeId?.();
+          if (attempt.setupIntent === "demo" && !publishedHere)
+            throw new AppError("cloud.request_unavailable", {});
           try {
-            if (
-              attempt.publishedNodeId &&
-              attempt.publishedNodeId === options.signIn?.currentNodeId?.() &&
-              Date.parse(attempt.expiresAt) > Date.now()
-            ) {
+            if (publishedHere && Date.parse(attempt.expiresAt) > Date.now()) {
               if (await recoverSignIn(state, attempt, authorize)) return {};
             } else if (attempt.profile) {
               // Cloud can confirm a filed registration after the sign-in expires.
@@ -375,6 +414,7 @@ export function createCloudClientSignIn({
             if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
               throw error;
           }
+          if (attempt.setupIntent === "demo") throw new AppError("cloud.request_unavailable", {});
           attempt = undefined;
         }
         if (
@@ -414,6 +454,7 @@ export function createCloudClientSignIn({
             tab: binding.tab,
             session: hashSessionToken(binding.session),
             ...(setup && { kind: "setup" as const }),
+            ...(binding.setupIntent && { setupIntent: binding.setupIntent }),
             ...(resumeSetup && { resumeSetup: true, provisionalRegistration, emailRelayEnabled }),
           });
           state.attempt = attempt;

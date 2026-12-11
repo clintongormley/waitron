@@ -1,5 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { isPairingV4Profile, type PairingV4Operation } from "@waitron/contract";
+import {
+  isPairingV4Profile,
+  type PairingDemoClaims,
+  type PairingV4Operation,
+} from "@waitron/contract";
 import { AppError } from "@waitron/shared";
 import type { VenueRequest } from "@waitron/provisioning";
 import type { CloudRegistration } from "./cloud-client-types.js";
@@ -8,10 +12,15 @@ import "./errors.js";
 export const CLOUD_SIGN_IN_CALLBACK = "/cloud/pairing/callback";
 
 export type CloudSignInProfile = Extract<PairingV4Operation, { action: "complete" }>["args"];
+type DemoProfile = Extract<PairingDemoClaims, { action: "complete" }>["args"];
+export type CloudSignInOperation =
+  | Exclude<PairingV4Operation, { action: "complete" }>
+  | { action: "complete"; args: CloudSignInProfile | DemoProfile };
 export interface CloudSignInBinding {
   tab: string;
   session: string;
   kind?: "setup";
+  setupIntent?: "demo";
 }
 export type CloudSignInReturn = { requestId: string; state: string } & (
   { code: string } | { error: "access_denied" | "expired" }
@@ -22,7 +31,7 @@ type Attempt = CloudSignInBinding & {
   verifier: string;
   expiresAt: string;
   phase: "awaiting_cloud" | "redeeming" | "account_bound";
-  profile?: CloudSignInProfile;
+  profile?: CloudSignInProfile | DemoProfile;
   resumeSetup?: true;
   publishedNodeId?: string;
   emailRelayEnabled?: true;
@@ -49,6 +58,19 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const instant = (value: unknown): value is string =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 
+function validSetupIntent(value: Record<string, unknown>): boolean {
+  return (
+    value.setupIntent === undefined || (value.kind === "setup" && value.setupIntent === "demo")
+  );
+}
+
+function validProfile(value: unknown, demo: boolean): boolean {
+  if (!demo) return isPairingV4Profile(value);
+  if (!Array.isArray(value) || value.length !== 4) return false;
+  const [country, name, address, legalName] = value;
+  return isPairingV4Profile([country, name, address, "", legalName]);
+}
+
 export function readHeldSetupAdmin(value: unknown): HeldSetupAdmin | undefined {
   if (value === undefined) return;
   const hash = (input: unknown) =>
@@ -56,6 +78,7 @@ export function readHeldSetupAdmin(value: unknown): HeldSetupAdmin | undefined {
   if (
     !record(value) ||
     value.kind !== "setup" ||
+    !validSetupIntent(value) ||
     !cloudSignInId(value.tab) ||
     typeof value.session !== "string" ||
     !/^[0-9a-f]{64}$/.test(value.session) ||
@@ -107,7 +130,8 @@ export function readCloudSignInAttempt(value: unknown): Attempt | undefined {
     !token(value.verifier) ||
     !instant(value.expiresAt) ||
     !["awaiting_cloud", "redeeming", "account_bound"].includes(value.phase as string) ||
-    (value.profile !== undefined && !isPairingV4Profile(value.profile)) ||
+    !validSetupIntent(value) ||
+    (value.profile !== undefined && !validProfile(value.profile, value.setupIntent === "demo")) ||
     (value.kind !== undefined && value.kind !== "setup") ||
     (value.publishedNodeId !== undefined &&
       (value.kind !== "setup" ||
@@ -155,7 +179,7 @@ export function readCloudSignInReply(
   result: unknown,
   origin: string,
   attempt: Attempt,
-  { action, args }: PairingV4Operation,
+  { action, args }: CloudSignInOperation,
 ): Reply & { authorizationUrl?: string } {
   const { requestId } = attempt;
   if (!record(result) || result.requestId !== requestId || !instant(result.expiresAt))
