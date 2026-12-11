@@ -1643,10 +1643,9 @@ exported by `@waitron/ui`) share this conversion. Keep the conversion in the bro
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
 
-For a quantity followed by a name, pass the formatted amount and name to `formatQuantityName`
-from `@waitron/shared`. For a kitchen screen, `quantityText` gives you the screen’s decimal
-mark, removes trailing zeros and includes the saved unit where applicable. For example,
-`formatQuantityName("0,25 kg", "Queso")` gives `0,25 kg × Queso`.
+`formatQuantityName` from `@waitron/shared` joins a formatted quantity and its name. For example,
+`formatQuantityName("2", "Croquette")` gives `2 × Croquette`. On a kitchen screen, `quantityText`
+uses the screen’s decimal mark, removes trailing zeros and includes the unit where applicable.
 
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
 `0.5 kg Pulpo`, with the unit in the screen language.
