@@ -5,6 +5,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addProducts, createProduct, requireMenuRoot } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents } from "@waitron/shared";
+import { readRows } from "./adjustment-rows.js";
+import { dishKitchenItems } from "./dish-kitchen.js";
 import { unservedDishes } from "./meal-end.js";
 import {
   attachKitchenPrinter,
@@ -49,15 +51,17 @@ const totalOf = async (bill: CloseBill) =>
 async function takenOff(bill: CloseBill) {
   const before = await totalOf(bill);
   const jobs = await venue.db.$count(printJobs);
-  const dishes = await inTx(venue, async (tx) =>
-    takeUnservedDishesOff(
+  const dishes = await inTx(venue, async (tx) => {
+    const unserved = await unservedDishes(tx, bill.tabId);
+    const work = await dishKitchenItems(
       tx,
-      venue.cfg,
-      bill.tabId,
-      await unservedDishes(tx, bill.tabId),
-      venue.operator.personId,
-    ),
-  );
+      unserved.map(({ lineId }) => lineId),
+    );
+    return takeUnservedDishesOff(tx, venue.cfg, bill.tabId, unserved, venue.operator.personId, {
+      rows: await readRows(tx, bill.tabId),
+      work,
+    });
+  });
   const amounts = dishes.reduce((sum, { amount }) => sum + decimalToCents(amount), 0);
   expect(amounts).toBe(before - (await totalOf(bill)));
   return {

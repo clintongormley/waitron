@@ -6,7 +6,7 @@ import {
   recordAdjustment,
 } from "@waitron/adjustments";
 import { previewCorrectionAmounts, type CorrectionPreview } from "@waitron/core";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { menuItems, products, sales, workingOrders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   holds,
@@ -28,8 +28,8 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import { familyAt, listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
-import { reasonNameIn } from "./adjustments-apply.js";
+import { familyAt, familyOf, listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
+import { reasonNameIn, voidTargetOf } from "./adjustments-apply.js";
 import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
@@ -43,7 +43,7 @@ import {
 } from "./cancellation-refund-value.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { readShownCorrectiveDelivery, type CorrectiveDelivery } from "./corrective-delivery.js";
-import { dishKitchenItems } from "./dish-kitchen.js";
+import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { readOrderInvoiceChoice } from "./invoice-selection.js";
@@ -51,7 +51,7 @@ import { pinnedAt } from "./issue-moment.js";
 import { withoutMadeHere } from "./kitchen-ticket-corrections.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import { unservedDishes, type UnservedBillDish } from "./meal-end.js";
-import { discardBillDraft, type BillEditExpected } from "./order-drafts.js";
+import { discardBillDraft, readDraftRound, type BillEditExpected } from "./order-drafts.js";
 import {
   bumpPartyRevision,
   fingerprint,
@@ -81,6 +81,9 @@ import {
   type UnpaidDepartureDeps,
 } from "./unpaid-departure.js";
 import { takeUnservedDishesOff, type DishTakenOff } from "./unserved-dishes-off.js";
+import { priceTabRound, type TabRoundLine } from "./working-order-open.js";
+import type { WorkingOrderLineInsert } from "./working-order-pricing.js";
+import { holdCancellations } from "./working-order-removal.js";
 import "./errors.js";
 
 /** An unserved dish coming off a bill. */
@@ -186,7 +189,8 @@ function unusable(): never {
 }
 
 export interface CloseDish {
-  /** Null for a row the bill does not hold yet, which closing it makes. */
+  /** Null for a row the bill does not hold: one closing it makes, or a dish saved on the bill and
+   * not sent, which closing it discards. */
   lineId: string | null;
   name: string;
   quantity: string;
@@ -212,7 +216,8 @@ export interface CloseWithoutPayingView {
   served: CloseGroup;
   /** `cancelSlip`: a kitchen station has some of it, so the close sends its cancel slip. */
   sent: CloseGroup & { cancelSlip: boolean };
-  held: CloseGroup;
+  /** `cancelSlip`: some of it is on HOLD paper, so the close sends a Hold Cancelled slip. */
+  held: CloseGroup & { cancelSlip: boolean };
   /** What each payment has kept, tips aside, payments on account included. */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
@@ -241,6 +246,7 @@ export type PreparedClose = {
 interface CloseOnReceipt {
   saleId: SaleId;
   coming: ComingOffReceipt;
+  cancelled: CancelledDish[];
   /** The corrective to file, null when none is, and the way a full invoice's goes, which must be read
    * before filing: a filed corrective changes the way the next one would go. */
   corrective: { preview: CorrectionPreview; delivery: CorrectiveDelivery | null } | null;
@@ -309,12 +315,19 @@ export async function prepareCloseWithoutPaying(
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   const money = await readPaid(tx, billId);
+  const saved = await savedDishes(tx, cfg, partyId, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
       ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
       : await workOutOnReceipt(tx, deps, cfg, billId, issued, money);
+  const { held } = worked.figures;
   const figures = {
     ...worked.figures,
+    held: {
+      ...held,
+      total: centsToDecimal(centsOf([held.total, ...saved.map(({ amount }) => amount)])),
+      dishes: [...held.dishes, ...saved],
+    },
     payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     paid: centsToDecimal(money.paid),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
@@ -395,8 +408,18 @@ async function workOutOnReceipt(
     .select({ issuedAt: sales.issuedAt })
     .from(sales)
     .where(eq(sales.id, saleId));
+  const rows = coming.dishes.length === 0 ? [] : await readRows(tx, billId);
+  const work = await dishKitchenItems(
+    tx,
+    coming.dishes.map(({ lineId }) => lineId),
+  );
   return {
-    close: { saleId, coming, corrective: preview && { preview, delivery } },
+    close: {
+      saleId,
+      coming,
+      cancelled: withRowsAndWork(rows, work, coming.dishes),
+      corrective: preview && { preview, delivery },
+    },
     figures: {
       ending,
       receipt: {
@@ -404,7 +427,7 @@ async function workOutOnReceipt(
         issuedAt: receipt!.issuedAt,
       },
       served,
-      ...comingOffGroups(coming.dishes, await sendsCancelSlip(tx, coming.dishes)),
+      ...comingOffGroups(coming.dishes, await cancelSlips(tx, billId, coming.dishes, rows, work)),
       unpaid: centsToDecimal(unpaid),
       correctedReceiptPrints,
       refusal: refusal && { code: refusal },
@@ -425,9 +448,14 @@ async function workOutWithNoReceipt(
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
   if (status !== "open" && unserved.length > 0)
     throw new AppError("working_order.not_open", { workingOrderId: billId });
-  const before = new Set((await readStored(tx, billId)).map(({ id }) => id));
-  const cancelSlip = await sendsCancelSlip(tx, unserved);
-  const taken = await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId);
+  const rows = await readRows(tx, billId);
+  const before = new Set(rows.map(({ id }) => id));
+  const work = await dishKitchenItems(
+    tx,
+    unserved.map(({ lineId }) => lineId),
+  );
+  const slips = await cancelSlips(tx, billId, unserved, rows, work);
+  const taken = await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work });
   const dishes = taken.map((dish) => ({ ...dish, chargeKept: false, menuLineId: null }));
   const ending = (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
   if (ending === "unpaid") await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
@@ -435,11 +463,14 @@ async function workOutWithNoReceipt(
   const total = decimalToCents(await storedOrderTotal(tx, billId));
   const unpaid = total - paid;
   const covered = ending === "unpaid" && paid > 0 && unpaid <= 0;
-  const left = {
-    dishes: [],
-    stored: await readStored(tx, billId),
-    served: await servedOrCharged(tx, billId),
-  };
+  const left =
+    ending === "cancel"
+      ? { dishes: [], stored: [], served: [] }
+      : {
+          dishes: [],
+          stored: await readStored(tx, billId),
+          served: await servedOrCharged(tx, billId),
+        };
   const served = servedGroup(left, total);
   return {
     close: { saleId: null, dishes },
@@ -453,7 +484,7 @@ async function workOutWithNoReceipt(
           lineId: before.has(dish.lineId!) ? dish.lineId : null,
         })),
       },
-      ...comingOffGroups(dishes, cancelSlip),
+      ...comingOffGroups(dishes, slips),
       unpaid: centsToDecimal(unpaid),
       correctedReceiptPrints: false,
       refusal: covered ? { code: "bill.served_dishes_paid" } : null,
@@ -463,23 +494,104 @@ async function workOutWithNoReceipt(
   };
 }
 
-/** Whether a kitchen station has any of the dishes. */
-async function sendsCancelSlip(
+/**
+ * Whether taking the dishes off sends a cancel slip for those sent and a Hold Cancelled slip for
+ * those held, from the bill's `rows` and the dishes' `work` before any comes off.
+ */
+async function cancelSlips(
   tx: Transaction,
+  billId: string,
   dishes: readonly UnservedBillDish[],
-): Promise<boolean> {
-  const sent = dishes.filter(({ released }) => released);
-  const work = await dishKitchenItems(
-    tx,
-    sent.map(({ lineId }) => lineId),
-  );
-  return (await withoutMadeHere(tx, [...work.values()].flat())).length > 0;
+  rows: readonly Row[],
+  work: ReadonlyMap<string, DishKitchenItem[]>,
+): Promise<{ sent: boolean; held: boolean }> {
+  const sent = dishes
+    .filter(({ released }) => released)
+    .flatMap(({ lineId }) => work.get(lineId) ?? []);
+  const held = dishes
+    .filter(({ released }) => !released)
+    .map(({ lineId }) => voidTargetOf(rows.find(({ id }) => id === lineId)!));
+  return {
+    sent: (await withoutMadeHere(tx, sent)).length > 0,
+    held: (await holdCancellations(tx, billId, held, work)).length > 0,
+  };
 }
 
-const comingOffGroups = (dishes: readonly DishComingOff[], cancelSlip: boolean) => ({
-  sent: { ...comingOffGroup(dishes.filter(({ released }) => released)), cancelSlip },
-  held: comingOffGroup(dishes.filter(({ released }) => !released)),
+const comingOffGroups = (
+  dishes: readonly DishComingOff[],
+  slips: { sent: boolean; held: boolean },
+) => ({
+  sent: { ...comingOffGroup(dishes.filter(({ released }) => released)), cancelSlip: slips.sent },
+  held: { ...comingOffGroup(dishes.filter(({ released }) => !released)), cancelSlip: slips.held },
 });
+
+/** The dishes saved on the bill and not sent, at what sending them would charge. */
+async function savedDishes(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  partyId: string,
+  billId: string,
+): Promise<CloseDish[]> {
+  const draft = await readDraftRound(tx, partyId, billId);
+  if (draft === null || draft.lines.length === 0) return [];
+  const quote = (lines: TabRoundLine[]) =>
+    priceTabRound(tx, cfg, billId, lines, "quote").then(
+      ({ rows }) => quotedDishes(rows),
+      (error: unknown) => {
+        if (error instanceof AppError) return null;
+        throw error;
+      },
+    );
+  const lines = draft.lines.map(({ pricing }) => pricing);
+  const all = await quote(lines);
+  if (all !== null) return all;
+  const dishes: CloseDish[] = [];
+  // A dish that cannot be sold now could not be sent, so it would add nothing to the bill.
+  for (const line of lines) dishes.push(...((await quote([line])) ?? [await unsellable(tx, line)]));
+  return dishes;
+}
+
+function quotedDishes(rows: readonly WorkingOrderLineInsert[]): CloseDish[] {
+  return rows.flatMap((dish) =>
+    dish.parentLineId == null
+      ? [
+          {
+            lineId: null,
+            name: staffPresentationName({ ...dish, variantName: dish.variantName ?? null }),
+            quantity: thousandthsToDecimal(dish.quantity),
+            amount: centsToDecimal(
+              rows
+                .filter((row) => row === dish || row.parentLineId === dish.id)
+                .reduce((sum, { lineTotal }) => sum + lineTotal, 0),
+            ),
+            chargeKept: false,
+          },
+        ]
+      : [],
+  );
+}
+
+async function unsellable(tx: Transaction, line: TabRoundLine): Promise<CloseDish> {
+  const [product] = await tx
+    .select({ name: products.name })
+    .from(menuItems)
+    .innerJoin(products, eq(products.id, menuItems.productId))
+    .where(eq(menuItems.id, line.menuItemId));
+  const [variant] =
+    line.variantId === undefined
+      ? []
+      : await tx
+          .select({ name: products.name })
+          .from(products)
+          .where(eq(products.id, line.variantId));
+  return {
+    lineId: null,
+    name: staffPresentationName({ name: product!.name, variantName: variant?.name ?? null }),
+    quantity: thousandthsToDecimal(decimalToThousandths(decimal(line.quantity))),
+    amount: centsToDecimal(0),
+    chargeKept: false,
+  };
+}
 
 const centsOf = (amounts: readonly Decimal[]) =>
   amounts.reduce((sum, amount) => sum + decimalToCents(amount), 0);
@@ -607,13 +719,12 @@ export async function closeWithoutPaying(
         .from(persons)
         .where(eq(persons.id, operatorId));
       const reason = reasonNameIn(LEFT_WITHOUT_PAYING_REASON, actor!.locale, fallbackLocale);
-      const dishes =
-        prepared.saleId === null
-          ? prepared.dishes
-          : await withRowsAndWork(tx, billId, prepared.coming.dishes);
+      const dishes = prepared.saleId === null ? prepared.dishes : prepared.cancelled;
       await recordCancellations(tx, billId, dishes, { reason, operatorId, approvedBy });
-      if (prepared.saleId === null) await issueOwing(tx, deps, cfg, bill, reading, operatorId);
-      const { saleId, amountDue: due } = (await readIssuedSales(tx, [billId])).get(billId)!;
+      const { saleId, amountDue: due } =
+        prepared.saleId === null
+          ? await issueOwing(tx, deps, cfg, bill, reading, operatorId)
+          : (await readIssuedSales(tx, [billId])).get(billId)!;
       const edit = await discardBillDraft(tx, billId, operatorId, deps.attendance);
       return leaveUnpaid(tx, deps, cfg, {
         bill,
@@ -663,23 +774,18 @@ type CancelledDish = DishComingOff &
     menu?: Row;
   };
 
-/** The dishes of a bill with a receipt, read before their kitchen work is stopped. */
-async function withRowsAndWork(
-  tx: Transaction,
-  billId: string,
+/** The dishes of a bill with a receipt, with the bill's `rows` and their `work`. */
+function withRowsAndWork(
+  rows: readonly Row[],
+  work: ReadonlyMap<string, DishKitchenItem[]>,
   dishes: readonly DishComingOff[],
-): Promise<CancelledDish[]> {
-  const rows = await readRows(tx, billId);
-  const work = await dishKitchenItems(
-    tx,
-    dishes.map(({ lineId }) => lineId),
-  );
+): CancelledDish[] {
   return dishes.map((dish) => ({
     ...dish,
-    family: [
+    family: familyOf(
       rows.find(({ id }) => id === dish.lineId)!,
-      ...rows.filter(({ parentLineId }) => parentLineId === dish.lineId),
-    ],
+      rows,
+    ),
     work: work.get(dish.lineId) ?? [],
     menu: rows.find(({ id }) => id === dish.menuLineId),
   }));

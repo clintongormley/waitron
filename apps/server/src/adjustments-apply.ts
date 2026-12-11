@@ -46,6 +46,7 @@ import {
 import {
   dishOf,
   familyAt,
+  familyOf,
   listValue,
   readRows,
   stageOf,
@@ -419,11 +420,7 @@ export async function planAdjustment(
     }
     const target = line;
     // An extra has no extras of its own, so it is a family of one.
-    const family = [
-      target,
-      ...view.filter((other) => other.parentLineId === target.id),
-      ...setMenuDishes(target, view),
-    ];
+    const family = [...familyOf(target, view), ...setMenuDishes(target, view)];
     covered = coveredQuantity(orderId, target, ask.quantity);
     const partial = covered < target.quantity;
     if (ask.action === "cancel") {

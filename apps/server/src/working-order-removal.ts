@@ -287,19 +287,9 @@ export async function removePortions(
   // Before the delete: the notice and the slip re-read the lines.
   await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const groupIds = [...new Set(targets.flatMap(({ groupId }) => groupId ?? []))];
-  const holdPaper = await holdPaperFor(tx, groupIds);
-  const held = targets.flatMap((target) =>
-    (work.get(target.id) ?? []).flatMap((item) =>
-      heldChangeOf(
-        tabId,
-        target.groupId,
-        item,
-        item.extra ? item.firedQuantity : target.firedQuantity,
-        holdPaper,
-      ),
-    ),
-  );
-  await correctHoldTickets(tx, cfg, held, { kind: "HOLD CANCELLED" });
+  await correctHoldTickets(tx, cfg, await holdCancellations(tx, tabId, targets, work), {
+    kind: "HOLD CANCELLED",
+  });
   await bumpRevision(tx, [tabId]);
   await cancelPortions(
     tx,
@@ -320,6 +310,29 @@ export async function removePortions(
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);
   return regrouped;
+}
+/** What {@link removePortions} of `targets`, whose kitchen work is `work`, corrects on HOLD paper. */
+export async function holdCancellations(
+  tx: Transaction,
+  tabId: string,
+  targets: readonly VoidTarget[],
+  work: ReadonlyMap<string, readonly DishKitchenItem[]>,
+): Promise<HeldChange[]> {
+  const holdPaper = await holdPaperFor(
+    tx,
+    targets.flatMap(({ groupId }) => groupId ?? []),
+  );
+  return targets.flatMap((target) =>
+    (work.get(target.id) ?? []).flatMap((item) =>
+      heldChangeOf(
+        tabId,
+        target.groupId,
+        item,
+        item.extra ? item.firedQuantity : target.firedQuantity,
+        holdPaper,
+      ),
+    ),
+  );
 }
 /**
  * Works the bill's set menus out again after a removal's last line write, before its total checks

@@ -23,7 +23,7 @@ import {
   thousandthsToDecimal,
   type Decimal,
 } from "@waitron/shared";
-import { familyAt, listValue, type Row } from "./adjustment-rows.js";
+import { familyAt, familyOf, listValue, type Row } from "./adjustment-rows.js";
 import type { Carve, Change } from "./adjustment-reprice.js";
 import { readHeldTakes, type AskedDiscount, type HeldTakes } from "./bill-discounts-standing.js";
 
@@ -195,7 +195,7 @@ function dishPrices(
   const dishes: DishPrice[] = [];
   for (const [dishId, changed] of byDish) {
     const dish = rows.find((row) => row.id === dishId)!;
-    const family = [dish, ...rows.filter((row) => row.parentLineId === dishId)];
+    const family = familyOf(dish, rows);
     const onDish = changed.find((change) => change.row.id === dishId);
     if (family.length === 1) {
       for (const { quantity, after } of afterOf(dish, partsOf(onDish!))) {

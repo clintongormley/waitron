@@ -1,9 +1,9 @@
 import { lineGross } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, stringToThousandths, type Decimal } from "@waitron/shared";
-import { familyAt, readRows, type Row } from "./adjustment-rows.js";
+import { familyAt, familyOf, readRows, type Row } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
-import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
+import type { DishKitchenItem } from "./dish-kitchen.js";
 import type { UnservedBillDish } from "./meal-end.js";
 import type { TradingContext } from "./trading-context.js";
 import { removeFromLine, removePortions } from "./working-order-removal.js";
@@ -20,9 +20,10 @@ export interface DishTakenOff extends UnservedBillDish {
 
 /**
  * Takes `unserved`, all of the open bill's unserved dishes, off it, telling the kitchen; a line
- * served in part keeps that part. The dishes' amounts add up to what the bill's lines fell by, the
- * discounts it holds aside. The bill may be left below its payments on account. Records no
- * staff activity: the close does when it places the bill.
+ * served in part keeps that part. `before` is the bill's rows and the dishes' kitchen work as they
+ * stand. The dishes' amounts add up to what the bill's lines fell by, the discounts it holds aside.
+ * The bill may be left below its payments on account. Records no staff activity: the close does
+ * when it places the bill.
  */
 export async function takeUnservedDishesOff(
   tx: Transaction,
@@ -30,20 +31,19 @@ export async function takeUnservedDishesOff(
   billId: string,
   unserved: readonly UnservedBillDish[],
   operatorId: string,
+  before: { rows: Row[]; work: ReadonlyMap<string, DishKitchenItem[]> },
 ): Promise<DishTakenOff[]> {
-  const work = await dishKitchenItems(
-    tx,
-    unserved.map(({ lineId }) => lineId),
-  );
   const taken = new Map<string, DishTakenOff>();
+  let unchanged: Row[] | null = before.rows;
   /** Several dishes must be whole lines. */
   const take = async (dishes: readonly UnservedBillDish[]) => {
     if (dishes.length === 0) return;
-    // Read again each time: the removal before may have changed the prices of what is left.
-    const rows = await readRows(tx, billId);
+    // Read again after a removal: it may have changed the prices of what is left.
+    const rows = unchanged ?? (await readRows(tx, billId));
+    unchanged = null;
     const off = dishes.map((dish) => {
       const line = rows.find(({ id }) => id === dish.lineId)!;
-      const family = [line, ...rows.filter(({ parentLineId }) => parentLineId === line.id)];
+      const family = familyOf(line, rows);
       const removed = stringToThousandths(dish.quantity);
       const left = familyAt(family, line.quantity - removed);
       const cents = family.reduce(
@@ -85,10 +85,10 @@ export async function takeUnservedDishesOff(
         ...one.dish,
         amount: centsToDecimal(one.cents + (one === carrier ? regrouped : 0)),
         family: one.family,
-        work: work.get(one.dish.lineId) ?? [],
+        work: before.work.get(one.dish.lineId) ?? [],
       });
   };
-  const quantities = new Map((await readRows(tx, billId)).map((row) => [row.id, row.quantity]));
+  const quantities = new Map(before.rows.map((row) => [row.id, row.quantity]));
   const isWhole = ({ lineId, quantity }: UnservedBillDish) =>
     stringToThousandths(quantity) === quantities.get(lineId);
   const whole = unserved.filter(isWhole);

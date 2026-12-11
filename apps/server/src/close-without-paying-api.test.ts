@@ -32,6 +32,7 @@ import {
   invoiceRecords,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
+import { setProductAvailability } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import {
@@ -210,7 +211,7 @@ it("shows Served, Sent and Held and writes nothing", async () => {
       ...group("15.00", ["Soup", "0.00", "kept"], ["Soup", "7.50"], ["Soup", "7.50"]),
       cancelSlip: true,
     },
-    held: group("12.00", ["Burger", "12.00"]),
+    held: { ...group("12.00", ["Burger", "12.00"]), cancelSlip: false },
     payments: [{ method: "cash", amount: "5.00" }],
     paid: "5.00",
     unpaid: "21.50",
@@ -382,7 +383,7 @@ describe("a bill with no receipt yet", () => {
       receipt: null,
       served: group("7.50", ["Soup", "7.50"]),
       sent: { ...group("15.00", ["Soup", "7.50"], ["Soup", "7.50"]), cancelSlip: true },
-      held: group("12.00", ["Burger", "12.00"]),
+      held: { ...group("12.00", ["Burger", "12.00"]), cancelSlip: false },
       payments: [{ method: "cash", amount: "5.00" }],
       paid: "5.00",
       unpaid: "2.50",
@@ -1435,6 +1436,10 @@ describe("closing it", () => {
     expect(paper).toContain(kitchenTicketWords("es").hold);
     expect(paper).toContain("BURG");
     await print(bill);
+    expect(await read(bill)).toMatchObject({
+      sent: { cancelSlip: false },
+      held: { dishes: [{ name: "Burger" }], cancelSlip: true },
+    });
     const { slips } = await closed(bill);
     expect(slips).toHaveLength(1);
     expect(slips[0]).toContain(kitchenTicketWords("es").holdCancelled);
@@ -1813,19 +1818,17 @@ describe("closing it", () => {
 
   describe("a bill with no receipt yet", () => {
     /** A dish `personId` has added to the bill and not sent. */
-    const leaveUnsent = (bill: CloseBill, name: string, personId: string) =>
+    const leaveUnsent = (bill: CloseBill, name: string, personId: string, ...more: string[]) =>
       inTx(venue, (tx) =>
         saveDraftForTest(tx, bill.partyId, personId, {
           billId: bill.tabId,
           draftId: null,
           revision: 0,
-          lines: [
-            {
-              menuItemId: at.offers[name] ?? venue.item(name),
-              menuVersionId: spec.daily.versionId,
-              quantity: "1",
-            },
-          ],
+          lines: [name, ...more].map((dish) => ({
+            menuItemId: at.offers[dish] ?? venue.item(dish),
+            menuVersionId: spec.daily.versionId,
+            quantity: "1",
+          })),
         }),
       );
 
@@ -2002,6 +2005,88 @@ describe("closing it", () => {
       expect([await editorOf(bill), await editorOf(other)]).toEqual([null, waiter]);
     });
 
+    it("lists a dish only saved on the bill under Held, then discards it, filing nothing for it", async () => {
+      const bill = await soupServed(["Soup"]);
+      const waiter = await holding("sale.void");
+      await leaveUnsent(bill, "Hake", waiter);
+      const as = await signedIn(waiter);
+      expect((await read(bill, as)).held).toEqual({
+        total: "16.00",
+        dishes: [
+          { lineId: null, name: "Hake", quantity: "1.000", amount: "16.00", chargeKept: false },
+        ],
+        cancelSlip: false,
+      });
+      const { filed, slips } = await closed(bill, { as });
+      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
+      expect((await specSaleLines(spec, bill.tabId)).map(({ name }) => name)).toEqual(["Soup"]);
+      expect(slips).toEqual([]);
+      expect(await draftStates(bill)).toEqual(["discarded"]);
+      expect(await cancellationsOf(bill)).toEqual([]);
+    });
+
+    it("lists a saved dish no longer on sale at no charge, and still closes", async () => {
+      const bill = await soupServed(["Soup"]);
+      const waiter = await holding("sale.void");
+      await leaveUnsent(bill, "Hake", waiter, "Flan");
+      await inTx(venue, (tx) => setProductAvailability(tx, [spec.productIds.Hake], false));
+      onTestFinished(() =>
+        inTx(venue, (tx) => setProductAvailability(tx, [spec.productIds.Hake], true)),
+      );
+      const as = await signedIn(waiter);
+      expect((await read(bill, as)).held).toMatchObject({
+        total: "5.00",
+        dishes: [
+          { lineId: null, name: "Hake", quantity: "1.000", amount: "0.00" },
+          { lineId: null, name: "Flan", quantity: "1.000", amount: "5.00" },
+        ],
+      });
+      const { filed } = await closed(bill, { as });
+      expect(filed).toMatchObject([{ kind: "F2", total: "6.00" }]);
+      expect(await draftStates(bill)).toEqual(["discarded"]);
+    });
+
+    it("refuses when the dishes saved on the bill changed since it was read", async () => {
+      const bill = await soupServed(["Soup"]);
+      const waiter = await holding("sale.void");
+      const draft = await leaveUnsent(bill, "Hake", waiter);
+      const as = await signedIn(waiter);
+      const { shown } = await read(bill, as);
+      await inTx(venue, (tx) =>
+        saveDraftForTest(tx, bill.partyId, waiter, {
+          billId: bill.tabId,
+          draftId: draft.id,
+          revision: draft.revision,
+          lines: draft.lines.map(({ id, menuItemId, menuVersionId }) => ({
+            id,
+            menuItemId,
+            menuVersionId,
+            quantity: "2",
+          })),
+        }),
+      );
+      await refuses(
+        bill,
+        await requestFor(bill, { as, shown: shown as string }),
+        { status: 409, code: "bill.changed", params: { workingOrderId: bill.tabId } },
+        as,
+      );
+    });
+
+    it("says a held dish on printed paper gets its slip", async () => {
+      await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
+      onTestFinished(() => inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: false })));
+      const bill = await soupServed(["Soup"]);
+      await sendDishes(bill, [{ name: "Burger" }], "hold");
+      expect(await read(bill)).toMatchObject({
+        sent: { cancelSlip: false },
+        held: { dishes: [{ name: "Burger" }], cancelSlip: true },
+      });
+      const { slips } = await closed(bill);
+      expect(slips).toHaveLength(1);
+      expect(slips[0]).toContain(kitchenTicketWords("es").holdCancelled);
+    });
+
     it("discards the dishes left unsent on a bill the close of day issued", async () => {
       const bill = await soupServed();
       const waiter = await holding("sale.void", "sale.rectify");
@@ -2016,7 +2101,12 @@ describe("closing it", () => {
         ),
       ).toMatchObject({ kind: "issued" });
       expect(await draftStates(bill)).toEqual(["open"]);
-      const { body, filed } = await closed(bill, { as: await signedIn(waiter) });
+      const as = await signedIn(waiter);
+      expect((await read(bill, as)).held).toMatchObject({
+        total: "16.00",
+        dishes: [{ lineId: null, name: "Hake", amount: "16.00" }],
+      });
+      const { body, filed } = await closed(bill, { as });
       expect(filed).toMatchObject([{ kind: "R5", total: "6.00" }]);
       expect(await draftStates(bill)).toEqual(["discarded"]);
       expect(body).toMatchObject({ state: "closed" });
