@@ -489,6 +489,7 @@ it("holds Approve all disabled while the queue's read has failed, leaving the pe
 it("shows reading, refusal and retry lines and asks the app to read or send again", async () => {
   const { el, root } = await mount(null, { reading: true, dashboard: true });
   await expect.poll(() => root.querySelector(".list .read-list-shapes")).not.toBeNull();
+  expect(root.querySelector(".list > p[role=status]")).toBeNull();
   expect(root.querySelector(".list")?.getAttribute("aria-busy")).toBe("true");
   expect(root.querySelector("[data-finished-days]")).toBeNull();
   const refresh = vi.fn();

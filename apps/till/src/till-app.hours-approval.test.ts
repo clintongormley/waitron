@@ -897,7 +897,11 @@ it("keeps the loading status visible until Hours approvals answers", async () =>
     held.resolve(queue);
   }
   await expect
-    .poll(() => screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] p")?.textContent)
+    .poll(
+      () =>
+        screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] > p:not(.empty-read-message)")
+          ?.textContent,
+    )
     .toBe("No hours are waiting for your approval.");
 });
 
