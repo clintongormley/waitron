@@ -827,7 +827,38 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     ).toEqual([{ saleId: invoiceSaleId, kind: "invoice" }]);
     expect(warned).toHaveBeenCalledWith(
       "receipt.optional_document_failed",
-      expect.objectContaining({ saleId: creditSaleId }),
+      expect.objectContaining({ operation: "deliverReissueCredit", saleId: creditSaleId }),
+    );
+  });
+
+  it("still emails the credit when the full invoice's email cannot be reserved, answering no delivery", async () => {
+    const mailing = mailingApp();
+    const { saleId } = await receipt();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_invoice_delivery before insert on invoice_deliveries
+      when new.request_key like 'reissue:%'
+      begin select raise(abort, 'invoice delivery refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_invoice_delivery`);
+    });
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailing,
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(answer.json).toMatchObject({ delivery: null });
+    expect(
+      venue.db.all(sql`select d.sale_id as saleId, d.recipient, o.kind from invoice_deliveries d
+          join outgoing_mail o on o.subject_id = d.id
+          where d.sale_id in (${invoiceSaleId}, ${creditSaleId})`),
+    ).toEqual([{ saleId: creditSaleId, recipient: "ana@example.com", kind: "invoice" }]);
+    expect(warned).toHaveBeenCalledWith(
+      "receipt.optional_document_failed",
+      expect.objectContaining({ operation: "deliverReissue", saleId: invoiceSaleId }),
     );
   });
 
@@ -860,7 +891,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     ]);
     expect(warned).toHaveBeenCalledWith(
       "receipt.optional_document_failed",
-      expect.objectContaining({ saleId: onA4.creditSaleId }),
+      expect.objectContaining({ operation: "deliverReissueCredit", saleId: onA4.creditSaleId }),
     );
   });
 
