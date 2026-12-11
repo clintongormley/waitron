@@ -4,7 +4,7 @@ Status: approved by the owner, 11 December 2026 (the drawings and the answers qu
 Written for the building lane, its plan reader and the design-review lane.
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-11-kitchen-boards/`.
-`png/k1` to `png/k18` (no k10), each `-light` and `-dark`; `html/build.cjs` writes the pages and retakes
+`png/k1` to `png/k20` (no k10), each `-light` and `-dark`; `html/build.cjs` writes the pages and retakes
 the pictures (`PW=<the workspace's playwright index.js> node build.cjs`); `NOTES.md` lists every frame;
 `today/` holds the screens as they were on 11 Dec; `critique-2026-12-11.md` is the critique behind this
 (28 findings, F1 to F28; also in the main checkout's git-ignored `apps/till/.impeccable/critique/`).
@@ -92,6 +92,12 @@ owner saw it, then the label picked or the words typed.
     and Y, and watch Z. Similarly the station could just choose to control X and to watch nothing"**.
 20. Shown the Stations panel (Control / Watch / Off per station, Merged or Tabs): **"Yes, add to the
     spec"**.
+
+21. Told the plan must fit "at least one station on Control" with profiles lacking "Marks dishes
+    ready": **"this needn't be the rule. if all stations are read only, that's essentially a pass
+    display, no?"**. Asked what such a screen shows: **"show me the two mockups for comparison"**.
+22. "A station screen with every station on Watch (pictures just above): which should it show?" →
+    **"The Pass display (Recommended)"** (picture `k19`, over the view-only station boards of `k20`).
 
 Also decided in the same session but built separately: "Remove all three" messages after Send on the
 till (queued to lane D through the watcher inbox, 11 Dec 14:53). Not part of A2008.
@@ -289,12 +295,14 @@ a Columns icon button, ⋮); each column a collapsible 52 px bar; cards full wid
 The ⋮ menu's Stations row opens a 470 px panel beside the menu: the heading "Stations" (17 px extra
 bold) and "Watched stations show on cards, view only" (15 px muted), then one 60 px row per station the
 device's profile allows: its colour dot and name, and at the right a three-way choice, **Control |
-Watch | Off** (the selected one filled in text colour, as the till's other pick-one choices). At least
-one station stays on Control: the last Control cannot be changed. When two or more are on Control, a
-last row "Stations I control" offers **Merged | Tabs**. The choices are kept on the device, as its
+Watch | Off** (the selected one filled in text colour, as the till's other pick-one choices). At least one station
+stays on Control or Watch: the last one cannot be set to Off. With every station on Watch, the screen shows the Pass display for its watched stations (`k19`): the
+pass board of 3.9, view only, its header naming the stations ("Kitchen + Deli prep") with the "View
+only" label; the ⋮ menu keeps Stations so a cook can take one back on Control. When two or more are on
+Control, a last row "Stations I control" offers **Merged | Tabs**. The choices are kept on the device, as its
 theme is. Controlled stations are the screen's board (one board, Merged, or one tab each); watched
-stations appear only in "Also on this order"; Off stations do not appear. A Pass display has no
-Stations panel: it is view only.
+stations appear only in "Also on this order"; Off stations do not appear. A device whose profile
+shows the Pass display has no Stations panel.
 
 ### 3.14 Dashboard: device profile, Kitchen screen tab (`k11`)
 
@@ -329,8 +337,8 @@ text size are the device's own (section 1, answer 9).
    controlled stations with their state. Today's reads carry the whole order's other dishes
    (`group.elsewhere`, drawn at `apps/till/src/widgets/station-queue.ts:532-549`); the board filters
    them to the stations 3.6 names. A watched station's dishes are read only.
-8. A profile without "Marks dishes ready" keeps today's meaning: its controlled stations show no step
-   buttons. The plan checks how that sits with "at least one on Control".
+8. A profile without "Marks dishes ready" offers only Watch and Off in the Stations panel, so such a
+   device always shows the Pass display for its stations (3.13).
 
 ## 5. Pieces used
 
