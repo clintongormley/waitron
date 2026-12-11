@@ -2,7 +2,7 @@ import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@w
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
-import { switchTab } from "./till-tab-switch.js";
+import { onTabPage, switchTab } from "./till-tab-switch.js";
 import { OrderWindowSteps } from "./order-window-steps.js";
 import { payChildAllowed, payChildBack, payDialogsLocked, withinPay } from "./till-pay-history.js";
 import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
@@ -16,6 +16,7 @@ import {
   foundDocumentRefund,
   backTarget,
   historyStepAt,
+  pageStep,
   isPayChild,
   isRefundPhase,
   noFoundDocument,
@@ -105,11 +106,10 @@ export class TillNavigation {
     private readonly leave: NavigationLeave,
   ) {
     this.#windowSteps = new OrderWindowSteps(host, {
-      overOrder: () =>
+      takesWindowSteps: () =>
         this.screen.inShell() &&
         !this.#currentPay() &&
-        !!this.tableAddress() &&
-        !!this.tableScreen(),
+        (this.tableAddress() ? !!this.tableScreen() : onTabPage(this.screen, this)),
       shown: () => Number.parseInt(this.read(windowKey) ?? "", 10) || 0,
       push: (count) => this.#writeWindowStep(count, false),
       replace: (count) => this.#writeWindowStep(count, true),
@@ -700,15 +700,16 @@ export class TillNavigation {
     const view = this.read("till-view");
     if (this.read(foundDocumentKey) !== null) return location.pathname;
     const collect = this.read("till-collect");
-    return collect === null && phase === null
-      ? (view ?? "")
-      : JSON.stringify([this.read("till-tab"), this.read("till-zone"), view, collect, phase]);
+    const at = [this.read("till-tab"), this.read("till-zone"), view, collect, phase, shown];
+    return collect === null && phase === null && shown === null ? (view ?? "") : JSON.stringify(at);
   }
 
   /** A window's step is the order's, so the till's own moves skip it, unless this history did not
    * record the order's. A rewritten one records that Back skips its copy. */
   #writeWindowStep(count: number, replace: boolean): void {
-    const order = this.#step();
+    const order =
+      this.#step() ??
+      (this.tableAddress() ? undefined : pageStep(this.#steps, this.#position(), this.#route()));
     this.#writeStep(
       { [windowKey]: count === 0 ? null : String(count) },
       replace,
@@ -898,9 +899,11 @@ export class TillNavigation {
       const address = this.tableAddress();
       if (address) this.screen.restoreTable(address);
       else this.screen.replaceInvalidTable();
-      this.#windowSteps.traversed();
-      return;
-    }
+    } else this.#restoreTab();
+    this.#windowSteps.traversed();
+  }
+
+  #restoreTab(): void {
     if (this.read("till-tab") === "counter") {
       const zone = this.read("till-zone");
       if (zone !== null && this.screen.canOpenCounterZone(zone)) {

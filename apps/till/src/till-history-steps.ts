@@ -194,6 +194,19 @@ export function replaceTableStep(
   });
 }
 
+/** Records the floor's or the Counter's entry at `position`, which the till writes without a step of
+ * its own, so Back from a rewritten window step above it can skip its copy. */
+export function pageStep(
+  steps: Map<number, HistoryStep>,
+  position: Position | undefined,
+  route: string,
+): HistoryStep | undefined {
+  if (!position || position.index === 0) return undefined;
+  const step = { ...position, route, pathname: location.pathname, parent: position.index - 1 };
+  steps.set(position.index, step);
+  return step;
+}
+
 export function historyStepAt<Step extends HistoryStep>(
   steps: ReadonlyMap<number, Step>,
   position: Position,

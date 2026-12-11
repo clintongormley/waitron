@@ -13,8 +13,9 @@ import {
 } from "./order-windows.js";
 
 export interface WindowStepsHost {
-  /** Whether a table's order is the page shown, with no payment step over it. */
-  overOrder(): boolean;
+  /** Whether the page shown takes a step for each window open over it: a table's order, the floor
+   * or the Counter, with no payment step over it. */
+  takesWindowSteps(): boolean;
   /** How many window steps the current entry's address holds. */
   shown(): number;
   /** Adds the step of the `count`th open window. */
@@ -25,10 +26,10 @@ export interface WindowStepsHost {
   writing(): boolean;
 }
 
-/** Keeps one history step above a table's order for each window open over it: a window that
+/** Keeps one history step above a page that takes them for each window open over it: a window that
  * opens adds its step, and one that closes, by Back or any other way, removes it. Back pressed
- * while a window, sheet or action menu is open over the order, drawn by the order screen or by the
- * app, asks the latest one to close and goes nowhere else; Forward asks none. */
+ * while a window, sheet or action menu is open over that page, drawn by the page or by the app,
+ * asks the latest one to close and goes nowhere else; Forward asks none. */
 export class OrderWindowSteps implements ReactiveController {
   #stop?: () => void;
   #timer?: ReturnType<typeof setTimeout>;
@@ -95,7 +96,7 @@ export class OrderWindowSteps implements ReactiveController {
     if (!guard || guard.hasPendingNavigation || this.#removing || this.#ownMove) return;
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    if (!this.steps.overOrder()) return;
+    if (!this.steps.takesWindowSteps()) return;
     const open = orderWindows().length;
     const shown = this.steps.shown();
     for (let count = shown + 1; count <= open; count++) this.steps.push(count);
@@ -115,13 +116,12 @@ export class OrderWindowSteps implements ReactiveController {
     return true;
   }
 
-  /** On Back or Forward reaching a table's order: steps whose windows are not open are rewritten,
+  /** On Back or Forward: steps whose windows are not open are rewritten,
    * never reopened. */
   traversed(): void {
-    if (this.steps.overOrder()) {
-      const open = orderWindows().length;
-      if (open < this.steps.shown()) this.steps.replace(open);
-    }
+    const open = orderWindows().length;
+    if ((open === 0 || this.steps.takesWindowSteps()) && open < this.steps.shown())
+      this.steps.replace(open);
     this.schedule();
   }
 
@@ -154,7 +154,7 @@ export class OrderWindowSteps implements ReactiveController {
   #latest(): OrderWindow | undefined {
     const own = this.#ownMove;
     this.#ownMove = false;
-    return own || !this.steps.overOrder() || navigationGuardFor(window)?.forward
+    return own || !this.steps.takesWindowSteps() || navigationGuardFor(window)?.forward
       ? undefined
       : latestWindow();
   }

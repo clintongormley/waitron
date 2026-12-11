@@ -38,3 +38,22 @@ export function switchTab(
   }
   return { tab, zone };
 }
+
+/** Whether the floor or the Counter is the page shown, with no table, destination, document,
+ * opening order, collection or paid pane over it. */
+export function onTabPage(
+  screen: TillNavigationScreen,
+  address: { read(key: string): string | null },
+): boolean {
+  const read = (key: string) => address.read(key);
+  const tab = read("till-tab");
+  return (
+    (tab === "floor" || tab === "counter") &&
+    screen.activeTab() === tab &&
+    read("till-table") === null &&
+    read("till-collect") === null &&
+    screen.drill() === undefined &&
+    !screen.tableOpening() &&
+    !screen.counterPaidOpen()
+  );
+}
