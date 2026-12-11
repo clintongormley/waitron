@@ -14,6 +14,7 @@ import {
   grid,
   painterModel,
   part,
+  recurrenceSwitch,
   settle,
   specialDayApi,
   storedDay,
@@ -884,11 +885,7 @@ describe("dates", () => {
     ).toBe(true);
     expect(part(painter, "add-dates")).toBeNull();
     expect(part(painter, "remove-date")).toBeNull();
-    expect(
-      [
-        ...painter.shadowRoot!.querySelectorAll<HTMLInputElement>("input[name=repeatsYearly]"),
-      ].every((input) => input.disabled),
-    ).toBe(true);
+    expect(recurrenceSwitch(painter).input.disabled).toBe(true);
     expect(part(painter, "delete")).toBeNull();
   });
 });
@@ -899,7 +896,7 @@ describe("Every year", () => {
   it("shows the holiday note for a stored date saved on a holiday, and not once that date is removed", async () => {
     const { painter } = await mount();
     expect(note(painter)!.textContent!.trim()).toBe(
-      "With Yes, a date on a holiday repeats on that holiday, whatever its date that year.",
+      "With Every year on, a date on a holiday repeats on that holiday, whatever its date that year.",
     );
     painter
       .shadowRoot!.querySelector<HTMLElement>(
@@ -918,15 +915,18 @@ describe("Every year", () => {
     expect(note(painter)).not.toBeNull();
   });
 
-  it("No and Yes set whether it repeats; Yes on 29 February warns it repeats only in leap years", async () => {
+  it("Every year switch enables leap-day repetition", async () => {
     const { painter, writes } = await mount({ specialDayId: null, date: "2028-02-29" });
-    const choice = (value: string) =>
-      painter.shadowRoot!.querySelector<HTMLInputElement>(
-        `input[name=repeatsYearly][value=${value}]`,
-      )!;
-    expect(choice("no").checked).toBe(true);
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    if (!details.open) {
+      details.shadowRoot!.querySelector<HTMLButtonElement>("[part=header]")!.click();
+      await details.whenSettled();
+    }
+    const repeat = page.getByRole("switch", { name: "Every year", exact: true });
+    expect(repeat.elements()).toHaveLength(1);
+    expect((repeat.element() as HTMLInputElement).checked).toBe(false);
     expect(part(painter, "leap-note")).toBeNull();
-    choice("yes").click();
+    await repeat.click();
     await settle(painter);
     expect(part(painter, "leap-note")!.textContent!.trim()).toBe("Repeats only in leap years");
     await typeName(painter, "Leap");

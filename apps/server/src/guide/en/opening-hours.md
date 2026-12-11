@@ -64,7 +64,7 @@ Choose **Make a special day** to open one editor for your selection. **Clear** e
 
 In Year and Month you can still use Shift-click for a run or Cmd-click (Ctrl-click on Windows) for separate dates while Select days is off.
 
-When the dates have different business-day starts, read the time ruler beside each date as you paint. With **Every year**, use the shared ruler. If changing **Every year** names a department or zone and a date, clear or repaint its hours on that date before trying again. If **Copy to…** refuses a date, paint it separately.
+When the dates have different business-day starts, read the time ruler beside each date as you paint. Turn on the **Every year** switch to use the shared ruler. If changing **Every year** names a department or zone and a date, clear or repaint its hours on that date before trying again. If **Copy to…** refuses a date, paint it separately.
 
 ## Holiday names {#holiday-names}
 

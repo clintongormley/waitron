@@ -1,8 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-switch.js";
 import type { LocalDate } from "../hours-types.js";
 import { runsOf } from "./date-runs.js";
 import { format, formatLongDate, formatShortDate } from "./hours-view.js";
@@ -51,17 +51,10 @@ export const specialDayDetailsStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .label,
-  legend {
+  .label {
     margin-block-end: var(--wt-space-1);
     padding: 0;
     font-weight: var(--wt-font-weight-medium);
-  }
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
   }
   ul {
     display: flex;
@@ -96,13 +89,6 @@ export const specialDayDetailsStyles = css`
   add-dates-calendar {
     margin-block-start: var(--wt-space-2);
   }
-  .segmented input:disabled + span {
-    color: var(--wt-color-text-muted);
-  }
-  .segmented input:checked:disabled + span {
-    background: var(--wt-color-border);
-    color: var(--wt-color-text);
-  }
 `;
 
 interface Details {
@@ -126,18 +112,6 @@ interface Details {
 export function specialDayDetails(details: Details) {
   const { dates, locked, nameError, repeatRefusal, onHoliday, leap } = details;
   const years = new Set(dates.map((date) => date.slice(0, 4))).size > 1;
-  const repeat = (value: boolean, label: "special.no" | "special.yes") =>
-    html`<label
-      ><input
-        type="radio"
-        name="repeatsYearly"
-        value=${value ? "yes" : "no"}
-        .checked=${live(details.repeatsYearly === value)}
-        aria-describedby=${ifDefined(repeatRefusal ? "repeat-refusal" : undefined)}
-        ?disabled=${locked}
-        @change=${() => details.setRepeatsYearly(value)}
-      /><span>${t(label)}</span></label
-    >`;
   return html`<div class="details-fields">
     <wt-input
       name="name"
@@ -200,12 +174,21 @@ export function specialDayDetails(details: Details) {
       }
       ${details.calendar}
     </div>
-    <fieldset>
-      <legend>${t("special.every_year")}</legend>
-      <div class="segmented">${repeat(false, "special.no")}${repeat(true, "special.yes")}</div>
-      ${repeatRefusal ? html`<p id="repeat-refusal" class="error" role="alert" data-test="repeat-refusal">${repeatRefusal}</p>` : nothing}
+    <div>
+      <wt-switch
+        name="repeatsYearly"
+        label=${t("special.every_year")}
+        .checked=${live(details.repeatsYearly)}
+        .description=${repeatRefusal ?? ""}
+        ?disabled=${locked}
+        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+          event.stopPropagation();
+          details.setRepeatsYearly(event.detail.checked);
+        }}
+      ></wt-switch>
+      ${repeatRefusal ? html`<p class="error" role="alert" data-test="repeat-refusal">${repeatRefusal}</p>` : nothing}
       ${onHoliday ? html`<p class="note" data-test="holiday-note">${t("special.holiday_note")}</p>` : nothing}
       ${leap ? html`<p class="note" data-test="leap-note">${t("special.leap")}</p>` : nothing}
-    </fieldset>
+    </div>
   </div>`;
 }

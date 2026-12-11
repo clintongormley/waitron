@@ -222,6 +222,13 @@ export async function drag(el: SpecialDayPainter, key: string, from: number, to:
   point(target, key, to, "pointerup");
   await settle(el);
 }
+export function recurrenceSwitch(el: SpecialDayPainter) {
+  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=repeatsYearly]",
+  )!;
+  return { control, input: control.shadowRoot!.querySelector("input")! };
+}
+
 export async function settle(el: SpecialDayPainter) {
   await el.updateComplete;
   await frame(el)?.updateComplete;

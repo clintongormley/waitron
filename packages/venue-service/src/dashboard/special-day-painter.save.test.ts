@@ -15,6 +15,7 @@ import {
   painterModel,
   part,
   pick,
+  recurrenceSwitch,
   settle,
   specialDayApi,
   storedDay,
@@ -928,8 +929,6 @@ describe("a live update while the day is open", () => {
     );
     await settle(el);
   }
-  const repeats = (el: SpecialDayPainter, value: "yes" | "no") =>
-    el.shadowRoot!.querySelector<HTMLInputElement>(`input[name=repeatsYearly][value=${value}]`)!;
 
   it("an owner the draft has not changed takes the stored paint a passive read finds, so a later paint on that date sends it", async () => {
     const days = { sd1: dinnerOn14("21:00") };
@@ -1006,7 +1005,7 @@ describe("a live update while the day is open", () => {
     });
     await deliver(painter);
     await expect.poll(() => dates(painter)).toEqual([DEC_14, DEC_15, DEC_25, "2026-12-31"]);
-    expect(repeats(painter, "yes").checked).toBe(true);
+    expect(recurrenceSwitch(painter).input.checked).toBe(true);
     await save(painter, writes);
     expect(body(writes[0]!)).toEqual({
       ...FACTS,
@@ -1022,7 +1021,7 @@ describe("a live update while the day is open", () => {
     painter
       .shadowRoot!.querySelector<HTMLElement>(`[data-date="${DEC_25}"] [data-test=remove-date]`)!
       .click();
-    repeats(painter, "yes").click();
+    recurrenceSwitch(painter).input.click();
     await settle(painter);
     days.sd1 = storedDay({
       name: "Renamed",
@@ -1033,7 +1032,7 @@ describe("a live update while the day is open", () => {
       .poll(() => frame(painter).heading)
       .toBe("Renamed: special day, 14–⁠15 Dec, 31 Dec");
     expect(dates(painter)).toEqual([DEC_14, DEC_15, "2026-12-31"]);
-    expect(repeats(painter, "yes").checked).toBe(true);
+    expect(recurrenceSwitch(painter).input.checked).toBe(true);
     await save(painter, writes);
     expect(body(writes[0]!)).toEqual({
       ...FACTS,
