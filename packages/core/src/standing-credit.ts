@@ -1,17 +1,18 @@
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
+  compareDecimal,
   decimal,
   negateDecimal,
-  subtractDecimal,
+  sumDecimals,
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { readStored, type StoredHistory } from "./correction-history.js";
 import { latestVersionOf } from "./correction-target.js";
-import type { RecordSaleLine } from "./record-sale.js";
+import { atCents, type RecordSaleLine } from "./record-sale.js";
 import { receiptStandingAndLines, type ReceiptStanding } from "./receipt-standing.js";
-import { latestVersionFigures, restate } from "./restatement-figures.js";
+import { latestVersionFigures } from "./restatement-figures.js";
 import "./errors.js";
 
 export interface StandingCredit {
@@ -29,10 +30,10 @@ export interface StandingCredit {
  * lines, a line taking an advance off or one refunds took to nothing left out
  * (`receiptStandingAndLines` without `keepGivenBack` or `keepDeductions`). Those lines taking an
  * advance off that no corrective reversed stay when `options` asks for them, as only `recordCustomerReissue` and
- * `previewCustomerReissue` do, or when the lines without them do not come to the figures at every
- * rate: an advance can take off more at its rate than the dishes hold there. Refused as that read
- * refuses, and as `latestVersionFigures` refuses the history. `known`, when given, stands for what
- * `readStored` and `latestVersionOf` would read of `targetId` in this transaction.
+ * `previewCustomerReissue` do, or when `recordCorrection` would refuse the lines without them
+ * (`linesMismatch`): an advance can take off more at its rate than the dishes hold there. Refused as
+ * that read refuses, and as `latestVersionFigures` refuses the history. `known`, when given, stands
+ * for what `readStored` and `latestVersionOf` would read of `targetId` in this transaction.
  */
 export async function standingCredit(
   tx: Transaction,
@@ -64,7 +65,9 @@ export async function standingCreditAndLines(
     receiptStandingAndLines(tx, targetId, stored, { keepDeductions: keep });
   const asked = await read(keepDeductions);
   const { standing, invoiceLines } =
-    keepDeductions || linesComeToSplit(asked.standing) ? asked : await read(true);
+    !keepDeductions && linesMismatch(asked.standing.lines, asked.standing.vatBreakdown)
+      ? await read(true)
+      : asked;
   const latest = known?.latest ?? (await latestVersionOf(tx, targetId));
   await latestVersionFigures(tx, latest, stored.sale, stored.corrections);
 
@@ -97,18 +100,34 @@ export async function standingCreditAndLines(
   return { credit, standing, latest, lines };
 }
 
-function linesComeToSplit({ total, lines, vatBreakdown }: ReceiptStanding): boolean {
-  const reversed = lines.map((line) => {
-    const base = decimal(line.lineTotal);
-    return {
-      rate: decimal(line.vatRate),
-      base: negateDecimal(base),
-      tax: subtractDecimal(base, decimal(line.lineGross!)),
-    };
-  });
-  const left = restate(
-    { total, vatBreakdown },
-    { total: negateDecimal(total), vatBreakdown: reversed },
-  );
-  return left.vatBreakdown.length === 0;
+/**
+ * The first rate at which `lines` do not carry `breakdown`'s base or, where they state one, its
+ * gross. A line stating no gross counts as none at its rate; a rate where no line states one is not
+ * compared, so an invoice whose lines were written without one can still be credited.
+ */
+export function linesMismatch(
+  lines: readonly RecordSaleLine[],
+  breakdown: readonly VatBreakdownLine[],
+) {
+  for (const rate of [...breakdown.map((g) => g.rate), ...lines.map((l) => decimal(l.vatRate))]) {
+    const atRate = (other: Decimal) => compareDecimal(other, rate) === 0;
+    const linesAtRate = lines.filter((l) => atRate(decimal(l.vatRate)));
+    const groupsAtRate = breakdown.filter((g) => atRate(g.rate));
+    const linesBase = sumDecimals(linesAtRate.map((l) => atCents(l.lineTotal)));
+    const breakdownBase = sumDecimals(groupsAtRate.map((g) => g.base));
+    // `rateLines` (`@waitron/menu`) files tax as gross − base per rate, so a priced invoice's
+    // line grosses sum to base + tax there.
+    const statedGross = linesAtRate.flatMap((l) =>
+      l.lineGross == null ? [] : [atCents(l.lineGross)],
+    );
+    const linesGross = statedGross.length === 0 ? null : sumDecimals(statedGross);
+    const breakdownGross = sumDecimals(groupsAtRate.flatMap((g) => [g.base, g.tax]));
+    if (
+      compareDecimal(linesBase, breakdownBase) !== 0 ||
+      (linesGross !== null && compareDecimal(linesGross, breakdownGross) !== 0)
+    ) {
+      return { rate, linesBase, breakdownBase, linesGross, breakdownGross };
+    }
+  }
+  return undefined;
 }
