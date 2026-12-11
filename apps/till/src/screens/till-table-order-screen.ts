@@ -277,9 +277,8 @@ export interface SubmitDraftDetail {
   draft: Draft;
 }
 
-/** The draft keeps its initial routing context across partial submissions. `laterAddition` means
- * the party already had a group when the draft got its first line. */
 export interface Draft {
+  /** Whether the party already had a group when the first line was added. */
   readonly laterAddition: boolean;
 }
 

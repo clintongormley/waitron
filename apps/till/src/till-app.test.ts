@@ -20644,6 +20644,53 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(toast(el).message).toBe(t("counter.moved_to_table").replace("{table}", "Table 7"));
   });
 
+  it("gives each move-to-table notice its full time on screen", async () => {
+    const otherOrder = { ...counterOrder, id: "wo-13", orderNumber: 13 };
+    const { el, c } = await counterWith({
+      listWorkingOrders: vi.fn().mockResolvedValue([counterOrder, otherOrder]),
+      getFindBill: vi.fn(async (orderId: string) => ({
+        ...billRow({ workingOrderId: orderId, partyId: null }),
+        edit: {
+          billId: orderId,
+          editorId: null,
+          editorName: null,
+          editorVersion: 8,
+          draftId: null,
+          draftRevision: null,
+        },
+      })),
+      moveBill: vi.fn(async (orderId: string) => ({ partyId: "v7", billId: orderId })),
+    });
+    emit(c, "move-held-order-open", { orderId: counterOrder.id });
+    await flush(el);
+    const notice =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
+    notice.duration = 1000;
+    async function moveToTable(orderId: string) {
+      emit(c, "move-held-order", { orderId, tableId: "t7", seated: luisParty });
+      const rendered = flush(el);
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered;
+    }
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await moveToTable(counterOrder.id);
+      expect(notice.open).toBe(true);
+      expect(notice.message).toBe(t("counter.moved_to_table").replace("{table}", "Table 7"));
+
+      await vi.advanceTimersByTimeAsync(600);
+      await moveToTable(otherOrder.id);
+      expect(currentApi.moveBill).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(notice.open).toBe(true);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(notice.open).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends the party the waiter picked, though the floor read since seats another there", async () => {
     const pedro = { ...luisParty, id: "v8", revision: 2, name: "Pedro", displayName: "Pedro" };
     const { el, c } = await counterWith({

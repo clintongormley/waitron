@@ -20,7 +20,6 @@ import {
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import { billOptions, listPage } from "../test/find-bill-fixtures.js";
-import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
