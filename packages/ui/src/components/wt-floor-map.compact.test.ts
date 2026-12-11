@@ -957,6 +957,33 @@ it("outlines a name running over its ring in the table's own colour, and no othe
   expect(stroke("A").width).toBe(0);
 });
 
+it("draws the whole outline of a name over its ring, clipped by no box out to its table", async () => {
+  const ringed = { ...table("C104", 11, 7, 3), fill: "seated", outline: "overdue" } as const;
+  const diamond = table("B10", 17, 7, 3);
+  const map = await smallTables(390, [
+    ringed,
+    { ...diamond, placement: { ...diamond.placement, rotation: 45 } },
+  ]);
+  const name = button(map, "C104").querySelector<HTMLElement>('[part="name"]')!;
+  const half = parseFloat(getComputedStyle(name).webkitTextStrokeWidth) / 2;
+  expect(half).toBe(1.5);
+  const { text } = drawnName(map, "C104");
+  const clipped: string[] = [];
+  for (let el: HTMLElement | null = name; el !== null; el = el.parentElement) {
+    if (getComputedStyle(el).overflowX === "visible") continue;
+    const box = el.getBoundingClientRect();
+    if (box.left > text.left - half + 0.01 || box.right < text.right + half - 0.01)
+      clipped.push(el.getAttribute("part") ?? el.localName);
+    if (el === button(map, "C104")) break;
+  }
+  expect(clipped).toEqual([]);
+  // A name with no outline keeps its ellipsis.
+  for (const id of ["B10", "A"])
+    expect(getComputedStyle(button(map, id).querySelector('[part="name"]')!).overflowX, id).toBe(
+      "hidden",
+    );
+});
+
 it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
   const map = await tillMap([
     table("C1042", 5, 7, 4.2),

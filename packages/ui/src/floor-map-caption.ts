@@ -56,6 +56,7 @@ export const captionStyles = css`
   [part="table"]:has(> [part="shape"][data-outline]) > [part="name"][data-spill] {
     -webkit-text-stroke: calc(var(--wt-space-1) * 0.75) var(--floor-fill);
     paint-order: stroke fill;
+    overflow: visible;
   }
 
   [part="table"]:has(> [part="allergy"]) > :is([part="caption"], [part="name"]) {
