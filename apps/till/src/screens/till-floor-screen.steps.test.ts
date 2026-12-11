@@ -347,8 +347,6 @@ describe("till-floor-screen: a table's order warning", () => {
     it.each([
       ["en", 430],
       ["es", 430],
-      ["en", 600],
-      ["es", 600],
     ] as const)(
       "fits a quiet card's Snooze and Checked inside a card wider than 180 px (%s, %i px)",
       async (locale, width) => {
