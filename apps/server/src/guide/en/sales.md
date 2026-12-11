@@ -49,5 +49,7 @@ If a cash drawer still needs a close after hours, check **Alerts** on the dashbo
 till, choose **More → Close drawer**. If the alert says the drawer has no till, assign it to a till
 in **Devices** first.
 
-If you receive the daily Sales email, use its link to open **Sales & takings** and look up earlier closes.
-The email includes the day's saved counts, differences and any drawer reminders already due.
+## Download the daily report {#daily-report-download}
+
+The daily Sales email shows the day's totals. Open its link to see that day in **Sales & takings**,
+then choose **Download daily report** for the full figures, including drawer counts and differences.

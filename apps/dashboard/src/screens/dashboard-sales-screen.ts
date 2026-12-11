@@ -174,6 +174,8 @@ export class SalesScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) reportDay: string | null = null;
+  @property({ attribute: false }) canViewReport = false;
   @property({ attribute: false }) canExport = false;
   @property({ attribute: false }) canManagePrinters = false;
   readonly #queries = new DashboardQueries(
@@ -242,6 +244,12 @@ export class SalesScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.reportDay !== null) {
+      this.from = this.reportDay;
+      this.to = this.reportDay;
+      this.customDates = true;
+      this.#rangeChosen = true;
+    }
     void this.#load();
     void this.#loadCategories();
     void this.#loadInitialRange();
@@ -376,15 +384,31 @@ export class SalesScreen extends LitElement {
     }
   }
 
-  async #exportAccountant(): Promise<void> {
-    if (!this.canExport || this.accountantExporting || this.#exportBlocked()) return;
+  #exportsDailyReport(): boolean {
+    return this.reportDay === this.from && this.from === this.to;
+  }
+
+  async #exportReport(): Promise<void> {
+    const daily = this.#exportsDailyReport();
+    if (
+      !(daily ? this.canViewReport : this.canExport) ||
+      this.accountantExporting ||
+      this.#exportBlocked()
+    )
+      return;
     const sent = { from: this.from, to: this.to };
     const generation = this.#exportGeneration;
     this.accountantExporting = true;
     this.accountantErrorKey = null;
     try {
-      const file = await this.api.downloadAccountantExport(sent);
-      saveFile(file, `accountant-${sent.from}-${sent.to}.xlsx`);
+      if (daily) {
+        const file = await this.api.downloadDailyReport(sent.from);
+        if (this.isConnected && generation === this.#exportGeneration)
+          saveFile(file, `daily-report-${sent.from}.txt`);
+      } else {
+        const file = await this.api.downloadAccountantExport(sent);
+        saveFile(file, `accountant-${sent.from}-${sent.to}.xlsx`);
+      }
     } catch (error) {
       if (generation === this.#exportGeneration) this.accountantErrorKey = codeOf(error);
     } finally {
@@ -472,7 +496,7 @@ export class SalesScreen extends LitElement {
         @wt-date-edit=${this.#onDateChange}
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
-      ${this.canExport ? this.#renderExport() : nothing}
+      ${(this.#exportsDailyReport() ? this.canViewReport : this.canExport) ? this.#renderExport() : nothing}
       ${
         this.errorKey
           ? html`<p class="error" role="alert" data-test="error">${codeMessage(this.errorKey)}</p>`
@@ -500,17 +524,18 @@ export class SalesScreen extends LitElement {
   }
 
   #renderExport(): TemplateResult {
+    const daily = this.#exportsDailyReport();
     return html`
       <div class="export">
-        <p class="muted">${t("sales.accountant_dates")}</p>
+        ${daily ? nothing : html`<p class="muted">${t("sales.accountant_dates")}</p>`}
         <wt-button
           variant=${this.#exportBlocked() ? "secondary" : "primary"}
-          data-test="export-accountant"
-          aria-description=${t("sales.accountant_dates")}
+          data-test=${daily ? "export-daily-report" : "export-accountant"}
+          aria-description=${daily ? nothing : t("sales.accountant_dates")}
           ?disabled=${this.#exportBlocked()}
           ?loading=${this.accountantExporting}
-          @click=${() => void this.#exportAccountant()}
-          >${t("sales.export_accountant")}</wt-button
+          @click=${() => void this.#exportReport()}
+          >${t(daily ? "sales.export_daily_report" : "sales.export_accountant")}</wt-button
         >
         ${
           this.accountantErrorKey

@@ -453,6 +453,14 @@ export class ReportingApi extends DevicesApi {
       "GET",
     );
   }
+  downloadDailyReport(businessDay: string): Promise<Blob> {
+    return this.#request<Blob>(
+      `/management-api/reports/daily-close?businessDay=${encodeURIComponent(businessDay)}&download=true`,
+      "GET",
+      undefined,
+      { as: "blob" },
+    );
+  }
   getSalesPeriod(from: string, to: string): Promise<SalesPeriodDto> {
     return this.#request<SalesPeriodDto>(
       `/management-api/reports/period?from=${from}&to=${to}`,

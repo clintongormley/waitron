@@ -1,3 +1,5 @@
+import { Hono } from "hono";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
@@ -11,7 +13,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
-import { persons } from "@waitron/identity";
+import { persons, startManagementSession } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
@@ -23,6 +25,7 @@ import { createDepartment } from "@waitron/venue-service";
 import { dailyReportMail, queueDailyReportMail } from "./daily-report-mail.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { runMailPass } from "./mail-sender.js";
+import { mountReportApi } from "./report-api.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { provisionBillVenue } from "./testing/bill-venue.js";
 import { recordSyntheticInvoice } from "./testing/synthetic-invoice.js";
@@ -35,7 +38,7 @@ const now = new Date("2026-10-13T06:00:00Z");
 // The synthetic invoice is issued on this business day.
 const businessDay = "2026-10-12";
 
-function mailPass(nodeIdForMail: string, sendAt = now) {
+function mailPass(nodeIdForMail: string) {
   const sent: { to: unknown; subject: unknown; text: unknown }[] = [];
   const deps = {
     db: suite.db,
@@ -46,7 +49,7 @@ function mailPass(nodeIdForMail: string, sendAt = now) {
         managementOrigin: "https://box.test",
       }),
     ],
-    now: () => sendAt,
+    now: () => now,
     isPrimary: () => true,
     signal: new AbortController().signal,
     resolveDelivery: async () => ({
@@ -63,6 +66,17 @@ function mailPass(nodeIdForMail: string, sendAt = now) {
     log: () => {},
   };
   return { deps, sent };
+}
+
+async function downloadReport(nodeId: string, token: string): Promise<string> {
+  const app = new Hono();
+  mountReportApi(app, { db: suite.db, cfg: { nodeId }, venueLocale: "es-ES" }, () => {});
+  const response = await app.request(
+    `/management-api/reports/daily-close?businessDay=${businessDay}&download=true`,
+    { headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` } },
+  );
+  expect(response.status).toBe(200);
+  return response.text();
 }
 
 it("queues a report once per day and recipient and rechecks each recipient at send time", async () => {
@@ -102,7 +116,7 @@ it("queues a report once per day and recipient and rechecks each recipient at se
   if (notice?.class !== "daily_report") throw new Error("Missing Cloud report template");
   expect(notice.facts).toEqual({
     businessDay,
-    salesUrl: "https://box.test/sales",
+    salesUrl: "https://box.test/sales/daily-report/2026-10-12",
     totals: {
       received: "0.00",
       deferredPayments: "0.00",
@@ -110,19 +124,6 @@ it("queues a report once per day and recipient and rechecks each recipient at se
       gross: "1.50",
       tips: "0.00",
     },
-    counts: { sales: 1, corrections: 0, voids: 0 },
-    vat: {
-      baseTotal: "1.50",
-      taxTotal: "0.00",
-      byRate: [{ rate: "0.00", base: "1.50", tax: "0.00" }],
-    },
-    byOrigin: [],
-    outsidePayments: [],
-    drawerCloses: [],
-    drawerReminders: [],
-    openFloats: [],
-    departments: [],
-    topSellers: [{ name: "Coffee", quantity: "1.500", total: "1.50", variants: [] }],
   });
   for (let pass = 0; pass < 2; pass++) await runMailPass(deps);
   expect(await runMailPass(deps)).toEqual({ processed: false });
@@ -133,9 +134,18 @@ it("queues a report once per day and recipient and rechecks each recipient at se
       text: expect.stringContaining("0,00"),
     },
   ]);
-  expect(sent[0]?.text).toContain("Coffee  1,5  ");
-  expect(sent[0]?.text).not.toContain(DAILY_REPORT_EMAIL_WORDS.es.drawerCloses);
-  expect(sent[0]?.text).toContain("\n0%  ");
+  const spanish = DAILY_REPORT_EMAIL_WORDS.es;
+  expect(String(sent[0]?.text).split("\n").slice(2)).toEqual([
+    "",
+    `${spanish.received}  0,00\u00a0€`,
+    `${spanish.deferred}  0,00\u00a0€`,
+    `${spanish.tips}  0,00\u00a0€`,
+    `${spanish.billsClosed}  0 · 0,00\u00a0€`,
+    `${spanish.gross}  1,50\u00a0€`,
+    "",
+    `${spanish.fullReport} https://box.test/sales/daily-report/2026-10-12`,
+  ]);
+  expect(sent[0]?.text).not.toContain("Coffee");
   expect(await queued()).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ personId: retained!.id, status: "sent" }),
@@ -171,7 +181,7 @@ it("reports a department's takings and the amount refunded on an outside payment
   );
   await seedTender(suite.db, { saleId }, { method: "cash", amount: "24.00", settledAt: at });
 
-  await withTransaction(suite.db, async (tx) => {
+  const token = await withTransaction(suite.db, async (tx) => {
     await tx.update(devices).set({ label: "Terrace till" }).where(eq(devices.id, venue.deviceId));
     const order = await seedWorkingOrder(tx, {
       source: "device",
@@ -207,36 +217,45 @@ it("reports a department's takings and the amount refunded on an outside payment
       personId: null,
     });
     await queueDailyReportMail(tx, businessDay, now);
+    return (await startManagementSession(tx, { method: "password", personId: manager!.id })).token;
   });
 
+  const text = await downloadReport(venue.cfg.nodeId, token);
+  expect(text).toContain("\nTerrace till\nCash  €24.00  (Tips €0.00)");
+  expect(text).toContain("\nTerrace\nBills closed  0 · €0.00\nCash  €24.00");
+  expect(text).toContain("\nOutside payments\n#77  €12.34  (Refunded €3.03)");
   const { deps, sent } = mailPass(venue.cfg.nodeId);
-  const [owner] = deps.owners;
-  const [report] = await suite.db
-    .select()
-    .from(outgoingMail)
-    .where(eq(outgoingMail.kind, "daily_report"));
-  const claim = await owner!.claim(suite.db, report!, now);
-  if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
-  const notice = (await owner!.compose(claim.prepared, report!)).staffNotice;
-  if (notice?.class !== "daily_report") throw new Error("Missing Cloud report template");
-  const cash = { method: "cash", amount: "24.00", tip: "0.00" };
-  expect(notice.facts.byOrigin).toEqual([{ deviceName: "Terrace till", byMethod: [cash] }]);
-  expect(notice.facts.departments).toEqual([
-    { departmentName: "Terrace", byMethod: [cash], billsClosed: { count: 0, total: "0.00" } },
-  ]);
-  expect(notice.facts.outsidePayments).toEqual([
-    { orderNumber: 77, amount: "12.34", refunded: "3.03" },
-  ]);
   await runMailPass(deps);
   expect(sent.map(({ to }) => to)).toEqual(["manager@example.test"]);
-  expect(sent[0]?.text).toContain("\nTerrace till\nCash  €24.00  (Tips €0.00)");
-  expect(sent[0]?.text).toContain("\nTerrace\nBills closed  0 · €0.00\nCash  €24.00");
-  expect(sent[0]?.text).toContain("\nOutside payments\n#77  €12.34  (Refunded €3.03)");
+  expect(sent[0]?.text).toMatch(
+    /Payments received[^\n]*\nDeferred payments[^\n]*\nTips[^\n]*\nBills closed[^\n]*\nTotal including VAT[^\n]*24.00[^\n]*\n\n[^\n]*https:\/\/box\.test\/sales\/daily-report\/2026-10-12$/,
+  );
+  expect(sent[0]?.text).not.toContain("Terrace till");
+
+  await seedSale(
+    suite.db,
+    {
+      nodeId: nodeId(venue.cfg.nodeId),
+      deviceId: deviceId(venue.deviceId),
+      seriesId: venue.seriesId,
+    },
+    {
+      invoiceNumber: 2,
+      issuedAt: "2026-10-12T11:00:00.000Z",
+      total: "-4.00",
+      correctsSaleId: saleId,
+      lines: [{ vatRate: "0.00", lineTotal: "-4.00", quantity: "-0.167" }],
+    },
+  );
+  const revised = await downloadReport(venue.cfg.nodeId, token);
+  expect(text).toContain("Total including VAT  €24.00");
+  expect(revised).toContain("Total including VAT  €20.00");
+  expect(revised).toContain("Correctives  1");
 });
 
-it("emails drawer counts and differences even on a day without sales", async () => {
+it("downloads drawer counts and differences even on a day without sales", async () => {
   const venue = await provisionBillVenue(suite.db);
-  await withTransaction(suite.db, async (tx) => {
+  const [esToken, enToken] = await withTransaction(suite.db, async (tx) => {
     const people = await seedPersons(tx, [
       { displayName: "Alex", email: "alex@example.test", role: "manager" },
       { displayName: "Sam", email: "sam@example.test", role: "manager" },
@@ -272,12 +291,6 @@ it("emails drawer counts and differences even on a day without sales", async () 
       hasCashDrawer: true,
     });
     await appendDrawerEntry(tx, { ...actor, printerId: late.id, kind: "cash_in", amount: 1000 });
-    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
-      doc: { enabled: true, recipientIds: people.map(({ id }) => id) },
-      expectedRevision: 0,
-      personId: null,
-    });
-    await queueDailyReportMail(tx, businessDay, now);
     const later = await createPrinter(tx, {
       name: "Later drawer",
       transport: "network_tcp",
@@ -291,13 +304,13 @@ it("emails drawer counts and differences even on a day without sales", async () 
       kind: "cash_in",
       amount: 1000,
     });
+    return [
+      (await startManagementSession(tx, { method: "password", personId: people[0]!.id })).token,
+      (await startManagementSession(tx, { method: "password", personId: people[1]!.id })).token,
+    ];
   });
-  const { deps, sent } = mailPass(venue.cfg.nodeId, new Date("2026-10-14T03:00:00Z"));
-  await runMailPass(deps);
-  await runMailPass(deps);
-  expect(await runMailPass(deps)).toEqual({ processed: false });
-  const es = sent.find(({ to }) => to === "alex@example.test")?.text;
-  const en = sent.find(({ to }) => to === "sam@example.test")?.text;
+  const en = await downloadReport(venue.cfg.nodeId, enToken!);
+  const es = await downloadReport(venue.cfg.nodeId, esToken!);
   expect(en).toMatch(
     /Sales +0.*\n[\s\S]*Drawer closes\nHistory drawer.*Counted.*8\.00.*Difference.*−\u2060€2\.00/,
   );
@@ -306,16 +319,13 @@ it("emails drawer counts and differences even on a day without sales", async () 
   expect(es).toContain(
     `\n${spanish.drawerCloses}\nHistory drawer · ${spanish.drawerCounted} 8,00\u00a0€ · ${spanish.drawerDifference} −2,00\u00a0€`,
   );
-  expect(en).toContain("Back bar needs a close. Assign it to a till so staff can close it.");
-  expect(es).toContain(spanish.drawerNeedsTill("Back bar"));
+  expect(en).not.toContain("Back bar");
   expect(en).not.toContain("Later drawer");
-  expect(en).toContain("https://box.test/sales");
-  expect(es).toContain("https://box.test/sales");
 });
 
 it("lists who still held a float at the business day boundary", async () => {
   const venue = await provisionBillVenue(suite.db);
-  await withTransaction(suite.db, async (tx) => {
+  const token = await withTransaction(suite.db, async (tx) => {
     const [manager, late, early, nextDay] = await seedPersons(tx, [
       { displayName: "Manager", email: "manager@example.test", role: "manager" },
       { displayName: "Returned late", role: "staff" },
@@ -335,16 +345,10 @@ it("lists who still held a float at the business day boundary", async () => {
     tx.run(sql`insert into waiter_floats (id, person_id, opened_at) values
       ('next', ${nextDay!.id}, '2026-10-13T03:00:00.000Z')`);
     await tx.update(persons).set({ locale: "en-GB" }).where(eq(persons.id, manager!.id));
-    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
-      doc: { enabled: true, recipientIds: [manager!.id] },
-      expectedRevision: 0,
-      personId: null,
-    });
-    await queueDailyReportMail(tx, businessDay, now);
+    return (await startManagementSession(tx, { method: "password", personId: manager!.id })).token;
   });
-  const { deps, sent } = mailPass(venue.cfg.nodeId);
-  await runMailPass(deps);
-  expect(sent[0]?.text).toContain("Open waiter floats\nReturned late");
-  expect(sent[0]?.text).not.toContain("Returned early");
-  expect(sent[0]?.text).not.toContain("Started later");
+  const text = await downloadReport(venue.cfg.nodeId, token);
+  expect(text).toContain("Open waiter floats\nReturned late");
+  expect(text).not.toContain("Returned early");
+  expect(text).not.toContain("Started later");
 });

@@ -101,6 +101,7 @@ export const dashboardPath: UrlPathConfig = {
     },
     "set-menus": { setMenu: "menu", view: "view" },
     units: { view: "view", unit: "unit" },
+    sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },
     "access-roles": { role: "role" },
     appearance: { theme: "theme" },

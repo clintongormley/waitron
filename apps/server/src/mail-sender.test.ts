@@ -1116,7 +1116,7 @@ describe("one mail sender", () => {
               class: kind,
               facts: {
                 businessDay: "2026-11-09",
-                salesUrl: "https://box.test/sales",
+                salesUrl: "https://box.test/sales/daily-report/2026-11-09",
                 totals: {
                   received: zero,
                   deferredPayments: zero,
@@ -1124,15 +1124,6 @@ describe("one mail sender", () => {
                   tips: "0.00",
                   gross: "0.00",
                 },
-                counts: { sales: 0, corrections: 0, voids: 0 },
-                vat: { baseTotal: zero, taxTotal: zero, byRate: [] },
-                byOrigin: [],
-                outsidePayments: [],
-                drawerCloses: [],
-                drawerReminders: [],
-                openFloats: [],
-                departments: [],
-                topSellers: [],
               },
             };
       const grant = {

@@ -7202,6 +7202,37 @@ describe("dashboard URL navigation", () => {
     expect(location.search).toBe(url.search);
   });
 
+  it("opens the emailed Sales day after an expired session is replaced", async () => {
+    const path = "/sales/daily-report/2026-10-12";
+    history.replaceState(null, "", path);
+    const getMe = vi.fn().mockRejectedValue({ code: "management_session.expired" });
+    const getDailyClose = vi.fn().mockRejectedValue({ code: "report.failed" });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({ getMe, getDailyClose }),
+    });
+    await flush(el);
+    expect(login(el)).not.toBeNull();
+    expect(location.pathname).toBe(path);
+    expect(getDailyClose).not.toHaveBeenCalled();
+    getMe.mockResolvedValue({ ...meResponse, permissions: ["venue.view", "report.view"] });
+    emitLoggedIn(login(el)!);
+    await flush(el);
+    await expect.poll(() => getDailyClose.mock.calls).toEqual([["2026-10-12"]]);
+    expect(location.pathname).toBe(path);
+  });
+
+  it("does not offer a file for an impossible date in a Sales email link", async () => {
+    history.replaceState(null, "", "/sales/daily-report/2026-02-30");
+    const getMe = vi.fn().mockResolvedValue({
+      ...meResponse,
+      permissions: ["venue.view", "report.view"],
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api: stubApi({ getMe }) });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("dashboard-sales-screen")).not.toBeNull();
+    expect(location.pathname).toBe("/sales");
+  });
+
   it("opens a saved venue link after signing in to a protected destination", async () => {
     const url = new URL(location.href);
     url.pathname = "/venue-operations/view/zones";

@@ -57,6 +57,7 @@ import { readWrongVatRates } from "./wrong-vat-rates.js";
 import { listFreeItems } from "./free-items.js";
 import { workbookDownloadHeaders } from "./xlsx-workbook.js";
 import { resolveSessionLocale } from "./session-locale.js";
+import { renderDailyReportText } from "./daily-report-text.js";
 import {
   readDailySalesFigures,
   readHeldToGiveBack,
@@ -462,6 +463,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const businessDay = requirePeriod(c.req.query("businessDay"), "businessDay");
+      const download = queryFlag(c.req.query("download"), "download");
       const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => {
         const { nodeIds, clock } = await buildReportContext(tx);
         const input = {
@@ -471,8 +473,17 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           dayCutover: clock.dayCutover,
           cutoverChanges: clock.cutoverChanges,
         };
-        const { close, cash, topSellers, closureSummary, outsidePayments } =
-          await readDailySalesFigures(tx, input);
+        const figures = await readDailySalesFigures(tx, input);
+        if (download) {
+          const locale = await resolveSessionLocale(
+            tx,
+            sessionId,
+            c.req.header("Accept-Language"),
+            deps.venueLocale,
+          );
+          return renderDailyReportText(tx, input, figures, toLanguage(locale));
+        }
+        const { close, cash, topSellers, closureSummary, outsidePayments } = figures;
         const heldToGiveBack = await readHeldToGiveBack(tx, input);
         return {
           businessDay,
@@ -487,6 +498,13 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           topSellers,
         };
       });
+      if (typeof result === "string") {
+        return c.text(result, 200, {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Content-Disposition": `attachment; filename="daily-report-${businessDay}.txt"`,
+          "Cache-Control": "no-store",
+        });
+      }
       return c.json(result);
     }),
   );

@@ -1,3 +1,4 @@
+import { isCalendarDate } from "@waitron/shared";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
@@ -1957,7 +1958,11 @@ export class DashboardApp extends LitElement {
     this.screen = "login";
     diag.record("info", "nav", { screen: "login" });
     this.#broadcastSessionDeadline(0);
-    this.#url.write({ dashboard: next }, true);
+    const keepReport =
+      next === null &&
+      (code === "management_session.required" || code === "management_session.expired") &&
+      this.#requestedSalesReportDay() !== null;
+    if (!keepReport) this.#url.write({ dashboard: next }, true);
     this.#permissionContinuation.notify();
     if (code === "node.reset") this.venueName = "";
     if (this.isConnected) {
@@ -3018,9 +3023,21 @@ export class DashboardApp extends LitElement {
       : (this.#activeScreens.get(this.screen)?.screen.viewQueryKeys ?? []);
   }
 
+  @state() private salesReportDay: string | null = null;
+
+  #requestedSalesReportDay(): string | null {
+    const day = this.#url.read("daily-report");
+    return day !== null && isCalendarDate(day) ? day : null;
+  }
+
   #writeScreenUrl(screen: ScreenId, replace = false, removeQuery: readonly string[] = []) {
     const view: Record<string, null> = this.#url.read("dashboard") === screen ? {} : { view: null };
-    return this.#url.write({ dashboard: screen, ...view }, replace, removeQuery);
+    const dailyReport = screen === "sales" ? this.#requestedSalesReportDay() : null;
+    return this.#url.write(
+      { dashboard: screen, "daily-report": dailyReport, ...view },
+      replace,
+      removeQuery,
+    );
   }
 
   /** A session re-probe keeps the already resolved screen beneath the profile modal. */
@@ -3047,6 +3064,7 @@ export class DashboardApp extends LitElement {
     this.profileOpen = requested === "profile";
     if (this.profileOpen && this.screen !== "login") return;
     this.screen = this.#permittedScreen(this.profileOpen ? null : requested);
+    this.salesReportDay = this.screen === "sales" ? this.#requestedSalesReportDay() : null;
     const view = this.#url.read("view");
     this.calendarNavView =
       this.screen === "opening-hours" &&
@@ -3715,12 +3733,17 @@ export class DashboardApp extends LitElement {
           .personId=${this.myPersonId}
         ></dashboard-my-hours-panel>`;
       case "sales":
-        return html`<dashboard-sales-screen
-          .api=${this.api}
-          .canExport=${this.#sessionPermissions.includes("report.export")}
-          .canManagePrinters=${this.#sessionPermissions.includes("hardware.manage")}
-          @admin-sign-in=${() => void this.#onLogout("printers")}
-        ></dashboard-sales-screen>`;
+        return html`${keyed(
+          this.salesReportDay,
+          html`<dashboard-sales-screen
+            .api=${this.api}
+            .reportDay=${this.salesReportDay}
+            .canViewReport=${this.#sessionPermissions.includes("report.view")}
+            .canExport=${this.#sessionPermissions.includes("report.export")}
+            .canManagePrinters=${this.#sessionPermissions.includes("hardware.manage")}
+            @admin-sign-in=${() => void this.#onLogout("printers")}
+          ></dashboard-sales-screen>`,
+        )}`;
       case "handover-intervals":
         return html`<dashboard-handover-intervals-screen
           .api=${this.api}

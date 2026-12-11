@@ -63,7 +63,7 @@ export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: un
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
 }
 
-type DetachedEmailContent = { attachment: string } | { report: string };
+type DetachedEmailContent = { attachment: string };
 const emailRequestTooLarge = new Error("Email request exceeds the relay limit");
 
 async function emailExchange(
@@ -488,11 +488,6 @@ function contentProof(bytes: Buffer | string) {
   };
 }
 
-function reportSubmission({ businessDay, salesUrl, totals, ...details }: DailyReportFacts) {
-  const body = JSON.stringify(details);
-  return { body, proof: { facts: { businessDay, salesUrl, totals }, report: contentProof(body) } };
-}
-
 function emailReceipt(value: unknown, messageId: string, revision = 1) {
   if (
     !record(value) ||
@@ -613,12 +608,7 @@ async function sendCloudMail(
     contentType: "application/pdf",
     ...contentProof(pdf.bytes),
   };
-  const report = template.class === "daily_report" ? reportSubmission(template.facts) : undefined;
-  const content = pdf
-    ? { attachment: pdf.bytes.toString("base64") }
-    : report === undefined
-      ? undefined
-      : { report: report.body };
+  const content = pdf && { attachment: pdf.bytes.toString("base64") };
   const deadline = AbortSignal.timeout(30000);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
   let revision = 0;
@@ -635,7 +625,6 @@ async function sendCloudMail(
               grantRevision: grant.revision,
               ...template,
               ...(attachment && { attachment }),
-              ...report?.proof,
               ...(typedRetry && { typedRetry: true }),
               ...(notice && {
                 expiresAt: new Date(

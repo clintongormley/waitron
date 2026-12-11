@@ -1,3 +1,4 @@
+import { consumePermissionReturn } from "../permission-continuation.js";
 import type { FetchLike } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { useLocale } from "../testing/locale-setup.js";
@@ -1810,6 +1811,30 @@ describe("login-screen: Google configuration", () => {
     await continueWithEmail(el);
     expect(el.shadowRoot!.querySelector("[data-test=google-login]")).toBeNull();
     expect(el.shadowRoot!.querySelector("a[target=_blank]")).toBeNull();
+  });
+
+  it("keeps a dashboard address across ordinary Google sign-in", async () => {
+    const start = location.href;
+    const path = "/sales/daily-report/2026-10-12";
+    history.replaceState(null, "", path);
+    const navigate = vi.fn();
+    try {
+      localStorage.setItem(
+        "waitron-login-preference",
+        JSON.stringify({ email: "owner@example.com", method: "google" }),
+      );
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+        api: stubApi(),
+        navigate,
+      });
+      await flush(el);
+      el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=google-login]")!.click();
+      await expect.poll(() => navigate.mock.calls.length).toBe(1);
+      expect(consumePermissionReturn(true)).toBe(path);
+    } finally {
+      consumePermissionReturn(false);
+      history.replaceState(null, "", start);
+    }
   });
 
   it("starts Google sign-in once when its button is pressed twice", async () => {

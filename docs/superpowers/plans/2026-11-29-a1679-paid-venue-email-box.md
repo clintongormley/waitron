@@ -1,5 +1,7 @@
 # A1679 · Paid venue email from the box
 
+> 11 December 2026: [A2004](2026-12-11-f-a2004-daily-report-download.md) switches new daily report submissions to signed totals and the dated Sales link.
+
 **Finish line.** After the account owner chooses **Waitron sends**, a paid venue without a saved mail server can send ordinary box email through fixed Cloud templates. Invoices carry their rendered PDF. A saved mail server takes priority, even when its settings are unusable. Before consent, preserve free email and local capture. The supplied-server test keeps testing SMTP. See Lane E’s A1679 queue and the 23 November design’s Box half and Designer’s calls.
 
 **Clearance.** Claude reviewed the plan. The watcher cleared slice 1 on 29 November at 22:53 CET in Lane E’s questions, with the three exceptional alerts assigned to slice 1b, paid consent saved beside the existing flag, the invoice checks moved out of `boot.ts`, a fixed size estimate, and the repair runner included in the precedence test. Keep the test-only relay guard. Lane J confirms and releases the matching Cloud contract before paid delivery is enabled. Production activation also waits for provider qualification and processor terms.
