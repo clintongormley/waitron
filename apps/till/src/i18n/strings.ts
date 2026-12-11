@@ -2215,7 +2215,7 @@ export const en = {
   "bill_pay.charged_clock_unconfirmed":
     "Card charged, but the payment is not recorded until the box's time is confirmed.",
   "bill_pay.charged_clock_unusable":
-    "Card charged, but the payment is not recorded: the box's clock is wrong. Once it is fixed, the payment is recorded automatically.",
+    "Card charged, but the payment is not recorded until the box's clock is fixed.",
   "take_payment.not_permitted": "You do not have permission to take payments",
   "reprint.error": "Could not reprint the receipt.",
   "reprint_language.title": "Reprint receipt",
@@ -5290,7 +5290,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.charged_clock_unconfirmed":
     "Cobrado con tarjeta, pero el pago no se registra hasta que se confirme la hora del servidor.",
   "bill_pay.charged_clock_unusable":
-    "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. Cuando se arregle, el pago se registra automáticamente.",
+    "Cobrado con tarjeta, pero el pago no se registra hasta que se arregle la hora del servidor.",
   "take_payment.not_permitted": "No tienes permiso para cobrar",
   "reprint.error": "No se pudo reimprimir el ticket.",
   "reprint_language.title": "Reimprimir ticket",

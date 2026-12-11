@@ -409,8 +409,8 @@ describe("clock-stopped payment guidance", () => {
     expect(es[key]).toContain("Registrar este pago no vuelve a cobrar la tarjeta.");
   });
   it.each(["bill_pay.charged_clock_unusable"] as const)("keeps %s on automatic recovery", (key) => {
-    expect(es[key]).toContain("Cobrado con tarjeta, pero el pago no se ha registrado:");
-    expect(es[key]).toContain("registra automáticamente");
+    expect(es[key]).toContain("Cobrado con tarjeta");
+    expect(es[key]).toContain("no se registra hasta que se arregle la hora del servidor");
     expect(es[key]).not.toContain("vuelve a intentar");
   });
 });
