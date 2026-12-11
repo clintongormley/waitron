@@ -190,6 +190,36 @@ const tillOrderCodes = Object.fromEntries(
   ),
 );
 
+const tillPayKeys = [
+  /^(bill_pay|card|card_reader|other_card|paid|payment_slip|pay_equipment|presented_pay|receipt_language|split_equally|tender)\./,
+  /^invoice\.(choose_receipt|full(?:_instead)?|pay_[a-z0-9_]+)$/,
+  /^equipment\.(card_terminal|receipt|scan_qr|nfc_allow|show_list|switched_off|take(?:_title|_question(?:_person)?)?|taken(?:_person)?)$/,
+  /^sale\.(?!refund$|over_simplified_limit$|order_over_simplified_limit$)[a-z_]+$/,
+  /^action\.(confirm_payment|pay_and_send|place|use_different_reader)$/,
+  /^(bill\.pay_with_bill_payments|comp\.free|deferred_close\.title|give_back\.portion_count|guest_bill\.skip|take_payment\.not_permitted)$/,
+  /^(label\.(change|tendered|total)|reader_picker\.(empty|heading))$/,
+];
+
+function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => tillPayKeys.some((rule) => rule.test(key))),
+  );
+}
+
+const tillPayCodeKeys = [
+  /^reader\./,
+  /^advance\.(correction_open|exceeds_bill|keep_changed|not_waiting|party_bill_open)$/,
+  /^bill\.(allocation_changed|nothing_outstanding|not_overpaid|overpaid(?:_changed)?|presented|refund_in_progress|tip_changed|tip_needs_a_sale|tip_needs_card|tip_not_allowed(?:_on_excess)?)$/,
+  /^device\.(cash_not_allowed|equipment_held|payment_in_progress|profile_changed)$/,
+  /^(invoice\.choice_(changed|locked)|sale\.full_invoice_unavailable)$/,
+];
+
+const tillPayCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    tillPayCodeKeys.some((rule) => rule.test(code)),
+  ),
+);
+
 function tillKitchen(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
@@ -305,6 +335,29 @@ it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in
     if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;
     expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
   }
+});
+
+it.each([
+  ["ca-ES", "Divideix a parts iguals"],
+  ["ca-ES-valencia", "Dividix a parts iguals"],
+])("uses the named ways to pay in %s help", (locale, share) => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  expect(till["bill_pay.way_share"]).toBe(share);
+  expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
+});
+
+it.each([
+  ["ca-ES", "aquest"],
+  ["ca-ES-valencia", "este"],
+])("uses consistent ways-to-pay wording in %s", (locale, thisBill) => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  expect(till).toMatchObject({
+    "bill_pay.way_share_hint": "entre comensals",
+    "bill_pay.amount_question": `Quant paga ${thisBill} comensal?`,
+    "bill_pay.items_question": `Toca els plats que paga ${thisBill} comensal`,
+    "bill_pay.scope_items_none": `Tria els plats que paga ${thisBill} comensal`,
+    "bill_pay.items_none": `No hi ha plats per triar en ${thisBill} compte.`,
+  });
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
@@ -446,6 +499,24 @@ const topics: {
     base: localizedCodeText(tillCodeTables[table], "ca-ES"),
     overrides: localizedCodeText(tillCodeTables[table], "ca-ES-valencia"),
   })),
+  {
+    name: "Catalan and Valencian till Pay",
+    english: tillPay(tillEnglish),
+    base: tillPay(tillCatalogues["ca-ES"]),
+    overrides: tillPay(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till Pay refusals",
+    english: localizedCodeText(tillPayCodes, "en"),
+    base: localizedCodeText(tillPayCodes, "ca-ES"),
+    overrides: localizedCodeText(tillPayCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till Charge-only refusals",
+    english: localizedCodeText(tillCodeTables.CASH_TAKES, "en"),
+    base: localizedCodeText(tillCodeTables.CASH_TAKES, "ca-ES"),
+    overrides: localizedCodeText(tillCodeTables.CASH_TAKES, "ca-ES-valencia"),
+  },
   {
     name: "Catalan and Valencian till Counter and kitchen",
     english: tillKitchen(tillEnglish),

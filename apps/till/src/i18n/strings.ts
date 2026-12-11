@@ -4,6 +4,7 @@ import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 import { catalanFloor, valencianFloor } from "./strings/floor.js";
 import { catalanKitchen, valencianKitchen } from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
+import { catalanPay, valencianPay } from "./strings/pay.js";
 import { catalanRecovery, valencianRecovery } from "./strings/recovery.js";
 import { catalanTableAllergies, valencianTableAllergies } from "./strings/table-allergies.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in.js";
@@ -6106,6 +6107,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...catalanFloor,
     ...catalanOrderEntry,
     ...catalanKitchen,
+    ...catalanPay,
     ...catalanTableAllergies,
   },
   "ca-ES-valencia": {
@@ -6114,6 +6116,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...valencianFloor,
     ...valencianOrderEntry,
     ...valencianKitchen,
+    ...valencianPay,
     ...valencianTableAllergies,
   },
 };

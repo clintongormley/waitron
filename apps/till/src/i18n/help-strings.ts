@@ -108,6 +108,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   es: helpEs,
   "es-ES": helpEs,
   "ca-ES": {
+    "help.payment":
+      "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Divideix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.counter.park":
       "Desa la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per recuperar-la.",
     "help.menu.dishes":
@@ -144,6 +146,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "No es pot fer seure ningú en aquesta taula fins que s’hagi resolt. Deixa-la aquí manté la taula al seu lloc fins que es torni a preparar la sala i permet fer-la servir de seguida.",
   },
   "ca-ES-valencia": {
+    "help.payment":
+      "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Dividix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.counter.park":
       "Guarda la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per a recuperar-la.",
     "help.menu.dishes":

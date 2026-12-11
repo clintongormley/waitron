@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { LitElement, nothing } from "lit";
-import { t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { CashPayHost, cashCheck } from "./cash-pay.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { typeCash } from "../../test/cash-pay.js";
@@ -73,6 +73,32 @@ describe("CashPayHost's check of the cash chosen", () => {
       error: expected.error === "short" ? t("bill_pay.tendered_short") : "",
     });
     expect(cash.toSend(due)).toBe(sent);
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"])("shows the amount and cash labels in %s", async (locale) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
+      el.cash.open(undefined);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("wt-amount-block [slot=label]")?.textContent).toBe(
+        "Per pagar",
+      );
+      const amount = el.shadowRoot!.querySelector("[data-quiet-pay-amount]");
+      expect(amount?.textContent?.replace(/\s/g, " ")).toBe("80,52 €");
+      expect(el.shadowRoot!.querySelector(".cash-tiles")?.getAttribute("aria-label")).toBe(
+        "Efectiu rebut",
+      );
+      expect
+        .soft(el.shadowRoot!.querySelector("[data-cash-change] span")?.textContent?.trim())
+        .toBe("Canvi per tornar");
+      expect(el.shadowRoot!.querySelector("wt-choice-tile")?.label).toBe("Exacte");
+      await typeCash(el, "50");
+      expect(el.cash.check("80.52").error).toBe("L’import no arriba al total del pagament.");
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("a host that does not take cash now is never ready, though it still shows the change", async () => {

@@ -56,6 +56,15 @@ describe("the permanent-refusal messages", () => {
     },
   );
 
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "sale.refused (%s) keeps the permanent refusal and terminal charge",
+    (locale) => {
+      const message = t("sale.refused", locale);
+      expect(message).toContain("tornaria a refusar la mateixa sol·licitud");
+      expect(message).toContain("cobrament fet al datàfon continua vigent");
+    },
+  );
+
   it.each([
     ["en-GB", /terminal|refund/i],
     ["es-ES", /datáfono|devuelve/i],
