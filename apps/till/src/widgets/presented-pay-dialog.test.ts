@@ -1204,7 +1204,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
     const sent = capture<PresentedPayDetail>(el, "presented-pay");
 
-    expect(text(charge(el))).toBe(es["bill_pay.check_again"]);
+    expect(text(charge(el))).toBe(es["bill_pay.recheck"]);
     expect(charge(el).getAttribute("variant")).toBe("primary");
     expect(charge(el).querySelector("wt-icon")?.getAttribute("name")).toBe("pay-card");
     await take(el);
@@ -1212,7 +1212,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
 
     el.refusal = null;
     await el.updateComplete;
-    expect(text(charge(el))).toBe(es["bill_pay.check_again"]);
+    expect(text(charge(el))).toBe(es["bill_pay.recheck"]);
     setLocale("en-GB");
     el.requestUpdate();
     await el.updateComplete;

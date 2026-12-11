@@ -2578,7 +2578,6 @@ export const en = {
   "bill_pay.waiting_prompt": "Tap or insert the card",
   "bill_pay.waiting_since": "Waiting for {time}",
   "bill_pay.retry": "Try again",
-  "bill_pay.check_again": "Check again",
   "presented_pay.balance": "Bill presented",
   "presented_pay.parts": "Pay in parts",
   "presented_pay.whole_only":
@@ -5658,7 +5657,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.waiting_prompt": "Acerca o inserta la tarjeta",
   "bill_pay.waiting_since": "Esperando desde hace {time}",
   "bill_pay.retry": "Reintentar",
-  "bill_pay.check_again": "Comprobar de nuevo",
   "presented_pay.balance": "Cuenta presentada",
   "presented_pay.parts": "Cobrar por partes",
   "presented_pay.whole_only": "Esta cuenta ya está presentada: se cobra entera, en un solo pago.",

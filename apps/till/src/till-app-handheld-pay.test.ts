@@ -2883,7 +2883,7 @@ describe("a presented bill on a handheld", () => {
 
     expect(presented(el)!.refusal).toEqual({ code: "card_timeout" });
     expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
-    expect(cardLabel(el)).toBe(t("bill_pay.check_again"));
+    expect(cardLabel(el)).toBe(t("bill_pay.recheck"));
     pay.mockImplementation(readerSend("declined"));
     await takeOnReader(el);
     expect(presented(el)!.refusal).toEqual({ code: "declined" });

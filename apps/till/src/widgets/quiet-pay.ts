@@ -322,7 +322,7 @@ export function quietTenderActions(
             card.retry
               ? t("bill_pay.retry")
               : card.checkAgain
-                ? t("bill_pay.check_again")
+                ? t("bill_pay.recheck")
                 : fill(t("bill_pay.charge_on_reader"), { amount })
           }</wt-button
         >`
