@@ -187,7 +187,7 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
 import type { MenuPick } from "./widgets/menu-browser.js";
-import { heldRefusal } from "./state/held-refusal.js";
+import { editRefusal, heldRefusal } from "./state/held-refusal.js";
 import { basketLinesOf } from "./state/held-order.js";
 import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
 import {
@@ -12082,6 +12082,7 @@ export class TillApp extends LitElement {
         .customItem=${this.#deviceZoneAllows(this.counterServiceZoneId)}
         .customItemAsks=${!this.permissions.includes("order.custom_item")}
         @custom-item-error=${(event: CustomEvent<StringKey>) => (this.errorKey = event.detail)}
+        @order-edit-refused=${() => (this.errorKey ??= editRefusal(this.#store))}
         .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}

@@ -6640,3 +6640,156 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(counter(el).heldOrders).toEqual([]);
   });
 });
+
+describe("till-app: a dish tapped on a locked Counter order", () => {
+  const kilogram = { ...unit, id: "unit-kg", precision: 3, hardwareUnit: null };
+  const tortilla = {
+    ...menuOffer("mi-tortilla", "Tortilla"),
+    menuId: "cat-default",
+    productId: "tortilla",
+    variants: [
+      {
+        ...menuOffer("mi-tortilla", "Large"),
+        id: "tortilla-large",
+        menuPrice: null,
+        pricingUnit: "each" as const,
+        available: true,
+      },
+    ],
+  };
+  const offered = [
+    ...heldOrder(4).lines.map((line) => ({
+      ...menuOffer(line.product!.menuItemId!, line.product!.name),
+      menuId: "cat-default",
+      productId: line.product!.id,
+      unit: productUnit(line.product!),
+    })),
+    {
+      ...menuOffer("mi-jamon", "Jamón"),
+      menuId: "cat-default",
+      productId: "jamon",
+      unit: kilogram,
+    },
+    tortilla,
+  ];
+  const menu: ZoneOffers = {
+    ...offers,
+    context: { ...offers.context, serviceMode: "ticket_then_pay" },
+    defaultMenuId: "cat-default",
+    menus: servedMenus(
+      [{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }],
+      offered,
+    ),
+    offers: offered,
+  };
+
+  const browser = (el: TillApp) =>
+    counter(el).shadowRoot!.querySelector<HTMLElement>("till-menu-browser")!;
+  const tile = (el: TillApp, name: string) =>
+    [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]')].find(
+      (found) => found.textContent!.includes(name),
+    )!;
+  const weighing = (el: TillApp) =>
+    browser(el)
+      .shadowRoot!.querySelector("till-tender-pay.weigh")
+      ?.shadowRoot!.querySelector("till-numeric-pad") != null;
+
+  /** The phone's Counter with wo-9 loaded and its menu opened over the order. */
+  async function phoneCounter(overrides: Record<string, unknown> = {}): Promise<TillApp> {
+    await page.viewport(390, 844);
+    const el = await placeCounter({
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(menu),
+      listZoneOffers: vi.fn().mockResolvedValue(menu),
+      ...overrides,
+    });
+    const menuButton = [...counter(el).shadowRoot!.querySelectorAll("till-tender-pay")]
+      .map((pay) => pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]'))
+      .find((found) => found !== null)!;
+    await userEvent.click(menuButton);
+    await flush(el);
+    expect(tile(el, "Croquetas")).toBeDefined();
+    return el;
+  }
+
+  async function tap(el: TillApp, name: string): Promise<void> {
+    await userEvent.click(tile(el, name));
+    await flush(el);
+  }
+
+  afterEach(() => page.viewport(1280, 900));
+
+  async function addLarge(el: TillApp): Promise<void> {
+    await tap(el, "Tortilla");
+    const picker = browser(el).shadowRoot!.querySelector<HTMLElement>("till-modifier-picker")!;
+    expect(banner(el)).toBeNull();
+    picker.shadowRoot!.querySelector<HTMLElement>("#variant-tortilla-large")!.click();
+    await flush(el);
+    picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    await flush(el);
+  }
+
+  it("adds a dish and a dish's options while the order takes edits, with no refusal", async () => {
+    const el = await phoneCounter();
+    await tap(el, "Croquetas");
+    await addLarge(el);
+    expect(counter(el).store.lines).toHaveLength(4);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("says the order can't be changed when a plain dish is tapped", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("says the order can't be changed when a weighed dish is tapped", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await tap(el, "Jamón");
+    expect(weighing(el)).toBe(false);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("says the order can't be changed when a dish's options are added", async () => {
+    const el = await phoneCounter();
+    counter(el).store.lockEdits();
+    await addLarge(el);
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
+  });
+
+  it("says why a held basket takes no dish", async () => {
+    const el = await phoneCounter();
+    counter(el).store.holdEditsUntilLoad();
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
+  });
+
+  it("keeps the lost Send's own words over a refused dish", async () => {
+    const el = await phoneCounter({
+      placeOrder: vi.fn().mockRejectedValue(new TypeError("Network reply lost")),
+    });
+    emit(counter(el), "place-order");
+    await flush(el);
+    expect(counter(el).store.editsLocked).toBe(true);
+    await tap(el, "Croquetas");
+    expect(counter(el).store.lines).toHaveLength(2);
+    expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
+  });
+
+  it("leaves no refusal behind a dish tapped while an ordinary Send succeeds", async () => {
+    const placed = deferred<{ id: string; status: string }>();
+    const el = await phoneCounter({ placeOrder: vi.fn().mockReturnValue(placed.promise) });
+    emit(counter(el), "place-order");
+    await flush(el);
+    expect(counter(el).orderInFlight).toBe(true);
+    await tap(el, "Croquetas");
+    placed.resolve({ id: "wo-9", status: "placed" });
+    await flush(el);
+    expect(counter(el).stage).toBe("collect");
+    expect(banner(el)).toBeNull();
+  });
+});
