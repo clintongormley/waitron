@@ -550,7 +550,7 @@ attaches the bill to that table: a free table gets a new party, and a seated tab
 bill. The bill keeps its payments; a paid bill shows as paid with food still to serve, its receipt
 kept and nothing left to pay. These orders then follow the floor's ordinary kitchen states, and the
 Key's "Or dishes to deliver" note on Not sent (`floor.key_unsent_detail`) goes in the same change.
-Today accepting a transfer only sets the bill's delivery table
+Today accepting a transfer sets the bill's delivery table
 (`packages/venue-service/src/department-transfers.ts`) and refuses a bill that already has a party
 (`department_transfer.structure_unsupported`); deliveries feed the map's delivery state, the floor's
 Move delivery, Find a bill and the handover return (`rg -n "deliveryTableId|delivery_table_id"`).
@@ -598,7 +598,8 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 ## A1974. One alert per table, in its own zone, naming its bill
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". Mock-ups go to the owner before anything is built. Check the
+same table" and "less is more". The map, Key and All zones pictures for PR 2 go to the owner before
+PR 2 is built. Check the
 table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
 6 December: with one zone chosen, the floor lists that zone's jobs only).
 
@@ -617,7 +618,7 @@ table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the own
   Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
   ("Bar 9′").
 - **The order screen's alerts moved to lane K's A1984 PR 5 and the box read it needs** (watcher,
-  2026-12-11): lateness on the course heading, another bill's line ("Forgotten · Bill 2", opening
+  2026-12-11 19:12): lateness on the course heading, another bill's line ("Forgotten · Bill 2", opening
   that bill) and Check the table's line with Snooze 5 min and Checked.
 
 ## A1975. Calmer phone till screens
