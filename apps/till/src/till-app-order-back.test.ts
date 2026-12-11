@@ -163,20 +163,28 @@ async function expectWindowSteps(count: number, base: number): Promise<void> {
 }
 
 /** Holds the history move that `close` starts while `act` runs, then lets it go: `act` happens
- * while a closed window's step is still being removed, and the till moves nothing else meanwhile. */
+ * while a closed window's step is still being removed, and the till neither moves nor writes
+ * history meanwhile. */
 async function whileStepRemoval(
   close: () => Promise<void>,
   act: () => Promise<void>,
 ): Promise<void> {
   const go = history.go.bind(history);
   const held = vi.spyOn(history, "go").mockImplementation(() => {});
+  const pushed = vi.spyOn(history, "pushState");
+  const replaced = vi.spyOn(history, "replaceState");
   try {
     await close();
     await expect.poll(() => held.mock.calls).toEqual([[-1]]);
+    pushed.mockClear();
+    replaced.mockClear();
     await act();
     expect(held.mock.calls).toEqual([[-1]]);
+    expect([pushed.mock.calls, replaced.mock.calls]).toEqual([[], []]);
   } finally {
     held.mockRestore();
+    pushed.mockRestore();
+    replaced.mockRestore();
   }
   go(-1);
 }
@@ -1181,6 +1189,31 @@ describe("till-app: every window over a phone's order takes one history step", (
     await userEvent.click(split()!);
     await expect.poll(() => pay.shadowRoot!.querySelector("till-split-equally")).not.toBeNull();
     await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/payment\/split$/);
+    expect(guard().position.index).toBe(base + 2);
+  });
+
+  it("Split equally tapped while a closed window's step is still being removed opens once the removal arrives, on its own step", async () => {
+    const { el, order } = await orderOnPhone();
+    const base = guard().position.index;
+    await openSheet(el, order);
+    await expectWindowSteps(1, base);
+    const split = () =>
+      payDialog(el)?.shadowRoot!.querySelector<HTMLElement>('[data-quiet-pay-way="share"]');
+
+    await whileStepRemoval(
+      () => pressEscape(el),
+      async () => {
+        emit(order, "bill-pay", { way: "whole", lines: [] });
+        await expect.poll(split).toBeTruthy();
+        await userEvent.click(split()!);
+        await flush(el, 6);
+      },
+    );
+
+    const pay = payDialog(el)!;
+    await expect.poll(() => pay.shadowRoot!.querySelector("till-split-equally")).not.toBeNull();
+    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/payment\/split$/);
+    expect(guard().position.index).toBe(base + 2);
   });
 
   it("Pay opened while a closed window's step is still being removed returns to the order's address when it closes", async () => {

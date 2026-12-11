@@ -182,7 +182,6 @@ export {
 export { menuPath, menuPathStyles } from "./menu-path.js";
 export { UndoHistory } from "./history.js";
 export {
-  drawnInside,
   modalOpen,
   onWindowToggle,
   openModalsInside,

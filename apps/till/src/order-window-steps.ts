@@ -10,7 +10,7 @@ import {
   latestWindow,
   orderWindows,
   type OrderWindow,
-} from "./order-window-back.js";
+} from "./order-windows.js";
 
 export interface WindowStepsHost {
   /** Whether a table's order is the page shown, with no payment step over it. */
@@ -35,7 +35,7 @@ export class OrderWindowSteps implements ReactiveController {
   #ownMove = false;
   #removing = false;
   #asked?: OrderWindow;
-  readonly #waiting: (() => void)[] = [];
+  readonly #waiting: ((arrived: boolean) => void)[] = [];
 
   constructor(
     host: ReactiveControllerHost,
@@ -53,14 +53,20 @@ export class OrderWindowSteps implements ReactiveController {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     this.#removing = false;
-    this.#waiting.length = 0;
+    for (const settle of this.#waiting.splice(0)) settle(false);
   }
 
-  /** Runs `action` now, or once the step removal under way has arrived: until then history shows
-   * an entry the removal is about to leave, and a move made meanwhile would be undone by it. */
+  /** Runs `action` now, or once the step removal under way has arrived, and never if the till
+   * leaves the page first: until then history shows an entry the removal is about to leave, and a
+   * move made meanwhile would be undone by it. */
   afterRemoval(action: () => void): void {
-    if (this.#removing) this.#waiting.push(action);
+    if (this.#removing) this.#waiting.push((arrived) => arrived && action());
     else action();
+  }
+
+  /** While a step removal is under way: whether it arrives before the till leaves the page. */
+  removal(): Promise<boolean> | undefined {
+    if (this.#removing) return new Promise((settle) => this.#waiting.push(settle));
   }
 
   /** Runs a scheduled check now, so a table's address rewritten in the task a window closed in,
@@ -104,7 +110,7 @@ export class OrderWindowSteps implements ReactiveController {
   arrived(): boolean {
     if (!this.#removing) return false;
     this.#removing = false;
-    for (const action of this.#waiting.splice(0)) action();
+    for (const settle of this.#waiting.splice(0)) settle(true);
     this.schedule();
     return true;
   }

@@ -1,6 +1,6 @@
 import { NavigationGuard, type WtDialog } from "@waitron/ui";
 import type { ReactiveControllerHost } from "lit";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { OrderWindowSteps } from "./order-window-steps.js";
 
 it("a till move undone while a leave question is open does not let the next Back past a window", async () => {
@@ -10,7 +10,7 @@ it("a till move undone while a leave question is open does not let the next Back
   order.append(dialog);
   document.body.append(order);
   const host = { addController() {}, removeController() {}, requestUpdate() {} };
-  const back = new OrderWindowSteps(host as unknown as ReactiveControllerHost, {
+  const steps = new OrderWindowSteps(host as unknown as ReactiveControllerHost, {
     overOrder: () => true,
     shown: () => 0,
     push() {},
@@ -21,7 +21,7 @@ it("a till move undone while a leave question is open does not let the next Back
   let answer: (() => void) | undefined;
   const guard = new NavigationGuard(
     window,
-    back.before({
+    steps.before({
       isDirty: () => dirty,
       request: () => new Promise((resolve) => (answer = () => resolve("kept"))),
     }),
@@ -47,7 +47,7 @@ it("a till move undone while a leave question is open does not let the next Back
     };
     addEventListener("popstate", count);
   });
-  back.go(-1);
+  steps.go(-1);
   await undone;
   answer!();
   await expect.poll(() => guard.hasPendingNavigation).toBe(false);
@@ -61,4 +61,38 @@ it("a till move undone while a leave question is open does not let the next Back
   await expect.poll(() => guard.hasPendingNavigation).toBe(false);
   expect(location.href).toBe(second);
   expect(guard.href).toBe(second);
+});
+
+it("a till that leaves the page while a window's step is being removed settles whoever waits for it, running nothing", async () => {
+  const start = location.href;
+  const host = { addController() {}, removeController() {}, requestUpdate() {} };
+  const steps = new OrderWindowSteps(host as unknown as ReactiveControllerHost, {
+    overOrder: () => true,
+    shown: () => 1,
+    push() {},
+    replace() {},
+    writing: () => false,
+  });
+  const guard = new NavigationGuard(
+    window,
+    steps.before({ isDirty: () => false, request: async () => "kept" }),
+  );
+  const held = vi.spyOn(history, "go").mockImplementation(() => {});
+  onTestFinished(() => {
+    held.mockRestore();
+    guard.dispose();
+    history.replaceState(null, "", start);
+  });
+  await guard.write("/order");
+  await guard.write("/order/window/1");
+  steps.schedule();
+  await expect.poll(() => held.mock.calls).toEqual([[-1]]);
+  const removal = steps.removal();
+  const ran = vi.fn();
+  steps.afterRemoval(ran);
+
+  steps.hostDisconnected();
+
+  await expect(removal).resolves.toBe(false);
+  expect(ran).not.toHaveBeenCalled();
 });

@@ -795,8 +795,7 @@ What each element sends, and what its code does not show at a glance:
 - `onWindowToggle(listener)` hears every `wt-dialog`, `wt-step-sheet` and `wt-row-actions` that
   opens or closes, modal or not, also one that leaves the page while open. `openWindows()` lists
   those open, the earliest opened first: a modal step sheet as the `wt-dialog` it draws, and an
-  action menu drawn as a bottom sheet once. `drawnInside(node, host)` says whether `node` is drawn
-  inside `host`, across shadow roots and slots.
+  action menu drawn as a bottom sheet once.
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
   in `row-refusal`; the table supplies the offset below its headings. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not

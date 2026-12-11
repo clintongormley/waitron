@@ -5417,14 +5417,15 @@ export class TillApp extends LitElement {
     if (this.#navigation.read("till-payment") === "receipt")
       return this.#navigation.closePayReceipt(null);
     const toOrigin = this.historicalReceipt.returnTo === "origin";
-    if (!retire && this.#navigation.backFromFoundDocument()) return;
+    if (!retire)
+      return void this.#navigation.backFromFoundDocument(false, () => this.#backToFindBill(true));
     this.#clearFoundDocument();
-    if (this.#navigation.retireFoundDocument()) this.drill = { kind: "find-bill" };
-    else if (!toOrigin) this.#navigation.pushDrill({ kind: "find-bill" });
-    else {
+    const leave = () => {
+      if (!toOrigin) return this.#navigation.pushDrill({ kind: "find-bill" });
       this.#navigation.popDrill();
       this.#navigation.onHistory();
-    }
+    };
+    if (this.#navigation.retireFoundDocument(false, leave)) this.drill = { kind: "find-bill" };
   }
 
   #clearFoundDocument(): void {
@@ -6704,10 +6705,10 @@ export class TillApp extends LitElement {
                     const id = this.billRefundAcknowledgment?.refund.id;
                     if (id !== undefined) void this.#documentDelivery.sendRefundReprint(id);
                   }}
-                  @back-to-find-bill=${() => {
-                    if (!this.#navigation.backFromPayChild("refund-acknowledgment"))
+                  @back-to-find-bill=${() =>
+                    this.#navigation.backFromPayChild("refund-acknowledgment", () => {
                       void this.#closeBillRefundAcknowledgment(true);
-                  }}
+                    })}
                 ></till-refund-acknowledgment>
                 ${
                   this.errorKey === undefined
@@ -6959,18 +6960,20 @@ export class TillApp extends LitElement {
       },
       retryReasons: () => void this.#loadBillRefundReasons(open.id),
       ask: (event) => void this.#onRefundContinue(event),
-      close: () => {
-        if (!this.#navigation.backFromPayChild("refund")) this.#closeBillRefunding();
-      },
+      close: () =>
+        void this.#navigation.backFromPayChild("refund", () => this.#closeBillRefunding()),
       approve: (event) => void this.#onRefundApproverConfirm(event),
       cancelApproval: () => this.#navigation.dismissRefundApproval(),
     });
   }
 
-  #onNewSale(returnToCounter?: () => void): void {
+  #onNewSale(returnToCounter?: () => void, collected = false): void {
     if (!this.#inShell()) return;
     this.errorKey = undefined;
-    if (returnToCounter && this.#navigation.backFromCounterCollect()) return;
+    if (returnToCounter && !collected)
+      return void this.#navigation.backFromCounterCollect(() =>
+        this.#onNewSale(returnToCounter, true),
+      );
     this.#stationChoices.dismiss();
     this.#clearBasket();
     this.invoiceChoice = undefined;
@@ -12527,10 +12530,7 @@ export class TillApp extends LitElement {
           .historicalDelivery=${this.historicalReceipt?.kind === "invoice" && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
           .autoRefreshBillDelivery=${this.#documentDelivery.billFullInvoice}
           .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
-          @back-to-find-bill=${() => {
-            if (!this.#navigation.backFromFoundDocument())
-              this.#requestLeave(() => this.#backToFindBill());
-          }}
+          @back-to-find-bill=${() => this.#navigation.backFromFoundDocument(false, () => this.#requestLeave(() => this.#backToFindBill()))}
           .backKey=${this.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
           slot="drill"
           .result=${this.result}

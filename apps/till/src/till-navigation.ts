@@ -139,9 +139,6 @@ export class TillNavigation {
     });
   }
 
-  /** Runs `action` now, or once the window-step removal under way has arrived. Every action that
-   * reads or moves history goes through here: until the removal arrives, history shows an entry it
-   * is about to leave, and a move made meanwhile would be undone by it. */
   #afterRemoval(action: () => void): void {
     this.#windowSteps.afterRemoval(action);
   }
@@ -198,15 +195,17 @@ export class TillNavigation {
     const destination =
       isTillDestination(requested) && this.screen.allowsDestination(requested) ? requested : null;
     this.screen.setDrill(destination === null ? undefined : { kind: destination });
-    this.writeUrl(
-      {
-        ...(this.tableAddress() === undefined ? noPayment : {}),
-        ...(this.#counterCollect() === undefined ? noCollect : {}),
-        ...noFoundDocument,
-        "till-view": destination,
-        "till-station": destination === "station" ? this.read("till-station") : null,
-      },
-      true,
+    this.#afterRemoval(() =>
+      this.#write(
+        {
+          ...(this.tableAddress() === undefined ? noPayment : {}),
+          ...(this.#counterCollect() === undefined ? noCollect : {}),
+          ...noFoundDocument,
+          "till-view": destination,
+          "till-station": destination === "station" ? this.read("till-station") : null,
+        },
+        true,
+      ),
     );
   }
 
@@ -249,31 +248,32 @@ export class TillNavigation {
     const screen = this.tableScreen();
     await screen?.updateComplete;
     this.#windowSteps.settle();
-    let removing = true;
-    const arrived = new Promise<void>((done) =>
-      this.#afterRemoval(() => done(void (removing = false))),
-    );
-    if (removing) await arrived;
-    if (!current()) return;
-    const pay = this.#currentPay();
-    if (
-      address === null &&
-      pay &&
-      pay.counterBill === undefined &&
-      this.tableAddress()?.tableId === tableId &&
-      this.screen.payingReopenedBill() === billId
-    ) {
-      this.#replacePayBill(pay, billId);
-      return;
-    }
-    const pane =
-      (this.screen.handheld() && !menuAfterSwitch
-        ? (address?.pane ?? screen?.historyPane)
-        : undefined) ?? "order";
-    this.#openTable(tableId, billId, pane, address !== undefined);
-    if (menuAfterSwitch && this.screen.handheld()) this.setPane("menu", false);
-    if (address != null || menuAfterSwitch)
-      await screen?.showHistoryPane(menuAfterSwitch ? "menu" : pane);
+    const removal = this.#windowSteps.removal();
+    let shown: Promise<void> | undefined;
+    // Runs in its turn among the actions waiting for the removal: one queued after it, such as Pay
+    // on the bill this switches to, reads the address this writes.
+    this.#afterRemoval(() => {
+      if (!current()) return;
+      const pay = this.#currentPay();
+      if (
+        address === null &&
+        pay &&
+        pay.counterBill === undefined &&
+        this.tableAddress()?.tableId === tableId &&
+        this.screen.payingReopenedBill() === billId
+      )
+        return this.#replacePayBill(pay, billId);
+      const pane =
+        (this.screen.handheld() && !menuAfterSwitch
+          ? (address?.pane ?? screen?.historyPane)
+          : undefined) ?? "order";
+      this.#openTable(tableId, billId, pane, address !== undefined);
+      if (menuAfterSwitch && this.screen.handheld()) this.setPane("menu", false);
+      if (address != null || menuAfterSwitch)
+        shown = screen?.showHistoryPane(menuAfterSwitch ? "menu" : pane);
+    });
+    if (removal) await removal;
+    await shown;
   }
 
   changePane(event: CustomEvent<{ pane: TablePane; push: boolean }>): void {
@@ -348,11 +348,11 @@ export class TillNavigation {
     return collect?.billId === this.screen.collectingCounter() ? collect : undefined;
   }
 
-  backFromCounterCollect(): boolean {
+  backFromCounterCollect(otherwise?: () => void): boolean {
     return this.#took(() => {
       const collect = this.#counterCollect();
       return collect !== undefined && this.read("till-collect") === collect.billId && this.#back();
-    });
+    }, otherwise);
   }
 
   openPay(billId: string, surface: "table" | "counter", phase: PayRoot = "pay"): void {
@@ -393,8 +393,10 @@ export class TillNavigation {
       : undefined;
   }
 
+  /** The Pay step it compares with is read once any window-step removal under way has arrived. */
   payVisitGuard(): () => boolean {
-    const pay = this.#currentPay();
+    let pay: PayStep | undefined;
+    this.#afterRemoval(() => (pay = this.#currentPay()));
     return () => pay === undefined || this.#currentPay() === pay;
   }
 
@@ -407,17 +409,17 @@ export class TillNavigation {
     this.#livePay = { ...pay, route: this.#route() };
   }
 
-  enterSplit(): boolean {
+  enterSplit(otherwise?: () => void): boolean {
     return this.#took(() => {
       const pay = this.#currentPay();
       if (pay?.phase === "share") return this.#back();
       if (pay?.phase === "pay") this.#writePay("split", pay.parent, false, pay.counterBill);
       return false;
-    });
+    }, otherwise);
   }
 
-  leaveSplit(): boolean {
-    return this.#took(() => this.read("till-payment") === "split" && this.#back());
+  leaveSplit(otherwise?: () => void): boolean {
+    return this.#took(() => this.read("till-payment") === "split" && this.#back(), otherwise);
   }
 
   startShare(): void {
@@ -427,7 +429,7 @@ export class TillNavigation {
     });
   }
 
-  enterPayChild(phase: PayChildStep): boolean {
+  enterPayChild(phase: PayChildStep, otherwise?: () => void): boolean {
     return this.#took(() => {
       const pay = this.#currentPay();
       const refundTrackable = () =>
@@ -436,11 +438,11 @@ export class TillNavigation {
       const allowed = !!pay && payChildAllowed(phase, pay.phase, refundTrackable);
       if (pay && allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
       return allowed;
-    });
+    }, otherwise);
   }
 
-  backFromPayChild(phase: PayChildStep): boolean {
-    return this.#took(() => this.#currentPay()?.phase === phase && this.#back());
+  backFromPayChild(phase: PayChildStep, otherwise?: () => void): boolean {
+    return this.#took(() => this.#currentPay()?.phase === phase && this.#back(), otherwise);
   }
 
   dismissRefundApproval(): void {
@@ -920,15 +922,15 @@ export class TillNavigation {
     });
   }
 
-  backFromFoundDocument(signingOut = false): boolean {
+  backFromFoundDocument(signingOut = false, otherwise?: () => void): boolean {
     return this.#took(() => {
       const step = this.#step();
       if (step?.foundDocument) return this.#back();
       return onFoundPrintAgain(step, (key) => this.read(key)) && this.#back(signingOut);
-    });
+    }, otherwise);
   }
 
-  retireFoundDocument(signingOut = false): boolean {
+  retireFoundDocument(signingOut = false, otherwise?: () => void): boolean {
     return this.#took(() => {
       if (this.read(foundDocumentKey) === null) return false;
       if (signingOut && this.backFromFoundDocument(true))
@@ -937,7 +939,7 @@ export class TillNavigation {
         this.#writeStep(noFoundDocument, true, undefined, true),
       );
       return true;
-    });
+    }, otherwise);
   }
 
   #restoreFoundDocument(from: RoutePosition | undefined, to: Position | undefined): boolean {

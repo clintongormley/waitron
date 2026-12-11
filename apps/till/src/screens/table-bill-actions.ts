@@ -190,6 +190,7 @@ export class TableBillActions {
     this.host.activeTableId = toTableId;
     this.host.rememberOrderParty();
     await this.#followActionBills(result.billIds, sent);
+    if (!live()) return;
     this.host.writeTableAddress();
   }
 

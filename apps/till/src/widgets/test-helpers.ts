@@ -120,15 +120,20 @@ const originalHistoryState: unknown = history.state;
  * after its cleanup, at that test's address: the page goes back to its first address when the
  * last arrives, and the next test waits for that. */
 let movesUnderWay = 0;
+/** The entry the latest move under way lands on: Chromium starts each queued move from there. */
+let landsAt = -1;
 let cleanedUp = false;
 let movesArrived: (() => void) | undefined;
 for (const name of ["go", "back", "forward"] as const) {
   const move = History.prototype[name] as (this: History, delta?: number) => void;
   History.prototype[name] = function (this: History, delta?: number) {
     const by = name === "back" ? -1 : name === "forward" ? 1 : (delta ?? 0);
-    const from = navigation.currentEntry?.index ?? -1;
+    const from = movesUnderWay > 0 ? landsAt : (navigation.currentEntry?.index ?? -1);
     // A move past either end of the session history, or a reload, fires no popstate.
-    if (by !== 0 && from + by >= 0 && from + by < navigation.entries().length) movesUnderWay++;
+    if (by !== 0 && from + by >= 0 && from + by < navigation.entries().length) {
+      movesUnderWay++;
+      landsAt = from + by;
+    }
     move.call(this, delta);
   };
 }

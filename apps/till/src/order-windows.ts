@@ -1,7 +1,7 @@
 import {
-  drawnInside,
   navigationGuardFor,
   openWindows,
+  renderedParent,
   underModal,
   WtDialog,
   WtRowActions,
@@ -25,13 +25,15 @@ function isOrderWindow(each: Element): each is OrderWindow {
   return each instanceof WtDialog || each instanceof WtRowActions || each instanceof WtStepSheet;
 }
 
-/** The open windows, the earliest opened first, leaving out Pay and what it draws. */
+function insidePay(each: Element): boolean {
+  for (let at = renderedParent(each); at; at = renderedParent(at))
+    if (at instanceof Element && at.localName === "till-bill-pay-dialog") return true;
+  return false;
+}
+
+/** The open windows, the earliest opened first, leaving out what Pay draws. */
 function openOutsidePay(): Element[] {
-  const open = openWindows();
-  const pay = open
-    .map(hostOf)
-    .filter((host): host is Element => host?.localName === "till-bill-pay-dialog");
-  return open.filter((each) => !pay.some((host) => drawnInside(each, host)));
+  return openWindows().filter((each) => !insidePay(each));
 }
 
 /** The windows, sheets and action menus open over the order, the earliest opened first, leaving

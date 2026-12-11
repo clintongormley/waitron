@@ -487,6 +487,7 @@ test("a window reported in the state it is already in tells nobody", () => {
   const heard = vi.fn();
   stops.push(onWindowToggle(heard));
   const shown = named(box(), "shown");
+  onTestFinished(() => windowToggled(shown, false));
   windowToggled(shown, false);
   expect(heard).not.toHaveBeenCalled();
   windowToggled(shown, true);

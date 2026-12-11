@@ -5,8 +5,6 @@ import { renderedParent } from "./tabbable.js";
  * inside the latest one can be pressed. */
 const openModals = new Map<Element, number>();
 const listeners = new Set<() => void>();
-/** Every open `wt-dialog`, `wt-step-sheet` and `wt-row-actions`, modal or not, in the order they
- * opened. Kept apart from `openModals`, which holds modal windows only. */
 const windows = new Set<Element>();
 const windowListeners = new Set<() => void>();
 /** When each open window and each surface passed to {@link surfaceShown} last went on top. */
