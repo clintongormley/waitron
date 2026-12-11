@@ -969,7 +969,7 @@ describe("the end screen", () => {
     );
   });
 
-  it("says nothing of the way when nothing was sent, and that it can be printed from Find a bill", async () => {
+  it("says nothing of the way when nothing was sent, and that it is in Find a bill", async () => {
     const el = await ended(filed(null));
     expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
     expect(outcome(el)).toContain(en["give_back.print_later_invoice"]);
@@ -984,7 +984,7 @@ describe("the end screen", () => {
   );
 
   it.each([["failed" as const], ["unknown" as const]])(
-    "says nothing of the way when its send %s, and that it can be printed from Find a bill",
+    "says nothing of the way when its send %s, and that it is in Find a bill",
     async (status) => {
       const el = await ended(filed({ status, invoiceRecipientEmail: "ana@example.com" }));
       expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);

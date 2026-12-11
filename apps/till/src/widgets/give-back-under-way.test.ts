@@ -2414,7 +2414,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     );
   });
 
-  it("says it can be printed from Find a bill when nothing was sent", async () => {
+  it("says it is in Find a bill when nothing was sent", async () => {
     const el = await finished(sentCorrective(null));
     expect(lines(el)).toEqual([finishedWords(), en["give_back.print_later_invoice"]]);
   });
@@ -2491,7 +2491,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     ]);
   });
 
-  it("says only that it can be printed from Find a bill when the receipt printer's job failed", async () => {
+  it("says only that it is in Find a bill when the receipt printer's job failed", async () => {
     const el = await finished({
       ...sentCorrective({ medium: "receipt", status: "failed" }),
       printedOnReceiptNotA4: true,

@@ -2166,7 +2166,7 @@ describe("sending", () => {
     ["card", "card-1", "€5.00 refunded on card ··4242"],
     ["cash", "cash", "€5.00 refunded in cash. Give it to the customer."],
   ])(
-    "on a receipt made a full invoice, says its %s correction prints from Find a bill as the corrective invoice the box filed",
+    "on a receipt made a full invoice, says its %s correction is in Find a bill as the invoice correction the box filed",
     async (_case, wayId, done) => {
       const api = fakeGiveBackApi();
       answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
@@ -2193,7 +2193,7 @@ describe("sending", () => {
     ["its send ended unknown", sentCorrective({ medium: "email", status: "unknown" }), true],
     ["the answer names none", undefined, true],
   ])(
-    "says a full invoice's corrective invoice can be printed from Find a bill unless the box sent it (%s)",
+    "says a full invoice's invoice correction is in Find a bill unless the box sent it (%s)",
     async (_case, corrective, said) => {
       const api = fakeGiveBackApi();
       answering(api, {
