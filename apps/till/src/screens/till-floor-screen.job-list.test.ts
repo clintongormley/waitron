@@ -504,45 +504,57 @@ it("ticks the minutes of a second job even when collection leads the same table"
   }
 });
 
-it("keeps the elapsed time beside the first line of a long job on a wide till", async () => {
-  await pageAt(1280, 900);
-  try {
-    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-      tables: [
-        seated(
-          {},
-          {
-            reminder: {
-              groupId: "mains",
-              courseName: "Mains for the birthday party at the garden table",
-              dueAt: new Date(now - 33 * 60_000).toISOString(),
+it.each([
+  [390, 844, "es-ES", "hace 33 min"],
+  [1280, 900, "en-GB", "33 min ago"],
+] as const)(
+  "keeps the elapsed time beside the first line of a long job at %i px",
+  async (width, height, locale, elapsed) => {
+    const priorLocale = currentLocale();
+    await pageAt(width, height);
+    try {
+      setLocale(locale);
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        tables: [
+          seated(
+            {},
+            {
+              reminder: {
+                groupId: "mains",
+                courseName: "Mains for the birthday party at the garden table",
+                dueAt: new Date(now - 33 * 60_000).toISOString(),
+              },
+              reminderDishCount: 4,
             },
-            reminderDishCount: 4,
-          },
-        ),
-      ],
-      zones: [zone],
-      tablesAnswered: true,
-      wideFloor: true,
-      useFloorFooter: true,
-      canChangeToday: true,
-      now,
-    });
-    const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
-    const age = title.querySelector(".floor-job-time")!;
-    expect(age.textContent).toBe("33 min ago");
-    const range = document.createRange();
-    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
-    range.selectNodeContents(heading);
-    const firstLine = range.getClientRects()[0]!;
-    const ageBounds = age.getBoundingClientRect();
-    expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
-    expect(ageBounds.left).toBeGreaterThan(firstLine.right);
-  } finally {
-    cleanupWidgets();
-    await resetPage();
-  }
-});
+          ),
+        ],
+        zones: [zone],
+        tablesAnswered: true,
+        handheld: width === 390,
+        wideFloor: width === 1280,
+        useFloorFooter: true,
+        canChangeToday: true,
+        now,
+      });
+      const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
+      const age = title.querySelector(".floor-job-time")!;
+      expect(age.textContent).toBe(elapsed);
+      const range = document.createRange();
+      const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+      range.selectNodeContents(heading);
+      const lines = range.getClientRects();
+      expect(lines.length).toBeGreaterThan(1);
+      const firstLine = lines[0]!;
+      const ageBounds = age.getBoundingClientRect();
+      expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
+      expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+    } finally {
+      setLocale(priorLocale);
+      cleanupWidgets();
+      await resetPage();
+    }
+  },
+);
 
 it("shows the dishes the Fire job will release instead of the party totals", async () => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {

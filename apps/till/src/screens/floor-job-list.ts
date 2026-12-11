@@ -579,15 +579,15 @@ export const floorJobListStyles = css`
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
-  :host([data-wide-floor]) .floor-job-title:has(> .floor-job-heading) {
+  .floor-job-title:has(> .floor-job-heading) {
     display: flex;
     align-items: baseline;
     gap: var(--wt-space-1);
   }
-  :host([data-wide-floor]) .floor-job-heading {
+  .floor-job-heading {
     min-inline-size: 0;
   }
-  :host([data-wide-floor]) .floor-job-heading + .floor-job-time {
+  .floor-job-heading + .floor-job-time {
     flex: none;
     margin-inline-start: 0;
   }
