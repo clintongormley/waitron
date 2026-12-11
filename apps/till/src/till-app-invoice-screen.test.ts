@@ -8,6 +8,7 @@ import {
   lock,
   openTable,
   openDialog,
+  orderTakingTill,
   resetBillPayDrafts,
   showBillFooter,
   stubApi,
@@ -56,7 +57,7 @@ afterEach(async () => {
 
 async function openTableWith(overrides: Record<string, unknown> = {}) {
   const api = stubApi({
-    getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: true }),
     getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 7 })]),
     ...overrides,
   });
