@@ -1039,7 +1039,14 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12` (one header row
   with the Waitron logo and a ⋮ menu, the shared kitchen card, Overview, merged stations, Pass
   display, profile change, tablet and phone). Spec: `2026-12-11-a2008-kitchen-boards-design.md` §3. Approved 11 Dec
-  ("Yes, write it up", spec §1). Notes on tickets: `mockups/2026-11-29-station-notes/html/`
+  ("Yes, write it up", spec §1). Later the same day: `k13`–`k14` (a merged station chip's Close
+  for today / Open menu; shown with answer 11, whose changes left the chips as drawn) and `k15`
+  (Tabs, the station dot warning of late or forgotten work, "Also on this order"; answers 14 and
+  16, "Yes, add to the spec"); `k16` (a button on every dish, with Undo on a finished dish; answers
+  11–12); `k17`–`k18` (the Stations panel: Control, Watch or Off; answer 20, "Yes, add to the
+  spec"); `k19` (every station on Watch shows the Pass display; answer 22, "The Pass display
+  (Recommended)"). Set aside: `k20` (not chosen, answer 22) and the Stacked layout (answer 11).
+  Notes on tickets: `mockups/2026-11-29-station-notes/html/`
   frames 1–5 (frame 5's speech-mark icon is the boards' note icon too). Spec: till redesign §9.9;
   plan `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved
   29 Nov.
@@ -1058,7 +1065,7 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
   `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec. The Pass
   switch's words on the Kitchen screen tab: `mockups/2026-12-11-kitchen-boards/png/k11`, spec
-  `2026-12-11-a2008-kitchen-boards-design.md` §3.13, approved 11 Dec.
+  `2026-12-11-a2008-kitchen-boards-design.md` §3.14, approved 11 Dec.
 - **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
   `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
 - **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
@@ -1106,7 +1113,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   28 Nov.
 - **Prep stations and Routes:** `mockups/2026-11-29-prep-stations/` `f1`–`f10` (`f3`, `f4`
   redrawn). Spec: `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov (desk
-  `approvals/a1668-prep-stations-owner-words.md`).
+  `approvals/a1668-prep-stations-owner-words.md`). Set aside: the "Done on the screen" setting
+  (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12, "Remove it
+  (Recommended)").
 - **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
   `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
   `approvals/a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed).
