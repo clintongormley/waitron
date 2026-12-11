@@ -1728,6 +1728,9 @@ describe("till-app: service cancellation consent", () => {
       listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
+    // The shell's own approval listener opens the drawer.
+    const reachedShell = vi.fn();
+    el.addEventListener("override-confirm", reachedShell);
     await openTable4(el);
     await openCancel(el);
     await submitOffBill(el);
@@ -1750,6 +1753,7 @@ describe("till-app: service cancellation consent", () => {
       approver: { personId: "m-1", pin: "5678" },
     });
     expect(api.openDrawer).not.toHaveBeenCalled();
+    expect(reachedShell).not.toHaveBeenCalled();
   });
 
   it("sends nothing and leaves no question open when the till locks with a PIN half typed", async () => {
@@ -6064,7 +6068,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     }
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, in the dish's Discount sheet", async () => {
+  it("takes the approver's PIN and Enter from a keyboard, in the dish's Discount sheet, never reaching the shell's drawer approval", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -6073,6 +6077,9 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         }),
       ),
     });
+    // The shell's own approval listener opens the drawer.
+    const reachedShell = vi.fn();
+    el.addEventListener("override-confirm", reachedShell);
     await tap(el, '[data-reason="r-house"]');
     await expect.poll(() => approval(el)).not.toBeNull();
     const override = approval(el)!;
@@ -6091,6 +6098,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         },
       },
     ]);
+    expect(reachedShell).not.toHaveBeenCalled();
   });
 
   it("drops the approval step on Cancel and leaves the dish's Discount sheet open, applying nothing", async () => {
