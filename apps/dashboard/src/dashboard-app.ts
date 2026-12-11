@@ -2797,6 +2797,8 @@ export class DashboardApp extends LitElement {
     const removeQuery = this.#departingViewQuery(destination);
     const navigate = () => {
       switch (destination) {
+        case "sales":
+          return this.#writeNavigationPath("/sales", removeQuery);
         case "opening-hours":
           return view !== undefined || this.calendarNavView !== undefined
             ? this.#writeNavigationPath(

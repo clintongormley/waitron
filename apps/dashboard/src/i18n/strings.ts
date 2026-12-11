@@ -1776,7 +1776,7 @@ export const en = {
   "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
-    "Set up a mail server to email the last trading day’s report after automatic close. In Sales & takings, select the day to print category sales or download the accountant export.",
+    "After automatic close, the email shows the day’s totals and links to the full report in Sales & takings.",
   "email.daily_report.enabled": "Email the daily report",
   "email.daily_report.recipients": "Recipients (required)",
   "email.daily_report.pick_recipient": "Choose at least one person who can view Sales & takings.",
@@ -7159,7 +7159,7 @@ export const es: Record<StringKey, string> = {
   "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
   "email.daily_report.heading": "Correo diario de Ventas y cobros",
   "email.daily_report.hint":
-    "Configura un servidor de correo para enviar el informe del último día de actividad después del cierre automático. En Ventas y cobros, selecciona el día para imprimir las ventas por categoría o descargar el archivo para tu gestor.",
+    "Después del cierre automático, el correo muestra los totales del día e incluye un enlace al informe completo en Ventas y recaudación.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obligatorio)",
   "email.daily_report.pick_recipient": "Elige al menos a una persona con acceso a Ventas y cobros.",

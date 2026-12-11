@@ -7221,6 +7221,25 @@ describe("dashboard URL navigation", () => {
     expect(location.pathname).toBe(path);
   });
 
+  it("opens ordinary Sales from an emailed report and restores the report on Back", async () => {
+    const path = "/sales/daily-report/2026-10-12";
+    history.replaceState(null, "", path);
+    const getMe = vi.fn().mockResolvedValue({
+      ...meResponse,
+      permissions: ["venue.view", "report.view"],
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api: stubApi({ getMe }) });
+    await flush(el);
+    expect(location.pathname).toBe(path);
+    navSales(el)!.click();
+    await expect.poll(() => location.pathname).toBe("/sales");
+    history.back();
+    await expect.poll(() => location.pathname).toBe(path);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("dashboard-sales-screen")?.reportDay)
+      .toBe("2026-10-12");
+  });
+
   it("does not offer a file for an impossible date in a Sales email link", async () => {
     history.replaceState(null, "", "/sales/daily-report/2026-02-30");
     const getMe = vi.fn().mockResolvedValue({

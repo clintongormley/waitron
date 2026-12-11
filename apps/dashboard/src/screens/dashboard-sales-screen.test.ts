@@ -1148,6 +1148,11 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await expect
       .poll(() => clicked.map((link) => link.download))
       .toEqual(["daily-report-2026-10-12.txt"]);
+
+    await setDate(el, "to", "2026-10-13");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=export-daily-report]")).toBeNull();
+    expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-10-12", "2026-10-13");
   });
 
   it("resets a historic report and its accountant download to the box's fresh business day", async () => {
