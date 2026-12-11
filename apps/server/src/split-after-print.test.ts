@@ -35,6 +35,7 @@ import {
 } from "@waitron/reporting";
 import {
   correctiveRecordsOf,
+  filedInvoiceOf,
   filedRecordsOf,
   filedSales,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -1801,6 +1802,10 @@ describe("Reopen bill stopping the dishes that never came", () => {
     expect(await filedSales(venue.db, [receipt.id])).toEqual(
       new Map([[receipt.id, { kind: "F2", total: "3.00" }]]),
     );
+    expect(filedInvoiceOf(venue.db, receipt.id)).toMatchObject({
+      vatTotal: "0.27",
+      breakdown: [{ rate: "10.00", base: "2.73", vat: "0.27" }],
+    });
     expect(written()).toMatchObject({ records: before.records + 2 });
   });
 
