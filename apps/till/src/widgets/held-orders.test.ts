@@ -2,6 +2,7 @@ import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { codeMessage } from "../i18n/codes.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillHeldOrders } from "./held-orders.js";
@@ -54,8 +55,8 @@ describe("till-held-orders", () => {
       });
       const actions = [...el.shadowRoot!.querySelectorAll('[role="menuitem"]')];
       expect(actions.map((action) => action.textContent!.trim())).toEqual([
-        "Passa a una taula",
-        "Descarta",
+        catalanOrderEntry["held.move_to_table"],
+        catalanOrderEntry["held.discard"],
       ]);
     } finally {
       setLocale(previous);
@@ -82,11 +83,14 @@ describe("till-held-orders", () => {
     const number = (el: TillHeldOrders) =>
       el.shadowRoot!.querySelector(".summary .number")!.textContent!.replace(/\s+/g, " ").trim();
 
+    const regionalNumber = catalanOrderEntry["find_page.order_number"].replace("{number}", "41");
+    const regionalFormer = catalanOrderEntry["order.was_numbers"].replace("{numbers}", "40");
+
     it.each([
       ["en-GB", "No. 41 (was 40)"],
       ["es-ES", "N.º 41 (antes 40)"],
-      ["ca-ES", "Núm. 41 (abans 40)"],
-      ["ca-ES-valencia", "Núm. 41 (abans 40)"],
+      ["ca-ES", `${regionalNumber} ${regionalFormer}`],
+      ["ca-ES-valencia", `${regionalNumber} ${regionalFormer}`],
     ])("follow the order's number (%s)", async (locale, text) => {
       const previousLocale = currentLocale();
       setLocale(locale);

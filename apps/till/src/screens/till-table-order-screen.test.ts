@@ -54,6 +54,7 @@ import {
 import { TillTableOrderScreen, type TableRelocationOpenDetail } from "./till-table-order-screen.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { OfferedModifier } from "../api/client.js";
 import type { FloorZone, PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -1270,7 +1271,9 @@ describe("till-table-order-screen", () => {
         try {
           const { el } = await mount({ courses: serviceCourses, products: menu });
           await ring(el, [beer, "2"], [steak, "1"]);
-          expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Envia 3");
+          expect(draftAction(el, "send-all")!.textContent!.trim()).toBe(
+            catalanOrderEntry["table.foot_send"].replace("{n}", "3"),
+          );
         } finally {
           setLocale(previous);
         }
