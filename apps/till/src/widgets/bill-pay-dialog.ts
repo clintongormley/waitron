@@ -335,7 +335,8 @@ export class TillBillPayDialog extends LitElement {
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
-  /** The app's own, so a tip agreed on a bill outlasts Pay closing. */
+  /** The app's own, so a tip agreed on a bill, and the language its guests last picked, outlast Pay
+   * closing. */
   @property({ attribute: false }) tableTip = new TableTip();
   readonly #guests = new ShareGuests(() => this.tableTip);
   /** Whether this Pay has looked, on its bill's first balance, for a rest of it to ask about. */
@@ -1193,7 +1194,7 @@ export class TillBillPayDialog extends LitElement {
       history: this.payHistory,
       change: (guest) => {
         this.guest = guest;
-        this.tableTip.language = guest.picked ?? this.tableTip.language;
+        this.tableTip.picked(guest.picked);
       },
       back: (step) => this.#backFromChild(step),
       done: (tip, percent) => {

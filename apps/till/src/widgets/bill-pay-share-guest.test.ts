@@ -27,13 +27,29 @@ function agreed(percent: 10 | null): ShareGuests & { table: TableTip } {
 describe("the language a guest picked on the bill", () => {
   it("is kept through an agreement and while the same bill is shown again, not for another", () => {
     const guests = agreed(10);
-    guests.table.language = "en-GB";
+    guests.table.picked("en-GB");
+    guests.table.picked(null);
     guests.agree("6.70", null, []);
     guests.table.showing(bill.workingOrderId);
     expect(guests.table.language).toBe("en-GB");
 
     guests.table.showing("wo-9");
     expect(guests.table.language).toBeNull();
+  });
+
+  it("follows the rest of the bill to the bill the box left it on after dishes are paid for, with no tip agreed, not to the dishes' bill", () => {
+    const table = new TableTip();
+    table.showing("wo-4");
+    table.picked("en-GB");
+    table.itemsPaid("wo-4", dishes("1.77"), "wo-5", "wo-11");
+    table.showing("wo-5");
+    expect(table.language).toBe("en-GB");
+    expect(table.on("wo-5")).toBeNull();
+    expect(table.restAsked("wo-5")).toBe(false);
+    expect(table.itemsTips).toBe("0");
+
+    table.showing("wo-11");
+    expect(table.language).toBeNull();
   });
 });
 

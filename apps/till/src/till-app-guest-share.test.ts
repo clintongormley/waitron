@@ -300,6 +300,9 @@ const settledShown = (el: TillApp) =>
     .shadowRoot!.querySelector("till-settlement-document-dialog")
     ?.shadowRoot?.querySelector("till-paid-screen") ?? null;
 
+const nextGuest = (el: TillApp) =>
+  settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
+
 const amount = (el: TillApp) => text(inDialog(el, "[data-quiet-pay-amount]"));
 const paidRows = (el: TillApp) =>
   paidScreen(el)!
@@ -1652,6 +1655,18 @@ async function payForDishes(el: TillApp, lineNos: number[]): Promise<void> {
   await reviewItemsOnly(el);
 }
 
+/** The Paid screen's Next guest: choose dishes, the dishes of `lineNos`, then Continue, and waits
+ * for the guest's screen on them, priced `price`. */
+async function nextGuestPays(el: TillApp, lineNos: number[], price: string): Promise<void> {
+  await expect.poll(() => nextGuest(el)).not.toBeNull();
+  nextGuest(el)!.click();
+  await flush(el);
+  await vi.waitFor(() => expect(inDialog(el, "[data-items-continue]")).not.toBeNull());
+  for (const lineNo of lineNos) await pressPayDish(el, lineNo);
+  await reviewItemsOnly(el);
+  await itemsAsked(el, price);
+}
+
 /** Waits for the guest's screen on the dishes they pay for, priced `dishes`. */
 async function itemsAsked(el: TillApp, dishes: string): Promise<void> {
   await expect.poll(() => share(el)?.share).toMatchObject({ items: true, amount: dishes });
@@ -1816,9 +1831,6 @@ describe("each guest's tip on the dishes they pay for, the tip agreed on the who
     await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
   }
 
-  const nextGuest = (el: TillApp) =>
-    settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
-
   it("opens on 10% of the dishes, which the card carries", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
@@ -1843,16 +1855,10 @@ describe("each guest's tip on the dishes they pay for, the tip agreed on the who
       [[1], "30.00", "2.75"],
     ];
     for (const [index, [dishes, price, part]] of parts.entries()) {
-      if (index === 0) await payForDishes(el, dishes);
-      else {
-        await expect.poll(() => nextGuest(el)).not.toBeNull();
-        nextGuest(el)!.click();
-        await flush(el);
-        await vi.waitFor(() => expect(inDialog(el, "[data-items-continue]")).not.toBeNull());
-        for (const lineNo of dishes) await pressPayDish(el, lineNo);
-        await reviewItemsOnly(el);
-      }
-      await itemsAsked(el, price);
+      if (index === 0) {
+        await payForDishes(el, dishes);
+        await itemsAsked(el, price);
+      } else await nextGuestPays(el, dishes, price);
       expect(chosen(el)).toBe("custom");
       await tap(el, "[data-guest-tip-done]");
       await charge(el);
@@ -1907,13 +1913,7 @@ describe("each guest's tip on the dishes they pay for, the tip agreed on the who
     await charge(el);
     await expect.poll(() => box.sent()).toHaveLength(2);
     expect(box.tips()).toEqual(["1.62", "1.62"]);
-    await expect.poll(() => nextGuest(el)).not.toBeNull();
-    nextGuest(el)!.click();
-    await flush(el);
-    await vi.waitFor(() => expect(inDialog(el, "[data-items-continue]")).not.toBeNull());
-    await pressPayDish(el, 2);
-    await reviewItemsOnly(el);
-    await itemsAsked(el, "25.50");
+    await nextGuestPays(el, [2], "25.50");
     expect(chosen(el)).toBe("custom");
     await tap(el, "[data-guest-tip-done]");
     await charge(el);
@@ -2024,6 +2024,29 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     restButton(el)!.click();
     await flush(el);
     await itemsAsked(el, "55.50");
+  }
+
+  /** The bill is printed: paying for dishes, the box reopens what is left of it as `wo-5`. */
+  function reopensPrinted(box: ReturnType<typeof itemsBoxOf>): void {
+    const pay = box.api.payForItems.getMockImplementation()!;
+    const balance = box.api.getBillBalance.getMockImplementation()!;
+    const party = box.api.getPartyBills.getMockImplementation()!;
+    let reopened = false;
+    box.api.payForItems.mockImplementation(async (id, request) => {
+      const result = await pay(id, request);
+      reopened = true;
+      return { ...result, sourceBalance: { ...result.sourceBalance, workingOrderId: "wo-5" } };
+    });
+    box.api.getBillBalance.mockImplementation(async () => {
+      const current = await balance();
+      return reopened ? { ...current, workingOrderId: "wo-5" } : current;
+    });
+    box.api.getPartyBills.mockImplementation(async () => {
+      const current = await party();
+      return reopened
+        ? [{ ...current[0]!, workingOrderId: "wo-5", reopenedFrom: "wo-4" }]
+        : current;
+    });
   }
 
   it("keeps the tips taken on dishes when the guests left split the rest equally", async () => {
@@ -2177,25 +2200,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
 
   it("carries the agreement to the bill the box reopens a printed bill as", async () => {
     const box = itemsBoxOf();
-    const pay = box.api.payForItems.getMockImplementation()!;
-    const balance = box.api.getBillBalance.getMockImplementation()!;
-    const party = box.api.getPartyBills.getMockImplementation()!;
-    let reopened = false;
-    box.api.payForItems.mockImplementation(async (id, request) => {
-      const result = await pay(id, request);
-      reopened = true;
-      return { ...result, sourceBalance: { ...result.sourceBalance, workingOrderId: "wo-5" } };
-    });
-    box.api.getBillBalance.mockImplementation(async () => {
-      const current = await balance();
-      return reopened ? { ...current, workingOrderId: "wo-5" } : current;
-    });
-    box.api.getPartyBills.mockImplementation(async () => {
-      const current = await party();
-      return reopened
-        ? [{ ...current[0]!, workingOrderId: "wo-5", reopenedFrom: "wo-4" }]
-        : current;
-    });
+    reopensPrinted(box);
     const el = await openPay(box);
     await agreeTotal(el);
     await payCakeAndWine(el);
@@ -2405,20 +2410,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
 
   it.each([
     ["Pay the rest", payTheRest],
-    [
-      "Next guest: choose dishes",
-      async (el: TillApp) => {
-        const nextGuest = () =>
-          settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
-        await expect.poll(nextGuest).not.toBeNull();
-        nextGuest()!.click();
-        await flush(el);
-        await vi.waitFor(() => expect(inDialog(el, "[data-items-continue]")).not.toBeNull());
-        await pressPayDish(el, 2);
-        await reviewItemsOnly(el);
-        await itemsAsked(el, "25.50");
-      },
-    ],
+    ["Next guest: choose dishes", (el: TillApp) => nextGuestPays(el, [2], "25.50")],
   ])("opens %s's guest in the language the guest paying for dishes picked", async (_, then) => {
     const box = itemsBoxOf();
     const el = await openPay(box, {
@@ -2441,6 +2433,36 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
       guestBillLabelsFor("en-GB").shareHeading,
     );
   });
+
+  it.each(["an open", "a printed"])(
+    "opens Next guest: choose dishes's guest on %s bill in the language picked on the dishes, no tip agreed",
+    async (bill) => {
+      const box = itemsBoxOf();
+      if (bill === "a printed") reopensPrinted(box);
+      const el = await openPay(box, {
+        tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
+      });
+      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").heading);
+      await tap(el, "[data-guest-skip]");
+      await payForDishes(el, [3, 4]);
+      await itemsAsked(el, "17.70");
+      guest(el)!.dispatchEvent(
+        new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }),
+      );
+      await flush(el);
+      await tap(el, "[data-guest-done]");
+      const first = dialog(el);
+      await charge(el);
+
+      await nextGuestPays(el, [2], "25.50");
+      expect(dialog(el)).not.toBe(first);
+      expect(dialog(el)!.balance?.workingOrderId).toBe(bill === "a printed" ? "wo-5" : "wo-4");
+      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
+        guestBillLabelsFor("en-GB").shareHeading,
+      );
+    },
+  );
 });
 
 /** Presses Continue under the dishes chosen, as `reviewItems` does, but leaves the guest's screen

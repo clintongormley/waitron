@@ -90,13 +90,13 @@ export function agreedItemsTip(
   return compareDecimal(tip!, ZERO) === 0 ? null : { tip: tip! };
 }
 
-/** The tip the table agreed on the bill Pay last showed, which outlasts Pay closing, and the
- * payments for dishes taken from that bill since: they leave on bills of their own, so their tips
- * never show on its payments. Pay may show one of those bills, as where the box kept dishes whose
- * card charged nothing on theirs, without the agreement going. */
+/** The tip the table agreed on the bill Pay last showed and the language its guests last picked on
+ * it, which outlast Pay closing, and the payments for dishes taken from that bill since: they leave
+ * on bills of their own, so their tips never show on its payments. Pay may show one of those
+ * bills, as where the box kept dishes whose card charged nothing on theirs, without the agreement
+ * going. */
 export class TableTip {
-  /** The language last picked on a guest's screen of that bill, null for none. */
-  language: string | null = null;
+  #language: string | null = null;
   #billId: string | null = null;
   #agreed: AgreedTip | null = null;
   #items = new Map<string, BillPaymentView>();
@@ -114,7 +114,17 @@ export class TableTip {
     this.#shown = billId;
     if (billId === this.#billId || this.#dishesBills.has(billId)) return;
     this.#start(billId, null);
-    this.language = null;
+    this.#language = null;
+  }
+
+  /** The language last picked on a guest's screen of that bill, null for none. */
+  get language(): string | null {
+    return this.#language;
+  }
+
+  /** A guest picked `language` on the bill Pay shows; null leaves the one picked before. */
+  picked(language: string | null): void {
+    this.#language = language ?? this.#language;
   }
 
   /** The guest agreed `agreed`, or nothing, on the bill Pay shows; on a bill of dishes paid for
@@ -132,11 +142,12 @@ export class TableTip {
   }
 
   /** Dishes of bill `from` were paid for by `payment` on bill `on`, and the box left the rest of
-   * the bill on `rest`, which is another where it reopened a printed one. */
+   * the bill on `rest`, which is another where it reopened a printed one. Where `from` is the bill
+   * this holds, `rest` takes its place, whether or not a tip was agreed on it. */
   itemsPaid(from: string, payment: BillPaymentView, rest: string, on?: string): void {
-    if (this.#agreed === null) return;
     if (from === this.#billId) this.#billId = rest;
     else if (!this.#dishesBills.has(from)) return;
+    if (this.#agreed === null) return;
     this.#items.set(payment.id, payment);
     if (on !== undefined) this.#dishesBills.add(on);
   }
