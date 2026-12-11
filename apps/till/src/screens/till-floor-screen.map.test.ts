@@ -236,11 +236,6 @@ it("gives the phone map top space and fills both paging dots", async () => {
     active!.style.color = "var(--wt-color-text)";
     expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);
     expect(getComputedStyle(inactive!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-    expect(
-      [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')].some((hint) =>
-        hint.checkVisibility(),
-      ),
-    ).toBe(false);
     const hints = [...controls.querySelectorAll('.floor-paging-line > [part="page-hint"]')];
     expect(hints.map((hint) => hint.querySelector("wt-icon")?.getAttribute("name"))).toEqual([
       "chevron-left",
@@ -256,7 +251,7 @@ it("gives the phone map top space and fills both paging dots", async () => {
   }
 });
 
-it("fits the phone's room map to its whole width, with no arrow drawn over the plan", async () => {
+it("fits the phone's room map to the same width whether or not it has a room to page to", async () => {
   const previous = { width: innerWidth, height: innerHeight };
   try {
     await page.viewport(390, 844);
@@ -273,13 +268,12 @@ it("fits the phone's room map to its whole width, with no arrow drawn over the p
     const map = mapOf(el);
     await vi.waitFor(() => expect(map.tableOpener("t2")).toBeTruthy());
     expect(map.swipeZones?.next?.name).toBe("Patio");
-    expect(map.shadowRoot!.querySelector("[data-page-next]")!.checkVisibility()).toBe(false);
     const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
     const paging = shape.getBoundingClientRect().toJSON();
     el.zones = [zone()];
     await el.updateComplete;
     await map.updateComplete;
-    expect(map.hasAttribute("data-room-paging")).toBe(false);
+    expect(map.swipeZones?.next).toBeUndefined();
     expect(shape.getBoundingClientRect().toJSON()).toEqual(paging);
   } finally {
     await page.viewport(previous.width, previous.height);

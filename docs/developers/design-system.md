@@ -923,7 +923,7 @@ and uses `overflow: clip`: in headless Chromium 153 a click on empty space in a 
 focused its first button, and with `overflow: hidden` the browser scrolled the host when an
 off-screen table took focus.
 `swipeZones` names the rooms either side; with one, a swipe across empty space on the fitted map
-and a button arrow on that side both send `wt-floor-map-page` (`detail.direction` -1 or 1). The
+sends `wt-floor-map-page` (`detail.direction` -1 or 1). The
 listener cancels it to take the page, then changes `fitKey`, and the next room slides in from that
 side unless motion is reduced, while the room drawn on the other side of the new `swipeZones` (the
 room left behind) slides off. A whole width takes `--wt-duration-page`; a shorter slide, after a
@@ -940,22 +940,20 @@ once the map has stopped. A page the map did not start itself, whether on a newl
 key, calls `slideIn(direction)` before the map renders its new `fitKey`, so the room slides in from
 that side. A `slideAway` made while a slide runs, or while a touch holds one, starts from where the
 map shows; a `slideIn` made then brings the next room in a whole width from there, or two widths
-during a `slideAway` the same way, so the room or name it follows leaves from where it showed. The
-arrows stand still while the rooms slide, and one tapped then pages from where the map shows too.
+during a `slideAway` the same way, so the room or name it follows leaves from where it showed.
 `slideBack(direction)` answers a page the other way during a `slideAway`: it slides the room back to
 rest, `done` never runs, and it returns true; otherwise it does nothing and returns false.
 `slidingAway` is the `direction` of a `slideAway` under way, else 0: the till reads it so that a key or
 arrow the same way opens the page after the one being opened. The till calls `slideAway` from a map to All zones or to a zone its `swipeZones` gives no tables, such as one
 shown as a list, and `slideIn` on every other page that opens a map. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
-Between All zones and a zone shown as a list nothing slides. The arrows (part `page-hint`,
-`--wt-tap-min` square) show while zoomed too; they are hidden unless the page shows
-`::part(page-hint)`. `copy.pagePrevious` and `copy.pageNext` name
-them, `{zone}` standing for the room. A page can draw the same arrows outside the map with
-`renderPageArrows` and `pageArrowStyles` from `packages/ui/src/components/floor-map-paging.ts`, as the
-till does at phone width on every floor page, a room's map and All zones alike: at the two ends of
-its paging dots line above the bottom bar (`floorZoneDots` in
-`apps/till/src/screens/floor-zone-paging.ts`), outside the map and the list that scrolls.
+Between All zones and a zone shown as a list nothing slides. The map draws no arrows. A page draws
+arrow buttons to the rooms either side with `renderPageArrows` and `pageArrowStyles` from
+`packages/ui/src/components/floor-map-paging.ts`: `--wt-tap-min` squares, hidden until the page
+gives them a `display`, named by `pagePrevious` and `pageNext` with `{zone}` standing for the room.
+The till draws them at phone width on every floor page (a room's map, a zone shown as a list and All
+zones) at the two ends of its paging dots line above the bottom bar (`floorZoneDots` in
+`apps/till/src/screens/floor-zone-paging.ts`).
 Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
 fitted view then draws the room lower or smaller, only when a table would
 reach into the space the element and its margins take there. It reads the element's size, not its

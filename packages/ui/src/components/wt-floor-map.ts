@@ -34,12 +34,7 @@ import {
 } from "./floor-map-labels.js";
 import { type Fit, FloorMapCorner } from "../floor-map-corner.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
-import {
-  askToPage,
-  type PageArrowCopy,
-  renderPageArrows,
-  renderSwipePreview,
-} from "./floor-map-paging.js";
+import { askToPage, type PageArrowCopy, renderSwipePreview } from "./floor-map-paging.js";
 import { PageSlide } from "./floor-map-slide.js";
 import { wheelMove } from "./floor-map-wheel.js";
 import {
@@ -940,14 +935,6 @@ export class WtFloorMap extends LitElement {
         if (!sameRect(before, this.#crop())) this.#needsFit = true;
       }
     }
-    if (changed.has("swipeZones")) {
-      const wasPaging = this.hasAttribute("data-room-paging");
-      const paging = Boolean(this.swipeZones?.previous || this.swipeZones?.next);
-      if (wasPaging !== paging) {
-        this.toggleAttribute("data-room-paging", paging);
-        this.#refreshFit();
-      }
-    }
     if (changed.has("fitKey") || changed.has("compact")) this.#needsFit = true;
     if (this.#needsFit) this.#fitView();
   }
@@ -964,14 +951,7 @@ export class WtFloorMap extends LitElement {
   #fitTo(crop: PlanRect, size: { width: number; height: number }): Fit {
     const styles = getComputedStyle(this);
     const inset = this.compact ? compactFloor.inset(styles) : 0;
-    const pageGap = parseFloat(styles.getPropertyValue("--wt-floor-map-page-gap"));
-    const pageInset = pageGap
-      ? pageGap +
-        parseFloat(styles.getPropertyValue("--wt-space-2")) +
-        parseFloat(styles.getPropertyValue("--wt-space-4"))
-      : 0;
-    const sideInset = Math.max(inset, pageInset);
-    const room = { width: size.width - 2 * sideInset, height: size.height - 2 * inset };
+    const room = { width: size.width - 2 * inset, height: size.height - 2 * inset };
     const scale = Math.max(0, Math.min(MAX_FIT_SCALE, fitScale(crop, room)));
     const centred = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
     const placements = this.tables.map((table) => table.placement);
@@ -1021,8 +1001,7 @@ export class WtFloorMap extends LitElement {
           <slot name="drag-bin"></slot>
         </div>
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
-      </div>
-      ${renderPageArrows(this.swipeZones, this.copy, (direction) => this.#page(direction) || this.#carryOn())}`;
+      </div>`;
   }
 
   // Enlarging a tightly spaced row could route a tap to the neighbouring stool.

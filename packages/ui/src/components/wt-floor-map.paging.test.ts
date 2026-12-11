@@ -1,5 +1,5 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { commands } from "vitest/browser";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
 import { applyTokens } from "../tokens/index.js";
 import type { FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
@@ -27,9 +27,6 @@ async function map(reducedMotion: boolean): Promise<WtFloorMap> {
     '<wt-floor-map style="width: 600px; height: 300px"></wt-floor-map>',
   )) as WtFloorMap;
   applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
-  const show = document.createElement("style");
-  show.textContent = "wt-floor-map::part(page-hint) { display: inline-flex; }";
-  el.getRootNode().appendChild(show);
   el.reducedMotion = reducedMotion;
   el.tables = [t1];
   el.swipeZones = { previous: patio, next: bar };
@@ -38,8 +35,6 @@ async function map(reducedMotion: boolean): Promise<WtFloorMap> {
   return el;
 }
 
-const arrow = (el: WtFloorMap, side: "previous" | "next") =>
-  el.shadowRoot!.querySelector<HTMLButtonElement>(`button[part="page-hint"][data-page-${side}]`)!;
 const content = (el: WtFloorMap) => el.shadowRoot!.querySelector<HTMLElement>(".map-content")!;
 const slideFrames = (el: WtFloorMap) =>
   content(el)
@@ -47,58 +42,6 @@ const slideFrames = (el: WtFloorMap) =>
     .map((slide) =>
       (slide.effect as KeyframeEffect).getKeyframes().map(({ transform }) => transform),
     );
-
-it("names each arrow after the room it goes to, by the copy or by default", async () => {
-  const el = await map(true);
-  expect(arrow(el, "previous").getAttribute("aria-label")).toBe("Previous: Patio");
-  expect(arrow(el, "next").getAttribute("aria-label")).toBe("Next: Bar");
-  el.copy = { ...el.copy, pagePrevious: "Anterior: {zone}", pageNext: "Siguiente: {zone}" };
-  await el.updateComplete;
-  expect(arrow(el, "previous").getAttribute("aria-label")).toBe("Anterior: Patio");
-  expect(arrow(el, "next").getAttribute("aria-label")).toBe("Siguiente: Bar");
-  el.swipeZones = { previous: patio, next: { name: "Sala $&", tables: [] } };
-  await el.updateComplete;
-  expect(arrow(el, "next").getAttribute("aria-label")).toBe("Siguiente: Sala $&");
-});
-
-it("draws each arrow's icon in the muted text colour", async () => {
-  const el = await map(true);
-  const sample = document.createElement("span");
-  el.parentNode!.appendChild(sample);
-  const colour = (token: string) => {
-    sample.style.color = `var(${token})`;
-    return getComputedStyle(sample).color;
-  };
-  expect(colour("--wt-color-text-muted")).not.toBe(colour("--wt-color-text"));
-  for (const side of ["previous", "next"] as const) {
-    expect(getComputedStyle(arrow(el, side).querySelector("wt-icon")!).color).toBe(
-      colour("--wt-color-text-muted"),
-    );
-  }
-});
-
-it("a tapped arrow pages as a swipe does, the room sliding in from its side", async () => {
-  await commands.emulateReducedMotion("no-preference");
-  onTestFinished(() => commands.emulateReducedMotion(null));
-  const el = await map(false);
-  const pages = vi.fn((event: Event) => event.preventDefault());
-  el.addEventListener("wt-floor-map-page", pages);
-
-  await userEvent.click(arrow(el, "next"));
-  expect(pages).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ detail: { direction: 1 } }),
-  );
-  el.fitKey = "bar";
-  await el.updateComplete;
-  expect(slideFrames(el)).toEqual([["translateX(600px)", "none"]]);
-  await content(el).getAnimations()[0]!.finished;
-
-  await userEvent.click(arrow(el, "previous"));
-  expect(pages).toHaveBeenLastCalledWith(expect.objectContaining({ detail: { direction: -1 } }));
-  el.fitKey = "patio";
-  await el.updateComplete;
-  expect(slideFrames(el)).toEqual([["translateX(-600px)", "none"]]);
-});
 
 const preview = (el: WtFloorMap) => el.shadowRoot!.querySelector("[data-swipe-preview]");
 
@@ -108,10 +51,11 @@ it("while the next room slides in, the room left behind slides off on the other 
   const el = await map(false);
   el.addEventListener("wt-floor-map-page", (event) => event.preventDefault());
 
-  arrow(el, "next").click();
+  el.slideIn(1);
   el.fitKey = "bar";
   el.swipeZones = { previous: { name: "Garden", tables: [] }, next: patio };
   await el.updateComplete;
+  expect(slideFrames(el)).toEqual([["translateX(600px)", "none"]]);
   expect(preview(el)?.hasAttribute("data-preview-previous")).toBe(true);
   expect(preview(el)?.textContent?.trim()).toBe("Garden");
   const slide = content(el).getAnimations()[0]!;
@@ -121,65 +65,36 @@ it("while the next room slides in, the room left behind slides off on the other 
   await slide.finished;
   await expect.poll(() => preview(el)).toBeNull();
 
-  arrow(el, "previous").click();
+  el.slideIn(-1);
   el.fitKey = "garden";
   await el.updateComplete;
   expect(preview(el)?.hasAttribute("data-preview-previous")).toBe(false);
   expect(preview(el)?.textContent?.trim()).toBe("Patio");
 });
 
-it("in reduced motion a paged room draws no room left behind", async () => {
+it("in reduced motion a room paged to arrives without sliding, drawing no room left behind", async () => {
   const el = await map(true);
-  el.addEventListener("wt-floor-map-page", (event) => event.preventDefault());
-  arrow(el, "next").click();
+  el.slideIn(1);
   el.fitKey = "bar";
   await el.updateComplete;
+  expect(slideFrames(el)).toEqual([]);
   expect(preview(el)).toBeNull();
 });
 
-it("in reduced motion a tapped arrow pages without sliding", async () => {
-  const el = await map(true);
-  const pages = vi.fn((event: Event) => event.preventDefault());
-  el.addEventListener("wt-floor-map-page", pages);
-  arrow(el, "previous").click();
-  expect(pages).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ detail: { direction: -1 } }),
-  );
-  el.fitKey = "patio";
-  await el.updateComplete;
-  expect(slideFrames(el)).toEqual([]);
-});
-
-it("an arrow nobody pages for leaves the map still", async () => {
+it("a swipe nobody pages for leaves the next room to open without a slide", async () => {
   await commands.emulateReducedMotion("no-preference");
   onTestFinished(() => commands.emulateReducedMotion(null));
   const el = await map(false);
   const pages = vi.fn();
   el.addEventListener("wt-floor-map-page", pages);
-  arrow(el, "next").click();
+  touch(plan(el), "pointerdown", 300, 150);
+  touch(window, "pointermove", 250, 150);
+  touch(window, "pointermove", 200, 150);
+  touch(window, "pointerup", 200, 150);
   expect(pages).toHaveBeenCalledOnce();
   el.fitKey = "elsewhere";
   await el.updateComplete;
   expect(slideFrames(el)).toEqual([]);
-});
-
-it("draws an arrow only on a side with a room, and none without rooms", async () => {
-  const el = await map(true);
-  el.swipeZones = { previous: undefined, next: bar };
-  await el.updateComplete;
-  expect(arrow(el, "previous")).toBeNull();
-  expect(arrow(el, "next")).not.toBeNull();
-  el.swipeZones = null;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[part="page-hint"]')).toBeNull();
-});
-
-it("a tap on an arrow opens no table", async () => {
-  const el = await map(true);
-  const taps = vi.fn();
-  el.addEventListener("wt-table-tap", taps);
-  await userEvent.click(arrow(el, "next"));
-  expect(taps).not.toHaveBeenCalled();
 });
 
 function touch(target: EventTarget, type: string, x: number, y: number): void {
@@ -472,16 +387,14 @@ for (const [side, direction] of [
   ["next", 1],
   ["previous", -1],
 ] as const) {
-  it(`the ${side} arrow tapped during a slide brings the next room in from where the map shows`, async () => {
+  it(`a page to the ${side} room during a slide brings it in from where the map shows`, async () => {
     const el = await moving();
-    const pages = pagesOf(el);
     const at = await partWay(el, () => {
       el.slideIn(1);
       el.fitKey = "bar";
     });
     expect(at).toBeGreaterThan(100);
-    arrow(el, side).click();
-    expect(pages).toEqual([direction]);
+    el.slideIn(direction);
     el.fitKey = "after";
     await el.updateComplete;
     const [[from, to]] = slideFrames(el) as [[string, string]];
@@ -489,33 +402,6 @@ for (const [side, direction] of [
     expect(to).toBe("none");
   });
 }
-
-it("an arrow nobody pages for during a slide lets the slide carry on", async () => {
-  const el = await moving();
-  const at = await partWay(el, () => {
-    el.slideIn(1);
-    el.fitKey = "bar";
-  });
-  arrow(el, "next").click();
-  const [slide] = content(el).getAnimations();
-  expect(slide?.playState).toBe("running");
-  expect(shownX(el)).toBeGreaterThan(at / 2);
-  await slide!.finished;
-  expect(shownX(el)).toBe(0);
-});
-
-it("the arrows stand still while the rooms slide", async () => {
-  const el = await moving();
-  const places = () =>
-    (["previous", "next"] as const).map((side) => arrow(el, side).getBoundingClientRect().left);
-  const rest = places();
-  const at = await partWay(el, () => {
-    el.slideIn(1);
-    el.fitKey = "bar";
-  });
-  expect(at).toBeGreaterThan(100);
-  expect(places()).toEqual(rest);
-});
 
 it("a room that slides in past the one being slid away to follows it a whole width behind", async () => {
   const el = await moving();
@@ -749,16 +635,12 @@ it("slideBack before an ended slide away has called back keeps the room, and it 
   expect(preview(el)).toBeNull();
 });
 
-it("an arrow whose listener slides the room back leaves the next room to open without a slide", async () => {
+it("a page whose slideIn is answered by slideBack leaves the next room to open without a slide", async () => {
   const el = await moving();
   const done = vi.fn();
-  el.addEventListener("wt-floor-map-page", (event) => {
-    event.preventDefault();
-    const { direction } = (event as CustomEvent<{ direction: -1 | 1 }>).detail;
-    if (!el.slideBack(direction)) el.slideAway(direction, done);
-  });
-  await partWay(el, () => arrow(el, "next").click());
-  arrow(el, "previous").click();
+  await partWay(el, () => el.slideAway(1, done));
+  el.slideIn(-1);
+  expect(el.slideBack(-1)).toBe(true);
   const [back] = content(el).getAnimations();
   expect(slideFrames(el)[0]![1]).toBe("none");
   back!.finish();
@@ -805,9 +687,12 @@ it("slideIn brings the next room in from that side, unless a page already set wh
 
   el.addEventListener("wt-floor-map-page", (event) => event.preventDefault());
   content(el).getAnimations()[0]!.finish();
-  arrow(el, "next").click();
+  touch(plan(el), "pointerdown", 300, 150);
+  touch(window, "pointermove", 250, 150);
+  touch(window, "pointermove", 200, 150);
+  touch(window, "pointerup", 200, 150);
   el.slideIn(-1);
   el.fitKey = "bar";
   await el.updateComplete;
-  expect(slideFrames(el)).toEqual([["translateX(600px)", "none"]]);
+  expect(slideFrames(el)).toEqual([["translateX(500px)", "none"]]);
 });

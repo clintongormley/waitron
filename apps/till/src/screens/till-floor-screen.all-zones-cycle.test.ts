@@ -349,11 +349,6 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     }
     expect(room.boxes[0]!.right).toBeLessThanOrEqual(room.dots.left);
     expect(room.boxes[1]!.left).toBeGreaterThanOrEqual(room.dots.right);
-    expect(
-      [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')].some((hint) =>
-        hint.checkVisibility(),
-      ),
-    ).toBe(false);
     await userEvent.click(arrow(controlsOf(el), "next")!);
     await settled(el);
     expect(shown(el)).toBe("z2");
@@ -361,6 +356,32 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     await el.updateComplete;
     await shell.updateComplete;
     expect(place().boxes).toEqual(room.boxes);
+  });
+
+  it("on a phone, a zone shown as a list has the arrows beside the paging dots, and Next pages on", async () => {
+    await resizeTestWindow(390, 844);
+    const el = await mount({
+      selectedZoneId: "z2",
+      viewMemory: { read: (id) => (id === "z2" ? "list" : undefined), remember: () => {} },
+    });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-floor-job-list]")).not.toBeNull(),
+    );
+    await settled(el);
+    expect(mapOf(el)).toBeNull();
+    const sides = ["previous", "next"] as const;
+    const arrows = sides.map((side) => arrow(controlsOf(el), side));
+    expect(arrows.map((button) => button?.getAttribute("aria-label"))).toEqual([
+      "Previous: Terrace",
+      "Next: Patio",
+    ]);
+    expect(arrows.map((button) => button?.checkVisibility())).toEqual([true, true]);
+    await userEvent.click(arrows[1]!);
+    await settled(el);
+    expect(shown(el)).toBe("z3");
+    expect(controlsOf(el).querySelector(".floor-zone-announcement")?.textContent?.trim()).toBe(
+      "Patio",
+    );
   });
 });
 

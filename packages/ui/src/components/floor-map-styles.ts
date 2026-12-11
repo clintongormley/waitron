@@ -1,5 +1,4 @@
 import { css } from "lit";
-import { pageArrowStyles } from "./floor-map-paging.js";
 
 export const floorMapStyles = css`
   :host {
@@ -208,7 +207,6 @@ export const floorMapStyles = css`
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
-  ${pageArrowStyles}
   [data-swipe-preview] {
     position: absolute;
     inset: 0;
