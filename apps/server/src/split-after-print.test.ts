@@ -1916,7 +1916,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
       .sort();
   }
 
-  /** What the kitchen and its printers have been sent. */
+  /** What the kitchen and the printers have been sent, leaving out a corrective's print job. */
   function kitchenSent() {
     return venue.db.all<{ printJobs: number; notices: number; ticketItems: number }>(sql`
       select
@@ -1925,6 +1925,16 @@ describe("Reopen bill on a bill its party left unpaid", () => {
         (select count(*) from kitchen_notices) as notices,
         (select count(*) from ticket_items) as ticketItems
     `)[0];
+  }
+
+  /** Expects the one credit of `receiptId` printed once, as an original, on the till's receipt printer. */
+  async function expectCreditPrintedOnce(receiptId: string) {
+    const [credit, ...others] = await creditsOf(receiptId);
+    expect(others).toEqual([]);
+    const [till] = venue.db.all<{ printerId: string }>(
+      sql`select receipt_printer_id as printerId from devices where id = ${venue.deviceId}`,
+    );
+    expect(jobsOf(credit!.id)).toEqual([{ kind: "document", printerId: till!.printerId, copy: 0 }]);
   }
 
   /** Tarta goes to a station of its own with a printer, for this test only. */
@@ -2010,6 +2020,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     expect(partyOfBill(party.tabId)).toEqual({ partyId: party.partyId, state: "closed" });
     expect(departures([party.tabId, reopened])).toEqual([party.tabId]);
     expect(kitchenSent()).toEqual(sent);
+    await expectCreditPrintedOnce(receipt.id);
   });
 
   it("Find a bill names the customer a departed bill's receipt was made a full invoice for, the invoice its reopen cancels", async () => {
@@ -2129,6 +2140,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     );
     expect(departures([party.tabId, reopened])).toEqual([party.tabId]);
     expect(kitchenSent()).toEqual(sent);
+    await expectCreditPrintedOnce(receipt.id);
   });
 
   it("refuses the counter for a printed bill not left unpaid, or left unpaid while its party is open, filing nothing", async () => {
@@ -2203,6 +2215,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   it("leaves the departed party's kitchen note behind when its bill is reopened onto a seated table, telling the kitchen nothing", async () => {
     await tartaAtPrintingStation();
     const party = await departed(venue, "Tarta");
+    const receipt = await invoiceOf(party.tabId);
     await inTx(venue, (tx) => writeKitchenNote(tx, { partyId: party.partyId }, 0, "No salt"));
     const holder = await seat("Tarta");
     const noteOf = (partyId: string) =>
@@ -2218,6 +2231,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     expect(noteOf(holder.partyId)).toEqual([]);
     expect(noteOf(party.partyId)).toEqual([{ note: "No salt" }]);
     expect(kitchenSent()).toEqual(sent);
+    await expectCreditPrintedOnce(receipt.id);
   });
 
   it("leaves the departed party's kitchen note behind when its bill is reopened onto the counter", async () => {

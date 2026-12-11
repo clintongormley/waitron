@@ -187,20 +187,15 @@ async function deliver(
       saleId,
       enrol,
     );
+  let mayPrintRead: boolean | undefined;
+  const mayPrint = async () =>
+    (mayPrintRead ??= await deviceMayPrintReceipts(tx, cfg.origin.deviceId));
   const sent = await optionalDocument(tx, "deliverReissue", invoiceSaleId, async () => {
-    const mayPrint = await deviceMayPrintReceipts(tx, cfg.origin.deviceId);
     if (delivery.medium === "receipt") {
-      if (mayPrint) await printOriginal(invoiceSaleId, { personId, requestKey });
+      if (await mayPrint()) await printOriginal(invoiceSaleId, { personId, requestKey });
     } else {
       await reserveInvoiceDelivery(tx, invoiceSaleId, { ...delivery, personId, requestKey });
     }
-    if (delivery.medium === "email")
-      await reserveInvoiceDelivery(tx, creditSaleId, {
-        ...delivery,
-        personId,
-        requestKey: reissueCreditRequestKey(invoiceSaleId),
-      });
-    else if (mayPrint) await printOriginal(creditSaleId);
     const [row] = await tx
       .select(invoiceDeliveryAttemptColumns)
       .from(invoiceDeliveries)
@@ -213,6 +208,16 @@ async function deliver(
         ),
       );
     return row === undefined ? null : rowAttempt(row);
+  });
+  // Its own savepoint, so a failure on the credit cannot undo the full invoice's delivery.
+  await optionalDocument(tx, "deliverReissueCredit", creditSaleId, async () => {
+    if (delivery.medium === "email")
+      await reserveInvoiceDelivery(tx, creditSaleId, {
+        ...delivery,
+        personId,
+        requestKey: reissueCreditRequestKey(invoiceSaleId),
+      });
+    else if (await mayPrint()) await printOriginal(creditSaleId);
   });
   return sent ?? null;
 }
