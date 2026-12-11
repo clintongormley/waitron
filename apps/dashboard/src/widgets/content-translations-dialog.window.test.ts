@@ -305,11 +305,11 @@ describe("bounded multilingual translation editor", () => {
   it("retries loading the venue languages when the first read fails", async () => {
     const languages = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(config);
     const { el } = await mount({ getContentLanguages: languages }, null);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy(),
-    );
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=read-error] [data-first-read-retry]");
+    await vi.waitFor(() => expect(retry()).toBeTruthy());
 
-    await userEvent.click(button(el, "retry"));
+    await userEvent.click(retry()!);
     await vi.waitFor(() => expect(input(el)).toBeTruthy());
     expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
   });
