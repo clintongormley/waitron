@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
@@ -149,6 +149,9 @@ export class TillFindBillScreen extends LitElement {
       }
       .more {
         padding-block-end: var(--wt-space-4);
+      }
+      .visually-hidden {
+        ${visuallyHiddenStyles}
       }
       wt-full-screen-panel > :last-child {
         margin-block-end: env(safe-area-inset-bottom);
@@ -624,37 +627,39 @@ export class TillFindBillScreen extends LitElement {
   }
   #dateFilter() {
     const errorField = this.#dateErrorField;
+    const error = errorField ? label("invalid_dates") : "";
     return html`<wt-date-range-filter
-      heading=${label("dates")}
-      locale=${currentLocale()}
-      chosen=${this.dates.preset}
-      bottom-sheet
-      .choices=${presets.map((key) => ({ key, label: label(key) }))}
-      .from=${{
-        name: "from",
-        label: label("from"),
-        value: this.dateFrom,
-        required: true,
-        error: errorField === "from" ? label("invalid_dates") : "",
-      }}
-      .to=${{
-        name: "to",
-        label: label("to"),
-        value: this.dateTo,
-        required: true,
-        error: errorField === "to" ? label("invalid_dates") : "",
-      }}
-      @wt-date-preset=${(event: CustomEvent<{ key: FindBillDates["preset"] }>) =>
-        this.#setDates(event.detail.key)}
-      @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
-        const { field, value } = event.detail;
-        if (field === "from") this.dateFrom = value;
-        else this.dateTo = value;
-        this.#dateChanged();
-      }}
-    >
-      ${this.#filterChips()}
-    </wt-date-range-filter>`;
+        heading=${label("dates")}
+        locale=${currentLocale()}
+        chosen=${this.dates.preset}
+        bottom-sheet
+        .choices=${presets.map((key) => ({ key, label: label(key) }))}
+        .from=${{
+          name: "from",
+          label: label("from"),
+          value: this.dateFrom,
+          required: true,
+          error: errorField === "from" ? error : "",
+        }}
+        .to=${{
+          name: "to",
+          label: label("to"),
+          value: this.dateTo,
+          required: true,
+          error: errorField === "to" ? error : "",
+        }}
+        @wt-date-preset=${(event: CustomEvent<{ key: FindBillDates["preset"] }>) =>
+          this.#setDates(event.detail.key)}
+        @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
+          const { field, value } = event.detail;
+          if (field === "from") this.dateFrom = value;
+          else this.dateTo = value;
+          this.#dateChanged();
+        }}
+      >
+        ${this.#filterChips()}
+      </wt-date-range-filter>
+      <span class="visually-hidden" role="status">${error}</span>`;
   }
   #header() {
     return html`<div slot="header">

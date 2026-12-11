@@ -511,6 +511,8 @@ it("a row opens on a click only while the screen is active and not busy", async 
 it("custom dates show one field error and never query until a valid range is chosen", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
+  const announcement = el.shadowRoot!.querySelector('[role="status"].visually-hidden');
+  expect(announcement?.textContent).toBe("");
   await choose(el, "custom");
   await el.updateComplete;
   const change = (name: string, value: string) =>
@@ -522,8 +524,10 @@ it("custom dates show one field error and never query until a valid range is cho
   const from = dateFilter(el).shadowRoot!.querySelector('wt-input[name="from"]')!.shadowRoot!;
   const to = dateFilter(el).shadowRoot!.querySelector('wt-input[name="to"]')!.shadowRoot!;
   const refusal = page.getByText("The date range is invalid.", { exact: true });
-  await vi.waitFor(() => expect(refusal.all()).toHaveLength(1));
-  await expect.element(refusal).toBeVisible();
+  const visibleRefusals = () =>
+    refusal.all().filter((match) => match.element().getBoundingClientRect().width > 1);
+  await vi.waitFor(() => expect(visibleRefusals()).toHaveLength(1));
+  expect(announcement?.textContent).toBe("The date range is invalid.");
   expect(words(from.querySelector('[part="error"]'))).toBe("The date range is invalid.");
   expect(from.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   expect(to.querySelector('[part="error"]')).toBeNull();
@@ -533,14 +537,14 @@ it("custom dates show one field error and never query until a valid range is cho
   await el.updateComplete;
   expect(requests(fetcher)).toHaveLength(1);
   await vi.waitFor(() => expect(to.querySelector('[part="error"]')).not.toBeNull());
-  expect(refusal.all()).toHaveLength(1);
-  await expect.element(refusal).toBeVisible();
+  expect(visibleRefusals()).toHaveLength(1);
   expect(from.querySelector('[part="error"]')).toBeNull();
   expect(words(to.querySelector('[part="error"]'))).toBe("The date range is invalid.");
   expect(to.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   change("to", "2026-10-26");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await expect.element(refusal).not.toBeInTheDocument();
+  expect(announcement?.textContent).toBe("");
   expect(Object.fromEntries(requests(fetcher)[1]!.searchParams)).toMatchObject({
     preset: "custom",
     from: "2026-10-25",
