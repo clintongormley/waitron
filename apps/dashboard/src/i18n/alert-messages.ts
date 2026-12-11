@@ -212,7 +212,7 @@ export const ALERT_MESSAGES: Readonly<
         en: "The spare copy is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue.",
         es: "La copia de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan.",
         "ca-ES":
-          "La còpia de reserva porta {seconds} segons de retard mentre {phase:spare_copy_phase}. Les vendes continuen.",
+          "La còpia al servidor en espera porta {seconds} segons de retard mentre {phase:spare_copy_phase}. Les vendes continuen.",
       },
     },
   },
@@ -908,7 +908,7 @@ export const ALERT_WORDS: Readonly<
       upload: {
         en: "changes wait to be sent to the spare",
         es: "hay cambios pendientes de enviar al servidor de reserva",
-        "ca-ES": "hi ha canvis pendents d’enviar al servidor de reserva",
+        "ca-ES": "hi ha canvis pendents d’enviar al servidor en espera",
       },
       apply: {
         en: "received changes wait to be applied",

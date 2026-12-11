@@ -1169,6 +1169,21 @@ it.each(["en", "es"])("explains affiliate rejection and refund uncertainty in %s
 });
 
 describe("regional backup and box alerts", () => {
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names the standby box in the copy delay in %s",
+    (locale) => {
+      expect(
+        alertMessage(
+          "backup.stream_behind",
+          { toSpare: true, seconds: 70, phase: "upload" },
+          locale,
+        ),
+      ).toBe(
+        "La còpia al servidor en espera porta 70 segons de retard mentre hi ha canvis pendents d’enviar al servidor en espera. Les vendes continuen.",
+      );
+    },
+  );
+
   it.each(["ca-ES", "ca-ES-valencia"] as const)("shows the backup room needed in %s", (locale) => {
     expect(
       alertMessage(
