@@ -3651,6 +3651,15 @@ for (const locale of ["en", "es"] as const) {
           ...table.foreignKeys.map((key) => ({ ...key, id: key.id + 1 })),
         ];
       }
+      const tillSessions = expected[phase].tables.till_sessions!;
+      tillSessions.columns.push({
+        name: "account_expires_at",
+        type: "TEXT",
+        notnull: 0,
+        dflt_value: null,
+        pk: 0,
+      });
+      for (const row of Object.values(tillSessions.rows)) row.account_expires_at = null;
       const refundTable = expected[phase].tables.payment_refunds!;
       refundTable.foreignKeys = [
         personKey("authorized_by", 0),

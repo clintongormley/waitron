@@ -240,7 +240,7 @@ export async function requireSession(
   sessionId: string;
   deviceId: DeviceId;
   device: DeviceBinding;
-  visit: boolean;
+  visit?: true;
 }> {
   const chosen = chosenDeviceId(deps, c);
   if (chosen === null) throw new AppError("device.unauthorized", {});
@@ -263,7 +263,7 @@ export async function requireSession(
     sessionId: row.id,
     deviceId: brandDeviceId(row.deviceId),
     device: toDeviceBinding(row.deviceId, row),
-    visit: row.visitExpiresAt !== null,
+    ...(row.visitExpiresAt !== null ? { visit: true } : {}),
   };
 }
 
