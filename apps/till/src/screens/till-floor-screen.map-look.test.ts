@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { TableSignal } from "@waitron/shared";
 import { rotatedRect, type FloorMapTable, type WtButton, type WtFloorMap } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+  resetPage,
+  textRects,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -206,6 +215,35 @@ describe("till-floor-screen: the map's look", () => {
       await resetPage();
     }
   });
+
+  it("draws all of Reserved when the label just fits a phone table", async () => {
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      const el = await mount([
+        free("t1", 0, {
+          nextReservation: { time: "20:16" },
+          today: today(0, {
+            placement: { x: 0, y: 0, width: 4.5, height: 6, shape: "rect", rotation: 0 },
+          }),
+        }),
+        free("t2", 14),
+      ]);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      el.useFloorFooter = true;
+      el.style.height = "720px";
+      const map = mapOf(el);
+      placeGlyphsFractionally(map.shadowRoot!);
+      const job = () => map.shadowRoot!.querySelector('[data-table-id="t1"] [part="job"]');
+      await expect.poll(() => job()?.textContent).toBe(en["floor.reserved"]);
+      const [word] = textRects(job()!);
+      expect(word!.right).toBeLessThanOrEqual(job()!.getBoundingClientRect().right);
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
   it("hands the map each table's look", async () => {
     const el = await mount([
       seated("t1", 0, { timingBand: "forgotten" }),

@@ -10,6 +10,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
     if (tableIds.length === 0) return [];
     const rows = await tx
       .select({
+        id: bookings.id,
         tableId: bookings.tableId,
         guestName: bookings.contactName,
         date: bookings.bookingDate,

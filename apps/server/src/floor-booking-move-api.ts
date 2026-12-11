@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, not } from "drizzle-orm";
+import { and, eq, isNull, not, notInArray } from "drizzle-orm";
 import {
   diningTables,
   needsMoving,
@@ -13,7 +13,7 @@ import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { requireTargetTable } from "./floor-today-api.js";
-import { refuseTakenOff, refuseUnfree } from "./floor-today-table.js";
+import { refuseTakenOff, refuseUnfree, todayOf } from "./floor-today-table.js";
 import type { Logger } from "./logger.js";
 import { holderOf, holdersOf } from "./parties.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
@@ -30,12 +30,18 @@ function bookingTime(value: unknown): string {
   return value;
 }
 
+async function sourceGroup(tx: Transaction, sourceId: string, takeOff: boolean) {
+  if (!takeOff) return [sourceId];
+  const { merge } = await todayOf(tx, sourceId);
+  return merge?.members.map(({ tableId }) => tableId) ?? [sourceId];
+}
+
 async function checkDestination(
   tx: Transaction,
-  sourceId: string,
+  sourceIds: string[],
   targetId: string,
 ): Promise<void> {
-  if (sourceId === targetId) throw invalid("targetId");
+  if (sourceIds.includes(targetId)) throw invalid("targetId");
   await refuseTakenOff(tx, [targetId]);
   const [active] = await tx
     .select({ id: diningTables.id })
@@ -45,14 +51,14 @@ async function checkDestination(
   await refuseUnfree(tx, [targetId]);
 }
 
-async function freeDestinations(tx: Transaction, profileId: string, sourceId: string) {
+async function freeDestinations(tx: Transaction, profileId: string, sourceIds: string[]) {
   const scope = await readZoneScope(tx, profileId);
   const tables = await tx
     .select({ id: diningTables.id, zoneId: diningTables.zoneId })
     .from(diningTables)
     .where(
       and(
-        ne(diningTables.id, sourceId),
+        notInArray(diningTables.id, sourceIds),
         tableInService(diningTables.id),
         eq(diningTables.takenOff, false),
         isNull(diningTables.needsClearingSince),
@@ -105,6 +111,10 @@ export function mountFloorBookingMoveApi(
       const session = await requireSession(deps, c, { action: "take-orders" });
       const sourceId = requireTargetTable(c.req.param("id"), "sourceId");
       const time = bookingTime(c.req.query("time"));
+      const takeOff = c.req.query("takeOff") === "true";
+      const bookingId = takeOff
+        ? requireBodyUuid(c.req.query("bookingId"), "bookingId").toLowerCase()
+        : undefined;
       const target = c.req.query("targetId");
       const targetId = target === undefined ? undefined : requireTargetTable(target, "targetId");
       const details = await withTransaction(deps.db, async (tx) => {
@@ -114,17 +124,19 @@ export function mountFloorBookingMoveApi(
           ...(targetId === undefined ? [] : [{ tableId: targetId }]),
         ]);
         await catchUpFloor(tx);
-        if (relocation === undefined || (await holderOf(tx, sourceId)) === null) return null;
+        if (relocation === undefined || (!takeOff && (await holderOf(tx, sourceId)) === null))
+          return null;
         const now = deps.clock.now().instant;
-        const booking = await relocation.read(tx, now, sourceId, time);
+        const booking = await relocation.read(tx, now, sourceId, time, bookingId);
         if (booking === null) return null;
+        const sourceIds = await sourceGroup(tx, sourceId, takeOff);
         if (targetId !== undefined) {
-          await checkDestination(tx, sourceId, targetId);
+          await checkDestination(tx, sourceIds, targetId);
           await relocation.checkDestination(tx, now, targetId, time);
         }
         const authorizers = await listActivePersonsWithPermission(tx, "booking.manage");
         if (targetId !== undefined) return { booking, authorizers };
-        const choices = await freeDestinations(tx, current.device.deviceProfileId, sourceId);
+        const choices = await freeDestinations(tx, current.device.deviceProfileId, sourceIds);
         const destinationBookings = await relocation.destinationBookings(tx, now, choices);
         return { booking, authorizers, destinationBookings };
       });
@@ -139,6 +151,7 @@ export function mountFloorBookingMoveApi(
       const id = requireBodyUuid(body.bookingId, "bookingId").toLowerCase();
       const targetId = requireTargetTable(body.targetId, "targetId");
       const time = bookingTime(body.time);
+      const takeOff = body.takeOff === true;
       const override = parseOverrideField(body.override);
       const authz = { sessionId: session.sessionId, permission: "booking.manage" };
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
@@ -149,13 +162,13 @@ export function mountFloorBookingMoveApi(
           await checkZones(tx, current, [{ tableId: sourceId }, { tableId: targetId }]);
           await authorize(tx, { ...authz, override: withCheck(override, checked) }, attempts);
           await catchUpFloor(tx);
-          if (relocation === undefined || (await holderOf(tx, sourceId)) === null)
+          if (relocation === undefined || (!takeOff && (await holderOf(tx, sourceId)) === null))
             throw new AppError("booking.invalid_transition", { bookingId: id });
-          await checkDestination(tx, sourceId, targetId);
+          await checkDestination(tx, await sourceGroup(tx, sourceId, takeOff), targetId);
           await relocation.move(
             tx,
             deps.clock.now().instant,
-            { id, sourceId, targetId, time },
+            { id, sourceId, targetId, time, takeOff },
             bookingTableOffLayout,
           );
         }),

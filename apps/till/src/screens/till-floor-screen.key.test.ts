@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -298,6 +298,35 @@ describe("till-floor-screen: the map's Key", () => {
       expect(dialogOpenUnder(el)).toBe(false);
       await userEvent.click(page.elementLocator(keyButton(keys(el)[0]!)));
       await expect.poll(() => dialogOpenUnder(el)).toBe(true);
+    });
+
+    it("keeps tables clear of the booking move button's panel and restores the map on dismissal", async () => {
+      if (!wideFloor && height < width) setLocale("es");
+      const el = await mountFull();
+      const before = places(el);
+      await change(el, {
+        refusal: {
+          booking: fill(t("floor.booked_at"), {
+            table: "The table beside the winter garden door",
+            time: "14:30",
+          }),
+          move: () => undefined,
+        },
+      });
+      const root = el.shadowRoot!;
+      const banner = root.querySelector(".map-card > [data-floor-refusal]")!;
+      const panel = banner.getBoundingClientRect();
+      const mapBounds = root.querySelector("wt-floor-map")!.getBoundingClientRect();
+      expect(mapBounds.bottom).toBeLessThanOrEqual(el.getBoundingClientRect().bottom);
+      const action = banner.shadowRoot!.querySelector('[part="action"]')!;
+      expect(pressedAt(action)).toContain(action);
+      for (const table of drawnTables(el)) {
+        const bounds = table.getBoundingClientRect();
+        expect(overlaps(bounds, panel), table.ariaLabel!).toBe(false);
+        expect(bounds.bottom, table.ariaLabel!).toBeLessThanOrEqual(mapBounds.bottom);
+      }
+      await change(el, { refusal: null });
+      expect(places(el)).toEqual(before);
     });
 
     it.each(["en", "es-ES"] as const)("leaves Try again pressable (%s)", async (lang) => {

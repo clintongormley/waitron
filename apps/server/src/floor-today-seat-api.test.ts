@@ -706,6 +706,49 @@ it("opens a due booking on an occupied table and moves only that booking after a
   expect(await heldRows(b)).toBe(0);
 });
 
+it("moves a later booking on a free joined table outside its group", async () => {
+  const { a, b, c } = await threeTables();
+  await merge(a, b, "right");
+  const bookingId = await book(b, "Garcia", "18:30");
+  await book(a, "Miller", "20:00");
+  await book(c, "Ellis", "18:15");
+  await book(c, "Jordan", "19:00");
+  const [approver] = await inTx(v, (tx) =>
+    seedPersons(tx, {
+      displayName: "Booking move approver",
+      pinHash: fixturePinHash("6666"),
+      role: "manager",
+    }),
+  );
+  const path = `/api/tables/${b}/move-booking`;
+  const query = "time=18:30&takeOff=true";
+  const get = (search: string) => app.request(`${path}?${search}`, { headers: { cookie } });
+  expect((await get(query)).status).toBe(400);
+  const exact = `${query}&bookingId=${bookingId}`;
+  const answer = await (await get(exact)).json();
+  expect(answer.booking).toEqual({ id: bookingId, time: "18:30", name: "Garcia", partySize: 4 });
+  expect(answer.destinationBookings).toContainEqual({
+    tableId: c,
+    time: "18:15",
+    name: "Ellis",
+    partySize: 4,
+  });
+  expect(answer.destinationBookings).not.toContainEqual(expect.objectContaining({ tableId: a }));
+  expect((await get(`${exact}&targetId=${a}`)).status).toBe(400);
+  const body = {
+    bookingId,
+    time: "18:30",
+    takeOff: true,
+    override: { personId: approver!.id, pin: "6666" },
+  };
+  expect((await post(path, { ...body, targetId: a })).status).toBe(400);
+  expect((await post(path, { ...body, targetId: c })).status).toBe(204);
+  const [booking] = await inTx(v, (tx) =>
+    tx.select().from(bookings).where(eq(bookings.id, bookingId)),
+  );
+  expect(booking).toMatchObject({ tableId: c, status: "booked" });
+});
+
 it("refuses a destination with a booking at the same time when staff choose it", async () => {
   const { a, b } = await threeTables();
   await book(a);

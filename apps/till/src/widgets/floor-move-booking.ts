@@ -7,6 +7,7 @@ import type { TillApi } from "../api/client.js";
 import type { FloorBookingMoveRead, TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { countText, fill, t } from "../i18n/t.js";
+import type { Refused } from "../screens/till-floor-layout-edits.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { FloorBookingWarnings, type FloorBookingHost } from "../state/floor-booking-warning.js";
 import type { FloorOtherJob } from "../state/floor-jobs.js";
@@ -21,11 +22,18 @@ import {
 import { tableChoice } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
 
+export interface BookingRefusal {
+  booking: string;
+  move?: (event: Event) => void;
+}
+export type FloorRefusal = string | BookingRefusal | null;
+
 interface Move {
   api: TillApi;
   source: TableState;
   time: string;
   session: number;
+  takeOff?: { bookingId: string; opener?: HTMLElement };
   details?: FloorBookingMoveRead;
   target?: TableState;
   checking?: FirstReadView;
@@ -38,11 +46,12 @@ interface Move {
 export class FloorBookingMove {
   #move?: Move;
   #stopRead?: () => void;
+  #takeOffContext?: readonly unknown[];
   readonly warnings: FloorBookingWarnings;
 
   constructor(
-    private host: FloorBookingHost,
-    private refresh: () => void,
+    private host: FloorBookingHost & HTMLElement,
+    private refresh: (movedFromTakeOff?: boolean) => void,
   ) {
     this.warnings = new FloorBookingWarnings(host);
   }
@@ -57,6 +66,46 @@ export class FloorBookingMove {
     if (!canChangeToday || api === undefined || source.nextReservation?.due !== true) return;
     void this.#read({ api, source, time: source.nextReservation.time, session: operatorSession });
   };
+
+  offer(booking: string | null, refused?: Refused): FloorRefusal {
+    if (booking === null || refused === undefined) return booking;
+    const { tableId, time, moveBookingId } = refused;
+    if (typeof time !== "string" || typeof moveBookingId !== "string") return { booking };
+    return {
+      booking,
+      move: (event) => {
+        const { api, canChangeToday, operatorSession, tables } = this.host;
+        const source = tables.find(({ id }) => id === tableId);
+        if (!canChangeToday || api === undefined || source === undefined) return;
+        const opener =
+          (event.currentTarget as HTMLElement).shadowRoot?.querySelector<HTMLElement>(
+            '[part="action"]',
+          ) ?? undefined;
+        opener?.focus();
+        void this.#read({
+          api,
+          source,
+          time,
+          session: operatorSession,
+          takeOff: { bookingId: moveBookingId, opener },
+        });
+      },
+    };
+  }
+
+  reconcile(zone: { activeKey?: string; view: string }, refusal: FloorRefusal): FloorRefusal {
+    const { api, operatorSession, canChangeToday } = this.host;
+    const context = [zone.activeKey, zone.view, api, operatorSession, canChangeToday];
+    const changed = !this.#takeOffContext?.every((value, i) => value === context[i]);
+    this.#takeOffContext = context;
+    if (!changed) return refusal;
+    this.clearTakeOff();
+    return typeof refusal === "object" && refusal?.move !== undefined ? null : refusal;
+  }
+
+  clearTakeOff(): void {
+    if (this.#move?.takeOff !== undefined) this.#set();
+  }
 
   #set(move?: Move): void {
     this.#stopRead?.();
@@ -88,12 +137,15 @@ export class FloorBookingMove {
     });
     this.#stopRead = stop;
     try {
-      const details = await reading.api.getMoveBooking(reading.source.id, reading.time, target?.id);
+      const details = await reading.api.getMoveBooking(
+        reading.source.id,
+        reading.time,
+        target?.id,
+        ...(reading.takeOff === undefined ? [] : ([reading.takeOff.bookingId] as const)),
+      );
       if (!this.#current(reading)) return;
-      if (
-        details === null ||
-        (move.details !== undefined && details.booking.id !== move.details.booking.id)
-      ) {
+      const expectedId = move.takeOff?.bookingId ?? move.details?.booking.id;
+      if (details === null || (expectedId !== undefined && details.booking.id !== expectedId)) {
         this.#set({ ...move, details: undefined, refusal: "booking.invalid_transition" });
         return;
       }
@@ -117,10 +169,21 @@ export class FloorBookingMove {
     const sending = { ...move, busy: true, refusal: undefined, pinError: undefined };
     this.#set(sending);
     try {
-      await api.moveBooking(move.source.id, details.booking.id, move.time, target.id, override);
+      await api.moveBooking(
+        move.source.id,
+        details.booking.id,
+        move.time,
+        target.id,
+        override,
+        ...(move.takeOff === undefined ? [] : ([true] as const)),
+      );
       if (!this.#current(sending)) return;
       this.#set();
-      this.refresh();
+      this.refresh(move.takeOff !== undefined);
+      if (move.takeOff)
+        void this.host.updateComplete.then(() =>
+          this.host.shadowRoot?.querySelector<HTMLElement>("section.screen")?.focus(),
+        );
     } catch (error) {
       if (!this.#current(sending)) return;
       const refusal = asRefusal(error)?.refused ?? "server.internal";
@@ -155,7 +218,9 @@ export class FloorBookingMove {
         message=${refusal === undefined ? "" : codeMessage(refusal)}
         message-tone=${refusal === undefined ? "" : "danger"}
         @wt-step-sheet-dismiss=${() => {
-          if (!busy && !approval) this.#set();
+          if (busy || approval) return;
+          this.#set();
+          if (move.takeOff) void this.host.updateComplete.then(() => move.takeOff?.opener?.focus());
         }}
         @wt-step-sheet-back=${() => {
           if (!busy && !approval) this.#set({ ...move, target: undefined, refusal: undefined });
@@ -190,9 +255,11 @@ export class FloorBookingMove {
     const { booking } = details;
     const summary = `${booking.name} · ${countText(booking.partySize, "floor.job_guests", "floor.job_guest")}`;
     if (target === undefined) {
+      const joinId = move.takeOff === undefined ? null : (source.today?.joinId ?? null);
       const tables = this.host.tables.filter(
         (table) =>
           table.id !== source.id &&
+          (joinId === null || table.today?.joinId !== joinId) &&
           table.party === null &&
           table.condition === "free" &&
           table.today?.takenOff !== true &&

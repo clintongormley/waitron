@@ -70,7 +70,7 @@ import {
 import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
-import { FloorBookingMove } from "../widgets/floor-move-booking.js";
+import { FloorBookingMove, type FloorRefusal } from "../widgets/floor-move-booking.js";
 import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
 import "../widgets/today-name-dialog.js";
 import type {
@@ -264,13 +264,11 @@ export class TillFloorScreen extends LitElement {
   @state() private refusedZoneId: string | null = null;
   /** The table tapped on the map that needs clearing. */
   @state() private clearing: TableState | null = null;
-  /** The table tapped that needs moving. */
   @state() private moving: TableState | null = null;
   /** The table whose details sheet is open, read afresh from `tables` on each render. */
   @state() private details: { tableId: string; restoreFocus: () => void; draft: boolean } | null =
     null;
-  /** The floor's last refusal, in its code's words. */
-  @state() private refusal: string | { booking: string } | null = null;
+  @state() private refusal: FloorRefusal = null;
   @state() private renaming: Renaming | null = null;
 
   readonly #layoutEdits = new FloorLayoutEdits({
@@ -282,9 +280,7 @@ export class TillFloorScreen extends LitElement {
     linkName: (linkId) => this.#linkName(linkId),
     mergeName: (table) => this.#mergeName(table),
     refusalText: (refused, withBookingTime) => this.#refusalText(refused, withBookingTime),
-    setRefusal: (refusal, bookedTakeOff) => {
-      this.refusal = bookedTakeOff && refusal !== null ? { booking: refusal } : refusal;
-    },
+    setRefusal: (refusal, booked) => (this.refusal = this.#bookingMove.offer(refusal, booked)),
     clearRefusedZone: () => {
       this.refusedZoneId = null;
     },
@@ -317,7 +313,9 @@ export class TillFloorScreen extends LitElement {
   #rereadTimer?: { stop(): void };
 
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
-  readonly #bookingMove = new FloorBookingMove(this, () => this.#requestFloorRefresh());
+  readonly #bookingMove = new FloorBookingMove(this, (moved) =>
+    this.#requestFloorRefresh(undefined, moved),
+  );
   readonly #deliveryMove = new FloorDeliveryMove(this, () => this.#requestFloorRefresh());
 
   constructor() {
@@ -346,6 +344,7 @@ export class TillFloorScreen extends LitElement {
     super.disconnectedCallback();
     this.ownerDocument.removeEventListener("keydown", this.#onPageKey);
     this.#layoutEdits.disconnected();
+    this.#bookingMove.clearTakeOff();
     clearTimeout(this.#reminderTimer);
     this.#rereadTimer?.stop();
     this.#rereadTimer = undefined;
@@ -385,9 +384,9 @@ export class TillFloorScreen extends LitElement {
     if (this.details !== null && !this.tables.some((table) => table.id === this.details!.tableId))
       this.details = null;
     this.#zone = this.#zoneOnScreen();
-    // Retiring is judged against the zone now on screen, and can put back what a drop drew.
     this.#layoutEdits.retireStale();
     this.#zone = this.#zoneOnScreen();
+    this.refusal = this.#bookingMove.reconcile(this.#zone, this.refusal);
     this.#layoutEdits.reconcileDialogs();
     if (this.renaming !== null && this.#renameShown(this.renaming) === undefined) {
       if (this.renaming.refusal !== null) this.refusal = codeMessage(this.renaming.refusal.code);
@@ -869,7 +868,8 @@ export class TillFloorScreen extends LitElement {
     ></till-today-name-dialog>`;
   }
 
-  #requestFloorRefresh(detail?: FloorRefreshDetail): void {
+  #requestFloorRefresh(detail?: FloorRefreshDetail, movedBooking?: boolean): void {
+    if (movedBooking) this.refusal = null;
     this.dispatchEvent(new CustomEvent("floor-refresh", { detail, bubbles: true, composed: true }));
   }
 
@@ -1083,7 +1083,7 @@ export class TillFloorScreen extends LitElement {
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
     const showMapCard = showMap && (!this.wideFloor || onMap.length > 0);
-    const bookingRefusal = typeof this.refusal === "object" ? this.refusal?.booking : undefined;
+    const bookingRefusal = typeof this.refusal === "object" ? this.refusal : null;
     return html`
       <section
         class="screen"
@@ -1134,7 +1134,7 @@ export class TillFloorScreen extends LitElement {
                 </p>`
         }
         ${floorRefusal(typeof this.refusal === "string" ? this.refusal : null)}
-        ${showMapCard || offline ? nothing : floorBookingRefusal(bookingRefusal ?? null)}
+        ${showMapCard || offline ? nothing : floorBookingRefusal(bookingRefusal)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1256,7 +1256,7 @@ export class TillFloorScreen extends LitElement {
       notice: this.showOfflineNotice
         ? offlineFloorNotice(this.offlineAt, this.#retryOfflineFloor, this.offlineRetrying)
         : nothing,
-      refusal: typeof this.refusal === "string" ? null : (this.refusal?.booking ?? null),
+      refusal: typeof this.refusal === "string" ? null : this.refusal,
       unplaced,
       activeKey,
       showMap,

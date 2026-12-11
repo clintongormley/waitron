@@ -8,7 +8,9 @@ export interface TableRemoval {
     tableIds: readonly string[],
     fromDate: string,
     throughDate: string,
-  ): Promise<readonly { tableId: string; guestName: string; date: string; time: string }[]>;
+  ): Promise<
+    readonly { id: string; tableId: string; guestName: string; date: string; time: string }[]
+  >;
   deleteRefusals?(
     tx: Transaction,
     tableIds: readonly string[],

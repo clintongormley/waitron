@@ -5,7 +5,9 @@ import {
   tableMerges,
   floorResetTables,
   floorZones,
+  readVenueClock,
 } from "@waitron/db";
+import { civilDateOf } from "@waitron/reporting";
 import type { TableRemoval } from "@waitron/module";
 import { floorBookingWindows } from "@waitron/venue-service";
 import { groupStep, AppError, NEW_TABLE_SIZE } from "@waitron/shared";
@@ -127,6 +129,9 @@ async function refuseBooked(
         tableId: booked.tableId,
         date: booked.date,
         time: booked.time,
+        ...(booked.date === civilDateOf(now, (await readVenueClock(tx)).timeZone)
+          ? { moveBookingId: booked.id }
+          : {}),
       });
   }
 }

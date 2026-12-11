@@ -87,13 +87,18 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
     return result;
   },
   relocation: {
-    async read(tx, now, tableId, shownTime) {
+    async read(tx, now, tableId, shownTime, takeOffBookingId) {
       const { date, time } = await venueWallClockAt(tx, now);
-      if (!isDue(shownTime, time)) return null;
+      if (takeOffBookingId === undefined && !isDue(shownTime, time)) return null;
       const [booking] = await tx
         .select({ id: bookings.id, name: bookings.contactName, partySize: bookings.partySize })
         .from(bookings)
-        .where(bookedAtMinute(tableId, date, shownTime))
+        .where(
+          and(
+            bookedAtMinute(tableId, date, shownTime),
+            takeOffBookingId === undefined ? undefined : eq(bookings.id, takeOffBookingId),
+          ),
+        )
         .orderBy(asc(bookings.bookingTime), asc(bookings.id))
         .limit(1);
       return booking === undefined ? null : { ...booking, time: shownTime };
@@ -122,13 +127,13 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const { date } = await venueWallClockAt(tx, now);
       await refuseBookedAtMinute(tx, date, tableId, shownTime);
     },
-    async move(tx, now, { id, sourceId, targetId, time: shownTime }, checkLayout) {
+    async move(tx, now, { id, sourceId, targetId, time: shownTime, takeOff }, checkLayout) {
       const { date, time } = await venueWallClockAt(tx, now);
       const [source] = await tx
         .select({ id: bookings.id })
         .from(bookings)
         .where(and(eq(bookings.id, id), bookedAtMinute(sourceId, date, shownTime)));
-      if (source === undefined || !isDue(shownTime, time))
+      if (source === undefined || (!takeOff && !isDue(shownTime, time)))
         throw new AppError("booking.invalid_transition", { bookingId: id });
       await refuseBookedAtMinute(tx, date, targetId, shownTime);
       await updateBooking(tx, id, { tableId: targetId }, checkLayout);

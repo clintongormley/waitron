@@ -421,9 +421,14 @@ export class FloorApi extends InvoiceDeliveryApi {
     tableId: string,
     time: string,
     targetId?: string,
+    takeOffBookingId?: string,
   ): Promise<FloorBookingMoveRead | null> {
     const query = new URLSearchParams({ time });
     if (targetId !== undefined) query.set("targetId", targetId);
+    if (takeOffBookingId !== undefined) {
+      query.set("takeOff", "true");
+      query.set("bookingId", takeOffBookingId);
+    }
     return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
   }
   getDueBookingWarnings(rows: readonly FloorBookingSlot[]): Promise<FloorBookingWarning[]> {
@@ -438,12 +443,14 @@ export class FloorApi extends InvoiceDeliveryApi {
     time: string,
     targetId: string,
     override?: { personId: string; pin: string },
+    takeOff?: true,
   ): Promise<void> {
     return this.#request(`/api/tables/${tableId}/move-booking`, "POST", {
       bookingId,
       time,
       targetId,
       override,
+      takeOff,
     });
   }
   getSeatBooking(tableId: string): Promise<FloorSeatBooking | null> {

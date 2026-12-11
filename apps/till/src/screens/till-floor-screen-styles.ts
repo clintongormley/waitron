@@ -98,6 +98,10 @@ export const tillFloorScreenStyles = css`
     pointer-events: none;
   }
 
+  wt-banner[data-floor-refusal]::part(action) {
+    pointer-events: auto;
+  }
+
   .screen > wt-banner[data-floor-refusal] {
     inset-block-start: var(--wt-space-3);
     inset-inline: var(--wt-space-3);
@@ -107,10 +111,6 @@ export const tillFloorScreenStyles = css`
 
   .screen:has(> [data-floor-columns]) > wt-banner[data-floor-refusal] {
     inset-inline-end: 50%;
-  }
-
-  [data-floor-map]::part(job) {
-    padding-inline: var(--wt-space-1);
   }
 
   :is([data-delivery-move], [data-booking-move]) > wt-choice-tile + wt-choice-tile {
