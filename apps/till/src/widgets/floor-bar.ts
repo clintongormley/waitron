@@ -511,7 +511,7 @@ export function floorZoneControls(
                     >
                       ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
                       <wt-menu-row label=${name}
-                        >${counterZoneAlertDot(alert)}${count === undefined ? nothing : html`<span class="floor-counter-ready" data-mark="ready">${readyText(count)}</span>`}</wt-menu-row
+                        >${count === undefined ? nothing : html`<span class="floor-counter-ready" data-mark="ready">${readyText(count)}</span>`}${counterZoneAlertDot(alert)}</wt-menu-row
                       >
                     </button>`,
                 ),

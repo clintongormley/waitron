@@ -1307,8 +1307,8 @@ Back closes the window and keeps you on the same screen.
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
 dot in either place means an order is late. Look under **Other jobs** for the order number and
-how long it has been preparing. Tap the job or the card to open that counter’s list, where amber
-and red minutes mark late orders under **Preparing**.
+how long it has been preparing. A red job names the station to chase. Tap the job or the card to
+open that counter’s list, where amber and red minutes mark late orders under **Preparing**.
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.

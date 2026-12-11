@@ -109,7 +109,11 @@ it("marks only this Counter's Preparing orders as they cross their kitchen deadl
   setLocale("en-GB");
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   const now = Date.parse("2026-12-05T10:15:45Z");
-  const preparationTiming = { overdueAt: now + 15_000, forgottenAt: now + 30_000 };
+  const preparationTiming = {
+    overdueAt: now + 15_000,
+    forgottenAt: now + 30_000,
+    forgottenStationName: "Bar",
+  };
   vi.setSystemTime(now);
   try {
     const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {

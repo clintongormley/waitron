@@ -1276,6 +1276,7 @@ describe("the counter's tab list", () => {
     expect(preparing?.preparationTiming).toEqual({
       overdueAt: Date.parse("2026-12-05T10:16:00.000Z"),
       forgottenAt: Date.parse("2026-12-05T10:21:00.000Z"),
+      forgottenStationName: "Barra",
     });
     await makeReady(v, counterBill, "Caña");
     await queuedAgo(v, counterBill, 20);

@@ -8,7 +8,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
+import { floorChaseTitle, MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
@@ -271,7 +271,9 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                   @click=${() => actions.openCounter(job.zoneId)}
                 >
                   ${jobTitle(
-                    t(job.kind === "forgotten" ? "floor.job_chase" : "floor.job_overdue"),
+                    job.kind === "forgotten"
+                      ? floorChaseTitle(job.preparationTiming.forgottenStationName)
+                      : t("floor.job_overdue"),
                     Number.isFinite(job.since) ? elapsedAgo(job.since, now) : undefined,
                   )}
                   <span class="floor-job-detail"

@@ -1389,9 +1389,9 @@ Atrás la cierra y te deja en la misma pantalla.
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
 selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
 preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En
-**Otras tareas** verás el número del pedido y cuánto tiempo lleva en preparación. Toca la tarea o
-la tarjeta para abrir la lista de ese mostrador. En **En preparación**, los minutos en ámbar o rojo
-marcan los pedidos retrasados.
+**Otras tareas** verás el número del pedido y cuánto tiempo lleva en preparación. Una tarea roja
+indica en qué estación preguntar. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
+En **En preparación**, los minutos en ámbar o rojo marcan los pedidos retrasados.
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala

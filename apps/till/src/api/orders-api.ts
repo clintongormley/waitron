@@ -58,6 +58,7 @@ export interface OrderPreviewItem {
 export interface CounterPreparationTiming {
   overdueAt: number;
   forgottenAt: number;
+  forgottenStationName: string;
 }
 
 /** `GET /api/orders/counter-waiting`: a counter order the counter is still waiting on. A `placed`

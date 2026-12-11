@@ -310,6 +310,7 @@ function kitchenSignals(
 export interface CounterPreparationTiming {
   overdueAt: number;
   forgottenAt: number;
+  forgottenStationName: string;
 }
 
 function counterPreparationTiming(
@@ -320,15 +321,17 @@ function counterPreparationTiming(
     if (line.state === "ready") continue;
     const queuedAt = Date.parse(line.queuedAt);
     if (!Number.isFinite(queuedAt)) continue;
+    const forgottenAt = queuedAt + line.forgottenAfterMinutes * 60_000;
+    const firstForgotten =
+      timing === undefined || forgottenAt < timing.forgottenAt
+        ? { forgottenAt, forgottenStationName: line.stationName }
+        : { forgottenAt: timing.forgottenAt, forgottenStationName: timing.forgottenStationName };
     timing = {
       overdueAt: Math.min(
         timing?.overdueAt ?? Infinity,
         queuedAt + line.overdueAfterMinutes * 60_000,
       ),
-      forgottenAt: Math.min(
-        timing?.forgottenAt ?? Infinity,
-        queuedAt + line.forgottenAfterMinutes * 60_000,
-      ),
+      ...firstForgotten,
     };
   }
   return timing;

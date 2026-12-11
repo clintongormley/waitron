@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { counterReadyZones } from "../state/counter-ready.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../screens/till-floor-screen.js";
 import type { TillShell } from "./till-shell.js";
@@ -46,6 +47,7 @@ async function counterBar(
   if (options.floorCounters) {
     const floor = document.createElement("till-floor-screen");
     floor.counterCards = options.floorCounters;
+    floor.counterReady = counterReadyZones(options.floorCounters);
     el.append(floor);
     await floor.updateComplete;
   }
@@ -143,7 +145,7 @@ it.each(["counter", "floor"] as const)(
       const counters = [
         {
           ...shop,
-          ready: [],
+          ready: [{ orderNumber: 42, label: null }],
           preparing: 1,
           parked: 0,
           timedPreparing: [
@@ -152,7 +154,11 @@ it.each(["counter", "floor"] as const)(
               orderNumber: 43,
               label: null,
               since: now,
-              preparationTiming: { overdueAt: now + 5_000, forgottenAt: now + 35_000 },
+              preparationTiming: {
+                overdueAt: now + 5_000,
+                forgottenAt: now + 35_000,
+                forgottenStationName: "Bar",
+              },
             },
           ],
         },
@@ -162,7 +168,14 @@ it.each(["counter", "floor"] as const)(
         allowedZoneCount: 2,
         ...(screen === "floor"
           ? { floorCounters: counters }
-          : { counterFloorContext: { zones: [], tables: [], ready: [], counters } }),
+          : {
+              counterFloorContext: {
+                zones: [],
+                tables: [],
+                ready: counterReadyZones(counters),
+                counters,
+              },
+            }),
       });
       await vi.advanceTimersByTimeAsync(0);
       const dot = (id: string) =>
@@ -171,6 +184,8 @@ it.each(["counter", "floor"] as const)(
       expect(dot("shop")).toBeNull();
       await vi.advanceTimersByTimeAsync(20_000);
       expect(dot("shop")?.getAttribute("data-mark")).toBe("overdue");
+      const ready = bar.querySelector('[data-floor-counter-zone="shop"] [data-mark="ready"]');
+      expect(ready?.compareDocumentPosition(dot("shop")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(dot("deli")).toBeNull();
       await vi.advanceTimersByTimeAsync(20_000);
       expect(dot("shop")?.getAttribute("data-mark")).toBe("forgotten");

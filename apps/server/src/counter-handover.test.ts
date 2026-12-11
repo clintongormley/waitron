@@ -20,6 +20,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { listCounterWaiting, markCollected } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
+import { createStation } from "./kitchen.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { parkOrder } from "./working-order-open.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -899,7 +900,11 @@ describe("GET /api/orders/counter-waiting", () => {
       zoneId: zones.ticket_then_pay,
       readyAt: null,
       sentAt: expect.any(String),
-      preparationTiming: { overdueAt: expect.any(Number), forgottenAt: expect.any(Number) },
+      preparationTiming: {
+        overdueAt: expect.any(Number),
+        forgottenAt: expect.any(Number),
+        forgottenStationName: expect.any(String),
+      },
       items: [
         { lineId: expect.any(String), name: "Cake", quantity: "1.000", note: null, extras: [] },
       ],
@@ -1016,6 +1021,10 @@ describe("GET /api/orders/counter-waiting", () => {
         .innerJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
         .where(eq(workingOrderLines.workingOrderId, id))
         .orderBy(workingOrderLines.lineNo);
+      const { id: coldBar } = await createStation(tx, {
+        name: "Cold bar",
+        thresholds: { warmAfterMinutes: 6, overdueAfterMinutes: 7, forgottenAfterMinutes: 9 },
+      });
       const times = ["2026-12-09T12:00:00.000Z", "2026-12-09T12:10:00.000Z", earlier];
       for (const [index, item] of items.entries()) {
         const at = times[index]!;
@@ -1026,13 +1035,18 @@ describe("GET /api/orders/counter-waiting", () => {
       }
       await advanceTicketItem(tx, items[0]!.id, "preparing");
       await advanceTicketItem(tx, items[0]!.id, "ready");
+      await tx
+        .update(ticketItems)
+        .set({ stationId: coldBar })
+        .where(eq(ticketItems.id, items[1]!.id));
     });
 
     expect(await waitingRow(id)).toMatchObject({
       sentAt: earlier,
       preparationTiming: {
         overdueAt: Date.parse("2026-12-09T12:15:00Z"),
-        forgottenAt: Date.parse("2026-12-09T12:20:00Z"),
+        forgottenAt: Date.parse("2026-12-09T12:19:00Z"),
+        forgottenStationName: "Cold bar",
       },
     });
   });

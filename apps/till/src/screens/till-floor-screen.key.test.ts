@@ -182,14 +182,22 @@ describe("till-floor-screen: the map's Key", () => {
               orderNumber: 43,
               label: null,
               since: 0,
-              preparationTiming: { overdueAt: 500, forgottenAt: 1_500 },
+              preparationTiming: {
+                overdueAt: 500,
+                forgottenAt: 1_500,
+                forgottenStationName: "Bar",
+              },
             },
             {
               id: "waiting-44",
               orderNumber: 44,
               label: null,
               since: 0,
-              preparationTiming: { overdueAt: 1_500, forgottenAt: 3_000 },
+              preparationTiming: {
+                overdueAt: 1_500,
+                forgottenAt: 3_000,
+                forgottenStationName: "Bar",
+              },
             },
           ],
         },
@@ -247,7 +255,7 @@ describe("till-floor-screen: the map's Key", () => {
       serviceMode: null,
       movableDishes: [],
       items: [],
-      preparationTiming: { overdueAt, forgottenAt },
+      preparationTiming: { overdueAt, forgottenAt, forgottenStationName: "Cold bar" },
     };
     const counterCards = counterZoneSummaries(
       counters,
@@ -259,7 +267,11 @@ describe("till-floor-screen: the map's Key", () => {
           orderNumber: 44,
           readyAt: sentAt,
           counts: { ...order.counts, waiting: 0, ready: 1 },
-          preparationTiming: { overdueAt: overdueAt - 60_000, forgottenAt: overdueAt - 5_000 },
+          preparationTiming: {
+            overdueAt: overdueAt - 60_000,
+            forgottenAt: overdueAt - 5_000,
+            forgottenStationName: "Cold bar",
+          },
         },
       ],
       [],
@@ -295,7 +307,7 @@ describe("till-floor-screen: the map's Key", () => {
     expect(mark()).toBe("forgotten");
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
     const button = page.getByRole("button", {
-      name: /Chase the kitchen.*12 min.*No\. 43 · Anna · Downstairs bar/,
+      name: /Chase the Cold bar.*12 min.*No\. 43 · Anna · Downstairs bar/,
     });
     await expect.element(button, { timeout: 2_000 }).toBeVisible();
     const selected: unknown[] = [];
