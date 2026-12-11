@@ -2603,6 +2603,21 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=no-join-requests]")).toBe(t("printers.join_none", "es-ES"));
   });
 
+  it("offers full-size Deny then Pair on the waiting print agent", async () => {
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    const buttons = [...q(el, "[data-test=join-row-j1]")!.querySelectorAll("wt-button")];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Rechazar", "Emparejar"]);
+    expect(buttons.map((button) => button.variant)).toEqual(["secondary", "primary"]);
+    for (const button of buttons)
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  });
+
   it("denies only on the confirming second click, then reloads the queue", async () => {
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });

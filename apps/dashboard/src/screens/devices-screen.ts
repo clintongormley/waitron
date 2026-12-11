@@ -73,7 +73,11 @@ import {
 } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { pairingRequestCard, pairingRequestStyles } from "../widgets/pairing-request-card.js";
+import {
+  pairingRequestButtons,
+  pairingRequestCard,
+  pairingRequestStyles,
+} from "../widgets/pairing-request-card.js";
 import { type ChoicePrinter, pagePrinterChoices, printerChoiceDetail } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
@@ -1830,17 +1834,17 @@ export class DevicesScreen extends LitElement {
     >`;
   }
 
-  #renderDeny(request: JoinRequestRow, fromNumber: boolean): TemplateResult {
+  #renderNumberDeny(request: JoinRequestRow): TemplateResult {
     const armed = sameAsk(this.armedDeny, request);
     const label = t(armed ? "printers.join_deny_confirm" : "printers.join_deny");
     return html`<wt-button
-      class=${fromNumber && !armed ? "number-deny" : nothing}
+      class=${!armed ? "number-deny" : nothing}
       variant=${armed ? "danger" : "secondary"}
-      data-test=${fromNumber ? "pair-deny" : `join-deny-${request.id}`}
+      data-test="pair-deny"
       aria-label=${`${label} ${waitingName(request)}`}
       ?disabled=${this.checking || this.denying !== null}
       ?loading=${sameAsk(this.denying, request)}
-      @click=${() => void this.#deny(request, fromNumber)}
+      @click=${() => void this.#deny(request, true)}
       >${label}</wt-button
     >`;
   }
@@ -1889,19 +1893,19 @@ export class DevicesScreen extends LitElement {
                   ? html`<span class="being-paired" data-test=${`being-paired-${request.id}`}
                       >${fill("devices.being_paired_by", { name: request.pairingBy.name })}</span
                     >`
-                  : html`${this.#renderDeny(request, false)}
-                      <wt-button
-                        variant=${
-                          held && this.pendingJoins.length === 1 && !sameAsk(this.denying, request)
-                            ? "primary"
-                            : "secondary"
-                        }
-                        data-test=${`pair-${request.id}`}
-                        aria-label=${fill("devices.pair_title", { name: waitingName(request) })}
-                        ?disabled=${!held || sameAsk(this.denying, request)}
-                        @click=${() => void this.#openPair(request)}
-                        >${t("devices.pair")}</wt-button
-                      >`,
+                  : pairingRequestButtons({
+                      requestId: request.id,
+                      name: waitingName(request),
+                      pairTestId: `pair-${request.id}`,
+                      confirmDeny: sameAsk(this.armedDeny, request),
+                      denyDisabled: this.checking || this.denying !== null,
+                      denying: sameAsk(this.denying, request),
+                      pairDisabled: !held || sameAsk(this.denying, request),
+                      primaryPair:
+                        held && this.pendingJoins.length === 1 && !sameAsk(this.denying, request),
+                      onDeny: () => void this.#deny(request, false),
+                      onPair: () => void this.#openPair(request),
+                    }),
             }),
         )}
       </ul>`;
@@ -2137,7 +2141,7 @@ export class DevicesScreen extends LitElement {
                 @click=${() => void this.#submitPair()}
                 >${t("devices.pair")}</wt-button
               >`
-            : this.#renderDeny(request, true)
+            : this.#renderNumberDeny(request)
         }
       </wt-form-actions>
     </wt-modal>`;

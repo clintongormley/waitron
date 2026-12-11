@@ -95,7 +95,11 @@ import {
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { PageTestPages } from "../widgets/page-test-pages.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
-import { pairingRequestCard, pairingRequestStyles } from "../widgets/pairing-request-card.js";
+import {
+  pairingRequestButtons,
+  pairingRequestCard,
+  pairingRequestStyles,
+} from "../widgets/pairing-request-card.js";
 import {
   equipmentLabelItems,
   equipmentLabelWindow,
@@ -2496,25 +2500,14 @@ export class PrintersScreen extends LitElement {
       details: request.previouslyDenied
         ? html`<div>${t("printers.join_previously_denied")}</div>`
         : nothing,
-      actions: html`
-        <wt-button
-          variant="primary"
-          size="sm"
-          data-test="join-review-${request.id}"
-          aria-label=${`${t("printers.join_review")} ${request.label}`}
-          @click=${() => void this.#openRequest(request.id)}
-          >${t("printers.join_review")}</wt-button
-        >
-        <wt-button
-          variant="danger"
-          size="sm"
-          data-test="join-deny-${request.id}"
-          data-armed=${armed ? "true" : nothing}
-          aria-label=${`${armed ? t("printers.join_deny_confirm") : t("printers.join_deny")} ${request.label}`}
-          @click=${() => this.#onDeny(request.id)}
-          >${armed ? t("printers.join_deny_confirm") : t("printers.join_deny")}</wt-button
-        >
-      `,
+      actions: pairingRequestButtons({
+        requestId: request.id,
+        name: request.label,
+        pairTestId: `join-review-${request.id}`,
+        confirmDeny: armed,
+        onDeny: () => this.#onDeny(request.id),
+        onPair: () => void this.#openRequest(request.id),
+      }),
     });
   }
 

@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { relativeTime } from "./relative-time.js";
 
 export const pairingRequestStyles = css`
@@ -78,4 +79,48 @@ export function pairingRequestCard({
       </div>
     </wt-card>
   </li>`;
+}
+
+export function pairingRequestButtons({
+  requestId,
+  name,
+  pairTestId,
+  onDeny,
+  onPair,
+  confirmDeny = false,
+  denyDisabled = false,
+  denying = false,
+  pairDisabled = false,
+  primaryPair = true,
+}: {
+  requestId: string;
+  name: string;
+  pairTestId: string;
+  onDeny: () => void;
+  onPair: () => void;
+  confirmDeny?: boolean;
+  denyDisabled?: boolean;
+  denying?: boolean;
+  pairDisabled?: boolean;
+  primaryPair?: boolean;
+}): TemplateResult {
+  const deny = t(confirmDeny ? "printers.join_deny_confirm" : "printers.join_deny");
+  return html`<wt-button
+      variant=${confirmDeny ? "danger" : "secondary"}
+      data-test=${`join-deny-${requestId}`}
+      data-armed=${confirmDeny ? "true" : nothing}
+      aria-label=${`${deny} ${name}`}
+      ?disabled=${denyDisabled}
+      ?loading=${denying}
+      @click=${onDeny}
+      >${deny}</wt-button
+    >
+    <wt-button
+      variant=${primaryPair ? "primary" : "secondary"}
+      data-test=${pairTestId}
+      aria-label=${fill("devices.pair_title", { name })}
+      ?disabled=${pairDisabled}
+      @click=${onPair}
+      >${t("devices.pair")}</wt-button
+    >`;
 }

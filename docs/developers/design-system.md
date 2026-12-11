@@ -790,7 +790,10 @@ What each element sends, and what its code does not show at a glance:
   phrase in the first minute of a past time. From one minute, the usual elapsed time takes over.
 - `pairingRequestCard` sits in a `pairing-requests` list under the pairing heading. Add
   `pairingRequestStyles` to the screen and pass the name, request instant, any request details and
-  the screen’s actions. The card shares the row between **Add a device** and **Add an agent**.
+  the screen’s actions. Use `pairingRequestButtons` for the full-size Deny and Pair buttons in
+  that order. The screen still decides what each button does, whether it is available and
+  whether Pair is primary. A Deny that requires a second press uses the danger variant for its
+  confirmation. **Add a device** and **Add an agent** share this row.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` — `{ value }`.
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
