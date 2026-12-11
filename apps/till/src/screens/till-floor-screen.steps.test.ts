@@ -436,6 +436,21 @@ describe("till-floor-screen: a table's order warning", () => {
       },
     );
 
+    it("grows only the quiet card, not the cards beside it", async () => {
+      await page.viewport(800, 1280);
+      const el = await mount([
+        seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
+        seated({ id: "t2", label: "T2" }),
+        seated({ id: "t3", label: "T3" }),
+      ]);
+      const [quiet, beside, other] = ["t1", "t2", "t3"].map((id) =>
+        cardOf(el, id).getBoundingClientRect(),
+      );
+      expect(beside!.top).toBeCloseTo(quiet!.top, 0);
+      expect(beside!.height).toBeCloseTo(other!.height, 0);
+      expect(beside!.height).toBeLessThan(quiet!.height - 88);
+    });
+
     it.each([
       ["en", en],
       ["es", es],
