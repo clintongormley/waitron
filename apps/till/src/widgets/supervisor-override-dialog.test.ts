@@ -745,7 +745,7 @@ describe("drawn as a step inside a sheet", () => {
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
     await expect.element(alert()).toHaveTextContent("Wrong PIN.");
-    expect(t("box_time.admin_refused.pin_invalid")).toBe("Wrong PIN.");
+    expect(t("override.step_pin_invalid")).toBe("Wrong PIN.");
     expect(filledDots(el)).toBe(0);
 
     el.error = { code: "pin.throttled", personId: "sup-1" };

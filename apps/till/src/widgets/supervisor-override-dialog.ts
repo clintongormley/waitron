@@ -524,8 +524,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   #refusalText(code: string): string {
-    if (this.step && code === "pin.invalid") return t("box_time.admin_refused.pin_invalid");
-    if (this.step && code === "pin.throttled") return t("box_time.admin_refused.pin_throttled");
+    if (this.step && code === "pin.invalid") return t("override.step_pin_invalid");
+    if (this.step && code === "pin.throttled") return t("override.step_pin_throttled");
     return overrideErrorText(code);
   }
 

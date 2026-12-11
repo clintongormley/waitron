@@ -913,6 +913,8 @@ export const en = {
   "override.no_supervisors": "Nobody here can approve this",
   "override.error": "Could not authorize.",
   "override.throttled": "Too many wrong PINs. PIN entry is locked for {n} s.",
+  "override.step_pin_invalid": "Wrong PIN.",
+  "override.step_pin_throttled": "Too many wrong PINs.",
   // Held (parked) orders
   "held.label_prompt": "Name this order (optional)",
   "held.discard": "Discard",
@@ -4008,6 +4010,8 @@ export const es: Record<StringKey, string> = {
   "override.no_supervisors": "Aquí nadie puede aprobarlo",
   "override.error": "No se pudo autorizar.",
   "override.throttled": "Demasiados PIN incorrectos. El teclado está bloqueado durante {n} s.",
+  "override.step_pin_invalid": "PIN incorrecto.",
+  "override.step_pin_throttled": "Demasiados PIN incorrectos.",
   "held.label_prompt": "Nombra este pedido (opcional)",
   "held.discard": "Descartar",
   "waiting.hand_over": "Entregado",
