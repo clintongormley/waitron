@@ -65,8 +65,8 @@ export function footMessageDrawn(): boolean {
  * The holder of a drawn foot message, inside a zero-height `.foot-anchor` standing on the foot's
  * line: it floats `--wt-space-2` above that line, `--wt-foot-message-inset` in from each side, and
  * scrolls once taller than `--wt-foot-message-room`, which its container sets along with
- * `data-scrolls`. Its padding leaves room for the box's shadow, which the holder would otherwise
- * clip, until it scrolls; it takes no presses.
+ * `data-scrolls`. Its padding leaves room for the box's shadow and, above it, a ✕'s label, which
+ * the holder would otherwise clip, until it scrolls; it takes no presses.
  */
 export const footMessageStyles = css`
   .foot-anchor {
@@ -77,7 +77,7 @@ export const footMessageStyles = css`
 
   .foot-message {
     --bleed-inline: var(--wt-space-5);
-    --bleed-start: var(--wt-space-4);
+    --bleed-start: var(--wt-space-6);
     --bleed-end: var(--wt-space-6);
     position: absolute;
     inset-inline: calc(var(--wt-foot-message-inset, 0px) - var(--bleed-inline));
