@@ -337,6 +337,15 @@ describe("a bill moved between service modes sends each dish to the kitchen once
     });
     expect(printed).toMatchObject({ status: 200, json: { owed: "10.00" } });
     expect(await toCounter(party, prepayZone)).toMatchObject({ status: 200 });
+    expect(venue.db.all(sql`select zone_id from working_orders where id = ${id}`)).toEqual([
+      { zone_id: venue.zoneId },
+    ]);
+    expect(
+      await send(venue.app, venue.cookie, "GET", "/api/bills?owed=true&counter=true"),
+    ).toMatchObject({
+      status: 200,
+      json: { rows: expect.arrayContaining([expect.objectContaining({ workingOrderId: id })]) },
+    });
     expect(kitchenItems(id)).toEqual({ items: 0, fired: 0 });
     expect(await cashContribution(id, "10.00")).toMatchObject({
       status: 200,

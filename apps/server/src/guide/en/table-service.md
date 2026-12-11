@@ -587,7 +587,8 @@ under **Ready to hand over** to take payment and hand over the order in one step
 that uses collection numbers, the till prints a number slip if the guest pays the full balance
 while the food is still being prepared. Paying from **Ready to hand over** leaves them with the
 invoice they already have. If the printed bill has dishes still waiting for payment on a pay-first
-table, those dishes are sent when the bill is paid.
+table, open it in **Find a bill** on a till that can take payments for the table's zone. Payment
+sends the waiting dishes.
 
 ## Refund from a receipt {#give-money-back}
 
