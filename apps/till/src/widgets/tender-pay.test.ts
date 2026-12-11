@@ -1238,6 +1238,8 @@ describe("till-tender-pay", () => {
         .getByRole("button", { name: t("card.simulation_attempting") })
         .click();
       expect(collect).toHaveBeenCalledWith({ simulationOutcome: "attempting" });
+      await el.updateComplete;
+      expect(query(el, ".collecting .prompt")!.textContent).toBe(t("bill_pay.sending_title"));
     });
 
     it("does not label a real reader as the instant simulator when no default is set", async () => {

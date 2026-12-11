@@ -2901,6 +2901,13 @@ describe("till-bill-pay-dialog: the reader and printer on a handheld", () => {
     await click(el, "[data-demo-reader-declined]");
     expect(confirmed).toStrictEqual([{ simulationOutcome: "declined" }]);
 
+    el.busy = true;
+    el.readerPaymentInFlight = true;
+    await el.updateComplete;
+    expect(root(el).querySelector("till-card-waiting")).toBeNull();
+    el.busy = false;
+    el.readerPaymentInFlight = false;
+
     el.equipment = equipmentWith(null);
     el.asked = null;
     el.preview = null;

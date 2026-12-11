@@ -404,9 +404,10 @@ export class TenderPayCard {
 
   renderCollecting() {
     const { host } = this.#options;
+    const prompt = host.cardProvider === "simulator" ? "bill_pay.sending_title" : "card.collecting";
     return html`
       <div class="summary collecting">
-        ${readerStopPending(host.readerStop?.status) ? nothing : html`<p class="prompt">${t("card.collecting")}</p>`}
+        ${readerStopPending(host.readerStop?.status) ? nothing : html`<p class="prompt">${t(prompt)}</p>`}
       </div>
       <div class="actions">
         ${

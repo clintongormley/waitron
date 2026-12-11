@@ -2429,7 +2429,10 @@ export class TillBillPayDialog extends LitElement {
     this.#feedback.dismiss("refusal");
     const reader =
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
-    this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
+    this.#sent =
+      reader === null || simulationOutcome !== undefined
+        ? null
+        : sentCard(reader, preview.charged!);
     const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
     const own = ownInvoiceAt(this, preview.applied);
     const ownLine = own === null ? this.savedInvoice : own.line;
