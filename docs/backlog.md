@@ -1016,6 +1016,10 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
   email relay). [Detail](backlog/replication-cloud.md#a1438-code-waitron-and-cloud-share-published-like-ui-core-owner-2026-11-08)
 
+- **A2003. Demo setup and going live (owner, 2026-12-11).** Connect Demo setup to verified-account
+  sign-up once Cloud adopts the shared demo signing format. At go-live, carry the preparation box's
+  setup into a fresh real database and keep the Cloud venue and menu address.
+
 - **Everything needing a third box or a Cloud peer** (bundle of 8, 1 important, size L, waits for another entry). Holds A1205, A1275, A1276. [Detail](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
 
 _Formerly _Afterwards_ and _Cloud connection integration_._ Detail: [backlog/replication-cloud.md](backlog/replication-cloud.md).

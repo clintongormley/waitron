@@ -3,11 +3,13 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  pairingDemoPayload,
   pairingPayload,
   pairingV4Payload,
   pairingV5Payload,
   pairingVenueName,
   PAIRING_VENUE_NAME_MAX,
+  verifyPairingDemoProof,
   verifyPairingProof,
   verifyPairingV4Proof,
   verifyPairingV5Proof,
@@ -20,6 +22,7 @@ import {
   createLeaseIssuer,
   verifyLease,
   validateSpanishNif,
+  type PairingDemoClaims,
   type PairingV4Action,
   type PairingV4Claims,
   type PlannedHandoverConfirmation,
@@ -110,6 +113,22 @@ assert.deepEqual(
     now,
   ),
   pairV4,
+);
+const pairDemo: PairingDemoClaims = {
+  ...pairV4,
+  action: "complete",
+  args: ["ES", "Demo Cafe", ["High Street", "", "12345", "Madrid", ""], "Demo Cafe Ltd"],
+};
+const bytesDemo = pairingDemoPayload(pairDemo);
+assert.deepEqual(
+  verifyPairingDemoProof(
+    bytesDemo.toString("base64url"),
+    sign(null, bytesDemo, keys.privateKey).toString("base64url"),
+    origin,
+    "complete",
+    now,
+  ),
+  pairDemo,
 );
 const claims = {
   origin,

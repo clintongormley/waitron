@@ -1,4 +1,5 @@
 export {
+  pairingDemoPayload,
   pairingPayload,
   pairingV4Payload,
   pairingV5Payload,
@@ -6,10 +7,12 @@ export {
   pairingVenueName,
   PAIRING_VENUE_NAME_MAX,
   verifyPairingProof,
+  verifyPairingDemoProof,
   verifyPairingV4Proof,
   verifyPairingV5Proof,
   PairingError,
   type PairingClaims,
+  type PairingDemoClaims,
   type PairingAction,
   type PairingV4Action,
   type PairingV4Operation,

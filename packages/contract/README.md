@@ -1,7 +1,7 @@
 # Shared Cloud signing formats and the Spanish tax number check
 
 Use `@waitron/contract` inside Waitron when you need the bytes that a box and Cloud
-sign and verify, or Waitron's check of a Spanish tax number. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`,
+sign and verify, or Waitron's check of a Spanish tax number. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`, `waitron-cloud-pair-demo-v1`,
 `waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1`,
 `waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats for Node.js,
 and, for Node.js or a browser, the check Waitron uses for a Spanish tax number.
@@ -31,6 +31,22 @@ For setup-time Cloud sign-in, use `pairingV5Payload` and `verifyPairingV5Proof`.
 Give them the same action tuples and claim fields as v4. The v5 encoder writes
 `waitron-cloud-pair-v5` as the first field of the signed array. Each verifier
 accepts only the marker for its own version.
+
+For demo setup, use `pairingDemoPayload` and `verifyPairingDemoProof` with `PairingDemoClaims`.
+The signed array is `["waitron-cloud-pair-demo-v1", origin, action, requestId, publicKey, "test", issuedAt, args]`.
+Give `args` the tuple for the action you are signing.
+
+| Action     | Arguments                                      |
+| ---------- | ---------------------------------------------- |
+| `start`    | `[redirectUri, state, codeChallenge]`          |
+| `redeem`   | `[code, codeVerifier]`                         |
+| `status`   | `[]`                                           |
+| `complete` | `[countryCode, venueName, address, legalName]` |
+
+Use the same address tuple and field limits as v5. Supply a non-empty legal name.
+Cloud must record the demo marker when the attempt starts and check the same marker,
+request ID and box key on later actions. Cloud checks the callback, binds the verified account
+and enforces the one-demo rule.
 
 For an installed box, use `encodeMachine` and `verifyMachine`. `readMachineClaims` returns unverified
 claims. For ordinary machine requests, verify them with the stored installation key. Use `createLeaseIssuer` to sign access leases and give

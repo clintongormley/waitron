@@ -1,16 +1,19 @@
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import {
   isPairingV4Profile,
+  pairingDemoPayload,
   pairingPayload,
   pairingV4Payload,
   pairingV5Payload,
   pairingVenueName,
+  verifyPairingDemoProof,
   verifyPairingProof,
   verifyPairingV4Proof,
   verifyPairingV5Proof,
   PairingError,
   PAIRING_VENUE_NAME_MAX,
   type PairingClaims,
+  type PairingDemoClaims,
   type PairingV4Claims,
 } from "../index.js";
 const keys = generateKeyPairSync("ed25519");
@@ -296,6 +299,65 @@ const v5Vector = [
 ];
 const checkV5 = (envelope: ReturnType<typeof signed>) =>
   verifyPairingV5Proof(envelope.payload, envelope.signature, v4.origin, "complete", now);
+
+const demoProfile = ["ES", "Demo Cafe", profile[2], "Demo Cafe Ltd"] as const;
+const demoVector = (action: string, args: unknown) => [
+  "waitron-cloud-pair-demo-v1",
+  v4.origin,
+  action,
+  v4.requestId,
+  v4.publicKey,
+  "test",
+  now,
+  args,
+];
+const checkDemo = (
+  envelope: ReturnType<typeof signed>,
+  action: PairingDemoClaims["action"] = "complete",
+) => verifyPairingDemoProof(envelope.payload, envelope.signature, v4.origin, action, now);
+
+const demoRequests = [
+  { ...v4, action: "start", args: [callback, state, challenge] },
+  { ...v4, action: "redeem", args: [code, verifier] },
+  { ...v4, action: "status", args: [] },
+  { ...v4, action: "complete", args: demoProfile },
+] satisfies PairingDemoClaims[];
+
+it.each(demoRequests)("encodes the exact demo $action tuple", (request) => {
+  expect(pairingDemoPayload(request).toString()).toBe(
+    JSON.stringify(demoVector(request.action, request.args)),
+  );
+});
+
+it("recovers the signed claims throughout a demo setup attempt", () => {
+  for (const request of demoRequests) {
+    const bytes = pairingDemoPayload(request);
+    const envelope = {
+      payload: bytes.toString("base64url"),
+      signature: sign(null, bytes, keys.privateKey).toString("base64url"),
+    };
+    expect(checkDemo(envelope, request.action)).toEqual(request);
+  }
+});
+
+it("refuses the other marker even with the verifier's own completion tuple", () => {
+  const invalid = expect.objectContaining({ code: "invalid_proof" });
+  expect(() => checkDemo(signed([...v5Vector.slice(0, -1), demoProfile]))).toThrow(invalid);
+  expect(() => checkV5(signed(demoVector("complete", profile)))).toThrow(invalid);
+});
+
+it("refuses the other completion tuple even with the verifier's own marker", () => {
+  const invalid = expect.objectContaining({ code: "invalid_proof" });
+  const taxedProfile = [profile[0], profile[1], profile[2], "123456789", profile[4]];
+  expect(() => checkDemo(signed(demoVector("complete", taxedProfile)))).toThrow(invalid);
+  expect(() => checkV5(signed([...v5Vector.slice(0, -1), demoProfile]))).toThrow(invalid);
+});
+
+it("refuses an empty demo legal name", () => {
+  expect(() =>
+    checkDemo(signed(demoVector("complete", [...demoProfile.slice(0, -1), ""]))),
+  ).toThrow(expect.objectContaining({ code: "invalid_proof" }));
+});
 
 it("encodes the exact v5 pairing tuple", () => {
   expect(pairingV5Payload(complete)).toEqual(Buffer.from(JSON.stringify(v5Vector)));
