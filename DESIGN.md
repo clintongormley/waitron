@@ -1035,10 +1035,14 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
   build plan's size, not the drawing). Approved 30 Nov, C1–C6 by picker.
-- **Station (kitchen) screens and the pass:** reached through `till/aj`; notes on station screens
-  and tickets `mockups/2026-11-29-station-notes/html/` frames 1–5. Spec: till redesign §9.9; plan
-  `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved 26 Nov;
-  notes 29 Nov. The boards themselves have no drawing.
+- **Station (kitchen) screens and the pass:** reached through `till/aj` (approved 26
+  Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12` (one header row
+  with the Waitron logo and a ⋮ menu, the shared kitchen card, Overview, merged stations, Pass
+  display, profile change, tablet and phone). Spec: `2026-12-11-a2008-kitchen-boards-design.md` §3. Approved 11 Dec
+  ("Yes, write it up", spec §1). Notes on tickets: `mockups/2026-11-29-station-notes/html/`
+  frames 1–5 (frame 5's speech-mark icon is the boards' note icon too). Spec: till redesign §9.9;
+  plan `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved
+  29 Nov.
 
 ### Dashboard
 
@@ -1052,7 +1056,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `staff-`, `products-`, `printers-` and `floor-plans-today-vs-rows.png`, with Devices `m7`. Spec:
   none; the owner's answer in `desk/done/20261207-1148-p-a1906-phone-rows.md`. Approved 7 Dec.
 - **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
-  `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec.
+  `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec. The Pass
+  switch's words on the Kitchen screen tab: `mockups/2026-12-11-kitchen-boards/png/k11`, spec
+  `2026-12-11-a2008-kitchen-boards-design.md` §3.13, approved 11 Dec.
 - **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
   `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
 - **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
@@ -1156,7 +1162,7 @@ keeps its redesign's top bars, sheet heads, choice tiles, course pill and Find a
 
 ### Screens with no approved drawing
 
-Setup's master-key pages, Box status, the rota page, the staff list, the kitchen and pass boards,
-the till's PIN screen, and any other screen with no entry above: the screen as built on `main` is
-its current design. A change to how it looks gets a drawing approved by the owner first. Owner,
-7 Dec 2026, "Yes, until a look change (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-undrawn-screens.md`).
+Setup's master-key pages, Box status, the rota page, the staff list, the till's PIN screen, and
+any other screen with no entry above: the screen as built on `main` is its current design. A
+change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 2026, "Yes, until
+a look change (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-undrawn-screens.md`).
