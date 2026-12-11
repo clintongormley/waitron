@@ -193,9 +193,11 @@ it("shows the running period and an empty department in shared phone rows", asyn
 it.each([390, 732])("aligns the department band and period rows at %ipx", async (width) => {
   await page.viewport(width, 844);
   const el = await mount(answering(withWinterHours));
-  el.style.marginInline = "16px";
+  const tableWidth = width - 32;
+  el.style.inlineSize = `${tableWidth}px`;
   const grid = await loaded(el);
   await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(true);
+  expect(grid.getBoundingClientRect().width).toBe(tableWidth);
 
   const introLink = el.shadowRoot!.querySelector(".intro a")!;
   const department = cell(grid, "department:restaurant", "period")!;
@@ -213,7 +215,7 @@ it.each([390, 732])("aligns the department band and period rows at %ipx", async 
     fontWeight: "600",
     lineHeight: "21px",
   });
-  expect.soft(getComputedStyle(department)).toMatchObject({
+  expect.soft(getComputedStyle(cell(grid, "department:bar", "period")!)).toMatchObject({
     paddingBlockStart: "8px",
     paddingBlockEnd: "8px",
   });
