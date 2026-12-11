@@ -78,9 +78,10 @@ export class TillProfileDialog extends LitElement {
       return this.#feedback.shows("choice") ? t("form.fix_fields") : "";
     return this.#feedback.message(
       {
-        notice: codeMessage(notice.code),
-        recovery:
-          notice.code === "device.payment_in_progress" ? t("profile.payment_recovery") : undefined,
+        notice:
+          notice.code === "device.payment_in_progress"
+            ? t("profile.payment_recovery")
+            : codeMessage(notice.code),
       },
       new Set(),
       t("form.fix_fields"),

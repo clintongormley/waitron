@@ -1080,7 +1080,7 @@ const chargedClockRefusal = {
 };
 const refusals = [
   ["one line", { code: "bill.nothing_outstanding" }, 1],
-  ["five lines", chargedClockRefusal, 5],
+  ["three lines", chargedClockRefusal, 3],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
   sizes.flatMap(([width, height]) =>

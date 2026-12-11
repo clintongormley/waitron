@@ -29,7 +29,7 @@ import {
 } from "./wt-form-actions.js";
 
 /** The space a drawn foot message keeps below it, above the foot's line, and above it, under the
- * window's top. */
+ * window's heading. */
 const FOOT_MESSAGE_ENDS = 16;
 
 @customElement("wt-dialog")
@@ -681,10 +681,23 @@ export class WtDialog extends LitElement {
   private readonly messageResize = new ResizeObserver(() => this.syncMessageTabStop());
   private observedMessage: HTMLElement | null = null;
 
+  /** Where the window's heading ends, as it stands with its body scrolled to the top: a drawn
+   * message never rises above it. */
+  private headingBottom(): number {
+    const fixed = this.renderRoot.querySelector(".header");
+    if (fixed) return fixed.getBoundingClientRect().bottom;
+    const body = this.renderRoot.querySelector<HTMLElement>(".body")!;
+    const heading = [...body.querySelectorAll(":scope > .heading-row, :scope > .description")].at(
+      -1,
+    );
+    if (heading) return heading.getBoundingClientRect().bottom + body.scrollTop;
+    return this.dialog.getBoundingClientRect().top + this.dialog.clientTop;
+  }
+
   /** The footer's message scrolls once it is taller than the room left to it, and is then a tab
    * stop, so it can be scrolled from the keyboard where the browser does not make it one itself.
-   * A drawn message's room is the window above its foot, less a space at each end; the window and
-   * the box are watched rather than the holder, whose size that room sets. */
+   * A drawn message's room is the window between its heading and its foot, less a space at each
+   * end; the window and the box are watched rather than the holder, whose size that room sets. */
   private syncMessageTabStop(): void {
     const message = this.renderRoot.querySelector<HTMLElement>(
       ".footer > .form-message, .foot-message",
@@ -697,7 +710,10 @@ export class WtDialog extends LitElement {
       this.observedMessage = message;
     }
     if (message?.classList.contains("foot-message")) {
-      const room = message.parentElement!.offsetTop - FOOT_MESSAGE_ENDS;
+      const room =
+        message.parentElement!.getBoundingClientRect().top -
+        this.headingBottom() -
+        FOOT_MESSAGE_ENDS;
       message.style.setProperty("--wt-foot-message-room", `${room}px`);
       message.toggleAttribute(
         "data-scrolls",

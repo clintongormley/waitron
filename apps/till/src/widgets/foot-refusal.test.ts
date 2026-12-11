@@ -12,11 +12,14 @@ import "./foot-refusal.js";
 import "./bill-pay-dialog.js";
 import "./supervisor-override-dialog.js";
 import "./profile-dialog.js";
+import "./device-zones-dialog.js";
+import "./custom-item-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import { refusalText } from "./pay-refusal.js";
+import { codeMessage } from "../i18n/codes.js";
 import { pressCashKeys } from "../../test/cash-pay.js";
 
 beforeEach(() => setLocale("en"));
@@ -677,4 +680,116 @@ describe("in a window with one line of body", () => {
       expect(within(box.shadowRoot!.querySelector("wt-banner")!, panel(dialog))).toBe(true);
     },
   );
+});
+
+describe("under the window's heading", () => {
+  it.each(sizes)(
+    "at %i×%i keeps Switch profile's title whole above the box",
+    async (width, height) => {
+      await viewport(width, height);
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-profile-dialog"]>(
+        "till-profile-dialog",
+        {
+          open: true,
+          profiles: [{ id: "pr-counter", name: "Counter till" }],
+          activeProfileId: "pr-counter",
+          notice: { code: "device.payment_in_progress" },
+        },
+      );
+      const box = await shownBox(el);
+      const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+      const title = dialog.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
+      const shown = box.shadowRoot!.querySelector("wt-banner")!.getBoundingClientRect();
+      const clip = box.parentElement!.getBoundingClientRect();
+      expect(Math.max(shown.top, clip.top)).toBeGreaterThanOrEqual(title.bottom);
+    },
+  );
+});
+
+const zones = [
+  {
+    id: "bar",
+    name: "Bar",
+    departmentId: "dept",
+    departmentName: "Restaurant",
+    serviceMode: "prepay",
+  },
+  {
+    id: "room",
+    name: "Room",
+    departmentId: "dept",
+    departmentName: "Restaurant",
+    serviceMode: "table_tab",
+  },
+  {
+    id: "terrace",
+    name: "Terrace",
+    departmentId: "dept",
+    departmentName: "Restaurant",
+    serviceMode: "table_tab",
+  },
+];
+
+const seen = (node: Element) => node.checkVisibility({ visibilityProperty: true });
+
+describe("a long form's summary", () => {
+  it.each(sizes)(
+    "at %i×%i on Zones is not drawn over the zones field's own error, which shows in full",
+    async (width, height) => {
+      await viewport(width, height);
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-device-zones-dialog"]>(
+        "till-device-zones-dialog",
+        {
+          open: true,
+          selection: {
+            profileId: "profile",
+            snapshot: "scope",
+            adjusted: false,
+            saved: true,
+            selectedZoneIds: ["bar", "room"],
+            startingZoneId: "bar",
+            startingZoneFrom: "device",
+            zones,
+          },
+        } as never,
+      );
+      el.refusal = { code: "device_zones.invalid", field: "selectedZoneIds" };
+      await el.updateComplete;
+      await expect.poll(() => deepAll(el, "till-foot-refusal").length).toBe(1);
+      await frames(4);
+      const own = el.shadowRoot!.querySelector<HTMLElement>("[data-zones-error]")!;
+      expect(own.textContent).toBe(codeMessage("device_zones.invalid"));
+      expect(seen(own)).toBe(true);
+      expect(pressable(own)).toBe(true);
+      expect(deepAll(el, "till-foot-refusal").filter(seen)).toEqual([]);
+    },
+  );
+
+  it("on Custom item at 390 is drawn where no field's own error lies under it", async () => {
+    await viewport(390, 844);
+    const { el } = await mountWidget<HTMLElementTagNameMap["till-custom-item-dialog"]>(
+      "till-custom-item-dialog",
+      {
+        stations: [
+          { id: "11111111-1111-4111-8111-111111111111", name: "Kitchen" },
+          { id: "22222222-2222-4222-8222-222222222222", name: "Bar" },
+        ],
+        rates: ["0.00", "4.00", "10.00", "21.00"],
+        takeaway: true,
+      } as never,
+    );
+    await el.updateComplete;
+    const input = deepAll<HTMLInputElement>(
+      el.shadowRoot!.querySelector("wt-input[name=name]")!.shadowRoot!,
+      "input",
+    )[0]!;
+    input.value = "Cake";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-custom-add]")!.click();
+    const box = await shownBox(el);
+    await frames(4);
+    expect(box.textContent!.trim()).toBe(t("form.fix_fields"));
+    expect(seen(box)).toBe(true);
+  });
 });

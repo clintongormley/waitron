@@ -3675,6 +3675,28 @@ test("a long drawn message in a one-line window is capped at the room above the 
   }
 });
 
+test.each([false, true])(
+  "a long drawn message never rises above the window's heading (fixed heading: %s), and scrolls in the room under it",
+  async (fixed) => {
+    drawFootMessages();
+    const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+    const el = await footed("<p>Choose how this is paid</p>", words.join(" "));
+    el.toggleAttribute("fixed-heading", fixed);
+    await el.updateComplete;
+    const holder = el.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+    const heading = el.shadowRoot!.querySelector(".heading-row")!;
+    await vi.waitFor(() =>
+      expect(holder.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        heading.getBoundingClientRect().bottom,
+      ),
+    );
+    expect(holder.tabIndex).toBe(0);
+    expect(holder.scrollHeight).toBeGreaterThan(holder.clientHeight);
+    const footer = el.shadowRoot!.querySelector(".footer")!.getBoundingClientRect();
+    expect(footer.top - holder.getBoundingClientRect().bottom).toBe(8);
+  },
+);
+
 test("a sticky element with z-index 1 in the window's body does not paint over the drawn message", async () => {
   drawFootMessages();
   const el = await footed(

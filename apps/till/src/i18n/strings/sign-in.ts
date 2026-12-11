@@ -90,6 +90,8 @@ export const catalanSignInAndShell = {
   "press_buzz.label": "Vibra quan es prem un botó",
   "problem_report.title": "Informa d’un problema",
   "profile.open": "Perfil",
+  "profile.payment_recovery":
+    "No es pot canviar de perfil mentre hi ha un cobrament amb targeta en curs en aquest dispositiu.",
   "refusal.close_message": "Tanca el missatge",
   "schedule.open": "El meu horari",
   "shell.language": "Idioma",
@@ -132,6 +134,8 @@ export const valencianSignInAndShell = {
   "login.not_person": "No eres {name}?",
   "override.enter_pin": "Introduïx el seu PIN",
   "override.no_supervisors": "Ací ningú no ho pot aprovar.",
+  "profile.payment_recovery":
+    "No es pot canviar de perfil mentres hi ha un cobrament amb targeta en curs en este dispositiu.",
   "unsaved.heading": "Vols descartar els canvis sense guardar?",
   "unsaved.message": "Els canvis encara no s’han guardat.",
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
