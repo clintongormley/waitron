@@ -6,7 +6,7 @@ import { addGroupedTabRound, addTabRound } from "./testing/order-writer-fixture.
 import { updateOrderLine } from "./testing/order-writer-fixture.js";
 import { setRoutingCell } from "@waitron/venue-service";
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   assignMenuToVenue,
@@ -580,9 +580,7 @@ describe("served by quantity (§12 item 5)", () => {
       .where(eq(ticketItems.workingOrderLineId, s.croq.id));
     expect(ticket!.firedAt).not.toBeNull();
     expect(ticket!.stationId).not.toBeNull();
-    expect(suite.db.all(sql`select id from device_profiles where kitchen_views <> '{}'`)).toEqual(
-      [],
-    );
+    expect(await withTransaction(suite.db, VENUE_SERVICE.readStationScreens)).toEqual([]);
 
     await serve(v, s.partyId, [{ lineId: s.croq.id, quantity: "4" }]);
 

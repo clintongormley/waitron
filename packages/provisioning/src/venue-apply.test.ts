@@ -7,7 +7,7 @@ import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
 import { stampDeployment } from "@waitron/db";
 import { nodeId } from "@waitron/shared";
-import { sql, eq } from "drizzle-orm";
+import { and, sql, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -23,6 +23,7 @@ import {
   readSettings,
   deviceProfiles,
   kitchenCourses,
+  kitchenStations,
   settings as businessDaySettingsTable,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -753,14 +754,17 @@ describe("applyVenue", () => {
       },
     ]);
 
-    // Through the table definition: a raw read of the JSON `capabilities` column returns the
-    // encoded text.
+    const [defaultStation] = await suite.db
+      .select({ id: kitchenStations.id })
+      .from(kitchenStations)
+      .where(and(eq(kitchenStations.isDefault, true), eq(kitchenStations.active, true)));
     const profiles = await suite.db
       .select({
         name: deviceProfiles.name,
         starter: deviceProfiles.starter,
         formFactor: deviceProfiles.formFactor,
         capabilities: deviceProfiles.capabilities,
+        kitchenViews: deviceProfiles.kitchenViews,
         inactivity_timeout_seconds: deviceProfiles.inactivityTimeoutSeconds,
       })
       .from(deviceProfiles)
@@ -771,6 +775,7 @@ describe("applyVenue", () => {
         starter: null,
         formFactor: "kds",
         capabilities: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
+        kitchenViews: { station: { stationIds: [defaultStation!.id], zoneIds: null } },
         inactivity_timeout_seconds: null,
       },
       {
@@ -793,6 +798,7 @@ describe("applyVenue", () => {
           "clock-in",
           "close-deferred",
         ],
+        kitchenViews: {},
         inactivity_timeout_seconds: 300,
       },
       {
@@ -809,6 +815,7 @@ describe("applyVenue", () => {
           "hand-over-orders",
           "clock-in",
         ],
+        kitchenViews: {},
         inactivity_timeout_seconds: 300,
       },
     ]);

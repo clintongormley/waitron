@@ -3161,6 +3161,9 @@ for (const locale of ["en", "es"] as const) {
         { name: "kitchen_views", type: "TEXT", notnull: 1, dflt_value: "'{}'", pk: 0 },
       );
       const printerLinks = Object.values(expected[phase].tables.device_profile_printers!.rows);
+      const defaultStation = Object.entries(expected[phase].tables.kitchen_stations!.rows).find(
+        ([, row]) => row.is_default === 1,
+      );
       for (const profile of Object.values(profileTable.rows)) {
         const lists: Record<string, { ids: unknown[]; defaultId: unknown }> = {};
         for (const row of printerLinks
@@ -3172,7 +3175,10 @@ for (const locale of ["en", "es"] as const) {
           if (row.is_default === 1) list.defaultId = id;
         }
         profile.printer_lists = lists;
-        profile.kitchen_views = {};
+        profile.kitchen_views =
+          profile.form_factor === "kds"
+            ? { station: { stationIds: [defaultStation![0]], zoneIds: null } }
+            : {};
       }
       delete expected[phase].tables.device_profile_printers;
       delete phases[phase]!.device_profile_printers;
