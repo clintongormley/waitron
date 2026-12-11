@@ -749,21 +749,13 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 ### Users, sign-in and the dashboard shell
 
 - **A2010. One account section on every device, so staff never need the dashboard (owner,
-  2026-12-11).** Design one shared "you" section: your details, change PIN, clock in and out,
-  breaks, My hours and My schedule. It is used on the till, handhelds and kitchen screens, and the
-  dashboard's Account settings window becomes the same section plus a sign-in methods part
-  (password, passkeys, authenticator, Google) for dashboard users only. My hours and My schedule
-  leave the sidebar's Team section for the account menu. A staff member's first PIN is chosen
-  either from the invitation email, on a page asking only for a PIN, or on the till with a manager
-  setting them up. A kitchen screen gets a corner button: PIN, then the whole section, then back to
-  the board signed out after one action or a few idle seconds; it is switched on per kitchen device
-  profile, and dish moves stay recorded against the screen (A1848 stands). The owner chose "design
-  once, dashboard reuses": the 11 December critique's ten findings on today's window (three names
-  for one window, a forced edit form with no reason, a Google row nobody can use, language in two
-  places, the theme choice drawn as a solid block) are fixed inside that design, not polished
-  first. Next: shape the section and draw frames for approval. Critique:
-  `apps/dashboard/.impeccable/critique/2026-12-11T15-27-39Z__src-screens-profile-screen-ts.md`
-  (not committed).
+  2026-12-11).** You (clocking, My hours, My schedule, Change PIN, language, phone) opens from the
+  till's ☰ name row, from Someone else… on any till's sign-in and from a kitchen screen's ⋮ for
+  anyone with a PIN; the dashboard's account menu gains My hours and My schedule, and Account
+  settings gets one name, one Edit form and a Sign-in tab. Emailed codes replace invitation and
+  reset links; Forgot PIN? on the till; a manager's Set someone's PIN is the offline fallback.
+  Demo people get first and last names. Approved drawings; build queued.
+  [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)
 
 - **A1089: account-access recovery needs an authenticated decision when no offered sign-in works.**
   The passkey refusal offers retry, password entry and an emailed password reset. These do not
