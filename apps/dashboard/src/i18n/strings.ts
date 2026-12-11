@@ -894,7 +894,7 @@ export const en = {
   "modifiers.delete_retry": "Try again",
   "modifiers.delete_loading": "Checking which products use this list…",
   "modifiers.delete_warning_intro": "This can't be undone.",
-  "modifiers.delete_preview_error": "The delete preview could not be loaded.",
+  "action.delete_preview_error": "The delete preview could not be loaded.",
   "modifiers.affected_products": "Products that lose this list",
   // Option lists, the Options tab and its form. The three names are
   // deliberately different things: `name` is what staff see, `customer_name` is what the diner is
@@ -6260,7 +6260,7 @@ export const es: Record<StringKey, string> = {
   "modifiers.delete_retry": "Reintentar",
   "modifiers.delete_loading": "Comprobando qué productos usan esta lista…",
   "modifiers.delete_warning_intro": "Esta acción no se puede deshacer.",
-  "modifiers.delete_preview_error": "No se pudo cargar la vista previa de eliminación.",
+  "action.delete_preview_error": "No se pudo cargar la vista previa de eliminación.",
   "modifiers.affected_products": "Productos que pierden esta lista",
   // Ver el bloque en `en` para qué significa cada uno de los tres nombres.
   "options.title": "Opciones",

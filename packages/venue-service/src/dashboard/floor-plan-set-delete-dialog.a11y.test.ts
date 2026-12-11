@@ -48,7 +48,7 @@ describe.each(["light", "dark"] as const)("Floor plan set delete dialog (%s)", (
     if (state === "loading")
       expect(dialogRoot(el).querySelector("[role=status] wt-spinner")).not.toBeNull();
     if (state === "read-failed")
-      expect(dialogRoot(el).querySelector("[data-test=delete-retry]")).not.toBeNull();
+      expect(dialogRoot(el).querySelector("[data-first-read-retry]")).not.toBeNull();
     if (state === "used" || state === "refused") expect(picker).not.toBeNull();
     if (state === "unused") expect(picker).toBeNull();
     await expectNoA11yViolations(host);

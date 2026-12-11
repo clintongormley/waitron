@@ -680,7 +680,7 @@ it("Delete… says when the impact cannot be read, and reads it again on Try aga
   await expect.poll(() => dialog.readError).toBe("What deleting it changes could not be read.");
   fail = false;
   await dialog.updateComplete;
-  deleteActions(dialog).querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+  deleteActions(dialog).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => dialog.impact).toEqual(dinnerImpact);
   expect(dialog.readError).toBe("");
 });

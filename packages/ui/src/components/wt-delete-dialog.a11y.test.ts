@@ -121,7 +121,7 @@ describe.each(["light", "dark"] as const)("delete dialog a11y (%s)", (theme) => 
     }
     if (state.copy && "refused" in state.copy) {
       expect(el.shadowRoot!.querySelector("[data-refused-line]")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector('[data-test="delete-retry"]')).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=delete-refused-retry]")).not.toBeNull();
     }
     await expectNoA11yViolations(host);
   });

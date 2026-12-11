@@ -36,6 +36,7 @@ import {
 } from "./units-address.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { deletePreviewReadError } from "../widgets/dashboard-read-notice.js";
 import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
 import {
   unitDecimalExample,
@@ -59,6 +60,7 @@ type UnitDeletion = {
   unit: Unit;
   impact: DeleteImpact | null;
   readError: string;
+  readUnreachable?: boolean;
   actionError: string;
 };
 
@@ -144,8 +146,7 @@ export class UnitsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      if (this.deleting)
-        this.deleting = { ...this.deleting, readError: codeMessage(codeOf(error)) };
+      if (this.deleting) this.deleting = { ...this.deleting, ...deletePreviewReadError(error) };
     },
   );
   @state() private units: UnitWithProductCount[] = [];
@@ -441,7 +442,7 @@ export class UnitsScreen extends LitElement {
         this.deleting =
           impact.target.id === id
             ? { ...this.deleting, impact, readError: "" }
-            : { ...this.deleting, readError: codeMessage("connection.failed") };
+            : { ...this.deleting, ...deletePreviewReadError(undefined) };
       })
       .catch(() => undefined);
   }
@@ -778,6 +779,7 @@ export class UnitsScreen extends LitElement {
       .loading=${target.impact === null && target.readError === ""}
       .submitting=${this.busy}
       .readError=${target.readError}
+      .readUnreachable=${target.readUnreachable === true}
       .actionError=${target.actionError}
       .copy=${copy}
       .opener=${this.focusTarget}

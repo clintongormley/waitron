@@ -4,6 +4,8 @@ import { formatMoney } from "@waitron/shared";
 import { baseStyles, type WtRowActions } from "@waitron/ui";
 import type { WaiterFloatApi, WaiterFloatSummary } from "../api/waiter-float-api.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 
 export type WaiterFloatMenuOptions = {
   api: Pick<WaiterFloatApi, "readWaiterFloat">;
@@ -24,6 +26,7 @@ export function waiterFloatMenu(options: WaiterFloatMenuOptions | undefined) {
 export class TillWaiterFloatMenu extends LitElement {
   static override styles = [
     baseStyles,
+    ...firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -34,9 +37,11 @@ export class TillWaiterFloatMenu extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface-lifted);
       }
+      [data-keep-open] {
+        margin: var(--wt-space-2) var(--wt-space-5) var(--wt-space-3);
+      }
       dl,
-      dd,
-      p {
+      dd {
         margin: 0;
       }
       dl {
@@ -88,7 +93,7 @@ export class TillWaiterFloatMenu extends LitElement {
 
   @property({ attribute: false }) options?: WaiterFloatMenuOptions;
   @state() private snapshot?: WaiterFloatSummary | null;
-  @state() private failed = false;
+  @state() private failure?: FailedReadView;
   #owner?: WtRowActions;
   #request?: AbortController;
   #open = false;
@@ -115,7 +120,7 @@ export class TillWaiterFloatMenu extends LitElement {
     ) {
       this.#request?.abort();
       this.snapshot = undefined;
-      this.failed = false;
+      this.failure = undefined;
       if (this.#open) void this.#read();
     }
   }
@@ -134,12 +139,12 @@ export class TillWaiterFloatMenu extends LitElement {
     this.#request?.abort();
     const request = new AbortController();
     this.#request = request;
-    this.failed = false;
+    this.failure = undefined;
     try {
       const { float } = await this.options.api.readWaiterFloat({ signal: request.signal });
       if (!request.signal.aborted) this.snapshot = float;
-    } catch {
-      if (!request.signal.aborted) this.failed = true;
+    } catch (error) {
+      if (!request.signal.aborted) this.failure = failedTillRead(error, "waiter_float.read_failed");
     }
   }
 
@@ -156,11 +161,10 @@ export class TillWaiterFloatMenu extends LitElement {
   }
 
   override render() {
-    if (this.failed)
-      return html`<p role="status">${t("waiter_float.unavailable")}</p>
-        <wt-button data-keep-open variant="ghost" @click=${() => void this.#read()}
-          >${t("clock.retry")}</wt-button
-        >`;
+    if (this.failure)
+      return html`<div data-keep-open>
+        ${firstReadNotice(this.failure, () => this.#read(), true)}
+      </div>`;
     if (this.snapshot === undefined) return nothing;
     if (this.snapshot === null)
       return this.options?.canMove

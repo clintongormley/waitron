@@ -290,11 +290,12 @@ describe("ClockingController", () => {
     expect(f.settled).not.toHaveBeenCalled();
   });
 
-  it("a read answering for another person shows a failed read, not that person's clock", async () => {
+  it("a clock read for another person fails without marking the box unreachable", async () => {
     const f = fixture();
     f.api.getClockState.mockResolvedValue(clock("working", "luis-in", "luis"));
     await f.controller.start("ana");
     expect(f.snapshot()).toMatchObject({ state: null, reading: false, error: "read" });
+    expect(f.snapshot().readUnreachable).toBeUndefined();
   });
 
   it("a write answering for another person is settled from a fresh read of this person's clock, never from that answer", async () => {

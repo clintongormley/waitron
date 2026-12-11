@@ -246,9 +246,6 @@ export class MenuPreviewPanel extends LitElement {
       .help {
         font-size: var(--wt-font-size-sm);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .result {
         padding: var(--wt-space-3) var(--wt-space-4);
         border: 1px solid var(--wt-color-border);
@@ -460,20 +457,14 @@ export class MenuPreviewPanel extends LitElement {
             return this.retryPublicationConnection();
           });
     if (this.failed)
-      return html`<p class="error" role="alert" data-test="preview-error">
-          ${this.failureReason || t("menu_preview.error")}
-        </p>
-        <div>
-          <wt-button
-            variant="secondary"
-            data-test="preview-retry"
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              this.#retryPreview();
-            }}
-            >${t("menus.retry")}</wt-button
-          >
-        </div>`;
+      return dashboardReadNotice(
+        undefined,
+        (event) => {
+          event.stopPropagation();
+          this.#retryPreview();
+        },
+        this.failureReason || t("menu_preview.error"),
+      );
     if (this.preview === null) return this.#firstRead.render("preview-loading");
     return nothing;
   }

@@ -3,7 +3,14 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
-import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import {
+  QueryController,
+  codeMessage,
+  codeOf,
+  currentLocale,
+  isUnreachableReadError,
+} from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   mainContentLanguages,
   languageDisplayName,
@@ -112,6 +119,7 @@ type Deletion = {
   impact: DeleteImpact | null;
   loading: boolean;
   readError: string;
+  readUnreachable?: boolean;
   actionError: string;
   busy: boolean;
 };
@@ -415,10 +423,14 @@ export class AdjustmentReasonsScreen extends LitElement {
         if (!deletion.busy) this.#reasonGone();
         return;
       }
+      const readUnreachable = isUnreachableReadError(error);
       this.deleting = {
         ...deletion,
         loading: false,
-        readError: tf("adjustments.delete_load_error", { reason: codeMessage(codeOf(error)) }),
+        readUnreachable,
+        readError: readUnreachable
+          ? readStateCopy(currentLocale()).unreachable
+          : tf("adjustments.delete_load_error", { reason: codeMessage(codeOf(error)) }),
       };
     },
   );
@@ -927,6 +939,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         .loading=${deletion.loading}
         .submitting=${deletion.busy}
         .readError=${deletion.readError}
+        .readUnreachable=${deletion.readUnreachable === true}
         .actionError=${deletion.actionError}
         .copy=${reasonDeleteCopy(name, blocked)}
         .opener=${deletion.opener}

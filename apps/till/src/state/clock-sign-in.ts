@@ -1,6 +1,6 @@
 import type { TillClockState } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeHasWords, codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { AttendanceSnapshot } from "./attendance.js";
 import type { ClockingSnapshot, TillClockAction } from "./clocking.js";
@@ -61,7 +61,8 @@ export function clockActionUnavailable(
 }
 
 export function clockMessage({ refusal, error }: ClockingSnapshot): string {
-  if (refusal !== null) return codeMessage(refusal.code);
+  if (refusal !== null && (error !== "read" || codeHasWords(refusal.code)))
+    return codeMessage(refusal.code);
   return error === null
     ? ""
     : t(

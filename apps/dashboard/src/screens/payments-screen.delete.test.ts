@@ -427,7 +427,9 @@ describe("Deleting a card reader", () => {
     const el = await mount(client({ getReaderDeleteImpact }));
     await openDelete(el, "counter");
     expect(headingOf(el)).toBe("Counter is taking a payment");
-    const retry = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!;
+    const retry = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=delete-refused-retry]",
+    )!;
     expect(retry.getAttribute("variant")).toBe("primary");
     expect(retry.textContent!.trim()).toBe("Try again");
 
@@ -560,13 +562,13 @@ describe("Deleting a card reader", () => {
     await flush(el);
     getReaderDeleteImpact.mockRejectedValue(coded("connection.failed"));
     api.liveData!.invalidate([{ type: "card_readers", id: "h1" }]);
-    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe("Can't reach the box."));
     await flush(el);
     const reads = getReaderDeleteImpact.mock.calls.length;
-    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(getReaderDeleteImpact).toHaveBeenCalledTimes(reads);
-    expect(dialogOf(el)!.readError).toBe(codeMessage("connection.failed"));
+    expect(dialogOf(el)!.readError).toBe("Can't reach the box.");
     sent.resolve(counterImpact);
     await flush(el);
   });
@@ -647,9 +649,9 @@ describe("Deleting a card reader", () => {
       .mockResolvedValueOnce(counterImpact);
     const el = await mount(client({ getReaderDeleteImpact }));
     await openDelete(el, "counter");
-    expect(dialogOf(el)!.readError).toBe(codeMessage("connection.failed"));
+    expect(dialogOf(el)!.readError).toBe("Can't reach the box.");
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
-    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(getReaderDeleteImpact).toHaveBeenCalledTimes(2);
     expect(dialogOf(el)!.readError).toBe("");

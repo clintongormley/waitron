@@ -212,17 +212,19 @@ it("keeps another worker's day hidden and shows the right record on retry", asyn
   const panel = page.elementLocator(el);
   await expect.element(panel.getByRole("dialog", { name: "Mon 5 Jan" })).toBeVisible();
   const detail = page.elementLocator(el.shadowRoot!.querySelector("workforce-hours-day-dialog")!);
-  await expect.element(detail.getByRole("status")).toBeVisible();
+  await expect
+    .element(detail.getByRole("alert"))
+    .toHaveTextContent("The day's hours could not be loaded.");
   await expect.element(detail.getByText("Worked", { exact: true })).not.toBeInTheDocument();
   await expect.element(detail.getByText(/20:30/)).not.toBeInTheDocument();
 
-  await detail.getByRole("button", { name: "Retry read" }).click();
+  await detail.getByRole("button", { name: "Try again" }).click();
 
   await expect.element(detail.getByText("Worked", { exact: true })).toBeVisible();
   await expect.element(detail.getByText(/18:00/)).toBeVisible();
   await expect.element(detail.getByText(/20:30/)).not.toBeInTheDocument();
   expect(dayReads).toBe(2);
-  await expect.element(detail.getByRole("status")).not.toBeInTheDocument();
+  await expect.element(detail.getByRole("alert")).not.toBeInTheDocument();
 });
 it("shows the chosen day's rota and returns focus to the day button when closed", async () => {
   const { el } = await mount({

@@ -88,6 +88,53 @@ describe("till clocking integration", () => {
     ).toBe(t("server.none_answering"));
   });
 
+  it.each([new Error("Clock read failed"), { code: "server.internal", status: 500 }])(
+    "names the clock-in record when its read fails without a known cause (%o)",
+    async (failure) => {
+      const { el, api } = await clockApp();
+      await signIn(el);
+      const opened = await vi.waitFor(() => {
+        expect(clockPage(el)).not.toBeNull();
+        return clockPage(el)!;
+      });
+      api.getClockState.mockRejectedValueOnce(failure);
+      opened.dispatchEvent(new CustomEvent("retry-clock-read", { bubbles: true, composed: true }));
+
+      await vi.waitFor(() =>
+        expect(
+          opened
+            .shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
+            ?.textContent?.trim(),
+        ).toBe("Your clock-in record could not be loaded."),
+      );
+    },
+  );
+
+  it("offers one connection panel when the clock read and the box probe both fail", async () => {
+    const router = new ServerRouter({
+      origin: "https://box.example.test",
+      fetchImpl: async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const { el, api } = await clockApp({ props: { router } });
+    await signIn(el);
+    const opened = await vi.waitFor(() => {
+      expect(clockPage(el)).not.toBeNull();
+      return clockPage(el)!;
+    });
+    await router.probeNow();
+    api.getClockState.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    opened.dispatchEvent(new CustomEvent("retry-clock-read", { bubbles: true, composed: true }));
+
+    await vi.waitFor(() =>
+      expect(
+        opened.shadowRoot!.querySelector('[data-stage="unreachable"] [data-first-read-retry]'),
+      ).not.toBeNull(),
+    );
+    expect(el.shadowRoot!.querySelector("wt-banner[data-server-notice]")).toBeNull();
+  });
+
   it("shows every notice on the clock-in page, words only, with no Open drawer", async () => {
     const openDrawer = vi.fn().mockResolvedValue(undefined);
     const f = await clockApp({
@@ -382,10 +429,12 @@ describe("till clocking integration", () => {
     );
     await pageButton(f.el, "[data-end-break]");
     await vi.waitFor(() =>
-      expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-retry]")).toBeTruthy(),
+      expect(
+        clockPage(f.el)?.shadowRoot?.querySelector("[data-check-clock-response]"),
+      ).toBeTruthy(),
     );
     f.setState(clockState("working", "ended-elsewhere"));
-    await pageButton(f.el, "[data-retry]");
+    await pageButton(f.el, "[data-check-clock-response]");
     await working(f.el);
     expect(f.api.endBreak).toHaveBeenCalledTimes(1);
   });
@@ -779,9 +828,11 @@ describe("till clocking integration", () => {
       if (action === "in") {
         await pageButton(f.el, "[data-clock-in]");
         await vi.waitFor(() =>
-          expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-retry]")).not.toBeNull(),
+          expect(
+            clockPage(f.el)!.shadowRoot!.querySelector("[data-check-clock-response]"),
+          ).not.toBeNull(),
         );
-        await pageButton(f.el, "[data-retry]");
+        await pageButton(f.el, "[data-check-clock-response]");
         await working(f.el);
       } else {
         await working(f.el);

@@ -1278,8 +1278,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   library picker and filtered results, the Rota without active areas, Hours approvals and filing
   case history use the shared empty sentence. Convert the remaining first reads and empty lists by area.
   Card readers, the Venue tab, Translations and the Menus editor each use one retry for reads
-  that lose the box connection together. A1915 tracks the remaining shared delete previews and
-  Till reads. Access roles, the Floor plan editor and Box status still need retry controls.
+  that lose the box connection together. Shared delete previews, My hours and its day, and Till
+  Clock in, Kitchen startup, device zones and the cash-float read use the same panel. So do the
+  menu preview, the set menu editor and the list of menus to copy dishes from. Access roles, the
+  Floor plan editor and Box status still need retry controls.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill

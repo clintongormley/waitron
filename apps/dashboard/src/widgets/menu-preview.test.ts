@@ -814,7 +814,7 @@ it("keeps the click that asks for a publish or a retry from reaching the page ar
   el.preview = null;
   el.failed = true;
   await el.updateComplete;
-  q(el, '[data-test="preview-retry"]')!.click();
+  q(el, "[data-first-read-retry]")!.click();
   expect(asked).toEqual(["wt-menu-publish", "wt-preview-retry"]);
   expect(clicks).toEqual([]);
 });
@@ -922,12 +922,14 @@ it("says while the changes are being worked out, and when they could not be, off
   el.failed = true;
   await el.updateComplete;
   expect(q(el, '[data-test="preview-loading"]')).toBeNull();
-  expect(text(q(el, '[data-test="preview-error"]'))).toBe(t("menu_preview.error"));
+  const notice = q(el, "[data-first-read-failed]");
+  expect(notice?.querySelector("[data-danger-icon]")).toBeTruthy();
+  expect(text(notice!.querySelector('[role="alert"]'))).toBe(t("menu_preview.error"));
   expect(q(el, '[data-test="publish"]')).toBeNull();
   expect(q(el, '[data-test="document"]')).toBeNull();
   let retried = 0;
   el.addEventListener("wt-preview-retry", () => (retried += 1));
-  q(el, '[data-test="preview-retry"]')!.click();
+  notice!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   expect(retried).toBe(1);
 });
 

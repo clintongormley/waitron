@@ -254,8 +254,10 @@ const expectDeleteOf = (el: CourseList, id: string, name: string) => {
   ).toEqual({ id, name });
 };
 const deleteControl = (el: CourseList, name: string) =>
-  inDelete(el, `wt-button[data-test="delete-${name}"]`)?.shadowRoot?.querySelector("button") ??
-  null;
+  inDelete(
+    el,
+    name === "retry" ? "[data-first-read-retry]" : `wt-button[data-test="delete-${name}"]`,
+  )?.shadowRoot?.querySelector("button") ?? null;
 const impactFor = (id: string) => ({
   target: { id, name: COURSES.find((c) => c.id === id)?.name ?? id },
   refusals: [],
@@ -1753,7 +1755,10 @@ describe("permanent delete lifecycle", () => {
     q(el, '[data-test="remove-c1"]')!.click();
     await settle(el);
     expect(deleteControl(el, "confirm")!.disabled).toBe(true);
-    expect(deleteControl(el, "retry")).not.toBeNull();
+    expect(inDelete(el, '[data-stage="failed"] [role="alert"]')?.textContent?.trim()).toBe(
+      "The delete preview could not be loaded.",
+    );
+    expect(inDelete(el, "[data-first-read-retry]")).not.toBeNull();
     expect(api.deleteCourse).not.toHaveBeenCalled();
   });
 
@@ -1892,9 +1897,8 @@ describe("permanent delete lifecycle", () => {
     const old = deleteDialog(el)! as HTMLElementTagNameMap["wt-delete-dialog"];
     await expect.poll(() => old.readError).not.toBe("");
     await old.updateComplete;
-    const retryHost = old.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      '[data-test="delete-retry"]',
-    )!;
+    const retryHost =
+      old.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
     await retryHost.updateComplete;
     const retry = retryHost.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
     expect(retry.disabled).toBe(false);

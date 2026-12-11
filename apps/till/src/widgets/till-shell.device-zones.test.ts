@@ -1066,6 +1066,24 @@ it("joins the Counter sheets to the bar with Log out in reach at 1024 × 640", a
   }
 });
 
+it("keeps Counter More open while retrying the connection to read the cash float", async () => {
+  const { el, menu } = await mountShortCounterMore();
+  const readWaiterFloat = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce({ float: null });
+  el.waiterFloat = { api: { readWaiterFloat }, session: 1, canMove: true };
+  await el.updateComplete;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+
+  const float = menu.querySelector("till-waiter-float-menu")!;
+  const panel = float.shadowRoot!.querySelector('[data-stage="unreachable"]');
+  expect(panel?.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Can't reach the box.");
+  await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  expect(readWaiterFloat).toHaveBeenCalledTimes(2);
+  expect(menu.shadowRoot!.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
+});
+
 it("shows which way Counter More can scroll when an open cash float arrives", async () => {
   const { innerWidth: width, innerHeight: height } = window;
   await page.viewport(1024, 640);

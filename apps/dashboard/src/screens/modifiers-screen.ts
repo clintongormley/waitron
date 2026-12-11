@@ -4,7 +4,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   DialogEntryHistory,
   rowActionTail,
@@ -45,6 +45,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { dashboardPath, modifierListPath, optionEditor } from "../navigation.js";
 import { ChildEditorAddress, childNavigationScopes } from "./child-editor-address.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
@@ -173,6 +174,7 @@ export class ModifiersScreen extends LitElement {
   /** The preview fetch failed. Distinct from `dependants === null` (still loading) and from a
    * loaded object whose lists are both empty (genuinely nothing depends on this). */
   @state() private dependantsError = false;
+  @state() private dependantsUnreachable = false;
   @state() private viewing: Target | null = null;
   @state() private usage: ListDependants | null = null;
   /** The detail read failed. Distinct from `usage === null` (still loading) and from a loaded
@@ -379,6 +381,7 @@ export class ModifiersScreen extends LitElement {
     } else {
       this.dependants = rows;
       this.dependantsError = failed;
+      this.dependantsUnreachable = false;
     }
   }
   #openModal(modal: Modal, kind: Kind, list: ModifierList): void {
@@ -400,8 +403,10 @@ export class ModifiersScreen extends LitElement {
       const rows = await this.#dependantsOf(kind, id);
       if (generation === this.#generation[modal])
         this.#setDependants(modal, this.#shown(rows), false);
-    } catch {
-      if (generation === this.#generation[modal]) this.#setDependants(modal, null, true);
+    } catch (error) {
+      if (generation !== this.#generation[modal]) return;
+      this.#setDependants(modal, null, true);
+      if (modal === "delete") this.dependantsUnreachable = isUnreachableReadError(error);
     }
   }
   /** The extras and options saves' refusals that name an input — `extras.invalid`, `options.invalid`,
@@ -710,7 +715,8 @@ export class ModifiersScreen extends LitElement {
       .loading=${target !== null && impact === null && !this.dependantsError}
       .submitting=${this.deleteAction === "delete"}
       .submittingSecondary=${this.deleteAction === "disable"}
-      .readError=${this.dependantsError ? t("modifiers.delete_preview_error") : ""}
+      .readError=${this.dependantsError ? (this.dependantsUnreachable ? readStateCopy(currentLocale()).unreachable : t("action.delete_preview_error")) : ""}
+      .readUnreachable=${this.dependantsUnreachable}
       .actionError=${this.error ?? ""}
       .copy=${copy}
       @wt-close=${(event: Event) => {

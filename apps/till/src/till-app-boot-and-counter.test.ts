@@ -593,7 +593,7 @@ describe("till-app session activity", () => {
       expect(screen.shadowRoot!.querySelector("wt-powered-by")).not.toBeNull();
       expect(screen.shadowRoot!.querySelector(".operator-button")).toBeNull();
       getDeviceStationScreen.mockResolvedValue({ stations: [] });
-      screen.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-retry]")!.click();
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull(),
       );
@@ -605,42 +605,77 @@ describe("till-app session activity", () => {
     }
   });
 
-  it("a kitchen display says its board could not load only once a read has failed", async () => {
+  it.each([false, true])("shows one Kitchen retry (offline=%s)", async (offline) => {
+    const previousLocale = currentLocale();
+    onTestFinished(() => setLocale(previousLocale));
     let answer!: { resolve: (board: unknown) => void; reject: (error: unknown) => void };
     const getDeviceStationScreen = vi.fn(
       () => new Promise((resolve, reject) => (answer = { resolve, reject })),
     );
-    const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
-      getDeviceIdentity: vi.fn().mockResolvedValue({
-        deviceId: "station-device",
-        name: "Grill",
-        formFactor: "kds",
-        kitchenScreens: [kitchenScreen("station")],
-      }),
-      getDeviceStationScreen,
-      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
-    });
+    const router = offline
+      ? new ServerRouter({
+          origin: "https://box.example.test",
+          fetchImpl: async () => {
+            throw new TypeError("Failed to fetch");
+          },
+        })
+      : undefined;
+    const { el } = await mountApp(
+      {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "station-device",
+          name: "Grill",
+          formFactor: "kds",
+          kitchenScreens: [kitchenScreen("station")],
+        }),
+        getDeviceStationScreen,
+        listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
+      },
+      { router },
+    );
     const loading = async () => {
       await vi.waitFor(() => expect(getDeviceStationScreen).toHaveBeenCalled());
       await flush(el);
       const screen = lock(el)!;
       await screen.updateComplete;
-      expect(screen.shadowRoot!.querySelector("[data-kitchen-retry]")).toBeNull();
+      expect(screen.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
       expect(screen.shadowRoot!.textContent).not.toContain(t("login.kitchen_unavailable"));
       expect(screen.shadowRoot!.querySelector(".operator-button")).toBeNull();
     };
     await loading();
+    setLocale("en-GB");
+    await router?.probeNow();
+    expect(router?.noBoxAnswering ?? false).toBe(offline);
 
-    answer.reject({ code: "server.internal" });
+    answer.reject(offline ? new TypeError("Failed to fetch") : { code: "server.internal" });
     await flush(el);
     const failed = lock(el)!;
     await failed.updateComplete;
-    expect(failed.shadowRoot!.textContent).toContain(t("login.kitchen_unavailable"));
+    const panels = failed.shadowRoot!.querySelectorAll(
+      "[data-first-read-failed], wt-banner[data-server-notice]",
+    );
+    expect(panels).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("wt-banner[data-server-notice]")).toBeNull();
+    expect(panels[0]!.getAttribute("data-stage")).toBe(offline ? "unreachable" : "failed");
+    expect(panels[0]!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      offline ? "Can't reach the box." : "The kitchen screen could not be loaded.",
+    );
+    vi.mocked(api.getTill).mockRejectedValueOnce(
+      offline ? new TypeError("Failed to fetch") : { code: "server.internal", status: 500 },
+    );
+    failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(api.getTill).toHaveBeenCalledTimes(2));
+    await flush(el);
+    expect(el.shadowRoot!.textContent).not.toContain(t("boot.error"));
+    const afterRetry = lock(el)!.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+    expect(afterRetry).toHaveLength(1);
+    expect(afterRetry[0]!.getAttribute("data-stage")).toBe(offline ? "unreachable" : "failed");
+
     getDeviceStationScreen.mockClear();
-    failed.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-retry]")!.click();
+    failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await loading();
 
     answer.resolve({ stations: [] });

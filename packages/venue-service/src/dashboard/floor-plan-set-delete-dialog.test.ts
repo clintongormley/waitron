@@ -157,12 +157,14 @@ it("says the read failed and offers Try again", async () => {
   const el = await mount();
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
-  expect(bottom(el)).toBe("What deleting it changes could not be read.");
+  expect(
+    dialogRoot(el).querySelector('.first-read-notice [role="alert"]')?.textContent?.trim(),
+  ).toBe("What deleting it changes could not be read.");
   const retries: Event[] = [];
   const sharedRetry = vi.fn();
   el.addEventListener("wt-delete-retry", sharedRetry);
   el.addEventListener("floor-plan-set-delete-retry", (event) => retries.push(event));
-  dialogRoot(el).querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+  dialogRoot(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   expect(retries).toHaveLength(1);
   expect(sharedRetry).not.toHaveBeenCalled();
   expect(confirm(el).disabled).toBe(true);

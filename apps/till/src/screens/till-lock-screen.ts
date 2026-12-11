@@ -144,10 +144,6 @@ export class TillLockScreen extends LitElement {
         padding-block-start: var(--wt-space-6);
       }
 
-      [data-kitchen-retry] {
-        align-self: start;
-      }
-
       .pin-notices > :first-child {
         margin-block-start: 0;
       }
@@ -611,16 +607,14 @@ export class TillLockScreen extends LitElement {
         ></wt-language-chooser>
       </div>
       <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
-        ${this.#renderLogo()} ${list ? nothing : noBox}
+        ${this.#renderLogo()} ${list || this.kitchenUnavailable ? nothing : noBox}
         ${
           this.kitchenUnavailable
-            ? html`<p class="status" role="status">${t("login.kitchen_unavailable")}</p>
-                <wt-button
-                  data-kitchen-retry
-                  variant="secondary"
-                  @click=${() => this.dispatchEvent(new Event("kitchen-retry"))}
-                  >${t("find_page.retry")}</wt-button
-                >`
+            ? firstReadNotice(
+                this.noBoxAnswering ? "box-unreachable" : { failed: "login.kitchen_unavailable" },
+                () => this.dispatchEvent(new Event("kitchen-retry")),
+                true,
+              )
             : this.kitchenLoading
               ? html`<div class="first-content-read">${firstReadNotice(this.kitchenRead)}</div>`
               : this.selected

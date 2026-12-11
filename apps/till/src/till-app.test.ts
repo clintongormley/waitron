@@ -18443,7 +18443,7 @@ describe("till-app follows a server move", () => {
     el.requestUpdate();
     await flush(el);
     expect(root.querySelector("wt-stop-screen")).toBeNull();
-    expect(root.querySelector("[data-kitchen-retry]")).not.toBeNull();
+    expect(root.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-problem-report")?.triggerVisible).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -21,13 +22,13 @@ import "@waitron/ui/src/components/wt-modal.js";
 
 @customElement("dashboard-set-menu-copy-dishes")
 export class SetMenuCopyDishes extends LitElement {
-  static override styles = [baseStyles, FirstListRead.styles];
+  static override styles = [baseStyles, FirstListRead.styles, dashboardReadNoticeStyles];
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
   @state() private sources: MenuSummary[] | null = null;
   @state() private source = "";
-  @state() private failed = false;
-  readonly #firstRead = new FirstListRead(this, () => this.sources === null && !this.failed);
+  @state() private readError: { error: unknown } | null = null;
+  readonly #firstRead = new FirstListRead(this, () => this.sources === null && !this.readError);
   @state() private saving = false;
   @state() private error = "";
   #scope?: DraftScope<string>;
@@ -54,14 +55,14 @@ export class SetMenuCopyDishes extends LitElement {
   }
 
   async #load(): Promise<void> {
-    this.failed = false;
+    this.readError = null;
     try {
       const menus = await (this.api.background ?? this.api).listMenus();
       this.sources = menus.filter(
         ({ id, kind, active }) => active && id !== this.menuId && kind === "set_menu",
       );
-    } catch {
-      this.failed = true;
+    } catch (error) {
+      this.readError = { error };
     }
   }
 
@@ -95,11 +96,12 @@ export class SetMenuCopyDishes extends LitElement {
   }
 
   #body() {
-    if (this.failed)
-      return html`<p role="alert">${t("menus.set_menu_sources_load_error")}</p>
-        <wt-button variant="secondary" @click=${() => void this.#load()}
-          >${t("menus.retry")}</wt-button
-        >`;
+    if (this.readError)
+      return dashboardReadNotice(
+        this.readError.error,
+        () => this.#load(),
+        t("menus.set_menu_sources_load_error"),
+      );
     if (this.sources === null) return this.#firstRead.render();
     if (!this.sources.length) return html`<p>${t("menus.set_menu_no_copy_source")}</p>`;
     return html`<wt-combobox

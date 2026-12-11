@@ -52,7 +52,7 @@ async function mount() {
   const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
   const button = (action: string) =>
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      `[data-test=delete-${action}]`,
+      action === "retry" ? "[data-first-read-retry]" : `[data-test=delete-${action}]`,
     )!;
   const open = async (id: string) => {
     el.hardware.open(id, el.shadowRoot!.querySelector("button"), "getDeviceDeleteImpact");
@@ -68,7 +68,7 @@ let nextHarness = 0;
 afterEach(cleanupWidgets);
 
 it("keeps the send refusal through a failed live read and a successful Retry", async () => {
-  const { open, button, liveData, read, send, message } = await mount();
+  const { dialog, open, button, liveData, read, send, message } = await mount();
   await open("first");
   send.mockRejectedValueOnce(coded("device.payment_in_progress"));
   button("confirm").click();
@@ -78,7 +78,12 @@ it("keeps the send refusal through a failed live read and a successful Retry", a
   const readCode = "server.internal";
   read.mockRejectedValueOnce(coded(readCode));
   liveData.invalidate([{ type: "devices", id: "first" }]);
-  await expect.poll(message).toBe(`${codeMessage(readCode)} ${refusal}`);
+  await expect
+    .poll(() =>
+      dialog.shadowRoot!.querySelector('.first-read-notice [role="alert"]')?.textContent?.trim(),
+    )
+    .toBe("The delete preview could not be loaded.");
+  expect(message()).toBe(refusal);
 
   button("retry").click();
   await expect.poll(message).toBe(refusal);

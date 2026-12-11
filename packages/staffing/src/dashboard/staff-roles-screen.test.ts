@@ -936,8 +936,10 @@ describe("the staff roles page", () => {
     reject({ code: "connection.failed" });
     await settle();
     expect(confirmDelete().disabled).toBe(true);
-    expect(await deleteMessage()).toContain(codeMessage("connection.failed"));
-    inDialog('[data-test="delete-retry"]').click();
+    expect(inDialog('.first-read-notice [role="alert"]').textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
+    inDialog("[data-first-read-retry]").click();
     await settle();
     answer({ profiles: [] });
     await settle();

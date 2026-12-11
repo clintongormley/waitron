@@ -1,6 +1,6 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "./live-gate.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { TillClockState } from "../api/attendance-api.js";
 
 export type TillClockAction = "in" | "out" | "break-start" | "break-end";
@@ -9,6 +9,7 @@ export interface ClockingSnapshot {
   reading: boolean;
   busy: boolean;
   error: "read" | "write" | "uncertain" | null;
+  readUnreachable?: boolean;
   refusal: { code: string } | null;
 }
 type ClockApi = Pick<TillApi, "getClockState" | "clockIn" | "clockOut" | "startBreak" | "endBreak">;
@@ -138,8 +139,7 @@ export class ClockingController {
     try {
       const state = await this.#call(request, (signal) => this.#api.getClockState({ signal }));
       if (generation !== this.#generation || version !== this.#readVersion) return null;
-      if (state.personId !== personId)
-        throw new TypeError("Clock state belongs to another operator");
+      if (state.personId !== personId) throw new Error("Clock state belongs to another operator");
       this.#readRequest = undefined;
       const pending = this.#pending;
       this.#pending = null;
@@ -147,6 +147,7 @@ export class ClockingController {
         ...this.#snapshot,
         state,
         reading: false,
+        readUnreachable: undefined,
         error: this.#snapshot.error === "write" ? "write" : null,
         refusal: this.#snapshot.error === "write" ? this.#snapshot.refusal : null,
       };
@@ -169,6 +170,7 @@ export class ClockingController {
         this.#snapshot = {
           ...this.#snapshot,
           error: this.#pending === null ? "read" : "uncertain",
+          readUnreachable: isBoxUnreachable(error) || isNetworkFailure(error) || undefined,
           refusal: refusal(error),
         };
       }

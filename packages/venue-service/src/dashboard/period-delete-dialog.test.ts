@@ -53,8 +53,10 @@ const sharedRoot = (el: PeriodDeleteDialog) =>
   el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
 const confirm = (el: PeriodDeleteDialog) =>
   sharedRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
-const retry = (el: PeriodDeleteDialog, mode: "retry" | "secondary") =>
-  sharedRoot(el).querySelector<HTMLElement>(`[data-test=delete-${mode}]`);
+const retry = (el: PeriodDeleteDialog) =>
+  sharedRoot(el).querySelector<HTMLElement>("[data-first-read-retry]");
+const previewError = (el: PeriodDeleteDialog) =>
+  sharedRoot(el).querySelector('.first-read-notice [role="alert"]')?.textContent?.trim();
 const bottom = (el: PeriodDeleteDialog) => sharedRoot(el).querySelector("wt-form-actions")!.error;
 const heading = (el: PeriodDeleteDialog) => sharedRoot(el).querySelector("wt-modal")!.heading;
 async function choose(el: PeriodDeleteDialog, value: string) {
@@ -285,8 +287,8 @@ it("a failed read is shown at the bottom over a refusal, with Try again, and the
   el.refusal = { code: "hours.clock_changed" };
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
-  expect(bottom(el)).toBe("What deleting it changes could not be read.");
-  expect(retry(el, "retry")).not.toBeNull();
+  expect(previewError(el)).toBe("What deleting it changes could not be read.");
+  expect(retry(el)).not.toBeNull();
   expect(confirm(el).disabled).toBe(true);
   el.readError = "";
   el.impact = impactOf();
@@ -304,15 +306,15 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
   expect(bottom(el)).toBe(clockChangeConflictSentence);
-  expect(retry(el, "secondary")).not.toBeNull();
+  expect(retry(el)).not.toBeNull();
   expect(body(el)).toContain("in Summer and Winter.");
   expect(confirm(el).disabled).toBe(false);
 
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
-  expect(bottom(el)).toBe("What deleting it changes could not be read.");
+  expect(previewError(el)).toBe("What deleting it changes could not be read.");
   expect(picker(el)!.error).toBe("Choose another period.");
-  expect(retry(el, "secondary")).not.toBeNull();
+  expect(retry(el)).not.toBeNull();
 });
 
 it("a Replace-with choice is dropped when a new impact no longer offers the picker", async () => {
@@ -423,13 +425,13 @@ it("while loading Confirm is quiet (secondary) and disabled; a failed read shows
   expect(sharedRoot(el).querySelector("[role=status]")!.textContent!.trim()).toBe(
     "Checking what changes…",
   );
-  expect(retry(el, "retry")).toBeNull();
+  expect(retry(el)).toBeNull();
 
   el.readError = "The deletion impact could not be loaded.";
   await el.updateComplete;
-  expect(bottom(el)).toBe("The deletion impact could not be loaded.");
+  expect(previewError(el)).toBe("The deletion impact could not be loaded.");
   const retries = listen(el, "period-delete-retry");
-  const action = retry(el, "retry")!;
+  const action = retry(el)!;
   expect(action.textContent!.trim()).toBe("Try again");
   action.click();
   expect(retries).toEqual([{}]);
@@ -448,13 +450,13 @@ it("while loading Confirm is quiet (secondary) and disabled; a failed read shows
 it("a failed re-read while an earlier impact is on screen shows the error and Retry, and keeps the impact", async () => {
   const el = await mount(impactOf({ seasons: ["Summer", "Winter"] }));
   await choose(el, "p2");
-  expect(retry(el, "retry")).toBeNull();
+  expect(retry(el)).toBeNull();
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
-  expect(bottom(el)).toBe("What deleting it changes could not be read.");
+  expect(previewError(el)).toBe("What deleting it changes could not be read.");
   expect(body(el)).toContain("in Summer and Winter.");
   const retries = listen(el, "period-delete-retry");
-  const action = retry(el, "secondary");
+  const action = retry(el);
   expect(action, "Retry beside a shown impact").not.toBeNull();
   action!.click();
   expect(retries).toEqual([{}]);

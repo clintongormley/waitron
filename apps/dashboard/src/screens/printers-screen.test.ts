@@ -12790,10 +12790,10 @@ describe("Deleting a printer", () => {
       .mockResolvedValueOnce(kitchenImpact);
     const { el } = await mounted({ getPrinterDeleteImpact });
     await openDelete(el, "p1");
-    expect(dialogOf(el)!.readError).toBe(codeMessage("connection.failed"));
+    expect(dialogOf(el)!.readError).toBe("No se puede conectar con el servidor.");
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
 
-    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(getPrinterDeleteImpact).toHaveBeenCalledTimes(2);
     expect(dialogOf(el)!.readError).toBe("");
@@ -12861,7 +12861,7 @@ describe("Deleting a printer", () => {
       Object.assign(new Error("x"), { code: "server.unavailable" }),
     );
     liveData.invalidate([{ type: "print_jobs", id: "j9" }]);
-    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(codeMessage("server.unavailable")));
+    await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(t("action.delete_preview_error")));
     expect(dialogOf(el)!.actionError).toBe(codeMessage("connection.failed"));
 
     liveData.invalidate([{ type: "print_jobs", id: "j9" }]);
@@ -13061,7 +13061,7 @@ describe("Deleting a printer", () => {
     await vi.waitFor(() => expect(dialogOf(el)!.readError).not.toBe(""));
     await flush(el);
 
-    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+    dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     await vi.waitFor(() => expect(dialogOf(el)!.readError).toBe(""));
     expect(dialogOf(el)!.actionError).toBe(codeMessage("connection.failed"));

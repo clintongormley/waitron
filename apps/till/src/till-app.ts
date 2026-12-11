@@ -3476,7 +3476,8 @@ export class TillApp extends LitElement {
     } catch {
       // Return before the device probe: a till that could not read its own setup is not a display to
       // route into device mode.
-      if (!overtaken()) this.errorKey = "boot.error";
+      if (!overtaken() && !(this.screen === "lock" && this.formFactor === "kds"))
+        this.errorKey = "boot.error";
       return;
     }
     // `#boot` re-runs, and the branches below only ever set a mode, so reset first.
@@ -12777,6 +12778,11 @@ export class TillApp extends LitElement {
         @box-answers-again=${this.#onSalesWait}
       ></till-lock-screen>`;
     const attendanceMessage = this.attendancePage ? this.#ownTime.attendanceMessage(true) : "";
+    const clockShowsConnectionNotice =
+      this.frontDoor === undefined &&
+      !this.attendancePage &&
+      this.clockPage &&
+      this.#ownTime.clockReadUnreachable;
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#tableServiceActions.currentServedCommand();
     const errorLine = (error: CounterError) => {
@@ -13285,6 +13291,7 @@ export class TillApp extends LitElement {
         ${
           noBoxAnswering &&
           (this.frontDoor !== undefined || this.clockPage || this.attendancePage) &&
+          !clockShowsConnectionNotice &&
           attendanceMessage !== t("server.none_answering")
             ? serverConnectionNotice(true)
             : nothing

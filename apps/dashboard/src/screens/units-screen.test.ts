@@ -1739,6 +1739,7 @@ describe("units-screen", () => {
   });
 
   it("retries a failed preview without sending a delete", async () => {
+    setLocale("es-ES");
     const getUnitDeleteImpact = vi
       .fn()
       .mockRejectedValueOnce({ code: "connection.failed" })
@@ -1753,8 +1754,12 @@ describe("units-screen", () => {
     unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!.click();
     await flush(el);
     const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
-    expect(dialog.readError).toBe(codeMessage("connection.failed"));
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+    expect(
+      dialog
+        .shadowRoot!.querySelector('[data-stage="unreachable"] [role="alert"]')
+        ?.textContent?.trim(),
+    ).toBe("No se puede conectar con el servidor.");
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(dialog.impact?.target.id).toBe("u1"));
     expect(getUnitDeleteImpact).toHaveBeenCalledTimes(2);
     expect(api.deleteUnit).not.toHaveBeenCalled();

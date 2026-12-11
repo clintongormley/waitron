@@ -701,7 +701,7 @@ it("an empty scope mounts no selling screen and offers a recoverable explanation
   expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")?.textContent).toContain(
     "no area",
   );
-  expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
   expect(api.listDefaultZoneOffers).not.toHaveBeenCalled();
   expect(api.setServiceZone).not.toHaveBeenCalled();
 });
@@ -1438,8 +1438,10 @@ it("a wide till can open Choose zones from the bar after its opening read fails"
   });
   const empty = el.shadowRoot!.querySelector("[data-device-zones-empty]")!;
   expect(empty.textContent).toContain(t("device_zones.read_failed"));
-  expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
-  expect(empty.querySelector("[data-retry-device-zones]")).not.toBeNull();
+  expect(empty.querySelector('.first-read-notice [role="alert"]')?.textContent?.trim()).toBe(
+    t("device_zones.read_failed"),
+  );
+  expect(empty.querySelector("[data-first-read-retry]")).not.toBeNull();
   const chooser = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     "[data-floor-bar] [data-floor-zone-chooser]",
   );
@@ -1597,7 +1599,7 @@ it.each(["button", "backdrop"])(
     await closed;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-settings-zones]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
   },
 );
 
@@ -1624,7 +1626,7 @@ it("recovers empty device scope through the visible Retry action without changin
   const { el, api } = await mount({ ...selection([], null), zones: [] });
   expect(counter(el)).toBeNull();
   api.getDeviceZones.mockResolvedValue({ ...selection(["bar"], "bar"), snapshot: "restored" });
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
   await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
   expect(counter(el)!.products.map((product) => product.productId)).toEqual(["coffee"]);
   expect(shell(el).operatorName).toBe("Ana");
@@ -2659,7 +2661,7 @@ describe("a handheld's zones", () => {
     const section = el.shadowRoot!.querySelector("[data-device-zones-empty]")!;
     expect(section.textContent).toContain(t("device_zones.read_failed"));
     expect(section.textContent).not.toContain(codeMessage("device_profile.no_service_zone"));
-    expect(section.querySelector("[data-retry-device-zones]")).not.toBeNull();
+    expect(section.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
     shell(el).dispatchEvent(
       new CustomEvent("open-table", {
@@ -2692,7 +2694,7 @@ describe("a handheld's zones", () => {
         });
         await vi.waitFor(() => expect(empty(el)).not.toBeNull());
         expect(empty(el)!.textContent).toContain(codeMessage("device_profile.no_service_zone"));
-        expect(empty(el)!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+        expect(empty(el)!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
         expect(empty(el)!.querySelector("[data-open-device-settings]")).toBeNull();
         expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
         expect(
@@ -2751,7 +2753,7 @@ describe("a handheld's zones", () => {
         if (el.shadowRoot!.querySelector("till-floor-screen") !== null) floorMounted = true;
       });
       watch.observe(el.shadowRoot!, { childList: true, subtree: true });
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(2));
       await el.updateComplete;
       expect(empty(el)).not.toBeNull();
@@ -2778,9 +2780,9 @@ describe("a handheld's zones", () => {
         if (el.shadowRoot!.querySelector("till-floor-screen") !== null) floorMounted = true;
       });
       watch.observe(el.shadowRoot!, { childList: true, subtree: true });
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(2));
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(3));
       reads[0]!({ ...noZones, snapshot: "first-retry" });
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -2805,7 +2807,7 @@ describe("a handheld's zones", () => {
         snapshot: "restored",
       });
       api.listDefaultZoneOffers.mockResolvedValue(zoneOffers("garden"));
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       expect(await floorZoneIds(el)).toEqual(["garden"]);
       expect(empty(el)).toBeNull();
       expect(alerts(el)).toEqual([]);
@@ -2821,12 +2823,10 @@ describe("a handheld's zones", () => {
       });
       expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
       expect(
-        [...el.shadowRoot!.querySelectorAll('[role="status"]')].map((node) =>
-          node.textContent?.trim(),
-        ),
-      ).toContain(t("device_zones.read_failed"));
+        el.shadowRoot!.querySelector('.zone-recovery-actions [role="alert"]')?.textContent?.trim(),
+      ).toBe(t("device_zones.read_failed"));
       expect(empty(el)).toBeNull();
-      const retry = page.getByRole("button", { name: t("find_page.retry"), exact: true });
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
       expect(retry.query()).not.toBeNull();
       let finishRead!: (value: DeviceZoneSelection) => void;
       api.getDeviceZones.mockImplementation(
@@ -2838,7 +2838,7 @@ describe("a handheld's zones", () => {
         expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1),
       );
       const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "wt-button[data-retry-device-zones]",
+        ".zone-recovery-actions [data-first-read-retry]",
       )!;
       expect(button.loading).toBe(true);
       button.click();
@@ -2857,11 +2857,13 @@ describe("a handheld's zones", () => {
         listZones: vi.fn().mockResolvedValue([floorZones[0]!]),
       });
       await vi.waitFor(() =>
-        expect(empty(el)?.querySelector("p")?.textContent).toBe(t("device_zones.read_failed")),
+        expect(empty(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+          t("device_zones.read_failed"),
+        ),
       );
-      expect(empty(el)?.querySelector("[data-retry-device-zones]")).not.toBeNull();
+      expect(empty(el)?.querySelector("[data-first-read-retry]")).not.toBeNull();
       expect(floor(el)).toBeNull();
-      expect(alerts(el)).toEqual([]);
+      expect(alerts(el).map((text) => text?.trim())).toEqual([t("device_zones.read_failed")]);
     });
 
     it("returns to Floor after a sale when a handheld could not read its zone choice", async () => {
@@ -2881,7 +2883,7 @@ describe("a handheld's zones", () => {
         codeMessage("device_profile.no_service_zone"),
       );
       expect(empty(el)!.querySelector("[data-open-device-settings]")).not.toBeNull();
-      expect(empty(el)!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+      expect(empty(el)!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
     });
   });
 
@@ -3374,7 +3376,7 @@ describe("a handheld's zones", () => {
       }
     }
     const notice = (el: TillApp) =>
-      [...el.shadowRoot!.querySelectorAll('[role="status"]')]
+      [...el.shadowRoot!.querySelectorAll('.first-read-notice [role="alert"]')]
         .map((node) => node.textContent?.trim() ?? "")
         .filter((text) => text !== "");
 
@@ -3391,11 +3393,15 @@ describe("a handheld's zones", () => {
         listZones: vi.fn().mockResolvedValue([floorZones[0]!]),
       });
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[data-device-zones-empty] p")?.textContent).toBe(
-          t("device_zones.read_failed"),
-        ),
+        expect(
+          el
+            .shadowRoot!.querySelector('[data-device-zones-empty] [role="alert"]')
+            ?.textContent?.trim(),
+        ).toBe(t("device_zones.read_failed")),
       );
-      expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+      expect(
+        el.shadowRoot!.querySelector("[data-device-zones-empty] [data-first-read-retry]"),
+      ).not.toBeNull();
       await tick(el);
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).toBeNull(),
@@ -3427,7 +3433,11 @@ describe("a handheld's zones", () => {
         expect(el.shadowRoot!.querySelector("till-department-transfers")).not.toBeNull(),
       );
       expect(acceptZones(el)).toEqual(["bar", "shop"]);
-      expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+      expect(
+        [...el.shadowRoot!.querySelectorAll('[role="alert"]')].map((node) =>
+          node.textContent?.trim(),
+        ),
+      ).toEqual([t("device_zones.read_failed")]);
       await tick(el);
       await vi.waitFor(() => expect(floor(el).zones.map((zone) => zone.id)).toEqual(["garden"]));
       expect(notice(el)).not.toContain("The zones could not be loaded.");

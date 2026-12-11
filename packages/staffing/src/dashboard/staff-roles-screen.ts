@@ -5,6 +5,8 @@ import {
   QueryController,
   codeMessage,
   codeOf,
+  currentLocale,
+  isUnreachableReadError,
   t as tableText,
   tableNoMatches,
 } from "@waitron/dashboard-kit";
@@ -25,6 +27,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { areaKey } from "../slots.js";
 import type { StaffRolesList } from "../staffing-types.js";
 import type { ListedStaffRole, StaffingArea, StaffRole, StaffingApi } from "./client.js";
@@ -69,6 +72,7 @@ type Deletion = {
   profiles: { id: string; name: string }[];
   reading: boolean;
   readError: string;
+  readUnreachable?: boolean;
   actionError: string;
   busy: boolean;
 };
@@ -225,10 +229,14 @@ export class StaffRolesScreen extends LitElement {
         this.#staffRoleGone();
         return;
       }
+      const readUnreachable = isUnreachableReadError(error);
       this.deleting = {
         ...this.deleting!,
         reading: false,
-        readError: tf("staffing.role.load_error", { reason: codeMessage(codeOf(error)) }),
+        readUnreachable,
+        readError: readUnreachable
+          ? readStateCopy(currentLocale()).unreachable
+          : tf("staffing.role.load_error", { reason: codeMessage(codeOf(error)) }),
       };
     }
   }
@@ -426,6 +434,7 @@ export class StaffRolesScreen extends LitElement {
         .actionError=${deletion.actionError}
         .loading=${deletion.reading}
         .readError=${deletion.readError}
+        .readUnreachable=${deletion.readUnreachable === true}
         .copy=${staffRoleDeleteCopy(deletion.impact.target.name, deletion.holderCount, deletion.profiles)}
         @wt-delete-retry=${(event: Event) => {
           event.stopPropagation();

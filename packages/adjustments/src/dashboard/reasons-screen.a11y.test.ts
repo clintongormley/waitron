@@ -329,7 +329,7 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
     [
       "after a failed read",
       () => Promise.reject({ code: "server.internal" }),
-      '[data-test="delete-retry"]',
+      "[data-first-read-retry]",
     ],
   ] as const)("the delete question, %s", async (_state, read, marker) => {
     const el = await screen(theme, {

@@ -113,18 +113,32 @@ describe("first-sign-in clock page", () => {
   it("read failure has Retry and usable Not now, while an unknown state cannot submit", async () => {
     const { el } = await mountWidget<TillClockInScreen>("till-clock-in-screen", {
       error: "Cannot read clock",
+      readFailure: true,
       canAct: false,
     });
     const button = el.shadowRoot!.querySelector("wt-button[data-clock-in]")!;
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(button.getAttribute("variant")).toBe("secondary");
-    expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe("Cannot read clock");
+    expect(
+      el.shadowRoot!.querySelector(".first-read-notice [role=alert]")?.textContent?.trim(),
+    ).toBe("Cannot read clock");
     const seen: string[] = [];
     el.addEventListener("retry-clock-read", () => seen.push("retry"));
     el.addEventListener("cancel-clock-in", () => seen.push("cancel"));
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-retry]")!);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
     expect(seen).toEqual(["retry", "cancel"]);
+  });
+
+  it("leaves space between the greeting and a failed clock read", async () => {
+    const { el } = await mount({
+      displayName: "Ana",
+      error: "Cannot read clock",
+      readFailure: true,
+    });
+    const greeting = el.shadowRoot!.querySelector("h1")!.getBoundingClientRect();
+    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(panel.top - greeting.bottom).toBeGreaterThanOrEqual(12);
   });
 
   it("only a submitted write disables Cancel; a write refusal permits another action", async () => {
@@ -139,5 +153,6 @@ describe("first-sign-in clock page", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-clock-in]")!.hasAttribute("disabled")).toBe(false);
     expect(el.shadowRoot!.querySelector("[data-cancel]")!.hasAttribute("disabled")).toBe(false);
+    expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
   });
 });

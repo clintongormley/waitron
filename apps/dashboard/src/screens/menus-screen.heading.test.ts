@@ -927,11 +927,11 @@ it.each(["light", "dark"] as const)(
     failed = true;
     live.invalidate([{ type: "products" }]);
     await vi.waitFor(() =>
-      expect(panel().querySelector('[data-test="preview-error"]')).not.toBeNull(),
+      expect(panel().querySelector('[data-first-read-failed] [role="alert"]')).not.toBeNull(),
     );
     expect(blockerHeading()).toBe("");
     expect(heading()).toBe(LIVE_WORDS);
-    expect(text(panel().querySelector('[data-test="preview-error"]'))).toBe(
+    expect(text(panel().querySelector('[data-first-read-failed] [role="alert"]'))).toBe(
       "The changes could not be worked out.",
     );
     await expectNoA11yViolations(host);
@@ -939,7 +939,7 @@ it.each(["light", "dark"] as const)(
     clashes = 3;
     live.invalidate([{ type: "products" }]);
     await vi.waitFor(() => expect(blockerHeading()).toBe("Fix before publishing (3)"));
-    expect(panel().querySelector('[data-test="preview-error"]')).toBeNull();
+    expect(panel().querySelector('[data-first-read-failed] [role="alert"]')).toBeNull();
     await expectNoA11yViolations(host);
   },
 );

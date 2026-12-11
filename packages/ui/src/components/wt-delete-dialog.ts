@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, query } from "lit/decorators.js";
 import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
-import { bottomMessage } from "../form-feedback.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../first-read-notice.js";
 import type { WtModal } from "./wt-modal.js";
 import type { WtButton } from "./wt-button.js";
 import "./wt-modal.js";
@@ -61,6 +61,7 @@ export type DeleteDialogSummaryCopy = DeleteDialogWords<DeleteDialogLine> & {
 export class WtDeleteDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       wt-modal {
         --wt-modal-inline-margin: var(--wt-delete-dialog-inline-margin, var(--wt-space-6));
@@ -163,6 +164,8 @@ export class WtDeleteDialog extends LitElement {
   @property({ type: Boolean }) submitting = false;
   @property({ type: Boolean }) submittingSecondary = false;
   @property() readError = "";
+  @property({ type: Boolean, attribute: "read-unreachable" }) readUnreachable = false;
+  @property({ type: Boolean }) readErrorKeepsImpact = false;
   @property() actionError: string | TemplateResult = "";
   /** Until it is set nothing is drawn, so no unnamed dialog can open. */
   @property({ attribute: false }) copy?: DeleteDialogCopy | DeleteDialogSummaryCopy;
@@ -176,7 +179,7 @@ export class WtDeleteDialog extends LitElement {
       this.impact !== null &&
       !this.loading &&
       !this.confirmDisabled &&
-      this.readError === "" &&
+      (this.readError === "" || this.readErrorKeepsImpact) &&
       this.impact.refusals.length === 0
     );
   }
@@ -310,7 +313,16 @@ export class WtDeleteDialog extends LitElement {
     const beforeRefusals = compact && impact?.refusals.length ? copy.beforeRefusals?.(impact) : "";
     const refused = !closeOnly && impact?.refusals.length ? copy.refused?.(impact) : undefined;
     const alternative = !closeOnly && impact && !refused ? copy.alternative?.(impact) : undefined;
-    const message = closeOnly ? "" : bottomMessage(this.readError, this.actionError);
+    const readNotice =
+      !closeOnly && this.readError
+        ? firstReadNotice(
+            this.readUnreachable ? "unreachable" : { failed: this.readError },
+            { waiting: copy.loading, retry: copy.retry, unreachable: this.readError },
+            refused ? undefined : (event) => this.onRetry(event),
+            true,
+            this.loading || this.busy,
+          )
+        : nothing;
     const status = this.loading
       ? html`<wt-spinner size="sm" decorative></wt-spinner>${copy.loading}`
       : nothing;
@@ -340,6 +352,7 @@ export class WtDeleteDialog extends LitElement {
             ? html`<slot name="blocked-detail"></slot>`
             : html`<p class="status" role="status">${status}</p>`
         }
+        ${readNotice}
         ${
           refused
             ? refused.lines.map((line) => html`<p class="summary" data-refused-line>${line}</p>`)
@@ -381,7 +394,7 @@ export class WtDeleteDialog extends LitElement {
               `
             : nothing
         }
-        <wt-form-actions slot="footer" .error=${message}>
+        <wt-form-actions slot="footer" .error=${closeOnly ? "" : this.actionError}>
           <wt-button
             slot=${closeOnly && !secondary ? nothing : "cancel"}
             data-test="delete-cancel"
@@ -393,34 +406,24 @@ export class WtDeleteDialog extends LitElement {
           ${
             refused
               ? html`<wt-button
-                  data-test="delete-retry"
+                  data-test="delete-refused-retry"
                   variant="primary"
                   ?disabled=${this.busy}
                   ?loading=${this.loading}
                   @click=${this.onRetry}
                   >${copy.retry}</wt-button
                 >`
-              : !closeOnly && this.readError !== ""
+              : secondary
                 ? html`<wt-button
-                    slot="secondary"
-                    data-test="delete-retry"
-                    variant="secondary"
+                    slot=${closeOnly ? nothing : "secondary"}
+                    data-test="delete-secondary"
+                    variant=${blockedPrimary ? "primary" : "secondary"}
                     ?disabled=${this.busy}
-                    ?loading=${this.loading}
-                    @click=${this.onRetry}
-                    >${copy.retry}</wt-button
+                    ?loading=${this.submittingSecondary}
+                    @click=${this.onSecondary}
+                    >${secondary}</wt-button
                   >`
-                : secondary
-                  ? html`<wt-button
-                      slot=${closeOnly ? nothing : "secondary"}
-                      data-test="delete-secondary"
-                      variant=${blockedPrimary ? "primary" : "secondary"}
-                      ?disabled=${this.busy}
-                      ?loading=${this.submittingSecondary}
-                      @click=${this.onSecondary}
-                      >${secondary}</wt-button
-                    >`
-                  : nothing
+                : nothing
           }
           ${
             closeOnly || refused
