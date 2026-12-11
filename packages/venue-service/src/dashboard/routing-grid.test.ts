@@ -1270,8 +1270,8 @@ describe("venue-routing-grid", () => {
       expect(hovered.cursor).toBe("pointer");
       const hoverOutline = [hovered.outlineStyle, hovered.outlineWidth, hovered.outlineColor];
       await userEvent.unhover(box);
+      await userEvent.tab();
       box.focus({ focusVisible: true } as FocusOptions);
-      await userEvent.keyboard("{Shift}");
       expect(box.matches(":focus-visible")).toBe(true);
       const focused = getComputedStyle(box);
       expect([focused.outlineStyle, focused.outlineWidth, focused.outlineColor]).toEqual(

@@ -2,12 +2,9 @@
 // Box forms inline this function, so it must run without imports.
 export function trackPointerFocus(): void {
   const style = document.documentElement.style;
+  const focusRing = "--pointer-focus-ring";
   const navigationKey = /^(Tab|Escape|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right))$/;
-  document.addEventListener(
-    "pointerdown",
-    () => style.setProperty("--pointer-focus-ring", "none"),
-    true,
-  );
+  document.addEventListener("pointerdown", () => style.setProperty(focusRing, "none"), true);
   document.addEventListener(
     "keydown",
     (event) => {
@@ -21,7 +18,7 @@ export function trackPointerFocus(): void {
           "textarea, input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio])",
         );
       if (navigationKey.test(event.key) || activatesControl) {
-        style.removeProperty("--pointer-focus-ring");
+        style.removeProperty(focusRing);
       }
     },
     true,

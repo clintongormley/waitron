@@ -1383,7 +1383,7 @@ it.each(["browse", "reorder", "select"])(
   async (mode) => {
     const el = await mountDeep({ reordering: mode === "reorder", selecting: mode === "select" });
     const toggle = row(el, "root")!.querySelector<HTMLButtonElement>(".tree-toggle")!;
-    await userEvent.keyboard("{Shift}");
+    await userEvent.tab();
     toggle.focus();
     const style = getComputedStyle(toggle);
     expect(style.outlineStyle).toBe("solid");

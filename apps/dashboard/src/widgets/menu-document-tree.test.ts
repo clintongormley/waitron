@@ -555,7 +555,7 @@ it("keeps a revealed mark through content-language changes and drops it for a re
 
 it("paints the shared outline when keyboard focus moves to the revealed name", async () => {
   const el = await mount(fixture(), "light");
-  await userEvent.keyboard("{Shift}");
+  await userEvent.tab();
   await el.reveal(lagerTarget, true);
   const marker = row(el, "drinks/beer/mi")!.querySelector<HTMLElement>('[aria-current="true"]')!;
   expect(table(el).shadowRoot!.activeElement).toBe(marker);

@@ -507,7 +507,7 @@ describe("setup-drive-backups", () => {
     el.file = undefined;
     el.error = "Choose a backup file.";
     await el.updateComplete;
-    await userEvent.keyboard("{Shift}");
+    await userEvent.tab();
     const radio = radios(el)[0]!;
     radio.focus();
     expect(radio.matches(":focus-visible")).toBe(true);
