@@ -1494,13 +1494,18 @@ test("a table whose first column stays put fades its far edge only while columns
   const root = el.shadowRoot!;
   const scroll = root.querySelector<HTMLElement>(".scroll")!;
   const faded = () => getComputedStyle(scroll).maskImage !== "none";
+  const pinnedCells = [root.querySelector("thead th")!, root.querySelector("tbody th")!];
+  const dividers = () =>
+    pinnedCells.map((cell) => getComputedStyle(cell, "::before").borderInlineEndWidth);
   el.style.inlineSize = "600px";
   await vi.waitFor(() => expect(scroll.clientWidth).toBeGreaterThan(500));
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(scroll.scrollWidth).toBe(scroll.clientWidth);
   expect(faded()).toBe(false);
+  expect(dividers()).toEqual(["0px", "0px"]);
   root.querySelector("table")!.style.minInlineSize = "1000px";
   await vi.waitFor(() => expect(faded()).toBe(true));
+  expect(dividers()).toEqual(["1px", "1px"]);
   const scrolled = (left: number) => {
     const done = new Promise((resolve) =>
       scroll.addEventListener("scroll", resolve, { once: true }),
@@ -1510,12 +1515,15 @@ test("a table whose first column stays put fades its far edge only while columns
   };
   await scrolled(scroll.scrollWidth - scroll.clientWidth);
   expect(faded()).toBe(false);
+  expect(dividers()).toEqual(["1px", "1px"]);
   root.querySelector("table")!.style.minInlineSize = "1400px";
   await vi.waitFor(() => expect(faded()).toBe(true));
   await scrolled(scroll.scrollWidth - scroll.clientWidth);
   expect(faded()).toBe(false);
   await scrolled(scroll.scrollWidth - scroll.clientWidth - 1);
   expect(faded()).toBe(true);
+  root.querySelector("table")!.style.removeProperty("min-inline-size");
+  await vi.waitFor(() => expect(dividers()).toEqual(["0px", "0px"]));
 });
 
 async function tableWithRefusal(rows: number, width: number) {

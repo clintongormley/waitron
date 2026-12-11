@@ -43,6 +43,7 @@ export const GUIDE_LINKS = {
   "printers.print-queue": { page: "printers", section: "print-queue" },
   "card-readers.add-reader": { page: "card-readers", section: "add-reader" },
   "invoices.overview": { page: "invoices" },
+  "sales.takings-by-department": { page: "sales", section: "takings-by-department" },
   "sales.drawer-close-history": { page: "sales", section: "drawer-close-history" },
   "table-service.bill-switcher": { page: "table-service", section: "bill-switcher" },
 } as const;

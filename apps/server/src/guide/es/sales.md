@@ -19,6 +19,17 @@ Usa **Personalizar columnas** donde aparezca para elegir qué detalles mostrar y
 
 En **Más vendidos**, ordena **Cant.** de mayor a menor para clasificar los productos por cantidad.
 
+## Consulta la recaudación por departamento {#takings-by-department}
+
+Abre **Por departamento** en **Resumen** para consultar los datos de hoy o en **Ventas y
+recaudación** para el día de negocio seleccionado. La cuenta completa figura en el departamento
+de su factura. Si una cuenta de Restaurante incluye comida y bebida, todo su importe cuenta para
+Restaurante.
+
+Busca los pagos sin factura en **Sin asignar**. Cuando emitas la factura, se actualizan los
+informes que siguen abiertos. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
+muestra cuántas cuentas se cerraron y su importe total.
+
 ## Elige qué categorías mostrar {#category-report-mode}
 
 En **Mostrar categorías**, elige **En el momento de la venta** para ver las categorías registradas

@@ -1,6 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
+import { setHelpMode } from "@waitron/ui";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
@@ -104,7 +105,9 @@ describe("dashboard-overview-screen", () => {
   it.each([
     ["ca-ES", "fins que s’emeti la factura"],
     ["ca-ES-valencia", "fins que s’emeta la factura"],
-  ])("shows the Overview and department wording in %s", async (locale, issued) => {
+  ])("opens the department explanation only from Help in %s", async (locale, issued) => {
+    setHelpMode(false);
+    onTestFinished(() => setHelpMode(false));
     setLocale(locale);
     const api = stubApi({
       getSalesOverview: vi.fn().mockResolvedValue({
@@ -126,7 +129,21 @@ describe("dashboard-overview-screen", () => {
     const table = root.querySelector('[data-test="department-table"]')!.shadowRoot!;
     expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe("Avui d’una ullada");
     expect(table.querySelector("thead th")?.textContent?.trim()).toBe("Departament");
-    expect(root.querySelector("[data-test=department-note]")?.textContent).toContain(issued);
+    const help = page.getByRole("button", { name: "Ajuda: Per departament", exact: true });
+    await expect.element(help).not.toBeInTheDocument();
+    expect(
+      root.querySelector('[data-test="department-table"]')!.previousElementSibling?.tagName,
+    ).toBe("H2");
+    setHelpMode(true);
+    await userEvent.click(help);
+    const bubble = root.querySelector("h2 wt-help-tooltip")!;
+    await vi.waitFor(() =>
+      expect(bubble.shadowRoot!.querySelector(":popover-open")).not.toBeNull(),
+    );
+    expect(bubble.textContent).toContain(issued);
+    await expect
+      .element(page.getByRole("link", { name: "Més informació a la guia" }))
+      .toHaveAttribute("href", "/help/en/sales#takings-by-department");
   });
 
   it.each(["en-GB", "es-ES"] as const)(
@@ -200,9 +217,69 @@ describe("dashboard-overview-screen", () => {
       expect(table!.querySelector('[data-row-key="old-bar"]')!.textContent).toContain(
         locale === "en-GB" ? "Inactive" : "Inactivo",
       );
-      expect(root.querySelector('[data-test="department-note"]')!.textContent).toContain(
-        locale === "en-GB" ? "invoice" : "factura",
-      );
+    },
+  );
+
+  it.each([390, 820])(
+    "keeps a long department name beside the last figure at %i px",
+    async (width) => {
+      const previous = [innerWidth, innerHeight] as const;
+      await page.viewport(width, 900);
+      try {
+        setLocale("es-ES");
+        const name = "Terraza del jardín de invierno junto al restaurante".repeat(
+          width === 390 ? 1 : 4,
+        );
+        const api = stubApi({
+          getSalesOverview: vi.fn().mockResolvedValue({
+            ...overview,
+            departmentTakings: [
+              {
+                departmentId: "terrace",
+                departmentName: name,
+                active: true,
+                byMethod: [],
+                billsClosed:
+                  width === 390
+                    ? { count: 53, total: "1790.04" }
+                    : { count: 1234, total: "123456.78" },
+              },
+            ],
+          }),
+        });
+        const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+        if (width === 820) el.style.maxInlineSize = "440px";
+        await flush(el);
+        const table = el.shadowRoot!.querySelector('[data-test="department-table"]')!.shadowRoot!;
+        const scroll = table.querySelector<HTMLElement>(".scroll")!;
+        const heading = table.querySelector("thead th")!;
+        const label = table.querySelector('tbody th[scope="row"]')!;
+        const figure = label.parentElement!.lastElementChild!;
+        const start = scroll.getBoundingClientRect().left + scroll.clientLeft;
+        scroll.scrollLeft = scroll.scrollWidth;
+        expect(scroll.scrollLeft).toBeGreaterThan(0);
+        expect(heading.getBoundingClientRect().left).toBeCloseTo(start, 0);
+        expect(label.getBoundingClientRect().left).toBeCloseTo(start, 0);
+        if (width === 390) expect(label.getBoundingClientRect().width).toBeCloseTo(132, 0);
+        expect(label.textContent!.trim()).toBe(name);
+        const nameRange = document.createRange();
+        nameRange.selectNodeContents(label.querySelector('[part="pinned-label"]')!);
+        expect(nameRange.getClientRects().length).toBeGreaterThan(1);
+        expect(nameRange.getBoundingClientRect().right).toBeLessThan(
+          label.getBoundingClientRect().right,
+        );
+        expect(figure.textContent!.trim()).toBe(
+          width === 390 ? "53 · 1790,04 €" : "1234 · 123.456,78 €",
+        );
+        expect(figure.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+          label.getBoundingClientRect().right,
+        );
+        expect(figure.getBoundingClientRect().right).toBeLessThanOrEqual(
+          scroll.getBoundingClientRect().right + 1,
+        );
+      } finally {
+        await page.viewport(...previous);
+      }
     },
   );
 

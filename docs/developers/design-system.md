@@ -1013,6 +1013,12 @@ selector. It can wrongly refuse a class that another element in the same file st
 through a callback the cell builds but does not run, the arguments of an unrelated function named
 `cell`, and an outer function whose name a destructured or loop variable reuses at the call.
 
+Set `pinned: "start"` on the first column of a flat table with static rows or individual cell
+controls and no totals, as in By department and Device profiles → Printers. Give each name
+`part="pinned-label"` to wrap long names as the viewport narrows. In a `report` table, the label
+also leaves room for figures beside it. The divider stays beside the pinned label while the table
+overflows. The far edge fades while there are more columns in that direction.
+
 **A last column with `pinned: "end"` stays at the trailing edge of the table's box while the other
 columns scroll sideways under it**, so a row menu can be kept on a phone's screen. Every row-menu
 column keyed `actions` sets it (A155; guard: `scripts/pinned-actions-column.test.ts`, weaker than its

@@ -2,10 +2,12 @@ import { html } from "lit";
 import type { DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMoney } from "@waitron/shared";
 import type { DepartmentTakingsDto } from "../api/reporting-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { guideHref } from "../help-guide.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: string) {
   const title = t("reports.by_department");
@@ -28,7 +30,11 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       key: "department",
       label: t("reports.department"),
       rowHeader: true,
-      cell: (row) => (row.active === false ? `${name(row)} · ${t("reports.inactive")}` : name(row)),
+      pinned: "start",
+      cell: (row) =>
+        html`<span part="pinned-label"
+          >${row.active === false ? `${name(row)} · ${t("reports.inactive")}` : name(row)}</span
+        >`,
       sortValue: name,
     },
     ...methods.map(([key, label]): DataTableColumn<DepartmentTakingsDto> => {
@@ -52,8 +58,17 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       sortValue: (row) => row.billsClosed.count,
     },
   ];
-  return html`<h2>${title}</h2>
-    <p class="muted" data-test="department-note">${t("reports.department_note")}</p>
+  return html`<h2 aria-label=${title}>
+      ${title}
+      <wt-help-tooltip
+        mode="help-mode"
+        placement="inline"
+        aria-label=${fill("help.badge_label", { part: title })}
+        guide-href=${guideHref("sales.takings-by-department")}
+        guide-label=${t("help.guide_link")}
+        >${t("reports.department_note")}</wt-help-tooltip
+      >
+    </h2>
     <wt-data-table
       report
       data-test="department-table"

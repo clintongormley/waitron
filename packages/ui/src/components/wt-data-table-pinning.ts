@@ -1,6 +1,11 @@
 import { css } from "lit";
 
 export const tablePinningStyles = css`
+  :host([report]) [data-scroll-cue] {
+    container-type: inline-size;
+    --pinned-label-padding: calc(2 * var(--wt-table-cell-padding-inline, var(--wt-space-3)));
+  }
+
   [data-scroll-cue][data-more-columns] {
     mask: linear-gradient(
         var(--fade-towards, to right),
@@ -25,6 +30,21 @@ export const tablePinningStyles = css`
     inset-inline-start: 0;
   }
 
+  :host([report]) [data-scroll-cue] [part~="pinned-label"] {
+    --pinned-label-room: max(40cqi, 100cqi - 4 * var(--wt-tap-min) - var(--wt-space-4));
+  }
+
+  [data-scroll-cue] [part~="pinned-label"] {
+    display: block;
+    max-inline-size: min(
+      var(--pinned-label-room, 100vw),
+      calc(
+        max(3 * var(--wt-tap-min), 60vw - 6 * var(--wt-tap-min)) - var(--pinned-label-padding, 0px)
+      )
+    );
+    overflow-wrap: anywhere;
+  }
+
   [data-pinned="end"] {
     inset-inline-end: 0;
   }
@@ -45,6 +65,10 @@ export const tablePinningStyles = css`
   [data-pinned="start"]:not([colspan])::before {
     inset-inline-end: 0;
     border-inline-end: 1px solid var(--wt-color-border);
+  }
+
+  [data-scroll-cue]:not([data-overflowing]) [data-pinned="start"]::before {
+    border-inline-end-width: 0;
   }
 
   [data-pinned="end"]::before {
