@@ -312,11 +312,8 @@ function marks(
           warning,
           spokenName(table),
           options.drawnAt,
-          () => options.answer(table, { answer: "snooze", warning }),
+          (reply) => options.answer(table, reply),
           options.offline || answeringWarning(options.answering, table, warning),
-          warning.kind === "quiet_table"
-            ? () => options.answer(table, { answer: "checked", warning })
-            : undefined,
         ),
       });
     } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });

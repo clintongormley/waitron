@@ -28,7 +28,12 @@ import { orderLabel } from "../widgets/order-label.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
-import { answeringWarning, type WarningReply } from "../widgets/step-chip.js";
+import {
+  answeringWarning,
+  warningReplies,
+  warningReplyText,
+  type WarningReply,
+} from "../widgets/step-chip.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -352,15 +357,10 @@ function warningAnswers(
   answer: NonNullable<ListActions["answer"]>,
   actionFor: (text: string, run: () => void) => TemplateResult,
 ): TemplateResult {
-  const later = actionFor(t("floor.snooze_warning"), () =>
-    answer(table, { answer: "snooze", warning }),
+  const buttons = warningReplies(warning).map((reply) =>
+    actionFor(warningReplyText(reply), () => answer(table, reply)),
   );
-  if (warning.kind !== "quiet_table") return later;
-  return html`<div class="floor-job-answers">
-    ${later}${actionFor(t("floor.checked_warning"), () =>
-      answer(table, { answer: "checked", warning }),
-    )}
-  </div>`;
+  return buttons.length === 1 ? buttons[0]! : html`<div class="floor-job-answers">${buttons}</div>`;
 }
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {

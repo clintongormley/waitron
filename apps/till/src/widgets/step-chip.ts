@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { warningElapsed, warningLabel, type TableWarning } from "../state/table-signals.js";
@@ -13,6 +13,15 @@ export type TableWarningAnswer = { tableId: string; partyId: string; dueAt: stri
   | { kind: TableWarning["kind"]; answer: "snooze" }
   | { kind: QuietWarning["kind"]; answer: "checked" }
 );
+
+export function warningReplies(warning: TableWarning): WarningReply[] {
+  const later: WarningReply = { answer: "snooze", warning };
+  return warning.kind === "quiet_table" ? [later, { answer: "checked", warning }] : [later];
+}
+
+export function warningReplyText(reply: WarningReply): string {
+  return t(reply.answer === "snooze" ? "floor.snooze_warning" : "floor.checked_warning");
+}
 
 export function warningAnswerKey(at: Pick<TableWarningAnswer, "tableId" | "partyId" | "dueAt">) {
   return `${at.tableId} ${at.partyId} ${at.dueAt}`;
@@ -41,9 +50,8 @@ export function warningChip(
   warning: TableWarning,
   name: string,
   now: number,
-  onSnooze: () => void,
+  onAnswer: (reply: WarningReply) => void,
   disabled = false,
-  onChecked?: () => void,
 ): TemplateResult {
   const label = warningLabel(warning);
   return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
@@ -54,36 +62,23 @@ export function warningChip(
         >${warningElapsed(Date.parse(warning.dueAt), now)}</span
       ></span
     >
-    <button
-      type="button"
-      class="step-done"
-      data-warning-snooze
-      ?disabled=${disabled}
-      aria-label=${`${t("floor.snooze_warning")} · ${name}`}
-      @click=${(event: Event) => {
-        event.stopPropagation();
-        onSnooze();
-      }}
-    >
-      ${t("floor.snooze_warning")}
-    </button>
-    ${
-      onChecked === undefined
-        ? nothing
-        : html`<button
-            type="button"
-            class="step-done"
-            data-warning-checked
-            ?disabled=${disabled}
-            aria-label=${`${t("floor.checked_warning")} · ${name}`}
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              onChecked();
-            }}
-          >
-            ${t("floor.checked_warning")}
-          </button>`
-    }
+    ${warningReplies(warning).map(
+      (reply) =>
+        html`<button
+          type="button"
+          class="step-done"
+          ?data-warning-snooze=${reply.answer === "snooze"}
+          ?data-warning-checked=${reply.answer === "checked"}
+          ?disabled=${disabled}
+          aria-label=${`${warningReplyText(reply)} · ${name}`}
+          @click=${(event: Event) => {
+            event.stopPropagation();
+            onAnswer(reply);
+          }}
+        >
+          ${warningReplyText(reply)}
+        </button>`,
+    )}
   </span>`;
 }
 

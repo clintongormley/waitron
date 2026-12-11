@@ -22,7 +22,12 @@ import {
   type TableWarning,
 } from "../state/table-signals.js";
 import { delayUntil } from "../state/release-reminder.js";
-import { warningAnswerDetail, type WarningReply } from "./step-chip.js";
+import {
+  warningAnswerDetail,
+  warningReplies,
+  warningReplyText,
+  type WarningReply,
+} from "./step-chip.js";
 
 /** The party's tables in its table order. */
 function partyRows(tables: readonly TableState[], party: TableParty): TableState[] {
@@ -154,11 +159,7 @@ function warningAnswers({ table, warning }: WarningTarget) {
       >${text}</wt-button
     >`;
   return html`<div class="table-warning-answers">
-    ${answer(t("floor.snooze_warning"), { answer: "snooze", warning })}${
-      warning.kind === "quiet_table"
-        ? answer(t("floor.checked_warning"), { answer: "checked", warning })
-        : nothing
-    }
+    ${warningReplies(warning).map((reply) => answer(warningReplyText(reply), reply))}
   </div>`;
 }
 
