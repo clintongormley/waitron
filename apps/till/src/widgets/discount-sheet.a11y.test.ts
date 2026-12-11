@@ -7,7 +7,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
-  segmentedButton,
+  discountKindRadio,
 } from "./test-helpers.js";
 import type { TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
@@ -74,8 +74,6 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
         ),
     );
   }
-  const kindRadio = (el: TillDiscountSheet, kind: string) =>
-    segmentedButton(root(el), "[data-how-much]", kind)!;
   async function tap(el: TillDiscountSheet, choice: string | HTMLElement) {
     await settle(el);
     const control =
@@ -115,7 +113,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
   it("has no violations with the quick percentages and the typed field", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Queja"]');
-    await tap(el, kindRadio(el, "percent"));
+    await tap(el, discountKindRadio(el, "percent"));
     await tap(el, "[data-quick-more]");
     expect(root(el).querySelector('wt-price-input[name="percent"]')).not.toBeNull();
     await expectNoA11yViolations(el);
@@ -124,7 +122,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
   it("names the … tile by the typed field it opens", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Queja"]');
-    await tap(el, kindRadio(el, "percent"));
+    await tap(el, discountKindRadio(el, "percent"));
     const button = root(el)
       .querySelector("[data-quick-more]")!
       .shadowRoot!.querySelector("button")!;
@@ -137,7 +135,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
   it("has no violations on the amount's typed field showing its own check as it is typed", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Regular customer"]');
-    await tap(el, kindRadio(el, "amount"));
+    await tap(el, discountKindRadio(el, "amount"));
     const field = root(el).querySelector<HTMLElement & { error: string }>(
       'wt-price-input[name="amount"]',
     )!;

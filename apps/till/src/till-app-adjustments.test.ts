@@ -15,7 +15,9 @@ import {
   expectNoA11yViolations,
   type DraftServer,
   resizeTestWindow,
-  segmentedButton,
+  discountKindRadio,
+  discountSheet as sheet,
+  tapDiscountKind,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { DraftStore, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -47,7 +49,6 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
-import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { WtStepSheet } from "@waitron/ui";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
@@ -345,17 +346,8 @@ const adjustmentSheet = (el: TillApp) =>
   el.shadowRoot!.querySelector("till-discount-sheet, till-extra-cancel-sheet");
 const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
-const sheet = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
-const kindRadio = (el: TillApp, kind: string) =>
-  segmentedButton(sheet(el)!.shadowRoot!, "[data-how-much]", kind)!;
-async function tapKind(el: TillApp, kind: string): Promise<void> {
-  await userEvent.click(kindRadio(el, kind));
-  await flush(el);
-  await sheet(el)?.updateComplete;
-}
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
   await userEvent.click(inSheet(el, selector)!);
@@ -578,7 +570,7 @@ describe("till-app: giving away a dish", () => {
     await sheet(el)!.updateComplete;
     await expectNoA11yViolations(host);
     await tapSheet(el, '[data-reason="r-complaint"]');
-    await tapKind(el, "percent");
+    await tapDiscountKind(el, "percent", flush);
     await tapSheet(el, '[data-quick="10"]');
 
     const discount = {
@@ -637,7 +629,7 @@ describe("till-app: giving away a dish", () => {
           },
         ],
       ]);
-    expect(kindRadio(el, "free").getAttribute("aria-checked")).toBe("true");
+    expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
   });
 
   it.each([
@@ -1047,7 +1039,7 @@ describe("till-app: a refused adjustment", () => {
     const order = await openTable4(el);
     await requestComp(el, order, 1);
     await chooseReason(el, "Complaint");
-    await tapKind(el, "percent");
+    await tapDiscountKind(el, "percent", flush);
     await tapSheet(el, "[data-quick-more]");
     await typeSheet(el, "percent", "10");
     await press(el, confirmSheet(el));
@@ -1445,12 +1437,12 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     });
 
     // Pressed while the preview is out: it must change nothing that is confirmed.
-    await press(el, kindRadio(el, "percent"));
+    await press(el, discountKindRadio(sheet(el)!, "percent"));
     answer(preview({ reduction: "25.00" }));
     await flush(el);
     await sheet(el)!.updateComplete;
 
-    expect(kindRadio(el, "free").getAttribute("aria-checked")).toBe("true");
+    expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
     expect(confirmText(el)).toBe("Make 1 Steak free ·\u00a0−\u2060€25.00");
     await press(el, confirmSheet(el));
     expect(applied()).toEqual([
@@ -5682,7 +5674,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       await flush(el);
       await expect.poll(() => sheet(el)).not.toBeNull();
       await tap(el, '[data-reason="r-complaint"]');
-      await tapKind(el, "amount");
+      await tapDiscountKind(el, "amount", flush);
       await expect.poll(() => inSheet(el, "till-numeric-pad")).not.toBeNull();
       const step = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
       const panel = step.querySelector(".sheet")!;
