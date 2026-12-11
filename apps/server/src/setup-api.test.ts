@@ -142,29 +142,26 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
     const returnSignIn = vi.fn<NonNullable<SetupDeps["cloudSignIn"]>["connection"]["returnSignIn"]>(
       async () => {},
     );
-    mountSetup(
-      app,
-      {
-        environment: "preproduction",
-        devMode: true,
-        cloudSignIn: {
-          origin: "https://box.test",
-          connection: {
-            setupAddressLookup: async () => ({ available: false }),
-            setupStaffEmailStatus: async () => ({ status: "unavailable" }),
-            readSetupAdmin: async () => {
-              throw new Error("no held administrator");
-            },
-            clearSetupAdmin: async () => {},
-            setupSignInAvailable: async () => true,
-            startSignIn,
-            returnSignIn,
-            publishSetupSignIn: async () => {},
+    const deps: SetupDeps = {
+      environment: "preproduction",
+      devMode: true,
+      cloudSignIn: {
+        origin: "https://box.test",
+        connection: {
+          setupAddressLookup: async () => ({ available: false }),
+          setupStaffEmailStatus: async () => ({ status: "unavailable" }),
+          readSetupAdmin: async () => {
+            throw new Error("no held administrator");
           },
+          clearSetupAdmin: async () => {},
+          setupSignInAvailable: async () => true,
+          startSignIn,
+          returnSignIn,
+          publishSetupSignIn: async () => {},
         },
       },
-      noopLog,
-    );
+    };
+    mountSetup(app, deps, noopLog);
     const socket = new TLSSocket(new Socket());
     const tab = randomUUID();
     const input = {
@@ -173,8 +170,8 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       state: randomBytes(32).toString("base64url"),
       code: randomBytes(32).toString("base64url"),
     };
-    const post = (action: string, body: unknown, headers: Record<string, string>) =>
-      app.request(
+    const post = (action: string, body: unknown, headers: Record<string, string>, target = app) =>
+      target.request(
         "https://box.test/setup-api/cloud/sign-in/" + action,
         {
           method: "POST",
@@ -231,6 +228,11 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         tab,
         setupIntent: "demo",
       });
+      const usb = new Hono();
+      mountSetup(usb, { ...deps, installationOrigin: "usb" }, noopLog);
+      const refused = await post("start", { tab, setupIntent: "demo" }, origin, usb);
+      expect(await refused.json()).toMatchObject({ error: { code: "setup.mode_not_allowed" } });
+      expect(startSignIn).toHaveBeenCalledTimes(2);
     } finally {
       socket.destroy();
     }

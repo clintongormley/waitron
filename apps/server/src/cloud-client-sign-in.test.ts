@@ -187,6 +187,8 @@ it.each([
 
       const restarted = f.restartAsPublished();
       await client.publishSetupSignIn({ ...binding, tab: randomUUID() }, f.nodeId);
+      if (setupIntent === "demo")
+        await client.publishSetupSignIn({ ...binding, setupIntent: undefined }, f.nodeId);
       await restarted.refresh();
       expect(f.requests.map((request) => request[2])).toEqual(["start", "redeem"]);
 
@@ -343,6 +345,11 @@ it("refuses an expired Cloud choice before provisioning, while Skip can still us
       f.authorize,
     );
     await expect(setup.readSetupAdmin(binding, false, true)).resolves.toEqual(admin);
+    await expect(
+      setup.readSetupAdmin({ ...binding, setupIntent: undefined }, false),
+    ).rejects.toMatchObject({
+      code: "cloud.request_unavailable",
+    });
     vi.setSystemTime(Date.now() + 600_001);
     await expect(setup.readSetupAdmin(binding, false, true)).rejects.toMatchObject({
       code: "cloud.request_unavailable",
