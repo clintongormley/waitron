@@ -250,8 +250,13 @@ describe("listSwapsForPerson", () => {
     });
     for (const personId of [me, other]) {
       expect(await read(personId, pending)).toMatchObject({
-        fromShift: null,
-        toShift: null,
+        fromShift: original,
+        toShift: returning,
+        paused: true,
+      });
+      expect(await read(personId, late)).toMatchObject({
+        fromShift: original,
+        toShift: returning,
         paused: true,
       });
       expect(await read(personId, decidedInDraft)).toMatchObject({
@@ -263,6 +268,12 @@ describe("listSwapsForPerson", () => {
 
     await run((tx) => backend.updateShift(tx, { shiftId: copiedShiftId, startsAt: newStart }));
     for (const personId of [me, other]) expect(await read(personId, pending)).toBeUndefined();
+    const draftOnly = await insertShiftSwap(suite.db, { ...exchange, fromShiftId: copiedShiftId });
+    expect(await read(other, draftOnly)).toMatchObject({
+      fromShift: null,
+      toShift: returning,
+      paused: true,
+    });
     await run((tx) =>
       backend.updateShift(tx, { shiftId: copiedShiftId, startsAt: original.startsAt }),
     );

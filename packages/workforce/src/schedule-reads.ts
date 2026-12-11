@@ -89,9 +89,9 @@ export async function listShiftsForPerson(
 function canShowSwapHours(
   status: (typeof rosterVersionStatus.enumValues)[number] | null,
   decided: boolean,
-  available: boolean,
+  hasPublishedHours: boolean,
 ): boolean {
-  return decided ? status === "published" || status === "superseded" : available;
+  return decided ? status === "published" || status === "superseded" : hasPublishedHours;
 }
 
 /** A self-swap, which nothing in the database refuses, reports `requested_by_me`. */
@@ -99,7 +99,7 @@ export async function listSwapsForPerson(
   tx: Transaction,
   input: { personId: string },
 ): Promise<PersonSwapRow[]> {
-  const rows = await selectSwapShifts(tx)
+  const rows = await selectSwapShifts(tx, { staffHours: true })
     .where(
       or(
         eq(shiftSwaps.requestedByPersonId, input.personId),
@@ -114,12 +114,10 @@ export async function listSwapsForPerson(
       ...swap,
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
       paused: !decided && swapIsPaused(row),
-      fromShift: canShowSwapHours(fromRosterStatus, decided, row.fromAvailability === "available")
+      fromShift: canShowSwapHours(fromRosterStatus, decided, row.fromHasPublishedHours)
         ? fromShift
         : null,
-      toShift: canShowSwapHours(toRosterStatus, decided, row.toAvailability === "available")
-        ? toShift
-        : null,
+      toShift: canShowSwapHours(toRosterStatus, decided, row.toHasPublishedHours) ? toShift : null,
     };
   });
 }

@@ -136,7 +136,7 @@ export interface PendingSwapRow {
   paused: boolean;
 }
 
-export function selectSwapShifts(tx: Transaction) {
+export function selectSwapShifts(tx: Transaction, { staffHours = false } = {}) {
   const returnShift = alias(shifts, "return_shift");
   const returnRoster = alias(rosterVersions, "return_roster");
   return tx
@@ -164,6 +164,14 @@ export function selectSwapShifts(tx: Transaction) {
       },
       fromRosterStatus: rosterVersions.status,
       toRosterStatus: returnRoster.status,
+      fromHasPublishedHours: (staffHours
+        ? hasPublishedSwapHours(rosterVersions, shifts, shiftSwaps.requestedByPersonId)
+        : sql`0`
+      ).mapWith(Boolean),
+      toHasPublishedHours: (staffHours
+        ? hasPublishedSwapHours(returnRoster, returnShift, shiftSwaps.toPersonId)
+        : sql`0`
+      ).mapWith(Boolean),
       fromAvailability: swapShiftAvailability(
         rosterVersions,
         sql`${shifts.personId} = ${shiftSwaps.requestedByPersonId}`,
@@ -201,6 +209,31 @@ export function swapIsPaused(row: {
 
 type SwapShiftAvailability = "available" | "draft" | "unavailable";
 type RosterColumns = { status: SQLWrapper; periodStart: SQLWrapper; periodEnd: SQLWrapper };
+
+function hasPublishedSwapHours(
+  roster: RosterColumns,
+  shift: Record<keyof ShiftTiming | "personId", SQLWrapper>,
+  personId: SQLWrapper,
+) {
+  // Copying a week moves open offers to draft shifts. Only show hours that are also published.
+  return sql`case
+    when ${shift.personId} is not ${personId} then 0
+    when ${roster.status} = 'published' then 1
+    when ${roster.status} = 'draft' then exists (
+      select 1 from roster_versions as published_roster
+      join shifts as published_shift on published_shift.roster_version_id = published_roster.id
+      where published_roster.period_start = ${roster.periodStart}
+        and published_roster.period_end = ${roster.periodEnd}
+        and published_roster.status = 'published'
+        and published_shift.person_id = ${personId}
+        and published_shift.starts_at = ${shift.startsAt}
+        and published_shift.starts_offset_minutes = ${shift.startsOffsetMinutes}
+        and published_shift.ends_at = ${shift.endsAt}
+        and published_shift.ends_offset_minutes = ${shift.endsOffsetMinutes}
+    )
+    else 0
+  end`;
+}
 
 function hasDraftRoster(roster: RosterColumns) {
   return sql`exists (
