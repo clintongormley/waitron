@@ -789,9 +789,8 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
     await press(el, "[data-pay-confirm]");
 }
 
-/** Presses `selector` in the Pay window. Take payment first answers an unanswered own-receipt
- * question No, the answer that changes nothing else the payment sends; the question's own cases
- * answer it themselves. The next guest's button also skips that guest's share screen. */
+/** Take payment chooses Part payment when the receipt choice is unanswered. The next guest's
+ * button also skips that guest's share screen. */
 export async function press(el: TillApp, selector: string): Promise<void> {
   if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector)) {
     await reviewItems(el);

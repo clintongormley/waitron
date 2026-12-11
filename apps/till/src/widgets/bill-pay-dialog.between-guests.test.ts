@@ -739,7 +739,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
   });
 
-  /** A phone's between-guests screen for Guest 1, titled Split equally: own receipt Yes, its card still at the reader. */
+  /** A phone's between-guests screen for Guest 1, titled Split equally: with its own receipt and the card still at the reader. */
   async function cardAtReader() {
     const { el, quotes } = await started(true, {
       ownReceiptOffered: true,
