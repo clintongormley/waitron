@@ -410,7 +410,11 @@ export function floorJob(
   }
 }
 
-function jobMinuteStart(table: TableState, now: number, kind = mapKinds(table, now)[0]): number {
+export function jobMinuteStart(
+  table: TableState,
+  now: number,
+  kind = mapKinds(table, now)[0],
+): number {
   switch (kind) {
     case "ready":
       return stamp(oldestStation([table])?.oldestReadyAt);

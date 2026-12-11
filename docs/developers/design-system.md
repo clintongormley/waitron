@@ -2604,7 +2604,8 @@ Use `floorCounterCards(counters, select, now)` and `floorCounterCardStyles` in *
 device's allowed counters with their Ready orders and Preparing and Parked counts. `select` opens
 that counter's list. Use `counterZoneSummaries` so the counts and the list use the same order rows.
 Pass the same summaries to `floorJobs` in **All zones** to include late Preparing orders in
-`floorJobList`. A row shows the order number, elapsed time, alert and counter name.
+`floorJobList`. It uses the table jobs' alert title and elapsed time, with the order number and
+counter name below. Chase jobs come before Running late jobs, oldest first within each.
 The cards keep each ready order number together and share row heights with neighbouring counter
 cards. On a phone they use the floor's side inset. Pass the most urgent preparation alert to
 `counterZoneAlertDot` for the same dot as the zone chooser.

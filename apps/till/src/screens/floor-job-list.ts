@@ -8,8 +8,8 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { readyText } from "../state/floor-look.js";
-import { counterPreparationAlertText, type CounterReadyZone } from "../state/counter-ready.js";
+import { MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
+import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
   type FloorJobActions,
@@ -248,14 +248,40 @@ export function floorStationList(
   </div>`;
 }
 
-function otherRows(other: Jobs["other"], actions: ListActions) {
+function otherRows(jobs: Jobs, now: number, actions: ListActions) {
+  const other = [...jobs.other, ...jobs.counterJobs];
+  if (jobs.counterJobs.length > 0)
+    other.sort((a, b) => {
+      const byKind = MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind);
+      if (byKind !== 0) return byKind;
+      return a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0;
+    });
   return other.length === 0
     ? nothing
     : html`<ul>
         ${repeat(
           other,
-          ({ kind, table }) => `${kind}:${table.id}`,
-          ({ table, kind, name, text, time }) => {
+          (job) => ("table" in job ? `${job.kind}:${job.table.id}` : `counter:${job.id}`),
+          (job) => {
+            if (!("table" in job))
+              return html`<li class="floor-job" data-job=${job.kind}>
+                <button
+                  class="floor-job-open"
+                  type="button"
+                  @click=${() => actions.openCounter(job.zoneId)}
+                >
+                  ${jobTitle(
+                    t(job.kind === "forgotten" ? "floor.job_chase" : "floor.job_overdue"),
+                    Number.isFinite(job.since) ? elapsedAgo(job.since, now) : undefined,
+                  )}
+                  <span class="floor-job-detail"
+                    ><strong>${namedOrderNumber(job.orderNumber, job.label, job)}</strong> ·
+                    ${job.name}</span
+                  >
+                </button>
+                <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+              </li>`;
+            const { table, kind, name, text, time } = job;
             const label = name;
             if (kind === "reserved" && table.nextReservation?.due) {
               const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
@@ -366,37 +392,8 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     }
     ${jobs.other.length > 0 || actions.transfers.length > 0 || jobs.counterJobs.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${otherRows(jobs.other, actions)}
-    ${
-      jobs.counterJobs.length === 0
-        ? nothing
-        : html`<ul>
-            ${repeat(
-              jobs.counterJobs,
-              ({ id }) => id,
-              (job) =>
-                html`<li class="floor-job" data-job=${job.alert}>
-                  <button
-                    class="floor-job-open"
-                    type="button"
-                    @click=${() => actions.openCounter(job.zoneId)}
-                  >
-                    ${jobTitle(
-                      html`<span class="floor-job-heading"
-                        >${namedOrderNumber(job.orderNumber, job.label, job)}</span
-                      >`,
-                      Number.isFinite(job.since) ? elapsedAgo(job.since, now) : undefined,
-                    )}
-                    <span class="floor-job-detail"
-                      >${counterPreparationAlertText(job.alert)} · ${job.name}</span
-                    >
-                  </button>
-                  <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
-                </li>`,
-            )}
-          </ul>`
-    }
-    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
+    ${otherRows(jobs, now, actions)} ${tableCount(jobs.calm, seated, actions.card)}
+    ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 

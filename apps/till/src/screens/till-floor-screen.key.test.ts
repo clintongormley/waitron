@@ -285,7 +285,7 @@ describe("till-floor-screen: the map's Key", () => {
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["overdue"]);
     await expect
       .element(
-        page.getByRole("button", { name: /No\. 43 · Anna.*8 min.*Overdue.*Downstairs bar/ }),
+        page.getByRole("button", { name: /Running late.*8 min.*No\. 43 · Anna · Downstairs bar/ }),
         { timeout: 2_000 },
       )
       .toBeVisible();
@@ -295,7 +295,7 @@ describe("till-floor-screen: the map's Key", () => {
     expect(mark()).toBe("forgotten");
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
     const button = page.getByRole("button", {
-      name: /No\. 43 · Anna.*12 min.*Forgotten.*Downstairs bar/,
+      name: /Chase the kitchen.*12 min.*No\. 43 · Anna · Downstairs bar/,
     });
     await expect.element(button, { timeout: 2_000 }).toBeVisible();
     const selected: unknown[] = [];
@@ -304,13 +304,30 @@ describe("till-floor-screen: the map's Key", () => {
     );
     await button.click({ timeout: 2_000 });
     expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
-    el.allZones = false;
+    const late = (
+      base: TableState,
+      timingBand: TableState["timingBand"],
+      waitingSince: string,
+    ) => ({ ...base, timingBand, waitingSince });
     el.tables = [
       { ...tables[0]!, signals: [{ kind: "bill_requested", requestedAt: sentAt }] },
-      ...tables.slice(1),
+      late(tables[1]!, "forgotten", "2026-12-11T11:58:00.000Z"),
+      late(tables[2]!, "forgotten", "2026-12-11T12:02:00.000Z"),
+      late(table("t4", "z2", 6), "overdue", "2026-12-11T11:55:00.000Z"),
     ];
     await el.updateComplete;
-    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["bill"]);
+    expect(
+      jobs().map((job) => [job.getAttribute("data-job"), job.getAttribute("data-job-table")]),
+    ).toEqual([
+      ["forgotten", "t2"],
+      ["forgotten", null],
+      ["forgotten", "t3"],
+      ["overdue", "t4"],
+      ["bill", "t1"],
+    ]);
+    el.allZones = false;
+    await el.updateComplete;
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten", "bill"]);
   });
 
   it("keeps the counter cards inside the phone floor's margins", async () => {

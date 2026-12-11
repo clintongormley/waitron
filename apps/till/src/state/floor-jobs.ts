@@ -6,10 +6,10 @@ import { counterPreparationAlert } from "./counter-ready.js";
 import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 import {
   floorJob,
+  jobMinuteStart,
   kindWords,
   MAP_PRECEDENCE,
   mapKinds,
-  nextMapJobMinute,
   type MapKind,
 } from "./floor-look.js";
 import { FLOOR_JOIN_SEPARATOR, shownName } from "./floor-today.js";
@@ -26,6 +26,7 @@ export interface FloorOtherJob {
   table: TableState;
   name: string;
   kind: MapKind;
+  since: number;
   text: string;
   time?: string;
 }
@@ -88,8 +89,8 @@ export function nextJobMinute(rows: readonly { since: number }[], now: number): 
 function counterPreparationJobs(counters: readonly CounterZoneSummary[], now: number) {
   return counters.flatMap(({ id: zoneId, name, timedPreparing }) =>
     (timedPreparing ?? []).flatMap((order) => {
-      const alert = counterPreparationAlert(order.preparationTiming, now);
-      return alert === undefined ? [] : [{ ...order, zoneId, name, alert }];
+      const kind = counterPreparationAlert(order.preparationTiming, now);
+      return kind === undefined ? [] : [{ ...order, zoneId, name, kind }];
     }),
   );
 }
@@ -101,10 +102,6 @@ export function floorJobs(
 ) {
   const stations = floorCollectionJobs(tables);
   const counterJobs = counterPreparationJobs(counters, now);
-  let nextChange = Math.min(
-    nextJobMinute(counterJobs, now),
-    ...stations.map((rows) => nextJobMinute(rows, now)),
-  );
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
   const other: FloorOtherJob[] = [];
   for (const kind of MAP_PRECEDENCE) {
@@ -128,17 +125,22 @@ export function floorJobs(
         table,
         name: perTable.has(kind) ? shownName(table) : (table.party?.name ?? name),
         kind,
+        since: jobMinuteStart(table, now, kind),
         text: dueBooking
           ? t("floor.booking_due_at")
           : (words?.text ?? kindWords(kind, [table], now)),
         time: words?.time,
       });
-      nextChange = Math.min(nextChange, nextMapJobMinute(table, now, kind));
     }
   }
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );
   const free = tables.filter((table) => kinds.get(table)!.includes("free"));
+  const nextChange = Math.min(
+    nextJobMinute(counterJobs, now),
+    nextJobMinute(other, now),
+    ...stations.map((rows) => nextJobMinute(rows, now)),
+  );
   return { stations, other, calm, free, counterJobs, nextChange };
 }
