@@ -144,7 +144,9 @@ it.each(["ca-ES", "ca-ES-valencia"])("uses the on-screen action labels in help i
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("explains who can send held dishes in %s", (locale) => {
-  expect(t("courses.timing_help", locale)).toContain("El personal de sala pot tocar");
+  expect(t("courses.timing_help", locale)).toMatch(
+    /El personal de sala pot tocar «[^»]+» .* enviar els plats en espera\./,
+  );
 });
 
 it("explains in Valencian why a started VAT change cannot be removed", () => {

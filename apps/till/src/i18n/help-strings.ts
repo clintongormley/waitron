@@ -132,7 +132,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   },
   "ca-ES-valencia": {
     "help.counter.park":
-      "Desa la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per a recuperar-la.",
+      "Guarda la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per a recuperar-la.",
     "help.menu.dishes":
       "Toca un plat per a afegir-lo. Mantín-lo premut o prem Maj+F10 per a vore’n abans els al·lèrgens i les dietes. La busca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":

@@ -175,7 +175,7 @@ const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
 function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^refresh\.held(_after_move)?$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.hold|counter\.floor_parked_heading|equipment\.none|inherit\.value)$/.test(
+      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^refresh\.held(_after_move)?$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.(choose|hold)|counter\.floor_(new|parked_heading|preparing)|equipment\.none|inherit\.value)$/.test(
         key,
       ),
     ),

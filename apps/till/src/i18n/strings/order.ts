@@ -2,6 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanOrderEntry = {
   "action.add": "Afegeix",
+  "action.choose": "Tria",
   "action.decrease": "Redueix {label}",
   "action.hold": "Aparca",
   "action.increase": "Augmenta {label}",
@@ -40,32 +41,36 @@ export const catalanOrderEntry = {
   "basket_refresh.unavailable": "{name} no està disponible",
   "basket_refresh.unit_changed": "{name}: la quantitat ja no s’ajusta a la unitat",
   "counter.floor_back": "Torna al taulell",
+  "counter.floor_new": "Comanda nova",
   "counter.floor_not_paid": "sense pagar",
   "counter.floor_parked_heading": "Aparcades",
+  "counter.floor_preparing": "En preparació",
   "custom_item.approval_at_pay":
-    "La comanda inclou un plat fora de carta i cal autoritzar-lo amb un PIN.",
-  "custom_item.approval_off_screen": "No s’ha pogut obrir l’autorització del plat fora de carta.",
+    "La comanda inclou un article fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
+  "custom_item.approval_off_screen":
+    "No s’ha pogut obrir l’autorització del article fora de carta.",
   "custom_item.approval_prompt":
-    "El teu perfil no pot afegir plats fora de carta. Cal autoritzar l’acció amb un PIN.",
-  "custom_item.approval_refused": "S’ha rebutjat l’autorització del plat fora de carta.",
+    "El teu perfil no pot afegir articles fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
+  "custom_item.approval_refused": "S’ha rebutjat l’autorització del article fora de carta.",
   "custom_item.approvers_failed": "No s’ha pogut llegir qui pot autoritzar l’acció.",
   "custom_item.name": "Nom",
   "custom_item.name_invalid": "El nom no pot contenir tabulacions ni salts de línia",
   "custom_item.name_required": "Introdueix un nom",
   "custom_item.name_too_long": "El nom no pot superar els 60 caràcters",
   "custom_item.no_takeaway_rates":
-    "No hi ha cap tipus d’IVA per emportar a la zona fiscal del local. El plat no es pot afegir a una comanda per emportar.",
+    "No hi ha cap tipus d’IVA per emportar a la zona fiscal del local. L’article no es pot afegir a una comanda per emportar.",
   "custom_item.nowhere": "Enlloc",
-  "custom_item.order_sending": "El plat no s’ha afegit perquè la comanda s’està enviant.",
+  "custom_item.order_sending": "L’article no s’ha afegit perquè la comanda s’està enviant.",
   "custom_item.price": "Preu",
   "custom_item.price_invalid": "El preu ha de ser superior a zero i tenir dos decimals com a màxim",
   "custom_item.rate": "IVA per emportar",
   "custom_item.rate_required": "Tria l’IVA per emportar",
   "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per emportar.",
-  "custom_item.rates_prompt": "La comanda és per emportar. Tria l’IVA de cada plat fora de carta.",
+  "custom_item.rates_prompt":
+    "La comanda és per emportar. Tria l’IVA de cada article fora de carta.",
   "custom_item.rates_title": "IVA per emportar",
   "custom_item.send_to": "Envia a",
-  "custom_item.title": "Plat fora de carta",
+  "custom_item.title": "Article fora de carta",
   "dead_end.choose": "Tria on s’ha de preparar cada plat.",
   "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o treu-lo.",
   "dead_end.choose_station": "Tria una estació",
@@ -612,14 +617,18 @@ export const valencianOrderEntry = {
     "Ara no estan disponibles. Es queden en la comanda sense enviar-se.",
   "basket_refresh.extra_removed": "{name} ja no s’oferix amb este plat",
   "basket_refresh.removed": "{name} ja no està en esta carta",
+  "custom_item.approval_at_pay":
+    "La comanda inclou un article fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
+  "custom_item.approval_prompt":
+    "El teu perfil no pot afegir articles fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
   "custom_item.name_required": "Introduïx un nom",
   "custom_item.no_takeaway_rates":
-    "No hi ha cap tipus d’IVA per a emportar en la zona fiscal del local. El plat no es pot afegir a una comanda per a emportar.",
+    "No hi ha cap tipus d’IVA per a emportar en la zona fiscal del local. L’article no es pot afegir a una comanda per a emportar.",
   "custom_item.rate": "IVA per a emportar",
   "custom_item.rate_required": "Tria l’IVA per a emportar",
   "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per a emportar.",
   "custom_item.rates_prompt":
-    "La comanda és per a emportar. Tria l’IVA de cada plat fora de carta.",
+    "La comanda és per a emportar. Tria l’IVA de cada article fora de carta.",
   "custom_item.rates_title": "IVA per a emportar",
   "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o trau-lo.",
   "dead_end.title": "On s’han de preparar estos plats?",
@@ -638,6 +647,8 @@ export const valencianOrderEntry = {
     "La cuina veu esta nota en els tiquets d’estació i en les pantalles de cuina.",
   "kitchen_note.table_hint":
     "S’imprimix damunt dels plats de la taula en cada tiquet d’estació i es mostra en les pantalles de cuina.",
+  "kitchen_note.save": "Guarda",
+  "kitchen_note.table_allergies": "Les al·lèrgies s’anoten en Al·lèrgies.",
   "last_orders.counting": "{station}: últimes comandes d’ací a {n} min",
   "line.note.add": "+ Afig una nota",
   "line.quantity_invalid": "Introduïx una quantitat positiva que s’ajuste a la unitat del plat.",

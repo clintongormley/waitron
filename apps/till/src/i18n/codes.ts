@@ -992,9 +992,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This order cannot switch to takeaway while any custom item has no takeaway VAT rate.",
     es: "Este pedido no se puede cambiar a «Para llevar» mientras haya artículos libres sin un tipo de IVA para llevar.",
     "ca-ES":
-      "La comanda no es pot canviar a Per emportar si hi ha cap plat fora de carta sense IVA per emportar.",
+      "La comanda no es pot canviar a Per emportar si hi ha cap article fora de carta sense IVA per emportar.",
     "ca-ES-valencia":
-      "La comanda no es pot canviar a Per a emportar si hi ha cap plat fora de carta sense IVA per a emportar.",
+      "La comanda no es pot canviar a Per a emportar si hi ha cap article fora de carta sense IVA per a emportar.",
   },
 
   "station.no_default": {
