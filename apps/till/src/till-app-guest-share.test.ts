@@ -1972,6 +1972,29 @@ describe("a tip given back on a payment for dishes paid for under the agreed tip
   });
 });
 
+describe("a card for dishes paid for under the agreed tip, the bill holding it read again", () => {
+  it("counts no tip from it once the read shows it refused", async () => {
+    const { closeBillPay, tableOrder } = await import("../test/bill-pay-app.js");
+    const taken = cardPaymentOf({ id: "pay-1", applied: "10.00", tip: "1.62", state: "pending" });
+    const box = boxOf([], [taken]);
+    const el = await openPay(box);
+    // The payment stands for one taken for dishes under the agreement, which the till records.
+    const table = dialog(el)!.tableTip;
+    table.agree({ kind: "total", tip: "6.70", before: [] });
+    table.itemsPaid("wo-4", taken, "wo-4", "wo-11");
+    expect(toScale(table.itemsTips, 2)).toBe("1.62");
+    await closeBillPay(el);
+    box.payments[0] = { ...taken, state: "failed" };
+    const reads = box.api.getBillBalance.mock.calls.length;
+
+    await showBillFooter(tableOrder(el));
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await expect.poll(() => box.api.getBillBalance.mock.calls.length).toBeGreaterThan(reads);
+    await expect.poll(() => toScale(table.itemsTips, 2)).toBe("0.00");
+  });
+});
+
 describe("the tip agreed on the whole bill, as dishes are paid for and the box answers", () => {
   /** The whole bill's guest types that they pay €79.90 on the €73.20 bill, a tip of €6.70. */
   async function agreeTotal(el: TillApp): Promise<void> {

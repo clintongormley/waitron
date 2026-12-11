@@ -3285,6 +3285,7 @@ export class TillApp extends LitElement {
     const answered = this.#printBill.answerOnScreen();
     if (answered !== undefined) answered.seen = true;
     this.#tableSplit.resetReadIfPartyChanged();
+    if (changed.has("billBalance")) this.#tableTip.seen(this.billBalance?.payments ?? []);
     const paying = this.billPaying;
     if (
       paying?.refusal != null &&
