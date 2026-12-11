@@ -3,10 +3,9 @@ import type { AllergyFieldRefusal } from "./widgets/party-allergy-dialog.js";
 import type { CounterError } from "./state/counter-error.js";
 import { profileZoneRefusal } from "./state/refusal-errors.js";
 import { asRefusal } from "./state/draft-sync.js";
-import { countText, t } from "./i18n/t.js";
+import { t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { CancellationRead } from "./api/line-cancel-types.js";
-import type { StringKey } from "./i18n/strings.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillPaymentResult } from "./api/payments-api.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
@@ -123,16 +122,6 @@ export interface ReadBills {
   /** A background read not made, or set aside, because of this till's own change to the bills. */
   setAside?: true;
   balance?: Promise<boolean>;
-}
-
-export function submittedText(tally: { fired: number; held: number; joined: number }): string {
-  const count = (n: number, many: StringKey, one: StringKey) =>
-    n === 0 ? [] : [countText(n, many, one)];
-  return [
-    ...count(tally.fired, "table.submitted_fired", "table.submitted_fired_one"),
-    ...count(tally.held, "table.submitted_held", "table.submitted_held_one"),
-    ...(tally.joined === 0 ? [] : [t("table.submitted_joined")]),
-  ].join(" ");
 }
 
 export async function takeOverRemoteConflict(

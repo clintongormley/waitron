@@ -573,11 +573,6 @@ export const catalanOrderEntry = {
   "table.station_making": "En preparació",
   "table.still_to_pay": "Pendent de pagar en aquesta taula",
   "table.submitted_close": "Tanca",
-  "table.submitted_fired": "Enviats: {n} grups.",
-  "table.submitted_fired_one": "Enviat: 1 grup.",
-  "table.submitted_held": "En espera: {n} grups.",
-  "table.submitted_held_one": "En espera: 1 grup.",
-  "table.submitted_joined": "S’ha afegit a un grup en espera.",
   "table.take_over": "Fes-te càrrec de la comanda",
   "table.take_over_body":
     "Podràs canviar i enviar la comanda. {name} ja no hi podrà fer canvis ni enviar-la.",

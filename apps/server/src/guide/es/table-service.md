@@ -866,7 +866,8 @@ quede por encima de los demás principales.
 También puedes seleccionar los puntos con el teclado y pulsar la flecha arriba o abajo. Los órdenes
 del plato en espera se marchan en el orden que ves. Toca la etiqueta de cada uno para elegir cuál
 espera.
-Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Mesas**.
+Después de enviarlo todo, tu terminal se queda en la mesa. Puedes ver los platos que has enviado
+en **Pedido** o tocar **Mesas** para volver al plano.
 
 En una pantalla más ancha, el pedido ocupa su propia
 columna a la derecha de la carta.

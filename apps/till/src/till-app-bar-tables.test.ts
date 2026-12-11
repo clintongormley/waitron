@@ -426,8 +426,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(selected(el)).toEqual(["T4"]);
   });
 
-  /** Opens T9 on a `formFactor` handheld at `width` px, adds Beer and taps `sendAll`, waiting for
-   * the Sent toast: drawn just before the send would leave the table. */
+  /** Wait for the successful Send to empty the draft before reading the floor shortcut. */
   async function sendAllFromT9(
     formFactor: FormFactor,
     width: number,
@@ -445,12 +444,10 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await waitForSave();
     beforeSend();
     await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
-    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>(sendAll)!.click();
-    const toast = () =>
-      el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-        "wt-toast[data-submitted-toast]",
-      )!;
-    await vi.waitFor(() => expect(toast().open).toBe(true));
+    const order = tableOrder(el)!;
+    const store = order.draftStore!;
+    order.shadowRoot!.querySelector<HTMLElement>(sendAll)!.click();
+    await vi.waitFor(() => expect(store.lineCount).toBe(0));
     await flush(el);
     return el;
   }

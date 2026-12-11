@@ -814,8 +814,8 @@ station. To send one dish before the other mains, hold it, tap **Move**, choose 
 then drag the dots on its heading and let go when the dashed line is above the other mains. You can
 also focus the dots and press the
 Up or Down arrow. The order you see is the order for firing held courses. Tap the timing pill on
-each course to choose which waits. After you send everything, a handheld stays on the table until
-you tap **Tables**.
+each course to choose which waits. After you send everything, your handheld stays on the table.
+You can see the dishes you sent on **Order** or tap **Tables** to return to the floor.
 
 On a wider screen, the order sits in its own column to the right of the menu.
 
