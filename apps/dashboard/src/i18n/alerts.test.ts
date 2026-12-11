@@ -183,26 +183,21 @@ it.each(["ca-ES", "ca-ES-valencia"])(
 it.each([
   [
     "en",
-    "Order 42: Chips, Onion rings were sent to Fryer, which is closed or disabled. No route sent them elsewhere.",
-    "Order 42: Chips, Onion rings are waiting for the pass at Fryer, which is closed or disabled. No route sent them elsewhere. The pass’s Fire sends side dishes to Fryer.",
+    "Order 42: Waitron sent Soup to Fryer, which is closed or disabled. No route led to another station.",
+    "Order 42: the pass is still waiting to send Soup to Fryer, which is closed or disabled. No route led to another station. The pass’s Fire sends side dishes to Fryer.",
   ],
   [
     "es",
-    "Pedido 42: Chips, Onion rings se enviaron a Fryer, que está cerrada o desactivada. Ninguna ruta los envió a otra estación.",
-    "Pedido 42: Chips, Onion rings están esperando al pase en Fryer, que está cerrada o desactivada. Ninguna ruta los envió a otra estación. La acción «Marchar» del pase envía las guarniciones a Fryer.",
+    "Pedido 42: Waitron envió Soup a Fryer, que está cerrada o desactivada. Ninguna ruta llevaba a otra estación.",
+    "Pedido 42: el pase aún tiene pendiente enviar Soup a Fryer, que está cerrada o desactivada. Ninguna ruta llevaba a otra estación. La acción «Marchar» del pase envía las guarniciones a Fryer.",
   ],
-  [
-    "ca-ES",
-    "Comanda 42: s’han enviat Chips, Onion rings a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació.",
-    "Comanda 42: Chips, Onion rings esperen que el passe els enviï a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a Fryer.",
-  ],
-  [
-    "ca-ES-valencia",
-    "Comanda 42: s’han enviat Chips, Onion rings a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació.",
-    "Comanda 42: Chips, Onion rings esperen que el passe els envie a Fryer, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a Fryer.",
-  ],
+  ...["ca-ES", "ca-ES-valencia"].map((locale) => [
+    locale,
+    "Comanda 42: Waitron ha enviat Soup a Fryer, que està tancada o desactivada. Cap ruta no duia a una altra estació.",
+    "Comanda 42: el passe encara ha d’enviar Soup a Fryer, que està tancada o desactivada. Cap ruta no duia a una altra estació. Al passe, «Envia ara» envia les guarnicions a Fryer.",
+  ]),
 ])("describes dishes at a closed station in %s", (locale, released, waiting) => {
-  const params = { station: "Fryer", dishes: "Chips, Onion rings", orderNumber: 42 };
+  const params = { station: "Fryer", dishes: "Soup", orderNumber: 42 };
   expect.soft(alertMessage("route.released_at_closed_station", params, locale)).toBe(released);
   expect(alertMessage("route.waiting_at_closed_station", params, locale)).toBe(waiting);
 });

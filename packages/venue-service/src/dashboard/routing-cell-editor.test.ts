@@ -898,3 +898,23 @@ it.each(
     }
   },
 );
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "keeps the fallback route label readable on a phone in %s",
+  async (locale) => {
+    const previous = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await page.viewport(390, 844);
+      setLocale(locale);
+      const el = await mount({ periods: [{ periodId: "lunch", target: down }] });
+      const field = one<Combobox>(el, "[name=target]")!;
+      await field.updateComplete;
+      await document.fonts.ready;
+      const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.clientWidth).toBeGreaterThan(0);
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    } finally {
+      await page.viewport(previous.width, previous.height);
+    }
+  },
+);

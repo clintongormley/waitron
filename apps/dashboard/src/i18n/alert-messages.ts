@@ -704,18 +704,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "route.released_at_closed_station": {
-    en: "Order {orderNumber}: {dishes} were sent to {station}, which is closed or disabled. No route sent them elsewhere.",
-    es: "Pedido {orderNumber}: {dishes} se enviaron a {station}, que está cerrada o desactivada. Ninguna ruta los envió a otra estación.",
+    en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed or disabled. No route led to another station.",
+    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o desactivada. Ninguna ruta llevaba a otra estación.",
     "ca-ES":
-      "Comanda {orderNumber}: s’han enviat {dishes} a {station}, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació.",
+      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Cap ruta no duia a una altra estació.",
   },
   "route.waiting_at_closed_station": {
-    en: "Order {orderNumber}: {dishes} are waiting for the pass at {station}, which is closed or disabled. No route sent them elsewhere. The pass’s Fire sends side dishes to {station}.",
-    es: "Pedido {orderNumber}: {dishes} están esperando al pase en {station}, que está cerrada o desactivada. Ninguna ruta los envió a otra estación. La acción «Marchar» del pase envía las guarniciones a {station}.",
+    en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed or disabled. No route led to another station. The pass’s Fire sends side dishes to {station}.",
+    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o desactivada. Ninguna ruta llevaba a otra estación. La acción «Marchar» del pase envía las guarniciones a {station}.",
     "ca-ES":
-      "Comanda {orderNumber}: {dishes} esperen que el passe els enviï a {station}, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a {station}.",
-    "ca-ES-valencia":
-      "Comanda {orderNumber}: {dishes} esperen que el passe els envie a {station}, que està tancada o desactivada. Cap ruta no els ha enviat a una altra estació. Al passe, «Envia ara» envia les guarnicions a {station}.",
+      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Cap ruta no duia a una altra estació. Al passe, «Envia ara» envia les guarnicions a {station}.",
   },
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",
