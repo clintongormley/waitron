@@ -127,7 +127,7 @@ export const floorCounterCardStyles = css`
     inset: 0;
   }
   .floor-counter-card:has(button:focus-visible) {
-    outline: 2px solid var(--wt-color-focus);
+    outline: var(--wt-focus-ring);
   }
   .floor-counter-card wt-icon {
     flex: none;
