@@ -1168,6 +1168,100 @@ it.each(["en", "es"])("explains affiliate rejection and refund uncertainty in %s
   expect(refund).not.toMatch(/marked the payment as failed|marcado el pago como fallido/);
 });
 
+describe("regional backup and box alerts", () => {
+  it.each(["ca-ES", "ca-ES-valencia"] as const)("shows the backup room needed in %s", (locale) => {
+    expect(
+      alertMessage(
+        "backup.run_stopped",
+        {
+          spaceLow: true,
+          neededBytes: 2_500_000_000,
+          availableBytes: 500_000_000,
+        },
+        locale,
+      ),
+    ).toBe("Còpia no feta: calen 2,5 GB lliures i el disc en té 500 MB.");
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)("names missing recovery files in %s", (locale) => {
+    expect(
+      alertMessage("backup.run_stopped", { errorCode: "recovery.state_incomplete" }, locale),
+    ).toContain("Falten fitxers del servidor que tota còpia ha d’incloure.");
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "shows the removed archive dates in %s",
+    (locale) => {
+      const date = "2026-11-02";
+      expect(alertMessage("backup.archives_deleted", { count: 1, date }, locale)).toBe(
+        "Poc espai al disc: el servidor ha esborrat la còpia de seguretat més antiga (2 de nov. 2026).",
+      );
+      expect(
+        alertMessage(
+          "backup.archives_deleted",
+          {
+            count: 3,
+            date,
+            lastDate: "2026-11-09",
+            severalDays: true,
+          },
+          locale,
+        ),
+      ).toBe(
+        "Poc espai al disc: el servidor ha esborrat les 3 còpies més antigues (entre 2 de nov. 2026 i 9 de nov. 2026).",
+      );
+    },
+  );
+
+  it.each([
+    ["ca-ES", "aquest"],
+    ["ca-ES-valencia", "este"],
+  ] as const)("names the backup location controls in %s", (locale, thisBox) => {
+    const params = { reason: "pointer_changed" };
+    const location = alertMessage("backup.stream_refused", params, locale);
+    expect(location).toContain(t("stream.change", locale));
+    expect(location).toContain(t("nav.backup", locale));
+    expect(location).toContain(
+      `Si un altre servidor ha substituït ${thisBox} servidor, apaga ${thisBox} servidor.`,
+    );
+    const standby = alertMessage("backup.stream_refused", { ...params, toSpare: true }, locale);
+    expect(standby).toContain(
+      "Un altre servidor pot estar copiant les dades al servidor en espera.",
+    );
+    expect(standby).not.toContain(t("stream.change", locale));
+  });
+
+  it.each([
+    [
+      "ca-ES",
+      "La còpia contínua està aturada. Els canvis nous no hi arriben. Les vendes continuen.",
+    ],
+    [
+      "ca-ES-valencia",
+      "La còpia contínua està parada. Els canvis nous no hi arriben. Les vendes continuen.",
+    ],
+  ] as const)("adds a stopped-copy reason only when known in %s", (locale, lead) => {
+    expect(alertMessage("backup.stream_stopped", { reason: "start_failed" }, locale)).toBe(
+      `${lead} El servidor no ha pogut iniciar la còpia.`,
+    );
+    expect(alertMessage("backup.stream_stopped", { reason: "unknown" }, locale)).toBe(lead);
+  });
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
+    "uses the same unusable settings wording in %s",
+    (locale) => {
+      const code = "backup.archive_settings_unusable";
+      expect(alertMessage(code, {}, locale)).toBe(codeMessage(code, locale));
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)("names the disk space page in %s", (locale) => {
+    expect(alertMessage("storage.space_low", { freeBytes: 500_000_000 }, locale)).toContain(
+      t("nav.box_status", locale),
+    );
+  });
+});
+
 describe("refusals that name a way out the product already has", () => {
   it.each([
     [

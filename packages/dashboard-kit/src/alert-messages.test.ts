@@ -199,6 +199,10 @@ describe("formatBytes", () => {
 registerAlertMessages({ "test.dated": { en: "On {when:date}.", es: "ES {when:date}." } });
 
 describe("a date placeholder", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])("localizes a date slot for %s", (locale) => {
+    expect(alertMessage("test.dated", { when: "2026-11-02" }, locale)).toBe("On 2 de nov. 2026.");
+  });
+
   it("writes a calendar day the way the alert's language writes it, whatever the region", () => {
     for (const l of ["en", "en-GB"]) {
       expect(alertMessage("test.dated", { when: "2026-10-25" }, l)).toBe("On 25 Oct 2026.");

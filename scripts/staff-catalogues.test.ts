@@ -672,10 +672,19 @@ const topics: {
   },
   {
     name: "Catalan and Valencian Dashboard payment alerts",
-    english: dashboardPaymentAlertText("en"),
-    base: dashboardPaymentAlertText("ca-ES"),
-    overrides: dashboardPaymentAlertText("ca-ES-valencia"),
-    slots: /\{\w+(?::\w+)?\}/g,
+    ...dashboardAlertTopic(/^payment\./, ["card_provider"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard backup and box alerts",
+    ...dashboardAlertTopic(/^(backup|start|storage|restore)\./, [
+      "backup_stop",
+      "bucket_copy_refusal",
+      "standby_copy_refusal",
+      "bucket_copy_settings",
+      "bucket_copy_stop",
+      "spare_copy_phase",
+      "sealed_state",
+    ]),
   },
   {
     name: "Catalan and Valencian Dashboard Card reader refusals",
@@ -1106,22 +1115,40 @@ function dashboardDiagnostics(strings: Strings): Strings {
   );
 }
 
-function dashboardPaymentAlertText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
-  const localized: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(ALERT_MESSAGES)) {
-    if (!key.startsWith("payment.")) continue;
-    for (const [suffix, words] of [
-      ["", entry],
-      [".one", entry.one],
-      [".items", entry.items],
-    ] as const) {
-      const text = words?.[locale];
-      if (text !== undefined) localized[key + suffix] = text;
+function dashboardAlertTopic(codes: RegExp, lists: readonly string[]) {
+  const entries = Object.entries(ALERT_MESSAGES).flatMap(([code, entry]) => {
+    if (!codes.test(code)) return [];
+    return [
+      [code, entry],
+      [`${code}.one`, entry.one],
+      [`${code}.items`, entry.items],
+      ...Object.entries(entry.variants ?? {}).map(
+        ([name, words]) => [`${code}.${name}`, words] as const,
+      ),
+    ] as const;
+  });
+  for (const list of lists) {
+    const { words, otherwise } = ALERT_WORDS[list]!;
+    if (list !== "card_provider") {
+      entries.push(
+        ...Object.entries(words).map(([key, text]) => [`${list}.${key}`, text] as const),
+      );
     }
+    if (list !== "bucket_copy_stop") entries.push([`${list}.otherwise`, otherwise]);
   }
-  const providerFallback = ALERT_WORDS["card_provider"]!.otherwise[locale];
-  if (providerFallback !== undefined) localized["card_provider.otherwise"] = providerFallback;
-  return localized;
+  const localized = (locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings =>
+    Object.fromEntries(
+      entries.flatMap(([key, words]) => {
+        const text = words?.[locale];
+        return text === undefined ? [] : [[key, text]];
+      }),
+    );
+  return {
+    english: localized("en"),
+    base: localized("ca-ES"),
+    overrides: localized("ca-ES-valencia"),
+    slots: /\{\w+(?::\w+)?\}/g,
+  };
 }
 
 function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
