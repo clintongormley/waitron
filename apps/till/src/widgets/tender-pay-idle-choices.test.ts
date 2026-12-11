@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import type { WtDialog } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -46,6 +47,32 @@ it("sends Approve from the demo reader on the idle Counter", async () => {
     .getByRole("button", { name: t("card.simulation_captured") })
     .click();
   expect(collected).toHaveBeenCalledWith({ simulationOutcome: "captured" });
+});
+
+it.each([
+  { width: 1280, height: 800, inset: 860 },
+  { width: 844, height: 390, inset: 0 },
+])("places the Counter demo reader at $inset px on a $width px screen", async (size) => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(size.width, size.height);
+  try {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+      store,
+      cardProvider: "simulator",
+      readOrderSheetInsets: () => ({ start: 860, end: 0 }),
+    });
+
+    click(el, ".pay-card");
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog[open]")!;
+    expect(dialog.querySelector("[data-demo-reader-captured]")).not.toBeNull();
+    expect(dialog.panelInset).toBe(size.inset);
+    expect(dialog.hasAttribute("data-pay-docked")).toBe(size.inset > 0);
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
 });
 
 it("Hold at the order stage of a pay-later flow opens the label prompt instead of placing", async () => {

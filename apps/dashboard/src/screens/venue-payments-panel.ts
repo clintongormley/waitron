@@ -41,9 +41,6 @@ export class VenuePaymentsPanel extends LitElement {
       }
     `,
   ];
-  readonly #firstRead = new FirstListRead(this, () => this.draft === undefined && !this.readError, {
-    reflectWaiting: true,
-  });
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) onConnectionFailure?: (
     failed: boolean,
@@ -64,6 +61,9 @@ export class VenuePaymentsPanel extends LitElement {
       this.#setReadError({ error });
     },
   );
+  readonly #firstRead = new FirstListRead(this, () => this.draft === undefined && !this.readError, {
+    reflectWaiting: true,
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();

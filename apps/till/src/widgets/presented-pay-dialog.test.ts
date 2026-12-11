@@ -170,6 +170,13 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
 
     await take(el);
     expect(paid).toEqual([]);
+    const waiting = root(el).querySelector("till-card-waiting")!;
+    await waiting.updateComplete;
+    const spinner = waiting.shadowRoot!.querySelector("wt-spinner")!;
+    await spinner.updateComplete;
+    expect(getComputedStyle(spinner.shadowRoot!.querySelector(".ring")!).animationPlayState).toBe(
+      "paused",
+    );
     await page
       .elementLocator(el)
       .getByRole("button", { name: t("card.simulation_attempting") })

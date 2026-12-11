@@ -6,6 +6,7 @@ import type { TillActiveReader } from "../api/device-session-api.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { payPaneInsets } from "../screens/table-action-panel-placement.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { DemoReaderStep, readerStopControl, readerStopPending } from "./card-waiting.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
@@ -86,12 +87,14 @@ const CARD_FAILURE_MESSAGES = new Map<string, StringKey>([
 export class TenderPayCard {
   readonly #options: TenderPayCardOptions;
   readonly #demoReader: DemoReaderStep;
+  readonly #docked: ReturnType<typeof payPaneInsets>;
   #lastCollectDetail: CollectCardDetail = {};
   #cardOutcomeOrderId?: string;
 
   constructor(options: TenderPayCardOptions) {
     this.#options = options;
     this.#demoReader = new DemoReaderStep(options.host);
+    this.#docked = payPaneInsets(options.host);
   }
 
   syncOutcome(changed: boolean): void {
@@ -177,10 +180,15 @@ export class TenderPayCard {
 
   renderDemoReader() {
     if (!this.#demoReader.open) return nothing;
+    const inset = this.#docked(
+      () => this.#options.host.readOrderSheetInsets?.() ?? { start: 0, end: 0 },
+    ).start;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${true}
       .fullScreen=${true}
+      .panelInset=${inset}
+      ?data-pay-docked=${inset > 0}
       .ariaLabel=${t("card.demo_reader")}
       @wt-close=${() => this.#demoReader.cancel()}
       >${this.#demoReader.render()}</wt-dialog

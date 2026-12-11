@@ -2334,9 +2334,18 @@ describe("a presented bill on a handheld", () => {
       { getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)) },
       { cardProvider: "simulator", activeReaders: [] },
     );
+    const pay = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ outcome: "captured", ticket: ticket() });
+    const pendingSimulationOutcome = vi.fn(() =>
+      pay.mock.calls.length === 1 ? "captured" : undefined,
+    );
     const { el } = await openPresented({
       getTill: practice.getTill,
       getDeviceEquipment: practice.getDeviceEquipment,
+      pendingSimulationOutcome,
+      pay,
     });
     expect(inPresented(el, "[data-quiet-pay-card]")).toHaveProperty("disabled", false);
     await takeOnReader(el);
@@ -2352,6 +2361,11 @@ describe("a presented bill on a handheld", () => {
       shownInvoice: null,
       simulationOutcome: "captured",
     });
+    expect(await sheetMessage(el)).toBe(t("sale.unconfirmed"));
+    expect(pendingSimulationOutcome).toHaveBeenLastCalledWith("wo-4");
+    await takeOnReader(el);
+    expect(pay).toHaveBeenCalledTimes(2);
+    expect(pay.mock.calls[1]).toEqual(pay.mock.calls[0]);
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
   });
