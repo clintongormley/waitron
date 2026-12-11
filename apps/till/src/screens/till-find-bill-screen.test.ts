@@ -2053,6 +2053,18 @@ it("Try again after readAgain failed part-way through the sales reads every page
   expect(el.shadowRoot!.querySelector("[data-list-more], [data-list-error]")).toBeNull();
   expect(pagesAsked(fetcher, before)).toEqual(["1", "2"]);
 });
+it("readAgain while a part-way failure of the sales shows reads every page the failed read had left", async () => {
+  const { box, ...source } = heldPages();
+  const { el, fetcher } = await mount(source);
+  await failRereadOnSecondPage(el, box);
+  const before = requests(fetcher).length;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(allSix));
+  expect(el.shadowRoot!.querySelector("[data-list-more], [data-list-error]")).toBeNull();
+  expect(pagesAsked(fetcher, before)).toEqual(["0", "1", "2"]);
+});
 it("returning from a sale missing from the refreshed results shows the list without an error", async () => {
   let returning = false;
   const source = fiftyOneSource(async () =>
@@ -3464,6 +3476,33 @@ it("Try again after readAgain failed part-way through the bills reads every page
       .slice(before)
       .map((url) => url.searchParams.get("page")),
   ).toEqual(["1", "2"]);
+});
+it("readAgain while a part-way failure of the bills shows reads every page the failed read had left", async () => {
+  const { api, control } = heldBills(101);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  for (const shown of [100, 101]) {
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+    await vi.waitFor(() => expect(bills()).toHaveLength(shown));
+  }
+  control.fail.add(1);
+  el.readAgain();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
+  const before = requests(fetcher, "/api/bills").length;
+  control.fail.clear();
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(bills()).toHaveLength(101));
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(
+    requests(fetcher, "/api/bills")
+      .slice(before)
+      .map((url) => url.searchParams.get("page")),
+  ).toEqual(["0", "1", "2"]);
 });
 
 it("offers no Show more when every unpaid bill and counter order is shown", async () => {

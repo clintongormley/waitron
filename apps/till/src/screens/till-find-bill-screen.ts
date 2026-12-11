@@ -257,7 +257,7 @@ export class TillFindBillScreen extends LitElement {
   /** After a payment changed the lists. */
   readAgain(): void {
     void this.#reread(true);
-    void this.#loadOwed(false, this.#owedAsking ?? this.#owedPage);
+    void this.#loadOwed(false, this.#owedAsking ?? this.owedError?.through ?? this.#owedPage);
   }
   /** Reads from the next page of bills with `more`, otherwise from the first, through to `through`
    * (with `more`, at least the next page), shown together once the last answers. */
@@ -549,7 +549,8 @@ export class TillFindBillScreen extends LitElement {
   async #reread(keepRows = false): Promise<void> {
     if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     const through =
-      this.#refresh?.through ?? (this.listLoading === "more" ? this.#page + 1 : this.#page);
+      this.#refresh?.through ??
+      (this.listLoading === "more" ? this.#page + 1 : (this.listError?.through ?? this.#page));
     this.#cancel();
     const generation = this.#generation;
     const controller = (this.#controller = new AbortController());
