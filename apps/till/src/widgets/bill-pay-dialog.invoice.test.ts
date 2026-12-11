@@ -491,7 +491,7 @@ describe("A part payer's own receipt", () => {
     await answer(el, "yes");
     expect(ownLine(el)).toBeNull();
     const question = el.shadowRoot!.querySelector("[data-pay-own-receipt] > p")!;
-    expect(question.textContent).toContain(t("bill_pay.own_receipt"));
+    expect(question.textContent).toContain(t("bill_pay.receipt_for_amount"));
     await confirm(el);
     expect(seen).toEqual([{ ownReceipt: true }]);
   });
@@ -500,7 +500,7 @@ describe("A part payer's own receipt", () => {
     const el = await paying();
     await answer(el, "yes");
     const question = el.shadowRoot!.querySelector("[data-pay-own-receipt]")!;
-    const name = t("bill_pay.own_invoice");
+    const name = t("bill_pay.receipt_for_amount");
     await expect
       .element(page.elementLocator(el).getByRole("radiogroup", { name, exact: true }))
       .toBeVisible();
