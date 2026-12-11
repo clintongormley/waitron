@@ -337,10 +337,13 @@ it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in
   }
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("uses the named ways to pay in %s help", (locale) => {
+it.each([
+  ["ca-ES", "Divideix a parts iguals"],
+  ["ca-ES-valencia", "Dividix a parts iguals"],
+])("uses the named ways to pay in %s help", (locale, share) => {
   const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
-  const help = tillHelpText("help.payment", locale);
-  expect(help).toContain(`«${till["bill_pay.way_share"]}»`);
+  expect(till["bill_pay.way_share"]).toBe(share);
+  expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
