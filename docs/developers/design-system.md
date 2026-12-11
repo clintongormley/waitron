@@ -793,7 +793,7 @@ What each element sends, and what its code does not show at a glance:
   (not from `setExpanded`); `wt-columns-change` — `{ shown }`. In a tree with static headings,
   `rowRepeatsHeadings(row)` repeats the headings after matching rows: match only rows that
   `rowCollapsible` keeps open, and use it without sorting, column filters, grouped columns, row
-  selection or heading help. With `row-refusal`, the notice starts below the first repeated headings.
+  selection or heading help. On a phone, the repeated headings are visually hidden and stay available to screen readers. With `row-refusal`, the notice starts below the first repeated headings on a wide table and below the first group band on a phone.
 - `wt-combobox`: an `action` row sends `wt-combobox-action` and never becomes the value; a `disabled`
   row is reached by the keyboard but never chosen, and says why on its `description`. The emitted
   value of an empty choice stays `""`. The app registers the icons in `DROPDOWN_ICONS`. `wt-change` —

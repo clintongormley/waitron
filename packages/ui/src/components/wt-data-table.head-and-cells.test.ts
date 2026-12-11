@@ -1590,6 +1590,24 @@ test("a refusal stays below repeated headings when the first group grows taller"
   await expect.poll(top).toBeGreaterThanOrEqual(bottom() - 0.5);
 });
 
+test("phone summaries retain accessible repeated headings and place a refusal below the group", async () => {
+  const panel = await tableWithRefusal(1, 390);
+  const el = panel.closest("wt-data-table") as WtDataTable<Row>;
+  el.columns = [nameColumn];
+  el.rowKey = (row) => row.id;
+  el.rowParent = (row) => row.parent;
+  el.rowRepeatsHeadings = (row) => row.id === "food";
+  el.phoneRow = (row) => ({ title: row.name });
+  el.rows = rows;
+  await expect.poll(() => el.hasAttribute("phone-rows")).toBe(true);
+  const root = el.shadowRoot!;
+  const heading = root.querySelector("tr[data-repeated-headings]")!;
+  await expect.element(page.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+  expect(box(heading).height).toBeLessThanOrEqual(1);
+  const group = root.querySelector('tr[data-row-key="food"]')!;
+  await expect.poll(() => Math.abs(box(panel).top - box(group).bottom)).toBeLessThanOrEqual(1);
+});
+
 test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
   const panel = await tableWithRefusal(35, 390);
   host.style.height = "340px";

@@ -4,17 +4,14 @@ import { SEASON_TINT_TOKENS } from "./season-tint.js";
 
 const swatchColours = unsafeCSS(
   Object.entries(CALENDAR_COLOUR_TOKENS)
-    .map(
-      ([colour, { fill }]) =>
-        `wt-data-table::part(colour-${colour}), [part~="colour-${colour}"] { background: ${fill}; }`,
-    )
+    .map(([colour, { fill }]) => `wt-data-table::part(colour-${colour}) { background: ${fill}; }`)
     .join("\n"),
 );
 const chipTints = unsafeCSS(
   Object.entries(SEASON_TINT_TOKENS)
     .map(
       ([colour, { tint, onTint, line }]) =>
-        `wt-data-table::part(tint-${colour}), [part~="tint-${colour}"] { background: ${tint}; color: ${onTint}; border-color: ${line}; }`,
+        `wt-data-table::part(tint-${colour}) { background: ${tint}; color: ${onTint}; border-color: ${line}; }`,
     )
     .join("\n"),
 );
@@ -60,8 +57,7 @@ export const periodsListStyles = css`
     max-inline-size: calc(28 * var(--wt-space-5));
     color: var(--wt-color-text-muted);
   }
-  wt-data-table::part(swatch),
-  [part~="swatch"] {
+  wt-data-table::part(swatch) {
     display: inline-block;
     flex-shrink: 0;
     inline-size: calc(var(--wt-space-4) - var(--wt-space-1) / 2);
@@ -71,26 +67,24 @@ export const periodsListStyles = css`
     vertical-align: middle;
   }
   ${swatchColours}
-  wt-data-table::part(department-cell), .phone-list h2 {
-    background: var(--wt-color-bg);
-    font-weight: var(--wt-font-weight-bold);
-  }
   wt-data-table::part(department-cell) {
+    background: var(--wt-color-bg);
     font-size: var(--wt-font-size-lg);
     padding-block: var(--wt-space-4) var(--wt-space-2);
+  }
+  wt-data-table:not([phone-rows])::part(department-cell) {
+    font-weight: var(--wt-font-weight-bold);
   }
   wt-data-table::part(first-department-cell) {
     padding-block-start: var(--wt-space-2);
   }
-  wt-data-table::part(closed-now),
-  [part="closed-now"] {
+  wt-data-table::part(closed-now) {
     margin-inline-start: var(--wt-space-2);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
   }
-  wt-data-table::part(now),
-  [part="now"] {
+  wt-data-table::part(now) {
     display: inline-block;
     margin-inline-start: var(--wt-space-2);
     padding-inline: var(--wt-space-2);
@@ -121,8 +115,7 @@ export const periodsListStyles = css`
     font-weight: var(--wt-font-weight-normal);
   }
   wt-data-table::part(no-periods),
-  wt-data-table::part(muted),
-  [part~="muted"] {
+  wt-data-table::part(muted) {
     color: var(--wt-color-text-muted);
   }
   wt-data-table::part(hours-line) {
@@ -134,26 +127,23 @@ export const periodsListStyles = css`
     grid-template-columns: 13ch 1fr;
   }
   wt-data-table::part(hours-label),
-  wt-data-table::part(hours-span),
-  [part="hours-span"] {
+  wt-data-table::part(hours-span) {
     white-space: nowrap;
   }
-  wt-data-table::part(chips),
-  [part="chips"] {
+  wt-data-table::part(chips) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-1);
   }
-  wt-data-table::part(chips) {
+  wt-data-table:not([phone-rows])::part(chips) {
     max-inline-size: calc(1.25 * var(--wt-cell-name-max-width));
   }
   @container (width >= 900px) {
-    wt-data-table::part(chips) {
+    wt-data-table:not([phone-rows])::part(chips) {
       min-inline-size: calc(var(--wt-cell-name-max-width) + var(--wt-space-2));
     }
   }
-  wt-data-table::part(chip),
-  [part~="chip"] {
+  wt-data-table::part(chip) {
     display: inline-flex;
     align-items: center;
     min-block-size: calc(var(--wt-space-5) + var(--wt-space-1));
@@ -166,11 +156,10 @@ export const periodsListStyles = css`
     text-decoration: none;
     overflow-wrap: anywhere;
   }
-  wt-data-table::part(chip) {
+  wt-data-table:not([phone-rows])::part(chip) {
     white-space: nowrap;
   }
-  wt-data-table::part(set-hours),
-  [part="set-hours"] {
+  wt-data-table::part(set-hours) {
     color: var(--wt-color-primary-text);
     font-weight: var(--wt-font-weight-bold);
     text-decoration: underline;
@@ -182,97 +171,20 @@ export const periodsListStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
   ${chipTints}
-  .phone-list {
-    display: none;
+  wt-data-table[phone-rows]::part(department-cell) {
+    font-size: var(--wt-font-size-md);
+    padding-block: var(--wt-space-2);
+  }
+  wt-data-table[phone-rows]::part(phone-hours),
+  wt-data-table[phone-rows]::part(phone-menus) {
+    display: block;
+  }
+  wt-data-table[phone-rows]::part(chips) {
+    margin-block-start: var(--wt-space-1);
   }
   @container (width < 600px) {
-    .intro,
-    wt-data-table {
+    .intro {
       display: none;
-    }
-    .phone-list {
-      display: block;
-      border: 1px solid var(--wt-color-border);
-      border-radius: var(--wt-radius-lg);
-      background: var(--wt-color-surface);
-    }
-    .phone-list section:first-child h2 {
-      border-start-start-radius: var(--wt-radius-lg);
-      border-start-end-radius: var(--wt-radius-lg);
-    }
-    .phone-list h2 {
-      margin: 0;
-      padding: var(--wt-space-2) var(--wt-space-3);
-      font-size: var(--wt-font-size-md);
-    }
-    .phone-list section + section h2 {
-      border-block-start: 1px solid var(--wt-color-border);
-    }
-    .phone-period [part="chips"] {
-      margin-block-start: var(--wt-space-1);
-    }
-    .phone-list ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .phone-period {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: var(--wt-space-1) var(--wt-space-2);
-      padding: var(--wt-space-2) var(--wt-space-3) var(--wt-space-3);
-      border-block-start: 1px solid var(--wt-color-border);
-      overflow-wrap: anywhere;
-      font-size: var(--wt-font-size-md);
-    }
-    .phone-period[data-running] {
-      position: relative;
-    }
-    .phone-period[data-running]::before {
-      content: "";
-      position: absolute;
-      inset-block: 0;
-      inset-inline-start: 0;
-      inline-size: var(--wt-space-1);
-      background: var(--wt-color-primary);
-      pointer-events: none;
-    }
-    .phone-period:has(.phone-title a) {
-      cursor: pointer;
-    }
-    .phone-title {
-      display: flex;
-      align-items: center;
-      min-block-size: var(--wt-tap-min);
-      font-size: var(--wt-menu-row-label-size);
-      font-weight: var(--wt-font-weight-bold);
-    }
-    .phone-title a {
-      color: var(--wt-color-text);
-      text-decoration: none;
-    }
-    .phone-title a:hover {
-      text-decoration: underline;
-    }
-    .phone-period > :not(.phone-title, wt-row-actions) {
-      grid-column: 1 / -1;
-    }
-    .phone-period wt-row-actions {
-      inline-size: var(--wt-tap-min);
-    }
-    [part="phone-hours"],
-    [part="phone-menus"],
-    [part="phone-empty"] {
-      color: var(--wt-color-text-muted);
-      font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
-    }
-    [part="phone-hours"]:empty {
-      display: none;
-    }
-    [part="phone-empty"] {
-      margin: 0;
-      padding: var(--wt-space-3);
     }
   }
 `;

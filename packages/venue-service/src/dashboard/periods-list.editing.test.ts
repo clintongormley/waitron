@@ -531,7 +531,9 @@ it("on a phone a row tap opens its page and its row menu stays on screen", async
     await page.viewport(390, 844);
     expect(window.innerWidth).toBe(390);
     const el = await mount();
-    const row = el.shadowRoot!.querySelector(".phone-period")!;
+    const grid = table(el)!;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(true);
+    const row = grid.shadowRoot!.querySelector('tr[data-row-key="period:p1"]')!;
     const menu = row.querySelector("wt-row-actions")!;
     await menu.updateComplete;
     const button = menu.shadowRoot!.querySelector("button")!;
@@ -539,12 +541,12 @@ it("on a phone a row tap opens its page and its row menu stays on screen", async
     expect(at.width).toBeGreaterThan(0);
     expect(at.left).toBeGreaterThanOrEqual(0);
     expect(at.right).toBeLessThanOrEqual(window.innerWidth);
-    expect(el.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)).toBe(menu);
+    expect(grid.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)).toBe(menu);
     await userEvent.click(button);
     expect(dialogOf(el)).toBeNull();
     expect(menu.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(row.querySelector("[part=phone-menus]")!);
+    await userEvent.click(row.querySelector("[part=phone-menus]")!, { force: true });
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
     await page.viewport(initial.width, initial.height);
@@ -1109,14 +1111,10 @@ it.each(["new", "p1", "missing"])(
     if (id === "missing") {
       await expect.poll(() => location.pathname).toBe("/periods");
       expect(dialogOf(el)).toBeNull();
-      const phone = el.shadowRoot!.querySelector(".phone-list")!;
-      const notice = () =>
-        phone.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-          'wt-banner[variant="floating-dismissible"]',
-        );
+      const notice = () => tableRefusal(el);
       expect(notice()?.message).toBe("This period is no longer available.");
       expect(notice()).toBeVisible();
-      expect(getComputedStyle(notice()!).position).toBe("absolute");
+      expect(notice()?.parentElement?.slot).toBe("row-refusal");
       await userEvent.click(notice()!.shadowRoot!.querySelector("wt-icon-button")!);
       await expect.poll(notice).toBeNull();
     } else {
@@ -1275,9 +1273,7 @@ it("wraps a long single-word period heading within a phone's page", async () => 
     const data = model();
     data.departments[0]!.periods[0]!.name = "EveningServiceWithWelcomeDrinksAndThreeCourseDinner";
     const el = await mount((async () => data) as DashboardRequest);
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/periods/period/p1"]')!,
-    );
+    await userEvent.click(editRow(el));
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
     const heading = el.shadowRoot!.querySelector("h1")!;
     expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);
