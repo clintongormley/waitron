@@ -1085,8 +1085,7 @@ today are refused: STOP for the owner at once.
     advance's base and tax are its `AdvanceCredit.groups` (its record plus its correctives). Each
     advance's deduction line at `r` has `lineGross` −(its gross at r) and `lineTotal` −(its base
     at r).
-  - **Fall back where AEAT's sign rule would refuse it** (since D11's 2026-12-09 note, only a base
-    and VAT of opposite nonzero signs): when `left_tax[r]` is 0.00 and
+  - **Fall back where AEAT's sign rule would refuse it:** when `left_tax[r]` is 0.00 and
     `left_base[r] × r` does not round to 0.00, or `left_base[r]` is 0.00 and `left_tax[r]` is not,
     or the two are non-zero with opposite signs (the rule at `@waitron/verifactu`
     `dist/validate.js:955-959`, written as one exported predicate beside `splitGross` with its own
@@ -1094,6 +1093,9 @@ today are refused: STOP for the owner at once.
     r` and `left_base, left_tax = splitGross(left_gross[r], r)` instead; the last deduction line
     at `r` takes the difference, so its `lineTotal = left_base[r] − Σ meal line bases at r − Σ the
     other deduction lines' bases at r`.
+    _2026-12-09 (A1970): under 0.3.0 only a base and VAT of opposite nonzero signs fall back
+    (`vatSignRefused`, `packages/menu/src/pricing.ts:103-106`); the first two shapes above file as
+    they work out._
   - Either way each rate's line bases equal its breakdown base and its line grosses equal base
     plus VAT, which a whole credit checks (`record-correction.ts:412-465`); the total is the meal
     less the credit.

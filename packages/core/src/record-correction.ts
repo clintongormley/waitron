@@ -167,8 +167,8 @@ export interface RecordCorrectionInput {
  * correction is a restatement correcting the target itself, the invoice stays above zero after it
  * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
  * invoice line between nothing and its price, and each deduction line nothing or all of it
- * (`restatesWithinLines`), which is all the restated bill can print, and `restatementFigures` does not
- * send the restated figures to differences; otherwise it files by differences.
+ * (`restatesWithinLines`), which is all the restated bill can print, and `restatementFigures` returns figures
+ * rather than null; otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -552,8 +552,8 @@ export async function recordCorrection(
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
- * plain `Error` when the restated total is not above zero. Null when the restated figures file by
- * differences instead, for the reasons given where it returns null.
+ * plain `Error` when the restated total is not above zero. Null, so the change files by
+ * differences, in the cases the comment above its `return null` lists.
  */
 async function restatementFigures(
   tx: Transaction,
