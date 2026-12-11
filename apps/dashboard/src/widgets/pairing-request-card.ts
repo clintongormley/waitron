@@ -19,7 +19,7 @@ export const pairingRequestStyles = css`
     gap: var(--wt-space-2);
   }
   .pairing-request-details {
-    flex: 1 1 5rem;
+    flex: 1 1 var(--wt-pairing-request-details-basis);
     min-inline-size: 0;
     overflow-wrap: anywhere;
     color: var(--wt-color-text-muted);
