@@ -252,6 +252,12 @@ it("lists the route's rows, one line per VAT rate, with the kind, customer and t
 
   expect(table(el).rows).toHaveLength(2);
   const text = await tableText(el);
+  const singleLine = table(el).shadowRoot!.querySelector(
+    'tbody tr[data-row-key="00000000-0000-4000-8000-000000000001"]',
+  )!;
+  expect(singleLine.getBoundingClientRect().height).toBeLessThanOrEqual(52);
+  const arrowLink = singleLine.querySelector("a.pinned-row-link")!;
+  expect(arrowLink.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(text).toContain("A/12");
   expect(text).toContain("Comidas Ruiz SL");
   expect(text).toContain("B12345678");

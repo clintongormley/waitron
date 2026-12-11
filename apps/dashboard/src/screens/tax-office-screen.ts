@@ -159,7 +159,6 @@ export class TaxOfficeScreen extends LitElement {
         display: inline-flex;
         align-items: center;
         min-width: var(--wt-tap-min);
-        min-height: var(--wt-tap-min);
         padding: 0;
         border: 0;
         background: none;
