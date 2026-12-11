@@ -298,7 +298,7 @@ describe.each(["snooze", "checked"] as const)("%s", (answer) => {
     ],
     ["a failure with no code", new Error("offline"), () => t("table.error")],
   ])(
-    "says why the answer was refused for %s, and still reads the floor",
+    "says why the answer was refused for %s, still reads the floor, and takes another answer",
     async (_name, refusal, said) => {
       const refused = vi.fn().mockRejectedValue(refusal);
       const { el, floor, api } =
@@ -314,6 +314,11 @@ describe.each(["snooze", "checked"] as const)("%s", (answer) => {
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
       );
+      await api.getTablesState.mock.results[reads]!.value;
+      await new Promise((resolve) => setTimeout(resolve));
+
+      answerDirectly(floor, answer);
+      expect(refused).toHaveBeenCalledTimes(2);
     },
   );
 });
