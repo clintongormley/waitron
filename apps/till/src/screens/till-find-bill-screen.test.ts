@@ -3406,6 +3406,34 @@ it("readAgain reading only the bills shown leaves focus on Show more", async () 
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(focused()).toBe(more);
 });
+it("Try again after readAgain failed part-way through the bills reads every page it had left", async () => {
+  const { api, control } = heldBills(101);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  for (const shown of [100, 101]) {
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+    await vi.waitFor(() => expect(bills()).toHaveLength(shown));
+  }
+  control.fail.add(1);
+  el.readAgain();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
+  expect(bills()).toHaveLength(50);
+  const before = requests(fetcher, "/api/bills").length;
+  control.fail.clear();
+
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-retry]")!);
+
+  await vi.waitFor(() => expect(bills()).toHaveLength(101));
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(
+    requests(fetcher, "/api/bills")
+      .slice(before)
+      .map((url) => url.searchParams.get("page")),
+  ).toEqual(["1", "2"]);
+});
 
 it("offers no Show more when every unpaid bill and counter order is shown", async () => {
   const { el } = await mount(owedSource([departed, counterRow("held")]));
