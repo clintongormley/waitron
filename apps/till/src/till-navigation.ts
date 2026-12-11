@@ -20,7 +20,7 @@ import {
   historyStepAt,
   isPayChild,
   opensOverPay,
-  PAY_CHILD_FROM,
+  payChildOpensFrom,
   isRefundPhase,
   noFoundDocument,
   retireDocumentStep,
@@ -430,18 +430,7 @@ export class TillNavigation {
       !refundFromOtherPhase
     )
       return false;
-    const allowed = PAY_CHILD_FROM[phase]
-      ? PAY_CHILD_FROM[phase].includes(from)
-      : phase === "confirm"
-        ? from === "cash" || from === "other-card"
-        : phase === "qr"
-          ? from === "confirm" || from === "pay" || from === "second-card"
-          : from === "pay" ||
-            from === "share" ||
-            from === "items-review" ||
-            from === "amount-review" ||
-            refundFromOtherPhase ||
-            (phase === "second-card" && from === "other-card");
+    const allowed = payChildOpensFrom(phase, from, refundFromOtherPhase);
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;
   }

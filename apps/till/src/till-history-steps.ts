@@ -70,7 +70,7 @@ export function opensOverPay(
   return phase === "split" || phase === "share" || isPayChild(phase);
 }
 /** The only steps each of these Pay children opens from. */
-export const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
+const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   items: ["pay"],
   amount: ["pay"],
   "guest-tip": ["pay"],
@@ -78,6 +78,25 @@ export const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> 
   "items-review": ["items"],
   "amount-review": ["amount"],
 };
+/** Whether Pay opens `phase` from `from`; `refundFromOtherPhase` once refund's own checks passed. */
+export function payChildOpensFrom(
+  phase: PayChildStep,
+  from: PayPhase,
+  refundFromOtherPhase: boolean,
+): boolean {
+  const only = PAY_CHILD_FROM[phase];
+  if (only) return only.includes(from);
+  if (phase === "confirm") return from === "cash" || from === "other-card";
+  if (phase === "qr") return from === "confirm" || from === "pay" || from === "second-card";
+  return (
+    from === "pay" ||
+    from === "share" ||
+    from === "items-review" ||
+    from === "amount-review" ||
+    refundFromOtherPhase ||
+    (phase === "second-card" && from === "other-card")
+  );
+}
 export type PayStep = RoutePosition & {
   parent: number;
   phase: PayPhase;
