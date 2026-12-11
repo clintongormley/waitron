@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
@@ -78,6 +78,7 @@ const counters = [
 
 afterEach(async () => {
   cleanupWidgets();
+  vi.useRealTimers();
   setLocale("en");
   await resetPage();
 });
@@ -250,15 +251,36 @@ describe("till-floor-screen: the map's Key", () => {
     };
     const counterCards = counterZoneSummaries(
       counters,
-      [order, { ...order, id: "waiting-44", orderNumber: 44, collectedAt: sentAt }],
+      [
+        order,
+        {
+          ...order,
+          id: "waiting-44",
+          orderNumber: 44,
+          readyAt: sentAt,
+          counts: { ...order.counts, waiting: 0, ready: 1 },
+          preparationTiming: { overdueAt: overdueAt - 60_000, forgottenAt: overdueAt - 5_000 },
+        },
+      ],
       [],
       "",
     );
-    const el = await mount({ allZones: true, now: overdueAt - 1, counterCards });
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(overdueAt - 30_000);
+    const el = await mount({
+      allZones: true,
+      counterCards,
+      viewMemory: { read: () => "list", remember: () => {} },
+    });
     const root = el.shadowRoot!;
+    const mark = () =>
+      root
+        .querySelector('[data-floor-overview-counter="bar"] [data-floor-alert-dot]')
+        ?.getAttribute("data-mark");
+    expect(mark()).toBeUndefined();
     expect(root.querySelector("[data-floor-calm]")).not.toBeNull();
-    el.now = overdueAt;
-    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(mark()).toBe("overdue");
     const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["overdue"]);
     await expect
@@ -267,8 +289,10 @@ describe("till-floor-screen: the map's Key", () => {
         { timeout: 2_000 },
       )
       .toBeVisible();
-    el.now = forgottenAt;
-    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(jobs()[0]?.querySelector(".floor-job-time")?.textContent).toBe("9 min ago");
+    await vi.advanceTimersByTimeAsync(forgottenAt - overdueAt - 60_000);
+    expect(mark()).toBe("forgotten");
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
     const button = page.getByRole("button", {
       name: /No\. 43 · Anna.*12 min.*Forgotten.*Downstairs bar/,
@@ -281,8 +305,12 @@ describe("till-floor-screen: the map's Key", () => {
     await button.click({ timeout: 2_000 });
     expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
     el.allZones = false;
+    el.tables = [
+      { ...tables[0]!, signals: [{ kind: "bill_requested", requestedAt: sentAt }] },
+      ...tables.slice(1),
+    ];
     await el.updateComplete;
-    expect(jobs()).toEqual([]);
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["bill"]);
   });
 
   it("keeps the counter cards inside the phone floor's margins", async () => {
