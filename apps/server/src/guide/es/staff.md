@@ -309,7 +309,7 @@ solicitudes pendientes de aprobación.
 ## Horas y descansos {#hours}
 
 Si aparece **Comprueba tus horas**, revisa los fichajes de cada día. Si falta algún fichaje, pulsa
-**Añadir fichajes que faltan** para introducirlo.
+**Corregir mis horas** para introducirlo.
 Si un responsable propone fichajes que faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**.
 
 Pulsa **Responder más tarde** para dejar las preguntas para otro inicio de sesión. Cuando aparezca

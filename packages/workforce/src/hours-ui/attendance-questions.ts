@@ -7,7 +7,11 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
 import { attendanceDateInWords } from "./time.js";
-import { questionAttendanceHistory, questionAttendanceProposal } from "./question-history.js";
+import {
+  questionAttendanceHistory,
+  questionAttendanceProposal,
+  questionSentence,
+} from "./question-history.js";
 import { hoursText } from "./strings.js";
 
 @customElement("workforce-attendance-questions")
@@ -70,6 +74,9 @@ export class AttendanceQuestions extends LitElement {
         padding: 0;
         list-style: none;
       }
+      .sentence {
+        font-size: var(--wt-menu-row-label-size);
+      }
       .muted {
         color: var(--wt-color-text-muted);
       }
@@ -129,20 +136,41 @@ export class AttendanceQuestions extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
+  #sentence(prompt: AttendancePrompt) {
+    const { history } = prompt;
+    if (prompt.kind === "automatic-out") {
+      const out = history.find((entry) => entry.entryId === prompt.automaticEntryId);
+      return out && questionSentence(this.locale, "attendance.automatic_out_question", out, prompt);
+    }
+    const onlyClockOutMissing =
+      prompt.kind === "missing-times" &&
+      prompt.missingKinds.length === 1 &&
+      prompt.missingKinds[0] === "out" &&
+      history.every(({ entryKind }) => entryKind === "in" || entryKind.startsWith("break_"));
+    const clockIn = history.filter(({ entryKind }) => entryKind === "in").at(-1);
+    return onlyClockOutMissing && clockIn
+      ? questionSentence(this.locale, "attendance.missing_out_question", clockIn, prompt)
+      : undefined;
+  }
+
   #prompt(prompt: AttendancePrompt, pendingProposalEntries: ReadonlySet<string>) {
     const disabled = this.busy || this.reading || this.blocked;
     const item = this.inbox?.items.find((candidate) => candidate.id === prompt.itemId);
     const proposal = prompt.kind === "proposal";
     const pending = item?.direction === "manager_proposal" && item.status === "waiting-worker";
     const history = prompt.history.filter((entry) => !pendingProposalEntries.has(entry.entryId));
-    const lines =
-      proposal && item
+    const sentence = this.#sentence({ ...prompt, history });
+    const onlyEdit = prompt.kind === "missing-times";
+    const lines = sentence
+      ? []
+      : proposal && item
         ? questionAttendanceProposal(this.locale, item, prompt.timeZone)
         : questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? []);
     return html`<article data-prompt=${prompt.id}>
       ${prompt.businessDay ? html`<h2>${attendanceDateInWords(this.locale, prompt.businessDay)}</h2>` : nothing}
       ${proposal && !item ? html`<p>${this.#t("attendance.proposal")}</p>` : nothing}
-      ${prompt.kind === "missing-times" ? html`<p class="muted">${this.#t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
+      ${sentence ? html`<p class="sentence">${sentence}</p>` : nothing}
+      ${prompt.kind === "missing-times" && !sentence ? html`<p class="muted">${this.#t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
       ${
         lines.length
           ? html`<ul role="list">
@@ -154,7 +182,7 @@ export class AttendanceQuestions extends LitElement {
       ${proposal && pending && !item.readyToApply ? html`<p>${this.#t("attendance.sequence_blocked")}</p>` : nothing}
       <div class="actions">
         ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${this.#t("attendance.confirm")}</wt-button>` : nothing}
-        ${!proposal ? html`<wt-button data-edit variant="secondary" .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t(prompt.kind === "automatic-out" ? "attendance.different" : "attendance.add_missing_times")}</wt-button>` : nothing}
+        ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t("attendance.fix_hours")}</wt-button>` : nothing}
         ${
           pending
             ? html`
@@ -193,7 +221,6 @@ export class AttendanceQuestions extends LitElement {
           ? nothing
           : html`<header>
               <h1>${this.#t("attendance.questions")}</h1>
-              ${this.inbox?.prompts.length ? html`<p class="muted">${this.#t("attendance.questions_intro")}</p>` : nothing}
             </header>`
       }
       ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}

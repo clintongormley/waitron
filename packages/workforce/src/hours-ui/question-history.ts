@@ -56,7 +56,7 @@ function workerDeclineLabel(entry: AttendanceEntry): QuestionKey | undefined {
 
 export function questionAttendanceHistory(
   locale: string,
-  { history, businessDay, timeZone, automaticEntryId }: AttendancePrompt,
+  { history, businessDay, timeZone }: AttendancePrompt,
   items: readonly CorrectionItem[],
 ) {
   const t = (key: QuestionKey) => hoursText(locale, key);
@@ -122,14 +122,6 @@ export function questionAttendanceHistory(
         ${withHourArticle("attendance.you_answered", entry.eventAt, entry.offsetMinutes)}
         ${show(entry)}
       </li>`;
-    if (entry.entryKind === "out" && entry.entryId === automaticEntryId) {
-      const [before, after] = withHourArticle(
-        "attendance.automatic_out_question",
-        entry.eventAt,
-        entry.offsetMinutes,
-      ).split("{time}");
-      return html`<li>${before}${show(entry)}${after}</li>`;
-    }
     if (entry.entryKind === "in" || entry.entryKind === "out") {
       const note =
         author === "manager" ? "attendance.added_by_manager" : "attendance.added_automatically";
@@ -145,6 +137,28 @@ export function questionAttendanceHistory(
       ${t(historyLabel(entry))}: ${show(entry)} · ${t(`attendance.author_${author}`)}${reason}
     </li>`;
   });
+}
+
+export function questionSentence(
+  locale: string,
+  key: "attendance.automatic_out_question" | "attendance.missing_out_question",
+  entry: AttendanceEntry,
+  { history, businessDay, timeZone }: AttendancePrompt,
+) {
+  const mixed = new Set(history.map((other) => other.offsetMinutes)).size > 1;
+  const [before, after] = attendanceHourArticle(
+    hoursText(locale, key),
+    entry.eventAt,
+    entry.offsetMinutes,
+  ).split("{time}");
+  return html`${before}${questionTime(
+    locale,
+    entry.eventAt,
+    entry.offsetMinutes,
+    businessDay,
+    timeZone,
+    mixed,
+  )}${after}`;
 }
 
 export function questionAttendanceProposal(locale: string, item: CorrectionItem, timeZone: string) {

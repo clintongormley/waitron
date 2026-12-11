@@ -36,12 +36,13 @@ describe("attendance questions before work", () => {
     const time = el.shadowRoot!.querySelector("time")!;
     expect(time).not.toBeNull();
     expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
-    expect(words(time.closest("li")!)).toBe(
-      "Waitron clocked you out at 01:30, Wed 14 Oct, the time of your last recorded activity.",
+    expect(words(time.closest("p")!)).toBe(
+      "Waitron clocked you out at 01:30, Wed 14 Oct, when you last used a till.",
     );
-    expect(words(button(el, "header p"))).toBe("Before you start, check these times.");
+    expect(el.shadowRoot!.querySelector("header p")).toBeNull();
+    expect(words(el.shadowRoot!.querySelector("header")!)).toBe("Check your times");
     expect(Number(getComputedStyle(time).fontWeight)).toBeGreaterThan(
-      Number(getComputedStyle(time.closest("li")!).fontWeight),
+      Number(getComputedStyle(time.closest("p")!).fontWeight),
     );
     expect(el.shadowRoot!.textContent).not.toMatch(/unconfirmed/i);
   });
@@ -50,7 +51,9 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ locale: "es-ES" });
     const time = el.shadowRoot!.querySelector("time")!;
     expect(time.textContent).toBe("01:30");
-    expect(words(time.closest("li")!).split("01:30", 1)[0]).toMatch(/\bla\s*$/u);
+    expect(words(time.closest("p")!)).toBe(
+      "Waitron registró tu salida a la 01:30, mié 14 oct, cuando usaste una caja por última vez.",
+    );
   });
 
   it("heads a question card by its work day and a proposal card by nothing", async () => {
@@ -77,6 +80,9 @@ describe("attendance questions before work", () => {
     const edit = button(el, "[data-edit]").getBoundingClientRect();
     expect(edit.top).toBeGreaterThanOrEqual(confirm.bottom);
     expect(edit.width).toBe(confirm.width);
+    expect(button(el, "[data-confirm]").getAttribute("variant")).toBe("primary");
+    expect(button(el, "[data-edit]").getAttribute("variant")).toBe("secondary");
+    expect(words(button(el, "[data-edit]"))).toBe("Fix my hours");
     const nativeConfirm = button(el, "[data-confirm]").shadowRoot!.querySelector("button")!;
     expect(nativeConfirm.getBoundingClientRect().height).toBe(52);
     expect(getComputedStyle(nativeConfirm).fontSize).toBe("16px");
@@ -107,7 +113,12 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ inbox: attendanceInbox([prompt]) });
     expect(el.shadowRoot!.querySelector("[data-confirm]")).toBeNull();
     expect(el.shadowRoot!.querySelector("time")).toBeNull();
-    expect(el.shadowRoot!.textContent).toContain("Add missing times");
+    expect(
+      Array.from(el.shadowRoot!.querySelectorAll("wt-button[data-edit]"), (action) => [
+        words(action),
+        action.getAttribute("variant"),
+      ]),
+    ).toEqual([["Fix my hours", "primary"]]);
     expect(el.shadowRoot!.textContent).toContain("Tue 13 Oct");
     const edits = watch(el, "attendance-edit");
     await userEvent.click(button(el, "[data-edit]"));
@@ -134,8 +145,11 @@ describe("attendance questions before work", () => {
     expect(tuesday!.querySelector("p")!.textContent).toBe("No times recorded.");
     for (const card of [monday!, tuesday!]) {
       expect(
-        Array.from(card.querySelectorAll("wt-button"), (action) => action.textContent),
-      ).toEqual(["Add missing times"]);
+        Array.from(card.querySelectorAll("wt-button"), (action) => [
+          action.textContent,
+          action.getAttribute("variant"),
+        ]),
+      ).toEqual([["Fix my hours", "primary"]]);
     }
     el.locale = "es-ES";
     await el.updateComplete;
@@ -146,7 +160,76 @@ describe("attendance questions before work", () => {
       "Respondiste a las 19:35",
     ]);
     expect(tuesday!.querySelector("p")!.textContent).toBe("No hay fichajes.");
-    expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Añadir fichajes que faltan");
+    expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Corregir mis horas");
+  });
+
+  it("says an automatic clock-out in one line, without the day's other times", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const prompt = attendancePrompt({
+      businessDay: "2026-11-26",
+      timeZone: "Europe/Madrid",
+      automaticEntryId: "automatic-out",
+      history: [
+        missing.history[0]!,
+        attendanceEntry({ eventAt: "2026-11-26T20:20:00.000Z", offsetMinutes: 60 }),
+      ],
+    });
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(card.querySelector("ul")).toBeNull();
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "Thu 26 Nov",
+      "Waitron clocked you out at 21:20, when you last used a till.",
+    ]);
+    expect(card.querySelector("p time")!.textContent).toBe("21:20");
+    expect(
+      Array.from(card.querySelectorAll("wt-button"), (action) => [
+        words(action),
+        action.getAttribute("variant"),
+      ]),
+    ).toEqual([
+      ["That's right", "primary"],
+      ["Fix my hours", "secondary"],
+    ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "jue 26 nov",
+      "Waitron registró tu salida a las 21:20, cuando usaste una caja por última vez.",
+    ]);
+    expect(Array.from(card.querySelectorAll("wt-button"), words)).toEqual([
+      "Es correcto",
+      "Corregir mis horas",
+    ]);
+  });
+
+  it("names a missing clock-out in one line with Fix my hours as the only, main answer", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const prompt = { ...missing, history: [missing.history[0]!] };
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(card.querySelector("ul")).toBeNull();
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "Mon 23 Nov",
+      "Clocked in at 19:10, no clock-out.",
+    ]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T18:10:00.000Z");
+    expect(
+      Array.from(card.querySelectorAll("wt-button"), (action) => [
+        words(action),
+        action.getAttribute("variant"),
+      ]),
+    ).toEqual([["Fix my hours", "primary"]]);
+    const edits = watch(el, "attendance-edit");
+    await userEvent.click(button(el, "[data-edit]"));
+    expect(edits.map((e) => e.detail)).toEqual([{ prompt }]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "lun 23 nov",
+      "Entrada a las 19:10, sin salida.",
+    ]);
+    expect(Array.from(card.querySelectorAll("wt-button"), words)).toEqual(["Corregir mis horas"]);
   });
 
   it("uses the singular Spanish hour article on clock-outs and answers at one", async () => {
@@ -556,7 +639,7 @@ describe("attendance questions before work", () => {
     el.locale = "es-ES";
     await el.updateComplete;
     expect(button(el, "[data-confirm]").textContent!.trim()).toBe("Es correcto");
-    expect(button(el, "[data-edit]").textContent!.trim()).toBe("No, salí a las…");
+    expect(button(el, "[data-edit]").textContent!.trim()).toBe("Corregir mis horas");
     expect(button(el, "[data-cancel]").textContent!.trim()).toBe("Responder más tarde");
     expect(el.shadowRoot!.textContent).not.toMatch(/My hours|Mis horas|Clock in/);
   });

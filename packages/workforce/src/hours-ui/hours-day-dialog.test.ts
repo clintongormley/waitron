@@ -76,13 +76,22 @@ describe("chosen-day attendance detail", () => {
     expect(time.textContent).toBe("01:30");
     expect(time.getAttribute("title")).toBe("2026-10-14 01:30 +02:00");
     expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
-    expect(el.shadowRoot!.textContent).toContain("Added by Waitron");
-    expect(el.shadowRoot!.textContent).not.toContain("Confirmed by the worker");
+    const notes = () =>
+      Array.from(el.shadowRoot!.querySelectorAll("[data-effective] small"), (note) =>
+        note.textContent!.trim(),
+      );
+    expect(notes()).toEqual(["Added by Waitron"]);
     const next = hoursDay();
     next.record.entries[0]!.confirmedByWorker = true;
     el.view = next;
     await el.updateComplete;
-    expect(el.shadowRoot!.textContent).toContain("Confirmed by the worker");
+    expect(notes()).toEqual(["Added by Waitron · you confirmed it"]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(notes()).toEqual([hoursViewSpanish["hours.added_by_waitron_confirmed"]]);
+    el.view = hoursDay();
+    await el.updateComplete;
+    expect(notes()).toEqual([hoursViewSpanish["hours.added_by_waitron"]]);
   });
 
   it("shows the worker a pending request without any manager decision buttons", async () => {
