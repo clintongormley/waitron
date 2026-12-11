@@ -1243,6 +1243,7 @@ describe("putting a case right", () => {
           registroId: "rec-1",
           kind: "record-correction",
           text: "Venta en establecimiento",
+          openedFromList: false,
         },
         draft: expect.any(Object),
       },
@@ -1265,6 +1266,7 @@ describe("putting a case right", () => {
         registroId: "rec-1",
         kind: "record-correction",
         text: "Servicio de restauración",
+        openedFromList: false,
       },
       draft: expect.any(Object),
     });
