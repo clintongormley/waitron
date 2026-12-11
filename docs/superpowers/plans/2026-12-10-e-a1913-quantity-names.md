@@ -22,3 +22,7 @@ including in Make now and the Counter preview. The owner chose “1” in the an
 The Make now response adds the measured amount per dish using the saved order line’s quantity.
 The Counter preview divides the saved extra quantity by the dish quantity and displays the saved
 unit for a measured extra. The updated pictures compare both with the Station.
+
+**11 December, 16:44 CET, watcher decision after A1980 landed.** Measured dishes keep the unit in the
+screen language and read `0.5 kg Pulpo`. Counted dishes use `2 × Croqueta`. The watcher also cleared
+moving three matches in the guard's file counts after #5746 moved the corresponding code.

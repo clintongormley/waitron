@@ -99,9 +99,8 @@ export function dishLine(
   name: string,
 ): string {
   const unit = line.soldInEach ? "" : unitText(line.unitName);
-  return unit === ""
-    ? formatQuantityName(withUnit(line.quantity, unit), name)
-    : `${withUnit(line.quantity, unit)} ${name}`;
+  const quantity = withUnit(line.quantity, unit);
+  return unit === "" ? formatQuantityName(quantity, name) : `${quantity} ${name}`;
 }
 
 export function kitchenExtraLabel(extra: {
