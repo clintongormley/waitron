@@ -223,6 +223,25 @@ describe("a document that takes its invoice to zero", () => {
     ]);
   });
 
+  it("keeps a takeaway line at 0.00 whose base is not, at a rate with no advance taken off", () => {
+    const { sections } = receiptFigures(
+      backOut(
+        {
+          vatBreakdown: [
+            { rate: "10.00", base: "-65.00", tax: "-6.50" },
+            { rate: "21.00", base: "-0.01", tax: "0.01" },
+          ],
+          lines: [burger],
+        },
+        "takeaway",
+      ),
+    );
+    expect(sections).toEqual([
+      ticketRow("Comida y bebida para llevar", "-71.50", "A"),
+      ticketRow("Comida y bebida para llevar", "0.00", "B"),
+    ]);
+  });
+
   it("keeps a full invoice's line whose base is not 0.00, so its bases come to the VAT table's", () => {
     const { sections } = receiptFigures(
       backOut({
