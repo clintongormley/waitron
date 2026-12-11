@@ -80,7 +80,8 @@ const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   "items-review": ["items"],
   "amount-review": ["amount"],
 };
-/** Whether Pay opens `phase` from `from`; `refundFromOtherPhase` once refund's own checks passed. */
+/** Whether Pay opens `phase` from `from`; `refundFromOtherPhase` once refund's own checks passed
+ * (`payChildAllowed` in `till-pay-history.ts` makes them and then asks this). */
 export function payChildOpensFrom(
   phase: PayChildStep,
   from: PayPhase,
