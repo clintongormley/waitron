@@ -7,6 +7,18 @@ import * as health from "./ci-server-health.mjs";
 
 const now = Date.parse("2026-11-08T17:00:00Z");
 const date = (minutes) => new Date(now - minutes * 60_000).toISOString();
+const timedOut = Object.assign(new Error("spawnSync gh ETIMEDOUT"), {
+  code: "ETIMEDOUT",
+  status: null,
+  signal: "SIGTERM",
+  stdout: "",
+  stderr: "",
+});
+const emptyAnswer = Object.assign(
+  new Error("Command failed: gh api /repos/o/r --method GET\nunexpected end of JSON input\n"),
+  { status: 1, signal: null, stdout: "", stderr: "unexpected end of JSON input\n" },
+);
+
 function fixture() {
   const run = {
     id: 12,
@@ -1218,12 +1230,18 @@ describe("server health recovery", () => {
     expect(health.githubRequest("/repos/o/r", undefined, () => '{"id":42}')).toEqual({ id: 42 });
   }, 20_000);
 
-  it("retries one transient GitHub read with the same bounded request", () => {
-    const calls = [],
-      times = [],
-      failure = Object.assign(new Error("gh: Bad Gateway (HTTP 502)"), {
+  it.each([
+    [
+      "HTTP 502",
+      Object.assign(new Error("gh: Bad Gateway (HTTP 502)"), {
         stderr: "gh: Bad Gateway (HTTP 502)",
-      });
+      }),
+    ],
+    ["timed out", timedOut],
+    ["unexpected end of JSON input", emptyAnswer],
+  ])("retries one GitHub read (%s) with the same bounded request", (_cause, failure) => {
+    const calls = [],
+      times = [];
     const answer = health.githubRequest("/repos/o/r", undefined, (...args) => {
       calls.push(args);
       times.push(performance.now());
@@ -1240,10 +1258,11 @@ describe("server health recovery", () => {
   it.each([
     ["GET", "HTTP 503", 2],
     ["GET", "HTTP 403", 1],
-    ["GET", "ETIMEDOUT", 1],
+    ["GET", "ETIMEDOUT", 2, timedOut],
     ["POST", "HTTP 502", 1],
-  ])("keeps the final %s %s failure after %i attempts", (method, message, attempts) => {
-    const failure = Object.assign(new Error(message), { stderr: message });
+    ["POST", "ETIMEDOUT", 1, timedOut],
+  ])("keeps the final %s %s failure after %i attempts", (method, message, attempts, error) => {
+    const failure = error ?? Object.assign(new Error(message), { stderr: message });
     let calls = 0;
     expect(() =>
       health.githubRequest("/repos/o/r", { method }, () => {
@@ -2015,25 +2034,41 @@ describe("scheduled PR planner recovery", () => {
   });
   const activeJobs = "/repos/fixture/waitron/actions/runs/12/attempts/1/jobs?per_page=30&page=1";
 
-  it.each([
-    { command: "recover-planners", failures: 3, endpoint: activeJobs },
-    { command: "check", failures: 3, endpoint: activeJobs },
-    { command: "check", failures: 2, endpoint: activeJobs },
-    {
-      command: "check",
-      failures: 3,
-      endpoint:
-        "/repos/fixture/waitron/actions/workflows/ci.yml/runs?status=queued&per_page=100&page=1",
-    },
-    {
-      command: "probe",
-      failures: 3,
-      endpoint:
-        "/repos/fixture/waitron/actions/workflows/ci.yml/runs?status=completed&per_page=100&page=1",
-    },
-  ])(
-    "handles $failures GitHub 502 replies in $command at $endpoint",
-    async ({ command, failures, endpoint }) => {
+  it.each(
+    [
+      { command: "recover-planners", failures: 3, endpoint: activeJobs },
+      { command: "check", failures: 3, endpoint: activeJobs },
+      {
+        command: "check",
+        failures: 3,
+        endpoint: activeJobs,
+        cause: "timed out",
+        failure: timedOut,
+      },
+      {
+        command: "check",
+        failures: 3,
+        endpoint: activeJobs,
+        cause: "unexpected end of JSON input",
+        failure: emptyAnswer,
+      },
+      { command: "check", failures: 2, endpoint: activeJobs },
+      {
+        command: "check",
+        failures: 3,
+        endpoint:
+          "/repos/fixture/waitron/actions/workflows/ci.yml/runs?status=queued&per_page=100&page=1",
+      },
+      {
+        command: "probe",
+        failures: 3,
+        endpoint:
+          "/repos/fixture/waitron/actions/workflows/ci.yml/runs?status=completed&per_page=100&page=1",
+      },
+    ].map((row) => ({ cause: "HTTP 502", failure: badGateway, ...row })),
+  )(
+    "handles $failures failed GitHub reads ($cause) in $command at $endpoint",
+    async ({ command, failures, endpoint, cause, failure }) => {
       const f = planner(),
         reports = [];
       let attempts = 0;
@@ -2044,7 +2079,7 @@ describe("scheduled PR planner recovery", () => {
             : f.options.request(path, options);
         return health.githubRequest(path, options, () => {
           attempts++;
-          if (attempts <= failures) throw badGateway;
+          if (attempts <= failures) throw failure;
           return JSON.stringify({ total_count: 1, jobs: [f.job] });
         });
       };
@@ -2059,8 +2094,7 @@ describe("scheduled PR planner recovery", () => {
         await expect(check).rejects.toThrow("SERVER STUCK: runs 12");
       } else {
         await check;
-        expect(reports.join("\n")).toContain(`GitHub unreadable: ${endpoint}`);
-        expect(reports.join("\n")).toContain("HTTP 502");
+        expect(reports.join("\n")).toContain(`GitHub unreadable: ${endpoint} (${cause})`);
         expect(reports.join("\n")).not.toMatch(/SERVER STUCK|No stalled server queue/);
       }
       expect(attempts).toBe(3);
