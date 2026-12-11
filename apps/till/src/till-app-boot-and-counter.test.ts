@@ -1751,6 +1751,21 @@ describe("till-app session activity", () => {
           lineId: "good",
           extras: [
             { name: "Lime", quantity: "4.000", unitName: null, soldInEach: true, perDish: 2 },
+            {
+              name: "Cheese",
+              quantity: "0.500",
+              amountPerDish: "0.250",
+              unitName: { en: "kg" },
+              soldInEach: false,
+              perDish: 1,
+            },
+            {
+              name: "Ham",
+              quantity: "0.500",
+              unitName: { en: "kg" },
+              soldInEach: false,
+              perDish: 1,
+            },
           ],
         },
       ]),
@@ -1761,6 +1776,9 @@ describe("till-app session activity", () => {
     expect(card).not.toContain("Cider");
     expect(card).toContain("2 × Lager");
     expect(card).toContain("+ 2 × Lime");
+    expect(card).toMatch(/\+ 0[.,]25 kg × Cheese/);
+    expect(card).toContain("+ Ham");
+    expect(card).not.toMatch(/0[.,]5 kg/);
   });
 
   it("keeps Done usable when site data methods throw", async () => {

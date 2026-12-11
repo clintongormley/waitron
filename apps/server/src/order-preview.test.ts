@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   kitchenStations,
+  menuItems,
   nowIso,
   ticketItems,
   workingOrderLines,
@@ -32,6 +33,11 @@ describe("A738 order previews", () => {
     const ids = orders.map(() => [randomUUID(), randomUUID(), randomUUID()]);
     await withTransaction(venue.db, async (tx) => {
       const [station] = await tx.select({ id: kitchenStations.id }).from(kitchenStations).limit(1);
+      const menuItemId = venue.offerFor("Tarta");
+      const [menuItem] = await tx
+        .select({ menuId: menuItems.menuId })
+        .from(menuItems)
+        .where(eq(menuItems.id, menuItemId));
       for (const [i, id] of orders.entries()) {
         await seedWorkingOrder(tx, {
           id,
@@ -80,7 +86,21 @@ describe("A738 order previews", () => {
             descriptions: { "es-ES": "Customer cheese" },
             kitchenName: "KITCHEN CHEESE",
             quantity: 750,
-            unitName: { en: "kg", es: "kg" },
+            unitName: i === 2 ? { en: "pc" } : { en: "kg", es: "kg" },
+            ...(i === 2
+              ? {
+                  menuItemId,
+                  menuId: menuItem!.menuId,
+                  menuName: "Menu",
+                  offerDepartmentId: randomUUID(),
+                  departmentName: "Counter",
+                  unitId: "each",
+                  soldInEach: true,
+                  offerUnitName: { en: "Each" },
+                  offerUnitPrecision: 0,
+                  offerCategoryName: "Sides",
+                }
+              : {}),
             unitPriceGross: 100,
             lineTotal: 75,
           },
@@ -136,7 +156,7 @@ describe("A738 order previews", () => {
               lineId: ids[i]![1],
               name: "Staff cheese",
               quantity: "0.750",
-              unitName: { en: "kg", es: "kg" },
+              ...(i === 2 ? {} : { unitName: { en: "kg", es: "kg" } }),
             },
           ],
         },

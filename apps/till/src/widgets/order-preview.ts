@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { decimal, divideDecimal, formatQuantityName, QUANTITY_SCALE } from "@waitron/shared";
-import { quantityText } from "./dish-format.js";
+import { decimal, divideDecimal, perDishOptionQuantity, QUANTITY_SCALE } from "@waitron/shared";
+import { extraLine, quantityText } from "./dish-format.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 
 export const orderPreviewStyles = css`
@@ -55,15 +55,19 @@ export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult
               ? nothing
               : html`<ul>
                   ${item.extras.map((extra) => {
-                    const amount = divideDecimal(
-                      decimal(extra.quantity),
-                      decimal(item.quantity),
-                      QUANTITY_SCALE,
-                    );
-                    const label = formatQuantityName(
-                      quantityText(amount, extra.unitName),
-                      extra.name,
-                    );
+                    const label = extraLine({
+                      ...extra,
+                      perDish: perDishOptionQuantity(extra.quantity, item.quantity),
+                      ...(extra.unitName === undefined
+                        ? {}
+                        : {
+                            amountPerDish: divideDecimal(
+                              decimal(extra.quantity),
+                              decimal(item.quantity),
+                              QUANTITY_SCALE,
+                            ),
+                          }),
+                    });
                     return html`<li data-preview-extra>
                       <span class="preview-quantity">${label}</span>
                     </li>`;

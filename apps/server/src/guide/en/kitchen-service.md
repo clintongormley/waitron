@@ -22,7 +22,8 @@ prep station or choose **Nowhere** to send its work to the kitchen as usual. Ite
 device to its chosen station are made here, without a ticket or kitchen-screen entry. Set each
 device separately, even when they share a profile.
 
-Read the extras listed under a dish per portion, including on **Make now** and the Counter preview.
+On kitchen screens, read the extras listed under a dish per portion. This includes **Make now**
+and the Counter preview.
 If **2 × Lime** and **0.25 kg × Cheese** appear under **2 × Croquette**, you need four limes and
 half a kilogram of cheese in all.
 

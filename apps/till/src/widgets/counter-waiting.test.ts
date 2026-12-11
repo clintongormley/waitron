@@ -230,7 +230,14 @@ describe("A738 order item previews", () => {
       name: "Staff soup (Large)",
       quantity: "0.375",
       note: "No salt <please>",
-      extras: [{ lineId: "extra-1", name: "Staff cheese", quantity: "0.75" }],
+      extras: [
+        {
+          lineId: "extra-1",
+          name: "Staff cheese",
+          quantity: "0.75",
+          unitName: { en: "kg", es: "kg" },
+        },
+      ],
     },
     { lineId: "dish-2", name: "Staff water", quantity: "2", note: null, extras: [] },
   ];
@@ -255,7 +262,7 @@ describe("A738 order item previews", () => {
     await el.updateComplete;
     expect(
       [...row.querySelectorAll(".preview-quantity")].map((cell) => cell.textContent!.trim()),
-    ).toEqual(["1 ×", `${fraction} × Staff cheese`, "2 ×"]);
+    ).toEqual(["1 ×", `${fraction} kg × Staff cheese`, "2 ×"]);
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
       "Staff soup (Large), 2 Staff water",
     );
@@ -318,6 +325,7 @@ describe("A738 order item previews", () => {
       extras: [
         { lineId: "cheese", name: "Staff cheese", quantity: "0.500", unitName: { en: "kg" } },
         { lineId: "lime", name: "Lime", quantity: "4.000" },
+        { lineId: "sauce", name: "Sauce", quantity: "2.000" },
       ],
     };
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
@@ -339,7 +347,7 @@ describe("A738 order item previews", () => {
       [...preview.querySelectorAll("[data-preview-extra]")].map((extra) =>
         extra.textContent?.trim(),
       ),
-    ).toEqual(["0.25 kg × Staff cheese", "2 × Lime"]);
+    ).toEqual(["0.25 kg × Staff cheese", "2 × Lime", "Sauce"]);
     expect(preview.textContent).toContain("No salt <please>");
     expect(preview.querySelector("please")).toBeNull();
     expect(preview.id).toBe(summary().getAttribute("aria-controls"));
