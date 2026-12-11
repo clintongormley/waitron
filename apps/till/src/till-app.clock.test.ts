@@ -429,10 +429,12 @@ describe("till clocking integration", () => {
     );
     await pageButton(f.el, "[data-end-break]");
     await vi.waitFor(() =>
-      expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-retry]")).toBeTruthy(),
+      expect(
+        clockPage(f.el)?.shadowRoot?.querySelector("[data-check-clock-response]"),
+      ).toBeTruthy(),
     );
     f.setState(clockState("working", "ended-elsewhere"));
-    await pageButton(f.el, "[data-retry]");
+    await pageButton(f.el, "[data-check-clock-response]");
     await working(f.el);
     expect(f.api.endBreak).toHaveBeenCalledTimes(1);
   });
@@ -826,9 +828,11 @@ describe("till clocking integration", () => {
       if (action === "in") {
         await pageButton(f.el, "[data-clock-in]");
         await vi.waitFor(() =>
-          expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-retry]")).not.toBeNull(),
+          expect(
+            clockPage(f.el)!.shadowRoot!.querySelector("[data-check-clock-response]"),
+          ).not.toBeNull(),
         );
-        await pageButton(f.el, "[data-retry]");
+        await pageButton(f.el, "[data-check-clock-response]");
         await working(f.el);
       } else {
         await working(f.el);

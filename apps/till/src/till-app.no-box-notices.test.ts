@@ -520,8 +520,8 @@ describe("a handheld whose zones could not be read because no box answers", () =
   });
 
   const zoneRetries = (el: TillApp) =>
-    deepButtons(el.shadowRoot!).filter(
-      (button) => button.textContent!.trim() === t("find_page.retry"),
+    el.shadowRoot!.querySelectorAll(
+      ".zone-recovery-actions [data-first-read-retry], [data-device-zones-empty] [data-first-read-retry]",
     );
 
   it.each([

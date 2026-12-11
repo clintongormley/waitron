@@ -243,7 +243,7 @@ export class TillClockInScreen extends LitElement {
           @click=${() => (endingBreak ? this.#emit("clock-action", { action: "break-end" }) : this.#emit("clock-in"))}
           >${action} · ${clockTime(this.#clock.now)}</wt-button
         >
-        ${this.error && !this.readFailure ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
+        ${this.error && !this.readFailure ? html`<wt-button data-check-clock-response variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
         <wt-button
           data-cancel
           slot="link"

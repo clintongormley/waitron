@@ -376,7 +376,7 @@ export class HoursDayDialog extends LitElement {
       ${
         this.error && !readFailure
           ? html`<wt-button
-              data-retry
+              data-check-day-response
               variant="secondary"
               .disabled=${this.busy || this.reading}
               @click=${(event: Event) => this.#retry(event, false)}

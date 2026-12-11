@@ -3476,7 +3476,8 @@ export class TillApp extends LitElement {
     } catch {
       // Return before the device probe: a till that could not read its own setup is not a display to
       // route into device mode.
-      if (!overtaken()) this.errorKey = "boot.error";
+      if (!overtaken() && !(this.screen === "lock" && this.formFactor === "kds"))
+        this.errorKey = "boot.error";
       return;
     }
     // `#boot` re-runs, and the branches below only ever set a mode, so reset first.

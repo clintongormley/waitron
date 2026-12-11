@@ -1,7 +1,8 @@
 /**
  * Failed loads in Till and Dashboard use the shared notice, including Dashboard modules.
  * This guard reads literal button markup, retry labels and keys, and nearby load-failure markers.
- * It misses generated or split markup, computed labels and failures described in other words.
+ * Outside those screens and their UI packages, a retry still needs a nearby load-failure marker
+ * to match. It misses generated or split markup, computed labels and failures described in other words.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,8 +19,8 @@ const otherRetries = new Map([
   ["apps/dashboard/src/widgets/my-hours-panel.ts", "data-retry-read"],
   ["apps/dashboard/src/widgets/recovery-pack-dialog.ts", 'data-test="retry-pack"'],
   ["apps/till/src/screens/find-bill-sheets.ts", "data-owed-retry"],
-  ["apps/till/src/screens/till-clock-in-screen.ts", "data-retry"],
-  ["apps/till/src/screens/till-device-settings.ts", "data-retry-device-zones"],
+  ["apps/till/src/screens/till-clock-in-screen.ts", "data-check-clock-response"],
+  ["apps/till/src/screens/till-device-settings.ts", "data-reload-empty-zones"],
   ["apps/till/src/screens/till-lock-screen.ts", "data-check-again"],
   ["apps/till/src/screens/till-ticket-view.ts", 'data-test="invoice-printer-save-retry"'],
   ["apps/till/src/widgets/device-zones-dialog.ts", "data-zones-retry"],
@@ -30,7 +31,7 @@ const otherRetries = new Map([
   ["packages/workforce/src/hours-ui/attendance-correction-dialog.ts", "data-retry-read"],
   ["packages/workforce/src/hours-ui/attendance-questions.ts", "data-retry"],
   ["packages/workforce/src/hours-ui/hours-approval-queue.ts", "data-retry-read"],
-  ["packages/workforce/src/hours-ui/hours-day-dialog.ts", "data-retry"],
+  ["packages/workforce/src/hours-ui/hours-day-dialog.ts", "data-check-day-response"],
   ["packages/workforce/src/hours-ui/hours-view.ts", "data-check-hours-response"],
   // The Counter countdown already uses the shared danger panel skin.
   ["apps/till/src/screens/counter-refresh-notice.ts", "data-refresh-retry"],
@@ -40,12 +41,13 @@ const readFailure =
 const retryWord = /\b(?:retry|try[_. -](?:again|now)|retry_read|reintentar)\b/i;
 const retryLabel =
   /\b(?:try[_. -](?:again|now)|retry[_.-]read|(?:find_page|clock|menus|action|equipment)\.retry|reintentar)\b|\bt\(\s*["'`]retry["'`]|>\s*retry\s*</i;
-const productionUI =
-  /^(?:apps\/(?:dashboard|till)\/src\/|packages\/[^/]+\/src\/(?:dashboard\/|hours-ui\/)|packages\/ui\/src\/).*\.ts$/;
+const retryLabelScope =
+  /^(?:apps\/(?:dashboard|till)\/src\/|packages\/[^/]+\/src\/(?:dashboard\/|hours-ui\/)|packages\/(?:ui|dashboard-kit|dashboard-modules)\/src\/).*\.ts$/;
 
 function retryLines(file: string, source: string): number[] {
   const lines = new Set<number>();
   const except = otherRetries.get(file);
+  const checkRetryLabel = retryLabelScope.test(file);
   let afterLastButton = 0;
   for (const match of source.matchAll(
     /<(wt-button|button)\b(?:(?!<\/?\1\b)[\s\S])*?<\/\1\b\s*>/g,
@@ -56,7 +58,10 @@ function retryLines(file: string, source: string): number[] {
     const controls = markup.match(/\bdata-[\w-]+(?:=(?:"[^"]*"|'[^']*'))?/g) ?? [];
     afterLastButton = start + markup.length;
     if (except && controls.includes(except)) continue;
-    if (retryLabel.test(markup) || (retryWord.test(markup) && readFailure.test(before + markup)))
+    if (
+      (checkRetryLabel && retryLabel.test(markup)) ||
+      (retryWord.test(markup) && readFailure.test(before + markup))
+    )
       lines.add(source.slice(0, start).split("\n").length);
   }
   return [...lines];
@@ -66,7 +71,7 @@ test("failed-load retry buttons use the shared notice", () => {
   const failures: string[] = [];
   for (const directory of ["apps", "packages"]) {
     for (const file of sourceFilesIn(ROOT, directory)) {
-      if (!productionUI.test(file) || /\.test\.|\/testing\//.test(file)) continue;
+      if (!/\/src\/.*\.ts$/.test(file) || /\.test\.|\/testing\//.test(file)) continue;
       if (sharedRenderers.has(file)) continue;
       for (const line of retryLines(file, readFileSync(join(ROOT, file), "utf8")))
         failures.push(`${file}:${line}`);

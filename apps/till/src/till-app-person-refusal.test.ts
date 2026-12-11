@@ -798,7 +798,7 @@ describe("the till through its real client", () => {
     const settled = settledLocaleSaves(api);
     await signInAsAna(el, server);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull(),
     );
     const before = server.hold("PUT /api/session/locale");
     chooseLocale(el);
@@ -806,12 +806,12 @@ describe("the till through its real client", () => {
     zones = deviceZonesFixture(undefined, ["z1"]);
     const reads = server.sentTo("GET /api/device/zones").length;
 
-    el.shadowRoot!.querySelector<HTMLElement>("[data-retry-device-zones]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-reload-empty-zones]")!.click();
     await vi.waitFor(() =>
       expect(server.sentTo("GET /api/device/zones").length).toBeGreaterThan(reads),
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).toBeNull(),
+      expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).toBeNull(),
     );
 
     before.refuse(409, SESSION_PERSON_REFUSAL);

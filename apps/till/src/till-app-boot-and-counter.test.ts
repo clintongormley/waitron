@@ -663,6 +663,14 @@ describe("till-app session activity", () => {
     expect(panels[0]!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
       offline ? "Can't reach the box." : "The kitchen screen could not be loaded.",
     );
+    if (offline) {
+      vi.mocked(api.getTill).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(api.getTill).toHaveBeenCalledTimes(2));
+      await flush(el);
+      expect(el.shadowRoot!.textContent).not.toContain(t("boot.error"));
+      expect(lock(el)!.shadowRoot!.querySelectorAll('[data-stage="unreachable"]')).toHaveLength(1);
+    }
     getDeviceStationScreen.mockClear();
     failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await loading();

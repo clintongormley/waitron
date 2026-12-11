@@ -16,7 +16,7 @@ import type { ProfileNotice } from "../widgets/profile-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 function zoneRetryButton(retry: () => void): TemplateResult {
-  return html`<wt-button data-retry-device-zones variant="secondary" @click=${retry}
+  return html`<wt-button data-reload-empty-zones variant="secondary" @click=${retry}
     >${t("find_page.retry")}</wt-button
   >`;
 }

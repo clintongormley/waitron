@@ -702,7 +702,7 @@ it("an empty scope mounts no selling screen and offers a recoverable explanation
   expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")?.textContent).toContain(
     "no area",
   );
-  expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
   expect(api.listDefaultZoneOffers).not.toHaveBeenCalled();
   expect(api.setServiceZone).not.toHaveBeenCalled();
 });
@@ -1600,7 +1600,7 @@ it.each(["button", "backdrop"])(
     await closed;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-settings-zones]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
   },
 );
 
@@ -1627,7 +1627,7 @@ it("recovers empty device scope through the visible Retry action without changin
   const { el, api } = await mount({ ...selection([], null), zones: [] });
   expect(counter(el)).toBeNull();
   api.getDeviceZones.mockResolvedValue({ ...selection(["bar"], "bar"), snapshot: "restored" });
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
   await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
   expect(counter(el)!.products.map((product) => product.productId)).toEqual(["coffee"]);
   expect(shell(el).operatorName).toBe("Ana");
@@ -2695,7 +2695,7 @@ describe("a handheld's zones", () => {
         });
         await vi.waitFor(() => expect(empty(el)).not.toBeNull());
         expect(empty(el)!.textContent).toContain(codeMessage("device_profile.no_service_zone"));
-        expect(empty(el)!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+        expect(empty(el)!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
         expect(empty(el)!.querySelector("[data-open-device-settings]")).toBeNull();
         expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
         expect(
@@ -2754,7 +2754,7 @@ describe("a handheld's zones", () => {
         if (el.shadowRoot!.querySelector("till-floor-screen") !== null) floorMounted = true;
       });
       watch.observe(el.shadowRoot!, { childList: true, subtree: true });
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(2));
       await el.updateComplete;
       expect(empty(el)).not.toBeNull();
@@ -2781,9 +2781,9 @@ describe("a handheld's zones", () => {
         if (el.shadowRoot!.querySelector("till-floor-screen") !== null) floorMounted = true;
       });
       watch.observe(el.shadowRoot!, { childList: true, subtree: true });
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(2));
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(3));
       reads[0]!({ ...noZones, snapshot: "first-retry" });
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -2808,7 +2808,7 @@ describe("a handheld's zones", () => {
         snapshot: "restored",
       });
       api.listDefaultZoneOffers.mockResolvedValue(zoneOffers("garden"));
-      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-retry-device-zones]")!);
+      await userEvent.click(empty(el)!.querySelector<HTMLElement>("[data-reload-empty-zones]")!);
       expect(await floorZoneIds(el)).toEqual(["garden"]);
       expect(empty(el)).toBeNull();
       expect(alerts(el)).toEqual([]);
@@ -2884,7 +2884,7 @@ describe("a handheld's zones", () => {
         codeMessage("device_profile.no_service_zone"),
       );
       expect(empty(el)!.querySelector("[data-open-device-settings]")).not.toBeNull();
-      expect(empty(el)!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+      expect(empty(el)!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
     });
   });
 
