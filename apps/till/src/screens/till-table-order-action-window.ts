@@ -98,7 +98,7 @@ export class TableOrderActionWindow {
     this.#actionOpening++;
   }
 
-  /** Reconnect compares retained choices with the baseline from the same opening. */
+  /** Keep the baseline so a reconnected panel compares retained choices with its initial draft. */
   disconnect(): void {
     this.invalidateOpening();
     this.#actionScope?.dispose();
