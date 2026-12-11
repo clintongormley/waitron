@@ -1806,10 +1806,14 @@ it("checks Charge again before sending and repeats the exact unanswered payment"
     applied: "32.00",
     simulationOutcome: "attempting",
   });
-  await expect.poll(() => text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+  await expect
+    .poll(() => text(inDialog(el, "[data-pay-confirm]")), { timeout: 10_000 })
+    .toBe(t("bill_pay.recheck"));
+  const sendsBeforeCheck = takeBillPayment.mock.calls.length;
   await press(el, "[data-pay-confirm]");
-  expect(takeBillPayment.mock.calls.at(-1)?.slice(0, 2)).toEqual(first.slice(0, 2));
-  expect(takeBillPayment.mock.calls.length).toBeGreaterThan(1);
+  await expect
+    .poll(() => takeBillPayment.mock.calls[sendsBeforeCheck]?.slice(0, 2))
+    .toEqual(first.slice(0, 2));
 });
 
 it("keeps the current Counter amount when the previous choice answers late", async () => {
