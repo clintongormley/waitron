@@ -600,7 +600,15 @@ it("fits a refusal's Print button and the space under it in its panel on a sidew
 });
 
 it.each([
-  ["a wrapped Spanish refusal", 844, 390, 460, "es-ES", codeMessage("receipt.no_printer", "es")],
+  [
+    "a wrapped Spanish refusal",
+    844,
+    390,
+    460,
+    "es-ES",
+    codeMessage("receipt.no_printer", "es"),
+    false,
+  ],
   [
     "a short refusal on a shorter phone",
     740,
@@ -608,10 +616,11 @@ it.each([
     370,
     "en-GB",
     "That receipt printer is unavailable.",
+    true,
   ],
 ] as const)(
   "shows %s, its Print button and the space under it in its panel on a sideways phone",
-  async (_, width, height, left, locale, refusal) => {
+  async (_, width, height, left, locale, refusal, scrolls) => {
     const before = { width: window.innerWidth, height: window.innerHeight };
     setLocale(locale);
     try {
@@ -620,8 +629,25 @@ it.each([
         { row: 360, left, top: 90 },
         { print: vi.fn<PrintAgain>().mockResolvedValue(refusal) },
       );
+      const printButton = () => el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
+      // The shared row's own padding, and the strip it paints over the rows' padding under it
+      // while the fields scroll.
+      const under = () => {
+        const across = rows().getBoundingClientRect();
+        return [panel().bottom - 1, printButton().getBoundingClientRect().bottom + 1].map(
+          (y) => el.shadowRoot!.elementFromPoint(across.left + across.width / 2, y)?.localName,
+        );
+      };
+      const places = () => ({
+        rows: rows().scrollHeight,
+        title: el.shadowRoot!.querySelector("h2")!.getBoundingClientRect().toJSON(),
+        print: printButton().getBoundingClientRect().toJSON(),
+        under: under(),
+      });
+      const without = places();
       await refused(el);
-      expect(rows().scrollHeight, "the fields above overflow").toBeGreaterThan(rows().clientHeight);
+      expect(places(), "the box moves nothing").toEqual(without);
+      expect(rows().scrollHeight > rows().clientHeight, "the fields above scroll").toBe(scrolls);
       expect(panel().top).toBeCloseTo(tile().top, 0);
       expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
       const seen = rows().getBoundingClientRect();
@@ -634,13 +660,11 @@ it.each([
       );
       const foot = panel().bottom - print.getBoundingClientRect().bottom;
       expect(foot).toBeCloseTo(24, 0);
-      // The shared row's own padding, and the strip it paints over the rows' padding under it.
-      for (const y of [panel().bottom - 1, print.getBoundingClientRect().bottom + 1]) {
-        expect(
-          el.shadowRoot!.elementFromPoint(seen.left + seen.width / 2, y),
-          "the space under Print is painted over what scrolls",
-        ).toBe(print.closest("wt-form-actions"));
-      }
+      // While nothing scrolls, the panel's own padding ends it under the row.
+      expect(under(), "the space under Print").toEqual([
+        scrolls ? "wt-form-actions" : "wt-row-actions",
+        "wt-form-actions",
+      ]);
     } finally {
       setLocale("en-GB");
       await page.viewport(before.width, before.height);
@@ -724,7 +748,7 @@ it.each([
   },
 );
 
-it("keeps a sideways phone's tighter spacing for a refusal only", async () => {
+it("keeps a sideways phone's spacing when a refusal shows", async () => {
   const before = { width: window.innerWidth, height: window.innerHeight };
   const spacing = (el: SheetHost, rows: HTMLElement) => {
     const root = el.shadowRoot!;
@@ -748,10 +772,11 @@ it("keeps a sideways phone's tighter spacing for a refusal only", async () => {
     cleanupWidgets();
     const refusedOne = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
     await refused(refusedOne.el);
-    expect(spacing(refusedOne.el, refusedOne.rows())).toMatchObject({
-      print: 44,
-      title: "0px",
-      rows: "8px",
+    expect(spacing(refusedOne.el, refusedOne.rows())).toEqual({
+      underFields: 18,
+      print: 52,
+      title: "4px",
+      rows: "16px",
     });
   } finally {
     await page.viewport(before.width, before.height);

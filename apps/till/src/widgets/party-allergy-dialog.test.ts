@@ -5,6 +5,7 @@ import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
+import { closeRefusalBox } from "./refusal-box.test-helpers.js";
 
 const original = currentLocale();
 beforeEach(() => setLocale("en"));
@@ -261,6 +262,7 @@ describe("A669 refreshed editor recovery", () => {
     el.retryOnly = true;
     el.refusal = "The answer has not arrived";
     await el.updateComplete;
+    await closeRefusalBox();
     await click(el, "[data-none]");
     expect(result).toHaveLength(2);
     expect(result[1]).toEqual(result[0]);
