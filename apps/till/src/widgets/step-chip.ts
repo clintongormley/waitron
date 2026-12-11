@@ -6,7 +6,6 @@ import { t } from "../i18n/t.js";
 
 type QuietWarning = Extract<TableWarning, { kind: "quiet_table" }>;
 
-/** Checked answers only Check the table. */
 export type WarningReply =
   { answer: "snooze"; warning: TableWarning } | { answer: "checked"; warning: QuietWarning };
 
@@ -159,7 +158,7 @@ export const warningCardStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
 
-  /* Above the cover, so Snooze takes its own clicks. */
+  /* Above the cover, so Snooze and Checked take their own clicks. */
   .step-card .step-done {
     position: relative;
     z-index: 1;

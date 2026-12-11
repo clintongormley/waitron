@@ -1259,7 +1259,7 @@ move summary and action.
   the backlog: delivering always means the guests are at that table, so choosing a free table seats a
   party there with the counter order as its first, paid bill, and a seated table's party gets it as
   one more paid bill. **2026-12-01, owner:** the department transfer, with its table picker, stays as
-  it works ("Keep it as it works").
+  it works ("Keep it as it works"). _2026-12-11: the owner's 10 Dec 15:57 decision replaces this; see [the backlog entry](../../backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill)._
 - **A table zone may be set to be paid before its orders are sent.** For guests who order at the bar
   and sit down, the owner: "you choose the bar area. what table are you at? choose food, pay and
   send". The waiter picks the seating zone, taps the seat, takes the order, and the foot's **Pay and

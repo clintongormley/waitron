@@ -599,8 +599,7 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
 same table" and "less is more". The map, Key and All zones pictures for PR 2 go to the owner before
-PR 2 is built. Check the
-table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
+PR 2 is built. Check the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
 6 December: with one zone chosen, the floor lists that zone's jobs only).
 
 - **One alert per table, everywhere.** In the floor list one table takes up to four rows (Chase,
@@ -608,7 +607,7 @@ table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the own
   small marks on that row. The same goes for the map view's notices.
 - **A list row says only the table and its job**, with no guests, total, bill number or person's
   name.
-- **One word and one colour for each lateness state** on the map, the list and the table screen.
+- **One word and one colour for each lateness state** on the map, the list, the Key and the All zones headers.
   Today the map says "Late 10′", the list "Running late", the table screen "Forgotten", and a
   forgotten table on the map is solid red with its time gone.
 - **The map view's notice shows another zone's job.** On the phone the notice under the Terrace plan
@@ -617,9 +616,6 @@ table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the own
 - **On the map, a diamond table's text spills outside its shape** at 390 and 360 px ("Dining 5 /
   Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
   ("Bar 9′").
-- **The order screen's alerts moved to lane K's A1984 PR 5 and the box read it needs** (watcher,
-  2026-12-11 19:12): lateness on the course heading, another bill's line ("Forgotten · Bill 2", opening
-  that bill) and Check the table's line with Snooze 5 min and Checked.
 
 ## A1975. Calmer phone till screens
 
@@ -716,6 +712,10 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
+- **Alerts on the order screen (PR 5):** lateness on the course heading, another bill's line
+  ("Forgotten · Bill 2", opening that bill) and Check the table's line with Snooze 5 min and Checked;
+  it needs the box to send each course's lateness first, as its own fully reviewed PR (watcher,
+  2026-12-11 19:12).
 
 ## A1988. The Counter on the new order column
 

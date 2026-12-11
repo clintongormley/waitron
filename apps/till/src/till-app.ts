@@ -9524,7 +9524,7 @@ export class TillApp extends LitElement {
       .detail;
     this.errorKey = undefined;
     try {
-      if (answer === "checked") await this.api.checkTableWarning(tableId, partyId, dueAt);
+      if (answer === "checked") await this.api.checkQuietTable(tableId, partyId, dueAt);
       else await this.api.snoozeTableWarning(tableId, kind, partyId, dueAt);
     } catch (error) {
       this.errorKey = tableWarningError(error);

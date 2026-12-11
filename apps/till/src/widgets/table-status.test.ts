@@ -87,7 +87,7 @@ async function settled(el: TillTableStatus): Promise<void> {
 }
 
 it.each([true, false])(
-  "puts the quiet-table warning below Forgotten with Snooze permission %s",
+  "puts the quiet-table warning below Forgotten with answer permission %s",
   async (canAnswerWarnings) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));

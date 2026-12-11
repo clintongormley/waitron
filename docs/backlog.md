@@ -455,7 +455,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1974. One alert per table, in its own zone, naming its bill (owner, 2026-12-09).** One table
   takes up to four rows in the floor list, the map's notice shows another zone's job, and lateness
-  has a different word on each view. The order screen's alerts moved to lane K's A1984 PR 5.
+  has a different word on each view. The order screen's alerts are A1984's.
   [Detail](backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill).
 
 - **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Built after

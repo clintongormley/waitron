@@ -219,6 +219,8 @@ has passed, and is never shown ahead of time.
    warning. It stops for good once the party's bills are fully paid. While **No order yet** or
    **Send {course}** is showing for the party, the quiet warning is not shown as well, so there is
    one chip for one problem. N comes from the table's department; Off means never.
+   _2026-12-11: A1974 adds **Checked**, which also restarts this count from the moment it is pressed
+   ([plan, PR 1](../plans/2026-12-11-a1974-one-alert-per-table.md#pr-1--checked))._
 
 Each warning can be snoozed for 5 minutes (decision 13). Send {course} keeps today's stored snooze
 (`order_groups.remind_at`); the other two need one of their own per party.

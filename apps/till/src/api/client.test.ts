@@ -3882,7 +3882,7 @@ describe("TillApi", () => {
   it("sends a quiet table's Checked to its route with the party and the shown deadline", async () => {
     const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse(null));
 
-    await new TillApi("", fetchStub).checkTableWarning("t 4", "p1", "2026-12-08T20:00:00.000Z");
+    await new TillApi("", fetchStub).checkQuietTable("t 4", "p1", "2026-12-08T20:00:00.000Z");
 
     expect(
       fetchStub.mock.calls.map(([path, init]) => [

@@ -94,10 +94,10 @@ async function mount(
     capabilities?: string[];
     readFailsAfterSnooze?: boolean;
     kind?: "no_order_yet" | "quiet_table";
-    checkTableWarning?: ReturnType<typeof vi.fn>;
+    checkQuietTable?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
-  const checkTableWarning = options.checkTableWarning ?? vi.fn();
+  const checkQuietTable = options.checkQuietTable ?? vi.fn();
   setLocale("en-GB");
   await pageAt(390, 844);
   const api = {
@@ -140,12 +140,12 @@ async function mount(
     listSentDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
     listZones: vi.fn().mockResolvedValue([room]),
     getTablesState: floorUntilSnoozed(
-      [snoozeTableWarning, checkTableWarning],
+      [snoozeTableWarning, checkQuietTable],
       options.readFailsAfterSnooze ?? false,
       options.kind ?? "no_order_yet",
     ),
     snoozeTableWarning,
-    checkTableWarning,
+    checkQuietTable,
     logout: vi.fn().mockResolvedValue(undefined),
     putLocale: vi.fn().mockResolvedValue(undefined),
   };
@@ -203,16 +203,16 @@ it.each(["no_order_yet", "quiet_table"] as const)(
 
 it("sends Checked on a quiet table to the server, then reads the floor without it", async () => {
   const snoozeTableWarning = vi.fn();
-  const checkTableWarning = vi.fn().mockResolvedValue(undefined);
+  const checkQuietTable = vi.fn().mockResolvedValue(undefined);
   const { floor, api } = await mount(snoozeTableWarning, {
     kind: "quiet_table",
-    checkTableWarning,
+    checkQuietTable,
   });
   const reads = api.getTablesState.mock.calls.length;
 
   await press(floor, "checked");
 
-  expect(checkTableWarning).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
+  expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
   expect(snoozeTableWarning).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
   await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
@@ -238,7 +238,7 @@ describe.each(["snooze", "checked"] as const)("%s", (answer) => {
       const { el, floor, api } =
         answer === "snooze"
           ? await mount(refused)
-          : await mount(vi.fn(), { kind: "quiet_table", checkTableWarning: refused });
+          : await mount(vi.fn(), { kind: "quiet_table", checkQuietTable: refused });
       const reads = api.getTablesState.mock.calls.length;
 
       await press(floor, answer);

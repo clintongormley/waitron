@@ -807,7 +807,7 @@ describe("till-table-details-sheet", () => {
       expect(text(el, '[data-chip="long-wait"]')).toBe("Overdue");
     });
 
-    it("shows the warning to a device that cannot snooze it", async () => {
+    it("shows the warning to a device that cannot answer it", async () => {
       const el = await mount({ table: warned, canAnswerWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();
       const band = find(el, "[data-table-warning-band]")!;
