@@ -36,8 +36,10 @@ export function warningAnswerDetail(table: TableState, reply: WarningReply): Tab
     : { ...at, ...reply.warning, answer: reply.answer };
 }
 
+/** `name` is the table's spoken name, so each card's answers say which table they act on. */
 export function warningChip(
   warning: TableWarning,
+  name: string,
   now: number,
   onSnooze: () => void,
   disabled = false,
@@ -57,7 +59,7 @@ export function warningChip(
       class="step-done"
       data-warning-snooze
       ?disabled=${disabled}
-      aria-label=${`${t("floor.snooze_warning")} · ${label}`}
+      aria-label=${`${t("floor.snooze_warning")} · ${name}`}
       @click=${(event: Event) => {
         event.stopPropagation();
         onSnooze();
@@ -73,7 +75,7 @@ export function warningChip(
             class="step-done"
             data-warning-checked
             ?disabled=${disabled}
-            aria-label=${`${t("floor.checked_warning")} · ${label}`}
+            aria-label=${`${t("floor.checked_warning")} · ${name}`}
             @click=${(event: Event) => {
               event.stopPropagation();
               onChecked();

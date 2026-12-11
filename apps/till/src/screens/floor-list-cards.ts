@@ -310,6 +310,7 @@ function marks(
         kind,
         mark: warningChip(
           warning,
+          spokenName(table),
           options.drawnAt,
           () => options.answer(table, { answer: "snooze", warning }),
           options.offline || answeringWarning(options.answering, table, warning),

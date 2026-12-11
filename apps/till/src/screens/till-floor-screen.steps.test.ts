@@ -144,7 +144,7 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(stepChipOf(el)!.querySelector(".step-name")!.textContent!.trim()).toBe(
       "Take the order · 0 min ago",
     );
-    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · Take the order");
+    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · T9");
     expect(card.querySelectorAll("button button")).toHaveLength(0);
   });
 
@@ -156,6 +156,7 @@ describe("till-floor-screen: a table's order warning", () => {
     const el = await mount([table]);
     const cover = cardOf(el).querySelector<HTMLButtonElement>("button.card-open")!;
     expect(cover.getAttribute("aria-label")).toBe("Window T9, Seated, Take the order · 0 min ago");
+    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · Window T9");
   });
 
   it("opens the table from a click on the box and on the cover", async () => {
@@ -191,7 +192,8 @@ describe("till-floor-screen: a table's order warning", () => {
     const opened = record(el, "open-table");
     const sent = record(el, "table-warning-answer");
     const checked = cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
-    expect(checked.getAttribute("aria-label")).toBe("Checked · Check the table");
+    expect(checked.getAttribute("aria-label")).toBe("Checked · T9");
+    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · T9");
     expect(checked.previousElementSibling).toBe(doneOf(el));
     await userEvent.click(doneOf(el)!);
     await userEvent.click(checked);

@@ -18,7 +18,7 @@ class StepChipHost extends LitElement {
   declare onDone: () => void;
   declare now: number;
   override render() {
-    return html`${warningChip(this.step, this.now, this.onDone)}`;
+    return html`${warningChip(this.step, "T4", this.now, this.onDone)}`;
   }
 }
 customElements.define("step-chip-test-host", StepChipHost);
@@ -61,7 +61,7 @@ describe("warningChip", () => {
     el.now += 1;
     await el.updateComplete;
     expect(name.textContent!.trim()).toBe("Take the order · 5 min ago");
-    expect(done.getAttribute("aria-label")).toBe("Snooze 5 min · Take the order");
+    expect(done.getAttribute("aria-label")).toBe("Snooze 5 min · T4");
   });
 
   it("paints each segment from its token", async () => {
@@ -130,8 +130,6 @@ describe("warningChip", () => {
     const { name, done } = await mount();
     expect(name.textContent!.trim()).toBe(`${es["floor.take_order"]} · hace 0 min`);
     expect(done.textContent!.trim()).toBe(es["floor.snooze_warning"]);
-    expect(done.getAttribute("aria-label")).toBe(
-      `${es["floor.snooze_warning"]} · ${es["floor.take_order"]}`,
-    );
+    expect(done.getAttribute("aria-label")).toBe(`${es["floor.snooze_warning"]} · T4`);
   });
 });
