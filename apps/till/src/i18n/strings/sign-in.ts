@@ -165,7 +165,7 @@ export const galicianSignInAndShell = {
   "device.join_submit": "Solicita o emparellamento",
   "device.join_waiting_hint": "No panel, preme {pair} xunto a {name} e logo toca este número.",
   "device.join_waiting_pair": "Emparella",
-  "device.join_waiting_title": "Emparellamento pendente",
+  "device.join_waiting_title": "Agardando o emparellamento",
   "device.paired_open": "Abrindo…",
   "device.paired_open_kitchen": "Abrindo a pantalla de cociña…",
   "device.paired_open_login": "Abrindo a pantalla de inicio de sesión…",
