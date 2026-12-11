@@ -444,7 +444,7 @@ export class TenderPayCard {
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")
       : host.cardOutcome?.outcome === "timeout" && host.cardOutcome.pending
-        ? t("deferred_close.payment_unconfirmed")
+        ? t("card.payment_unconfirmed")
         : host.cardOutcome?.outcome === "timeout" ||
             host.cardOutcome?.outcome === "network_unavailable" ||
             reason === "reader_unavailable"
