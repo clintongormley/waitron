@@ -43,12 +43,7 @@ import {
   t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import {
-  formatMoney,
-  formatRecentMinute,
-  localCalendarDate,
-  subscribeLocalDay,
-} from "@waitron/shared";
+import { formatMoney, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import type { EnvioState } from "../filing-states.js";
 import type {
   ActiveConflictView,
@@ -70,16 +65,16 @@ import {
 } from "../put-right.js";
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
 import { filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
-import { calendarDay } from "./dates.js";
+import { calendarDay, minute, storedDate } from "./dates.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
 
 const CARRIED_CASE = "fiscal-filing.case";
-/** The open case and its typed text, carried to the page that replaces this one after a sign-in. */
 interface CarriedCase {
   registroId: string;
   kind: PutRight["kind"];
   text: string;
+  openedFromList: boolean;
 }
 
 const RECOVERY_PATH = "/recovery/fiscal-conflict";
@@ -105,7 +100,6 @@ const STATES: readonly EnvioState[] = [
 ];
 
 const count = (value: number): string => value.toLocaleString(currentLocale());
-const minute = (iso: string): string => formatRecentMinute(iso, currentLocale());
 const when = (iso: string | null): string => (iso === null ? t("fiscal_filing.none") : minute(iso));
 
 function field(label: string, value: string | TemplateResult | null, test?: string) {
@@ -318,12 +312,6 @@ function conflictLine(conflict: ActiveConflictView): TemplateResult {
       </dl>
     </wt-disclosure>
   </li>`;
-}
-
-/** AEAT writes an invoice's date `DD-MM-YYYY`; the screen shows dates as the box stores them. */
-function storedDate(aeatDate: string): string {
-  const [day, month, year] = aeatDate.split("-");
-  return `${year}-${month}-${day}`;
 }
 
 function notIssuedLine(found: NotIssuedHereView): TemplateResult {
@@ -740,6 +728,8 @@ export class FiscalFilingScreen extends LitElement {
   #signingIn = false;
   #readOnce = false;
   #carried?: CarriedCase;
+  // The new screen inherits this from the draft because sign-in resets the history guard.
+  #returnToCaseList = false;
   // Refresh can finish before Back removes the case address after a send.
   #closingCase?: string;
   readonly #caseRefusal = new ListRefusalActions(this, "[data-test=case-table]", () => {
@@ -814,6 +804,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #forget(): void {
+    this.#returnToCaseList = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
@@ -830,10 +821,12 @@ export class FiscalFilingScreen extends LitElement {
 
   #dismiss(): void {
     const id = this.viewing?.registroId;
+    const returnToCaseList = this.#returnToCaseList;
     this.#close();
     if (id === undefined || this.caseUrl.read("case") !== id) return;
     this.#closingCase = id;
-    void Promise.resolve(this.caseHistory.close(id)).then(() => this.#restoreAddress());
+    if (returnToCaseList) history.back();
+    else void Promise.resolve(this.caseHistory.close(id)).then(() => this.#restoreAddress());
   }
 
   #replaces(): boolean {
@@ -949,6 +942,8 @@ export class FiscalFilingScreen extends LitElement {
             registroId: this.viewing.registroId,
             kind,
             text: this.#replaces() ? this.operationDate : this.description,
+            openedFromList:
+              this.#returnToCaseList || this.caseHistory.owns(this.viewing.registroId),
           }
         : undefined;
     await signInInPlace(
@@ -1232,6 +1227,7 @@ export class FiscalFilingScreen extends LitElement {
     this.page = Math.floor(index / PAGE_SIZE);
     this.#open(row);
     if (carry) {
+      this.#returnToCaseList = onList && carried.openedFromList;
       if (carried.kind === "replacement-invoice") this.operationDate = carried.text;
       else this.description = carried.text;
       this.#scope?.changed();
