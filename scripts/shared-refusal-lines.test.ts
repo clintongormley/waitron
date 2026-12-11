@@ -57,10 +57,7 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/drawer-close-history.ts": 1,
   "apps/dashboard/src/widgets/extra-list-form.ts": 2,
   "apps/dashboard/src/widgets/hours-record.ts": 1,
-  "apps/dashboard/src/widgets/image-upload.ts": 1,
-  "apps/dashboard/src/widgets/menu-customer-style-dialog.ts": 1,
   "apps/dashboard/src/widgets/menu-patch-dialog-styles.ts": 1,
-  "apps/dashboard/src/widgets/menu-preview.ts": 1,
   "apps/dashboard/src/widgets/my-hours-panel.ts": 1,
   "apps/dashboard/src/widgets/option-list-form.ts": 2,
   "apps/dashboard/src/widgets/print-job-preview.ts": 1,
@@ -69,11 +66,9 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/product-nutrition-picker.ts": 1,
   "apps/dashboard/src/widgets/purchase-form.ts": 1,
   "apps/dashboard/src/widgets/section-add-products.ts": 1,
-  "apps/dashboard/src/widgets/theme-logo-field.ts": 1,
   "apps/dashboard/src/widgets/variant-table.ts": 1,
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,
-  "apps/till/src/screens/till-find-bill-screen.ts": 1,
   "apps/till/src/screens/till-lock-screen.ts": 2,
   "apps/till/src/screens/till-pass-screen.ts": 1,
   "apps/till/src/screens/till-station-screen-styles.ts": 1,
@@ -131,17 +126,20 @@ test("new refusal lines use the shared form message", () => {
     withFileTypes: true,
   });
   const failures: string[] = [];
+  const unseen = new Set(Object.keys(existing));
   for (const file of files) {
     if (!file.isFile()) continue;
     const fullPath = join(file.parentPath, file.name);
     const path = relative(root, fullPath);
     if (shared.has(path)) continue;
     const lines = errorRuleLines(readFileSync(fullPath, "utf8"));
-    const limit = existing[path] ?? 0;
-    if (lines.length > limit)
-      failures.push(
-        `${path}: allowed ${limit}, found ${lines.length} on lines ${lines.join(", ")}`,
-      );
+    const expected = existing[path] ?? 0;
+    unseen.delete(path);
+    if (lines.length !== expected) {
+      const location = lines.length === 0 ? "" : ` on lines ${lines.join(", ")}`;
+      failures.push(`${path}: expected ${expected}, found ${lines.length}${location}`);
+    }
   }
+  for (const path of unseen) failures.push(`${path}: allowlisted file is missing`);
   expect(failures).toEqual([]);
 });

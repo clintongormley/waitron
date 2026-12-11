@@ -140,10 +140,6 @@ export class MenuCustomerStyleDialog extends LitElement {
       .fields p:not(.warning) {
         margin: 0;
       }
-      .error {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
-      }
       .fonts {
         display: grid;
         gap: var(--wt-space-3);
@@ -722,12 +718,12 @@ export class MenuCustomerStyleDialog extends LitElement {
             .draftParent=${this.#scope?.id}
             .disabled=${this.busy}
             .invalid=${Boolean(logoError)}
+            .error=${logoError ?? ""}
             @image-changed=${(event: CustomEvent<{ image: string | null }>) => {
               event.stopPropagation();
               this.#edit("logoImage", event.detail.image);
             }}
           ></dashboard-image-upload>
-          ${logoError ? html`<p class="error" data-field-error="logoImage">${logoError}</p>` : nothing}
         </fieldset>
         <div class="fonts">
           ${this.#font("headingFont", errors.headingFontFile)}

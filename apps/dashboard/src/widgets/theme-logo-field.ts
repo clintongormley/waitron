@@ -42,11 +42,6 @@ export class ThemeLogoField extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .error {
-        margin: 0;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
-      }
     `,
   ];
 
@@ -73,10 +68,6 @@ export class ThemeLogoField extends LitElement {
     this.#send(which === "light" ? withLightLogo(this.logo, name) : withDarkLogo(this.logo, name));
   }
 
-  #error(message: string | undefined) {
-    return message ? html`<p class="error">${message}</p>` : nothing;
-  }
-
   override render() {
     const logo = this.logo;
     return html`<fieldset>
@@ -90,11 +81,11 @@ export class ThemeLogoField extends LitElement {
         replaceName=${t("appearance.logo_replace_name")}
         removeName=${t("appearance.logo_remove_name")}
         ?invalid=${Boolean(this.errors.light)}
+        .error=${this.errors.light ?? ""}
         ?disabled=${this.busy}
         @image-changed=${(event: CustomEvent<{ image: string | null }>) =>
           this.#picked(event, "light")}
       ></dashboard-image-upload>
-      ${this.#error(this.errors.light)}
       <p class="hint" data-test="logo-hint">${t("appearance.logo_hint")}</p>
       ${
         logo
@@ -110,11 +101,11 @@ export class ThemeLogoField extends LitElement {
                   replaceName=${t("appearance.logo_dark_replace_name")}
                   removeName=${t("appearance.logo_dark_remove_name")}
                   ?invalid=${Boolean(this.errors.dark)}
+                  .error=${this.errors.dark ?? ""}
                   ?disabled=${this.busy}
                   @image-changed=${(event: CustomEvent<{ image: string | null }>) =>
                     this.#picked(event, "dark")}
                 ></dashboard-image-upload>
-                ${this.#error(this.errors.dark)}
                 ${
                   logo.dark === undefined
                     ? html`<p class="hint" data-test="logo-dark-hint">
