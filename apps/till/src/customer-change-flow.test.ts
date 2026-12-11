@@ -93,7 +93,7 @@ describe("CustomerChangeFlow", () => {
       }),
     );
     expect(deps.openInvoice).toHaveBeenCalledExactlyOnceWith("sale-8");
-    const line = "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.";
+    const line = "Invoice F/8 for Other SL has been issued. Invoice R/1 cancels F/7.";
     await vi.waitFor(() => expect(opener.lineFor(opened)).toBe(line));
     expect(opener.lineFor({ saleId: "sale-8" })).toBe("");
     opener.close();
@@ -116,7 +116,7 @@ describe("CustomerChangeFlow", () => {
     );
     await vi.waitFor(() => expect(deps.focusTicket).toHaveBeenCalledOnce());
     expect(opener.lineFor(stayed)).toBe(
-      "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
+      "Invoice F/8 for Other SL has been issued. Invoice R/1 cancels F/7.",
     );
     expect(deps.readOffer).toHaveBeenCalledOnce();
   });
@@ -343,7 +343,7 @@ describe("CustomerChangeFlow", () => {
 
     await vi.waitFor(() =>
       expect(opener.lineFor(stayed)).toBe(
-        "Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.",
+        "Invoice F/8 for Other SL is printing. Invoice R/1 cancels F/7.",
       ),
     );
     expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
@@ -442,7 +442,7 @@ describe("CustomerChangeFlow", () => {
         await vi.waitFor(() => expect(controlsOn(opener, shown)).toEqual(controls));
         if (typeof failure === "string") expect(opener.partsFor(shown).failure).toBe(failure);
         else expect(opener.partsFor(shown).failure).toMatch(failure);
-        expect(opener.lineFor(shown)).toBe("Corrective invoice R/1 for Acme has been issued.");
+        expect(opener.lineFor(shown)).toBe("Updated invoice R/1 for Acme has been issued.");
         const reads = getTransactionDeliveries.mock.calls.length;
         await vi.advanceTimersByTimeAsync(20_000);
         expect(getTransactionDeliveries).toHaveBeenCalledTimes(reads);
@@ -517,7 +517,7 @@ describe("CustomerChangeFlow", () => {
           },
         }),
       );
-      const issued = "Corrective invoice R/2 for Acme has been issued.";
+      const issued = "Updated invoice R/2 for Acme has been issued.";
       await vi.waitFor(() => expect(opener.lineFor(shown)).toBe(issued));
       answer(settled({ ...queuedEmail, status: "failed", emailFailure: "mail.address_refused" }));
       await vi.advanceTimersByTimeAsync(20_000);

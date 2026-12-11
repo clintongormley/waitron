@@ -411,7 +411,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
     );
     expect((await question(app)).open).toBe(false);
     expect(text(choice(form).shadowRoot!.querySelector("[data-corrective-way]"))).toBe(
-      "Corrective invoice: printed on A4 · Office",
+      "Invoice correction: printed on A4 · Office",
     );
     expect(app.closes).toBe(0);
     expect(form.shadowRoot!.querySelector("wt-button[data-submit]")).not.toBeNull();

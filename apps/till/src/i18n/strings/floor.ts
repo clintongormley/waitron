@@ -3,6 +3,9 @@ import type { StringKey } from "../strings.js";
 export const catalanFloor = {
   "action.back_to_floor": "Torna a Taules",
   "action.pay": "Cobra",
+  "bill_pay.items_own_bill_printed": "S’anul·la el tiquet i es torna a obrir el compte.",
+  "bill_pay.items_own_bill_printed_full":
+    "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
   "counter.floor_ready": "A punt per lliurar",
   "department_transfer.accept_from": "Accepta el traspàs · de {department}",
   "department_transfer.incoming": "Traspassos entrants pendents",
@@ -14,6 +17,20 @@ export const catalanFloor = {
   "find_page.unpaid": "Sense pagar",
   "first_read.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "inherit.suffix": "heretat",
+  "split.done_full":
+    "S’ha anul·lat la factura ({customer}) i s’ha tornat a obrir el compte. Factura d’anul·lació {number}.",
+  "split.done_full_unnumbered":
+    "S’ha anul·lat la factura ({customer}) i s’ha tornat a obrir el compte.",
+  "split.payment_scope": "S’anul·la el tiquet {number} i es torna a obrir el compte.",
+  "split.payment_scope_full":
+    "S’anul·la la factura {number} ({customer}) i es torna a obrir el compte.",
+  "split.scope": "S’anul·la el tiquet i es torna a obrir el compte.",
+  "split.scope_full":
+    "S’anul·la la factura ({customer}) i es torna a obrir el compte. Tant aquest compte com els comptes nous als quals mogues els plats comencen com a factura completa ({customer}).",
+  "table.bill_credited":
+    "S’ha anul·lat el tiquet i s’ha tornat a obrir el compte. Els plats són a {shown}.",
+  "table.bill_credited_full":
+    "S’ha anul·lat la factura ({customer}) i s’ha tornat a obrir el compte. Els plats són a {shown}.",
   "menu.zone_closed": "{zone} està tancada.",
   "table.action_guests": "Comensals",
   "table.action_join": "Uneix taules",

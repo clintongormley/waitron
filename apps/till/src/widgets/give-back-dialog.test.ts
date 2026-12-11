@@ -2110,7 +2110,7 @@ describe("sending", () => {
     await vi.waitFor(() => expect(outcomeText(el)).toContain(t("give_back.print_later")));
     el.fullInvoice = true;
     await el.updateComplete;
-    expect(outcomeText(el)).toContain("Its corrective invoice can be printed from Find a bill.");
+    expect(outcomeText(el)).toContain("You can print the refund invoice from Find a bill.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
   });
 
@@ -2192,7 +2192,7 @@ describe("sending", () => {
       await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded on card ··4242"));
       expect(
         outcomeText(el).includes(
-          "Its corrective invoice is printing on the receipt printer, not on A4.",
+          "The refund invoice is printing on the receipt printer, instead of A4.",
         ),
       ).toBe(flag);
     },
@@ -3929,7 +3929,7 @@ describe("a give-back still under way", () => {
       await settled(el, api.fileInvoiceCorrection);
 
       expect(text(inView(el, "[data-outcome]"))).toBe(
-        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} A corrective invoice for Acme SL (−\u2060€4.50) is printing.`,
+        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} The refund invoice for Acme SL (−\u2060€4.50) is printing.`,
       );
       expect(inView(el, "[data-choice=finish]")).toBeNull();
     });

@@ -699,11 +699,11 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues a corrective invoice.",
+      "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues an invoice for the refund.",
     ],
     [
       "es-ES",
-      "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa.",
+      "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Si devuelves el importe de un plato de una factura completa a nombre de un cliente, se emite una factura por la devolución.",
     ],
   ])(
     "says in %s that the bill was not printed and that refunding a dish on a full invoice naming a customer issues a corrective invoice",
@@ -784,7 +784,44 @@ describe("Give money back's words", () => {
   });
 });
 
-describe("a corrective receipt corrects a receipt, a corrective invoice a full invoice", () => {
+describe("invoice and receipt corrections", () => {
+  it.each(Object.keys(catalogues))("%s uses plain words for invoice changes", (locale) => {
+    const jargon = Object.entries(catalogues[locale]!).filter(([, label]) =>
+      /\b(?:corrective invoices?|facturas? rectificativas?|factures rectificatives)\b/i.test(label),
+    );
+    expect(jargon.map(([key]) => key)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "en-GB",
+      "This cancels receipt A/7 and reopens the bill.",
+      "This cancels invoice A/7 to Example Trading SL and reopens the bill.",
+    ],
+    [
+      "es-ES",
+      "Esto anula el ticket A/7 y reabre la cuenta.",
+      "Esto anula la factura A/7 de Example Trading SL y reabre la cuenta.",
+    ],
+    [
+      "ca-ES",
+      "S’anul·la el tiquet A/7 i es torna a obrir el compte.",
+      "S’anul·la la factura A/7 (Example Trading SL) i es torna a obrir el compte.",
+    ],
+    [
+      "ca-ES-valencia",
+      "S’anul·la el tiquet A/7 i es torna a obrir el compte.",
+      "S’anul·la la factura A/7 (Example Trading SL) i es torna a obrir el compte.",
+    ],
+  ])(
+    "%s names the receipt or invoice the till will cancel before reopening",
+    (locale, receipt, invoice) => {
+      const values = { number: "A/7", customer: "Example Trading SL" };
+      expect(fill(t("split.payment_scope", locale), values)).toBe(receipt);
+      expect(fill(t("split.payment_scope_full", locale), values)).toBe(invoice);
+    },
+  );
+
   it.each<[StringKey, string, string]>([
     [
       "find_page.replacement",
@@ -793,8 +830,8 @@ describe("a corrective receipt corrects a receipt, a corrective invoice a full i
     ],
     [
       "find_page.full-replacement",
-      "Replacement corrective invoice",
-      "Factura rectificativa por sustitución",
+      "Replacement invoice correction",
+      "Corrección de factura por sustitución",
     ],
   ])("%s", (key, english, spanish) => {
     expect(en[key]).toBe(english);

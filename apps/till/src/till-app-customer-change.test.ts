@@ -220,7 +220,7 @@ describe("Change customer from Find a bill", () => {
         ?.shadowRoot!.querySelector("[data-full-invoice-line]")
         ?.textContent?.trim();
     await vi.waitFor(() =>
-      expect(line()).toBe("Corrective invoice R/2 for Acme Catering SL has been issued."),
+      expect(line()).toBe("Updated invoice R/2 for Acme Catering SL has been issued."),
     );
     const ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
     await vi.waitFor(() =>
@@ -255,7 +255,7 @@ describe("Change customer from Find a bill", () => {
         "The email could not be sent: the mail server did not answer in time.",
       ),
     );
-    expect(factsLine(el)).toBe("Corrective invoice R/2 for Acme Catering SL has been issued.");
+    expect(factsLine(el)).toBe("Updated invoice R/2 for Acme Catering SL has been issued.");
     const line = ticket().shadowRoot!.querySelector("[data-full-invoice-line]")!;
     expect(line.classList.contains("full-invoice-line")).toBe(false);
     const message = line.querySelector(".form-message")!;
@@ -358,7 +358,7 @@ describe("Change customer from Find a bill", () => {
 
     await vi.waitFor(() =>
       expect(endLine(el)).toBe(
-        "Corrective invoice R/2 for Acme Catering SL is being emailed to billing@acme.test.",
+        "Updated invoice R/2 for Acme Catering SL is being emailed to billing@acme.test.",
       ),
     );
     expect(retryTransactionEmail).toHaveBeenCalledExactlyOnceWith(
@@ -382,7 +382,7 @@ describe("Change customer from Find a bill", () => {
     control("print")!.click();
 
     await vi.waitFor(() =>
-      expect(endLine(el)).toBe("Corrective invoice R/2 for Acme Catering SL is printing."),
+      expect(endLine(el)).toBe("Updated invoice R/2 for Acme Catering SL is printing."),
     );
     expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("corrective-2");
     expect(control("print")).toBeNull();
@@ -431,7 +431,7 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() =>
       expect(redLines(el)).toEqual(["This invoice can't be emailed from this box."]),
     );
-    expect(factsLine(el)).toBe("Corrective invoice R/2 for Acme Catering SL has been issued.");
+    expect(factsLine(el)).toBe("Updated invoice R/2 for Acme Catering SL has been issued.");
     expect(control("send-again")).toBeNull();
     const red = ticket().shadowRoot!.querySelector(".form-message")!;
     expect(red.compareDocumentPosition(control("print")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -501,7 +501,7 @@ describe("Change customer from Find a bill", () => {
 
     await vi.waitFor(() =>
       expect(endLine(el)).toBe(
-        "Invoice FF-0008 for Other SL is printing. Corrective invoice R/2 cancels R/1.",
+        "Invoice FF-0008 for Other SL is printing. Invoice R/2 cancels R/1.",
       ),
     );
     expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
@@ -573,7 +573,7 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(ticket()?.saleId).toBe("invoice-8"));
     await vi.waitFor(() =>
       expect(endLine(el)).toBe(
-        "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
+        "Invoice FF-0008 for Other SL has been issued. Invoice R/2 cancels R/1.",
       ),
     );
     const line = el
@@ -609,7 +609,7 @@ describe("Change customer from Find a bill", () => {
       ]),
     );
     expect(factsLine(el)).toBe(
-      "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
+      "Invoice FF-0008 for Other SL has been issued. Invoice R/2 cancels R/1.",
     );
     const facts = ticket().shadowRoot!.querySelector("[data-full-invoice-facts]")!;
     expect(
@@ -637,7 +637,7 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(receipt).toHaveBeenCalledWith("invoice-8", expect.anything()));
     await vi.waitFor(() =>
       expect(endLine(el)).toBe(
-        "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
+        "Invoice FF-0008 for Other SL has been issued. Invoice R/2 cancels R/1.",
       ),
     );
     expect(ticket()?.saleId).toBe("invoice-7");

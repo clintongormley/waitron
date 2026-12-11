@@ -2394,14 +2394,14 @@ describe("the end screen says how the corrective full invoice went", () => {
     const el = await finished(sentCorrective({ medium: "a4", printerName: "Office" }));
     expect(lines(el)).toEqual([
       finishedWords(),
-      "A corrective invoice for Acme SL (−\u2060€4.50) is printing.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is printing.",
     ]);
   });
 
   it("after the last cash, says it is being emailed, then that it has been emailed", async () => {
     const queued = await cashed(sentCorrective({ invoiceRecipientEmail: "ana@example.com" }));
     expect(lines(queued)).toContain(
-      "A corrective invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
     );
     expect(lines(queued)).not.toContain(en["give_back.print_later_invoice"]);
     cleanupWidgets();
@@ -2410,7 +2410,7 @@ describe("the end screen says how the corrective full invoice went", () => {
       sentCorrective({ status: "sent", invoiceRecipientEmail: "ana@example.com" }),
     );
     expect(lines(sent)).toContain(
-      "A corrective invoice for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
+      "The refund invoice for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
     );
   });
 
@@ -2426,7 +2426,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     });
     expect(lines(el)).toEqual([
       finishedWords(),
-      "A corrective invoice for Acme SL (−\u2060€4.50) is printing.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is printing.",
       en["give_back.printing_on_receipt_not_a4"],
     ]);
   });
@@ -2439,7 +2439,7 @@ describe("the end screen says how the corrective full invoice went", () => {
       );
       expect(lines(el)).toEqual([
         finishedWords(),
-        "A corrective invoice for Acme SL (−\u2060€4.50) is waiting at the office printer.",
+        "The refund invoice for Acme SL (−\u2060€4.50) is waiting at the office printer.",
         "Office is out of paper.",
       ]);
     },
@@ -2456,7 +2456,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     );
     expect(lines(el)).toEqual([
       finishedWords(),
-      "A corrective invoice for Acme SL (−\u2060€4.50) is waiting at the office printer.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is waiting at the office printer.",
       "Waiting at Office (paper jam). It will print when ready.",
     ]);
   });
@@ -2467,7 +2467,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     );
     expect(lines(el)).toEqual([
       finishedWords(),
-      "A corrective invoice for Acme SL (−\u2060€4.50) is waiting at the office printer.",
+      "The refund invoice for Acme SL (−\u2060€4.50) is waiting at the office printer.",
     ]);
   });
 
@@ -2475,7 +2475,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     const el = await finished(sentCorrective({ medium: "a4", status: "sent" }));
     expect(lines(el)).toEqual([
       finishedWords(),
-      "A corrective invoice for Acme SL (−\u2060€4.50) has been printed.",
+      "The refund invoice for Acme SL (−\u2060€4.50) has been printed.",
     ]);
   });
 
@@ -2486,8 +2486,8 @@ describe("the end screen says how the corrective full invoice went", () => {
     });
     expect(lines(el)).toEqual([
       finishedWords(),
-      "A corrective invoice for Acme SL (−\u2060€4.50) has been printed.",
-      "Its corrective invoice was printed on the receipt printer, not on A4.",
+      "The refund invoice for Acme SL (−\u2060€4.50) has been printed.",
+      "The refund invoice was printed on the receipt printer, instead of A4.",
     ]);
   });
 

@@ -1009,12 +1009,12 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "Corrective receipt", "Replacement corrective receipt", "Corrective invoice"],
+  ["en-GB", "Corrective receipt", "Replacement corrective receipt", "Invoice correction"],
   [
     "es-ES",
     t("find_page.correction", "es-ES"),
     t("find_page.replacement", "es-ES"),
-    "Factura rectificativa",
+    "Corrección de factura",
   ],
 ] as const)(
   "in %s, labels a corrective receipt %s, a replacement %s and a corrective invoice %s",
@@ -1034,8 +1034,8 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "Replacement corrective invoice", "Replacement corrective receipt"],
-  ["es-ES", "Factura rectificativa por sustitución", "Ticket rectificativo por sustitución"],
+  ["en-GB", "Replacement invoice correction", "Replacement corrective receipt"],
+  ["es-ES", "Corrección de factura por sustitución", "Ticket rectificativo por sustitución"],
 ] as const)(
   "in %s, labels a full invoice's replacement %s and a receipt's replacement %s",
   async (language, invoice, receipt) => {

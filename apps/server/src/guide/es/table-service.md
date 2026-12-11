@@ -1687,8 +1687,8 @@ y el número de su cuenta; no vuelvas a cobrar esos platos.
 
 En una cuenta impresa, elige **Toda la cuenta** para cobrar el importe tal como se imprimió. Para
 **Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**. Con **Artículos**,
-la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o se emite una
-factura rectificativa para la factura completa. Para convertir el ticket impreso en una factura
+la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o la factura
+anterior. Para convertir el ticket impreso en una factura
 completa, elige **Factura completa en su lugar**.
 
 En un pedido de mostrador ya enviado a cocina y aún sin

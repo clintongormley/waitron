@@ -64,7 +64,10 @@ export const itemsPayStyles = css`
   }
 
   [data-items-review] ~ [data-pay-own-bill] {
-    padding-inline: var(--wt-space-1);
+    margin-block-start: var(--wt-space-3);
+    padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + 1px);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 
   [data-items-review] wt-dish-pick-row::part(row) {

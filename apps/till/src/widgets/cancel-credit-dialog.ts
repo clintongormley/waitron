@@ -154,6 +154,11 @@ export class TillCancelCreditDialog extends LitElement {
         margin: 0;
       }
 
+      [data-cancel-credit-scope] {
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+
       .muted {
         color: var(--wt-color-text-muted);
       }

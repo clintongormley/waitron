@@ -222,11 +222,22 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       splitAfterPrint,
     });
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
-      "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
+      "This cancels the invoice to Example Trading SL and reopens the bill.",
     );
     const invoice = payInvoiceLine(el);
     expect(invoice).not.toBeNull();
     expect(lineText(el)).toContain("Full invoice · Example Trading SL");
+    const warning = inDialog(el, "[data-pay-own-bill]")!;
+    const warningText = document.createRange();
+    warningText.selectNodeContents(warning);
+    const invoiceText = invoice!.shadowRoot!.querySelector("[data-pay-invoice-text]")!;
+    const review = inDialog(el, "[data-items-review]")!;
+    expect(
+      Math.abs(warningText.getBoundingClientRect().left - invoiceText.getBoundingClientRect().left),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      warning.getBoundingClientRect().top - review.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
     expect(
       invoice!.shadowRoot!.querySelector("[data-change-invoice], [data-receipt-instead]"),
     ).toBeNull();
@@ -440,7 +451,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     [
       "en",
       (): string =>
-        "Invoice to Example Trading SL cancelled with a corrective invoice and the bill reopened. The dishes are on Bill 2.",
+        "The invoice to Example Trading SL is cancelled and the bill reopened. The dishes are on Bill 2.",
     ],
     [
       "es",
@@ -600,7 +611,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       expect(warning).not.toBe(t("bill_pay.items_own_bill_printed"));
       if (locale === "en")
         expect(warning).toBe(
-          "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
+          "This cancels the invoice to Example Trading SL and reopens the bill.",
         );
       expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
       await choosePayMethod(el, "cash");

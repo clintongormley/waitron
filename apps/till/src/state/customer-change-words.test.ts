@@ -131,28 +131,28 @@ describe("customerChangeEnd", () => {
       expect(end.failure).toBe("");
       return end.line;
     };
-    expect(details(attempt({}))).toBe("Corrective invoice R/1 for Acme Catering SL is printing.");
+    expect(details(attempt({}))).toBe("Updated invoice R/1 for Acme Catering SL is printing.");
     expect(details(attempt({ status: "sent" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL has been printed.",
+      "Updated invoice R/1 for Acme Catering SL has been printed.",
     );
     expect(details(attempt({ printerHold: "paused", printerName: "Office" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL is waiting at the office printer. Waiting at Office (paused). It will print when ready.",
+      "Updated invoice R/1 for Acme Catering SL is waiting at the office printer. Waiting at Office (paused). It will print when ready.",
     );
     expect(details(attempt({ printerHold: "paused" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL is waiting at the office printer.",
+      "Updated invoice R/1 for Acme Catering SL is waiting at the office printer.",
     );
     expect(details(attempt({ medium: "email", invoiceRecipientEmail: "a@acme.test" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL is being emailed to a@acme.test.",
+      "Updated invoice R/1 for Acme Catering SL is being emailed to a@acme.test.",
     );
     expect(
       details(attempt({ medium: "email", status: "sent", invoiceRecipientEmail: "a@acme.test" })),
-    ).toBe("Corrective invoice R/1 for Acme Catering SL has been emailed to a@acme.test.");
-    expect(details(null)).toBe("Corrective invoice R/1 for Acme Catering SL has been issued.");
+    ).toBe("Updated invoice R/1 for Acme Catering SL has been emailed to a@acme.test.");
+    expect(details(null)).toBe("Updated invoice R/1 for Acme Catering SL has been issued.");
     expect(details(attempt({ status: "unknown" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      "Updated invoice R/1 for Acme Catering SL has been issued.",
     );
     expect(details(attempt({ medium: "email" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      "Updated invoice R/1 for Acme Catering SL has been issued.",
     );
   });
 
@@ -160,15 +160,15 @@ describe("customerChangeEnd", () => {
     const printFailed = corrective(attempt({ status: "failed" }));
     expect(customerChangeEnd({ kind: "details", corrective: printFailed })).toEqual({
       line: "",
-      failure: "Corrective invoice R/1 for Acme Catering SL has been issued but could not be sent.",
+      failure: "Updated invoice R/1 for Acme Catering SL has been issued but could not be sent.",
     });
     const failed = corrective(attempt({ medium: "email", status: "failed" }));
     expect(customerChangeEnd({ kind: "details", corrective: failed })).toEqual({
-      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      line: "Updated invoice R/1 for Acme Catering SL has been issued.",
       failure: generic,
     });
     expect(customerChangeEnd({ kind: "details", corrective: failed }, "F/7", "No.")).toEqual({
-      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      line: "Updated invoice R/1 for Acme Catering SL has been issued.",
       failure: "No.",
     });
   });
@@ -256,7 +256,7 @@ describe("customerChangeEnd", () => {
     for (const [cause, sentence, key] of EMAIL_FAILURES) {
       setLocale("en");
       expect(failedWith(cause), cause).toEqual({
-        line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+        line: "Updated invoice R/1 for Acme Catering SL has been issued.",
         failure: sentence,
       });
       setLocale("es");
@@ -290,7 +290,7 @@ describe("customerChangeEnd", () => {
       ),
     });
     expect(failed).toEqual({
-      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      line: "Updated invoice R/1 for Acme Catering SL has been issued.",
       failure: "The email could not be sent: the mail server refused the address ana@exmple.com.",
     });
   });
@@ -300,7 +300,7 @@ describe("customerChangeEnd", () => {
       attempt({ medium: "email", status: "failed", emailFailure: "email.test_timeout" }),
     );
     expect(customerChangeEnd({ kind: "details", corrective: failed }, "", "No.")).toEqual({
-      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      line: "Updated invoice R/1 for Acme Catering SL has been issued.",
       failure: "No.",
     });
   });
@@ -316,7 +316,7 @@ describe("customerChangeEnd", () => {
         "F/7",
       ),
     ).toEqual({
-      line: "Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.",
+      line: "Invoice F/8 for Other SL is printing. Invoice R/1 cancels F/7.",
       failure: "",
     });
     const moved = {
@@ -330,11 +330,11 @@ describe("customerChangeEnd", () => {
       },
     };
     expect(customerChangeEnd(moved, "F/7")).toEqual({
-      line: "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
+      line: "Invoice F/8 for Other SL has been issued. Invoice R/1 cancels F/7.",
       failure: generic,
     });
     expect(customerChangeEnd(moved, "F/7", "No.")).toEqual({
-      line: "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
+      line: "Invoice F/8 for Other SL has been issued. Invoice R/1 cancels F/7.",
       failure: "No.",
     });
   });

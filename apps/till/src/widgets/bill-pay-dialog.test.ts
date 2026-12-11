@@ -4795,14 +4795,8 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
   });
 
   it.each([
-    [
-      "en",
-      "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
-    ],
-    [
-      "es",
-      "Esto anula la factura a Example Trading SL con una factura rectificativa y reabre la cuenta.",
-    ],
+    ["en", "This cancels the invoice to Example Trading SL and reopens the bill."],
+    ["es", "Esto anula la factura a Example Trading SL y reabre la cuenta."],
   ] as const)(
     "on a printed full invoice says in %s that a corrective invoice cancels it",
     async (locale, warning) => {

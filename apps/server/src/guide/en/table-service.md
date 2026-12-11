@@ -1589,8 +1589,8 @@ While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
 On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
 or **An amount**, confirm **Reopen bill** first. When you pay with **Items**, the bill reopens as you
-collect for the selected dishes. Reopening cancels the existing receipt or issues a corrective
-for the full invoice. To make the printed receipt a full invoice, choose **Full invoice instead**.
+collect for the selected dishes. Reopening cancels the old receipt or invoice. To make the printed
+receipt a full invoice, choose **Full invoice instead**.
 
 On a Counter order
 already sent to the kitchen with no receipt yet, **Items** puts the chosen dishes on a bill of their
