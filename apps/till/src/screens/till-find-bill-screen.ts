@@ -186,6 +186,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private owed: BillRow[] = [];
   @state() private owedMore = false;
   @state() private owedTotal = 0;
+  /** A page past those shown is being read, so Show more is busy. */
   @state() private owedLoading = false;
   @state() private owedError: { page: "list" | "more"; view: FailedReadView } | null = null;
   #owedPage = 0;
@@ -259,11 +260,11 @@ export class TillFindBillScreen extends LitElement {
     if (!this.active || !this.api) return;
     const first = more ? this.#owedPage + 1 : 0;
     const controller = (this.#owedController = new AbortController());
-    const last = (this.#owedAsking = more ? first : through);
-    this.owedLoading = true;
+    this.#owedAsking = more ? first : through;
+    this.owedLoading = this.#owedAsking > this.#owedPage;
     const read: FindBillPage<BillRow>[] = [];
     try {
-      for (let page = first; page <= last; page++) {
+      for (let page = first; page <= this.#owedAsking!; page++) {
         const result = await this.api.listBills(
           {
             q: "",
@@ -311,6 +312,15 @@ export class TillFindBillScreen extends LitElement {
     this.owedTotal = answered.total;
     this.owedMore = (this.#owedPage + 1) * answered.pageSize < answered.total;
     if (pageRowFocused) void this.#focusAfterPage(new Set(added.map((row) => row.workingOrderId)));
+  }
+  /** Show more pressed while the bills shown are read again adds its page to that read. */
+  #owedShowMore(): void {
+    if (this.#owedAsking === null) {
+      void this.#loadOwed(true);
+      return;
+    }
+    this.#owedAsking++;
+    this.owedLoading = true;
   }
   async #focusAfterPage(added: Set<string>): Promise<void> {
     await this.updateComplete;
@@ -372,7 +382,7 @@ export class TillFindBillScreen extends LitElement {
               ? findBillPageRow({
                   failed,
                   loading: this.owedLoading,
-                  read: () => void this.#loadOwed(true),
+                  read: () => this.#owedShowMore(),
                 })
               : nothing
           }
