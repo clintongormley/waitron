@@ -28,7 +28,7 @@ const refund = (tipAmount: string, state: "completed" | "pending" = "completed")
 
 const typed: AgreedTip = { kind: "total", tip: "6.70", before: [] };
 const part = (agreed: AgreedTip | null, payments: BillPaymentView[], guestsLeft: number) =>
-  agreedShareTip(agreed, { share: "24.44", payments, guestsLeft });
+  agreedShareTip(agreed, { share: "24.44", payments, guestsLeft, itemsTips: "0.00" });
 
 /** Each guest in turn pays the part their screen opens with. */
 function inTurn(agreed: AgreedTip, guests: number, before: BillPaymentView[] = []): string[] {
@@ -117,7 +117,7 @@ describe("a typed total's tip", () => {
 describe("an agreed percentage", () => {
   const agreed: AgreedTip = { kind: "percent", percent: 10 };
   const on = (share: string | null) =>
-    agreedShareTip(agreed, { share, payments: [received("50.00")], guestsLeft: 2 });
+    agreedShareTip(agreed, { share, payments: [received("50.00")], guestsLeft: 2, itemsTips: "0.00" });
 
   it("is the same percentage of each share, whatever tips are already paid", () => {
     expect(on("24.44")).toEqual({ percent: 10 });
@@ -187,6 +187,13 @@ describe("the agreed tip on the dishes one guest pays for", () => {
     }
     expect(parts).toEqual(["1.62", "1.83", "3.25"]);
     expect(sumDecimals(parts.map(decimal))).toBe("6.70");
+  });
+
+  it("gives no part of a typed total where the dishes' part of it comes to €0.00", () => {
+    const cent: AgreedTip = { kind: "total", tip: "0.01", before: [] };
+    expect(items(cent, { dishes: "1.00", outstanding: "100.00" })).toBeNull();
+    expect(items(cent, { dishes: "50.00", outstanding: "100.00" })).toEqual({ tip: "0.01" });
+    expect(items(typed, { dishes: "0.00", outstanding: "0.00" })).toBeNull();
   });
 
   it("gives no part of a typed total once it is all paid, or while a price is unknown", () => {
