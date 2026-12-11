@@ -191,16 +191,18 @@ async function pressEscape(screen: TillTableOrderScreen): Promise<void> {
   await settled(screen);
 }
 
-async function mountOnTables() {
-  const { el: app } = await mountWidget<SplitTableLeaveApp>("split-table-leave-test-app", {});
+async function mountOnTables(guestCount = party.guestCount) {
+  const { el: app } = await mountWidget<SplitTableLeaveApp>("split-table-leave-test-app", {
+    party: { ...party, guestCount },
+  });
   const screen = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
   await screen.updateComplete;
   q(screen, "[data-move-split]")!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
   await click(screen, '[data-action="split-table"]');
   return { app, screen };
 }
-async function mount() {
-  const opened = await mountOnTables();
+async function mount(guestCount = party.guestCount) {
+  const opened = await mountOnTables(guestCount);
   await click(opened.screen, '[data-target="t8"]');
   expect(panelOpen(opened.screen)).toBe(true);
   return opened;
@@ -445,12 +447,11 @@ describe("Split a table's panel, what counts as changed", () => {
 
   it("counts set back to the opening ones close without a warning", async () => {
     const { app, screen } = await mount();
-    await setCount(screen, "staying", "3");
     await setCount(screen, "leaving", "2");
-    expect(unload()).toBe(true);
-    await setCount(screen, "staying", "5");
+    expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(true);
     await setCount(screen, "leaving", "");
+    expect(stepper(screen, "staying").value).toBe(5);
     expect(unload()).toBe(false);
     await pressBack(screen);
     await expect.poll(() => tablesOpen(screen)).toBe(true);
@@ -477,7 +478,6 @@ describe("Split a table's panel, what counts as changed", () => {
   it("splitting sends the ticks and counts and commits them without a discard question", async () => {
     const { app, screen } = await mount();
     await tick(screen, "other");
-    await setCount(screen, "staying", "3");
     await setCount(screen, "leaving", "2");
     await pressSplit(screen);
     expect(app.commands).toEqual([
@@ -523,8 +523,8 @@ describe("Split a table's panel, what counts as changed", () => {
 });
 
 describe("Split a table's panel and a count stored elsewhere", () => {
-  it("a stored count changed elsewhere moves an untouched staying side with it, and leaves the panel unsaved only for what was set", async () => {
-    const { app, screen } = await mount();
+  it("an independently counted leaving table keeps the staying count live and protects only the edit", async () => {
+    const { app, screen } = await mount(null);
     await storeCount(app, screen, 6);
     expect(stepper(screen, "staying").value).toBe(6);
     expect(unload()).toBe(false);
@@ -630,7 +630,7 @@ describe("Split a table's panel out of the page", () => {
     expect(whole(screen)).toEqual(["other"]);
     expect(tickBox(screen, "main").checked).toBe(false);
     expect(stepper(screen, "leaving").value).toBe(2);
-    expect(stepper(screen, "staying").value).toBe(5);
+    expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(true);
   });
 
@@ -1053,8 +1053,8 @@ describe("Split a table's panel and a late refusal", () => {
     expect(unload()).toBe(true);
 
     await tick(screen, "other");
-    await setCount(screen, "staying", "5");
     await setCount(screen, "leaving", "");
+    expect(stepper(screen, "staying").value).toBe(5);
     expect(unload()).toBe(false);
   });
 

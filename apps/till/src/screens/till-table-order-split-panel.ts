@@ -157,23 +157,16 @@ export function splitPickStep({
       sources === undefined
         ? nothing
         : html`<till-split-picker
-              .sources=${sources}
-              .split=${picks}
-              .nameOf=${nameOf}
-              .markOf=${markOf}
-              .contentsOf=${contentsOf}
-              .money=${money}
-              @split-picks=${onPicks}
-              @split-bills-gone=${onBillsGone}
-              @split-take-over=${onTakeOver}
-            ></till-split-picker>
-            ${
-              toSelection(sources, picks).loose.length === 0
-                ? nothing
-                : html`<p class="split-note" data-split-new-bill-note>
-                    ${fill(t("table.split_new_bill_note"), { table: leaving })}
-                  </p>`
-            }`
+            .sources=${sources}
+            .split=${picks}
+            .nameOf=${nameOf}
+            .markOf=${markOf}
+            .contentsOf=${contentsOf}
+            .money=${money}
+            @split-picks=${onPicks}
+            @split-bills-gone=${onBillsGone}
+            @split-take-over=${onTakeOver}
+          ></till-split-picker>`
     }
     <div class="split-counts" @keydown=${onCountKey}>${stayingField()} ${leavingField()}</div>
     ${asking && sources !== undefined ? question(sources) : nothing}`;

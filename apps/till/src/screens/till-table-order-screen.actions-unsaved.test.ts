@@ -275,7 +275,7 @@ it("Split a table's panel protects its ticks and counts, and Split submits with 
       detail: {
         tableId: "t2",
         selection: { wholeBillIds: ["other"], loose: [] },
-        guestCounts: { staying: 2, leaving: 1 },
+        guestCounts: { staying: 1, leaving: 1 },
         prompt: expect.any(Object),
         partyRevision: 3,
       },

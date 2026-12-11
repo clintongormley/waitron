@@ -547,7 +547,6 @@ export const catalanOrderEntry = {
   "table.split_confirm": "Separa {table}",
   "table.split_group_line": "Divideix la quantitat",
   "table.split_guests_at": "Comensals a {table}",
-  "table.split_new_bill_note": "Els plats individuals van a un compte nou a {table}.",
   "table.split_nothing_stays": "A {kept} no hi quedaria res. Vols moure els comensals a {table}?",
   "table.split_own_unsent": "Els teus plats sense enviar només es mouen amb el compte sencer.",
   "table.split_pick_heading": "{table} se separa de {party}",

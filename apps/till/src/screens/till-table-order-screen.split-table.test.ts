@@ -253,7 +253,6 @@ describe("Split a table's panel at phone width", () => {
     await page.viewport(390, 844);
     const el = await mountScreen();
     await toPanel(el);
-    // The note is the last of the summary lines, so the panel is at its full height.
     await pickDish(el, "b1", "soup");
     await Promise.all([
       stepper(el, "leaving").updateComplete,
@@ -268,7 +267,6 @@ describe("Split a table's panel at phone width", () => {
     const box = (part: Element) => part.getBoundingClientRect();
     const hint = q(el, "[data-split-hint]")!;
     const picker = splitPicker(el)!;
-    const note = q(el, "[data-split-new-bill-note]")!;
     const guests = q(el, ".split-counts")!;
     const row = q(el, "[data-split-pick] wt-foot-button-bar")!;
     const stepButton = (step: string) => countButton(stepper(el, "leaving"), step === "1" ? 1 : -1);
@@ -276,8 +274,7 @@ describe("Split a table's panel at phone width", () => {
     const between = (above: Element, below: Element) => box(below).top - box(above).bottom;
     const gaps = {
       hintToPicker: between(hint, picker),
-      pickerToNote: between(picker, note),
-      noteToGuests: between(note, guests),
+      pickerToGuests: between(picker, guests),
       guestsToActions: between(guests, row),
       plusToActions: between(stepButton("1"), row),
       minusToActions: between(stepButton("-1"), row),
@@ -306,13 +303,13 @@ describe("Split a table's panel", () => {
     expect(stepper(el, "leaving").error).not.toBe("");
     expect(stepper(el, "staying").error).toBe("");
 
-    const note = q(el, "[data-split-new-bill-note]")!.getBoundingClientRect();
+    const picker = splitPicker(el)!.getBoundingClientRect();
     for (const side of ["staying", "leaving"] as const) {
       const row = stepper(el, side);
       const label = row.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
       expect([label.left, countStepper(row).getBoundingClientRect().right], side).toEqual([
-        note.left,
-        note.right,
+        picker.left,
+        picker.right,
       ]);
     }
   });
@@ -341,9 +338,6 @@ describe("Split a table's panel", () => {
       expect(top.subtitle).toBe("T8");
       expect(split(el).getBoundingClientRect().width).toBeGreaterThan(350);
       expect(split(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(844);
-      expect(textOf(el, "[data-split-new-bill-note]")).toBe(
-        "Single dishes go on a new bill at T8.",
-      );
     } finally {
       await page.viewport(...viewport);
     }
@@ -502,10 +496,6 @@ describe("Split a table's panel", () => {
       expect(stepper(el, "staying").label).toBe("Guests at 5");
       expect(stepper(el, "leaving").label).toBe("Guests at 4");
 
-      await pickDish(el, "b1", "soup");
-      expect(textOf(el, "[data-split-new-bill-note]")).toBe("Single dishes go on a new bill at 4.");
-      await pickDish(el, "b1", "soup");
-
       for (const bill of el.bills) await tickBill(el, bill.workingOrderId);
       split(el).click();
       await settled(el);
@@ -657,32 +647,20 @@ describe("Split a table's panel", () => {
     expect(split(el).disabled).toBe(false);
   });
 
-  it("the new-bill note shows only while a loose dish is ticked", async () => {
-    const el = await mountScreen();
-    await toPanel(el);
-    expect(q(el, "[data-split-new-bill-note]")).toBeNull();
+  it.each(["en-GB", "es-ES"])(
+    "keeps just the picker hint when a dish is ticked in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mountScreen();
+      await toPanel(el);
 
-    await tickBill(el, "b2");
-    expect(q(el, "[data-split-new-bill-note]")).toBeNull();
+      await pickDish(el, "b1", "soup");
 
-    await pickDish(el, "b1", "soup");
-    expect(textOf(el, "[data-split-new-bill-note]")).toBe("Single dishes go on a new bill at T8.");
-
-    await pickDish(el, "b1", "soup");
-    expect(q(el, "[data-split-new-bill-note]")).toBeNull();
-  });
-
-  it("the new-bill note's Spanish words", async () => {
-    setLocale("es-ES");
-    const el = await mountScreen();
-    await toPanel(el);
-
-    await pickDish(el, "b1", "soup");
-
-    const note = fill(t("table.split_new_bill_note", "es-ES"), { table: "T8" });
-    expect(note).not.toBe(fill(t("table.split_new_bill_note", "en-GB"), { table: "T8" }));
-    expect(textOf(el, "[data-split-new-bill-note]")).toBe(note);
-  });
+      expect([...el.shadowRoot!.querySelectorAll("[data-split-pick] .split-note")]).toEqual([
+        q(el, "[data-split-hint]"),
+      ]);
+    },
+  );
 
   it.each([
     ["Back", (el: TillTableOrderScreen) => click(el, "[data-action-back]")],
@@ -2459,7 +2437,6 @@ describe("A803 split: a read and a selected bill", () => {
       const { el, sent } = await threePicked();
 
       expect(tick(el, "b1")!.checked).toBe(true);
-      expect(q(el, "[data-split-new-bill-note]")).toBeNull();
 
       await press(el);
       expect(sent).toEqual([]);
@@ -2970,7 +2947,6 @@ describe("Split a table's set-menu details", () => {
     );
     await pickDish(el, "b1", "hake");
     expect(q(el, "[data-split-takes], [data-split-keeps]")).toBeNull();
-    expect(textOf(el, "[data-split-new-bill-note]")).toBe("Single dishes go on a new bill at T8.");
   });
 });
 

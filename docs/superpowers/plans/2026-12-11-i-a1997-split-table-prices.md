@@ -4,8 +4,8 @@ On 11 December at 16:26 the watcher recorded the owner's decision after they saw
 The owner said “delete the T8 takes 1 dish and T7 keeps the rest”, chose “Drop the ask (Recommended)”
 for the price preview, and chose “T8 takes from T7 (Recommended)” for guest counts.
 
-- Keep the bill and dish picker and its note when loose dishes go to a new bill. Use the existing
-  “in menu” treatment for dishes included in a set menu.
+- Keep the bill and dish picker. Use the existing “in menu” treatment for dishes included in a set
+  menu. At 17:38 the owner asked to remove the “Single dishes go on a new bill” line.
 - For a party with a count when Split opened, plus on the leaving table takes a guest while the
   staying table has any, and minus gives one back, even after the last guest left. With a party
   that started without a count, the leaving table counts its own guests (watcher, 11 December
