@@ -296,7 +296,7 @@ describe("the go step's button", () => {
     expect(presses()).toBe(2);
   });
 
-  it("is pressed at once by a click with no press before it, as a screen reader sends", async () => {
+  it("is pressed at once by a click with no press before it", async () => {
     const { presses, button } = await goButton({ fresh: true });
     button.click();
     expect(presses()).toBe(1);

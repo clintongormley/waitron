@@ -148,8 +148,8 @@ export const EARLY_PRESS_MS = 500;
 
 /** The button can be drawn where the previous step's button was, so a second tap or key meant for
  * that one would press it. A press that began early is ignored even when its click lands later, as
- * a held Space's does on release. A click with no pointer or key press before it, as a screen
- * reader sends, is never a second tap and always counts. */
+ * a held Space's does on release. A click with no pointer or key press before it (a scripted
+ * click, or assistive technology that sends only a click) always counts. */
 class IgnoreEarlyPress extends Directive {
   readonly #drawnAt = performance.now();
   #installed = false;

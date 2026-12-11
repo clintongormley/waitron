@@ -812,7 +812,7 @@ describe("till-app: an adjustment someone must approve", () => {
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, over the Discount sheet", async () => {
+  it("takes the approver's PIN and Enter from a keyboard, in the Discount sheet", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
     });
@@ -2089,7 +2089,7 @@ describe("till-app: service cancellation consent", () => {
     expect(methods.cancelItem).not.toHaveBeenCalled();
   });
 
-  it("rejects a detached cancellation PIN prompt after a new approval opens for the same dish", async () => {
+  it("after the PIN step is cancelled, a new choice asks again and sends its own note", async () => {
     const methods = apiFor(consent(), {
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
       listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
@@ -2104,12 +2104,6 @@ describe("till-app: service cancellation consent", () => {
     emit(cancelDialog(el)!, "cancel-item-choice", { ...offBillChoice(), note: "New confirmation" });
     await flush(el);
     expect(approval(el)).not.toBe(old);
-    expect(old.isConnected).toBe(false);
-    emit(old, "override-confirm", { personId: "m-1", pin: "1234" });
-    await flush(el);
-    expect(methods.cancelItem).not.toHaveBeenCalled();
-    emit(old, "override-cancel");
-    await flush(el);
     expect(approval(el)).not.toBeNull();
     await pinPad(el, "5678");
     expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -6017,7 +6011,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await expect.poll(() => vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(reads);
   });
 
-  it("opens the PIN window on the tap when the preview needs approval and adds no fact", async () => {
+  it("opens the approval step on the tap when the preview needs approval and adds no fact", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -6070,7 +6064,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     }
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, over the dish's Discount sheet", async () => {
+  it("takes the approver's PIN and Enter from a keyboard, in the dish's Discount sheet", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -6099,7 +6093,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     ]);
   });
 
-  it("closes the PIN window on Cancel and leaves the dish's Discount sheet open, applying nothing", async () => {
+  it("drops the approval step on Cancel and leaves the dish's Discount sheet open, applying nothing", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({

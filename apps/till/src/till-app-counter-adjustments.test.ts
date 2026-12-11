@@ -5139,7 +5139,7 @@ it("station-choice Keep and Discard leave the counter basket and server writes a
 });
 
 describe("till-app: unsaved adjustment inputs", () => {
-  it("cancelling the approver's PIN over the Discount sheet applies nothing and keeps the choice", async () => {
+  it("cancelling the approver's PIN in the Discount sheet applies nothing and keeps the choice", async () => {
     const el = await retrieved({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -5690,7 +5690,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     );
   });
 
-  it("names, in the PIN window over the sheet, the Counter order's held discount it takes past its limit", async () => {
+  it("names, in the approval step, the Counter order's held discount it takes past its limit", async () => {
     const held: PendingDiscountView = {
       id: "d-50",
       lines: [],
@@ -6539,7 +6539,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     ]);
   });
 
-  it("applies nothing when the PIN window is cancelled, and leaves the reasons ready for another tap", async () => {
+  it("applies nothing when the approval step is cancelled, and leaves the reasons ready for another tap", async () => {
     const { el } = await opened({
       previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byServed }),
     });

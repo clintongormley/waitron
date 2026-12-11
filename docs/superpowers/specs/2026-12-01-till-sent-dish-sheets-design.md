@@ -321,8 +321,9 @@ dialog's `#approvalText`). Never "hand the device to someone" (spec §7.14's rul
 **2026-12-11 (A1762 PR 7):** the approval step in the Cancel, Discount and extra's Cancel sheets is
 drawing c5's. Its leave button is **Cancel**, at the bottom beside **Authorise** (owner, 11 Dec
 14:08); it returns to the step before, and the sheet's top Back is not drawn on this step. Escape
-and a tap outside close the whole sheet, asking first when digits are typed; the watcher's answer
-(11 Dec 12:49) puts the browser's Back with them. A wrong PIN there says only "Wrong PIN." and a
+and a tap outside close the whole sheet, asking first when digits are typed. The watcher's answer
+(11 Dec 12:49) is that the browser's Back should do the same; this PR does not change what the
+browser's Back does (that waits on #5707). A wrong PIN there says only "Wrong PIN." and a
 throttle "Too many wrong PINs.", followed by "PIN entry is locked for {n} s." while the box makes
 that approver wait (lane rule 4). The discounts check keeps its own PIN window.
 

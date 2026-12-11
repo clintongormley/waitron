@@ -33,8 +33,8 @@ de la cuenta, pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 Elige un motivo en **Descuento…** al dejar un artículo gratis o reducir su precio. Con **Aplicar descuentos**,
 puedes aplicarlo dentro de los límites del motivo y de la cuenta. Si necesitas aprobación, la hoja pide
 entonces **Quién aprueba** y su PIN: elige a alguien con **Aprobar descuentos** y pídele que lo
-introduzca. **Cancelar** vuelve al paso anterior y no se aplica ningún descuento. También puede aplicar sus propios
-descuentos por encima de esos límites. Por defecto, el personal puede aplicar descuentos dentro de
+introduzca. También puede aplicar sus propios descuentos por encima de esos límites. **Cancelar**
+vuelve al paso anterior y no se aplica ningún descuento. Por defecto, el personal puede aplicar descuentos dentro de
 los límites, y supervisores, encargados y administradores pueden aprobarlos.
 
 En **Cancelaciones y descuentos**, abre un motivo guardado en otra pestaña para conservar tu

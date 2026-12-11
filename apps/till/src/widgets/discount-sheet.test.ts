@@ -1199,7 +1199,7 @@ describe("the approval step", () => {
       expect(
         step(el)!.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim(),
       ).toBe("Over the bill's limit");
-      expect(find(el, "[data-discount-confirm], [data-kind], [data-reason]")).toBeNull();
+      expect(find(el, "[data-discount-confirm], [data-how-much], [data-reason]")).toBeNull();
       expect(sheet(el).message).toBe("");
       expect(sheet(el).backLabel).toBe("");
     },
@@ -1208,7 +1208,7 @@ describe("the approval step", () => {
   it("goes back to How much with the choice, typed value and preview kept, whose button sends the same discount", async () => {
     const { el, previews, confirms } = await mount({ target: single });
     await tap(el, '[data-reason="Regular"]');
-    await tap(el, '[data-kind="amount"]');
+    await tap(el, discountKindRadio(el, "amount"));
     const field = find(el, 'wt-price-input[name="amount"]')!;
     field.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "3" }, bubbles: true, composed: true }),
@@ -1228,7 +1228,7 @@ describe("the approval step", () => {
     await askApproval(el);
     await dropApproval(el);
     expect(step(el)).toBeNull();
-    expect(tile(el, '[data-kind="amount"]').selected).toBe(true);
+    expect(discountKindRadio(el, "amount").getAttribute("aria-checked")).toBe("true");
     expect(find<HTMLElement & { value: string }>(el, 'wt-price-input[name="amount"]')!.value).toBe(
       "3",
     );
