@@ -117,6 +117,7 @@ function readerCard(answer: () => ItemPaymentResult) {
   return {
     getTill: vi.fn().mockResolvedValue({
       ...till,
+      tipsEnabled: false,
       fullInvoices: true,
       cardProvider: "stripe_terminal",
       capabilities: ["print-receipt", "integrated-card-payment", "take-orders"] as CapabilityFlag[],

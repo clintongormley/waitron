@@ -291,6 +291,7 @@ import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js"
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
 import "./widgets/bill-pay-dialog.js";
+import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
@@ -2679,6 +2680,7 @@ export class TillApp extends LitElement {
     live: () => this.#live,
     handOver: (id) => this.#handOver.order(id, true),
   });
+  readonly #shareGuests = new ShareGuests();
   readonly #settlement = settlementFlow(this, {
     shown: () => this.settlementDocument,
     ticketId: () => this.ticketWorkingOrderId,
@@ -6591,6 +6593,7 @@ export class TillApp extends LitElement {
         .taken=${open.taken}
         .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, guestFacts)}
         .guestFacts=${guestFacts}
+        .shareGuests=${this.#shareGuests}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };
@@ -11072,6 +11075,7 @@ export class TillApp extends LitElement {
             result.outcome === "declined" &&
             result.failureReason === undefined);
         settle(undefined, result.payment.state === "pending");
+        this.#shareGuests.paid(asked, result.payment.state);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);

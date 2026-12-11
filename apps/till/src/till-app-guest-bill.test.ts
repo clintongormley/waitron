@@ -42,6 +42,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 import { takeCash } from "../test/cash-pay.js";
+import type { ItemPaymentAsk } from "./api/item-payment-types.js";
 import type { BillPaymentAsk } from "./api/payments-api.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import { twoReaderEquipment } from "../test/pay-equipment-fixtures.js";
@@ -812,7 +813,7 @@ describe("the guest's tip, charged once with the card", () => {
       expect(asked(api).at(-1)).not.toHaveProperty("addedTip");
     });
 
-    it("on Items: the dishes' card payment carries no tip", async () => {
+    it(`on Items: the guest's screen opens on ${agreed === null ? "no tip, and the dishes' card payment carries none" : `${agreed}% of the dishes, which their card payment carries`}`, async () => {
       const payForItems = vi.fn().mockResolvedValue({
         billId: "wo-9",
         payment: takenOf(
@@ -828,17 +829,17 @@ describe("the guest's tip, charged once with the card", () => {
         ),
         sourceBalance: balanceOf(),
       });
-      const previewItemPayment = vi.fn().mockResolvedValue({
+      const previewItemPayment = vi.fn(async (_id: string, ask: ItemPaymentAsk) => ({
         total: "30.00",
         applied: "30.00",
-        tip: "0.00",
+        tip: ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00",
         change: null,
         bill: {
           lines: [bill120[3]!, bill120[4]!],
           setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
           discounts: [],
         },
-      });
+      }));
       const { el, api } = await mountApp({
         ...handKeyed,
         previewBillPayment: shares(),
@@ -851,6 +852,21 @@ describe("the guest's tip, charged once with the card", () => {
       await choosePayWay(el, "items");
       await pressPayDish(el, 4);
       await pressPayDish(el, 5);
+      await reviewItems(el);
+      await expect.poll(() => guestBill(el)?.share).toMatchObject({ amount: "30.00", items: true });
+      await guestBill(el)!.updateComplete;
+      const chosen = [...guestBill(el)!.shadowRoot!.querySelectorAll("[data-guest-tip]")].filter(
+        (tile) => tile.shadowRoot!.querySelector("button")!.ariaPressed === "true",
+      );
+      expect(chosen.map((tile) => tile.getAttribute("data-guest-tip"))).toEqual(
+        agreed === null ? [] : [agreed],
+      );
+      guestBill(el)!
+        .shadowRoot!.querySelector<HTMLElement>(
+          agreed === null ? "[data-guest-done]" : "[data-guest-tip-done]",
+        )!
+        .click();
+      await flush(el);
       await choosePayMethod(el, "manual");
       await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
       await press(el, "[data-pay-continue]");
@@ -858,8 +874,13 @@ describe("the guest's tip, charged once with the card", () => {
       await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
       expect(payForItems).toHaveBeenCalledOnce();
       expect(payForItems.mock.calls[0]![1]).toMatchObject({ method: "card" });
-      expect(payForItems.mock.calls[0]![1]).not.toHaveProperty("addedTip");
-      expect(previewItemPayment.mock.calls.at(-1)![1]).not.toHaveProperty("addedTip");
+      if (agreed === null) {
+        expect(payForItems.mock.calls[0]![1]).not.toHaveProperty("addedTip");
+        expect(previewItemPayment.mock.calls.at(-1)![1]).not.toHaveProperty("addedTip");
+      } else {
+        expect(payForItems.mock.calls[0]![1]).toHaveProperty("addedTip", "3.00");
+        expect(previewItemPayment.mock.calls.at(-1)![1]).toHaveProperty("addedTip", "3.00");
+      }
       expect(api.takeBillPayment).not.toHaveBeenCalled();
     });
   });
@@ -885,6 +906,7 @@ describe("the guest's tip, charged once with the card", () => {
     await choosePayWay(el, "items");
     await pressPayDish(el, 4);
     await reviewItems(el);
+    await handBack(el, "done");
     await type(el, "cardTip", "5");
 
     history.back();

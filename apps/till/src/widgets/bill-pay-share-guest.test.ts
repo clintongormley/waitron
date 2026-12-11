@@ -43,6 +43,20 @@ describe("the tip agreed on the whole bill", () => {
     expect(opens(total)).toEqual({ tip: "1.70" });
   });
 
+  it("counts the tip of dishes paid for by a card received or still being taken, and no other", () => {
+    const guests = agreed(null);
+    const items = { kind: "items" as const, picks: [] };
+    const card = { method: "card" as const, addedTip: "1.00" };
+    guests.paid({ choice: items, pay: card }, "declined");
+    guests.paid({ choice: items, pay: card }, "failed");
+    guests.paid({ choice: { kind: "share", shareOf: 3 }, pay: card }, "received");
+    guests.paid({ choice: items, pay: { method: "cash", tendered: "20" } }, "received");
+    expect(opens(guests)).toEqual({ tip: "2.24" });
+    guests.paid({ choice: items, pay: card }, "received");
+    guests.paid({ choice: items, pay: { ...card, addedTip: "0.40" } }, "pending");
+    expect(opens(guests)).toEqual({ tip: "1.77" });
+  });
+
   it("goes when the waiter changes the tip on the whole bill, not on a share", () => {
     const guests = agreed(10);
     guests.waiterTip(false);

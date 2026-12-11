@@ -334,7 +334,8 @@ export class TillBillPayDialog extends LitElement {
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
-  readonly #guests = new ShareGuests();
+  /** The app's own, so a tip agreed on a bill outlasts Pay closing between guests paying for dishes. */
+  @property({ attribute: false }) shareGuests = new ShareGuests();
   #guestUp = false;
   /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
@@ -485,7 +486,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #dropTip(): void {
-    this.#guests.waiterTip(this.chosenWay === "whole");
+    this.shareGuests.waiterTip(this.chosenWay === "whole");
     this.cardTip = "";
     this.quietTip = false;
     this.#changedDraft();
@@ -494,10 +495,10 @@ export class TillBillPayDialog extends LitElement {
   /** Only a tip the waiter typed survives a change of way, and only to Whole bill, where it replaces
    * the agreed one. */
   #chooseWay(way: PayWay): void {
-    if (way !== this.chosenWay && (way !== "whole" || this.#guests.tipped))
+    if (way !== this.chosenWay && (way !== "whole" || this.shareGuests.tipped))
       [this.cardTip, this.quietTip] = ["", false];
     if (way === "whole" && way !== this.chosenWay && this.cardTip !== "")
-      this.#guests.waiterTip(true);
+      this.shareGuests.waiterTip(true);
     this.chosenWay = way;
   }
 
@@ -526,11 +527,14 @@ export class TillBillPayDialog extends LitElement {
       this.#demoReader.clear();
     if (changed.has("preview") || changed.has("checkedQuote")) this.#demoReader.cancel();
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
-    this.#guests.showing(this.balance);
+    if (changed.has("shareGuests")) this.shareGuests.opened();
+    this.shareGuests.showing(this.balance);
     this.#askAgain();
-    if (this.#guests.asking) {
-      if (!this.#sharePay || !this.#tipByCard || !guestTipLeavable(this.#shareAmount()))
-        this.#stopAsking();
+    if (this.shareGuests.asking) {
+      const on = this.shareGuests.askingItems
+        ? this.#itemsChild() === "items-review"
+        : this.#sharePay;
+      if (!on || !this.#tipByCard || !guestTipLeavable(this.#shareAmount())) this.#stopAsking();
     } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard))
       this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
@@ -636,7 +640,6 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
-      if (this.#takenForItems) this.#guests.itemsPaid();
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       const sent = this.#sentOwnInvoice;
       this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
@@ -1176,8 +1179,8 @@ export class TillBillPayDialog extends LitElement {
       back: (step) => this.#backFromChild(step),
       done: (tip, percent) => {
         this.#retireGuestTip();
-        if (share === null) this.#guests.agree(tip, percent, this.balance?.payments ?? []);
-        else this.#guests.handedBack(tip, share.amount);
+        if (share === null) this.shareGuests.agree(tip, percent, this.balance?.payments ?? []);
+        else this.shareGuests.handedBack(tip, share.amount);
         if (tip !== null) {
           this.cardTip = tip;
           this.#changedDraft();
@@ -1193,17 +1196,18 @@ export class TillBillPayDialog extends LitElement {
   /** Asks the guest whose share it now is, starting from no tip: one chosen at an earlier price, or
    * by an earlier guest, is not theirs. */
   #askGuest(): void {
-    if (!this.#splitsOnScreen || this.chosenWay !== "share") return;
+    const items = this.#itemsChild() === "items-review";
+    if (!this.#splitsOnScreen || (this.chosenWay !== "share" && !items)) return;
     if (this.guestFacts === null || !this.#tipByCard) return;
     [this.cardTip, this.quietTip] = ["", false];
-    this.#guests.ask();
+    this.shareGuests.ask(items ? "items" : "share");
   }
 
   /** A tip a guest chose on their share goes once the box prices that share otherwise, and the guest
    * is asked again. Cash takes no tip, so the waiter is left there until they go back. */
   #askAgain(): void {
     if (!this.#onSharePay || this.#cashScreen) return;
-    if (!this.#guests.repriced(this.#quoteForChoice()?.applied)) return;
+    if (!this.shareGuests.repriced(this.#quoteForChoice()?.applied)) return;
     this.#retireTender();
     this.#dropTip();
     this.#askGuest();
@@ -1211,12 +1215,15 @@ export class TillBillPayDialog extends LitElement {
 
   #stopAsking(next?: "split"): void {
     if (this.guest.step) this.#retireGuestTip(next);
-    this.#guests.stop();
+    this.shareGuests.stop();
   }
 
   #guestShare(): GuestShare | null {
-    if (!this.#guests.asking || !this.#opening || !this.#sharePay || this.splitShown) return null;
-    return this.#guests.share(this.#shareAmount(), this.#run, this.people, this.balance);
+    if (!this.shareGuests.asking || !this.#opening || this.splitShown) return null;
+    if (this.shareGuests.askingItems)
+      return this.shareGuests.items(this.#shareAmount(), this.balance);
+    if (!this.#sharePay) return null;
+    return this.shareGuests.share(this.#shareAmount(), this.#run, this.people, this.balance);
   }
 
   #shareAmount(): string | null {
@@ -1309,6 +1316,7 @@ export class TillBillPayDialog extends LitElement {
             this.itemsReview = true;
             this.payHistory?.enterPayChild("items-review");
             this.quietTip = false;
+            this.#askGuest();
             void this.#focusButton("wt-top-bar");
           })}`,
       });
@@ -1392,7 +1400,7 @@ export class TillBillPayDialog extends LitElement {
               (way) => {
                 if (way !== this.chosenWay) this.#run.end();
                 if ((way === "share" || way === "contribution") && this.#splitsOnScreen) {
-                  const { agreed } = this.#guests;
+                  const { agreed } = this.shareGuests;
                   if (this.printedTableBill) this.#emit("pay-reopen", { way, agreed });
                   else this.openPartPayment({ way, agreed });
                   return;
@@ -1463,7 +1471,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   openPartPayment({ way, agreed }: ReopenedPaymentWay): void {
-    this.#guests.agreed = agreed;
+    this.shareGuests.agreed = agreed;
     // A printed bill reopened to take a part payment goes past the whole bill's guest screen.
     if (this.guestBill !== null) this.#emit("bill-pay-guest-done");
     if (way === "share") this.#openSplit();
@@ -1535,7 +1543,7 @@ export class TillBillPayDialog extends LitElement {
 
   showSplit(open: boolean): void {
     this.#stopAsking();
-    if (this.#guests.tipped) this.#dropTip();
+    if (this.shareGuests.tipped) this.#dropTip();
     if (!open) this.shareWays = this.chosenWay === "share";
     this.splitShown = open
       ? new SplitOpening(
@@ -1734,7 +1742,7 @@ export class TillBillPayDialog extends LitElement {
 
   #retireGuestTip(next?: "split"): void {
     this.leavePayChild("guest-tip");
-    this.payHistory?.retirePayChild(this.#guests.asking ? "guest-custom" : "guest-tip", next);
+    this.payHistory?.retirePayChild(this.shareGuests.asking ? "guest-custom" : "guest-tip", next);
   }
 
   leavePayChild(phase: PayChild): void {
@@ -1742,7 +1750,7 @@ export class TillBillPayDialog extends LitElement {
       return void (this.guest = {
         ...this.guest,
         // A share's tips are on its own screen, so its custom amount opens straight from that.
-        step: phase === "guest-tip" || this.#guests.asking ? null : "guest-tip",
+        step: phase === "guest-tip" || this.shareGuests.asking ? null : "guest-tip",
       });
     if (phase === "paid") return void this.#takeNext({ traversed: true });
     if (phase === "refund-acknowledgment")
@@ -2213,7 +2221,7 @@ export class TillBillPayDialog extends LitElement {
       t("bill_pay.card_tip"),
       this.cardTip,
       (value) => {
-        this.#guests.waiterTip(this.chosenWay === "whole");
+        this.shareGuests.waiterTip(this.chosenWay === "whole");
         this.cardTip = value;
       },
       { error: errors.get("cardTip"), submit: "[data-pay-continue]" },

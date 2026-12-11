@@ -3,6 +3,7 @@ import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { agreedItemsTip, agreedShareTip, type AgreedTip } from "../state/agreed-tip.js";
 import type { GuestTipPercent } from "../state/guest-tip.js";
 import type { ShareRun } from "../state/share-run.js";
+import type { PayRequest } from "./bill-pay-dialog.js";
 import type { GuestShare } from "./guest-share.js";
 
 /** What Pay keeps of its guests' tips when a table splits equally or by dishes: the one agreed on the
@@ -12,7 +13,7 @@ export class ShareGuests {
   /** The tips taken on dishes paid for since the agreement, which leave on bills of their own. */
   #itemsTips = "0.00";
   #billId?: string;
-  #asking = false;
+  #asking: "share" | "items" | null = null;
   /** The share the tip on Pay was chosen on, null when no guest chose that tip on their share. */
   #tippedOn: string | null = null;
 
@@ -27,7 +28,12 @@ export class ShareGuests {
   }
 
   get asking(): boolean {
-    return this.#asking;
+    return this.#asking !== null;
+  }
+
+  /** Whether the guest being asked is paying for dishes rather than a share. */
+  get askingItems(): boolean {
+    return this.#asking === "items";
   }
 
   /** Whether the card tip on Pay is the one a guest chose on their share, so no other payment may
@@ -72,19 +78,32 @@ export class ShareGuests {
     if (tip !== null) this.#itemsTips = addDecimal(decimal(this.#itemsTips), decimal(tip));
   }
 
-  ask(): void {
-    this.#asking = true;
+  /** The box answered `asked` with a payment in `state`; a card still being taken counts, as its
+   * tip does on the bill's own payments. */
+  paid({ choice, pay }: Pick<PayRequest, "choice" | "pay">, state: BillPaymentView["state"]): void {
+    if (state !== "received" && state !== "pending") return;
+    if (choice.kind === "items" && pay.method === "card") this.itemsPaid(pay.addedTip ?? null);
+  }
+
+  /** A Pay opens: it asks nobody yet, and holds no guest's tip. */
+  opened(): void {
+    this.#asking = null;
+    this.#tippedOn = null;
+  }
+
+  ask(on: "share" | "items" = "share"): void {
+    this.#asking = on;
     this.#tippedOn = null;
   }
 
   /** The guest handed back their share of `amount`. */
   handedBack(tip: string | null, amount: string | null): void {
-    this.#asking = false;
+    this.#asking = null;
     this.#tippedOn = tip === null ? null : amount;
   }
 
   stop(): void {
-    this.#asking = false;
+    this.#asking = null;
   }
 
   /** The share being asked about, its guest the first of the `people` still to pay. */
