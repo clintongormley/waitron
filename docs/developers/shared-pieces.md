@@ -84,7 +84,8 @@ see [Primitives](design-system.md#primitives).
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
   question uses its modal mode. Beside an order column, its wide panel stays below the column's top.
-  Select **Step sheet** in the workbench to see **Why?**.
+  After you tap an answer, the next step takes focus without drawing a ring. Select **Step sheet** in
+  the workbench to see **Why?**.
 - `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
   tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
   renderer. The booking move shows a destination’s next booking in the tile’s hint.

@@ -366,10 +366,17 @@ export class WtStepSheet extends LitElement {
   );
   #watchedRows = new Set<Element>();
   #roomIn: HTMLElement | null = null;
+  #pointerInput = false;
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
   });
+
+  constructor() {
+    super();
+    this.addEventListener("pointerdown", () => (this.#pointerInput = true), { capture: true });
+    this.addEventListener("keydown", () => (this.#pointerInput = false), { capture: true });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -698,11 +705,14 @@ export class WtStepSheet extends LitElement {
     ]).then(() => {
       if (focusing !== this.#focusing || !this.#isShown()) return;
       if (unlessInside && this.#holdsFocus()) return;
-      this.#focusFirst();
+      // Once the pointer's row is gone, the browser can draw a ring for the new focus.
+      const options =
+        unlessInside && this.#pointerInput ? ({ focusVisible: false } as FocusOptions) : undefined;
+      this.#focusFirst(options);
     }));
   }
 
-  #focusFirst(): void {
+  #focusFirst(options?: FocusOptions): void {
     if (this.focusSheet || this.#actionMenu?.focus === "sheet") {
       this.sheet.focus();
       return;
@@ -718,10 +728,11 @@ export class WtStepSheet extends LitElement {
           (each): each is HTMLElement => isTabbable(each) && enabled(each),
         )) ??
       [...tabbables(this.rows, undefined, true)].find(enabled);
-    (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
+    (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus(options);
   }
 
   #hide(): void {
+    this.#pointerInput = false;
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.removeAttribute("data-placing");
