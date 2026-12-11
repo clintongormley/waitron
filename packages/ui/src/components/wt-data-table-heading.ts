@@ -92,6 +92,7 @@ export const tableRefusalStyles = css`
   .table-rows {
     display: contents;
     --wt-refusal-heading-size: 0px;
+    --wt-floating-refusal-min-size: auto;
   }
 
   .table-rows:is([data-refusal], :has(> [data-first-read-failed])) {
