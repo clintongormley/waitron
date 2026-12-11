@@ -16,8 +16,8 @@ export function orderColumnWidth(column: string) {
   `;
 }
 
-/** The order column's width, 420 px (400 upright), the frame's 56 px foot buttons with 16 px words, and the keyboard
- * band, for the table order and the Counter alike, so the two cannot drift. `column` names the box
+/** The order column's width, footer spacing and type, and the keyboard
+ * band, shared by the table order and the Counter. `column` names the box
  * whose children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`; `grid`
  * names `KeyboardBand`’s grid, as specific as the grid's own rules. */
 export function orderColumnShared(column: string, foot: string, grid: string) {
@@ -25,7 +25,6 @@ export function orderColumnShared(column: string, foot: string, grid: string) {
     ${orderColumnWidth(column)}
 
     ${unsafeCSS(foot)} {
-      --wt-foot-action-height: var(--wt-field-height);
       --wt-foot-padding-bottom: var(--wt-space-3);
       /* 16 px: no font-size token holds it. */
       --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
@@ -157,6 +156,7 @@ export const orderColumnStyles = css`
   }
 
   .columns .draft-pane {
+    --order-pane-inset: ${WIDE_ORDER_INLINE};
     grid-row: 3;
     min-height: 0;
     overflow-y: auto;
@@ -232,7 +232,7 @@ export const orderColumnStyles = css`
 
   /* When the bill controls share the scroll area, leave room for a dish beside them and the dock. */
   .columns .draft-pane:has(> .screen-head) {
-    gap: var(--wt-space-1);
+    --order-pane-gap: var(--wt-space-1);
   }
 
   .columns .draft-pane > .screen-head {

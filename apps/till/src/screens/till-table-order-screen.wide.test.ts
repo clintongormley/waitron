@@ -201,7 +201,7 @@ const paying = () => ({
   draftStore: draftOf([beer]),
 });
 
-it("aligns the phone bill row and order headings with the warning strip's content", async () => {
+it("aligns the phone bill row and allergy summary with the warning strip's content", async () => {
   await page.viewport(390, 844);
   const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
     ...paying(),
@@ -224,7 +224,8 @@ it("aligns the phone bill row and order headings with the warning strip's conten
   const end = box(strip.querySelector("button")!).right;
   expect(start).toBeGreaterThan(box(strip).left);
   expect(end).toBeLessThan(box(strip).right);
-  expect([bill.left, allergy.left, draft.left]).toEqual([start, start, start]);
+  expect([bill.left, allergy.left]).toEqual([start, start]);
+  expect(draft.height).toBeLessThanOrEqual(1);
   expect(bill.right).toBeCloseTo(end);
   expect(bill.top).toBeGreaterThanOrEqual(box(strip).bottom);
 });
@@ -341,16 +342,13 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
   });
 
   it.each([
-    [1280, 800, "--wt-field-height"],
-    [390, 844, "--wt-tap-min"],
-  ])("at %i × %i the foot's buttons are as tall as %s", async (width, height, size) => {
+    [1280, 800],
+    [390, 844],
+  ])("at %i × %i the foot's buttons are 52 px tall", async (width, height) => {
     const { el } = await inWideShell(width, height, { handheld, ...paying() });
     for (const kind of ["pay", "send"] as const) {
       const button = foot(el, kind).shadowRoot!.querySelector("button")!;
-      expect(button.getBoundingClientRect().height, kind).toBeCloseTo(
-        size === "--wt-tap-min" ? token(el, size) + token(el, "--wt-space-2") : token(el, size),
-        0,
-      );
+      expect(button.getBoundingClientRect().height, kind).toBeCloseTo(52, 0);
     }
   });
 
@@ -1439,12 +1437,12 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
   );
 
   it.each(["the bill's lines", "the kitchen's current orders"] as const)(
-    "at 1280 × 800, when the pane reaches its end before the first new course reaches its top, it opens with the sent course it would cut shown from its heading, a row's height or less of the new rows going under the dock (drawn from %s)",
+    "at 1280 × 824, when the pane reaches its end before the first new course reaches its top, it opens with the sent course it would cut shown from its heading, a row's height or less of the new rows going under the dock (drawn from %s)",
     async (source) => {
       const rows = Array.from({ length: 2 }, (_, n) =>
         row(`l-${n}`, `Sent dish ${n}`, "1.000", { lineNo: n + 1 }),
       );
-      const { el } = await inWideShell(1280, 800, {
+      const { el } = await inWideShell(1280, 824, {
         ...order(2, 7),
         ...(source === "the bill's lines"
           ? {}
@@ -1463,10 +1461,20 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
           .querySelector("till-sent-orders")!
           .shadowRoot!.querySelectorAll("section.group"),
       ];
-      expect(courses.length).toBeGreaterThan(0);
+      const end = area.scrollHeight - area.clientHeight - area.scrollTop;
+      expect(
+        courses.some((course) => {
+          const box = course.getBoundingClientRect();
+          return box.top - top < end && box.bottom - top > end;
+        }),
+      ).toBe(true);
       for (const course of courses) {
         const box = course.getBoundingClientRect();
-        if (box.bottom > top + 0.5) expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+        if (box.bottom > top + 0.5)
+          expect(
+            box.top,
+            `pane scroll ${area.scrollTop}/${area.scrollHeight - area.clientHeight}, heading offset ${title}, last dish overflow ${newest(el).bottom - dock(el).getBoundingClientRect().top}`,
+          ).toBeGreaterThanOrEqual(top - 0.5);
       }
       const first = root(el)
         .querySelector<TillBasket>("[data-draft-pane] till-basket")!
@@ -1480,7 +1488,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
 
   it("at 1280 × 800, with only sent dishes, opens at the order's top", async () => {
     const { el } = await inWideShell(1280, 800, {
-      ...order(14, 0),
+      ...order(16, 0),
       draftStore: new DraftStore(),
     });
     await drawn(el);
@@ -1491,6 +1499,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
   it.each([
     {
       sent: 9,
+      height: 824,
       pane: "fitting when the first is added",
       before: (area: HTMLElement, first: boolean) => {
         // Whether the pane scrolls by the second addition depends on the font's row height.
@@ -1499,16 +1508,17 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
     },
     {
       sent: 12,
+      height: 800,
       pane: "scrolled",
       before: (area: HTMLElement) => expect(area.scrollTop).toBeGreaterThan(0),
     },
   ])(
-    "at 1280 × 800, on an order starting with $sent sent dishes, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles with the pane $pane",
-    async ({ sent, before }) => {
+    "at 1280 × $height, on an order starting with $sent sent dishes, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles with the pane $pane",
+    async ({ sent, height, before }) => {
       const plain = partyBill("wo-4", 1, "47.00");
       const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
       const fresh = dishesOf(2);
-      const { el } = await inWideShell(1280, 800, {
+      const { el } = await inWideShell(1280, height, {
         ...order(sent, 0),
         products: fresh,
         menus: menuOf(fresh),

@@ -670,16 +670,10 @@ marked as the critique's.
   (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
   1 item" to a few words; show a time over an hour as "since yesterday 17:16" instead of
   "21 h 7 min ago".
-- **Order screen:** remove "Basket is empty" under sent dishes (`apps/till/src/widgets/basket.ts`).
-  Critique: make "sends now ⇄" a plain grey
-  word, not teal beside the teal Send; drop "+ No course"; "+€14.30" becomes "€14.30". The drag grips
-  stay (owner, 9 December, A1984 §7).
+- **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
+  "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
   the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
-- **"Still to pay at this table"** sits at the end of the order, seen only by scrolling, and half
-  hidden behind the bottom bar on the phone. Give it a place that is always visible, shown only when
-  the table has more than one bill (with one bill it equals Pay). The cut-off line is fixed whatever
-  is decided.
 - **Demo, never Live.** No mode strip on any screen. A demo venue says "Demo" once, in the ☰ menu's
   header and on the PIN screen; a live venue never shows "Live" (owner, 9 December;
   `apps/till/src/till-app.ts`'s mode strip, and the test "keeps the Live label without a Demo bar").
@@ -763,7 +757,8 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   Counter alerts (§3), the one check and allergies (§5), the zone list and All zones (§7), and the
   joined receipt (§8).
 - After A1984's shared column exists, use it for the Counter's order screen (§4) with the Counter's
-  own footer and ⋮ rows (owner's choice, spec §2).
+  own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
+  check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.

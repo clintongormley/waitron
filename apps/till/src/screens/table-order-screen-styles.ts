@@ -105,6 +105,7 @@ export const tableOrderScreenStyles = css`
 
   .screen {
     --screen-inline: ${ORDER_INLINE};
+    --order-row-inset: calc(var(--wt-space-3) + var(--wt-space-2));
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-4);
@@ -232,19 +233,32 @@ export const tableOrderScreenStyles = css`
     align-items: baseline;
     justify-content: space-between;
     gap: var(--wt-space-3);
-    padding-top: var(--wt-space-2);
-    border-top: 1px solid var(--wt-color-border);
+    padding-block-start: var(--wt-space-2);
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+
+  .order-dock [data-party-outstanding-row] {
+    padding-block: var(--wt-space-2);
+    padding-inline: var(--order-row-inset);
+  }
+
+  .draft-pane :is(.bill-order-totals:not([data-overpaid]), .total-row) {
+    --amount-inset-adjustment: calc(var(--order-row-inset) - var(--order-pane-inset));
+    margin-inline: min(0px, var(--amount-inset-adjustment));
+    padding-inline: max(0px, var(--amount-inset-adjustment));
   }
 
   .total-row .label {
     color: var(--wt-color-text-muted);
-    font-weight: var(--wt-font-weight-bold);
   }
 
   .total-row .amount {
-    font-size: var(--wt-font-size-xl);
     font-weight: var(--wt-font-weight-bold);
     font-variant-numeric: tabular-nums;
+  }
+
+  .draft-pane .bill-order-totals:not([data-overpaid]) [data-last] dd {
+    font-size: inherit;
   }
 
   .sent-fallback {
@@ -377,41 +391,63 @@ export const tableOrderScreenStyles = css`
     color: var(--wt-color-warning);
   }
 
-  /* An ordinary table's courses start the order; the heading only names it and takes focus. */
-  /* Positioned, so the hidden heading's box scrolls with the order. */
-  .draft-head[data-names-only] {
-    position: relative;
-    height: 0;
-  }
-  .draft-head[data-names-only] > .draft-title,
-  .draft-sections > .draft-title {
-    ${visuallyHiddenStyles}
-    margin: 0;
-  }
-
   /* Nothing sent: no box, so no gap above the first course. */
   [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty]))) {
     display: none;
   }
 
-  .draft-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
+  .set-menu-courses:has(
+      > [data-sent-orders] > :is(till-sent-orders:not([data-empty]), [data-sent-fallback])
+    )
+    .round-bar
+    > till-basket {
+    display: none;
+  }
+
+  .set-menu-courses:has(.draft-title:not([data-empty]))
+    > [data-sent-orders]:has(> till-sent-orders:not([data-empty])) {
+    --sent-panel-padding-end: 0px;
+    margin-block-end: calc(-1 * var(--order-pane-gap));
+
+    &::after {
+      content: "";
+      display: block;
+      box-sizing: content-box;
+      block-size: 14px;
+      margin-inline: calc(-1 * var(--order-pane-inset));
+      border-block-end: 1px solid var(--wt-color-border);
+      background: var(--wt-color-bg);
+    }
   }
 
   .draft-title {
     margin: 0;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  .draft-title:not([data-empty]) {
+    display: flex;
+    align-items: center;
+    min-block-size: calc(3 * var(--wt-space-4));
+    margin-inline: calc(-1 * var(--order-pane-inset));
+    padding-inline: var(--order-row-inset);
+    background: var(--wt-color-surface);
+  }
+
+  .draft-sections > .draft-title {
+    margin-block-end: calc(-1 * var(--wt-space-3));
+  }
+
+  /* The order pane still needs its accessible name and return-focus target when empty. */
+  .draft-title[data-empty] {
+    ${visuallyHiddenStyles}
   }
 
   .draft-title[data-pay-first] {
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    letter-spacing: var(--wt-letter-spacing-caps);
-    text-transform: uppercase;
   }
 
   .other-draft {

@@ -2160,11 +2160,11 @@ export class TillTableOrderScreen extends LitElement {
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           ${
-            !this.tablePayFirst && (draft?.lineCount ?? 0) > 0
-              ? nothing
-              : html`<div class="draft-head" ?data-names-only=${!this.tablePayFirst}>
-                  ${draftTitle(this.tablePayFirst)}
-                </div>`
+            draft.lineCount === 0
+              ? draftTitle("empty")
+              : this.tablePayFirst
+                ? draftTitle("pay-first")
+                : nothing
           }
           ${this.#roundControl(draft)} ${this.#takeOver.panels(draft)} ${this.#retainedDraftPanel()}
         </div>
@@ -2180,13 +2180,15 @@ export class TillTableOrderScreen extends LitElement {
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
       ${beingPaidNotice(this.#balanceShown())} ${bookingPaymentNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
-      ${this.#billAmount(draft, totals !== nothing)} ${this.#stillToPay(draft)} ${totals}
+      ${this.#billAmount(draft, totals !== nothing)} ${docked ? nothing : this.#stillToPay(draft)}
+      ${totals}
       <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 
   #orderDock(draft: WorkingOrderStore | null): TemplateResult {
     const paid = paidTableFoot(this, draft);
-    const hasFoot = draft !== null || paid !== undefined || this.#footPays();
+    const balanceAtFoot = draft !== null || this.#footPays();
+    const hasFoot = balanceAtFoot || paid !== undefined;
     const docked = hasFoot || this.servedUndoPending;
     const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
@@ -2197,7 +2199,7 @@ export class TillTableOrderScreen extends LitElement {
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
       <slot name="served-undo"></slot>
-      ${this.#draftDishes.undoBar("order")}
+      ${this.#draftDishes.undoBar("order")} ${balanceAtFoot ? this.#stillToPay(draft) : nothing}
       ${
         !hasFoot
           ? nothing
@@ -2311,6 +2313,13 @@ export class TillTableOrderScreen extends LitElement {
     if (this.paymentConfirmation !== undefined) return nothing;
     if (totalsShown && this.#billHasUnsent()) return nothing;
     const pay = this.#payAmount(draft);
+    if (
+      pay !== null &&
+      compareDecimal(decimal(pay), decimal("0")) === 0 &&
+      this.lines.length === 0 &&
+      !this.#billHasUnsent()
+    )
+      return nothing;
     const outstanding = totalsShown ? this.#balanceShown()?.outstanding : undefined;
     if (
       pay !== null &&

@@ -1001,11 +1001,12 @@ When the table is paid in full and there are no dishes to send, choose **Finish 
 order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
 a wide till. The till opens an empty bill for the round.
 
-Otherwise, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
+Otherwise, the foot keeps **Pay** and **Send**. **Send** is grey when you have nothing to send.
+**Pay** shows what this bill still owes,
 including dishes not yet sent. Without **Take payments**, **To pay** shows that amount instead of
-**Pay**. When more than one of the table's bills owes money, **Still to pay at
-this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
-bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
+**Pay**. When more than one bill owes money, look for **Still to pay at this table**. It includes
+dishes you haven't sent on any of the table's bills. When the order has buttons, the balance stays
+above them as you scroll. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
 payment, check **Paid** and **Still to pay** below the order. The total includes dishes in
 **New order**. Send or remove those dishes before choosing **Refund** or **Keep as tip** on an

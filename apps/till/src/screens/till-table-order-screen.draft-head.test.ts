@@ -37,9 +37,13 @@ async function withDishes(over: Partial<TillTableOrderScreen> = {}) {
 const q = (el: TillTableOrderScreen, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 
-it.each(["en", "es"] as const)(
-  "an ordinary table draws no New order heading or rule, and its first course starts the order (%s)",
-  async (lang) => {
+it.each([
+  [390, "en"],
+  [1280, "es"],
+] as const)(
+  "at %i px, the New order heading names the draft and is visible above its first course (%s)",
+  async (width, lang) => {
+    await page.viewport(width, 800);
     setLocale(lang);
     const el = await withDishes();
     const pane = q(el, "[data-draft-pane]");
@@ -50,16 +54,39 @@ it.each(["en", "es"] as const)(
     if (lang === "es") expect(heading).not.toBe("New order");
     expect(title.textContent!.trim()).toBe(heading);
     const drawn = title.getBoundingClientRect();
-    expect(drawn.width).toBeLessThanOrEqual(1);
-    expect(drawn.height).toBeLessThanOrEqual(1);
+    expect(drawn.width).toBeGreaterThan(1);
+    expect(drawn.height).toBeGreaterThanOrEqual(48);
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    const letters = text.getBoundingClientRect();
+    expect(letters.top - drawn.top).toBeCloseTo(drawn.bottom - letters.bottom, 0);
+    el.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
+    const style = getComputedStyle(title);
+    const dock = q(el, "[data-order-dock]");
+    const edge =
+      dock.getBoundingClientRect().left + parseFloat(getComputedStyle(dock).borderInlineStartWidth);
+    expect(drawn.left + parseFloat(style.paddingInlineStart) - edge).toBeCloseTo(20, 0);
+    expect(style.backgroundColor).toBe("rgb(4, 5, 6)");
     expect(getComputedStyle(q(el, "[data-draft-sections]")).borderTopWidth).toBe("0px");
     title.focus();
     expect(el.shadowRoot!.activeElement).toBe(title);
-    const top = pane.getBoundingClientRect().top + parseFloat(getComputedStyle(pane).paddingTop);
     const course = q(el, "[data-draft-group] [data-draft-group-name]").getBoundingClientRect();
-    expect(course.top).toBeCloseTo(top, 0);
+    expect(course.top).toBeGreaterThanOrEqual(drawn.bottom);
   },
 );
+
+it("keeps a name and a focus target for an empty order without drawing a heading", async () => {
+  const { el } = await mount();
+  await resized(el);
+  const title = q(el, "#draft-title");
+  const basket = q(el, "[data-round-controls] till-basket");
+  expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+  expect(q(el, "[data-draft-pane]").getAttribute("aria-labelledby")).toBe(title.id);
+  expect(title.textContent?.trim()).toBe("New order");
+  expect(basket.shadowRoot!.textContent).toContain("Basket is empty");
+  title.focus();
+  expect(el.shadowRoot!.activeElement).toBe(title);
+});
 
 it("with nothing sent, the sent-orders holder draws nothing and takes no gap", async () => {
   const el = await withDishes();

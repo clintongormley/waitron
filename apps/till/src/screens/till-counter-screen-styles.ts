@@ -33,6 +33,10 @@ export const counterScreenStyles = [
     ":host([wide]) .sale-grid",
   ),
   css`
+    :host([wide]) till-tender-pay::part(order-foot) {
+      --wt-foot-action-height: var(--wt-field-height);
+    }
+
     :host {
       display: block;
       box-sizing: border-box;

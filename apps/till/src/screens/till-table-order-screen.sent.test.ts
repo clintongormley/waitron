@@ -95,6 +95,27 @@ it.each(["en", "es"])("shows the sent rows before New order in %s", async (local
   expect(panel(el).shadowRoot!.querySelector('[data-fired-line="l-pulpo"]')).toBeNull();
 });
 
+it("leaves out the empty basket below the sent dishes", async () => {
+  const { el } = await sent();
+  const draft = find(el, "[data-round-controls]");
+  const basket = draft.querySelector("till-basket");
+  expect(panel(el).checkVisibility()).toBe(true);
+  expect(basket?.checkVisibility() ?? false).toBe(false);
+});
+
+it.each([390, 1280])(
+  "at %i px, the pay-first heading names an empty new order without drawing it",
+  async (width) => {
+    const { el } = await sent({ tablePayFirst: true }, width);
+    el.style.width = `${width}px`;
+    await resized(el);
+    await showView(el, "order", { ifShown: true });
+    const heading = find(el, "#draft-title");
+    expect(heading.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+    expect(heading.textContent?.trim()).toBe("New order");
+  },
+);
+
 it.each([
   ["en", "Bill 2", "Bill 3 · Clint"],
   ["es", "Cuenta 2", "Cuenta 3 · Clint"],
@@ -154,8 +175,7 @@ it("beside the menu, paints the sent section the page colour across the whole or
   expect(section.left).toBeCloseTo(column.left + parseFloat(paneStyle.borderInlineStartWidth), 1);
   expect(section.right).toBeCloseTo(column.right, 1);
   const heading = box.shadowRoot!.querySelector("wt-course-heading")!.getBoundingClientRect();
-  const title = find(el, "#draft-title").getBoundingClientRect();
-  expect(heading.left).toBeCloseTo(title.left, 1);
+  expect(heading.left - section.left).toBeCloseTo(12, 1);
 });
 
 it.each([1280, 844])(
@@ -177,28 +197,27 @@ it.each([1280, 844])(
     expect(bar.getBoundingClientRect().left).toBeCloseTo(divider, 1);
     expect(bar.getBoundingClientRect().right).toBeCloseTo(pane.getBoundingClientRect().right, 1);
     const first = bar.firstElementChild!.getBoundingClientRect();
-    expect(first.left).toBeCloseTo(find(el, "#draft-title").getBoundingClientRect().left, 1);
+    expect(first.left - divider).toBeCloseTo(12, 1);
   },
 );
 
-it.each([1280, 390])(
-  "at %ipx leaves the page's space below the sent part before the New order heading",
-  async (width) => {
-    const { el } = await sent();
-    await resizeTestWindow(width);
-    el.style.width = `${width}px`;
-    el.style.setProperty("--wt-space-3", "20px");
-    await resized(el);
-    const rows = panel(el).shadowRoot!.querySelectorAll("li");
-    const last = rows[rows.length - 1]!.getBoundingClientRect();
-    const title = find(el, "#draft-title");
-    if (title.checkVisibility()) {
-      expect(title.getBoundingClientRect().top - last.bottom).toBeGreaterThanOrEqual(40 - 0.5);
-    }
-    const section = panel(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-panel]")!;
-    expect(getComputedStyle(section).paddingBottom).toBe("20px");
-  },
-);
+it.each([1280, 390])("at %ipx draws the same divider between Sent and New order", async (width) => {
+  const { el } = await sent();
+  await resizeTestWindow(width);
+  el.style.width = `${width}px`;
+  el.style.setProperty("--wt-space-3", "20px");
+  await resized(el);
+  const section = inside(el, "[data-sent-panel]");
+  expect(getComputedStyle(section).paddingBlockEnd).toBe("20px");
+
+  el.draftStore!.addProduct(beer, "1");
+  await resized(el);
+  const rows = section.querySelectorAll("li");
+  const last = rows[rows.length - 1]!.getBoundingClientRect();
+  const title = find(el, "#draft-title").getBoundingClientRect();
+  expect(title.height).toBeGreaterThanOrEqual(48);
+  expect(title.top - last.bottom).toBeCloseTo(15, 0);
+});
 
 it("the draft already counts 330 ml as one item while keeping its quantity", async () => {
   const drink = {

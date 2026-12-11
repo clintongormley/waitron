@@ -123,9 +123,7 @@ export function tableOrderFoot(
           controls.draftActionsBusy(store) ||
           !store.lines.every(controls.sendable))),
     sendCount:
-      store === null || screen.tablePayFirst
-        ? null
-        : newOrderItems(store.lines.filter(controls.sendable)),
+      store === null || payAndSend ? null : newOrderItems(store.lines.filter(controls.sendable)),
     sendDisabled: store !== null && controls.sendDisabled(store),
     sendLoading: store !== null && controls.sendLoading(store),
     onMenu: controls.onMenu,

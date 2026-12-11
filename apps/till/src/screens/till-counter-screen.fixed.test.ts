@@ -172,6 +172,10 @@ it("shows one live Counter balance while hiding settlement through the next bala
     [...root.querySelectorAll("[data-bill-totals] dd")].map((amount) => amount.textContent);
   const localMoney = (amount: string) => formatMoney(amount, currentLocale());
   expect(amounts()).toEqual(["15.60", "18.60", "3.00"].map(localMoney));
+  const [whole, , excess] = root.querySelectorAll("[data-bill-totals] dd");
+  expect(parseFloat(getComputedStyle(excess!).fontSize)).toBeGreaterThan(
+    parseFloat(getComputedStyle(whole!).fontSize),
+  );
   expect(root.querySelector("[data-overpaid]")).not.toBeNull();
   expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
   expect(root.querySelector(".bill-order-totals p")).toBeNull();

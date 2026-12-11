@@ -598,6 +598,9 @@ holds only the actions and the link.
 Use the till's `renderOrderFoot()` for order actions. For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
 and draws **Menu** beside it when `menu` is true.
+Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
+On an editable table order with nothing to send, pass `sendCount: 0` to keep **Send** disabled.
+Place the table balance in the dock above the buttons so it stays in view as the order scrolls.
 
 When a wide table's menu can start another round, give `till-menu-browser` an `openRoundFor`
 callback. It opens the editable bill and runs the supplied dish pick on the new bill's menu. The
@@ -2547,6 +2550,10 @@ on the Counter, the rows draw within their own box. The table order sets them in
 start. In forced colours a border image keeps its own colours, so every stylesheet that uses
 `rowLineBleed`, and the course heading's band, turns it off in a `@media (forced-colors: active)`
 block, and the row draws within its own box.
+
+When both Sent and New order have dishes, the table order gives `till-sent-orders` zero end padding
+through `--sent-panel-padding-end` and draws a divider across the order before the New order heading.
+The heading uses the same band at every width (`table-order-screen-styles.ts`).
 
 ### A dish not yet sent (till)
 

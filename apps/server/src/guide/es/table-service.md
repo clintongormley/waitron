@@ -1065,13 +1065,14 @@ Si la mesa está pagada por completo y no quedan platos por enviar, elige **Cerr
 pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
-En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
-cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
-lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
-**Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los
-platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
-o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
-**⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y **Queda por pagar** debajo
+En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Enviar** aparece en gris cuando no
+tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+lugar de **Cobrar**. Si queda dinero por pagar en más de una cuenta, consulta **Queda por pagar en la
+mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa. Cuando el pedido
+tiene botones, el importe sigue encima de ellos mientras te desplazas. Abre **Cobrar** para elegir
+el idioma del ticket o una factura completa. Para introducir los datos antes de cobrar, elige
+**Factura completa** en **⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y
+**Queda por pagar** debajo
 del pedido. El total incluye los platos de **Nuevo pedido**. Envíalos o quítalos antes de elegir
 **Devolver** o **Dejar de propina** en una cuenta pagada de más. Si se había pagado de más,
 **Cobrar** vuelve a aparecer cuando queda dinero por pagar. El pie no tiene **Aparcar**: la

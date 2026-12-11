@@ -27,7 +27,7 @@ export const sentOrdersStyles = [
       min-width: 0;
     }
     [data-sent-panel] {
-      padding-block-end: var(--wt-space-3);
+      padding-block-end: var(--sent-panel-padding-end, var(--wt-space-3));
     }
     .visually-hidden {
       ${visuallyHiddenStyles}

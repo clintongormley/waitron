@@ -31,7 +31,7 @@ export function draftSections({
   drawSection,
 }: DraftSections): TemplateResult {
   return html`<div class="draft-sections" data-draft-sections ?data-ruled=${payFirst}>
-    ${payFirst ? nothing : draftTitle(false)}
+    ${payFirst ? nothing : draftTitle("order")}
     ${repeat(
       layout,
       (group) => group.key,

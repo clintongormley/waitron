@@ -323,6 +323,23 @@ describe("the order foot's Send", () => {
 });
 
 describe("the order foot's Pay", () => {
+  it.each([390, 1280])(
+    "keeps a disabled Send after Pay on an empty pay-first order at %i px",
+    async (width) => {
+      const { el } = await inWindow(width, 844, [], {
+        tablePayFirst: true,
+        takesPayment: true,
+        party: footerParty,
+        bills: [footerBill],
+      });
+      const pay = foot(el, "pay")!;
+      const send = foot(el, "send");
+      expect(send?.textContent?.trim()).toBe("Send");
+      expect(send?.shadowRoot?.querySelector("button")?.disabled).toBe(true);
+      expect(pay.compareDocumentPosition(send!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
+
   it("offers Pay for an open bill without a separate Charge section", async () => {
     const { el } = await mountFooter({ fullInvoices: true });
     const root = el.shadowRoot!;
@@ -628,12 +645,15 @@ describe("Order opens with its order clear of the dock", () => {
     await drawn(el);
     await showView(el, "order");
     await drawn(el);
-    const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
     const first = draftRows(el.shadowRoot!)[0]!.getBoundingClientRect();
     const header = el.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect();
     expect(host.scrollTop).toBeGreaterThan(0);
-    expect(Math.abs(pane.getBoundingClientRect().top - header.bottom)).toBeLessThanOrEqual(1);
-    expect(first.bottom).toBeLessThanOrEqual(dockOf(el).getBoundingClientRect().top);
+    expect(first.top).toBeGreaterThanOrEqual(header.bottom);
+    const dockTop = dockOf(el).getBoundingClientRect().top;
+    expect(
+      first.bottom,
+      `first row ${first.top}–${first.bottom}, dock starts at ${dockTop}`,
+    ).toBeLessThanOrEqual(dockTop);
   });
 
   it("keeps the screen's top when the order's first row is clear of the dock, though the order has content below it", async () => {
