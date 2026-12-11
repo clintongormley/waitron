@@ -1189,6 +1189,18 @@ describe("regional backup and box alerts", () => {
     ).toContain("Falten fitxers del servidor que tota còpia ha d’incloure.");
   });
 
+  it.each([
+    ["backup.run_stopped", {}, /No s’ha guardat cap còpia nova/],
+    ["backup.disabled", {}, /No es guarda cap còpia de les teues dades/],
+    ["backup.disabled", { toSpare: true }, /No es guarda cap còpia al dia de les teues dades/],
+    ["backup.sealed_state_failed", {}, /que guarda amb les teues dades.*no s’han guardat mai/],
+    ["storage.space_low", { freeBytes: 500_000_000 }, /no es podrà guardar res/],
+    ["storage.disk_full", {}, /no es pot guardar res/],
+    ["backup.stream_refused", { reason: "pointer_changed" }, /pot estar guardant la còpia/],
+  ] as const)("uses Valencian backup wording for %s with %j", (code, params, phrase) => {
+    expect(alertMessage(code, params, "ca-ES-valencia")).toMatch(phrase);
+  });
+
   it.each(["ca-ES", "ca-ES-valencia"] as const)(
     "shows the removed archive dates in %s",
     (locale) => {

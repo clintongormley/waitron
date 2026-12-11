@@ -111,7 +111,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació. No s’ha desat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
     "ca-ES-valencia":
-      "L’última còpia de seguretat es va parar abans d’arribar a cap destinació. No s’ha desat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
+      "L’última còpia de seguretat es va parar abans d’arribar a cap destinació. No s’ha guardat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
     variants: {
       spaceLow: {
         mode: "replace",
@@ -180,7 +180,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "No es desa cap còpia de les teves dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
     "ca-ES-valencia":
-      "No es desa cap còpia de les teues dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
+      "No es guarda cap còpia de les teues dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -189,7 +189,7 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES":
           "No es desa cap còpia al dia de les teves dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
         "ca-ES-valencia":
-          "No es desa cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
+          "No es guarda cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
       },
     },
   },
@@ -328,19 +328,21 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han desat mai. {errorCode:sealed_state}",
     "ca-ES-valencia":
-      "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que desa amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han desat mai. {errorCode:sealed_state}",
+      "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han guardat mai. {errorCode:sealed_state}",
   },
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
     es: "Al servidor le quedan {freeBytes:bytes} de espacio en disco. Todo sigue funcionando, pero si se llena no se podrá guardar nada. Mira qué ocupa espacio en Estado del servidor.",
     "ca-ES":
       "Al servidor li queden {freeBytes:bytes} d’espai al disc. Tot continua funcionant, però si el disc s’omple no es podrà desar res. Pots veure què ocupa espai a Estat del servidor.",
+    "ca-ES-valencia":
+      "Al servidor li queden {freeBytes:bytes} d’espai al disc. Tot continua funcionant, però si el disc s’omple no es podrà guardar res. Pots veure què ocupa espai a Estat del servidor.",
   },
   "storage.disk_full": {
     en: "The box is out of disk space: nothing can be saved.",
     es: "El servidor no tiene espacio en disco: no se puede guardar nada.",
     "ca-ES": "El disc del servidor és ple: no es pot desar res.",
-    "ca-ES-valencia": "El disc del servidor està ple: no es pot desar res.",
+    "ca-ES-valencia": "El disc del servidor està ple: no es pot guardar res.",
   },
   "append_only.triggers_restored": {
     en: "A record protection was missing at start and was put back.",
@@ -826,7 +828,7 @@ export const ALERT_WORDS: Readonly<
         "ca-ES":
           "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que aquest servidor dona servei al local.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar desant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que este servidor dona servei al local.",
+          "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que este servidor dona servei al local.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
