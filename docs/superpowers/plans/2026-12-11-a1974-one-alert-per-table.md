@@ -12,8 +12,8 @@ Drawings: `~/waitron-campaign-shared/mockups/2026-12-09-one-alert-per-table/` (f
 
 ## Who builds which part of the drawings
 
-Read on `origin/main` at 92929515b3 and on the open PRs' branches on 11 Dec; read, not run, except where a
-command is named.
+Read on `origin/main` at 92929515b3 and on the open PRs' branches on 11 Dec, with every `file:line` rechecked
+at 5f95b090a2 (which adds #5707); read, not run, except where a command is named.
 
 | Part of the drawings | Where it stands | Left for A1974 |
 | --- | --- | --- |
@@ -70,17 +70,18 @@ Take the order keeps Snooze alone, as drawn.
 ## Room in each file touched
 
 Product files hold 1,000 lines unless `scripts/product-file-size-limits.json` names a cap; translation files
-and guides are not counted. Measured with `wc -l` on 92929515b3.
+and guides are not counted. Measured with `wc -l` on 92929515b3 and again on 5f95b090a2, with the same counts.
 
 | File | Lines / cap | Note |
 | --- | --- | --- |
 | `apps/till/src/screens/till-floor-screen.ts` | 1364 / 1364 | **No room.** Change lines in place, or move code out first. #5762 and #5734 also change it |
-| `apps/till/src/till-app.ts` | 13470 / 13493 | 23 lines |
+| `apps/till/src/till-app.ts` | 13470 / 13493 | 23 lines on main, but open #5762 adds 8 net and #5709 10 net, leaving 5 |
 | `apps/till/src/screens/till-table-order-screen.ts` | 3795 / 3889 | Only touched by the order-screen part |
 | `packages/ui/src/components/wt-floor-map.ts` | 1228 / 1250 | Not expected to change |
 | `apps/till/src/api/floor-api.ts` | 894 / 1000 | |
 | `apps/till/src/screens/floor-job-list.ts` | 711 / 1000 | |
-| `apps/till/src/widgets/floor-bar.ts` | 660 / 1000 | Shrinks in PR 2 |
+| `apps/till/src/widgets/floor-bar.ts` | 660 / 1000 | Shrinks in PR 2. #5762 also changes it |
+| `apps/till/src/screens/floor-overview.ts` | 162 / 1000 | PR 2. #5762 also changes it |
 | `apps/server/src/till-table-routes.ts` | 699 / 1000 | |
 | `packages/ui/src/floor-map-caption.ts` | 588 / 1000 | Only if PR 2's diamond check fails |
 | `apps/till/src/state/floor-look.ts` | 547 / 1000 | |
@@ -93,6 +94,9 @@ and guides are not counted. Measured with `wc -l` on 92929515b3.
 | `apps/server/src/table-warnings.ts` | 140 / 1000 | |
 | `apps/till/src/state/floor-jobs.ts` | 125 / 1000 | |
 | `apps/till/src/state/floor-key.ts` | 55 / 1000 | |
+
+Open #5762, #5734 and #5766 all change `apps/server/src/guide/en/table-service.md` and
+`apps/server/src/guide/es/table-service.md`, which Task 5 edits.
 
 ## The cut
 
@@ -119,13 +123,15 @@ chip waits on open question 5.
 
 - `a1` (D2's row: Check the table, then Snooze 5 min and Checked on a second line, left-aligned under the
   words, 44 px buttons), `a1b` (after Checked: the warning gone, the row shows the table's next job), `a1c`
-  (after Snooze, the same look). NOTES "The frames" and the rule line "Check the table has two answers". `a1`
-  and `a1b` are the same files as A1975's `f4`; approved by the owner 9 Dec 21:50 (the four questions,
-  answered on `compare/01`, which shows these buttons) and 10 Dec 15:57 (see open question 1), and as A1975's
-  frames on 10 Dec 15:59 ("Build it as drawn").
+  (after Snooze, the same look). NOTES "The frames" and the rule line "Check the table has two answers". The
+  owner approved this look on 10 Dec 15:59, answering "Build it as drawn" on A1975's redraw, whose
+  `compare/floor-04-list.png` (`~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone-till/`) shows `f4`,
+  the same picture as `a1`. The 9 Dec 21:50 answers settled the four questions only, not the pictures (the
+  watcher's correction to its 21:50 note).
 - `a5` / `a5b` for the order screen's band: the same two buttons on a second line under "Check the table",
-  and nothing after Checked. Shown to the owner 9 Dec 21:45 (picture 5) and settled at 21:50. The band itself
-  is today's, which A1984 PR 5 replaces with the line under the title (A1984 spec §2, approved 9 Dec).
+  and nothing after Checked. Shown to the owner only on 9 Dec 21:45 (picture 5); not yet approved (open
+  question 1). The band itself is today's, which A1984 PR 5 replaces with the line under the title (A1984
+  spec §2, approved 9 Dec).
 - The owner's words for Checked: 9 Dec, "if you check and they don't want anything, there is nothing to say
   'ok, reset the countdown'" (backlog A1974).
 - Set aside: none for this PR (A1974 NOTES "Current design" lists the older floor drawings it sets aside).
@@ -146,7 +152,8 @@ Snooze 5 min is offered.
 **Words.** "Checked" / "Revisada" (NOTES "Words": "Hecho" already names Done on the order screen). Catalan
 and Valencian "Revisada", for lane H (C125) to confirm. The guide's Check the table section, English and
 Spanish, gains one sentence: Checked when you have seen the guests, and the warning returns after the full
-quiet time.
+quiet time. Where it says Checked is offered follows open question 5's outcome (with or without the table
+card).
 
 ### Task 1 · The box: Checked restarts the quiet countdown
 
@@ -160,9 +167,18 @@ Failing tests first (`pnpm --filter @waitron/server exec vitest run <files>`; re
    there).
 3. Same file: on two joined tables (the existing "shares … Snooze across joined tables" case), Checked on one
    clears both and both return together.
-4. `apps/server/src/till-api.table-warnings.test.ts`: the request answers 204 and the floor read loses the
+4. Same file: Checked after an earlier Snooze. Ordered 20:00, 10 quiet minutes; Snooze at 20:12 hides it
+   until 20:17; at 20:18 Checked with deadline 20:17; absent at 20:27:59.999, back at 20:28:00 with that
+   deadline. The leftover snooze end does no harm because a snooze ends at most 5 minutes ahead and the
+   shortest quiet setting is 10 minutes (the larger of the two wins, `apps/server/src/table-warnings.ts:78-92`;
+   settings, `packages/shared/src/table-signals.ts:2`).
+5. Same file: Checked never moves the party's quiet activity time backwards: with the stored time later
+   than the moment of Checked, it stays as it was. The route's "still the warning due" check already refuses
+   every such case, so this test calls the step that moves the time directly; otherwise deleting the "never
+   backwards" part would leave it green.
+6. `apps/server/src/till-api.table-warnings.test.ts`: the request answers 204 and the floor read loses the
    warning; a deadline it cannot read is refused as the Snooze case there is.
-5. `apps/server/src/till-api.profile-actions.test.ts`: the new request needs the right to take orders (one
+7. `apps/server/src/till-api.profile-actions.test.ts`: the new request needs the right to take orders (one
    `ordering(…)` row). `apps/server/src/till-api.profile-zones.test.ts`: a row in its table of routes and the
    refusal for a table outside the device's zones.
 
@@ -187,7 +203,8 @@ Failing tests first (`pnpm --filter @waitron/till exec vitest run <files>`):
    Snooze's and reading the floor again.
 
 Then: the call in `apps/till/src/api/floor-api.ts`; the warning event carries which answer was pressed, and
-the app's existing Snooze handler sends Snooze or Checked by it (two or three lines; `till-app.ts` has 23).
+the app's existing Snooze handler sends Snooze or Checked by it (two or three lines; `till-app.ts` has 5 left
+once #5762 and #5709 land).
 
 ### Task 3 · The floor list row: two answers under the words
 
@@ -195,9 +212,12 @@ Failing tests first:
 
 1. `apps/till/src/screens/till-floor-screen.job-list.test.ts` (browser), at 390 px: a quiet table's row
    shows Snooze 5 min, then Checked; both sit below the row's words, their left edges level with the words',
-   each at least 44 px tall; Take the order's row shows Snooze 5 min alone; with the box offline both are
-   disabled. Pressing each sends the warning event with its answer.
-2. The same row at 1024 px in the till's jobs column keeps the same layout.
+   each at least 44 px tall; with the box offline both are disabled. Pressing each sends the warning event
+   with its answer.
+2. Take the order's row shows Snooze 5 min alone, where a row's single button sits today: at the row's end,
+   as Fire and Pay do (no drawing shows this row; the test pins it so moving Check the table's buttons does
+   not move this one).
+3. The same rows at 1024 px in the till's jobs column keep the same layout.
 
 Then: `apps/till/src/screens/floor-job-list.ts` draws both buttons on the row's second line; the floor
 screen passes the answer through its existing Snooze callback **without adding a line to
@@ -215,14 +235,19 @@ Failing tests first:
    themes.
 
 Then: `warningStrip` in `apps/till/src/widgets/table-status.ts` (the band's buttons move from its right end
-to a second line, as `a5` draws).
+to a second line, as `a5` draws). Checked is the shared `wt-button` (`variant="secondary"`, as the list row's
+`action()` draws it), not another hand-made `<button>` like today's Snooze
+(`apps/till/src/widgets/table-status.ts:140-156`); Snooze moves to `wt-button` too unless that changes more
+than its tests' selector, and the PR says why if it stays.
 
 ### Task 5 · Words, guide and pictures
 
 Add the words above; add the guide sentence to `apps/server/src/guide/en/table-service.md` and
 `apps/server/src/guide/es/table-service.md` (section `{#quiet-table}`); run
 `apps/server/src/guide-content.test.ts`, `scripts/guide-links.test.ts`, `scripts/english-only.test.ts` and
-`apps/till/src/i18n/help-strings.test.ts`. Update the A1974 backlog entry (Checked done).
+`apps/till/src/i18n/help-strings.test.ts`. Update the A1974 backlog entry: Checked done, and the order-screen
+points (lateness on the course, another bill's line, Check the table's line) moved to lane K's A1984 PR 5
+and its box read, as open question 2 settles.
 
 **Test checks known to change, and why.** `till-app-table-warnings.test.ts` (new answer; its helper takes
 the row's first button, which stays Snooze); `till-floor-screen.a11y.test.ts` and
@@ -231,7 +256,9 @@ row's buttons; `till-api.profile-actions.test.ts` and `till-api.profile-zones.te
 any route-walking test above that lists routes by name.
 
 **Pictures** (to lane P, then the owner): D2's row before Checked, after Checked and after Snooze, at 390
-and 1024, English and Spanish, light and dark, beside `a1`, `a1b`, `a1c`; the order screen's band with both
+and 1024, English and Spanish, light and dark, beside `a1`, `a1b`, `a1c`. Tell lane P these will differ from
+`a1`, `a1b` and `a1c` everywhere except the two buttons: those frames are drawn with PR 2's words and colours
+and PR 3's one row per table, which PR 1 does not build; the order screen's band with both
 buttons at 390 (both languages and themes) beside `a5`; the floor table menu's band at 390.
 
 **Review weight.** A new route behind a permission and zone check: the full ceremony (per-task reviews and
@@ -261,7 +288,15 @@ countdown." (NOTES rule line.)
   Dec 15:46: still under discussion).
 - **Only this zone's jobs.** The line under a room's map and list that names another zone's job goes, with
   nothing in its place (owner, 9 Dec 21:50, "It goes"). A1988 §3 removes the same line on a Counter, which
-  hides it today only while its list shows; with the line's code gone, no Counter screen draws it.
+  hides it today only while its list shows; with the line's code gone, no Counter screen draws it. The same
+  code draws two more things that go with it:
+  - the line at the top of the till's jobs column at 1024 (`till-floor-screen.ts:1305` passes it to
+    `floorColumns`, `apps/till/src/screens/floor-overview.ts:55-64`);
+  - the table floor's notice that a Counter has orders ready (its name and how many), drawn by the same
+    function when no other zone has a job (`apps/till/src/widgets/floor-bar.ts:586-596`). Without it, the
+    table floor says a Counter has orders ready only inside the zone menu, on that Counter's row
+    (`floor-bar.ts:477-479`). The owner's "It goes" answered the question about another zone's job only, so
+    losing this notice is open question 7, answered before PR 2 is built.
 - **A caption stays inside its shape.** First draw the diamond D5 with "Food on its way · 6 min ago" at 390
   and 360 on main (A1991, #5718, changed small tables' captions on 10 Dec); change the caption only if it
   still spills.
@@ -271,13 +306,16 @@ countdown." (NOTES rule line.)
 **Order of work.** Words and times in `apps/till/src/state/floor-look.ts` with failing cases in
 `floor-look.test.ts`; rings in `packages/ui/src/floor-ring.ts` (`floor-ring.test.ts` first); list colours in
 `floor-job-list.ts`; the Key (`apps/till/src/state/floor-key.ts`, `apps/till/src/widgets/floor-key.ts`);
-removing `floorOtherZone` and its styles from `floor-bar.ts` and `floor-bar-styles.ts` and the floor
-screen's `otherZoneLine` (in place, no new line in `till-floor-screen.ts`); guides.
+removing `floorOtherZone` (only its other-zone part if open question 7 keeps the Counter notice) and its
+styles from `floor-bar.ts` and `floor-bar-styles.ts`, the floor screen's
+`otherZoneLine` (in place, no new line in `till-floor-screen.ts`) and `floorColumns`' slot for it and its
+styles in `apps/till/src/screens/floor-overview.ts`; guides.
 
 **Current design.** `a2` (map: late amber, forgotten red with its words, food on its way grey, no line under
 the map; its side arrows are replaced by #5682's), `a2b` at 1024 (All zones headers "Forgotten 23 min",
 "Late 11 min"), `a2d` (the Key), `a1` (list colours). Owner 9 Dec 21:50 (questions 1 and 3: "It goes",
-"Grey"); 10 Dec 15:57 ("the key is fine too"). NOTES rule lines "Lateness, one word and one colour
+"Grey"); 10 Dec 15:57 ("the key is fine too"); the pictures themselves are not yet approved (open
+question 1). NOTES rule lines "Lateness, one word and one colour
 everywhere", "How long ago gains one more exception", "Food on its way is grey", "A map caption never leaves
 its shape", "One zone chosen: nothing from another zone", the Key lines. Set aside: `till/ag` frame 1's and
 `floor-plan.html#phone`'s line under the map; `a2c`.
@@ -302,7 +340,8 @@ already a `Design rule change:` line in NOTES.
 mutation-tested at 90: run `pnpm --filter @waitron/ui mutation` on `floor-ring.ts` if its tests change.
 
 **Pictures.** `a2` at 390 and 360 and 1024, `a2b` at 1024, `a2d` at 390 and 1024, the phone list's colours,
-a room with another zone's alert (no line under its map or list); both languages and themes.
+a room with another zone's alert (no line under its map or list, nothing at the top of the 1024 jobs
+column), a room while a Counter has orders ready (as open question 7 decides); both languages and themes.
 
 **Review weight.** Light path (no risk trigger): per-task reviews skipped, `/finish-branch` as usual.
 
@@ -359,9 +398,11 @@ ceremony.
 Lateness on the course it is about ("Mains · Late 12 min" amber, "Forgotten 23 min" red, beside Serve all),
 another bill's alert as one line under the title that opens that bill ("Bill 2 · Drinks · Forgotten 16 min
 ›"), Check the table as one line under the title with Snooze 5 min and Checked; the two bands and the pop-up
-go. It needs, from the box, each open bill's late courses with their band and sent time (none reaches the
-order screen today), so it is two PRs: the box's read (~120 lines, a box–till contract change, full ceremony)
-and the screen (~150). Frames `a3`, `a3b`, `a4`, `a4b`, `a5`, `a5b`; A1984 boards `b1` frames 1 and 3, `b3`
+go. It needs, from the box, each open bill's late courses with their band and sent time. The lateness
+thresholds are set per kitchen station on the box (`apps/server/src/working-order-table-state.ts:229-232`),
+and the order screen's course data carries no lateness state; only the pass board's items do
+(`apps/till/src/api/kitchen-api.ts:330-332`). So it is two PRs: the box's read (~120 lines, a box–till
+contract change, full ceremony) and the screen (~150). Frames `a3`, `a3b`, `a4`, `a4b`, `a5`, `a5b`; A1984 boards `b1` frames 1 and 3, `b3`
 frame 12, `b6`. Pieces: A1984's course heading (`wt-course-heading`) and the alert line A1984 PR 5 draws,
 replacing `till-table-warning-band` and `till-table-status`.
 
@@ -371,25 +412,40 @@ The transfer's destination table picker attaches the bill to that table: a free 
 seated one adds the bill to its party; the bill keeps its payments, and a paid bill shows as paid with food
 still to serve, its receipt kept and nothing left to pay. These orders then use the floor's ordinary kitchen
 states, and the Key's "Or dishes to deliver" note on Not sent goes once this works. Today accepting a
-transfer sets the bill's delivery table (`packages/venue-service/src/department-transfers.ts:410-413`) and
-refuses a bill that already has a party; deliveries feed the map's "delivery" state, the floor's Move
-delivery, Find a bill and the handover return (`rg -n "deliveryTableId|delivery_table_id"` lists them).
-Changing how bills move is a risk trigger: the full ceremony and two run-it reads. Rough size ~250 product
-lines, before deciding what happens to deliveries already open when it ships.
+transfer sets the bill's delivery table (`packages/venue-service/src/department-transfers.ts:411-414`) and
+refuses a bill that already has a party (`department_transfer.structure_unsupported`, the same file,
+386-387); deliveries feed the map's "delivery" state, the floor's Move delivery, Find a bill and the
+handover return (`rg -n "deliveryTableId|delivery_table_id"` lists them). Changing how bills move is a risk
+trigger: the full ceremony and two run-it reads. Rough size ~250 product lines, before deciding what happens
+to deliveries already open when it ships.
 
 ## Open questions
 
-1. **Approval of a1–a5.** On 10 Dec 15:57 the owner chose "Change something" on "Build it as drawn?", named
-   only the Counter-to-table change, approved the zone chooser and found the Key fine. I read the rest as
-   approved. Recommend: the watcher confirms, so PR 1 can show the owner its pictures without a fresh
-   drawing round.
+1. **Which pictures still need the owner's approval.** PR 1's floor-list look is approved: on 10 Dec 15:59
+   the owner answered "Build it as drawn" on A1975's redraw, whose `compare/floor-04-list.png` shows `f4`,
+   the same picture as `a1`. The 9 Dec 21:50 answers settled the four questions, not the pictures: the
+   watcher's correction to its 21:50 note says the pictures come back to the owner. On 10 Dec 15:57 the owner
+   approved the zone chooser and found the Key's look fine, with its groupings and words still under
+   discussion (15:46). Still not approved: `a5`, the order screen's Check
+   the table line with Snooze 5 min and Checked, shown only once (9 Dec 21:45, picture 5); and PR 2's map
+   (`a2`), Key (`a2d`) and All zones (`a2b`) pictures. Recommend: PR 1 goes ahead on the 15:59 approval;
+   `a5` goes to the owner beside PR 1's picture of the order screen's band with both buttons; PR 2's map,
+   Key and All zones pictures go to the owner before PR 2 is built.
 2. **Who builds the order screen's alerts.** Lane K's A1984 plan (PR 5, on #5766's branch) claims them. Recommend:
-   lane K builds them, using PR 1's Checked and PR 2's words, and A1974 plans no order-screen work; note for
-   lane K that A1974's wording replaces A1984 spec §2's example ("Bill 2 · Drinks · Forgotten 16 min", not
-   "Bill 2 · Drinks forgotten 12 min", `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md:108`).
+   lane K builds them, using PR 1's Checked and PR 2's words, and A1974 plans no order-screen work. Tell lane
+   K two things. First, PR 5 also needs the box to send each course's lateness: the thresholds are set per
+   kitchen station on the box (`apps/server/src/working-order-table-state.ts:229-232`), and the order
+   screen's course data carries no lateness state, only the pass board's items do
+   (`apps/till/src/api/kitchen-api.ts:330-332`). That box read is its own PR with the full review, since it
+   changes what the box sends the till. Second, A1974's wording replaces A1984 spec §2's example ("Bill 2 ·
+   Drinks · Forgotten 16 min", not "Bill 2 · Drinks forgotten 12 min",
+   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md:108-109`). Task 5's backlog
+   update records that these points moved to lane K.
 3. **The Counter-to-table change.** It is about how bills move, not alerts, and carries a risk trigger.
-   Recommend: its own backlog item (with the scope above), built after PR 3, with the Key's delivery note
-   removed there.
+   Recommend: no new item; rewrite the parked entry "Counter delivery to a table" in `docs/backlog/till.md`
+   with the scope above (it already records the owner's 1 Dec decision that the transfer's table picker
+   stays, which the 10 Dec answer builds on), built after PR 3. The Key's "Or dishes to deliver" note stays
+   until that change lands and goes with it.
 4. **The zone list's dot size in #5762.** It draws the dot at `--wt-space-2` (8 px,
    `apps/till/src/widgets/floor-zone-dot.ts` on `feat/f-a1988-1-counter-zones`); the owner asked for bigger
    dots and a7 draws 12 px (9 Dec 21:50, "accept, but make the dots bigger"). Recommend: the watcher tells
@@ -398,8 +454,19 @@ lines, before deciding what happens to deliveries already open when it ships.
    which has no drawing. Recommend: yes, beside Snooze, in PR 1, with a picture to lane P, since the owner's
    words apply wherever Snooze is offered.
 6. **A due booking on a seated table** has its own row with Move the booking today. With one row per table it
-   becomes a grey icon whenever a higher job is on the table, and its button goes with it. Recommend: a due
-   booking keeps its own row, as To collect does, because it is about guests arriving, not the seated party.
+   becomes a grey icon whenever a higher job is on the table, and its button goes with it. The approved rule
+   is "one row per table, never two" (NOTES; approved with A1975's frames, 10 Dec 15:59, "Build it as
+   drawn"), so only the owner can make an exception. Recommend: ask the owner, with a picture of a seated
+   table whose booking is due drawn both ways (the booking as an icon on the table's row, and as a row of
+   its own); PR 3 builds the approved rule unless the owner chooses otherwise.
+7. **The table floor's notice that a Counter has orders ready.** Removing the other-zone line in PR 2 also
+   removes the line naming a Counter and how many of its orders are ready, under a room's map and list
+   and at the top of the 1024 jobs column
+   (`apps/till/src/widgets/floor-bar.ts:586-596`); after that, the table floor says so only inside the zone
+   menu, on the Counter's row. The owner's "It goes" (9 Dec 21:50) answered the question about another
+   zone's job only. Recommend: it goes too, since the NOTES rule "One zone chosen: nothing from another
+   zone" covers it and the zone list's "2 ready" (`a7`, approved 10 Dec 15:46) still says it; the owner
+   sees PR 2's picture of a room while a Counter has orders ready before PR 2 is built.
 
 ## Where the drawings or answers and the code disagree
 
