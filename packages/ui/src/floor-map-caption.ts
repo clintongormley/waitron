@@ -47,6 +47,18 @@ export const captionStyles = css`
     max-width: calc(100% - 2 * (var(--wt-space-1) + 1px));
   }
 
+  /* As specific as the ring's rule above, which this later rule must beat. */
+  [part="table"]:has(> [part="shape"]) > [part="name"][data-spill] {
+    max-width: 100%;
+  }
+
+  /* Keeps each letter apart from the ring it runs over. */
+  [part="table"]:has(> [part="shape"][data-outline]) > [part="name"][data-spill] {
+    -webkit-text-stroke: calc(var(--wt-space-1) * 0.75) var(--floor-fill);
+    paint-order: stroke fill;
+    overflow: visible;
+  }
+
   [part="table"]:has(> [part="allergy"]) > :is([part="caption"], [part="name"]) {
     margin-block-start: var(--wt-space-3);
     max-block-size: calc(100% - var(--wt-space-3));
@@ -335,6 +347,7 @@ function spacesOf(box: CaptionBox) {
     outlineInset,
     fillInset,
     longWidth,
+    band,
     captionHeight,
     /** The px a round table's job caption is drawn wider than the space its job is fitted to. */
     beyondJob: turned ? 0 : width - longWidth,
@@ -518,22 +531,33 @@ export function renderCaption({
         : width - (s.turned ? inset : edge);
     const fitted = Math.min(space - inset / 2, clear);
     const oneLine = oneLineName(Math.min(space, clear), fitted);
+    const least = metrics === undefined ? 0 : leastNameSize(metrics.nameSize);
+    const fitsAtLeast = (room: number) =>
+      metrics !== undefined && metrics.widthOf(name) * least <= room * metrics.nameSize;
+    const tooWide = metrics !== undefined && !fitsAtLeast(fitted);
     // One word broken onto two lines can read as another table's number.
     const wrap =
       !s.turned &&
       !allergy &&
       metrics !== undefined &&
       height >= metrics.nameSize * 2.4 &&
-      (oneLine === name ||
-        /\s/.test(name) ||
-        metrics.widthOf(name) * leastNameSize(metrics.nameSize) > fitted * metrics.nameSize);
+      (oneLine === name || /\s/.test(name) || tooWide);
+    // Never past the table's box, a turned shape's sides across the name's line, or a joined
+    // table's padding.
+    const limit =
+      (s.turned && metrics !== undefined
+        ? Math.min(width, s.band((metrics.lineHeight.name * least) / metrics.nameSize))
+        : width) -
+      2 * fillInset;
+    const spill = !wrap && tooWide && fitsAtLeast(limit - inset / 2);
     return {
       name,
       content: html`<span
         part="name"
         data-fill=${fill ?? nothing}
         ?data-wrap=${wrap}
-        style=${widthIfTurned(turnedSpace)}
+        ?data-spill=${spill}
+        style=${widthIfTurned(spill ? limit : turnedSpace)}
         >${wrap ? name : oneLine}</span
       >`,
     };

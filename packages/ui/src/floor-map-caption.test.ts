@@ -754,6 +754,71 @@ describe("renderCaption: a name on one line, wider than its caption", () => {
     expect(at("B10", 21)).toEqual([undefined, true]);
     expect(at("B 1", 33)).toEqual([undefined, true]);
   });
+
+  describe("marks a name alone to run past its space only where it then fits whole", () => {
+    // "ABCDE" is 30px wide at the smallest size, 6px. Its limit keeps the usual fit's 2px slack.
+    const spill = (state: Partial<Parameters<typeof renderCaption>[0]>) => {
+      const name = shown(
+        renderCaption({ ...base, metrics: fakeMetrics(), label: "ABCDE", height: 23, ...state }),
+      ).querySelector<HTMLElement>('[part="name"]')!;
+      return name.hasAttribute("data-spill");
+    };
+
+    it.each<[string, Partial<Parameters<typeof renderCaption>[0]>, number]>([
+      ["on a plain table", {}, 32],
+      ["over its ring", { outlined: true }, 32],
+      [
+        "inside a ringed joined table's fill, which pads it",
+        { outlined: true, fill: "seated" },
+        40,
+      ],
+    ])("%s from the width its smallest size needs, plus the slack", (_where, state, width) => {
+      expect(spill({ ...state, width })).toBe(true);
+      expect(spill({ ...state, width: width - 1 })).toBe(false);
+    });
+
+    it("not where it fits its space, wraps, sits beside a cue, or has not been measured", () => {
+      expect(spill({ width: 100 })).toBe(false);
+      // Without a ring, a joined table's usual space is already its limit less the slack.
+      expect(spill({ width: 39, fill: "seated" })).toBe(false);
+      expect(spill({ width: 30, height: 24 })).toBe(false);
+      expect(spill({ width: 30, cue: { icon: null, text: "2" } })).toBe(false);
+      expect(spill({ width: 30, metrics: undefined })).toBe(false);
+      const turned = { width: 30, height: 30, rotation: 45 };
+      expect(spill({ width: 42.43, height: 42.43, turned, metrics: undefined })).toBe(false);
+    });
+
+    it("on a turned table, only as wide as the shape is across the name's line", () => {
+      // A 60 × 30 px table turned 45° is 42.43 - h px across a band h px tall through its
+      // middle: the name's line at 6px is 7.2px tall, leaving 35.23px; the allergy badge's 12px
+      // more leaves 23.23px.
+      const turned = {
+        width: 63.64,
+        height: 63.64,
+        turned: { width: 60, height: 30, rotation: 45 },
+      };
+      const drawn = (state: Partial<Parameters<typeof renderCaption>[0]>) => {
+        const name = shown(
+          renderCaption({ ...base, metrics: fakeMetrics(), ...turned, ...state }),
+        ).querySelector<HTMLElement>('[part="name"]')!;
+        return [name.hasAttribute("data-spill"), Number.parseFloat(name.style.maxWidth)];
+      };
+      const [marked, maxWidth] = drawn({ label: "ABCDE" });
+      expect(marked).toBe(true);
+      expect(maxWidth).toBeCloseTo(35.23, 2);
+      expect(drawn({ label: "ABCDEF" })[0]).toBe(false);
+      // A name 55px wide is 33px at 6px, inside 35.23px less the slack; one 56px wide is not.
+      const wide = (px: number) => fakeMetrics({ widthOf: () => px });
+      expect(drawn({ metrics: wide(55) })[0]).toBe(true);
+      expect(drawn({ metrics: wide(56) })[0]).toBe(false);
+      expect(drawn({ label: "ABCDE", width: 32 })).toEqual([true, 32]);
+      expect(drawn({ label: "ABCDE", width: 31 })[0]).toBe(false);
+      const [badged, badgedWidth] = drawn({ label: "ABC", allergy: true });
+      expect(badged).toBe(true);
+      expect(badgedWidth).toBeCloseTo(23.23, 2);
+      expect(drawn({ label: "ABCD", allergy: true })[0]).toBe(false);
+    });
+  });
 });
 
 describe("renderCaption: the cue", () => {

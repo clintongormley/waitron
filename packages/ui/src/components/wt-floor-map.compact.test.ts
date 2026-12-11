@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, loadPhoneFont, mount, PHONE_FONT, PHONE_FONT_FILE } from "../test-helpers.js";
 import type { FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
@@ -664,8 +664,8 @@ it("uses the compact wait if the allergy mark leaves too little height for a ful
 });
 
 /** A map whose names are sized as the till sizes them on a wide screen: from the tree outside it. */
-async function tillMap(tables: FloorMapTable[]) {
-  await page.viewport(390, 700);
+async function tillMap(tables: FloorMapTable[], viewport = 390) {
+  await page.viewport(viewport, 700);
   const style = document.createElement("style");
   style.textContent = `
     wt-floor-map { --wt-floor-map-name-wrap: wrap; }
@@ -676,16 +676,29 @@ async function tillMap(tables: FloorMapTable[]) {
   return (await compactMap(260, 340, tables, PHONE_FONT)).map;
 }
 
+let measuring: CanvasRenderingContext2D | null = null;
+
 function drawnName(map: WtFloorMap, id: string) {
   const name = button(map, id).querySelector<HTMLElement>('[part="name"]')!;
   const drawn = name.querySelector("span") ?? name;
   const range = document.createRange();
   range.selectNodeContents(drawn);
+  const text = range.getBoundingClientRect();
+  const style = getComputedStyle(drawn);
+  measuring ??= document.createElement("canvas").getContext("2d")!;
+  measuring.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   return {
-    text: range.getBoundingClientRect(),
+    drawn,
+    text,
     lines: new Set([...range.getClientRects()].map(({ top }) => top)).size,
-    size: parseFloat(getComputedStyle(drawn).fontSize),
-    whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight,
+    size: parseFloat(style.fontSize),
+    // A name cut with an ellipsis measures only the text left before it, and inside a fill's
+    // padding it can still fit the box it scrolls in.
+    whole:
+      name.scrollWidth <= name.clientWidth &&
+      name.scrollHeight <= name.clientHeight &&
+      (drawn.dataset["wrap"] !== undefined ||
+        text.width >= measuring.measureText(drawn.textContent!).width - 0.5),
   };
 }
 
@@ -736,6 +749,240 @@ it.each(["rect", "round"] as const)(
     expect(drawnName(map, "plain").size).toBe(17);
   },
 );
+
+/** The first box, from the drawn name out to the map, that hides part of the name's text. */
+function clipOf(map: WtFloorMap, id: string) {
+  const { drawn, text, whole } = drawnName(map, id);
+  if (!whole) return "name";
+  for (let el: Element | null = drawn; el !== null;) {
+    const box = el.getBoundingClientRect();
+    const inside =
+      box.left <= text.left + 0.01 &&
+      box.right >= text.right - 0.01 &&
+      box.top <= text.top + 0.01 &&
+      box.bottom >= text.bottom - 0.01;
+    if (getComputedStyle(el).overflowX !== "visible" && !inside)
+      return el.getAttribute("part") ?? el.localName;
+    if (el === map) return null;
+    el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null;
+  }
+  return null;
+}
+
+/** The part of the name's text no box out to the map hides. */
+function visibleText(map: WtFloorMap, id: string) {
+  const { drawn, text, whole } = drawnName(map, id);
+  const name = button(map, id).querySelector<HTMLElement>('[part="name"]')!;
+  let { left, right, top, bottom } = whole ? text : name.getBoundingClientRect();
+  for (let el: Element | null = drawn; el !== null && el !== map;) {
+    if (getComputedStyle(el).overflowX !== "visible") {
+      const box = el.getBoundingClientRect();
+      left = Math.max(left, box.left);
+      right = Math.min(right, box.right);
+      top = Math.max(top, box.top);
+      bottom = Math.min(bottom, box.bottom);
+    }
+    el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null;
+  }
+  return { left, right, top, bottom };
+}
+
+/** Whether a box on the screen and a table's shape, drawn turned by `degrees`, share any area. */
+function overlapsShape(
+  text: { left: number; right: number; top: number; bottom: number },
+  shape: HTMLElement,
+  degrees: number,
+) {
+  const outer = shape.getBoundingClientRect();
+  const x = outer.left + outer.width / 2;
+  const y = outer.top + outer.height / 2;
+  const turn = (degrees * Math.PI) / 180;
+  const corners = [
+    [text.left, text.top],
+    [text.right, text.top],
+    [text.left, text.bottom],
+    [text.right, text.bottom],
+  ] as const;
+  const apartAlongShape = [
+    [Math.cos(turn), Math.sin(turn), shape.offsetWidth / 2],
+    [-Math.sin(turn), Math.cos(turn), shape.offsetHeight / 2],
+  ].some(([across, down, half]) => {
+    const along = corners.map(([cx, cy]) => (cx - x) * across! + (cy - y) * down!);
+    return Math.min(...along) >= half! || Math.max(...along) <= -half!;
+  });
+  const apartOnScreen =
+    text.right <= outer.left ||
+    text.left >= outer.right ||
+    text.bottom <= outer.top ||
+    text.top >= outer.bottom;
+  return !apartAlongShape && !apartOnScreen;
+}
+
+/** The till's 17 px bold names on 30 px tables, between two plain tables whose names fit. */
+async function smallTables(viewport: number, tables: FloorMapTable[]) {
+  const map = await tillMap([table("A", 5, 7, 3), ...tables, table("Z", 24, 7, 3)], viewport);
+  for (const id of ["A", "Z"]) {
+    const { size, lines } = drawnName(map, id);
+    expect([nameOf(map, id), size, lines], id).toEqual([id, 17, 1]);
+  }
+  return map;
+}
+
+function expectWholeAndCentred(map: WtFloorMap, id: string) {
+  const shape = button(map, id).querySelector<HTMLElement>('[part="shape"]')!;
+  expect([shape.offsetWidth, shape.offsetHeight], id).toEqual([30, 30]);
+  const { text, size, lines } = drawnName(map, id);
+  expect([nameOf(map, id), size, lines, clipOf(map, id)], id).toEqual([id, 10, 1, null]);
+  const box = button(map, id).getBoundingClientRect();
+  expect(Math.abs(text.left + text.right - box.left - box.right) / 2, id).toBeLessThan(1);
+  expect(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2, id).toBeLessThan(1);
+}
+
+describe.each([390, 1024])("at a %i px wide screen", (viewport) => {
+  it.each([
+    { label: "C104", where: "with a ring", shape: "rect", rotation: 0, outline: "overdue" },
+    { label: "C1042", where: "without a ring", shape: "rect", rotation: 0, outline: null },
+    { label: "B10", where: "turned like a diamond", shape: "rect", rotation: 45, outline: null },
+    {
+      label: "B2",
+      where: "turned like a diamond, with a ring",
+      shape: "rect",
+      rotation: 45,
+      outline: "overdue",
+    },
+    {
+      label: "C104",
+      where: "drawn round, with a ring",
+      shape: "round",
+      rotation: 0,
+      outline: "overdue",
+    },
+  ] as const)(
+    "draws $label whole and centred on a 30 px table $where",
+    async ({ label, shape, rotation, outline }) => {
+      const t = table(label, 14, 7, 3);
+      const map = await smallTables(viewport, [
+        { ...t, outline, placement: { ...t.placement, shape, rotation } },
+      ]);
+      expectWholeAndCentred(map, label);
+    },
+  );
+
+  it("draws two ringed neighbours' names whole, each centred on its own table", async () => {
+    const ringed = (id: string, x: number): FloorMapTable => ({
+      ...table(id, x, 7, 3),
+      outline: "overdue",
+    });
+    const map = await smallTables(viewport, [ringed("C104", 14), ringed("C105", 18)]);
+    expectWholeAndCentred(map, "C104");
+    expectWholeAndCentred(map, "C105");
+  });
+
+  it("keeps the names of two turned tables side by side off each other's shape", async () => {
+    // 60 × 30 px tables turned 45° are 42.43 px across their middle, here 44 px apart.
+    const turned = (id: string, x: number): FloorMapTable => {
+      const t = table(id, x, 7, 6, 3);
+      return { ...t, placement: { ...t.placement, rotation: 45 } };
+    };
+    const map = await smallTables(viewport, [turned("C104", 11), turned("B12345678", 15.4)]);
+    const shapeOf = (id: string) => button(map, id).querySelector<HTMLElement>('[part="shape"]')!;
+    const [left, right] = ["C104", "B12345678"].map((id) => shapeOf(id).getBoundingClientRect());
+    // Centres level and at least 30 px apart at right angles to their long sides, so the shapes do not overlap.
+    expect(left!.top).toBe(right!.top);
+    expect((right!.left - left!.left) * Math.SQRT1_2).toBeGreaterThanOrEqual(30);
+    for (const [id, other] of [
+      ["C104", "B12345678"],
+      ["B12345678", "C104"],
+    ] as const) {
+      expect(overlapsShape(visibleText(map, id), shapeOf(other), 45), id).toBe(false);
+      expect(drawnName(map, id).size, id).toBe(10);
+    }
+    const { text } = drawnName(map, "C104");
+    const box = button(map, "C104").getBoundingClientRect();
+    expect(clipOf(map, "C104")).toBeNull();
+    expect(Math.abs(text.left + text.right - box.left - box.right) / 2).toBeLessThan(1);
+  });
+
+  // "T10 + T11" is 45.36 px wide at 10 px. A ringed joined table's name has 18 px less than the
+  // table's width, and may run past that up to its fill's padding, 8 px less, where it fits with
+  // 2 px to spare.
+  it.each([
+    { across: 50, spilled: false, clip: "name" },
+    { across: 60, spilled: true, clip: null },
+  ])(
+    "draws a $across px ringed joined table's name past its space only where it is then whole",
+    async ({ across, spilled, clip }) => {
+      const width = across / 20;
+      const joined = (id: string, x: number): FloorMapTable => ({
+        ...table(id, x, 7, width, 3),
+        joinId: "j",
+        groupName: "T10 + T11",
+        outline: "overdue",
+      });
+      const map = await smallTables(viewport, [joined("T10", 12), joined("T11", 12 + width)]);
+      const name = button(map, "T10").querySelector<HTMLElement>('[part="name"]')!;
+      const { size } = drawnName(map, "T10");
+      expect([size, name.hasAttribute("data-spill"), clipOf(map, "T10")]).toEqual([
+        10,
+        spilled,
+        clip,
+      ]);
+    },
+  );
+});
+
+it("outlines a name running over its ring in the table's own colour, and no other name", async () => {
+  const ringed = { ...table("C104", 11, 7, 3), fill: "seated", outline: "overdue" } as const;
+  const diamond = table("B10", 17, 7, 3);
+  const map = await smallTables(390, [
+    ringed,
+    { ...diamond, placement: { ...diamond.placement, rotation: 45 } },
+  ]);
+  const part = (id: string) => button(map, id).querySelector<HTMLElement>('[part="name"]')!;
+  expect(["C104", "B10", "A"].map((id) => part(id).hasAttribute("data-spill"))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const stroke = (id: string) => {
+    const style = getComputedStyle(part(id));
+    return { width: parseFloat(style.webkitTextStrokeWidth), colour: style.webkitTextStrokeColor };
+  };
+  const shape = button(map, "C104").querySelector('[part="shape"]')!;
+  const { width, colour } = stroke("C104");
+  expect(colour).toBe(getComputedStyle(shape).backgroundColor);
+  expect(getComputedStyle(part("C104")).getPropertyValue("--wt-space-1").trim()).toBe("4px");
+  expect(width).toBe(3);
+  expect(stroke("B10").width).toBe(0);
+  expect(stroke("A").width).toBe(0);
+});
+
+it("draws the whole outline of a name over its ring, clipped by no box out to its table", async () => {
+  const ringed = { ...table("C104", 11, 7, 3), fill: "seated", outline: "overdue" } as const;
+  const diamond = table("B10", 17, 7, 3);
+  const map = await smallTables(390, [
+    ringed,
+    { ...diamond, placement: { ...diamond.placement, rotation: 45 } },
+  ]);
+  const name = button(map, "C104").querySelector<HTMLElement>('[part="name"]')!;
+  const half = parseFloat(getComputedStyle(name).webkitTextStrokeWidth) / 2;
+  expect(half).toBe(1.5);
+  const { text } = drawnName(map, "C104");
+  const clipped: string[] = [];
+  for (let el: HTMLElement | null = name; el !== null; el = el.parentElement) {
+    if (getComputedStyle(el).overflowX === "visible") continue;
+    const box = el.getBoundingClientRect();
+    if (box.left > text.left - half + 0.01 || box.right < text.right + half - 0.01)
+      clipped.push(el.getAttribute("part") ?? el.localName);
+    if (el === button(map, "C104")) break;
+  }
+  expect(clipped).toEqual([]);
+  // A name with no outline keeps its ellipsis.
+  for (const id of ["B10", "A"])
+    expect(getComputedStyle(button(map, id).querySelector('[part="name"]')!).overflowX, id).toBe(
+      "hidden",
+    );
+});
 
 it("draws a one-word name smaller on one line of a 42 px table, not broken onto two", async () => {
   const map = await tillMap([

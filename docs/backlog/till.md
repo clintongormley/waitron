@@ -506,13 +506,6 @@ nothing ("yes we should issue the corrective", owner, 2026-11-18, question 6 of 
 refunded on arrival ([comparison](../superpowers/specs/2026-11-15-booking-fees-and-no-show-charges.md)).
 
 
-## A few table names are still cut on the till map's smallest tables
-
-Left open by A1991 (2026-12-10), which draws a name smaller until it fits, down to 0.6 of its size.
-On a 30 px table with 17 px text, a name such as "C104" is still cut while the table has a ring, and a
-longer one such as "C1042" can be cut without one. On a table turned like a diamond, "B10" is cut, and
-"B2" while it has a ring. Pinching the map shows it whole.
-
 ## Bundle: Printer identity at enrolment
 
 Printer identity is separate from the till route inventory.
@@ -580,8 +573,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   Settle the shared outline in the owner's look review.
 - **A859. Till layout banner and floor menu.** Review the banner and the phone menu heading.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
-- **A few table names are still cut on the till map's smallest tables.**
-  [Detail](till.md#a-few-table-names-are-still-cut-on-the-till-maps-smallest-tables)
 - **axe-core's `label-content-name-mismatch` fails some floor map tables that draw a job** (A1991's
   review, 2026-12-10): a linked party's first table, whose party label is spoken between its name and
   the job, and a table drawing a full job with its time.

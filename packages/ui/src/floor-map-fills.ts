@@ -32,47 +32,56 @@ export interface FloorMapCue {
 
 export const floorMapFillStyles: CSSResult = css`
   [data-fill="free"] {
-    background-color: var(--wt-color-table-free);
+    --floor-fill: var(--wt-color-table-free);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-table-free);
   }
 
   [data-fill="seated"] {
-    background-color: var(--wt-color-table-seated);
+    --floor-fill: var(--wt-color-table-seated);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-table-seated);
   }
 
   [data-fill="bill"] {
-    background-color: var(--wt-color-table-bill);
+    --floor-fill: var(--wt-color-table-bill);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-table-bill);
   }
 
   [data-fill="reserved"] {
-    background-color: var(--wt-color-table-reserved);
+    --floor-fill: var(--wt-color-table-reserved);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-table-reserved);
   }
 
   [data-fill="calm"] {
-    background-color: var(--wt-color-table-calm);
+    --floor-fill: var(--wt-color-table-calm);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-table-calm);
   }
 
   [data-fill="ready"] {
-    background-color: var(--wt-color-success);
+    --floor-fill: var(--wt-color-success);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-success);
   }
 
   [data-fill="danger"] {
-    background-color: var(--wt-color-danger);
+    --floor-fill: var(--wt-color-danger);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-danger);
   }
 
   [data-fill="warning"] {
-    background-color: var(--wt-color-warning);
+    --floor-fill: var(--wt-color-warning);
+    background-color: var(--floor-fill);
     color: var(--wt-color-on-warning);
   }
 
   [data-fill="plain"] {
-    background-color: var(--wt-color-surface);
+    --floor-fill: var(--wt-color-surface);
+    background-color: var(--floor-fill);
     color: var(--wt-color-text);
   }
 `;
