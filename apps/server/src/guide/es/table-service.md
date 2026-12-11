@@ -1633,8 +1633,8 @@ En un dispositivo que puede cobrar con tarjeta, la cuenta del cliente también o
 propina?**, con el 5, el 10 o el 15 % de la cuenta, o **Importe personalizado**, donde el cliente escribe el
 total que quiere pagar y la propina es lo que supera la cuenta. **Listo · devolver a su camarero** pasa a
 Cobrar, que muestra la cuenta y la propina. La propina se cobra con el pago con tarjeta que
-sigue. Un pago en efectivo cobra solo la cuenta, y **Artículos** o **Una cantidad** quita la propina.
-Con **Dividir a partes iguales**, la propina se reparte entre los comensales.
+sigue. Un pago en efectivo cobra solo la cuenta, y **Una cantidad** quita la propina. Con
+**Dividir a partes iguales** o **Artículos**, la propina se reparte entre los comensales.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
@@ -1674,7 +1674,10 @@ los platos correctos. Pulsa una fila para elegir todas sus raciones. Usa **−**
 cambiar la cantidad. Un plato vendido al peso se cobra entero. El menú muestra su precio en una
 fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. Elige todos los
 platos del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos
-elegidos. En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta.
+elegidos. En un local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, gira
+antes la pantalla hacia el comensal: puede dejar propina sobre sus platos. Si la mesa ya eligió una
+propina para toda la cuenta, la parte de ese comensal aparece elegida para que la deje o la cambie,
+y también lo que quede de ella en **Pagar el resto**. En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta.
 Pulsa **Atrás** para cambiar la selección en **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
 los platos que elegiste siguen seleccionados. Si eliges todos los platos que quedan por pagar, se cobra toda
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
