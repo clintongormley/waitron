@@ -64,7 +64,7 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
         mode="help-mode"
         placement="inline"
         aria-label=${fill("help.badge_label", { part: title })}
-        guide-href=${guideHref("sales.sort-report-tables")}
+        guide-href=${guideHref("sales.takings-by-department")}
         guide-label=${t("help.guide_link")}
         >${t("reports.department_note")}</wt-help-tooltip
       >

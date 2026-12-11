@@ -143,7 +143,7 @@ describe("dashboard-overview-screen", () => {
     expect(bubble.textContent).toContain(issued);
     await expect
       .element(page.getByRole("link", { name: "Més informació a la guia" }))
-      .toBeVisible();
+      .toHaveAttribute("href", "/help/en/sales#takings-by-department");
   });
 
   it.each(["en-GB", "es-ES"] as const)(
@@ -259,6 +259,7 @@ describe("dashboard-overview-screen", () => {
         expect(scroll.scrollLeft).toBeGreaterThan(0);
         expect(heading.getBoundingClientRect().left).toBeCloseTo(start, 0);
         expect(label.getBoundingClientRect().left).toBeCloseTo(start, 0);
+        if (width === 390) expect(label.getBoundingClientRect().width).toBeCloseTo(132, 0);
         expect(label.textContent!.trim()).toBe(name);
         const nameRange = document.createRange();
         nameRange.selectNodeContents(label.querySelector('[part="pinned-label"]')!);

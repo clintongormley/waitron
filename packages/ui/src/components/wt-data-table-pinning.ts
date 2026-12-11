@@ -40,10 +40,19 @@ export const tablePinningStyles = css`
   }
 
   @media (width <= 768px) {
+    :host([report]) [data-scroll-cue] {
+      --pinned-label-padding: calc(2 * var(--wt-table-cell-padding-inline, var(--wt-space-3)));
+    }
+
     [data-scroll-cue] [part~="pinned-label"] {
       max-inline-size: min(
         var(--pinned-label-room, 100vw),
-        max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)))
+        calc(
+          max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min))) - var(
+              --pinned-label-padding,
+              0px
+            )
+        )
       );
     }
   }

@@ -17,6 +17,16 @@ Use **Customise columns** where it appears to choose which details to show and c
 
 In **Top sellers**, sort **Qty** from highest to lowest to rank products by quantity.
 
+## Read takings by department {#takings-by-department}
+
+Open **By department** on **Overview** for today or on **Sales & takings** for the selected business
+day. Read the whole bill under the department on its invoice. If a Restaurant bill includes food
+and drinks, the full bill counts under Restaurant.
+
+Look under **Unallocated** for payments without an invoice. When you issue the invoice, reports
+that are still open update. **Cash** and **Card** include tips. **Bills closed** shows how many
+bills closed and their total.
+
 ## Choose which categories to show {#category-report-mode}
 
 Under **Show categories**, choose **At time of sale** to see the categories recorded then, or
