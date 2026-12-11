@@ -2917,6 +2917,8 @@ describe("a presented bill on a handheld", () => {
         HTMLElementTagNameMap["wt-button"] | null;
       return button === null ? "none" : button.unavailable ? "greyed" : "on";
     });
+  const cardLabel = (el: TillApp) =>
+    inPresented(el, "[data-quiet-pay-card]")!.textContent!.replace(/\s+/g, " ").trim();
   /** A reader send under submission `sub-1` that the box answers with `outcome`. */
   const readerSend = (outcome: "timeout" | "declined") =>
     vi.fn(async (_req: unknown, options?: { onSubmission?: (id: string) => void }) => {
@@ -2952,10 +2954,12 @@ describe("a presented bill on a handheld", () => {
 
     expect(presented(el)!.refusal).toEqual({ code: "card_timeout" });
     expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    expect(cardLabel(el)).toBe(t("bill_pay.check_again"));
     pay.mockImplementation(readerSend("declined"));
     await takeOnReader(el);
     expect(presented(el)!.refusal).toEqual({ code: "declined" });
     expect(tenders(el)).toEqual(["on", "on", "on"]);
+    expect(cardLabel(el)).toBe(t("bill_pay.retry"));
   });
 
   it.each(["cash", "manual"])(
