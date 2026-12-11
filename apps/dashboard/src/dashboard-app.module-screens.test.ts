@@ -476,16 +476,18 @@ async function mountForCardSetup(path: string) {
   return { el, providers, availableReaders, listModules };
 }
 
-const configureSumup = (el: DashboardApp) =>
+const sumupRowLink = (el: DashboardApp) =>
   el
     .shadowRoot!.querySelector("dashboard-modules-screen")
     ?.shadowRoot?.querySelector("wt-data-table")
-    ?.shadowRoot?.querySelector<HTMLElement>("[data-test=configure-sumup]");
+    ?.shadowRoot?.querySelector<HTMLAnchorElement>(
+      'tr[data-row-key="card-provider:sumup"] a.row-activate',
+    );
 
 async function connectSumup(el: DashboardApp, providers: ReturnType<typeof vi.fn>): Promise<void> {
-  await vi.waitFor(() => expect(configureSumup(el)).toBeTruthy());
+  await vi.waitFor(() => expect(sumupRowLink(el)).toBeTruthy());
   const modules = el.shadowRoot!.querySelector("dashboard-modules-screen")!;
-  configureSumup(el)!.click();
+  sumupRowLink(el)!.click();
   await vi.waitFor(() =>
     expect(modules.shadowRoot!.querySelector("sumup-connect-form")).not.toBeNull(),
   );
@@ -552,7 +554,7 @@ it("opens Card readers once a provider connects on Modules, when Card readers se
 it("returns to Card readers only once: Back reaches Modules without the return, and a later save stays there", async () => {
   const { el, providers, listModules } = await mountForCardSetup(FROM_READERS);
   await vi.waitFor(() =>
-    expect(configureSumup(el)?.getAttribute("href")).toBe(
+    expect(sumupRowLink(el)?.getAttribute("href")).toBe(
       "/modules/provider/sumup/view/card-providers/state/all",
     ),
   );
@@ -569,7 +571,7 @@ it("returns to Card readers only once: Back reaches Modules without the return, 
       .shadowRoot!.querySelector("dashboard-modules-screen")
       ?.shadowRoot?.querySelector("wt-dialog"),
   ).toBeNull();
-  await vi.waitFor(() => expect(configureSumup(el)).toBeTruthy());
+  await vi.waitFor(() => expect(sumupRowLink(el)).toBeTruthy());
   const reads = listModules.mock.calls.length;
   await connectSumup(el, providers);
   await vi.waitFor(() => expect(listModules.mock.calls.length).toBeGreaterThan(reads));

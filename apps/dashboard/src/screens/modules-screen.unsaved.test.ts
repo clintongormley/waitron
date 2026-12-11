@@ -40,10 +40,14 @@ async function mount(
   const screen = app.shadowRoot!.querySelector<ModulesScreen>("dashboard-modules-screen")!;
   await vi.waitFor(() => expect(screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull());
   const table = screen.shadowRoot!.querySelector("wt-data-table")!;
-  await vi.waitFor(() =>
-    expect(table.shadowRoot!.querySelector(`[data-test=configure-${provider}]`)).not.toBeNull(),
-  );
-  table.shadowRoot!.querySelector<HTMLElement>(`[data-test=configure-${provider}]`)!.click();
+  const link = await vi.waitFor(() => {
+    const anchor = table.shadowRoot!.querySelector<HTMLAnchorElement>(
+      `tr[data-row-key="card-provider:${provider}"] a.row-activate`,
+    );
+    expect(anchor).not.toBeNull();
+    return anchor!;
+  });
+  link.click();
   await screen.updateComplete;
   const dialog = screen.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   const form = dialog.querySelector<LitElement>(`${provider}-connect-form`)!;
