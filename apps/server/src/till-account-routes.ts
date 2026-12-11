@@ -11,7 +11,7 @@ import {
 } from "@waitron/identity";
 import { isSharedDisplay } from "@waitron/layouts";
 import { readJsonBody, requireNullableString } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, createLabelComparator } from "@waitron/shared";
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { requireDeviceProof } from "./device-session.js";
@@ -27,7 +27,7 @@ import {
 } from "./till-session.js";
 import "./errors.js";
 
-export function mountTillAccountVisitRoutes(
+export function mountTillAccountRoutes(
   app: Hono,
   deps: TillApiDeps,
   log: Logger,
@@ -36,7 +36,6 @@ export function mountTillAccountVisitRoutes(
   const ownSession = async (c: Context) => {
     const session = await requireSession(deps, c, { allowVisit: true, passive: true });
     await assertRequestDevice(deps, c, session);
-    if (!session.visit) throw new AppError("session.required", {});
     return session;
   };
 
@@ -47,8 +46,11 @@ export function mountTillAccountVisitRoutes(
       const people = await deps.db
         .select({ personId: persons.id, displayName: persons.displayName })
         .from(persons)
-        .where(and(eq(persons.status, "active"), isNotNull(persons.pinHash)))
-        .orderBy(persons.displayName);
+        .where(and(eq(persons.status, "active"), isNotNull(persons.pinHash)));
+      const compare = createLabelComparator(deps.venueLocale);
+      people.sort(
+        (a, b) => compare(a.displayName, b.displayName) || a.personId.localeCompare(b.personId),
+      );
       return c.json(people);
     }),
   );
@@ -56,6 +58,7 @@ export function mountTillAccountVisitRoutes(
   app.post("/api/session/visit/activity", (c) =>
     run(c, log, async () => {
       const session = await ownSession(c);
+      if (!session.visit) throw new AppError("session.required", {});
       await withTransaction(deps.db, async (tx) => {
         await assertStillSignedIn(tx, session);
         await tx
@@ -67,7 +70,7 @@ export function mountTillAccountVisitRoutes(
     }),
   );
 
-  app.put("/api/session/visit/phone", (c) =>
+  app.put("/api/session/phone", (c) =>
     run(c, log, async () => {
       const session = await ownSession(c);
       const body = await readJsonBody<{ telephone?: unknown }>(c);
@@ -86,7 +89,7 @@ export function mountTillAccountVisitRoutes(
     }),
   );
 
-  app.put("/api/session/visit/pin", (c) =>
+  app.put("/api/session/pin", (c) =>
     run(c, log, async () => {
       const session = await ownSession(c);
       const { currentPin, pin } = await readJsonBody<{ currentPin?: unknown; pin?: unknown }>(c);

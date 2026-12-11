@@ -944,8 +944,8 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     routes: [
       "PUT /api/session/locale",
       "POST /api/session/visit/activity",
-      "PUT /api/session/visit/phone",
-      "PUT /api/session/visit/pin",
+      "PUT /api/session/phone",
+      "PUT /api/session/pin",
     ],
   },
   {
