@@ -35,8 +35,8 @@ const catalan: MasterKeyFieldWords = {
   notPack: "Aquest PDF no és un paquet de recuperació.",
   damaged: "El PDF del paquet de recuperació està malmès. Escriu la clau o escaneja-la.",
   damagedNoScan: "El PDF del paquet de recuperació està malmès. Escriu la clau.",
-  notWhole: "La clau mestra no és completa. Compara-la amb la del paquet de recuperació.",
-  wrongKey: (keyName) => `La clau mestra és incorrecta. Fes servir la del ${keyName}.`,
+  notWhole: "La clau mestra no és completa.",
+  wrongKey: (keyName) => `La clau mestra és incorrecta. La clau esperada és la del ${keyName}.`,
   elsewhere: (heldBy) =>
     heldBy === null
       ? "Aquest paquet de recuperació no conté la clau mestra. Tria el paquet que la conté o escriu-ne la clau."
@@ -66,8 +66,8 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     notPack: "This PDF is not a recovery pack.",
     damaged: "This recovery pack PDF is damaged. Type the key or scan it.",
     damagedNoScan: "This recovery pack PDF is damaged. Type the key.",
-    notWhole: "Not a whole master key. Check it against the recovery pack.",
-    wrongKey: (keyName) => `Wrong master key. Use the one dated ${keyName}.`,
+    notWhole: "Not a whole master key.",
+    wrongKey: (keyName) => `Wrong master key. The expected key is dated ${keyName}.`,
     elsewhere: (heldBy) =>
       heldBy === null
         ? "This recovery pack does not hold the master key: choose the pack that holds it, or type the key from it."
@@ -92,8 +92,8 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     notPack: "Este PDF no es un paquete de recuperación.",
     damaged: "Este PDF del paquete de recuperación está dañado. Escribe la clave o escanéala.",
     damagedNoScan: "Este PDF del paquete de recuperación está dañado. Escribe la clave.",
-    notWhole: "No es una clave maestra completa. Compárala con el paquete de recuperación.",
-    wrongKey: (keyName) => `Clave maestra incorrecta. Usa la del ${keyName}.`,
+    notWhole: "No es una clave maestra completa.",
+    wrongKey: (keyName) => `Clave maestra incorrecta. La clave esperada es la del ${keyName}.`,
     elsewhere: (heldBy) =>
       heldBy === null
         ? "Este paquete de recuperación no tiene la clave maestra: elige el paquete que la tiene o introduce su clave."

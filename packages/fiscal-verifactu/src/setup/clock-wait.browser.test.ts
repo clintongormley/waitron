@@ -721,16 +721,16 @@ describe("This device sets the box's clock", () => {
     "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
   ];
   const OTHER = [
-    "The box could not set its clock from this device. Check this device's date and time, then press This device again.",
-    "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba la fecha y la hora de este dispositivo y vuelve a pulsar Este dispositivo.",
+    "The box could not set its clock from this device.",
+    "El servidor no ha podido ponerse en hora con este dispositivo.",
   ];
   it.each([
     ["synchronised", ...INTERNET],
     ["not_stopped", ...INTERNET],
     [
       "same_machine",
-      "This screen is on the box itself, so it cannot set the box's time. Open this page on a phone or computer.",
-      "Esta pantalla está en el propio servidor, así que no puede poner su hora. Abre esta página en un móvil o un ordenador.",
+      "This screen is on the box itself, so it cannot set the box's time.",
+      "Esta pantalla está en el propio servidor, así que no puede poner su hora.",
     ],
     [
       "later",

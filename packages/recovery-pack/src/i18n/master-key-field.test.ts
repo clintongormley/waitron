@@ -9,9 +9,9 @@ describe("the master-key field's words", () => {
     expect(words.notPack).toBe("This PDF is not a recovery pack.");
     expect(words.damaged).toBe("This recovery pack PDF is damaged. Type the key or scan it.");
     expect(words.damagedNoScan).toBe("This recovery pack PDF is damaged. Type the key.");
-    expect(words.notWhole).toBe("Not a whole master key. Check it against the recovery pack.");
+    expect(words.notWhole).toBe("Not a whole master key.");
     expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
-      "Wrong master key. Use the one dated 2026-11-23 · QZJV.",
+      "Wrong master key. The expected key is dated 2026-11-23 · QZJV.",
     );
     expect(words.visibility).toEqual({
       show: "Show key",
@@ -32,11 +32,9 @@ describe("the master-key field's words", () => {
     expect(words.damagedNoScan).toBe(
       "Este PDF del paquete de recuperación está dañado. Escribe la clave.",
     );
-    expect(words.notWhole).toBe(
-      "No es una clave maestra completa. Compárala con el paquete de recuperación.",
-    );
+    expect(words.notWhole).toBe("No es una clave maestra completa.");
     expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
-      "Clave maestra incorrecta. Usa la del 2026-11-23 · QZJV.",
+      "Clave maestra incorrecta. La clave esperada es la del 2026-11-23 · QZJV.",
     );
     expect(words.visibility).toEqual({
       show: "Mostrar clave",
@@ -79,7 +77,7 @@ describe("the master-key field's words", () => {
   ] as const)("names the required key and pack in %s", (locale, article) => {
     const words = MASTER_KEY_FIELD_WORDS[locale];
     expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
-      "La clau mestra és incorrecta. Fes servir la del 2026-11-23 · QZJV.",
+      "La clau mestra és incorrecta. La clau esperada és la del 2026-11-23 · QZJV.",
     );
     expect(words.cameraFailed).toBe("La càmera no està disponible.");
     expect(words.elsewhere(2)).toContain("paquet de recuperació 2");

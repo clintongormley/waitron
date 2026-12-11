@@ -394,7 +394,7 @@ const REFUSED_KEY = {
   params: { keyName: REFUSED_NAME },
   status: 403,
 };
-const WRONG_KEY = `Wrong master key. Use the one dated ${REFUSED_NAME}.`;
+const WRONG_KEY = `Wrong master key. The expected key is dated ${REFUSED_NAME}.`;
 /** The words under the printed key's own field. */
 async function keyFieldError(el: Entry) {
   await el.updateComplete;
@@ -2824,11 +2824,8 @@ it.each([
     "later",
     "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
   ],
-  [
-    "unverified",
-    "The box could not set its clock from this device. Check this device's date and time, then press This device again.",
-  ],
-])("a restore's refusal for %s says what happened and what to do", async (reason, line) => {
+  ["unverified", "The box could not set its clock from this device."],
+])("a restore clock refusal for %s keeps its cause and choices", async (reason, line) => {
   const answer = settable({ status: "refused", reason });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
   const { el } = await mount(prepare);
@@ -3189,16 +3186,14 @@ it("an emergency switch's Your device is correct sets the box's clock from this 
     "select",
   ]);
 });
-it("an emergency switch whose clock set fails names the button it offers", async () => {
+it("an emergency switch explains when it could not set the box's clock", async () => {
   const answer = settable({ status: "refused", reason: "unverified" });
   const prepare = vi.fn(async (proposal: unknown) => answer(proposal));
   const el = await mountPromotion(prepare, "emergency");
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
   await userEvent.click(button(el, "device-correct"));
   await vi.waitFor(() =>
-    expect(deviceLine(el)).toBe(
-      "The box could not set its clock from this device. Check this device's date and time, then press Your device is correct again.",
-    ),
+    expect(deviceLine(el)).toBe("The box could not set its clock from this device."),
   );
 });
 it.each([
@@ -3376,22 +3371,24 @@ it("on an emergency switch, focus moved elsewhere while Confirm the time is answ
 it.each([
   [
     "en",
-    "The venue cannot start yet: this box's time is earlier than a time this venue has already used. Press Check again.",
+    "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
+    "Check again",
   ],
   [
     "es",
-    "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado. Pulsa Volver a comprobar.",
+    "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado.",
+    "Volver a comprobar",
   ],
 ] as const)(
-  "an emergency switch explains a time earlier than one already used without naming invoice series, naming the button it offers (%s)",
-  async (locale, later) => {
+  "an emergency switch explains an early clock and keeps the check button (%s)",
+  async (locale, later, checkAgain) => {
     const el = await mountPromotion(confirmedThen("later"), "emergency", { locale });
     await vi.waitFor(() => expect(button(el, "confirm-time")).not.toBeNull());
     await userEvent.click(button(el, "confirm-time"));
     const line = () =>
       el.shadowRoot!.querySelector("[data-test=minute-not-later]")?.textContent?.trim();
     await vi.waitFor(() => expect(line()).toBe(later));
-    expect(later).toContain(action(el)!);
+    expect(action(el)).toBe(checkAgain);
   },
 );
 it.each([
@@ -3801,7 +3798,7 @@ it.each([
   [
     "a pack for another master key",
     () => recoveryPack({ masterKeyName: "2026-09-02 · ABCD" }),
-    "Wrong master key. Use the one dated 2026-10-17 · K7QX.",
+    "Wrong master key. The expected key is dated 2026-10-17 · K7QX.",
   ],
   [
     "a pack that does not hold the master key",

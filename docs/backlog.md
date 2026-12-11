@@ -820,7 +820,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  Keep the fiscal module wording and shared recovery-pack master-key refusals together.
+  The remaining fiscal audit includes other filing, conflict-recovery, clock and initial setup refusals.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)

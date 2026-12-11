@@ -1876,8 +1876,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     const request = replacementServer(futureCase("2026-11-03"), async () => ({}), null);
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
-    const undated =
-      "The box cannot date a replacement now, so nothing can be sent. Check the venue's time zone in Venue settings, then choose Refresh and open this case again.";
+    const undated = "The box cannot date a replacement now, so nothing can be sent.";
     expect(bottomMessage(details)).toBe(undated);
     expect(action(details).getAttribute("variant")).toBe("secondary");
     await pick(screen, details, "2026-11-02");
@@ -1980,7 +1979,7 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     setLocale("es");
     const undated = await mountFull(replacementServer(fullInvoiceCase(), async () => ({}), null));
     expect(bottomMessage(await openDetails(undated.screen))).toBe(
-      "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
+      "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada.",
     );
 
     const { screen } = await mountFull(

@@ -4,13 +4,11 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Check conflict",
     "conflict_recovery.stop": "Stop",
     "conflict_recovery.key_required": "Enter the venue's current master key.",
-    "conflict_recovery.key_refused":
-      "The master key was refused. Enter the current master key and try again.",
-    "conflict_recovery.failed": "The request could not be completed. Try again or choose Stop.",
+    "conflict_recovery.key_refused": "The master key was refused.",
+    "conflict_recovery.failed": "Request unsuccessful, please try again.",
     "conflict_recovery.connection_refused":
       "Recovery needs a direct secure connection to this box. Open this box's HTTPS recovery address directly in your browser, then try again or choose Stop.",
-    "conflict_recovery.not_primary":
-      "This box cannot write invoices in its current role. Choose Stop, then open recovery on the main box your tills use.",
+    "conflict_recovery.not_primary": "This box cannot write invoices in its current role.",
     "conflict_recovery.no_conflict": "This box has no active invoice identity conflict.",
     "conflict_recovery.explanation":
       "New invoices are stopped because this box's invoice identity conflicts with a filing response or an AEAT lookup. A copied box, an old box still issuing invoices or another invoicing product may be using the same identity.",
@@ -30,7 +28,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "A second clock has not confirmed the box's time. Check this device's clock and compare again, or choose Stop.",
     "conflict_recovery.complete": "Identity switched. New invoice series:",
     "conflict_recovery.uncertain":
-      "The switch result is not confirmed. Check the result with the current master key. Stop cannot undo a switch already committed.",
+      "The switch result is not confirmed. Stop cannot undo a switch already committed.",
     "conflict_recovery.restart":
       "This attempt cannot be continued. Start a new attempt with a fresh clock comparison, or choose Stop. Invoices stay stopped until an identity switch is confirmed.",
     "conflict_recovery.again": "Start a new attempt",
@@ -49,14 +47,12 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Consultar conflicto",
     "conflict_recovery.stop": "Detener",
     "conflict_recovery.key_required": "Introduce la clave maestra actual del local.",
-    "conflict_recovery.key_refused":
-      "La clave maestra se ha rechazado. Introduce la clave maestra actual e inténtalo de nuevo.",
-    "conflict_recovery.failed":
-      "No se ha podido completar la solicitud. Inténtalo de nuevo o elige Detener.",
+    "conflict_recovery.key_refused": "La clave maestra se ha rechazado.",
+    "conflict_recovery.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "conflict_recovery.connection_refused":
       "La recuperación necesita una conexión segura directa con este servidor. Abre su dirección HTTPS de recuperación directamente en el navegador y vuelve a intentarlo, o elige Detener.",
     "conflict_recovery.not_primary":
-      "Este servidor no puede emitir facturas con su función actual. Elige Detener y abre la recuperación en el servidor principal que usan tus terminales.",
+      "Este servidor no puede emitir facturas con su función actual.",
     "conflict_recovery.no_conflict":
       "Este servidor no tiene ningún conflicto activo de identidad de facturación.",
     "conflict_recovery.explanation":
@@ -78,7 +74,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "Un segundo reloj no ha confirmado la hora del servidor. Comprueba el reloj de este dispositivo y vuelve a compararlos, o elige Detener.",
     "conflict_recovery.complete": "Identidad cambiada. Nuevas series de facturas:",
     "conflict_recovery.uncertain":
-      "No se ha confirmado el resultado del cambio. Consúltalo con la clave maestra actual. Detener no puede deshacer un cambio ya confirmado en el servidor.",
+      "No se ha confirmado el resultado del cambio. Detener no puede deshacer un cambio ya confirmado en el servidor.",
     "conflict_recovery.restart":
       "No se puede continuar este intento. Inicia otro con una nueva comparación de relojes, o elige Detener. La facturación sigue detenida hasta que se confirme el cambio de identidad.",
     "conflict_recovery.again": "Iniciar otro intento",

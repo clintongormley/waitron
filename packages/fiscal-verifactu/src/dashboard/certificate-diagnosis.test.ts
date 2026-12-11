@@ -145,7 +145,7 @@ it("transport loss gives no remote evidence and does not reveal exception text",
   await click(panel, "diagnosis-confirm");
   await click(panel, "diagnosis-inspect");
   await vi.waitFor(() =>
-    expect(panel.shadowRoot!.textContent).toContain("The result is unavailable"),
+    expect(panel.shadowRoot!.textContent).toContain("Request unsuccessful, please try again."),
   );
   expect(panel.shadowRoot!.textContent).not.toContain("PRIVATE_FAULT_TOKEN");
   expect(q(panel, "diagnosis-copy")).toBeNull();

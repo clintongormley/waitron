@@ -240,9 +240,7 @@ it("a Print the browser blocks does not count: it says so where a refused Copy d
   const { el, host } = await mount();
   await showKey(el);
   await userEvent.click(control(el, "print")!);
-  await expect
-    .poll(() => text(el, "print-failed"))
-    .toBe("Your browser blocked printing. Use Download instead.");
+  await expect.poll(() => text(el, "print-failed")).toBe("Your browser blocked printing.");
   expect(control(el, "kept")).toBeNull();
   expect((await axe.run(host)).violations).toEqual([]);
 });
@@ -253,9 +251,7 @@ it("says in Spanish when a Print is blocked", async () => {
   const { el } = await mount("es");
   await showKey(el);
   await userEvent.click(control(el, "print")!);
-  await expect
-    .poll(() => text(el, "print-failed"))
-    .toBe("El navegador ha bloqueado la impresión. Usa Descargar.");
+  await expect.poll(() => text(el, "print-failed")).toBe("El navegador ha bloqueado la impresión.");
 });
 
 it("Copy puts the key on the clipboard exactly as printed, and Print opens the pack Download saves", async () => {
@@ -280,9 +276,7 @@ it("a Copy the browser refuses says so under the key box, never Copied., and lea
   const { el, host } = await mount();
   await showKey(el);
   await userEvent.click(control(el, "copy")!);
-  await expect
-    .poll(() => text(el, "copy-failed"))
-    .toBe("Copy did not work. Use Download or Print.");
+  await expect.poll(() => text(el, "copy-failed")).toBe("Copy did not work.");
   expect(control(el, "copied")).toBeNull();
   expect(control(el, "kept")).toBeNull();
   expect((await axe.run(host)).violations).toEqual([]);
@@ -381,7 +375,5 @@ it("says in Spanish when a Copy is refused", async () => {
   const { el } = await mount("es");
   await showKey(el);
   await userEvent.click(control(el, "copy")!);
-  await expect
-    .poll(() => text(el, "copy-failed"))
-    .toBe("No se ha podido copiar. Usa Descargar o Imprimir.");
+  await expect.poll(() => text(el, "copy-failed")).toBe("No se ha podido copiar.");
 });

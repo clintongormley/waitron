@@ -95,12 +95,10 @@ export const clockWaitStrings = {
     deviceSet: "The box's time is now set from this device.",
     deviceSynchronised:
       "The box keeps its time over the internet, so its time is right. Correct the time on this device, then reconnect to the box.",
-    deviceSameMachine:
-      "This screen is on the box itself, so it cannot set the box's time. Open this page on a phone or computer.",
+    deviceSameMachine: "This screen is on the box itself, so it cannot set the box's time.",
     deviceLater:
       "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
-    deviceFailed:
-      "The box could not set its clock from this device. Check this device's date and time, then press This device again.",
+    deviceFailed: "The box could not set its clock from this device.",
     laterAfterSet:
       "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
     confirmWhy:
@@ -130,12 +128,10 @@ export const clockWaitStrings = {
     deviceSet: "La hora del servidor ya está puesta desde este dispositivo.",
     deviceSynchronised:
       "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
-    deviceSameMachine:
-      "Esta pantalla está en el propio servidor, así que no puede poner su hora. Abre esta página en un móvil o un ordenador.",
+    deviceSameMachine: "Esta pantalla está en el propio servidor, así que no puede poner su hora.",
     deviceLater:
       "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
-    deviceFailed:
-      "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba la fecha y la hora de este dispositivo y vuelve a pulsar Este dispositivo.",
+    deviceFailed: "El servidor no ha podido ponerse en hora con este dispositivo.",
     laterAfterSet:
       "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
     confirmWhy:
@@ -168,12 +164,10 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
   deviceSet: "El rellotge del servidor s’ha ajustat a l’hora d’aquest dispositiu.",
   deviceSynchronised:
     "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i torna’t a connectar al servidor.",
-  deviceSameMachine:
-    "Aquesta pantalla és del mateix servidor i no pot ajustar-ne el rellotge. Obre aquesta pàgina en un mòbil o un ordinador.",
+  deviceSameMachine: "Aquesta pantalla és del mateix servidor i no pot ajustar-ne el rellotge.",
   deviceLater:
     "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que ja s’ha fet servir per crear sèries de factures del local i probablement és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
-  deviceFailed:
-    "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu. Comprova la data i l’hora del dispositiu i torna a prémer Aquest dispositiu.",
+  deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu.",
   laterAfterSet:
     "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per crear sèries del local. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
   confirmWhy:
@@ -200,12 +194,10 @@ export const clockWaitValencia = {
   deviceSet: "El rellotge del servidor s’ha ajustat a l’hora d’este dispositiu.",
   deviceSynchronised:
     "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i torna’t a connectar al servidor.",
-  deviceSameMachine:
-    "Esta pantalla és del mateix servidor i no pot ajustar-ne el rellotge. Obri esta pàgina en un mòbil o un ordinador.",
+  deviceSameMachine: "Esta pantalla és del mateix servidor i no pot ajustar-ne el rellotge.",
   deviceLater:
     "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que ja s’ha fet servir per a crear sèries de factures del local i probablement és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
-  deviceFailed:
-    "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu. Comprova la data i l’hora del dispositiu i torna a prémer Este dispositiu.",
+  deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu.",
   laterAfterSet:
     "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
 } satisfies Partial<typeof clockWaitCa>;

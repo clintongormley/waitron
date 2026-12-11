@@ -284,7 +284,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "local check unavailable",
       { outcome: "refused", reason: "unavailable" },
       "bottom",
-      "The box could not check this certificate. Try again, or Cancel to stop.",
+      "The box could not check this certificate.",
     ],
     [
       "E2 wrong passphrase",
@@ -324,19 +324,19 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "E6 old encryption",
       { outcome: "refused", reason: "old_encryption", field: "file" },
       "file",
-      "This file uses an old encryption. Export it again with current encryption.",
+      "This file uses an old encryption.",
     ],
     [
       "unreadable",
       { outcome: "refused", reason: "unreadable", field: "file" },
       "file",
-      "Waitron cannot read this file. Choose the .pfx or .p12 file.",
+      "Waitron cannot read this certificate file.",
     ],
     [
       "no private key",
       { outcome: "refused", reason: "no_private_key", field: "file" },
       "file",
-      "This file has no private key. Export it again with the private key.",
+      "This file has no private key.",
     ],
     [
       "the same certificate",
@@ -354,19 +354,19 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "unreachable",
       { outcome: "refused", reason: "unreachable" },
       "bottom",
-      "Waitron could not reach AEAT. The current certificate is unchanged. Check the internet connection, then try again.",
+      "Waitron could not reach AEAT. The current certificate is unchanged.",
     ],
     [
       "E5 closed",
       { outcome: "refused", reason: "closed" },
       "bottom",
-      "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged. Try again, or choose another certificate.",
+      "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged.",
     ],
     [
       "AEAT's refusal page",
       { outcome: "refused", reason: "not_accepted" },
       "bottom",
-      "AEAT did not accept this certificate. The current certificate is unchanged. Choose another certificate, or Cancel to stop.",
+      "AEAT did not accept this certificate. The current certificate is unchanged.",
     ],
     [
       "AEAT's numbered refusal",
@@ -376,7 +376,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "bottom",
-      "AEAT refused this certificate for B12345678 (4112). The current certificate is unchanged. Choose another certificate, or Cancel to stop.",
+      "AEAT refused this certificate for B12345678 (4112). The current certificate is unchanged.",
     ],
     [
       "a SOAP fault",
@@ -392,19 +392,19 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "an HTTP error",
       { outcome: "refused", reason: "aeat_http", details: { status: 503 } },
       "bottom",
-      "AEAT answered with HTTP error 503. The current certificate is unchanged. Check the internet connection or choose another file. Select Save to check again, or Cancel to stop.",
+      "AEAT answered with HTTP error 503. The current certificate is unchanged.",
     ],
     [
       "anything else",
       { outcome: "refused", reason: "check_failed" },
       "bottom",
-      "The check with AEAT failed for an unexpected reason. The current certificate is unchanged. Check the internet connection or choose another file. Select Save to check again, or Cancel to stop.",
+      "Request unsuccessful, please try again.",
     ],
     [
       "a reason this copy does not know",
       { outcome: "refused", reason: "something_new" },
       "bottom",
-      "The check with AEAT failed for an unexpected reason. The current certificate is unchanged. Check the internet connection or choose another file. Select Save to check again, or Cancel to stop.",
+      "Request unsuccessful, please try again.",
     ],
   ];
 
@@ -474,11 +474,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "bottom",
       "This box does not send records to AEAT, so it needs no certificate.",
     ],
-    [
-      "fiscal.certificate_request_invalid",
-      "bottom",
-      "Waitron could not read this request. Choose the file again and try again.",
-    ],
+    ["fiscal.certificate_request_invalid", "bottom", "Waitron could not read this request."],
     ["connection.failed", "bottom", CONNECTION_FAILED],
   ];
 
@@ -605,7 +601,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   it.each([
     [
       { outcome: "refused", reason: "not_accepted" },
-      "La AEAT no ha aceptado este certificado. El certificado actual no cambia. Elige otro certificado o pulsa Cancelar para parar.",
+      "La AEAT no ha aceptado este certificado. El certificado actual no cambia.",
     ],
     [
       {
@@ -613,7 +609,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         reason: "aeat_refused",
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
-      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112). El certificado actual no cambia. Elige otro certificado o pulsa Cancelar para parar.",
+      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112). El certificado actual no cambia.",
     ],
   ] satisfies Array<[InstallAnswerView, string]>)(
     "says AEAT's refusal in Spanish (%o)",
@@ -818,25 +814,21 @@ describe("certificate check self-service choices", () => {
         });
         await filled(dialog);
         await press(dialog);
-        const sentence = t(
+        const fallback =
+          language === "en"
+            ? "Request unsuccessful, please try again."
+            : "No se pudo completar la solicitud. Inténtalo de nuevo.";
+        const sentence =
           refusal.reason === "aeat_http"
-            ? "aeat_certificate.refused.aeat_http"
-            : "aeat_certificate.refused.check_failed",
-          refusal.details,
-        );
+            ? language === "en"
+              ? "AEAT answered with HTTP error 403. The current certificate is unchanged."
+              : "La AEAT ha respondido con el error HTTP 403. El certificado actual no cambia."
+            : fallback;
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
-        expect(sentence).toContain(t("aeat_certificate.dialog.save"));
-        expect(sentence).toContain(t("aeat_certificate.dialog.cancel"));
-        if (language === "en") {
-          expect(sentence).toContain("Select Save to check again, or Cancel to stop.");
-          expect(sentence).not.toMatch(/ask|administrator|support/i);
-        } else {
-          expect(sentence).toBe(
-            refusal.reason === "aeat_http"
-              ? "La AEAT ha respondido con el error HTTP 403. El certificado actual no cambia. Comprueba la conexión a internet o elige otro archivo. Pulsa Guardar para repetir la comprobación o Cancelar para parar."
-              : "La comprobación con la AEAT ha fallado por un motivo inesperado. El certificado actual no cambia. Comprueba la conexión a internet o elige otro archivo. Pulsa Guardar para repetir la comprobación o Cancelar para parar.",
-          );
-        }
+        expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save"));
+        expect(text(q(dialog, "[data-test=certificate-cancel]"))).toBe(
+          t("aeat_certificate.dialog.cancel"),
+        );
         expect(fileField(dialog).files[0]?.name).toBe("bar-lucia-2026.p12");
         expect(passField(dialog).value).toBe(" cert pass 9 ");
         expect(reads()).toBe(1);
@@ -871,16 +863,14 @@ describe("certificate check self-service choices", () => {
       });
       await filled(dialog);
       await press(dialog);
-      await vi.waitFor(() =>
-        expect(actions(dialog).error).toBe(t("aeat_certificate.refused.check_failed")),
+      const sentence =
+        language === "en"
+          ? "Request unsuccessful, please try again."
+          : "No se pudo completar la solicitud. Inténtalo de nuevo.";
+      await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
+      expect(text(q(dialog, "[data-test=certificate-cancel]"))).toBe(
+        t("aeat_certificate.dialog.cancel"),
       );
-      expect(actions(dialog).error).toContain(t("aeat_certificate.dialog.cancel"));
-      if (language === "en") expect(actions(dialog).error).toContain("or Cancel to stop.");
-      else {
-        expect(actions(dialog).error).toBe(
-          "La comprobación con la AEAT ha fallado por un motivo inesperado. El certificado actual no cambia. Comprueba la conexión a internet o elige otro archivo. Pulsa Guardar para repetir la comprobación o Cancelar para parar.",
-        );
-      }
       const close = closed(dialog);
       await userEvent.click(q(dialog, "[data-test=certificate-cancel]"));
       await close;

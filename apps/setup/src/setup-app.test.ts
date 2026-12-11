@@ -5046,7 +5046,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       "promotion.break_glass_invalid",
       { masterKeyId: "13b5f8e1798205df", keyNumber: 2, keyName: "2026-11-02 · QZJV" },
       "masterKey",
-      "Wrong master key. Use the one dated 2026-11-02 · QZJV.",
+      "Wrong master key. The expected key is dated 2026-11-02 · QZJV.",
     ],
   ])(
     "returns the archive refusal %s %o under the %s field, leaving Restore working",
@@ -5112,14 +5112,16 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBe("nodeRecoverySecret");
-    expect(screen.errorMessage).toBe("Wrong master key. Use the one dated 2026-11-02 · QZJV.");
+    expect(screen.errorMessage).toBe(
+      "Wrong master key. The expected key is dated 2026-11-02 · QZJV.",
+    );
     expect(messageUnder(screen, "master-key")).toBe("");
   });
 
   it("a backup file whose copy needs another master key asks for it in a second field after Review, and Restore sends it as nodeRecoverySecret beside the file's key", async () => {
     const fileKey = MASTER_KEY;
     const copyKey = REVIEWED_CREDENTIALS.nodeRecoverySecret;
-    const named = "Wrong master key. Use the one dated 2026-11-02 · QZJV.";
+    const named = "Wrong master key. The expected key is dated 2026-11-02 · QZJV.";
     const restore = vi
       .fn()
       .mockRejectedValueOnce({
