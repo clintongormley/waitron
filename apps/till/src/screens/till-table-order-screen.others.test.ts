@@ -203,7 +203,7 @@ describe("till-table-order-screen: other people's drafts", () => {
 });
 
 describe("till-table-order-screen: Take over draft", () => {
-  it("shows Order when a bill refusal reveals another draft during menu browsing", async () => {
+  it("shows Order when another draft is revealed during menu browsing", async () => {
     const { el, host } = await mount({ otherDrafts: [alexs()] });
     await resizeTestWindow(390);
     host.style.width = "390px";

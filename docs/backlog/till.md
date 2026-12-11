@@ -855,7 +855,8 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
     The server accepts a quantity in the line's precision for serve and undo. Finish table
     passes the unserved amount to cancellation with the charge kept. For a line with decimal
     places the server requires the whole available amount.
-    [Till serve and undo](../../apps/till/src/screens/till-table-order-service-dialogs.ts),
+    [Till serve](../../apps/till/src/widgets/sent-orders.ts),
+    [Till undo served](../../apps/till/src/screens/till-table-order-service-dialogs.ts),
     [server serve and undo](../../apps/server/src/working-order-serving.ts),
     [zero-decimal measure test](../../packages/menu/src/units.operations.test.ts),
     [Finish table](../../apps/server/src/finish-party-service.ts),
