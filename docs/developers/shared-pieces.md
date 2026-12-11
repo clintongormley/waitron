@@ -8,7 +8,7 @@ see [Primitives](design-system.md#primitives).
 ## Actions and choices
 
 - `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and style either mode through the `button` part. See **Pay**, **Searching…**, the greyed-out **Pay** and **Charge** beside it, and **Dialog examples**.
-- `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples. `--wt-icon-tooltip-above: 1` opens its label above it.
+- `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples. `--wt-icon-tooltip-above: 1` opens its label above it; `--wt-icon-tooltip-end: 1` ends the label where the button ends.
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
 - `pairedHeadingTick` draws the green check beside a paired device or card reader’s name in Dashboard. [Source](../../packages/ui/src/paired-heading.ts)
 - `largeSuccessMark` draws a check on a solid green disc above the device’s pairing confirmation, Paid, the refund’s done screen and the drawer close’s done screen. [Source](../../packages/ui/src/success-mark.ts)

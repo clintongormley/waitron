@@ -1514,7 +1514,8 @@ button's `aria-pressed` or `aria-expanded`. Its name is its `aria-label`; an `ar
 `pointerenter`, `pointerleave`, `focus` and `blur`: while the pointer is on it or it has focus,
 Escape hides the tooltip, which can show again once both have left (WCAG 1.4.13). Binding it also
 means a click on a showing tooltip does not press its button. Set `--wt-icon-tooltip-above: 1` on an
-ancestor to open the tooltip above the button, where below it would cover another control.
+ancestor to open the tooltip above the button, where below it would cover another control, and
+`--wt-icon-tooltip-end: 1` to end it where the button ends, for a button at a trailing edge.
 
 ### Password visibility
 

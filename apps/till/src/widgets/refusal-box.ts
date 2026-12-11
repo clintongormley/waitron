@@ -31,7 +31,7 @@ interface Refusal {
 }
 
 /** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
- * label opens upward, off the buttons below. */
+ * label opens upward, off the buttons below, and ends where ✕ ends. */
 export const refusalStackStyles = css`
   [data-refusal-stack] {
     display: flex;
@@ -41,6 +41,7 @@ export const refusalStackStyles = css`
     --wt-floating-refusal-position: static;
     --wt-floating-refusal-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     --wt-icon-tooltip-above: 1;
+    --wt-icon-tooltip-end: 1;
   }
 
   [data-refusal-stack] > wt-banner {
