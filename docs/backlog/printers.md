@@ -203,6 +203,8 @@ bytes (21,708 bytes each on average) and its 29,646 drawer jobs held 148,230 byt
 each). The [A1544 bench](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-16-a1544-memory-measurement.md) built this
 venue at commit `30c1c1c564` with 250 bills a day and seed 1.
 
+<a id="reprint-kitchen-tickets-and-other-printouts-laid-out-again-for-any-printer"></a>
+
 ## Reprint the remaining printouts laid out again for the chosen printer
 
 - **Payment slips.** The till can print a fresh slip. Print queue can resend the saved slip on its original printer.
