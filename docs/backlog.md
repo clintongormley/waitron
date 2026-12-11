@@ -791,7 +791,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   item mentions are still open. A saved invoice address opens its preview over the dated Invoices
   list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
   numbers in Order details and invoice rows in customer search open the preview for their issue
-  day. Filing case rows and their eye icons open the case over Fiscal filing. Mentions of filing
+  day. Filing case rows and their › chevrons open the case over Fiscal filing. Mentions of filing
   cases still need links.
   The dashboard's To approve and Hours pages open a worker's day, and a finished day, in the editor
   with no address (left by A1817-2 cut 6). Lane H.
