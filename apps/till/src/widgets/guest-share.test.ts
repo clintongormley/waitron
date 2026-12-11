@@ -565,7 +565,13 @@ describe("a guest's share on a phone", () => {
         for (const share of [plain, typed, largest]) {
           await setShare(el, share);
           await measured();
-          expectWholeTiles(el, `${width}×${height}, share ${share.amount}`);
+          const at = `${width}×${height}, share ${share.amount}`;
+          expectWholeTiles(el, at);
+          for (const tile of root(el).querySelectorAll("[data-guest-tip]")) {
+            const box = (part: string) =>
+              tile.shadowRoot!.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
+            expect(box("hint").top, at).toBeGreaterThanOrEqual(box("label").bottom - 0.5);
+          }
         }
       }
     });
@@ -581,6 +587,8 @@ describe("a guest's share on a phone", () => {
           await setShare(el, share);
           await fitted();
           expectWholeTiles(el, `share ${share.amount}`);
+          const when = root(el).querySelector("[data-guest-when]")!;
+          expect(when.scrollHeight, `share ${share.amount}`).toBe(when.clientHeight);
         }
       });
   }
@@ -606,17 +614,32 @@ describe("a guest's share on a phone", () => {
         }
       });
 
-  it("leaves the venue's name out at 360×760 with text at 130% where a long table name would put a tip under the foot", async () => {
-    await usePhoneFont();
-    const table =
-      "Terrace beside the old fountain, under the vine, by the garden gate and the well";
-    const over = { language: "es-ES", table };
-    const el = await mountAt([360, 760], typed, over, 130);
-    await fitted();
-    expectWholeTiles(el, table);
-    expect(panel(el).hasAttribute("data-crowded")).toBe(true);
-    expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
-  });
+  it.each([
+    [360, 760, 130, typed],
+    [360, 640, 115, largest],
+    [360, 640, 130, largest],
+  ] as const)(
+    "keeps every tip above the foot at %i×%i with text at %i% and a long table name, which scrolls into view",
+    async (width, height, scale, share) => {
+      await usePhoneFont();
+      const table =
+        "Terrace beside the old fountain, under the vine, by the garden gate and the well";
+      const el = await mountAt([width, height], share, { language: "es-ES", table }, scale);
+      await fitted();
+      expectWholeTiles(el, table);
+      expect(panel(el).hasAttribute("data-crowded")).toBe(true);
+      expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
+      const when = root(el).querySelector<HTMLElement>("[data-guest-when]")!;
+      expect(["auto", "scroll"]).toContain(getComputedStyle(when).overflowY);
+      const words = document.createRange();
+      words.selectNodeContents(when);
+      when.scrollTop = when.scrollHeight;
+      expect(words.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        when.getBoundingClientRect().bottom + 0.5,
+      );
+      expect(when.textContent).toContain(table);
+    },
+  );
 
   /** The space between the lowest ink of Custom amount's label and the tile's bottom border, and how
    * many lines the label takes. A text rectangle ends at the font's descent, not at the ink's. */
