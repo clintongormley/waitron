@@ -161,7 +161,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await toTake(el);
     expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
       "label",
-      "Does this payer want their own receipt or invoice for this amount?",
+      "Receipt for this amount",
     );
     await answerOwnReceipt(el, "yes");
     await reviewAmount(el);
@@ -267,10 +267,7 @@ describe("till-app: a part payer's own full invoice", () => {
     });
     await toTake(el);
     const receiptChoice = inDialog(el, "[data-amount-receipt] wt-segmented-control");
-    expect(receiptChoice).toHaveProperty(
-      "label",
-      "Does this payer want their own receipt for this amount?",
-    );
+    expect(receiptChoice).toHaveProperty("label", "Receipt for this amount");
     await answerOwnReceipt(el, "yes");
     expect(receiptChoice).toHaveProperty("value", "separate");
     await reviewAmount(el);

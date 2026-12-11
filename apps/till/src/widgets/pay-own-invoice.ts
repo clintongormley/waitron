@@ -42,14 +42,6 @@ export function ownInvoiceAt(view: OwnReceiptView, applied: string): PayItemsInv
   return own?.overLimit === undefined || receiptAllowed(view, applied) ? own : own.overLimit;
 }
 
-/** Whether a payer's own receipt can lead to a full invoice for a payment of `applied`. */
-export function ownMayBeInvoice(view: OwnReceiptView, applied: string): boolean {
-  const own = ownInvoiceAt(view, applied);
-  return (
-    view.savedInvoice !== null || (own !== null && (view.invoiceChoiceOffered || own.line !== null))
-  );
-}
-
 export function renderOwnReceiptChoice(
   view: OwnReceiptView,
   asked: OwnReceiptAnswer,
