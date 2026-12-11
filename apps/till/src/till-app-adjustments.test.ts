@@ -67,6 +67,11 @@ import type { ZoneOffers } from "./api/menu-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { openSentDetails } from "../test/open-sent-row.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  approvalIn,
+  chooseApprover,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 
 const zone: FloorZone = {
   id: "z1",
@@ -345,8 +350,7 @@ const tableOrder = (el: TillApp) =>
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 const adjustmentSheet = (el: TillApp) =>
   el.shadowRoot!.querySelector("till-discount-sheet, till-extra-cancel-sheet");
-const approval = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+const approval = (el: TillApp) => approvalIn(el);
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
@@ -463,15 +467,8 @@ const applied = () =>
 
 async function pinPad(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
-  override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-  await override.updateComplete;
-  for (const digit of digits) {
-    override
-      .shadowRoot!.querySelector("till-numeric-pad")!
-      .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!
-      .click();
-    await override.updateComplete;
-  }
+  await chooseApprover(override, "m-1");
+  await typeApproverPin(override, digits);
   await press(el, override.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
 }
 
@@ -1668,6 +1665,58 @@ describe("till-app: service cancellation consent", () => {
     emit(cancelDialog(el)!, "cancel-item-choice", offBillChoice());
     await flush(el);
   }
+  it("asks the approver's PIN inside the Cancel sheet, sends the same cancel, and opens no drawer", async () => {
+    const methods = apiFor(consent(), {
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+    });
+    const { el } = await mountApp(methods);
+    await openTable4(el);
+    await openCancel(el);
+    await submitOffBill(el);
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+    expect(
+      cancelDialog(el)!.shadowRoot!.querySelectorAll("till-supervisor-override-dialog"),
+    ).toHaveLength(1);
+    await pinPad(el, "5678");
+    expect(methods.cancelItem).toHaveBeenCalledOnce();
+    expect(methods.cancelItem.mock.calls[0]![2]).toEqual({
+      quantity: "1",
+      outcome: "remove_charge",
+      expectedPartyRevision: 3,
+      expectedBillRevision: 6,
+      expectedEdit: billEdit,
+      expectedContext: consent().context,
+      submissionId: expect.any(String),
+      reasonId: "r-mistake",
+      note: "Wrong dish",
+      approver: { personId: "m-1", pin: "5678" },
+    });
+    expect(api.openDrawer).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing and leaves no question open when the till locks with a PIN half typed", async () => {
+    const activity = sessionActivityStub();
+    const methods = apiFor(consent(), {
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+    });
+    const { el } = await mountApp(methods, activity);
+    await openTable4(el);
+    await openCancel(el);
+    await submitOffBill(el);
+    const step = approval(el)!;
+    await chooseApprover(step, "m-1");
+    await typeApproverPin(step, "12");
+    (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    expect(cancelDialog(el)).toBeNull();
+    expect(approval(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(methods.cancelItem).not.toHaveBeenCalled();
+  });
+
   it.each(["en-GB", "es-ES"])(
     "keeps a fingerprint refusal and its cancellation choice retryable in %s",
     async (locale) => {
@@ -3606,16 +3655,13 @@ describe("till-app: service cancellation consent", () => {
         await openTable4(el, locale === "es" ? "es-ES" : "en-GB");
         await chooseRefund(el);
         const prompt = approval(el)!;
-        await prompt.updateComplete;
-        await userEvent.click(
-          prompt.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!,
-        );
-        await prompt.updateComplete;
-        const shell = prompt.shadowRoot!.querySelector("wt-dialog")!;
-        await shell.updateComplete;
-        const native = shell.shadowRoot!.querySelector("dialog")!;
-        expect(native.open).toBe(true);
-        const rect = native.getBoundingClientRect();
+        await chooseApprover(prompt, "m-1");
+        const stepSheet = el
+          .shadowRoot!.querySelector("till-cancel-sheet")!
+          .shadowRoot!.querySelector("wt-step-sheet")!;
+        const panel = stepSheet.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        await expect.poll(() => panel.getBoundingClientRect().height).toBeGreaterThan(0);
+        const rect = panel.getBoundingClientRect();
         expect(rect.left).toBeGreaterThanOrEqual(0);
         expect(rect.right).toBeLessThanOrEqual(width);
         expect(rect.top).toBeGreaterThanOrEqual(0);

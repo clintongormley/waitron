@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { ItemCancellation } from "../screens/item-cancellation.js";
 import { cancelRowPortions, type CancelItemChoice } from "../state/cancel-answers.js";
@@ -8,7 +8,6 @@ import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import "./cancel-sheet.js";
 import { countedNameText } from "./dish-format.js";
 import { counterStep, sentDishStep } from "./sent-dish-step.js";
-import "./supervisor-override-dialog.js";
 
 export interface CancelSheetView {
   /** Where the table or Counter screen is drawn. */
@@ -26,7 +25,7 @@ export interface CancelSheetView {
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
-  /** The PIN window's cancel: closes it, leaving the sheet as it was. */
+  /** The approval step's Cancel: drops it, leaving the sheet on the step before. */
   cancelApproval: (event: Event) => void;
   /** Whether `open` is still the cancellation being shown. */
   showing: () => boolean;
@@ -42,15 +41,15 @@ function dishSheetHeading(open: CancellingItem): string {
   return countedNameText(n, open.name);
 }
 
-/** Cancel… for a sent dish, as a step sheet with the PIN window over it: a table's where the dish's
- * ⋮ sheet was, whose Back reopens that sheet; the Counter's with no Back on its answers. */
+/** Cancel… for a sent dish, as a step sheet, an approver's PIN among its steps: a table's where the
+ * dish's ⋮ sheet was, whose Back reopens that sheet; the Counter's with no Back on its answers. */
 export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const { open, cancellation } = view;
   const refundAvailable = cancellation.cancellationRefundAvailable(open);
   const refundAtTill =
     !refundAvailable &&
     open.refundableTenders.some((row) => cancellation.cancellationPaymentAvailable(row));
-  const busy = open.busy || open.approval !== undefined;
+  const busy = open.busy;
   const choose = (event: CustomEvent<CancelItemChoice>) =>
     void cancellation.onCancelItemChoice(event);
   const reasons = (event: Event) => void cancellation.loadCancelReasons(event);
@@ -64,7 +63,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
         view.dismissed,
       )
     : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
-  const sheet = html`<till-cancel-sheet
+  return html`<till-cancel-sheet
     style=${styleMap(step.style)}
     .anchor=${step.anchor}
     .floor=${step.floor}
@@ -88,23 +87,15 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .preparationStarted=${open.preparationStarted === true}
     .amounts=${open.amounts}
     .stop=${open.stop?.bill ?? null}
+    .approval=${open.approval ?? null}
     @cancel-item-choice=${choose}
     @cancel-item-confirm=${(event: Event) => void cancellation.onCancelItemConfirm(event)}
     @cancel-item-reasons=${reasons}
     @cancel-item-close=${step.dismiss}
     @cancel-item-back=${step.back}
     @remove-discount=${view.removeBelowPaid}
+    @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) =>
+      void cancellation.onCancelApprover(event, open)}
+    @override-cancel=${view.cancelApproval}
   ></till-cancel-sheet>`;
-  return html`${sheet}${
-    open.approval === undefined
-      ? nothing
-      : html` <till-supervisor-override-dialog
-          data-cancel-approval
-          .authorizers=${open.approval.authorizers}
-          .error=${open.approval.error}
-          @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) =>
-            void cancellation.onCancelApprover(event, open)}
-          @override-cancel=${view.cancelApproval}
-        ></till-supervisor-override-dialog>`
-  }`;
 }

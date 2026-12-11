@@ -24,6 +24,7 @@ import "./wt-step-sheet.js";
 import "./wt-answer-row.js";
 import "./wt-count-row.js";
 import "./wt-dialog.js";
+import "./wt-combobox.js";
 import "./wt-form-actions.js";
 import type { WtDialog } from "./wt-dialog.js";
 import { surfaceOutside } from "../modal-layer.js";
@@ -753,6 +754,31 @@ describe("events", () => {
       ["wt-step-sheet-dismiss", { reason: "backdrop" }],
     ]);
     expect(clicks).toEqual([heading]);
+  });
+
+  it("closes only a list open inside it for a tap on the dimmed page, and the sheet at the next", async () => {
+    const el = await openSheet(
+      "",
+      `<wt-combobox label="Who approves" search="never"></wt-combobox>`,
+    );
+    const seen: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) =>
+      seen.push((event as CustomEvent<{ reason: string }>).detail.reason),
+    );
+    const field = el.querySelector("wt-combobox")!;
+    field.options = [
+      { value: "m-1", label: "Marta" },
+      { value: "m-2", label: "Pau" },
+    ];
+    await field.updateComplete;
+    const list = field.shadowRoot!.querySelector("[popover]")!;
+    await userEvent.click(field.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+    await expect.poll(() => list.matches(":popover-open")).toBe(true);
+    await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
+    await expect.poll(() => list.matches(":popover-open")).toBe(false);
+    expect(seen).toEqual([]);
+    await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
+    expect(seen).toEqual(["backdrop"]);
   });
 
   it.each(["claimed by a row", "used for text composition"])(

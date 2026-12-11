@@ -353,6 +353,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
    * change to `error` re-arms it. */
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("error")) {
+      // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
+      if (this.step && this.selected === undefined && this.error !== null)
+        this.selected = this.authorizers.find(({ personId }) => personId === this.error!.personId);
       this.dismissed = false;
       this.#wait.stop();
       const seconds = this.#refusalFor(this.selected)?.retryAfterSeconds ?? 0;

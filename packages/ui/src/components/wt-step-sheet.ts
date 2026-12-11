@@ -777,10 +777,24 @@ export class WtStepSheet extends LitElement {
     return false;
   };
 
+  #listOpenAtPress = false;
+
+  /** The browser closes an open list on the press itself, so the click that follows can no longer
+   * see that it was open. */
+  private onLayerPointerdown(event: PointerEvent): void {
+    this.#listOpenAtPress =
+      event.target === this.layer &&
+      [...drawnElements(this.sheet, undefined, true)].some((element) =>
+        element.matches("[popover]:popover-open"),
+      );
+  }
+
   private onLayerClick(event: MouseEvent): void {
+    const listOpen = this.#listOpenAtPress;
+    this.#listOpenAtPress = false;
     if (event.target !== this.layer) return;
     event.stopPropagation();
-    this.#dismiss("backdrop");
+    if (!listOpen) this.#dismiss("backdrop");
   }
 
   // Keep the first touch in the grip when Chromium searches for a tappable target.
@@ -914,6 +928,7 @@ export class WtStepSheet extends LitElement {
       : html`<div
           part="layer"
           popover="manual"
+          @pointerdown=${this.onLayerPointerdown}
           @click=${this.onLayerClick}
           @keydown=${this.onKeydown}
         >

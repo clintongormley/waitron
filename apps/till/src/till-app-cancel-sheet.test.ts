@@ -27,6 +27,11 @@ import type { TillApp } from "./till-app.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  approvalIn,
+  chooseApprover,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 
 const fired = "2026-09-28T19:50:00.000Z";
 const sentWine = {
@@ -1384,8 +1389,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     cancelSheet(el)?.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
       "[data-cancel-confirm]",
     ) ?? null;
-  const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector<HTMLElement>("till-supervisor-override-dialog");
+  const approval = (el: TillApp) => approvalIn(el);
   const sentBody = (cancelItem: { mock: { calls: unknown[][] } }, call: number) =>
     cancelItem.mock.calls[call]![2] as Record<string, unknown>;
 
@@ -1532,6 +1536,127 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(previewAdjustment).toHaveBeenCalledOnce();
     expect(listApprovers).toHaveBeenCalledOnce();
     expect(approval(el)).toBeNull();
+  });
+
+  const needsPin = () =>
+    vi.fn().mockResolvedValue({
+      reduction: "1.00",
+      nominalValue: "1.00",
+      needsApproval: { by: "served", permission: "adjustment.approve" },
+      billTotal: { before: "8.50", after: "7.50" },
+      lines: [],
+    });
+  const martaOnly = () => vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]);
+  /** Chooses Marta, types `pin` and presses Authorise on the step, as a person does. */
+  async function authorise(el: TillApp, pin: string) {
+    const step = approval(el)!;
+    await chooseApprover(step, "m-1");
+    await typeApproverPin(step, pin);
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+    await flush(el);
+  }
+  async function askedForPin(el: TillApp) {
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    await expect.poll(() => approval(el)).not.toBeNull();
+  }
+
+  it("ignores a second tap on the stop's button that follows Authorise at once, and sends a later one", async () => {
+    const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem,
+    });
+    await askedForPin(el);
+    await authorise(el, "5678");
+    await expect.poll(() => confirmButton(el)).not.toBeNull();
+    await userEvent.click(confirmButton(el)!);
+    await flush(el);
+    expect(cancelItem).toHaveBeenCalledTimes(1);
+    await tapInSheet(el, "[data-cancel-confirm]");
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
+    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
+  });
+
+  it("goes back to the PIN step saying Wrong PIN. when the stop's button is refused for the PIN", async () => {
+    const listApprovers = martaOnly();
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce(wouldClose)
+      .mockRejectedValueOnce({ code: "pin.invalid" })
+      .mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers,
+      cancelItem,
+    });
+    await askedForPin(el);
+    await authorise(el, "5678");
+    await tapInSheet(el, "[data-cancel-confirm]");
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
+    await expect.poll(() => approval(el)).not.toBeNull();
+    const step = approval(el)!;
+    await expect
+      .poll(() => step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe("Wrong PIN.");
+    expect(confirmButton(el)).toBeNull();
+    expect(stepSheet(el).heading).toBe(t("override.title"));
+    await typeApproverPin(step, "1234");
+    pastEarlyPress();
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(3);
+    expect(sentBody(cancelItem, 2)).toEqual({
+      ...sentBody(cancelItem, 0),
+      approver: { personId: "m-1", pin: "1234" },
+      submissionId: expect.any(String),
+    });
+    expect(listApprovers).toHaveBeenCalledOnce();
+  });
+
+  it("closes the sheet on Escape at the PIN step with nothing typed, sending nothing, focus back on the order", async () => {
+    const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem,
+    });
+    await askedForPin(el);
+    await expect.poll(() => approval(el)!.matches(":focus-within")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(cancelItem).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
+    await expect.poll(() => panelOf(el).matches(":focus-within")).toBe(true);
+  });
+
+  it("lets an approver be chosen and a PIN typed and sent on a sideways phone", async () => {
+    await page.viewport(844, 390);
+    try {
+      const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+        cancelItem,
+      });
+      await askedForPin(el);
+      const step = approval(el)!;
+      await expect.poll(() => stepSheet(el).hasAttribute("data-sheet-panel")).toBe(false);
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+      for (const digit of "5678")
+        await userEvent.click(
+          step
+            .shadowRoot!.querySelector("till-numeric-pad")!
+            .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
+        );
+      await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+      await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+      expect(sentBody(cancelItem, 0)).toMatchObject({ approver: { personId: "m-1", pin: "5678" } });
+    } finally {
+      await page.viewport(1280, 900);
+    }
   });
 
   it("sends another answer chosen after Back from the stop at once, with no stop and nothing confirmed", async () => {

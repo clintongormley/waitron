@@ -83,6 +83,8 @@ export interface CancellingItem {
     bill: CancelWouldClose["billTotal"];
     command: CancelItemRequest;
     choice: CancelItemChoice;
+    /** Who could approve the PIN the cancel was sent with, for asking again if it is refused. */
+    authorizers?: StaffMember[];
   };
 }
 

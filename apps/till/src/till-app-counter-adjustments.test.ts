@@ -41,7 +41,6 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillExtraCancelSheet } from "./widgets/extra-cancel-sheet.js";
-import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrder, HeldOrderSummary } from "./api/orders-api.js";
@@ -49,6 +48,11 @@ import type { AdjustmentPreview, AdjustmentReason, TillSaleResult } from "./api/
 import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  approvalIn,
+  chooseApprover,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 
 // Discount…, Discount the bill and Cancel on a stored counter order, through the app: the dialog is the
 // table's, and after an answer the basket is loaded again from the server (B11c).
@@ -362,8 +366,7 @@ const inBasket = (el: TillApp, selector: string) =>
   basket(el).shadowRoot!.querySelector<HTMLElement>(selector);
 const shell = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("till-shell")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
-const approval = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+const approval = (el: TillApp) => approvalIn(el);
 
 async function press(el: TillApp, target: HTMLElement): Promise<void> {
   target.click();
@@ -595,15 +598,8 @@ const applied = () =>
 
 async function pinPad(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
-  override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-  await override.updateComplete;
-  for (const digit of digits) {
-    override
-      .shadowRoot!.querySelector("till-numeric-pad")!
-      .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!
-      .click();
-    await override.updateComplete;
-  }
+  await chooseApprover(override, "m-1");
+  await typeApproverPin(override, digits);
   await press(el, override.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
 }
 

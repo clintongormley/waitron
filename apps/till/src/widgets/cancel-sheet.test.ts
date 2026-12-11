@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -8,6 +8,7 @@ import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillCancelSheet } from "./cancel-sheet.js";
+import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import "./cancel-sheet.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
@@ -703,4 +704,144 @@ it("says when the dish cannot be cancelled here", async () => {
     t("cancel_item.unavailable"),
   );
   expect(root(el).querySelector("wt-answer-row")).toBeNull();
+});
+
+describe("the approval step", () => {
+  const marta = { personId: "m-1", displayName: "Marta" };
+  const asked = () => ({ authorizers: [marta], error: null });
+  const step = (el: TillCancelSheet) =>
+    root(el).querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+  const what = (el: TillCancelSheet) =>
+    root(el).querySelector("[data-approval-what]")?.textContent?.trim();
+  async function askApproval(el: TillCancelSheet) {
+    el.approval = asked();
+    await settle(el);
+    await step(el)?.updateComplete;
+  }
+  async function dropApproval(el: TillCancelSheet) {
+    el.approval = null;
+    await settle(el);
+  }
+
+  it.each(["en", "es"] as const)(
+    "draws Approval needed and what is approved in place of the step, with nothing else (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await mount({
+        backLabel: "Croquetas",
+        belowPaid: {
+          sentence: "Cancelling it would leave the bill below what was paid.",
+          removals: [{ discountId: "d1", label: "Remove", name: "10% off", removed: "x" }],
+          removing: null,
+        },
+      });
+      await tap(el, answer("cancel.started_no_charge"));
+      await tap(el, '[data-reason="house"]');
+      el.refusal = "Not now";
+      await askApproval(el);
+      const words = `${t("cancel.started_no_charge")} · 1 Croquetas · House`;
+      expect(sheet(el).heading).toBe(t("override.title"));
+      expect(what(el)).toBe(words);
+      expect(sheet(el).nameDetail).toBe(words);
+      expect(step(el)!.hasAttribute("step")).toBe(true);
+      expect(step(el)!.hasAttribute("data-sheet-keep")).toBe(true);
+      expect(step(el)!.authorizers).toEqual([marta]);
+      expect(root(el).querySelector("wt-answer-row, [data-reason]")).toBeNull();
+      expect(root(el).querySelector("[data-cancel-below-paid]")).toBeNull();
+      expect(sheet(el).message).toBe("");
+      expect(sheet(el).backLabel).toBe("");
+    },
+  );
+
+  it("says no reason in what is approved when none was chosen", async () => {
+    const { el } = await mount();
+    await tap(el, answer("cancel.started_charge"));
+    await tap(el, "[data-no-reason]");
+    await askApproval(el);
+    expect(what(el)).toBe(`${t("cancel.started_charge")} · 1 Croquetas`);
+  });
+
+  it("goes back to the reasons it came from when the approval goes", async () => {
+    const { el } = await mount();
+    await tap(el, answer("cancel.started_no_charge"));
+    await tap(el, '[data-reason="house"]');
+    await askApproval(el);
+    await dropApproval(el);
+    expect(step(el)).toBeNull();
+    expect(sheet(el).heading).toBe(t("cancel.why"));
+    expect(labels(el)).toContain("House");
+    expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas`);
+  });
+
+  it("goes back to Why? (optional) after No reason", async () => {
+    const { el } = await mount();
+    await tap(el, answer("cancel.started_charge"));
+    await tap(el, "[data-no-reason]");
+    await askApproval(el);
+    await dropApproval(el);
+    expect(sheet(el).heading).toBe(t("cancel.why_optional"));
+  });
+
+  it("goes back to a few words with the note still there", async () => {
+    const { el } = await mount();
+    await tap(el, answer("cancel.started_no_charge"));
+    await tap(el, '[data-reason="other"]');
+    root(el)
+      .querySelector("wt-input")!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "burnt" }, bubbles: true, composed: true }),
+      );
+    await settle(el);
+    await tap(el, "[data-few-words-confirm]");
+    await askApproval(el);
+    expect(what(el)).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas · Other`);
+    await dropApproval(el);
+    expect(sheet(el).heading).toBe(t("cancel.few_words"));
+    expect(root(el).querySelector<HTMLElement & { value: string }>("wt-input")!.value).toBe(
+      "burnt",
+    );
+  });
+
+  it("takes a second choice after the approval is dropped, though busy never changed while it was asked", async () => {
+    const { el, calls } = await mount();
+    await tap(el, answer("cancel.started_no_charge"));
+    await tap(el, '[data-reason="house"]');
+    expect(calls).toHaveLength(1);
+    await askApproval(el);
+    await dropApproval(el);
+    await tap(el, '[data-reason="house"]');
+    expect(calls).toHaveLength(2);
+  });
+
+  it("goes from the stop back to the reason when the host asks for the PIN again and drops the stop", async () => {
+    const { el } = await mount();
+    await tap(el, answer("cancel.started_no_charge"));
+    await tap(el, '[data-reason="house"]');
+    await stopWith(el, bill);
+    el.stop = null;
+    await askApproval(el);
+    expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+    expect(step(el)).not.toBeNull();
+    await dropApproval(el);
+    expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+    expect(sheet(el).heading).toBe(t("cancel.why"));
+  });
+
+  it("passes the host's busy to the step, and a dismiss while busy closes nothing", async () => {
+    const { el, events } = await mount();
+    await tap(el, answer("cancel.started_no_charge"));
+    await tap(el, '[data-reason="house"]');
+    await askApproval(el);
+    el.busy = true;
+    await settle(el);
+    expect(step(el)!.busy).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await settle(el);
+    expect(events).toEqual([]);
+    el.busy = false;
+    await settle(el);
+    expect(step(el)!.busy).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    expect(events).toEqual(["cancel-item-close"]);
+  });
 });

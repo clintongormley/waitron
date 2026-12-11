@@ -729,6 +729,15 @@ describe("drawn as a step inside a sheet", () => {
     expect(confirmed).toHaveBeenCalledExactlyOnceWith({ personId: "adm-1", pin: "0123" });
   });
 
+  it("drawn afresh with a refusal, chooses the refused approver and says Wrong PIN.", async () => {
+    const { el } = await stepFor({ error: { code: "pin.invalid", personId: "adm-1" } });
+    await expect.element(alert()).toHaveTextContent("Wrong PIN.");
+    expect(root(el).querySelector<HTMLElement & { value: string }>("wt-combobox")!.value).toBe(
+      "adm-1",
+    );
+    expect(padWrap(el).inert).toBe(false);
+  });
+
   it("says only Wrong PIN. after a wrong PIN, and empties the dots", async () => {
     const { el } = await stepFor();
     await choose("Responsable");

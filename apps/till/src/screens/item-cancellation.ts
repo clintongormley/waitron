@@ -39,7 +39,6 @@ import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
-import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
 
 /** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it.
  * `amountsKnown`: the screen found every dish of the row on an open bill whose summary is at its
@@ -564,7 +563,12 @@ export class ItemCancellation {
           approval: undefined,
           refusal: "",
           refusalField: null,
-          stop: { bill, command, choice },
+          stop: {
+            bill,
+            command,
+            choice,
+            ...(open.approval === undefined ? {} : { authorizers: open.approval.authorizers }),
+          },
         };
         return;
       }
@@ -744,6 +748,12 @@ export class ItemCancellation {
     approverId?: string,
   ): Promise<void> {
     if (!this.itemCancellationShown(open)) return;
+    // A PIN refused on the stop's button asks again for the approvers the stop kept.
+    const asked =
+      open.approval ??
+      (open.stop?.authorizers === undefined
+        ? undefined
+        : { choice: open.stop.choice, authorizers: open.stop.authorizers, error: null });
     const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;
     const rowRefused =
       open.lineIds !== undefined &&
@@ -878,18 +888,14 @@ export class ItemCancellation {
       } finally {
         limit.done();
       }
-    } else if (
-      approverId !== undefined &&
-      APPROVER_REFUSALS.has(code) &&
-      open.approval !== undefined
-    ) {
-      this.host.cancellingItem = afterApproverRefused(
-        open,
-        this.host.cancellingItem?.approval !== undefined,
-        code,
-        error,
-        approverId,
-      );
+    } else if (approverId !== undefined && APPROVER_REFUSALS.has(code) && asked !== undefined) {
+      const kept: CancellingItem = { ...open };
+      delete kept.stop;
+      this.host.cancellingItem = {
+        ...kept,
+        busy: false,
+        approval: { ...asked, error: approverRefusal(error, approverId) },
+      };
     } else if (stage !== "preview" && isNetworkFailure(error)) {
       this.closeCancelItem();
       if (open.counter !== undefined) {
