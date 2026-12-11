@@ -3863,6 +3863,7 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-devices-screen
           .api=${this.api}
           .canManageReaders=${this.#sessionPermissions.includes("hardware.manage")}
+          .canChangeProfiles=${this.#canChangeProfiles()}
         ></dashboard-devices-screen>`;
       case "printers":
         return html`<dashboard-printers-screen

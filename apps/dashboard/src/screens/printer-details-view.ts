@@ -1,3 +1,4 @@
+import { deviceProfileAddress } from "../navigation.js";
 import { cardFrameStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
@@ -381,11 +382,7 @@ function renderPrints(
       if (departmentId !== null && departmentName !== null)
         departments.set(departmentId, departmentName);
     const names = offers.map(({ profileId, profileName }) =>
-      link(
-        details.canChangeProfiles,
-        `/device-profiles/profile/${encodeURIComponent(profileId)}`,
-        profileName,
-      ),
+      link(details.canChangeProfiles, deviceProfileAddress(profileId), profileName),
     );
     for (const [id, name] of departments)
       names.push(

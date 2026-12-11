@@ -362,6 +362,41 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     },
   );
 
+  it("opens the named profile from the wide Devices row with Enter", async () => {
+    await page.viewport(1440, 900);
+    const profile = { ...deviceProfiles[0]!, id: "front / till" };
+    const device = { ...devices[0]!, deviceProfileId: profile.id };
+    const { el, host } = await mountWidget<DevicesScreen>(
+      "dashboard-devices-screen",
+      {
+        api: stubApi({
+          listDevices: vi.fn().mockResolvedValue([device]),
+          listDeviceProfiles: vi.fn().mockResolvedValue([profile]),
+        }),
+        canChangeProfiles: true,
+      },
+      theme,
+    );
+    await flush(el);
+    const selector = `[data-test=device-profile-${device.id}]`;
+    const link = deep(el.shadowRoot!, `${selector} a`);
+    expect(link).not.toBeNull();
+    expect(link).toHaveAttribute("href", "/device-profiles/profile/front%20%2F%20till");
+    expect(link!.textContent!.trim()).toBe(profile.name);
+    const activated = vi.fn((event: Event) => event.preventDefault());
+    link!.addEventListener("click", activated, { once: true });
+    link!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(activated).toHaveBeenCalledOnce();
+    expect(deep(el.shadowRoot!, "[data-test=edit-device-modal]")).toBeNull();
+    await expectNoA11yViolations(host);
+
+    el.canChangeProfiles = false;
+    await flush(el);
+    expect(deep(el.shadowRoot!, selector)?.textContent?.trim()).toBe(profile.name);
+    expect(deep(el.shadowRoot!, `${selector} a`)).toBeNull();
+  });
+
   it.each([390, 1280])(
     "renders a device whose profile was deleted accessibly, its Profile cell muted, at %ipx",
     async (width) => {
@@ -374,13 +409,17 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       };
       const { el, host } = await mountWidget<DevicesScreen>(
         "dashboard-devices-screen",
-        { api: stubApi({ listDevices: vi.fn().mockResolvedValue([devices[0]!, retired]) }) },
+        {
+          api: stubApi({ listDevices: vi.fn().mockResolvedValue([devices[0]!, retired]) }),
+          canChangeProfiles: true,
+        },
         theme,
       );
       await flush(el);
       expect(
         deep(el.shadowRoot!, "[data-test=device-profile-retired] [part=profile-retired]"),
       ).not.toBeNull();
+      expect(deep(el.shadowRoot!, "[data-test=device-profile-retired] a")).toBeNull();
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
       await page.viewport(1280, 900);

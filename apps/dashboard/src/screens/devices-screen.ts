@@ -39,6 +39,7 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { PairingHold, type PairingHoldStatus } from "../api/pairing-hold.js";
 import { bottomMessage, refusal } from "../i18n/form-message.js";
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import {
@@ -55,9 +56,11 @@ import {
   batteryStaleAfter,
   deviceBattery,
   deviceListName,
+  deviceEquipmentList,
   deviceListProfile,
   deviceLastSeen,
   devicePhoneRow,
+  noneFor,
 } from "./devices-list-presentation.js";
 import "../widgets/row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
@@ -70,12 +73,7 @@ import {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { formatRecentMinute } from "../date-utils.js";
-import {
-  type ChoicePrinter,
-  pagePrinterChoices,
-  pagePrinterName,
-  printerChoiceDetail,
-} from "../i18n/domain.js";
+import { type ChoicePrinter, pagePrinterChoices, printerChoiceDetail } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ReaderHolderRow, ReaderRow } from "../api/payments-api.js";
@@ -83,7 +81,6 @@ import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 import type {
   DeviceProfile,
   DeviceRow,
-  EquipmentRole,
   FormFactor,
   JoinRequestRow,
   PairingModeState,
@@ -275,33 +272,6 @@ function sameAsk(row: JoinRequestRow | null, ask: JoinRequestRow): boolean {
   return row?.id === ask.id && row.createdAt === ask.createdAt;
 }
 
-/** The table's equipment columns, one per role. */
-const EQUIPMENT_COLUMNS = [
-  { key: "receipt", role: "receipt", label: "devices.receipt_printer_now" },
-  { key: "slip", role: "payment_slip", label: "devices.slip_printer_now" },
-  { key: "drawer", role: "cash_drawer", label: "devices.cash_drawer_now" },
-  { key: "invoice", role: "invoice", label: "devices.invoice_printer_now" },
-  { key: "reader", role: "card_terminal", label: "devices.default_reader" },
-] as const satisfies readonly { key: string; role: EquipmentRole; label: StringKey }[];
-
-/** "None" for a role; Spanish gives a printer ("Ninguna") and other equipment different words. */
-function noneFor(role: EquipmentRole): string {
-  const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
-  return t(printer ? "equipment.none_printer" : "equipment.none");
-}
-
-function equipmentName(
-  device: DeviceRow,
-  role: EquipmentRole,
-  pagePrinters: readonly PagePrinterRow[],
-): string {
-  if (device.kind === "kds_station" && role !== "card_terminal") return "";
-  const equipment = device.equipment.find((entry) => entry.role === role);
-  const name = equipment?.resolved?.name ?? noneFor(role);
-  const page = role === "invoice" && pagePrinters.find((p) => p.id === equipment?.resolved?.id);
-  return page ? pagePrinterName(name, page.media) : name;
-}
-
 function inheritEquipment(valueLabel: string, trailing?: string): ComboboxOption {
   const label = fill("inherit.value", { value: valueLabel });
   return { value: "", label, valueLabel, inherited: true, trailing };
@@ -326,6 +296,7 @@ export class DevicesScreen extends LitElement {
     titleRowStyles,
     holdNoticeStyles,
     devicePairingStyles,
+    tableTextLinkStyles,
     css`
       :host {
         display: block;
@@ -351,8 +322,10 @@ export class DevicesScreen extends LitElement {
       wt-data-table::part(asked-at),
       wt-data-table::part(being-paired),
       wt-data-table::part(battery-stale),
+      wt-data-table::part(battery-not-reported),
       wt-data-table::part(battery-updated),
       wt-data-table::part(profile-retired),
+      wt-data-table::part(equipment-muted),
       wt-data-table::part(returning-hint) {
         color: var(--wt-color-text-muted);
       }
@@ -365,6 +338,12 @@ export class DevicesScreen extends LitElement {
       wt-data-table::part(battery-reading),
       wt-data-table::part(last-seen) {
         white-space: nowrap;
+      }
+      wt-data-table::part(table-text-link) {
+        text-decoration: underline;
+      }
+      wt-data-table[phone-rows] + dashboard-inherited-mark {
+        display: none;
       }
       wt-data-table[phone-rows]::part(phone-row-end) {
         flex: none;
@@ -481,6 +460,7 @@ export class DevicesScreen extends LitElement {
    * this flag does; any other failure of that read is shown at the bottom of Edit.
    */
   @property({ attribute: false }) canManageReaders = true;
+  @property({ attribute: false }) canChangeProfiles = false;
 
   @state() private devices: DeviceRow[] = [];
   @state() private devicesRead = false;
@@ -1243,10 +1223,6 @@ export class DevicesScreen extends LitElement {
     return `${reader.name} (${this.#providerName(reader.provider)})`;
   }
 
-  #profileName(deviceProfileId: string | null): string {
-    return this.deviceProfiles.find((p) => p.id === deviceProfileId)?.name ?? "";
-  }
-
   // ── The Edit dialog ──────────────────────────────────────────────────────────────────────────────
 
   #openEdit(device: DeviceRow, opener?: HTMLElement): void {
@@ -1744,6 +1720,14 @@ export class DevicesScreen extends LitElement {
   }
 
   #renderDevicesTable(): TemplateResult {
+    const profileFor = (device: DeviceRow) =>
+      this.deviceProfiles.find(({ id }) => id === device.deviceProfileId);
+    const equipment = deviceEquipmentList(
+      this.devices,
+      profileFor,
+      this.pagePrinters,
+      this.canManageReaders,
+    );
     const columns: DataTableColumn<DeviceRow>[] = [
       {
         key: "name",
@@ -1772,29 +1756,10 @@ export class DevicesScreen extends LitElement {
         choosable: "shown",
         label: t("devices.device_profile"),
         sortValue: (d) =>
-          d.profileRetired ? t("devices.profile_deleted") : this.#profileName(d.deviceProfileId),
-        cell: (d) => deviceListProfile(d, this.#profileName(d.deviceProfileId)),
+          d.profileRetired ? t("devices.profile_deleted") : (profileFor(d)?.name ?? ""),
+        cell: (d) => deviceListProfile(d, profileFor(d)?.name ?? "", this.canChangeProfiles),
       },
-      ...EQUIPMENT_COLUMNS.filter(
-        (column) => column.role !== "card_terminal" || this.canManageReaders,
-      ).map((column): DataTableColumn<DeviceRow> => ({
-        key: column.key,
-        choosable: "shown",
-        label: t(column.label),
-        sortValue: (d) => equipmentName(d, column.role, this.pagePrinters),
-        cell: (d) => {
-          const inherited =
-            d.equipment.find((entry) => entry.role === column.role)?.selection !== "item";
-          const name = equipmentName(d, column.role, this.pagePrinters);
-          return html`<span data-test=${`device-${column.key}-${d.id}`}
-              >${inherited ? nothing : name}</span
-            >${
-              inherited && name !== ""
-                ? html`<span part="visually-hidden">${name} ${t("devices.from_profile")}</span>`
-                : nothing
-            }`;
-        },
-      })),
+      ...equipment.columns,
       {
         key: "battery",
         choosable: "shown",
@@ -1816,7 +1781,7 @@ export class DevicesScreen extends LitElement {
         cell: (d) => this.#deviceActions(d),
       },
     ];
-    return html`<wt-data-table
+    const table = html`<wt-data-table
       noMatchesMessage=${tableNoMatches()}
       filterSearchPlaceholder=${t("categories.combobox_search")}
       filterNoResultsLabel=${t("categories.combobox_no_results")}
@@ -1848,13 +1813,7 @@ export class DevicesScreen extends LitElement {
       .rows=${this.profileFilterId === null ? this.devices : this.devices.filter((device) => device.active)}
       .columns=${columns}
       .phoneRow=${(d: DeviceRow) =>
-        devicePhoneRow(
-          d,
-          this.deviceProfiles.find(({ id }) => id === d.deviceProfileId),
-          this.canManageReaders,
-          this.now,
-          this.pairing?.timeZone,
-        )}
+        devicePhoneRow(d, profileFor(d), this.canManageReaders, this.now, this.pairing?.timeZone)}
       .rowKey=${(d: DeviceRow) => d.id}
       .rowHref=${(d: DeviceRow) => devicesAddress(this.profileFilterId, d.id)}
       .rowClick=${(d: DeviceRow, opener: HTMLElement) => {
@@ -1873,6 +1832,7 @@ export class DevicesScreen extends LitElement {
         "row-refusal",
       )}</wt-data-table
     >`;
+    return html`${table}${equipment.note}`;
   }
 
   #renderAddButton(): TemplateResult {

@@ -6441,7 +6441,7 @@ const usedByProfiles: PrinterProfileOffer[] = [
   {
     printerId: "p1",
     pagePrinterId: null,
-    profileId: "dp1",
+    profileId: "~",
     profileName: "Waitstaff",
     roles: ["receipt", "cash_drawer"],
     departmentId: "d1",
@@ -6545,7 +6545,7 @@ it("links each name to its screen only where the person may open it", async () =
 
   const all = await openUsedBy(() => true);
   expect(printsLinks(all)).toEqual({
-    Waitstaff: "/device-profiles/profile/dp1",
+    Waitstaff: "/device-profiles/profile/%7E",
     Counter: "/device-profiles/profile/dp2",
     "Kitchen screen": "/device-profiles/profile/dp3",
     "Dining room": "/venue-operations/department/d1",

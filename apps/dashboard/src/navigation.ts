@@ -15,6 +15,10 @@ export function invoicePreviewAddress(from: string, to: string, saleId: string):
   return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(saleId)}`;
 }
 
+export function deviceProfileAddress(id: string): string {
+  return `/device-profiles/profile/${encodePathSegment(id)}`;
+}
+
 export function devicesAddress(profileId: string | null, deviceId?: string): string {
   const list = profileId === null ? "/devices" : `/devices/profile/${encodePathSegment(profileId)}`;
   return deviceId === undefined ? list : `${list}/device/${encodePathSegment(deviceId)}`;

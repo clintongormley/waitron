@@ -1,5 +1,5 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
-import { encodePathSegment } from "@waitron/ui";
+import { deviceProfileAddress } from "./navigation.js";
 import type { DashboardApi } from "./api/client.js";
 import { isSharedDisplay } from "./device-profile-types.js";
 import { profileSettingFields, profileTabLabels } from "./screens/device-profiles-screen.js";
@@ -56,7 +56,7 @@ export function deviceProfileSettingSearchDestinations(
               ? {
                   id: profile.id,
                   label: profile.name,
-                  path: `/device-profiles/profile/${encodePathSegment(profile.id)}/view/${field.tab}`,
+                  path: `${deviceProfileAddress(profile.id)}/view/${field.tab}`,
                 }
               : null;
           }),

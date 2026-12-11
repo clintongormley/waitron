@@ -1,11 +1,16 @@
 import { formatPercent } from "@waitron/shared";
 import { conjunctionList } from "@waitron/shared/src/list.js";
-import { isDayOnlyTime } from "@waitron/ui";
+import { isDayOnlyTime, type DataTableColumn } from "@waitron/ui";
 import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { html, nothing, type TemplateResult } from "lit";
-import type { DeviceProfile, DeviceRow } from "../api/devices-api.js";
+import type { DeviceProfile, DeviceRow, EquipmentRole } from "../api/devices-api.js";
+import type { PagePrinterRow } from "../api/printing-api.js";
+import { pagePrinterName } from "../i18n/domain.js";
+import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { deviceProfileAddress } from "../navigation.js";
 import { devicePrinters } from "../widgets/device-pairing-fields.js";
+import { inheritedMark, inheritedNote } from "../widgets/inherited-mark.js";
 import { relativeTime } from "../widgets/relative-time.js";
 
 const BATTERY_STALE_MS = 10 * 60_000;
@@ -22,10 +27,88 @@ export function deviceListName(device: DeviceRow): TemplateResult {
   >`;
 }
 
-export function deviceListProfile(device: DeviceRow, name: string): TemplateResult {
-  return html`<span data-test=${`device-profile-${device.id}`}
-    >${device.profileRetired ? html`<span part="profile-retired">${t("devices.profile_deleted")}</span>` : name}</span
-  >`;
+export function deviceListProfile(device: DeviceRow, name: string, linked = false): TemplateResult {
+  const label = device.profileRetired
+    ? html`<span part="profile-retired">${t("devices.profile_deleted")}</span>`
+    : linked && name && device.deviceProfileId !== null
+      ? html`<a part="table-text-link" href=${deviceProfileAddress(device.deviceProfileId)}
+          >${name}</a
+        >`
+      : name;
+  return html`<span data-test=${`device-profile-${device.id}`}>${label}</span>`;
+}
+
+const EQUIPMENT_COLUMNS = [
+  { key: "receipt", role: "receipt", label: "devices.receipt_printer_now" },
+  { key: "slip", role: "payment_slip", label: "devices.slip_printer_now" },
+  { key: "drawer", role: "cash_drawer", label: "devices.cash_drawer_now" },
+  { key: "invoice", role: "invoice", label: "devices.invoice_printer_now" },
+  { key: "reader", role: "card_terminal", label: "devices.default_reader" },
+] as const satisfies readonly { key: string; role: EquipmentRole; label: StringKey }[];
+
+const EQUIPMENT_CAPABILITIES = {
+  receipt: "print-receipt",
+  payment_slip: "print-receipt",
+  cash_drawer: "open-cash-drawer",
+  invoice: "print-receipt",
+  card_terminal: "integrated-card-payment",
+} satisfies Record<EquipmentRole, string>;
+
+export function noneFor(role: EquipmentRole): string {
+  const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
+  return t(printer ? "equipment.none_printer" : "equipment.none");
+}
+
+function equipmentValue(
+  device: DeviceRow,
+  profile: DeviceProfile | undefined,
+  role: EquipmentRole,
+  pagePrinters: readonly PagePrinterRow[],
+) {
+  if (profile && !profile.capabilities.includes(EQUIPMENT_CAPABILITIES[role]))
+    return { text: "—", sort: "", muted: true, inherited: false };
+  const equipment = device.equipment.find((entry) => entry.role === role);
+  const resolved = equipment?.resolved;
+  if (!resolved) {
+    const text = profile ? noneFor(role) : "";
+    return { text, sort: text, muted: true, inherited: false };
+  }
+  const page = role === "invoice" && pagePrinters.find((printer) => printer.id === resolved.id);
+  const text = page ? pagePrinterName(resolved.name, page.media) : resolved.name;
+  return { text, sort: text, muted: false, inherited: equipment.selection === "default" };
+}
+
+export function deviceEquipmentList(
+  devices: readonly DeviceRow[],
+  profileFor: (device: DeviceRow) => DeviceProfile | undefined,
+  pagePrinters: readonly PagePrinterRow[],
+  canManageReaders: boolean,
+) {
+  const visible = EQUIPMENT_COLUMNS.filter(
+    ({ role }) => role !== "card_terminal" || canManageReaders,
+  );
+  const value = (device: DeviceRow, role: EquipmentRole) =>
+    equipmentValue(device, profileFor(device), role, pagePrinters);
+  const columns = visible.map((column): DataTableColumn<DeviceRow> => ({
+    key: column.key,
+    choosable: "shown",
+    label: t(column.label),
+    sortValue: (device) => value(device, column.role).sort,
+    cell: (device) => {
+      const { text, muted, inherited } = value(device, column.role);
+      return html`<span
+        part=${muted ? "equipment-muted" : nothing}
+        data-test=${`device-${column.key}-${device.id}`}
+        >${inherited ? inheritedMark(text) : text}</span
+      >`;
+    },
+  }));
+  const note = devices.some((device) =>
+    visible.some((column) => value(device, column.role).inherited),
+  )
+    ? inheritedNote(t("devices.equipment_from_profile_note"))
+    : nothing;
+  return { columns, note };
 }
 
 export function deviceLastSeen(
@@ -53,7 +136,7 @@ export function deviceBattery(
     return {
       reading: phone
         ? nothing
-        : html`<span part="battery-reading" data-test=${`device-battery-${id}`}
+        : html`<span part="battery-reading battery-not-reported" data-test=${`device-battery-${id}`}
             ><span aria-hidden="true">—</span
             ><span part="visually-hidden">${t("devices.battery_not_reported")}</span></span
           >`,
@@ -108,7 +191,7 @@ export function devicePhoneRow(
         : label.replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale())),
     );
   }
-  if (profile?.capabilities.includes("print-receipt")) {
+  if (profile?.capabilities.includes(EQUIPMENT_CAPABILITIES.receipt)) {
     const { names } = devicePrinters(device.equipment);
     details.push(
       names.length === 0
@@ -116,7 +199,7 @@ export function devicePhoneRow(
         : fill("devices.row_prints_to", { printers: conjunctionList(names, currentLocale()) }),
     );
   }
-  if (canManageReaders && profile?.capabilities.includes("integrated-card-payment")) {
+  if (canManageReaders && profile?.capabilities.includes(EQUIPMENT_CAPABILITIES.card_terminal)) {
     const reader = device.equipment.find(({ role }) => role === "card_terminal")?.resolved;
     details.push(reader?.name ?? t("devices.row_no_reader"));
   }

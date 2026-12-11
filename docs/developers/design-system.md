@@ -439,6 +439,10 @@ button colours in forced-colours mode. Use `loading`, `unavailable`, `aria-descr
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
+For a text link inside a Dashboard table cell, add `tableTextLinkStyles` to the screen styles
+and place `part="table-text-link"` on the anchor. It applies the primary text colour and keyboard
+focus ring. The screen sets the underline and target size to suit the link's design.
+
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
 Use `pinnedRowLink` with the row address in the blank space of a sticky cell. A plain click

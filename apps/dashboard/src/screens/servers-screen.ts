@@ -1,3 +1,4 @@
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import { guideHref } from "../help-guide.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -117,6 +118,7 @@ export class ServersScreen extends LitElement {
   }
 
   static override styles = [
+    tableTextLinkStyles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -146,13 +148,6 @@ export class ServersScreen extends LitElement {
       }
       wt-data-table::part(server-address) {
         color: var(--wt-color-text);
-      }
-      wt-data-table::part(server-link) {
-        color: var(--wt-color-primary-text);
-      }
-      wt-data-table::part(server-link):focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
       }
       wt-data-table::part(server-link-address) {
         color: inherit;
@@ -1096,7 +1091,7 @@ export class ServersScreen extends LitElement {
               ${
                 webAddress(row.contactUrl)
                   ? html`<a
-                      part="server-link"
+                      part="table-text-link"
                       href=${row.contactUrl}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -1137,7 +1132,7 @@ export class ServersScreen extends LitElement {
                 ? html`<span part="server-replaced" data-test=${`replaced-note-${row.nodeId}`}
                     >${t("servers.replaced_note")}
                     <a
-                      part="server-link"
+                      part="table-text-link"
                       href=${guideHref("servers.handed-over")}
                       target="_blank"
                       rel="noopener"
