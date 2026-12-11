@@ -1529,7 +1529,9 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
   at the window's foot and keeps what the waiter typed, so Save can be pressed again, as Split
   tables… does; a name in use or too long stays under the field. The window still
   closes when its table leaves the floor read, stops offering Rename or its group changes, and a
-  refusal shown in it then moves to the floor (`#rename` and `willUpdate`,
+  refusal shown in it then moves to the floor (`renameShown` in
+  `apps/till/src/screens/till-floor-table-dialogs.ts`, `rename` in
+  `apps/till/src/screens/till-floor-layout-edits.ts`, and `willUpdate` in
   `apps/till/src/screens/till-floor-screen.ts`).
 - **Saved joined tables use ordinary groups (owner Proposal 3, watcher 2026-11-11 17:12).**
   A saved big table starts as its real tables in one named group; Split tables and Join tables use
