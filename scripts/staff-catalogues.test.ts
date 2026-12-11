@@ -1337,19 +1337,12 @@ function dashboardPrepStations(strings: Strings): Strings {
     "venue.no",
     "venue.yes",
   ]);
-  const unusedPrepKeys = [
-    /^prep\.health\.(?!warm$|overdue$)/,
-    /^prep\.bump_mode(?:\.|$)/,
-    /^prep\.(disable(?:_|$)|enable$|change_fallback$|search_stations$|choose_yes_no$)/,
-    /^prep\.(open_now|open_until|scheduled_opens|closed_by_hand|today|tomorrow)$/,
-    /^prep\.(clock_unreadable|time_zone_unreadable|off_goes_to|off_asks|disabled(?:_hint|_no_replacement)?|fallback_loop|screens|delete|tickets\.printer_count)$/,
-  ];
   return Object.fromEntries(
     Object.entries(strings).filter(
       ([key]) =>
         sharedKeys.has(key) ||
         key.startsWith("routing.") ||
-        (key.startsWith("prep.") && !unusedPrepKeys.some((rule) => rule.test(key))),
+        (key.startsWith("prep.") && !key.startsWith("prep.bump_mode")),
     ),
   );
 }

@@ -679,9 +679,7 @@ it("puts a connection failure at the bottom only, marking no timing", async () =
 it("reads the timings in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
   const labels = VENUE_SERVICE_STRINGS.es;
-  expect([labels["prep.health.waiting"], labels["prep.health.overdue"]]).not.toContain(
-    labels["prep.health.warm"],
-  );
+  expect(["En espera", labels["prep.health.overdue"]]).not.toContain(labels["prep.health.warm"]);
   expect(LATE_FLAGS.map((name) => timingField(el, name).label)).toEqual([
     VENUE_SERVICE_STRINGS.es["prep.warm"],
     VENUE_SERVICE_STRINGS.es["prep.overdue"],

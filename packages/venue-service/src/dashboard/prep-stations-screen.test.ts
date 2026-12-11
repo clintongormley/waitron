@@ -2677,11 +2677,11 @@ it("row notes refresh a closure and reopening without a database event", async (
 });
 
 it.each([
-  ["en", "Edit", "Delete"],
-  ["es", VENUE_SERVICE_STRINGS.es["venue.edit"], VENUE_SERVICE_STRINGS.es["prep.delete"]],
+  ["en", "Edit", "Delete…"],
+  ["es", VENUE_SERVICE_STRINGS.es["venue.edit"], VENUE_SERVICE_STRINGS.es["prep.delete_dialog"]],
 ])(
   "Stations row menus identify their row and use permanent Delete wording in %s",
-  async (locale, edit, disable) => {
+  async (locale, edit, deleteLabel) => {
     setLocale(locale as "en" | "es");
     const next = withUpstairs({ open: true, why: "open" });
     next.stations.push({ ...upstairs, id: "retired", name: "Retired", active: false });
@@ -2691,7 +2691,9 @@ it.each([
     expect(menu).not.toBeNull();
     expect(menu!.getAttribute("label")).toContain("Upstairs bar");
     expect(menu!.querySelector('[data-test="edit-upstairs"]')!.textContent).toContain(edit);
-    expect(menu!.querySelector('[data-test="delete-upstairs"]')!.textContent).toContain(disable);
+    expect(menu!.querySelector('[data-test="delete-upstairs"]')!.textContent?.trim()).toBe(
+      deleteLabel,
+    );
     expect(menu!.querySelector('[data-test="make-default-upstairs"]')).toBeNull();
     expect(summary.querySelector('[data-test="make-default-bar"]')).toBeNull();
     expect(summary.querySelector('[data-test="enable-retired"]')).toBeNull();
