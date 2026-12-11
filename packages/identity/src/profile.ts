@@ -389,14 +389,23 @@ export async function changeOwnPin(
   const person = await ownPerson(tx, input);
   await verifyCurrent(tx, person, input);
   assertPinLength(input.pin);
+  await replacePersonPin(tx, person.id, await hashPinAsync(input.pin));
+}
+
+/** Write an already authorized PIN change and revoke all prior till credentials. */
+export async function replacePersonPin(
+  tx: Transaction,
+  personId: string,
+  pinHash: string,
+): Promise<void> {
   await tx
     .update(persons)
-    .set(withFoldedPersonChanges({ pinHash: await hashPinAsync(input.pin) }))
-    .where(eq(persons.id, person.id));
+    .set(withFoldedPersonChanges({ pinHash }))
+    .where(eq(persons.id, personId));
   await tx
     .update(tillSessions)
     .set({ endedAt: nowIso() })
-    .where(and(eq(tillSessions.personId, person.id), isNull(tillSessions.endedAt)));
+    .where(and(eq(tillSessions.personId, personId), isNull(tillSessions.endedAt)));
 }
 
 export async function changeOwnPassword(

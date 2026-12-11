@@ -85,7 +85,7 @@ async function admit(tx: Transaction, session: SignedIn) {
     .where(eq(devices.id, session.deviceId));
   if (!current) throw new AppError("device.unauthorized", {});
   assertProfileAction(toDeviceBinding(session.deviceId, current), "clock-in");
-  if (!(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
+  if (!session.visit && !(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
     throw new AppError("attendance.not_permitted", { personId: session.personId });
 }
 async function assertOwnItem(tx: Transaction, personId: string, itemId: string): Promise<void> {
@@ -109,7 +109,11 @@ async function admitManager(tx: Transaction, session: SignedIn) {
 export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, log: Logger): void {
   app.get("/api/attendance/hours", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "clock-in", passive: true });
+      const session = await requireSession(deps, c, {
+        action: "clock-in",
+        passive: true,
+        allowVisit: true,
+      });
       const scope = parseHoursQuery(new URL(c.req.url).searchParams, "own");
       return c.json(
         await withTransaction(deps.db, async (tx) => {
@@ -127,7 +131,11 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
   );
   app.get("/api/attendance/inbox", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "clock-in", passive: true });
+      const session = await requireSession(deps, c, {
+        action: "clock-in",
+        passive: true,
+        allowVisit: true,
+      });
       noQuery(c);
       return c.json(
         await withTransaction(deps.db, async (tx) => {
@@ -145,7 +153,11 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
   );
   app.get("/api/attendance/day", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "clock-in", passive: true });
+      const session = await requireSession(deps, c, {
+        action: "clock-in",
+        passive: true,
+        allowVisit: true,
+      });
       const scope = parseAttendanceDayQuery(new URL(c.req.url).searchParams, "worker");
       return c.json(
         await withTransaction(deps.db, async (tx) => {
@@ -161,7 +173,11 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
   );
   app.get("/api/attendance/commands/:commandId", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "clock-in", passive: true });
+      const session = await requireSession(deps, c, {
+        action: "clock-in",
+        passive: true,
+        allowVisit: true,
+      });
       noQuery(c);
       const commandId = id(c.req.param("commandId"), "commandId");
       return c.json(
@@ -174,7 +190,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
   );
   app.post("/api/attendance/commands", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "clock-in" });
+      const session = await requireSession(deps, c, { action: "clock-in", allowVisit: true });
       noQuery(c);
       const command = parseOwnAttendanceCommand(await readRawJsonBody<unknown>(c));
       const result = await withTransaction(deps.db, async (tx) => {

@@ -36,6 +36,7 @@ import { mountCopiedBillAnswerApi } from "./copied-bill-answer-api.js";
 // Side-effect only: loads this host's errors.ts augmentation.
 import "./errors.js";
 import { mountGatedWhileDiskFull } from "./disk-full-gate.js";
+import { mountTillAccountVisitRoutes } from "./till-account-visit-routes.js";
 import { mountTillSessionRoutes } from "./till-session-routes.js";
 import { mountTillMenuRoutes } from "./till-menu-routes.js";
 import { mountTillWorkingOrderRoutes } from "./till-working-order-routes.js";
@@ -169,6 +170,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountDrawerApi(app, deps, log, run);
 
   mountTillSessionRoutes(app, deps, log, pinThrottle);
+  mountTillAccountVisitRoutes(app, deps, log, pinThrottle);
 
   mountTillMenuRoutes(app, deps, log);
 

@@ -79,14 +79,18 @@ async function admit(tx: Transaction, session: SignedIn): Promise<void> {
     .where(eq(devices.id, session.deviceId));
   if (current === undefined) throw new AppError("device.unauthorized", {});
   assertProfileAction(toDeviceBinding(session.deviceId, current), "clock-in");
-  if (!(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
+  if (!session.visit && !(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
     throw new AppError("attendance.not_permitted", { personId: session.personId });
 }
 
 export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger): void {
   app.get("/api/clock/state", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "clock-in", passive: true });
+      const session = await requireSession(deps, c, {
+        action: "clock-in",
+        passive: true,
+        allowVisit: true,
+      });
       if (new URL(c.req.url).search !== "") invalid();
       const state = await withTransaction(deps.db, async (tx) => {
         await admit(tx, session);
@@ -105,7 +109,7 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
   for (const action of ["in", "out", "break-start", "break-end"] as const) {
     app.post(`/api/clock/${action}`, (c) =>
       run(c, log, async () => {
-        const session = await requireSession(deps, c, { action: "clock-in" });
+        const session = await requireSession(deps, c, { action: "clock-in", allowVisit: true });
         const expectedEntryId = await expectedEntry(c);
         // Admission may change after authentication while this write waits for the venue lock.
         const result = await withTransaction(deps.db, async (tx) => {

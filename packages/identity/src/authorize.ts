@@ -37,7 +37,13 @@ export async function signedInPerson(
     .select({ personId: tillSessions.personId })
     .from(tillSessions)
     .innerJoin(persons, eq(persons.id, tillSessions.personId))
-    .where(and(eq(tillSessions.id, sessionId), isNull(tillSessions.endedAt)));
+    .where(
+      and(
+        eq(tillSessions.id, sessionId),
+        isNull(tillSessions.endedAt),
+        isNull(tillSessions.visitExpiresAt),
+      ),
+    );
   if (row === undefined) throw new AppError("session.not_open", { sessionId });
   return row.personId;
 }

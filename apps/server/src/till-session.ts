@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import {
   AppError,
   deviceId as brandDeviceId,
@@ -37,6 +37,15 @@ import {
 import "./errors.js";
 
 export const SESSION_COOKIE = "waitron_till_session";
+
+export const visitDeadline = () => new Date(Date.now() + 30_000).toISOString();
+
+type SessionOptions = {
+  permission?: Permission;
+  action?: ProfileAction;
+  passive?: boolean;
+  allowVisit?: boolean;
+};
 
 /** The statuses of `requireSession`'s refusals of the session itself, for a surface's status map. */
 export const SESSION_STATUS = {
@@ -105,6 +114,7 @@ export async function openSessionPerson(
   db: Database | Transaction,
   token: string,
   deviceId?: string,
+  forSignOut = false,
 ): Promise<string | null> {
   const [found] = await db
     .select({ personId: tillSessions.personId })
@@ -114,6 +124,7 @@ export async function openSessionPerson(
         eq(tillSessions.tokenHash, hashSessionToken(token)),
         deviceId === undefined ? undefined : eq(tillSessions.deviceId, deviceId),
         isNull(tillSessions.endedAt),
+        forSignOut ? undefined : isNull(tillSessions.visitExpiresAt),
       ),
     );
   return found?.personId ?? null;
@@ -152,10 +163,16 @@ export async function signedInPersonOn(
   return refusal === null ? { outcome: "person", personId } : { outcome: "refused", refusal };
 }
 
-async function readSessionRow(tx: Database | Transaction, token: string, c: Context) {
+async function readSessionRow(
+  tx: Database | Transaction,
+  token: string,
+  c: Context,
+  allowVisit = false,
+) {
   const [found] = await tx
     .select({
       id: tillSessions.id,
+      visitExpiresAt: tillSessions.visitExpiresAt,
       personId: tillSessions.personId,
       deviceId: tillSessions.deviceId,
       active: devices.active,
@@ -169,6 +186,8 @@ async function readSessionRow(tx: Database | Transaction, token: string, c: Cont
     .innerJoin(deviceProfiles, deviceProfileJoin)
     .where(and(eq(tillSessions.tokenHash, hashSessionToken(token)), isNull(tillSessions.endedAt)));
   if (found === undefined) throw new AppError("session.required", {});
+  if (found.visitExpiresAt !== null && (!allowVisit || found.visitExpiresAt <= nowIso()))
+    throw new AppError("session.required", {});
   if (!found.active) throw new AppError("device.unauthorized", {});
   if (isSharedDisplay(found.formFactor)) throw new AppError("session.required", {});
   const refusal = personRefusal(c, found.personId);
@@ -215,8 +234,14 @@ export async function checkDeviceStillProven(
 export async function requireSession(
   deps: DeviceAuthDeps,
   c: Context,
-  options: { permission?: Permission; action?: ProfileAction; passive?: boolean } = {},
-): Promise<{ personId: string; sessionId: string; deviceId: DeviceId; device: DeviceBinding }> {
+  options: SessionOptions = {},
+): Promise<{
+  personId: string;
+  sessionId: string;
+  deviceId: DeviceId;
+  device: DeviceBinding;
+  visit: boolean;
+}> {
   const chosen = chosenDeviceId(deps, c);
   if (chosen === null) throw new AppError("device.unauthorized", {});
   let row: Awaited<ReturnType<typeof readSessionRow>>;
@@ -227,7 +252,7 @@ export async function requireSession(
     if (chosen !== undefined) await requireDeviceProof(deps, c, { passive: true });
     throw error;
   }
-  if (chosen !== undefined || options.action !== undefined) {
+  if (chosen !== undefined || options.action !== undefined || row.visitExpiresAt !== null) {
     // Session resolution owns the activity stamp, so the proof is passive.
     const proven = await requireDeviceProof(deps, c, { passive: true, read: row });
     if (proven.device.deviceId !== row.deviceId) throw new AppError("device.unauthorized", {});
@@ -238,18 +263,15 @@ export async function requireSession(
     sessionId: row.id,
     deviceId: brandDeviceId(row.deviceId),
     device: toDeviceBinding(row.deviceId, row),
+    visit: row.visitExpiresAt !== null,
   };
 }
 
-async function resolveSession(
-  deps: DeviceAuthDeps,
-  c: Context,
-  options: { permission?: Permission; action?: ProfileAction; passive?: boolean },
-) {
+async function resolveSession(deps: DeviceAuthDeps, c: Context, options: SessionOptions) {
   const token = readSessionToken(c);
   if (token === null) throw new AppError("session.required", {});
   const check = async (tx: Database | Transaction, stamp: boolean) => {
-    const found = await readSessionRow(tx, token, c);
+    const found = await readSessionRow(tx, token, c, options.allowVisit);
     const seenAt = nowIso();
     if (stamp && sightingDue(found.lastSeenAt, seenAt))
       await recordSighting(tx, found.deviceId, seenAt);
@@ -308,7 +330,7 @@ export async function mayDeliverInvoice(
  * (else `session.required`), and the device is still active and not deleted (else `device.unauthorized`). */
 export async function assertStillSignedIn(
   tx: Transaction,
-  ids: { deviceId: string; sessionId: string; personId: string },
+  ids: { deviceId: string; sessionId: string; personId: string; visit?: boolean },
 ): Promise<void> {
   const [session] = await tx
     .select({ id: tillSessions.id })
@@ -319,6 +341,9 @@ export async function assertStillSignedIn(
         eq(tillSessions.deviceId, ids.deviceId),
         eq(tillSessions.personId, ids.personId),
         isNull(tillSessions.endedAt),
+        ids.visit === true
+          ? gt(tillSessions.visitExpiresAt, nowIso())
+          : isNull(tillSessions.visitExpiresAt),
       ),
     );
   if (session === undefined) throw new AppError("session.required", {});

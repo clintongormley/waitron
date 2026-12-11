@@ -153,7 +153,13 @@ async function holdersByDevice(tx: Transaction, deviceIds: string[]): Promise<Ma
     .select({ deviceId: tillSessions.deviceId, name: persons.displayName })
     .from(tillSessions)
     .innerJoin(persons, eq(persons.id, tillSessions.personId))
-    .where(and(inArray(tillSessions.deviceId, deviceIds), isNull(tillSessions.endedAt)))
+    .where(
+      and(
+        inArray(tillSessions.deviceId, deviceIds),
+        isNull(tillSessions.endedAt),
+        isNull(tillSessions.visitExpiresAt),
+      ),
+    )
     .orderBy(desc(tillSessions.openedAt));
   const personOf = new Map<string, string>();
   for (const row of signedIn) {

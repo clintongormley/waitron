@@ -16,7 +16,7 @@ import { routableServers } from "@waitron/membership";
 import { readJsonBody } from "@waitron/server-kit";
 import { AppError, isAppError, PERSON_HEADER, SUPPORTED_LOCALES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import {
   requireDeviceProof,
   assertDeviceStillProven,
@@ -36,6 +36,8 @@ import {
   clearSessionCookie,
   requireSession,
   assertRequestDevice,
+  assertStillSignedIn,
+  visitDeadline,
 } from "./till-session.js";
 import { completeTillSetup, readTillSetup, setupRevisionOf } from "./till-setup.js";
 import type { Logger } from "./logger.js";
@@ -49,7 +51,7 @@ export function mountTillSessionRoutes(
 ): void {
   // Device-gated: the throttle keys on the authenticated device, so dropping the cookie cannot
   // evade it.
-  app.post("/api/session", (c) =>
+  const signIn = (visit: boolean) => (c: Context) =>
     run(c, log, async () => {
       const { personId: rawPersonId, pin } = await readJsonBody<{
         personId: string;
@@ -88,8 +90,9 @@ export function mountTillSessionRoutes(
                 personId,
                 pin,
                 checked,
+                visitExpiresAt: visit ? visitDeadline() : undefined,
               });
-              if (deps.attendance !== undefined) {
+              if (!visit && deps.attendance !== undefined) {
                 const [stored] = await tx
                   .select({ openedAt: tillSessions.openedAt })
                   .from(tillSessions)
@@ -121,11 +124,13 @@ export function mountTillSessionRoutes(
       // nothing.
       return c.json({
         personId: session.personId,
-        permissions: [...session.authority.permissions],
+        permissions: visit ? [] : [...session.authority.permissions],
         locale: session.locale,
+        ...(visit ? { visit: true } : {}),
       });
-    }),
-  );
+    });
+  app.post("/api/session", signIn(false));
+  app.post("/api/session/visit", signIn(true));
 
   // A sign-out carrying the person header never clears the cookie: its answer can reach the browser after the
   // next person's sign-in has replaced it.
@@ -139,7 +144,7 @@ export function mountTillSessionRoutes(
       const token = readSessionToken(c);
       if (token !== null)
         await withTransaction(deps.db, async (tx) => {
-          const holder = await openSessionPerson(tx, token, chosen?.device.deviceId);
+          const holder = await openSessionPerson(tx, token, chosen?.device.deviceId, true);
           if (holder === null) return;
           const refusal = personRefusal(c, holder);
           if (refusal !== null) throw refusal;
@@ -154,23 +159,31 @@ export function mountTillSessionRoutes(
   // change to who a profile admits (`canUseDeviceProfile`) can leave a session open.
   app.get("/api/session", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { passive: true });
+      const session = await requireSession(deps, c, { passive: true, allowVisit: true });
       await assertRequestDevice(deps, c, session);
       const { personId } = session;
       return deps.db.withWriteLock(async () => {
         const tx = deps.db;
-        if (!(await canUseDeviceProfile(tx, session.device.deviceProfileId, personId)))
+        if (
+          !session.visit &&
+          !(await canUseDeviceProfile(tx, session.device.deviceProfileId, personId))
+        )
           throw new AppError("session.required", {}, { reason: "not_admitted" });
         const [person] = await tx
-          .select({ displayName: persons.displayName, locale: persons.locale })
+          .select({
+            displayName: persons.displayName,
+            locale: persons.locale,
+            telephone: persons.telephone,
+          })
           .from(persons)
           .where(eq(persons.id, personId));
-        const authority = await readPersonAuthority(tx, personId);
+        const authority = session.visit ? null : await readPersonAuthority(tx, personId);
         return c.json({
           personId,
           displayName: person!.displayName,
-          permissions: [...authority.permissions],
+          permissions: [...(authority?.permissions ?? [])],
           locale: person!.locale,
+          ...(session.visit ? { visit: true, telephone: person!.telephone } : {}),
         });
       });
     }),
@@ -180,12 +193,13 @@ export function mountTillSessionRoutes(
   // missing or non-string `locale` becomes "", refused as `locale.unsupported`.
   app.put("/api/session/locale", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c);
+      const session = await requireSession(deps, c, { allowVisit: true });
       await assertRequestDevice(deps, c, session);
       const { personId } = session;
       const body = await readJsonBody<{ locale?: unknown }>(c);
       const locale = typeof body.locale === "string" ? body.locale : "";
       await withTransaction(deps.db, async (tx) => {
+        if (session.visit) await assertStillSignedIn(tx, session);
         await setPersonLocale(tx, { personId, locale });
       });
       return c.body(null, 204);

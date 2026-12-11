@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "36a36ad5-cfbf-4081-a26b-1c8827a83e1f",
+  "id": "6eb8fabc-1b2d-4eb5-8a35-8bbcadfd0048",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14123,6 +14123,13 @@
         },
         "ended_at": {
           "name": "ended_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "visit_expires_at": {
+          "name": "visit_expires_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -1,0 +1,109 @@
+import { withTransaction } from "@waitron/db";
+import {
+  assertPinLength,
+  checkedPersonTelephone,
+  hashPinAsync,
+  persons,
+  replacePersonPin,
+  tillSessions,
+  verifyThrottledCredential,
+  type PinThrottle,
+} from "@waitron/identity";
+import { isSharedDisplay } from "@waitron/layouts";
+import { readJsonBody, requireNullableString } from "@waitron/server-kit";
+import { AppError } from "@waitron/shared";
+import { and, eq, isNotNull } from "drizzle-orm";
+import type { Context, Hono } from "hono";
+import { requireDeviceProof } from "./device-session.js";
+import type { Logger } from "./logger.js";
+import { inPinTurn, withPinCheckAhead } from "./pin-check-ahead.js";
+import type { TillApiDeps } from "./till-api-deps.js";
+import { run } from "./till-api-errors.js";
+import {
+  assertRequestDevice,
+  assertStillSignedIn,
+  requireSession,
+  visitDeadline,
+} from "./till-session.js";
+import "./errors.js";
+
+export function mountTillAccountVisitRoutes(
+  app: Hono,
+  deps: TillApiDeps,
+  log: Logger,
+  throttle: PinThrottle,
+): void {
+  const ownSession = async (c: Context) => {
+    const session = await requireSession(deps, c, { allowVisit: true, passive: true });
+    await assertRequestDevice(deps, c, session);
+    if (!session.visit) throw new AppError("session.required", {});
+    return session;
+  };
+
+  app.get("/api/session/visit/staff", (c) =>
+    run(c, log, async () => {
+      const { device } = await requireDeviceProof(deps, c, { passive: true });
+      if (isSharedDisplay(device.formFactor)) throw new AppError("session.required", {});
+      const people = await deps.db
+        .select({ personId: persons.id, displayName: persons.displayName })
+        .from(persons)
+        .where(and(eq(persons.status, "active"), isNotNull(persons.pinHash)))
+        .orderBy(persons.displayName);
+      return c.json(people);
+    }),
+  );
+
+  app.post("/api/session/visit/activity", (c) =>
+    run(c, log, async () => {
+      const session = await ownSession(c);
+      await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        await tx
+          .update(tillSessions)
+          .set({ visitExpiresAt: visitDeadline() })
+          .where(eq(tillSessions.id, session.sessionId));
+      });
+      return c.body(null, 204);
+    }),
+  );
+
+  app.put("/api/session/visit/phone", (c) =>
+    run(c, log, async () => {
+      const session = await ownSession(c);
+      const body = await readJsonBody<{ telephone?: unknown }>(c);
+      const input = requireNullableString(body.telephone, "telephone");
+      const telephone = await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        const [saved] = await tx
+          .select({ telephone: persons.telephone })
+          .from(persons)
+          .where(eq(persons.id, session.personId));
+        const telephone = await checkedPersonTelephone(tx, input, saved?.telephone);
+        await tx.update(persons).set({ telephone }).where(eq(persons.id, session.personId));
+        return telephone;
+      });
+      return c.json({ telephone });
+    }),
+  );
+
+  app.put("/api/session/visit/pin", (c) =>
+    run(c, log, async () => {
+      const session = await ownSession(c);
+      const { currentPin, pin } = await readJsonBody<{ currentPin?: unknown; pin?: unknown }>(c);
+      if (typeof pin !== "string") throw new AppError("profile.invalid", { field: "pin" });
+      assertPinLength(pin);
+      const { personId, deviceId } = session;
+      const attempts = { throttle, slot: deviceId };
+      const credential = typeof currentPin === "string" ? { personId, pin: currentPin } : undefined;
+      const replace = (checked?: Parameters<typeof verifyThrottledCredential>[4]) =>
+        withTransaction(deps.db, async (tx) => {
+          await assertStillSignedIn(tx, session);
+          await verifyThrottledCredential(tx, personId, currentPin, attempts, checked);
+          await replacePersonPin(tx, personId, await hashPinAsync(pin));
+        });
+      if (credential === undefined) await inPinTurn(attempts, personId, replace);
+      else await withPinCheckAhead(deps.db, credential, attempts, replace);
+      return c.body(null, 204);
+    }),
+  );
+}
