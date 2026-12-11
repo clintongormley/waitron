@@ -1373,6 +1373,15 @@ describe("closing it", () => {
         { operationDate: "09-11-2026", issuedOn: "10-11-2026" },
       ],
       [
+        "paid on the 9th, printed on the 10th, reopened on the 11th: the day it was paid",
+        [
+          ["09T13:00", "pay"],
+          ["10T13:00", "print"],
+          ["11T13:00", "reopen"],
+        ],
+        { operationDate: "09-11-2026", issuedOn: "11-11-2026" },
+      ],
+      [
         "printed on the 9th, paid on the 10th, reopened on the 11th: the day it was printed",
         [
           ["09T13:00", "print"],
